@@ -69,8 +69,7 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 			return false, false
 		}
 		return e.IsPASE(), true
-	})))
-	errs = append(errs, b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
+	})), b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 	subs := subscription.NewManager(subscription.Config{Clock: b.Clock()}, nil)
 	errs = append(errs, b.AttachSubscriptionManager(subs))
 	sessions.OnSessionClose(subs.CloseSession)

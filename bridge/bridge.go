@@ -1139,6 +1139,33 @@ func isNilPort(port any) bool {
 	}
 }
 
+// assembleWithRequiredPorts is the part of [Bridge.Start] before any
+// socket is bound: the required-port check, the initial topology assembly
+// and the group-messaging check the assembled topology may add.
+func (b *Bridge) assembleWithRequiredPorts(ctx context.Context) error {
+	// The required ports (ErrPortMissing), before anything is assembled
+	// or bound: a bridge without one would bind its socket, publish and
+	// answer — wrongly. The PASE provider is not among them: it is
+	// attached while a commissioning window is open and detached when it
+	// closes, so a commissioned node starts without one on purpose.
+	if err := b.missingRequiredPorts(); err != nil {
+		return err
+	}
+
+	// The live PartsList of the root and the Aggregator, unless the host
+	// attached its own (review II, R2-P5-apinode-13).
+	b.installDefaultPartsListProviders()
+
+	// --- Topology assembly ---
+	if err := b.reassembleLocked(ctx, nil); err != nil {
+		return fmt.Errorf("bridge: initial topology: %w", err)
+	}
+
+	// Group messaging is required once the assembled topology serves a
+	// Groups cluster; still before the socket is bound.
+	return b.missingGroupMessaging()
+}
+
 // requiredPortFixedLocked reports whether the required ports are fixed:
 // from the moment a [Bridge.Start] claims the bridge until that Start
 // failed or a [Bridge.Stop] finished, unless a test lifted the check
@@ -1274,27 +1301,9 @@ func (b *Bridge) Start(ctx context.Context) error {
 		}
 	}()
 
-	// The required ports (ErrPortMissing), before anything is assembled
-	// or bound: a bridge without one would bind its socket, publish and
-	// answer — wrongly. The PASE provider is not among them: it is
-	// attached while a commissioning window is open and detached when it
-	// closes, so a commissioned node starts without one on purpose.
-	if err := b.missingRequiredPorts(); err != nil {
-		return err
-	}
-
-	// The live PartsList of the root and the Aggregator, unless the host
-	// attached its own (review II, R2-P5-apinode-13).
-	b.installDefaultPartsListProviders()
-
-	// --- Topology assembly ---
-	if err := b.reassembleLocked(ctx, nil); err != nil {
-		return fmt.Errorf("bridge: initial topology: %w", err)
-	}
-
-	// Group messaging is required once the assembled topology serves a
-	// Groups cluster; still before the socket is bound.
-	if err := b.missingGroupMessaging(); err != nil {
+	// The required ports and the initial assembly, before anything is
+	// bound.
+	if err := b.assembleWithRequiredPorts(ctx); err != nil {
 		return err
 	}
 
