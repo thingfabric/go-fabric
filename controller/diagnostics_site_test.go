@@ -247,6 +247,11 @@ func TestControllerDiagnoseMDNSNoOperationalNames(t *testing.T) {
 // central that cannot scan, the BLE transport's failed discovery step is
 // a warning in the trace and no pair.failures: the IP transport wins and
 // the pairing succeeds (pair_race.go reports the failed transport).
+//
+// The IP attempt's PASE success waits for the BLE step's failure: a scan
+// still starting when the race is decided ends with the race's context,
+// which is no failure (ble.Transport.FindContinuously), so without the
+// wait a BLE goroutine scheduled late under load left no warning.
 func TestControllerPairingRaceStepFailure(t *testing.T) {
 	t.Parallel()
 	drv := &wifiDriver{}
@@ -256,10 +261,34 @@ func TestControllerPairingRaceStepFailure(t *testing.T) {
 	}}, func(cfg *controller.Config) { cfg.Metrics = m })
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	bleFailed := make(chan struct{})
+	var bleFailedOnce sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
 			BLE: unscannable{bletest.NewCentral()}, WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Accept(),
+			Progress: func(st controller.PairingStep) {
+				if st.Name == controller.PairingStepDiscoveryBLE && st.Phase == controller.PairingFailed {
+					bleFailedOnce.Do(func() { close(bleFailed) })
+				}
+			},
+			Edit: func(o *controller.CommissioningOptions) {
+				// The attempt's own hook, called outside the race's
+				// serialised progress: the PASE success comes right
+				// before the claim that decides the race.
+				attempt := o.Progress
+				o.Progress = func(st commissioner.Step) {
+					if st.Name == commissioner.StepPASE && st.Phase == commissioner.StepSucceeded {
+						select {
+						case <-bleFailed:
+						case <-ctx.Done():
+						}
+					}
+					if attempt != nil {
+						attempt(st)
+					}
+				}
+			},
 		})
 		return err
 	}); err != nil {
