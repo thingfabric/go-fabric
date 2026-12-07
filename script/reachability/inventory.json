@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11184,
+  "entry_points": 11195,
   "initializers": 386,
   "entry_packages": [
     ".",
@@ -310,9 +310,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27436,
-    "reachable": 21229,
-    "whitelisted": 6187,
+    "total_exported": 27483,
+    "reachable": 21273,
+    "whitelisted": 6190,
     "unreachable": 20
   },
   "by_package": [
@@ -402,7 +402,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3622,
+      "line": 3633,
       "kind": "method"
     },
     {
@@ -13163,6 +13163,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestCoreDescriptionsAreBuiltOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/describe_once_internal_test.go",
+      "line": 19
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestDescriptorMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
@@ -13412,6 +13419,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_name_internal_test.go",
       "line": 15
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestLocalTimeReadAnswersWhatSettlingLeaves",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/time_synchronization_pure_internal_test.go",
+      "line": 22
     },
     {
       "package": "cluster/core",
@@ -28587,7 +28601,7 @@
       "identifier": "TestAssignOrReuseID_DeviceTypeDrift",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1504
+      "line": 1521
     },
     {
       "package": "endpoint",
@@ -28699,14 +28713,14 @@
       "identifier": "TestClusterDataVersion_WithVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1159
+      "line": 1176
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterDataVersion_WithoutVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1168
+      "line": 1185
     },
     {
       "package": "endpoint",
@@ -28776,7 +28790,7 @@
       "identifier": "TestCommandListsReadAscending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1636
+      "line": 1653
     },
     {
       "package": "endpoint",
@@ -28818,28 +28832,28 @@
       "identifier": "TestCurrentDataVersion_BridgedIgnoresInstanceTracker",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1329
+      "line": 1346
     },
     {
       "package": "endpoint",
       "identifier": "TestCurrentDataVersion_BridgedStableAcrossCalls",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1309
+      "line": 1326
     },
     {
       "package": "endpoint",
       "identifier": "TestCurrentDataVersion_ClusterNotFound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1294
+      "line": 1311
     },
     {
       "package": "endpoint",
       "identifier": "TestCurrentDataVersion_RootUsesInstanceTracker",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1355
+      "line": 1372
     },
     {
       "package": "endpoint",
@@ -28965,14 +28979,14 @@
       "identifier": "TestDeviceTypeRevision_KnownType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1474
+      "line": 1491
     },
     {
       "package": "endpoint",
       "identifier": "TestDeviceTypeRevision_UnknownType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1490
+      "line": 1507
     },
     {
       "package": "endpoint",
@@ -29217,7 +29231,7 @@
       "identifier": "TestInvokeUnsupportedCommandMapsTo0x81",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1603
+      "line": 1620
     },
     {
       "package": "endpoint",
@@ -29445,38 +29459,45 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestReadOneListedWithoutValueFails",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/dispatcher_test.go",
+      "line": 1101
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestReadOne_FabricScoped_FallThrough",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1257
+      "line": 1274
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_FabricScoped_NilValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1243
+      "line": 1260
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_FabricScoped_NonNilValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1229
+      "line": 1246
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_MatterRead_NilValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1277
+      "line": 1294
     },
     {
       "package": "endpoint",
       "identifier": "TestReadOne_SynthesizeGlobal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1099
+      "line": 1116
     },
     {
       "package": "endpoint",
@@ -29588,49 +29609,49 @@
       "identifier": "TestRenderSourceKey_CentralAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1432
+      "line": 1449
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_EndpointKeyPointer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1405
+      "line": 1422
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_Nil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1385
+      "line": 1402
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_NilPointer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1415
+      "line": 1432
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_ReflectiveFallback",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1458
+      "line": 1475
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_SourceKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1396
+      "line": 1413
     },
     {
       "package": "endpoint",
       "identifier": "TestRenderSourceKey_Stringer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/dispatcher_test.go",
-      "line": 1448
+      "line": 1465
     },
     {
       "package": "endpoint",
