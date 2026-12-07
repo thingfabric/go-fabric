@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11263,
+  "entry_points": 11266,
   "initializers": 388,
   "entry_packages": [
     ".",
@@ -311,8 +311,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27523,
-    "reachable": 21246,
+    "total_exported": 27526,
+    "reachable": 21249,
     "whitelisted": 6257,
     "unreachable": 20
   },
@@ -20731,9 +20731,9 @@
     },
     {
       "package": "cluster/specserver",
-      "identifier": "ServerLockedW2B6",
+      "identifier": "ServerLockedForTests",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/specserver/export_w2b6_test.go",
+      "file": "cluster/specserver/export_kept_test.go",
       "line": 10
     },
     {
@@ -20878,9 +20878,9 @@
     },
     {
       "package": "cluster/specserver",
-      "identifier": "ValueLockedW2B6",
+      "identifier": "ValueLockedForTests",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/specserver/export_w2b6_test.go",
+      "file": "cluster/specserver/export_kept_test.go",
       "line": 20
     },
     {
