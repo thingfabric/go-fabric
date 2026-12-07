@@ -36,7 +36,7 @@ func (f fakeACLLister) ListACL(_ context.Context, fabricIndex datatype.FabricInd
 
 // caseEntry is a CASE ACL entry on fabric f granting priv over the given
 // targets (nil targets = all) without restricting subjects (wildcard).
-func caseEntry(f uint8, priv uint8, targets []contract.ACLTarget) contract.ACLEntry {
+func caseEntry(f, priv uint8, targets []contract.ACLTarget) contract.ACLEntry {
 	return contract.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: priv, AuthMode: contract.AuthModeCASE, Targets: targets}
 }
 
@@ -44,7 +44,7 @@ func caseEntry(f uint8, priv uint8, targets []contract.ACLTarget) contract.ACLEn
 // A request whose (NodeID, CATs) tuple does not satisfy at least one
 // listed subject must be denied per Matter §9.10.5.6 and chip
 // src/access/AccessControl.cpp:463-509.
-func caseEntryWithSubjects(f uint8, priv uint8, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
+func caseEntryWithSubjects(f, priv uint8, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
 	return contract.ACLEntry{
 		FabricIndex: datatype.FabricIndex(f),
 		Privilege:   priv,
