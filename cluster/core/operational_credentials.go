@@ -1904,8 +1904,7 @@ func signAttestationPayload(dac crypto.Signer, elements, challenge []byte) ([]by
 		// accepts it; production deployments must wire a real DAC key.
 		return make([]byte, 64), nil
 	}
-	msg := make([]byte, 0, len(elements)+len(challenge))
-	msg = append(append(msg, elements...), challenge...)
+	msg := slices.Concat(elements, challenge)
 	return attestation.Sign(dac, msg)
 }
 
