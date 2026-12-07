@@ -5,33 +5,25 @@ package core
 
 import (
 	"context"
-	"sync"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 )
 
-// closeProbeContext runs probe the first time its Done channel is asked
-// for: the close's wait on it has begun.
-type closeProbeContext struct {
-	context.Context
-	once  sync.Once
-	probe func()
-}
-
-func (c *closeProbeContext) Done() <-chan struct{} {
-	c.once.Do(c.probe)
-	return c.Context.Done()
-}
-
 // TestTimeSyncCloseEndsItsContextUnderTheLock pins A-2 of the PR 2
 // review: MatterClose ends the server's context in the same hold of t.mu
 // that marks it closed. Before, it released t.mu in between, and a command
-// in that gap started the server again on the context about to end — a
-// started server with a dead context, which no later MatterStart repaired.
-// The probe runs inside the context's close (serverlife's wait asks ctx
-// for Done) and finds t.mu held; before the fix it found it free.
+// in that gap started the server again on the context about to end
+// (serverlife's Start is a no-op while the context is armed) — a started
+// server with a dead context, which no later MatterStart repaired, since
+// MatterStart is idempotent while started.
+//
+// The probe is work the test starts under the server's Life: it waits for
+// the Life's context to end — inside the close — and then asks whether
+// t.mu is held. Life.Close waits for that work before it returns, so the
+// probe runs while MatterClose is inside the close, whatever the Life
+// waits with; before the fix it found t.mu free.
 func TestTimeSyncCloseEndsItsContextUnderTheLock(t *testing.T) {
 	t.Parallel()
 	srv, err := NewTimeSynchronization(TimeSynchronizationConfig{Clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))})
@@ -41,28 +33,40 @@ func TestTimeSyncCloseEndsItsContextUnderTheLock(t *testing.T) {
 	if err := srv.MatterStart(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	probed, held := false, false
-	ctx := &closeProbeContext{Context: context.Background(), probe: func() {
-		probed = true
+	life, stop := srv.life.Detach(context.Background())
+	defer stop()
+	probed, held := make(chan struct{}), false
+	if err := srv.life.Go(func() {
+		defer close(probed)
+		<-life.Done()
 		if srv.mu.TryLock() {
 			srv.mu.Unlock()
 			return
 		}
 		held = true
-	}}
-	if err := srv.MatterClose(ctx); err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if !probed {
-		t.Fatal("the close never waited on its context: the probe did not run")
+	if err := srv.MatterClose(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-probed:
+	default:
+		t.Fatal("the close returned before the work under the server's context: the probe did not run inside it")
 	}
 	if !held {
 		t.Fatal("the server's context ended outside t.mu: a command between the two starts the server on a dead context")
 	}
-	srv.mu.Lock()
-	started := srv.started
-	srv.mu.Unlock()
-	if started {
-		t.Fatal("the server is started after MatterClose")
+	// A later start takes effect: the server runs again on a live context.
+	if err := srv.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
 	}
+	srv.mu.Lock()
+	started, lifeCtx := srv.started, srv.lifeCtx
+	srv.mu.Unlock()
+	if !started || lifeCtx.Err() != nil {
+		t.Fatalf("after MatterClose and MatterStart: started %v, context %v; want started on a live context", started, lifeCtx.Err())
+	}
+	_ = srv.MatterClose(context.Background())
 }
