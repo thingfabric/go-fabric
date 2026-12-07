@@ -2496,7 +2496,7 @@
   },
   {
     "file": "controller/ota_observe_test.go",
-    "line": 95,
+    "line": 104,
     "citation": "SoftwareUpdateManager.ts:1217-1232",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "removeConsent",
