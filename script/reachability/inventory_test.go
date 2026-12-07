@@ -112,6 +112,9 @@ const reachabilityUnreachedRatchet = 19
 // by secure/operational at init and called by node/security.go.
 // The mock-fake-stub class 21 since phase 7: clock/clocktest's
 // Fake.AdvanceToNext, test support that production code never calls.
+// The mock-fake-stub class 15 since wave v0.36.0, C7: endpointtest.FakeStore
+// and its five methods are gone; tests use
+// endpoint/memstore.Store, which its own tests reach.
 // By hand 4 since decision 549 (review II, R2-C2-test-2802): the 57 hand
 // annotations a test reaches all the same are dropped; the 4 left are the
 // ones no test reaches: the constraint interfaces cluster/spec.Signed,
@@ -126,7 +129,7 @@ const reachabilityUnreachedRatchet = 19
 var reachabilityWhitelistRatchet = map[string]int{
 	whitelistClassGenerated:         0,
 	whitelistClassHand:              4,
-	string(autoWhitelistMockPrefix): 21,
+	string(autoWhitelistMockPrefix): 15,
 }
 
 // reachabilityRedundantRatchet is the number of annotated identifiers a test

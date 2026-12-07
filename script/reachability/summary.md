@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11279 across 306 test packages, and 388 package initializers.
+Entry points: 11283 across 306 test packages, and 388 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 27528 |
-| Reached by a test | 21243 |
-| Whitelisted | 6266 |
+| Total exported | 27535 |
+| Reached by a test | 21223 |
+| Whitelisted | 6293 |
 | **Unreached** | **19** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -33,7 +33,7 @@ Entry points: 11279 across 306 test packages, and 388 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 572 |
 | bdx | ServerSession.Scope | bdx/responder.go | 566 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3728 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3723 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 258 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 762 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |
@@ -45,10 +45,10 @@ Entry points: 11279 across 306 test packages, and 388 package initializers.
 | icd | ModeState.IsActive | icd/mode.go | 94 |
 | icd | PeerTable.NotePeerActive | icd/peer_table.go | 256 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
-| node | ICD.OnModeChangeAsync | node/icd.go | 321 |
+| node | ICD.OnModeChangeAsync | node/icd.go | 320 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 203 |
 | node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 173 |
-| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 168 |
+| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 169 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
 ## Full by-package breakdown
