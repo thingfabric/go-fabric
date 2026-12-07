@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -63,7 +64,7 @@ func (s seamController) Peers() *peer.Set {
 	return s.c.set
 }
 
-func (s seamController) Resumption() *peer.MemoryResumptionStore {
+func (s seamController) Resumption() *handshake.MemoryResumptionStore {
 	s.c.mu.RLock()
 	defer s.c.mu.RUnlock()
 	return s.c.resume

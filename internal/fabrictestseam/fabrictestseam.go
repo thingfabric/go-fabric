@@ -24,6 +24,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -49,7 +50,7 @@ type Controller interface {
 	// Peers is the controller's peer set.
 	Peers() *peer.Set
 	// Resumption is the peer set's CASE resumption store.
-	Resumption() *peer.MemoryResumptionStore
+	Resumption() *handshake.MemoryResumptionStore
 	// Subscriptions is the controller's subscription registry.
 	Subscriptions() *interaction.Subscriptions
 }

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -373,7 +374,7 @@ func TestLiveBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)

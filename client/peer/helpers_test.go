@@ -245,7 +245,7 @@ type harness struct {
 	clock  *fakeClock
 	fabric handshake.Fabric
 	store  *MemoryStore
-	resume *MemoryResumptionStore
+	resume *handshake.MemoryResumptionStore
 	qname  string
 	hostQ  string
 
@@ -267,7 +267,7 @@ func harnessNetworks(clk clock.Clock) *NetworkProfiles {
 
 func newHarness(t *testing.T, edit func(*Context)) *harness {
 	t.Helper()
-	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &MemoryResumptionStore{}}
+	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &handshake.MemoryResumptionStore{}}
 	mgr, err := exchange.NewManager(h.udp, exchange.Config{Clock: h.clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)

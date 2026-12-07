@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -76,7 +77,7 @@ func newRegHarness(t *testing.T) *regHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.set, err = peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: h.fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: slog.New(slog.DiscardHandler)})
+	h.set, err = peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: h.fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

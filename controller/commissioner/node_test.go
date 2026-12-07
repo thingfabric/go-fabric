@@ -150,7 +150,7 @@ func newControllerWith(t *testing.T, names *discovery.Names, listen string, auth
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: discard()})
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: discard()})
 	if err != nil {
 		t.Fatal(err)
 	}

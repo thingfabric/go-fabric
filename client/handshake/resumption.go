@@ -40,7 +40,9 @@ type ResumptionRecord struct {
 	Initiator bool
 }
 
-// ResumptionStore keeps resumption records by peer.
+// ResumptionStore keeps resumption records by peer. A peer set uses it
+// too: its DeleteResumptionRecord serves the NoSharedTrustRoots retry
+// (PeerConnection.ts:681-685) and peer.Peer.Delete (Peer.ts:529-541).
 type ResumptionStore interface {
 	// FindResumptionRecord returns the record of peer, if any.
 	FindResumptionRecord(peer exchange.PeerAddress) (ResumptionRecord, bool)

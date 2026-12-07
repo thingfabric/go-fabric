@@ -22,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -127,7 +128,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	lr.set, err = peer.NewSet(peer.Context{Exchanges: lr.mgr, Names: names, Fabrics: lr.fabric.Lookup, Resumption: resumption, Logger: discardLog()})
 	if err != nil {
 		t.Fatal(err)

@@ -89,7 +89,7 @@ Code, Docs, ADRs oder Issues geht, ist Englisch.
   nur für Teile (`groups.Store`, `ThermostatPresetStore`, `DoorLockAuth`).
   In-Memory-Implementierungen existieren für alle Controller-Stores
   (`client.MemoryStore`, `ca.MemoryStore`, `dcl.MemoryStore`,
-  `peer.MemoryResumptionStore`) und für den Endpoint-Store
+  `handshake.MemoryResumptionStore`) und für den Endpoint-Store
   (`endpointtest.FakeStore`) — **nicht für die Credentials**;
   `fabrictest` legt je Gerät eine SQLite-Datei an.
 - Härtung: Session-/Subscription-Caps existieren mit Konstanten; das

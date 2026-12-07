@@ -44,7 +44,7 @@ type Context struct {
 	// SessionManager.fabricFor (session/SessionManager.ts:404-409).
 	Fabrics func(exchange.PeerAddress) (handshake.Fabric, bool)
 	// Resumption keeps the CASE resumption records; nil keeps none.
-	Resumption ResumptionStore
+	Resumption handshake.ResumptionStore
 	// Store keeps the peer descriptors; nil keeps none.
 	Store Store
 	// Timing overrides [DefaultTiming] field-wise; nil is the defaults.

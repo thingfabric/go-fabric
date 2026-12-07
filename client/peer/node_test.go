@@ -162,7 +162,7 @@ func commissioned(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node,
 type liveSet struct {
 	set    *peer.Set
 	mgr    *exchange.Manager
-	resume *peer.MemoryResumptionStore
+	resume *handshake.MemoryResumptionStore
 	names  *discovery.Names
 }
 
@@ -182,7 +182,7 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 		defer close(served)
 		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	ls := &liveSet{mgr: mgr, resume: &peer.MemoryResumptionStore{}, names: names}
+	ls := &liveSet{mgr: mgr, resume: &handshake.MemoryResumptionStore{}, names: names}
 	c := peer.Context{
 		Exchanges:  mgr,
 		Names:      names,

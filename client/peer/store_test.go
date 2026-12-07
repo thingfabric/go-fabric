@@ -43,7 +43,7 @@ func TestMemoryStore(t *testing.T) {
 
 func TestMemoryResumptionStore(t *testing.T) {
 	t.Parallel()
-	var s MemoryResumptionStore
+	var s handshake.MemoryResumptionStore
 	addr := exchange.PeerAddress{FabricIndex: 1, NodeID: 9}
 	if ok, _ := s.DeleteResumptionRecord(addr); ok {
 		t.Fatal("deleted a record that does not exist")
@@ -64,14 +64,14 @@ func TestMemoryResumptionStore(t *testing.T) {
 
 // The in-memory stores implement the interfaces a Set takes.
 var (
-	_ Store           = (*MemoryStore)(nil)
-	_ ResumptionStore = (*MemoryResumptionStore)(nil)
+	_ Store                     = (*MemoryStore)(nil)
+	_ handshake.ResumptionStore = (*handshake.MemoryResumptionStore)(nil)
 )
 
 func TestStoresImplementTheInterfaces(t *testing.T) {
 	t.Parallel()
 	var s Store = &MemoryStore{}
-	var r ResumptionStore = &MemoryResumptionStore{}
+	var r handshake.ResumptionStore = &handshake.MemoryResumptionStore{}
 	if _, err := s.LoadPeers(1); err != nil {
 		t.Fatal(err)
 	}
