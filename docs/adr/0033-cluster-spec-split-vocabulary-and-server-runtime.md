@@ -401,3 +401,24 @@ measures the migration; it decides nothing.
   `script/coverfloor/floors.go`, `script/citecheck` and `script/testparity`
   key `cluster/spec` (`script/reachability/inventory.json` has 31 lines
   naming it); go-fabric-server after it consumes v0.34.0 (#674).
+
+## Amendment of 2026-12-07 — the keep step is public API
+
+Owner decision (wizard of 2026-12-07, wave v0.36.0 B8): the step "stored,
+then the server's own copy, then the listeners" is public API of
+`cluster/specserver` — `Server.SetAttributesKept(origin, patch, keep)` and
+`Tx.SetAttributesKept(origin, patch, keep)`, beside `SetAttributes`,
+`SetAttributesFrom` and `Tx.SetAttributes` — and `internal/specseam`, whose
+last hook (`SetAttributesStored`) carried it for the camera servers alone,
+is removed. `keep` runs under the server's lock, once the values are stored
+and before any listener is told — an open controller write's commit, which
+a Set joins and tells from its own goroutine, included; a refused Set runs
+nothing; `keep` must not call the server or block. This reverses the
+seam's earlier rule that a store callback is no affordance of the public
+server (decision 682). Reason: a third party's server that keeps its own
+copy of a stored attribute has the camera's need, and a step only the
+module's own servers can reach makes a two-class API. The Tx form is
+needed because "store through a Tx, keep the copy, commit" does not hold
+the order while a write's window is open
+(`cluster/specserver/tx_stored_order_test.go`); the two forms hold it
+there by measurement (`kept_window_test.go`).
