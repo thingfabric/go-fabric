@@ -22,6 +22,12 @@ import (
 func dur(d time.Duration) *time.Duration { return &d }
 func str(s string) *string               { return &s }
 
+// notifyActivity is client/exchange's hook (internal/exchangeseam, form
+// V), asserted once at the test package's initialisation.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var notifyActivity = exchangeseam.NotifyActivity.(func(*exchange.Session, bool))
+
 func TestNewSetNeedsItsCollaborators(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -352,7 +358,7 @@ func TestNewestSessionActivityParityMatterJS(t *testing.T) {
 			s2 := h.secureSession(t, 0x0200, udpAddr("[fd00::1]:5540"))
 			h.set.Adopt(s2)
 			h.clock.Advance(time.Second)
-			exchangeseam.NotifyActivity(s1, false) // sent on s1: its timestamp moves, its active stamp does not
+			notifyActivity(s1, false) // sent on s1: its timestamp moves, its active stamp does not
 			if got := p.NewestSession(); got != s2 {
 				t.Fatalf("NewestSession = %#x, want s2 (the peer was heard from on it last)", got.ID())
 			}
@@ -367,10 +373,10 @@ func TestNewestSessionActivityParityMatterJS(t *testing.T) {
 			s2 := h.secureSession(t, 0x0200, udpAddr("[fd00::1]:5540"))
 			h.set.Adopt(s2)
 			h.clock.Advance(time.Second)
-			exchangeseam.NotifyActivity(s1, true)
+			notifyActivity(s1, true)
 			h.clock.StepWall(-time.Hour)
 			h.clock.Advance(time.Second)
-			exchangeseam.NotifyActivity(s2, true)
+			notifyActivity(s2, true)
 			if got := p.NewestSession(); got != s2 {
 				t.Fatalf("NewestSession = %#x, want s2 (heard from last, on the wall clock an hour earlier)", got.ID())
 			}
