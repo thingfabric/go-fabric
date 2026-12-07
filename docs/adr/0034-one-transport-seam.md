@@ -163,6 +163,12 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    `cluster/core` converts between the two at the capability methods,
    mapping the auth mode by name. The `contract` import rule is unchanged,
    and `AttachRootClusters` still fails closed without either capability.
+   Every other port that carries an entry names the same value — the
+   dispatcher's ACL lister and auxiliary lister, the AccessControl
+   server's auxiliary source, `groups.Manager.AuxiliaryACL`,
+   `AccessControl.EnsureEntry` — and `core.StoredACL` reads a store's ACL
+   in it; only the persistence ports the store implements keep
+   `store.ACLEntry`.
 
 ## Better than the others, than before, the right cut
 
