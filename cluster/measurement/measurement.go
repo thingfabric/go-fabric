@@ -765,6 +765,11 @@ func (s *BooleanStateServer) MatterDescribe() contract.ClusterDescription {
 type OccupancySensingServer struct {
 	cluster.DataVersionTracker
 	src contract.BoolMeasurementSource
+	// featureMap and elements are the source's selection, resolved once at
+	// construction: FeatureMap is fixed (quality F), and a selection the
+	// definition refuses fails [NewOccupancySensing] rather than a read.
+	featureMap uint32
+	elements   *specserver.Elements
 }
 
 // Compile-time assertions: OccupancySensingServer satisfies
@@ -779,9 +784,20 @@ type OccupancySensingConfig struct {
 	Source contract.BoolMeasurementSource
 }
 
-// NewOccupancySensing constructs an OccupancySensingServer backed by cfg.Source.
+// NewOccupancySensing constructs an OccupancySensingServer backed by
+// cfg.Source, with the feature selection the source states
+// ([OccupancyFeatures]); a selection the definition refuses is the error.
 func NewOccupancySensing(cfg OccupancySensingConfig) (*OccupancySensingServer, error) {
-	return &OccupancySensingServer{src: cfg.Source}, nil
+	var sel contract.OccupancySelection
+	if ss, ok := cfg.Source.(contract.OccupancySelectionSource); ok {
+		sel = ss.MatterOccupancySelection()
+	}
+	f := OccupancyFeatures(sel)
+	inst, err := occupancyInstance(f)
+	if err != nil {
+		return nil, err
+	}
+	return &OccupancySensingServer{src: cfg.Source, featureMap: f, elements: inst}, nil
 }
 
 // OccupancyFeatures is the OccupancySensing FeatureMap of a selection:
@@ -799,32 +815,33 @@ func OccupancyFeatures(sel contract.OccupancySelection) uint32 {
 }
 
 // features is the FeatureMap of the source's selection.
-func (s *OccupancySensingServer) features() uint32 {
-	var sel contract.OccupancySelection
-	if ss, ok := s.src.(contract.OccupancySelectionSource); ok {
-		sel = ss.MatterOccupancySelection()
-	}
-	return OccupancyFeatures(sel)
-}
+func (s *OccupancySensingServer) features() uint32 { return s.featureMap }
 
 // occupancyInsts holds one instance per feature selection; the server is
 // rebuilt on every dispatch, its instance is not.
 var occupancyInsts sync.Map // uint32 → *specserver.Elements
 
-// inst is the definition bound to the source's selection.
-func (s *OccupancySensingServer) inst() *specserver.Elements {
-	f := s.features()
+// occupancyInstance is the definition bound to the selection f. Every
+// detector combination with at least one bit is a selection the
+// definition's "O.a+" admits, and OCCEVENT is optional, so an error is a
+// definition this package does not expect — returned to the constructor,
+// never raised at read time.
+func occupancyInstance(f uint32) (*specserver.Elements, error) {
 	if v, ok := occupancyInsts.Load(f); ok {
 		if inst, isInst := v.(*specserver.Elements); isInst {
-			return inst
+			return inst, nil
 		}
 	}
-	// Every detector combination with at least one bit is a selection the
-	// definition's "O.a+" admits, and OCCEVENT is optional.
-	inst := mustInstance(occdef.Definition, specserver.Selection{Features: f})
+	inst, err := specserver.NewElements(occdef.Definition, specserver.Selection{Features: f})
+	if err != nil {
+		return nil, fmt.Errorf("measurement: OccupancySensing: %w", err)
+	}
 	occupancyInsts.Store(f, inst)
-	return inst
+	return inst, nil
 }
+
+// inst is the definition bound to the source's selection.
+func (s *OccupancySensingServer) inst() *specserver.Elements { return s.elements }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *OccupancySensingServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
