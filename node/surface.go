@@ -157,9 +157,10 @@ func composeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 		}
 		switch datatype.ClusterID(e.Cluster) {
 		case tsdef.ClusterID:
-			ts := cfg.TimeSynchronization.(TimeSynchronizationFeatures)
-			ts.Features &^= tsdef.Feature(e.ID)
-			cfg.TimeSynchronization = ts
+			if ts, ok := cfg.TimeSynchronization.(TimeSynchronizationFeatures); ok {
+				ts.Features &^= tsdef.Feature(e.ID)
+				cfg.TimeSynchronization = ts
+			}
 		case gencommdef.ClusterID:
 			// The one selectable bit is the feature itself.
 			cfg.Commissioning.TermsAndConditions = nil

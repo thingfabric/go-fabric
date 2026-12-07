@@ -188,7 +188,7 @@ const (
 // unknown attribute.
 var errBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BasicInformation unknown / read-only attribute")
 
-// Config carries the bridge's static identity. The fields map 1:1 to
+// BasicInformationConfig carries the bridge's static identity. The fields map 1:1 to
 // the Matter BasicInformation attributes; non-empty values pass
 // through to the cluster as-is.
 type BasicInformationConfig struct {

@@ -396,11 +396,11 @@ type TimeSynchronizationOff struct{}
 // serves the host clock again.
 type TimeSynchronizationFeatures TimeSynchronizationConfig
 
-func (TimeSynchronizationOff) resolve() (bool, *TimeSynchronizationConfig) { return true, nil }
+func (TimeSynchronizationOff) resolve() (off bool, cfg *TimeSynchronizationConfig) { return true, nil }
 
-func (f TimeSynchronizationFeatures) resolve() (bool, *TimeSynchronizationConfig) {
-	cfg := TimeSynchronizationConfig(f)
-	return false, &cfg
+func (f TimeSynchronizationFeatures) resolve() (off bool, cfg *TimeSynchronizationConfig) {
+	c := TimeSynchronizationConfig(f)
+	return false, &c
 }
 
 // timeSynchronizationOf resolves t; nil mounts the cluster with no feature.

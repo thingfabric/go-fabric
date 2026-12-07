@@ -193,26 +193,9 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	r.BasicInformation = basicInfo
 
 	r.bootReason = startBootReason(ctx, d, basicInfo)
-	// RebootCount and the operational time carry over from the previous
-	// boots (wiring.go:118-128 at b4ea1f96^).
-	r.GeneralDiagnostics, err = mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
-		BootReason: r.bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
-	})
-	if err != nil {
+	if r.GeneralDiagnostics, err = d.generalDiagnostics(ctx, cfg, r.bootReason); err != nil {
 		return nil, fmt.Errorf("general diagnostics: %w", err)
 	}
-	r.GeneralDiagnostics.SetInterfaceCheckInterval(cfg.Network.interfaceCheck())
-	r.GeneralDiagnostics.SetFaultSource(cfg.Faults) // nil serves no fault list
-	reboots, err := countBoot(ctx, d.st)
-	if err != nil {
-		return nil, fmt.Errorf("general diagnostics: %w", err)
-	}
-	opTime, err := loadOperationalTime(ctx, d.st)
-	if err != nil {
-		return nil, fmt.Errorf("general diagnostics: %w", err)
-	}
-	r.GeneralDiagnostics.SetPersistedCounters(reboots, 0)
-	r.GeneralDiagnostics.SetPersistedOperationalTime(opTime)
 
 	// The node plays the fail-safe's role (failSafeRole): the start, the
 	// commit and the rollback of a fail-safe context, given to the server at
@@ -329,36 +312,9 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		return nil, fmt.Errorf("diagnostic logs: %w", err)
 	}
 	r.wireLogsUTC()
-	var netComm contract.ClusterServer
-	if drv := d.wifiDriver; drv != nil {
-		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{ //nolint:contextcheck // the constructor takes no context; it reads the store once
-			Driver: drv, OnConnected: d.onWiFiConnected, FailSafe: generalCom.FailSafeFabric,
-			// The committed network survives a restart, as chip's driver
-			// keeps it (NetworkCommissioningWiFiDriver.cpp:135-167);
-			// Node.Start reconnects to it.
-			Store: d.st, Logger: d.logger, Clock: cfg.Clock,
-			SetBreadcrumb: func(v uint64) {
-				_, _ = generalCom.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
-			},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("wi-fi network commissioning: %w", err)
-		}
-		wifiNC := r.WiFiNetworkCommissioning
-		// The network list is committed with the commissioning and reverted
-		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014): the
-		// role commits and reverts it (failSafeRole).
-		role.wifi = wifiNC
-		complete = func(ctx context.Context, fi datatype.FabricIndex) {
-			wifiNC.OnCommissioningComplete(ctx)
-			commissioned(ctx, fi)
-		}
-		netComm = wifiNC
-	} else {
-		if r.NetworkCommissioning, err = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}); err != nil {
-			return nil, fmt.Errorf("network commissioning: %w", err)
-		}
-		netComm = r.NetworkCommissioning
+	netComm, complete, err := d.networkCommissioning(ctx, cfg, r, role, complete)
+	if err != nil {
+		return nil, err
 	}
 	// The facade's callback is the server's first: generalCom is not yet
 	// reachable by a host ([Node.Root] hands it out after New), so every
@@ -722,6 +678,70 @@ func (unknownEthernet) PHYRate() (ethdiagdef.PHYRateEnum, bool) { return 0, fals
 func (unknownEthernet) FullDuplex() (duplex, ok bool)           { return false, false }
 func (unknownEthernet) CarrierDetect() (carrier, ok bool)       { return false, false }
 func (unknownEthernet) TimeSinceReset() (uint64, bool)          { return 0, false }
+
+// networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
+// server over the host's driver, whose network list the fail-safe role
+// commits and reverts and which hears the commissioning's completion
+// before complete, or the Ethernet server.
+func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *RootClusters, role *failSafeRole, complete func(context.Context, datatype.FabricIndex)) (contract.ClusterServer, func(context.Context, datatype.FabricIndex), error) {
+	var err error
+	generalCom := r.GeneralCommissioning
+	commissioned := complete
+	if drv := d.wifiDriver; drv != nil {
+		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{ //nolint:contextcheck // the constructor takes no context; it reads the store once
+			Driver: drv, OnConnected: d.onWiFiConnected, FailSafe: generalCom.FailSafeFabric,
+			// The committed network survives a restart, as chip's driver
+			// keeps it (NetworkCommissioningWiFiDriver.cpp:135-167);
+			// Node.Start reconnects to it.
+			Store: d.st, Logger: d.logger, Clock: cfg.Clock,
+			SetBreadcrumb: func(v uint64) {
+				_, _ = generalCom.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
+			},
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("wi-fi network commissioning: %w", err)
+		}
+		wifiNC := r.WiFiNetworkCommissioning
+		// The network list is committed with the commissioning and reverted
+		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014): the
+		// role commits and reverts it (failSafeRole).
+		role.wifi = wifiNC
+		complete = func(ctx context.Context, fi datatype.FabricIndex) {
+			wifiNC.OnCommissioningComplete(ctx)
+			commissioned(ctx, fi)
+		}
+		return wifiNC, complete, nil
+	}
+	if r.NetworkCommissioning, err = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}); err != nil {
+		return nil, nil, fmt.Errorf("network commissioning: %w", err)
+	}
+	return r.NetworkCommissioning, complete, nil
+}
+
+// generalDiagnostics builds the root GeneralDiagnostics. RebootCount and
+// the operational time carry over from the previous boots
+// (wiring.go:118-128 at b4ea1f96^).
+func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8) (*mattercore.GeneralDiagnostics, error) {
+	gd, err := mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
+		BootReason: bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
+	})
+	if err != nil {
+		return nil, err
+	}
+	gd.SetInterfaceCheckInterval(cfg.Network.interfaceCheck())
+	gd.SetFaultSource(cfg.Faults) // nil serves no fault list
+	reboots, err := countBoot(ctx, d.st)
+	if err != nil {
+		return nil, err
+	}
+	opTime, err := loadOperationalTime(ctx, d.st)
+	if err != nil {
+		return nil, err
+	}
+	gd.SetPersistedCounters(reboots, 0)
+	gd.SetPersistedOperationalTime(opTime)
+	return gd, nil
+}
 
 // timeSynchronization builds the root TimeSynchronization: without
 // features, or with [TimeSynchronizationFeatures]' on the node's store;
