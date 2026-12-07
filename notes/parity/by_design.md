@@ -6988,7 +6988,7 @@ fails on a missing key (`TimeSyncDataProvider.cpp:182-214`; chip's own
 `TestDSTOffsetEmpty`, `src/app/tests/TestTimeSyncDataProvider.cpp:258-268`);
 chip stores no empty list — SetDSTOffset with none and the expiry of the
 last entry clear it (`:761-764`, `:986-990`) and the clear deletes the
-key (`:827`) — so it emits the event at every start without DST offsets.
+key (`:827`) — so with TZ (`EmitDSTTableEmptyEvent` `:101-111`) it emits the event at every start without DST offsets.
 Here each start of the server with TZ (`MatterStart`, or the first use
 through `runLocked`; not the fabric reconcile's load) whose list is empty
 after the load emits it without a report: nothing stored, `[]` stored, a

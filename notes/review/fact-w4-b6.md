@@ -340,3 +340,34 @@ Der `by_design`-Satz „no DSTTableEmpty at startup: …" (`notes/parity/by_desi
 bis dahin stimmt er, sollte aber „when the stored list does not load" um „— which includes no stored list, so at every
 start with an empty DST list" ergänzen. Eine Lücke bleibt in jedem Fall bei chip selbst: der TODO `:109-110`
 (Wiederholung des Ereignisses nach frühestens einer Stunde, chip-Issue 27200) ist dort nicht umgesetzt; nichts zu spiegeln.
+
+## A42 Nachlese — der Absatz „DSTTableEmpty at start follows chip" in `BD-chip-TimeSynchronization-Features`
+
+Gelesen `notes/parity/by_design.md:6983-7006` an `49cee94fb` gegen §A42 und chip `6170af84`; dazu der Code aus
+`68a14a15d` (`runLocked`, `cluster/core/time_synchronization_features.go`) und
+`cluster/core/time_synchronization_start_event_test.go`. Ausgeführt: `go test -count=1 ./cluster/core -run TestTimeSyncStart` (ok).
+
+**Hält.** Jede Referenzaussage deckt sich mit der Notiz und den Zeilen: `:348-351` → `:824-830` (geleert, Schlüssel
+gelöscht, Ereignis, kein Attributbericht); Load scheitert am fehlenden Schlüssel (`TimeSyncDataProvider.cpp:182-214`,
+`TestDSTOffsetEmpty` `:258-268`); keine gespeicherte leere Liste (`:761-764`, `:986-990`, `:827`). Die Go-Seite stimmt mit
+dem Code: Ereignis in `runLocked` bei TZ und leerer Liste, einmal je Start, auch nach `MatterClose`, zuerst beim ersten
+Gebrauch, nicht in `ensureLoadedLocked`; die vier genannten Tests bestehen und prüfen, was der Absatz sagt.
+
+**Der Unterschied „nicht ladbarer Wert bleibt gespeichert": hält, als Abweichung richtig eingeordnet.** chip löscht
+(`:827` → `TimeSyncDataProvider.cpp:216-219`), Go lässt stehen (`TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad`). Auf
+der Leitung gleich: chips nächster Start scheitert am fehlenden Schlüssel und meldet wieder, Gos nächster Start liest
+den Wert wieder als leer und meldet wieder; `SetDSTOffset` ersetzt ihn in beiden. Auch der Satz zur Liste über zwei
+Einträge stimmt: chips Liste fasst `CHIP_CONFIG_DST_OFFSET_LIST_MAX_SIZE` = 2 (`src/lib/core/CHIPConfig.h:1696`,
+`TimeSynchronizationCluster.h:185`), der Load scheitert (`:198-199`), `Startup` leert dann und meldet; Go kürzt und
+meldet nichts, wenn der Rest gilt.
+
+Zwei Ergänzungen, beide low und kein Hindernis:
+
+1. chips TZ-Bedingung steht nicht im Absatz. Ersatz für „so it emits the event at every start without DST offsets.":
+
+> so with TZ (`EmitDSTTableEmptyEvent` `:101-111`) it emits the event at every start without DST offsets.
+
+2. Zur Liste über zwei Einträge: chips Lesepuffer ist auf zwei Einträge bemessen (`TimeSyncDataProvider.cpp:29`,
+   `:34-35`, `:184`), der Load kann also schon in `Load` (`:189`) mit `BUFFER_TOO_SMALL` scheitern, bevor die Zählung
+   `:198-199` erreicht ist — welche der beiden Stellen greift, habe ich nicht gelesen (unverifiziert). Die Aussage
+   „chip's load fails" stimmt in beiden Fällen; wer es genau will, zitiert `:184-189`, `:198-199`.
