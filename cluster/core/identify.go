@@ -164,9 +164,8 @@ type IdentifyConfig struct {
 	// its IdentifyServer sets None only when the state carries no
 	// identifyType, so the value is the behavior's configuration
 	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-40 at
-	// db91886c). A controller cannot write it: the attribute is "R V"
-	// (identify.element.ts:22). A value outside IdentifyTypeEnum is
-	// refused.
+	// db91886c). A controller cannot write it. A value outside
+	// IdentifyTypeEnum is refused.
 	Type identifydef.IdentifyTypeEnum
 	// Handler is the host's handler of the Identify and TriggerEffect
 	// commands ([Identify.SetHandler]); nil runs none.
