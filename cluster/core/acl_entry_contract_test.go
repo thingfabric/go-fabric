@@ -4,6 +4,8 @@
 package core
 
 import (
+	"context"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -77,5 +79,44 @@ func TestACLEntryContractRoundTrip(t *testing.T) {
 	}
 	if got := contractACLEntry(store.ACLEntry{FabricIndex: 1}); got.Targets != nil || got.Subjects != nil {
 		t.Fatalf("an entry without targets converts to %+v, want nil Targets (every cluster)", got)
+	}
+}
+
+// failingACLRows is an ACL store whose read fails.
+type failingACLRows struct{ err error }
+
+func (f failingACLRows) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
+	return nil, f.err
+}
+
+// rowsACL is an ACL store over fixed rows.
+type rowsACL []store.ACLEntry
+
+func (r rowsACL) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
+	return r, nil
+}
+
+// TestStoredACLFailsClosed (#713): the stored ACL the dispatcher reads
+// through StoredACL is an error without a store and passes a store error
+// on, so the access check denies (endpoint.TopologyDispatcher.CheckACL
+// answers UnsupportedAccess on a lister error); rows convert by name,
+// nil stays nil.
+func TestStoredACLFailsClosed(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	if _, err := (StoredACL{}).ListACL(ctx, 1); err == nil {
+		t.Fatal("StoredACL without a store listed without an error")
+	}
+	boom := errors.New("boom")
+	if _, err := (StoredACL{Store: failingACLRows{boom}}).ListACL(ctx, 1); !errors.Is(err, boom) {
+		t.Fatalf("store error %v, want %v", err, boom)
+	}
+	if got, err := (StoredACL{Store: rowsACL(nil)}).ListACL(ctx, 1); err != nil || got != nil {
+		t.Fatalf("an empty store listed %v, %v; want nil, nil", got, err)
+	}
+	got, err := (StoredACL{Store: rowsACL{{ID: 9, Position: 1, FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{5}}}}).ListACL(ctx, 1)
+	want := []contract.ACLEntry{{FabricIndex: 1, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{5}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("StoredACL listed %+v, %v; want %+v", got, err, want)
 	}
 }

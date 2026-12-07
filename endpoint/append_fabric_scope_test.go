@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -127,7 +126,7 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) im.StatusCode {
 		t.Helper()
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
-		d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(2, store.PrivilegeAdminister, nil)}})
+		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil)}})
 		replace := path
 		replace.ListAppend = false
 		resp := im.HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(replace, item), writeOf(path, item)}})

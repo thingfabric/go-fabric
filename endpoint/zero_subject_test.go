@@ -9,7 +9,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // TestZeroSubjectIsRefusedByTheDispatcher: the zero contract.Subject is no
@@ -25,7 +24,7 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 		Endpoints: []*Endpoint{rootEndpointWith(srv), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
 	ctx := context.Background()
 	// The zero subject, and a subject whose AuthMode is none the contract
 	// names (A-5 of the PR 2 review: before, only AuthModeNone was refused).

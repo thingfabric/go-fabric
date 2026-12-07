@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // TestUndecodableValueReachesNoServer (owner decision 161): an
@@ -25,7 +24,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	newDispatcher := func() (*TopologyDispatcher, *appendScopeServer) {
 		srv := &appendScopeServer{}
 		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-		d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(2, store.PrivilegeAdminister, nil), groupEntry(2, store.PrivilegeOperate, nil, nil)}})
+		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil), groupEntry(2, contract.PrivilegeOperate, nil, nil)}})
 		return d, srv
 	}
 	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)

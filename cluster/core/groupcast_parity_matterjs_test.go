@@ -456,7 +456,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		if ok, _ := f.mgr.HasKeyMapping(ctx, 1, 1); !ok {
 			t.Error("the GroupKeyMap binding of a sender-only group was removed")
 		}
-		if acl, _ := f.mgr.AuxiliaryACL(ctx, 1); slices.ContainsFunc(acl, func(e mstore.ACLEntry) bool { return slices.Contains(e.Subjects, 1) }) {
+		if acl, _ := f.mgr.AuxiliaryACL(ctx, 1); slices.ContainsFunc(acl, func(e contract.ACLEntry) bool { return slices.Contains(e.Subjects, 1) }) {
 			t.Errorf("a sender-only group kept its auxiliary ACL entry: %+v", acl)
 		}
 		// Listing endpoints it no longer has removes nothing and keeps it.

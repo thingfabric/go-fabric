@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/schema"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // The controller's own endpoints — what it serves to the nodes of its
@@ -213,18 +212,18 @@ type servedACL struct {
 	ota bool
 }
 
-func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (a servedACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if fabricIndex != a.c.fabricIndex() {
 		return nil, nil
 	}
-	entries := []store.ACLEntry{{
-		FabricIndex: fabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+	entries := []contract.ACLEntry{{
+		FabricIndex: fabricIndex, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE,
 		Subjects: []uint64{uint64(a.c.fabric.RootNodeID)},
 	}}
 	operate := func(cluster datatype.ClusterID, ep datatype.EndpointNumber) {
-		entries = append(entries, store.ACLEntry{
-			FabricIndex: fabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
-			Targets: []store.ACLTarget{{Cluster: &cluster, Endpoint: &ep}},
+		entries = append(entries, contract.ACLEntry{
+			FabricIndex: fabricIndex, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE,
+			Targets: []contract.ACLTarget{{Cluster: &cluster, Endpoint: &ep}},
 		})
 	}
 	if a.s.requestor != nil {

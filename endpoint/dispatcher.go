@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -115,16 +114,16 @@ func (d *TopologyDispatcher) isTimedWrite(clusterID datatype.ClusterID, attribut
 // cluster's Operate grants for the listener endpoints of a group with
 // HasAuxiliaryAcl. *groups.Manager satisfies it.
 type AuxiliaryACLLister interface {
-	AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
+	AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error)
 }
 
 // ACLLister is the subset of the Matter ACL store [TopologyDispatcher.CheckACL]
-// consults. Production daemons wire the SQLite-backed `matter/store.Store`.
+// consults. The node facade wires the stored ACL through core.StoredACL.
 // Leaving it nil does NOT disable enforcement — [TopologyDispatcher.CheckACL]
 // then denies every operational request; a setup that deliberately runs
 // without stored entries wires [UnenforcedACL] instead.
 type ACLLister interface {
-	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
+	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error)
 }
 
 // UnenforcedACL is an [ACLLister] that grants every operational request on
@@ -144,8 +143,8 @@ type UnenforcedACL struct{}
 
 // ListACL returns one wildcard CASE entry at Administer privilege: no
 // subject restriction, no target restriction, every fabric.
-func (UnenforcedACL) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
-	return []store.ACLEntry{{Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil
+func (UnenforcedACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
+	return []contract.ACLEntry{{Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE}}, nil
 }
 
 // NewTopologyDispatcher wraps t. Returns nil when t is nil so the
@@ -1754,7 +1753,7 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 	for _, e := range entries {
 		// Operational unicast sessions are CASE-authenticated; only CASE
 		// entries apply (Group = multicast, PASE = commissioning).
-		if e.AuthMode != store.AuthModeCASE {
+		if e.AuthMode != contract.AuthModeCASE {
 			continue
 		}
 		if !aclSubjectMatches(e.Subjects, subject.NodeID, subject.CATs) {
@@ -1815,7 +1814,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 // entries too, and a Group entry without targets does not reach endpoint 0
 // (FabricAccessControl #getGrantedPrivileges: "Group subjects cannot grant
 // access to Endpoint 0 when Auxiliary feature is enabled").
-func checkGroupACL(entries []store.ACLEntry, group contract.GroupSubject, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8, auxEnabled bool) im.StatusCode {
+func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8, auxEnabled bool) im.StatusCode {
 	// The module's one producer of a GroupSubject always sets the mapping
 	// (bridge/group_messaging.go from groups.Message), so this branch has
 	// no case in its own wiring; it is the fail-closed default of a
@@ -1826,7 +1825,7 @@ func checkGroupACL(entries []store.ACLEntry, group contract.GroupSubject, ep *En
 	var granted privilegeSet
 	sawAdminister := false
 	for _, e := range entries {
-		if e.AuthMode != store.AuthModeGroup {
+		if e.AuthMode != contract.AuthModeGroup {
 			continue
 		}
 		if len(e.Subjects) > 0 && !slices.Contains(e.Subjects, uint64(group.GroupID)) {
@@ -1838,7 +1837,7 @@ func checkGroupACL(entries []store.ACLEntry, group contract.GroupSubject, ep *En
 		if !aclTargetMatches(e.Targets, ep, endpoint, clusterID) {
 			continue
 		}
-		if e.Privilege == store.PrivilegeAdminister {
+		if e.Privilege == contract.PrivilegeAdminister {
 			sawAdminister = true
 		}
 		granted |= grantedBy(e.Privilege)
@@ -2003,7 +2002,7 @@ func attachedDescriptorDeviceTypes(ep *Endpoint) ([]descdef.DeviceTypeStruct, bo
 // `IsDeviceTypeOnEndpoint(target.deviceType, requestPath.endpoint)`;
 // ep may be nil (unknown endpoint), which conservatively fails any
 // device-type-restricted target.
-func aclTargetMatches(targets []store.ACLTarget, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) bool {
+func aclTargetMatches(targets []contract.ACLTarget, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) bool {
 	if len(targets) == 0 {
 		return true
 	}
@@ -2023,7 +2022,7 @@ func aclTargetMatches(targets []store.ACLTarget, ep *Endpoint, endpoint datatype
 }
 
 // privilegeSet is the set of privileges an access check granted, one bit
-// per [store.Privilege] value.
+// per privilege value (contract.PrivilegeView … contract.PrivilegeAdminister).
 type privilegeSet uint8
 
 // grantedBy returns the privileges an entry of privilege p grants: each
@@ -2032,19 +2031,19 @@ type privilegeSet uint8
 // Manage and Administer do not bring it (R2-P6-acl-0408; matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:148-173,
 // #addGrantedPrivilege). An unknown value grants nothing.
-func grantedBy(p store.Privilege) privilegeSet {
-	bit := func(q store.Privilege) privilegeSet { return 1 << q }
+func grantedBy(p uint8) privilegeSet {
+	bit := func(q uint8) privilegeSet { return 1 << q }
 	switch p {
-	case store.PrivilegeView:
-		return bit(store.PrivilegeView)
-	case store.PrivilegeProxyView:
-		return bit(store.PrivilegeProxyView) | bit(store.PrivilegeView)
-	case store.PrivilegeOperate:
-		return bit(store.PrivilegeOperate) | bit(store.PrivilegeView)
-	case store.PrivilegeManage:
-		return bit(store.PrivilegeManage) | bit(store.PrivilegeOperate) | bit(store.PrivilegeView)
-	case store.PrivilegeAdminister:
-		return bit(store.PrivilegeAdminister) | bit(store.PrivilegeManage) | bit(store.PrivilegeOperate) | bit(store.PrivilegeView)
+	case contract.PrivilegeView:
+		return bit(contract.PrivilegeView)
+	case contract.PrivilegeProxyView:
+		return bit(contract.PrivilegeProxyView) | bit(contract.PrivilegeView)
+	case contract.PrivilegeOperate:
+		return bit(contract.PrivilegeOperate) | bit(contract.PrivilegeView)
+	case contract.PrivilegeManage:
+		return bit(contract.PrivilegeManage) | bit(contract.PrivilegeOperate) | bit(contract.PrivilegeView)
+	case contract.PrivilegeAdminister:
+		return bit(contract.PrivilegeAdminister) | bit(contract.PrivilegeManage) | bit(contract.PrivilegeOperate) | bit(contract.PrivilegeView)
 	default:
 		return 0
 	}
@@ -2053,7 +2052,7 @@ func grantedBy(p store.Privilege) privilegeSet {
 // grants reports whether the set holds the required privilege. A
 // requirement outside the five privileges is satisfied by nothing.
 func (s privilegeSet) grants(required uint8) bool {
-	return required >= uint8(store.PrivilegeView) && required <= uint8(store.PrivilegeAdminister) && s&(1<<required) != 0
+	return required >= contract.PrivilegeView && required <= contract.PrivilegeAdminister && s&(1<<required) != 0
 }
 
 // CurrentDataVersion implements [im.DataVersionReader]. It looks up the

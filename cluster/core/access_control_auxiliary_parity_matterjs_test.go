@@ -61,7 +61,6 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
-	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -78,15 +77,15 @@ const (
 // ObservableValue (AccessControlAuxiliaryTest.ts:32-34).
 type auxSource struct {
 	mu      sync.Mutex
-	entries []mstore.ACLEntry
+	entries []contract.ACLEntry
 	fabrics []datatype.FabricIndex
 	notify  []func(context.Context, datatype.FabricIndex)
 }
 
-func (s *auxSource) AuxiliaryACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error) {
+func (s *auxSource) AuxiliaryACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []mstore.ACLEntry
+	var out []contract.ACLEntry
 	for _, e := range s.entries {
 		if fabricIndex == 0 || e.FabricIndex == fabricIndex {
 			out = append(out, e)
@@ -108,7 +107,7 @@ func (s *auxSource) OnGroupcastChanged(fn func(context.Context, datatype.FabricI
 }
 
 // emit is provider.emit(entries).
-func (s *auxSource) emit(entries ...mstore.ACLEntry) {
+func (s *auxSource) emit(entries ...contract.ACLEntry) {
 	s.mu.Lock()
 	s.entries = entries
 	fns := slices.Clone(s.notify)
@@ -120,13 +119,13 @@ func (s *auxSource) emit(entries ...mstore.ACLEntry) {
 
 // auxEntry is the test's auxEntry (:36-45): Operate for the groups on the
 // endpoints.
-func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, groups ...uint64) mstore.ACLEntry {
+func auxEntry(fabric datatype.FabricIndex, endpoints []datatype.EndpointNumber, groups ...uint64) contract.ACLEntry {
 	if len(groups) == 0 {
 		groups = []uint64{uint64(auxGroup)}
 	}
-	e := mstore.ACLEntry{FabricIndex: fabric, Privilege: mstore.PrivilegeOperate, AuthMode: mstore.AuthModeGroup, Subjects: groups}
+	e := contract.ACLEntry{FabricIndex: fabric, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup, Subjects: groups}
 	for _, ep := range endpoints {
-		e.Targets = append(e.Targets, mstore.ACLTarget{Endpoint: &ep})
+		e.Targets = append(e.Targets, contract.ACLTarget{Endpoint: &ep})
 	}
 	return e
 }
@@ -169,6 +168,11 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // The Go access check evaluates the provider's entry unsplit, which grants
 // what the split entries grant; the split shows in the attribute, matter.js's
 // auxiliaryAcl state.
+// wireAuthModeGroup is AccessControlEntryAuthModeEnum Group (3) on the
+// wire; contract.AuthModeGroup is another constant, so the expectation
+// names the wire value rather than converting the port value (#713).
+const wireAuthModeGroup = 3
+
 func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 	t.Parallel()
 	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
@@ -180,7 +184,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 
 	src.emit(auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5))
 
-	want := []mstore.ACLEntry{
+	want := []contract.ACLEntry{
 		auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4}, 1, 2, 3, 4),
 		auxEntry(1, []datatype.EndpointNumber{5, 6}, 1, 2, 3, 4),
 		auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4}, 5),
@@ -205,7 +209,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 			wantEps = append(wantEps, *tg.Endpoint)
 		}
 		if !slices.Equal(g.Entry.Subjects, w.Subjects) || !slices.Equal(eps, wantEps) ||
-			g.Entry.Privilege != uint8(w.Privilege) || g.Entry.AuthMode != uint8(w.AuthMode) ||
+			g.Entry.Privilege != w.Privilege || w.AuthMode != contract.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
 			g.Entry.FabricIndex != 1 || g.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast {
 			t.Errorf("AuxiliaryAcl[%d] = subjects %v targets %v %+v, want subjects %v targets %v", i, g.Entry.Subjects, eps, g, w.Subjects, wantEps)
 		}

@@ -2446,9 +2446,11 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 
 // AttachACLLister wires the Matter ACL source the IM dispatcher enforces
 // against (Matter §9.10), a port [Bridge.Start] requires
-// ([ErrACLListerMissing]). Production daemons MUST pass a
-// `matter/store.Store`-backed lister so operational (CASE) reads / writes /
-// invokes are gated by the AccessControl cluster's stored entries; without
+// ([ErrACLListerMissing]). Production daemons MUST pass a store-backed
+// lister — core.StoredACL over the store the AccessControl server writes,
+// which lists the entries as contract.ACLEntry values — so operational
+// (CASE) reads / writes / invokes are gated by the AccessControl cluster's
+// stored entries; without
 // one the dispatcher's CheckACL denies every operational request, so a
 // bridge left unwired answers nothing rather than answering everything. The
 // lister is applied to the dispatcher Start builds and to every one a

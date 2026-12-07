@@ -23,6 +23,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -174,7 +175,7 @@ func newSecureHarnessWith(t *testing.T, setup func(st *store.Store, fabric datat
 		snap = wbEmptySnapshotter
 	}
 	b, n := newStartedBridgeWithSnapshotterNet(t, snap)
-	b.AttachACLLister(st)
+	b.AttachACLLister(core.StoredACL{Store: st})
 	if roots != nil {
 		mustAttachRoot(t, b, roots)
 	}

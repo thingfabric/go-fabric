@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // countingServer counts its reads.
@@ -50,7 +49,7 @@ func TestDeniedReadDoesNotReadTheServer(t *testing.T) {
 	t.Parallel()
 	srv := &countingServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{0x1111}, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntryWithSubjects(1, contract.PrivilegeAdminister, []uint64{0x1111}, nil)}})
 	denied := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x2222, FabricFiltered: true})
 	granted := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	paths := []im.ConcreteAttributePath{

@@ -9,13 +9,15 @@ import "thingfabric.dev/go-fabric/datatype"
 // ports name: the fields of the AccessControl cluster's
 // AccessControlEntryStruct (Matter §9.10.5), without their wire encoding
 // and without the position a store keeps for it. It is role-neutral: a
-// server that installs an entry, one that reports it and a host that
-// observes it name the same value.
+// server that installs an entry, one that reports it, a source of
+// auxiliary entries, the access check that reads a fabric's entries and a
+// host that observes them name the same value; the stored row
+// (store.ACLEntry) is the persistence's alone.
 type ACLEntry struct {
 	// FabricIndex is the fabric whose ACL holds the entry.
 	FabricIndex datatype.FabricIndex
 	// Privilege is the privilege the entry grants, one of the Matter
-	// privileges: [PrivilegeView] 1, ProxyView 2, [PrivilegeOperate] 3,
+	// privileges: [PrivilegeView] 1, [PrivilegeProxyView] 2, [PrivilegeOperate] 3,
 	// [PrivilegeManage] 4, [PrivilegeAdminister] 5 — the representation
 	// [ClusterDescription]'s privilege maps use.
 	Privilege uint8

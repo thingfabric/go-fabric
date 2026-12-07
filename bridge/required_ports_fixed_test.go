@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -108,7 +107,7 @@ func TestTypedNilPortIsNotAttached(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, err := range []error{
-		b.AttachACLLister((*store.Store)(nil)),
+		b.AttachACLLister((*noGrantACL)(nil)),
 		b.AttachSessionLookup((*missLookup)(nil)),
 		b.AttachSessionRegistry((*operational.Manager)(nil)),
 		b.AttachCaseHandlerProvider((*PerExchangeCaseProvider)(nil)),

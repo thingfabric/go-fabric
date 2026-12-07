@@ -10,6 +10,7 @@ import (
 	"net"
 	"slices"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -248,13 +249,13 @@ func (f *fabricGroups) hasEndpoints(groupID datatype.GroupID) bool {
 // the group id and whose targets are the group's endpoints. Mirrors matter.js
 // GroupcastServer #emitAuxAcl (core§11.27.10: sender-only memberships get
 // none); the entries carry AuxiliaryType Groupcast on the wire.
-func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if err := m.ensureAllLoaded(ctx, loadOnDemand); err != nil {
 		return nil, err
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var out []store.ACLEntry
+	var out []contract.ACLEntry
 	for _, idx := range m.fabricIndexesLocked() {
 		if fabricIndex != 0 && idx != fabricIndex {
 			continue
@@ -263,12 +264,12 @@ func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricI
 			if !ms.HasAuxiliaryACL || len(ms.Endpoints) == 0 {
 				continue
 			}
-			targets := make([]store.ACLTarget, 0, len(ms.Endpoints))
+			targets := make([]contract.ACLTarget, 0, len(ms.Endpoints))
 			for _, ep := range ms.Endpoints {
-				targets = append(targets, store.ACLTarget{Endpoint: &ep})
+				targets = append(targets, contract.ACLTarget{Endpoint: &ep})
 			}
-			out = append(out, store.ACLEntry{
-				FabricIndex: idx, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup,
+			out = append(out, contract.ACLEntry{
+				FabricIndex: idx, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeGroup,
 				Subjects: []uint64{uint64(ms.GroupID)}, Targets: targets,
 			})
 		}

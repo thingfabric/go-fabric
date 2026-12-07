@@ -13,7 +13,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	mstore "thingfabric.dev/go-fabric/store"
 )
 
 // The edges of the auxiliary ACL's synchronisation and read that no other
@@ -27,7 +26,7 @@ type failingAuxSource struct {
 	failing bool
 }
 
-func (s *failingAuxSource) AuxiliaryACL(ctx context.Context, fabric datatype.FabricIndex) ([]mstore.ACLEntry, error) {
+func (s *failingAuxSource) AuxiliaryACL(ctx context.Context, fabric datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.mu.Lock()
 	failing := s.failing
 	s.mu.Unlock()

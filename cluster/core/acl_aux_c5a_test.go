@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	mstore "thingfabric.dev/go-fabric/store"
 )
 
 // failOnceAuxSourceA1 is a deferAuxSource whose next AuxiliaryACL, once
@@ -22,7 +21,7 @@ type failOnceAuxSourceA1 struct {
 	fail atomic.Bool
 }
 
-func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f datatype.FabricIndex) ([]mstore.ACLEntry, error) {
+func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if s.fail.CompareAndSwap(true, false) {
 		return nil, errInjectedIO
 	}

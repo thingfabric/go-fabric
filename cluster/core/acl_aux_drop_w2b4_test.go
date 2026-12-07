@@ -33,7 +33,7 @@ type auxSourceW2B4 struct {
 	release chan struct{}
 }
 
-func (s *auxSourceW2B4) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (s *auxSourceW2B4) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.reads.Add(1)
 	s.mu.Lock()
 	hold := s.hold

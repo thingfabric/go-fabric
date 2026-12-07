@@ -191,7 +191,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	epochs := a.auxEpochsLocked(actor, deferred)
 	maps.Copy(epochs, noted)
 	a.mu.Unlock()
-	entries, err := src.AuxiliaryACL(ctx, 0)
+	entries, err := auxiliaryEntries(ctx, src, 0)
 	if err != nil {
 		if f, ok := requestFabricOf(actor); ok {
 			deferred = mergeAuxContexts(map[datatype.FabricIndex]context.Context{f: actor}, deferred)
@@ -389,7 +389,7 @@ func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fab
 	if filtered && !local {
 		scope = fabricIndex
 	}
-	entries, err := src.AuxiliaryACL(ctx, scope)
+	entries, err := auxiliaryEntries(ctx, src, scope)
 	if err != nil {
 		return nil, false
 	}

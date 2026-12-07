@@ -422,7 +422,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 
 	// Access control fails closed without a lister; the stored ACL is what
 	// a commissioner writes (main.go:230-233 at b4ea1f96^).
-	if err := n.br.AttachACLLister(n.st); err != nil {
+	if err := n.br.AttachACLLister(mattercore.StoredACL{Store: n.st}); err != nil {
 		return nil, fmt.Errorf("node: ACL lister: %w", err)
 	}
 	// Group messaging and the auxiliary ACL, over the restored group state

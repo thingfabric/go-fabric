@@ -164,7 +164,7 @@ type AccessControl struct {
 type AuxiliaryACLSource interface {
 	// AuxiliaryACL returns the entries of one fabric, or of every fabric
 	// for fabricIndex 0.
-	AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
+	AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error)
 	// Fabrics lists the fabrics that exist.
 	Fabrics(ctx context.Context) ([]datatype.FabricIndex, error)
 	// OnGroupcastChanged registers fn for a change that may move the
@@ -1700,12 +1700,12 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // 286-302 at db91886c, #handleAccessControlListChange returns when the
 // context has no session's fabric). No callback runs while the lock is held: the version
 // moves after its release.
-func (a *AccessControl) EnsureEntry(ctx context.Context, entry store.ACLEntry) (added bool, err error) {
+func (a *AccessControl) EnsureEntry(ctx context.Context, entry contract.ACLEntry) (added bool, err error) {
 	fabric := entry.FabricIndex
 	if !fabric.IsValid() {
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: fabric index %d is not valid", fabric)
 	}
-	added, err = a.ensureEntryLocked(ctx, entry)
+	added, err = a.ensureEntryLocked(ctx, storeACLEntry(entry))
 	if added {
 		a.dataVersion.Bump()
 	}

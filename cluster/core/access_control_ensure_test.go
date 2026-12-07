@@ -90,14 +90,14 @@ func TestAccessControlEnsureEntry(t *testing.T) {
 	entry := operateEntry(r.committed, 1, 0x0029)
 
 	v0 := r.a.MatterDataVersion()
-	if added, err := r.a.EnsureEntry(ctx, entry); err != nil || !added {
+	if added, err := r.a.EnsureEntry(ctx, contractACLEntry(entry)); err != nil || !added {
 		t.Fatalf("first EnsureEntry = %v, %v; want stored", added, err)
 	}
 	v1 := r.a.MatterDataVersion()
 	if v1 == v0 {
 		t.Error("the stored entry did not move the DataVersion")
 	}
-	if added, err := r.a.EnsureEntry(ctx, entry); err != nil || added {
+	if added, err := r.a.EnsureEntry(ctx, contractACLEntry(entry)); err != nil || added {
 		t.Fatalf("second EnsureEntry = %v, %v; want nothing stored", added, err)
 	}
 	if r.a.MatterDataVersion() != v1 {
@@ -120,7 +120,7 @@ func TestAccessControlEnsureEntry(t *testing.T) {
 		{"unlisted fabric", 9, false},
 		{"invalid fabric index", 0, true},
 	} {
-		added, err := r.a.EnsureEntry(ctx, operateEntry(c.fabric, 1, 0x0029))
+		added, err := r.a.EnsureEntry(ctx, contractACLEntry(operateEntry(c.fabric, 1, 0x0029)))
 		if added || (err != nil) != c.err {
 			t.Errorf("%s: EnsureEntry = %v, %v; want nothing stored, error %t", c.name, added, err, c.err)
 		}
@@ -150,7 +150,7 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		wg.Go(func() {
 			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
 		})
-		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, node) })
+		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, contractACLEntry(node)) })
 		wg.Wait()
 		if werr != nil || eerr != nil {
 			t.Fatalf("write %v, EnsureEntry %v", werr, eerr)

@@ -31,7 +31,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // handFormServer is a server of a cluster whose requests the bridge decodes
@@ -162,7 +161,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 				return
 			}
 			// Through the dispatcher: the refusal is the command's answer.
-			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+			d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterDescribe().ID, Command: c.cmd}
 			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, c.fields); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)

@@ -7,8 +7,8 @@ import (
 	"context"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // addLocalOperateEntry adds an Operate entry for CASE, no subject, one
@@ -23,9 +23,9 @@ import (
 // stored; event names the log line (<event>_add).
 func (n *Node) addLocalOperateEntry(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber, cluster datatype.ClusterID, event string) bool {
 	ep, cl := epID, cluster
-	added, err := n.root.AccessControl.EnsureEntry(ctx, store.ACLEntry{
-		FabricIndex: fabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE,
-		Targets: []store.ACLTarget{{Endpoint: &ep, Cluster: &cl}},
+	added, err := n.root.AccessControl.EnsureEntry(ctx, contract.ACLEntry{
+		FabricIndex: fabricIndex, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE,
+		Targets: []contract.ACLTarget{{Endpoint: &ep, Cluster: &cl}},
 	})
 	if err != nil {
 		n.logger.Warn(event+"_add", slog.Any("err", err))
