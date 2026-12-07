@@ -726,11 +726,23 @@ func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 }
 
 // TestServeRefusesANonCASESession: a request a peer opens on a session
-// that is not CASE — a commissionee's PASE session carries no fabric — is
-// answered UnsupportedAccess before anything is dispatched, whatever the
-// dispatcher's ACL would say (review II, R2-P6-acl-2108).
+// that is not CASE — a commissionee's PASE session carries no fabric, and
+// a session that names no peer node has no subject — is answered
+// UnsupportedAccess before anything is dispatched, whatever the
+// dispatcher's ACL would say (review II, R2-P6-acl-2108; W5 B7 L3).
 func TestServeRefusesANonCASESession(t *testing.T) {
 	t.Parallel()
+	for _, sess := range []struct {
+		name   string
+		fabric datatype.FabricIndex
+		peer   datatype.NodeID
+	}{{"no fabric", 0, 0x2222}, {"no peer node", 1, 0}} {
+		testServeRefusesOn(t, sess.name, sess.fabric, sess.peer)
+	}
+}
+
+func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricIndex, peerNode datatype.NodeID) {
+	t.Helper()
 	for name, req := range map[string]struct {
 		opcode  uint8
 		payload func(t *testing.T) []byte
@@ -740,10 +752,10 @@ func TestServeRefusesANonCASESession(t *testing.T) {
 		"invoke": {im.OpcodeInvokeRequest, func(t *testing.T) []byte { t.Helper(); return invokeRequest(t, false, false, 20) }},
 		"timed":  {im.OpcodeTimedRequest, func(t *testing.T) []byte { t.Helper(); return timedRequest(t, 1000) }},
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(session+"/"+name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				s := newScriptedOn(t, nil, 0)
+				s := newScriptedFor(t, nil, fabric, peerNode)
 				reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 				reg.Register(s.mgr)
 				t.Cleanup(func() { s.mgr.SetProtocolHandler(im.InteractionModelProtocolID, nil) })
@@ -754,7 +766,7 @@ func TestServeRefusesANonCASESession(t *testing.T) {
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				if len(d.writes)+len(d.timed) != 0 {
-					t.Fatalf("dispatched %d writes and %d invokes on a session without a fabric", len(d.writes), len(d.timed))
+					t.Fatalf("dispatched %d writes and %d invokes on a session with %s", len(d.writes), len(d.timed), session)
 				}
 			})
 		})
