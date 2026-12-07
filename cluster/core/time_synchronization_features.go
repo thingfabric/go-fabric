@@ -527,11 +527,20 @@ func (t *TimeSynchronization) settleLocked(ctx context.Context, p *pending) {
 	if !ok {
 		return
 	}
+	state := t.updateDSTOffsetStateLocked(ctx, p)
+	if state == timeStateInvalid && len(t.state.dstOffset) > 0 {
+		// The cut of the DST list was not stored (the list is cut in
+		// memory, R2-P6-store-1266): the time zones are left unsettled,
+		// so settledAt stays and the timer runs again at once, where
+		// chip's next read finds the DST state Active and settles them
+		// (B6 Nachlese N4a). The cut in memory makes the second run go
+		// past this point.
+		return
+	}
 	// Settled up to now whatever the states answer: a transition chip's
 	// read would leave standing (an empty DST list keeps the time zones
 	// unsettled) is not fired again.
 	t.settledAt = now
-	state := t.updateDSTOffsetStateLocked(ctx, p)
 	if state == timeStateInvalid {
 		return
 	}
