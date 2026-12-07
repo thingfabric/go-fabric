@@ -59,7 +59,7 @@ Admin-gated. Die Handler rufen die go-fabric-Facade: `node.Node.RemoveFabric`,
 mDNS-Advertiser, den Fabric-Store (Lesekarte §2).
 
 Loom-spezifisch ist nur die Auswahl: ein „exposable item" ist ein
-`matteradapter.Candidate{Key SourceKey, DisplayName, ChannelType, Verdict eligibility.Verdict}`
+`matteradapter.Candidate{Key SourceKey, DisplayName, ChannelType, Verdict contract.EligibilityVerdict}`
 (`candidates.go:28-33`), der Schlüssel fünfteilig
 (`CentralName|DeviceAddress|ChannelNo|DPKind|DPKey`), der Speicher ein
 `matterendpoint.Store` mit `Get/List/Upsert/CountEnabled`
@@ -149,7 +149,7 @@ type ExposureProvider interface {
 }
 ```
 
-`Verdict` ist go-fabric `eligibility.Verdict` (State, DeviceType, Clusters,
+`Verdict` ist go-fabric `contract.EligibilityVerdict` (State, DeviceType, Clusters,
 Reason). `Source` sagt, woher ein Verdikt kommt (Regel, Override, Label,
 Assist), damit die Seite die Schichtung aus 0.4 anzeigen kann. Loom
 implementiert den Provider über `matteradapter.Candidate` und seinen

@@ -120,7 +120,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 
 	// Half one: the advertised verdict.
 	verdict := eligibility.Classify(src)
-	if verdict.State != eligibility.StateMappable {
+	if verdict.State != contract.EligibilityMappable {
 		t.Fatalf("Classify(host source) state = %v (%s), want Mappable", verdict.State, verdict.Reason)
 	}
 	if verdict.DeviceType != hostFlowDeviceType {
