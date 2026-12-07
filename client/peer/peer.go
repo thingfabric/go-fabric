@@ -232,18 +232,19 @@ func (p *Peer) start() {
 }
 
 // goWork runs fn as one of the peer's workers (matter.js Peer.#workers),
-// unless the peer is closed.
-func (p *Peer) goWork(fn func()) {
+// unless the peer is closed; it reports whether fn was started.
+func (p *Peer) goWork(fn func()) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
-		return
+		return false
 	}
 	p.workers.Add(1)
 	go func() {
 		defer p.workers.Done()
 		fn()
 	}()
+	return true
 }
 
 // onServiceChanged: an operational TXT record states SII, SAI, SAT, T and
@@ -461,14 +462,18 @@ func (p *Peer) addSession(s *exchange.Session) {
 	p.mu.Unlock()
 	p.sessionAdded()
 	p.events.sessionAdded.Emit(p.log, observerPanic, "session_added", s)
-	p.goWork(func() {
+	// The worker ends the follow; a peer closed since the unlock starts
+	// none, so the follow ends here.
+	if !p.goWork(func() {
 		defer stopFollow()
 		select {
 		case <-s.Closing():
 			p.removeSession(s)
 		case <-p.ctx.Done():
 		}
-	})
+	}) {
+		stopFollow()
+	}
 }
 
 // followAddressLocked makes the session's address the operational address
