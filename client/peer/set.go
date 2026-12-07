@@ -244,6 +244,7 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 	s.peers = append(s.peers, p)
 	s.mu.Unlock()
 	s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
+	close(p.announced)
 	p.start()
 	return p, nil
 }

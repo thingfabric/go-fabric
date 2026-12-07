@@ -55,6 +55,12 @@ type Peer struct {
 
 	// events are the peer's observers (observer.go).
 	events peerEvents
+	// announced is closed once the set's peer-added observers returned
+	// for the peer ([Set.OnPeerAdded]); addSession waits for it, so a
+	// session another goroutine hands the published peer meanwhile (an
+	// Adopt of the same address) reaches the session observers those
+	// observers register. nil for a peer that is never announced.
+	announced chan struct{}
 
 	// icdAwait reports a sleeping LIT ICD peer the controller awaits
 	// (SetICDAwait); nil for a peer that is no registered ICD.
@@ -211,6 +217,8 @@ func newPeer(s *Set, d Descriptor, fabric handshake.Fabric) *Peer {
 		ctx:     ctx,
 		cancel:  cancel,
 		desc:    d.clone(),
+
+		announced: make(chan struct{}),
 	}
 	p.status = p.service.Status()
 	if d.OperationalAddress != nil {
@@ -419,7 +427,16 @@ func (p *Peer) save() (again bool) {
 // the session's (UDP branch of Peer.ts:141-166), the session's reported
 // parameters replace the descriptor's when it reported any (:176-178),
 // and the session leaves the peer when it begins to close (:168-174).
+//
+// It first waits until the set announced the peer ([Set.OnPeerAdded]):
+// the observers of the set see every session of the peer, also one an
+// Adopt of the same address hands it while the call that created the
+// peer still runs them. This module's guarantee: matter.js's PeerSet emits
+// no per-peer addition.
 func (p *Peer) addSession(s *exchange.Session) {
+	if p.announced != nil {
+		<-p.announced
+	}
 	// The discovered addresses are read before the lock: the read waits
 	// for the discovery loop, and the peer's lock held across it would
 	// hold every session read behind a busy loop (review II,

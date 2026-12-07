@@ -649,7 +649,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 472,
+    "line": 473,
     "citation": "NodeSession.ts:311-314",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerLoss",
@@ -658,7 +658,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 480,
+    "line": 481,
     "citation": "NodeSession.ts:354-362",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "deferredClose",

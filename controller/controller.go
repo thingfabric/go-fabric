@@ -630,7 +630,9 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 		return err
 	}
 	// The controller observes its peers as a host would: the reboot armer
-	// first, then the diagnostic trace.
+	// first, then the diagnostic trace. Both see every session of a peer,
+	// also one an Adopt of the same address hands it while they register:
+	// the peer takes it only once they returned (peer.Set.OnPeerAdded).
 	c.peers.OnPeerAdded(func(p *peer.Peer) {
 		p.OnSessionAdded(c.sessionAdded)
 	})

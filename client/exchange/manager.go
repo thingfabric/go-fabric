@@ -717,8 +717,9 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // the close emits the graceful close that sends CloseSession
 // (NodeSession.ts:490-492 at db91886c). From :311 on the establishment
 // is declined (NodeSession.ts:245-247 at b25ed960). [Manager.Initiate]
-// refuses only a closed session, so the CloseSession's own exchange
-// still opens.
+// refuses a closed or lost session but not a closing one, so the
+// CloseSession's own exchange still opens; a lost session gets no
+// CloseSession at all.
 func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Lock()
 	if s.closed {
@@ -822,6 +823,10 @@ type exchangeKey struct {
 // 0xFFFF (:794-808), skipping an id an open exchange this node started on
 // s still holds (#freeExchangeIdFor, :189-199 at db021da0), and the
 // exchange is indexed apart from received ones.
+//
+// A session closed, released or lost to its peer takes no new exchange:
+// Initiate returns [ErrSessionClosed] ([Session.addExchange]). A session
+// merely closing still does.
 func (m *Manager) Initiate(s *Session, protocol uint16, opts Options) (*Exchange, error) {
 	if s.IsClosed() {
 		return nil, ErrSessionClosed

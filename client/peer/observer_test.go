@@ -4,6 +4,7 @@
 package peer
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -145,6 +146,43 @@ func TestEventsReachEveryObserverOnce(t *testing.T) {
 		}
 		if m, o := module.updated.Load(), host.updated.Load(); m == 0 || m != o {
 			t.Fatalf("updated: module %d, host %d, want the same count", m, o)
+		}
+	})
+}
+
+// TestPeerAddedObserversSeeAnAdoptedSession: a session an Adopt of the
+// same address hands a peer while the call that created it still runs the
+// set's peer-added observers waits until they returned, so the session
+// observer they register sees it (review W2, L2). Before, the Adopt found
+// the published peer, the session was added and announced to no observer,
+// and the controller's reboot armer and diagnostic trace missed it.
+func TestPeerAddedObserversSeeAnAdoptedSession(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t, nil)
+		entered, release := make(chan struct{}), make(chan struct{})
+		var seen atomic.Int32
+		h.set.OnPeerAdded(func(p *Peer) {
+			close(entered)
+			<-release
+			p.OnSessionAdded(func(*exchange.Session) { seen.Add(1) })
+		})
+		go func() { _, _ = h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)}) }()
+		<-entered
+		s := h.secureSession(t, 0x21, udpAddr(addr1))
+		adopted := make(chan *Peer, 1)
+		go func() { adopted <- h.set.Adopt(s) }()
+		synctest.Wait()
+		if len(adopted) != 0 {
+			t.Error("the Adopt returned while the peer-added observer still ran")
+		}
+		close(release)
+		if p := <-adopted; p == nil || !slices.Contains(p.Sessions(), s) {
+			t.Fatalf("Adopt = %v, want the peer holding the session", p)
+		}
+		synctest.Wait()
+		if n := seen.Load(); n != 1 {
+			t.Fatalf("the session observer saw %d sessions, want the adopted one", n)
 		}
 	})
 }
