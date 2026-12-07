@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -84,13 +85,13 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 	site := quietSite(t)
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	user := []userlabeldef.LabelStruct{{Label: "note", Value: "spare"}}
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}},
 		userlabeldef.Declare{Initial: userlabeldef.Patch{LabelList: &user}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plug, err := device.NewOnOffPlugInUnit(device.Options{StableKey: device.StringKey("plug"), Name: "Plug"})
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "Plug"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 func TestOnAttributeChanged(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

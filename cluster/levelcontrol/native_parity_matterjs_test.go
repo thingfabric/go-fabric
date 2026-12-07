@@ -289,7 +289,7 @@ func TestNativeSourceCommands(t *testing.T) {
 			t.Errorf("%s: device saw %q, want %q", s.name, got, s.want)
 		}
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != uint8(250) {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel); v != uint8(250) {
 		t.Errorf("CurrentLevel = %v, want the device's 250", v)
 	}
 }
@@ -500,10 +500,10 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 		},
 	}
 	srv, d := nativeServer(100, true, false, cfg)
-	if v, _ := srv.MatterRead(lvldef.AttrOptions); v != levelcontrol.OptionExecuteIfOff {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrOptions); v != levelcontrol.OptionExecuteIfOff {
 		t.Errorf("Options = %v, want the configured 1", v)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != uint8(80) {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrOnLevel); v != uint8(80) {
 		t.Errorf("OnLevel = %v, want the configured 80", v)
 	}
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(30)); err != nil {
@@ -518,7 +518,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	if want := []string{"1/30", "1/null", "0/null"}; !slices.Equal(saved, want) {
 		t.Errorf("persisted %q, want %q", saved, want)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrOnLevel); v != nil {
 		t.Errorf("OnLevel = %v, want null", v)
 	}
 	refuse = fail
@@ -528,10 +528,10 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(1)); !errors.Is(err, fail) {
 		t.Errorf("refused persist: %v, want %v", err, fail)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrOnLevel); v != nil {
 		t.Errorf("OnLevel after a refused write = %v, want null kept", v)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOptions); v != uint8(0) {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrOptions); v != uint8(0) {
 		t.Errorf("Options after a refused write = %v, want 0 kept", v)
 	}
 
@@ -550,7 +550,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	d.mu.Unlock()
 	_, err := srv.MatterInvoke(ctx, lvldef.CmdStep, lvldef.StepRequest{StepSize: 1, TransitionTime: spec.NullOf[uint16]()})
 	wantStatus(t, err, im.StatusFailure)
-	if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel); v != nil {
 		t.Errorf("CurrentLevel of an unknown level = %v, want null", v)
 	}
 	d.take()

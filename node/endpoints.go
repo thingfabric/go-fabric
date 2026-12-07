@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"slices"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -110,14 +111,14 @@ func descriptorLists(ep *endpoint.Endpoint) (types []DeviceTypeInfo, parts []dat
 		if srv == nil || srv.MatterDescribe().ID != descdef.ClusterID {
 			continue
 		}
-		if v, ok := srv.MatterRead(descdef.AttrDeviceTypeList); ok {
+		if v, ok := srv.MatterRead(context.Background(), descdef.AttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
 					types = append(types, DeviceTypeInfo{ID: dt.DeviceType, Revision: dt.Revision})
 				}
 			}
 		}
-		if v, ok := srv.MatterRead(descdef.AttrPartsList); ok {
+		if v, ok := srv.MatterRead(context.Background(), descdef.AttrPartsList); ok {
 			if list, ok := v.([]datatype.EndpointNumber); ok {
 				parts = slices.Clone(list)
 			}

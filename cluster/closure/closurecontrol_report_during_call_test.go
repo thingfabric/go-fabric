@@ -90,12 +90,12 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			}
 			mainState := func(t *testing.T, srv *closure.ControlServer) closuredef.MainStateEnum {
 				t.Helper()
-				v, _ := srv.MatterRead(closuredef.AttrMainState)
+				v, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState)
 				return closuredef.MainStateEnum(v.(uint8))
 			}
 			target := func(t *testing.T, srv *closure.ControlServer) *closuredef.OverallTargetStateStruct {
 				t.Helper()
-				v, _ := srv.MatterRead(closuredef.AttrOverallTargetState)
+				v, _ := srv.MatterRead(context.Background(), closuredef.AttrOverallTargetState)
 				return v.(*closuredef.OverallTargetStateStruct)
 			}
 			invoke := func(t *testing.T, srv *closure.ControlServer, cmd datatype.CommandID, fields any) {

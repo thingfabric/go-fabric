@@ -97,11 +97,11 @@ func TestOTAProviderEndpoint(t *testing.T) {
 		t.Fatalf("endpoint %d device type 0x%04X parent %d", ep.ID, ep.DeviceType, ep.ParentEndpointID)
 	}
 	d := descriptorOf(t, ep)
-	dts, _ := d.MatterRead(0x0000)
+	dts, _ := d.MatterRead(context.Background(), 0x0000)
 	if got := dts.([]descdef.DeviceTypeStruct); len(got) != 1 || got[0].DeviceType != 0x0014 || got[0].Revision != 1 {
 		t.Fatalf("DeviceTypeList %+v", got)
 	}
-	servers, _ := d.MatterRead(0x0001)
+	servers, _ := d.MatterRead(context.Background(), 0x0001)
 	if got := servers.([]datatype.ClusterID); !slices.Contains(got, 0x0029) || !slices.Contains(got, 0x001D) || slices.Contains(got, 0x0039) {
 		t.Fatalf("ServerList %v", got)
 	}

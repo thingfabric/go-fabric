@@ -158,15 +158,15 @@ func TestEvseChargingSchedule(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeTargetTime); v != nil {
+	if v, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeTargetTime); v != nil {
 		t.Errorf("NextChargeTargetTime %v before charging is enabled", v)
 	}
 	req := evsedef.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MinimumChargeCurrent: 6000, MaximumChargeCurrent: 60000}
 	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdEnableCharging, req); err != nil {
 		t.Fatal(err)
 	}
-	target, _ := s.MatterRead(evsedef.AttrNextChargeTargetTime)
-	start, _ := s.MatterRead(evsedef.AttrNextChargeStartTime)
+	target, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeTargetTime)
+	start, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeStartTime)
 	now := uint32(e.now().Unix() - 946684800)                         //nolint:gosec // test clock
 	if tt, ok := target.(uint32); !ok || tt != (now/60+1439-600)*60 { // 23:59 local, today
 		t.Errorf("NextChargeTargetTime %v", target)
@@ -174,25 +174,25 @@ func TestEvseChargingSchedule(t *testing.T) {
 	if st, ok := start.(uint32); !ok || st != now { // 1000 MWh at 32 A cannot finish: start now
 		t.Errorf("NextChargeStartTime %v", start)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeTargetSoC); v != uint8(100) {
+	if v, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeTargetSoC); v != uint8(100) {
 		t.Errorf("NextChargeTargetSoC %v", v)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeRequiredEnergy); v != nil {
+	if v, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v", v)
 	}
 	// With the vehicle's SoC known, the energy is the SoC gap.
 	fire(t, e, triggerEvseSetSoCLow)
 	e.computeChargingSchedule()
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeRequiredEnergy); v != nil {
+	if v, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v with SoC", v)
 	}
-	if st, _ := s.MatterRead(evsedef.AttrNextChargeStartTime); st == start {
+	if st, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeStartTime); st == start {
 		t.Errorf("NextChargeStartTime did not move with the SoC: %v", st)
 	}
 	if _, err := s.MatterInvoke(context.Background(), evsedef.CmdClearTargets, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := s.MatterRead(evsedef.AttrNextChargeTargetTime); v != nil {
+	if v, _ := s.MatterRead(context.Background(), evsedef.AttrNextChargeTargetTime); v != nil {
 		t.Errorf("NextChargeTargetTime %v after ClearTargets", v)
 	}
 	s.Close()

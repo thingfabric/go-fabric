@@ -32,7 +32,7 @@ func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 	if f.p.MatterDescribe().ID != 0x0029 || provdef.Revision != 1 {
 		t.Fatalf("cluster 0x%04X revision %d", f.p.MatterDescribe().ID, provdef.Revision)
 	}
-	if v, ok := f.p.MatterRead(cluster.AttrGlobalClusterRevision); !ok || v != uint16(1) {
+	if v, ok := f.p.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); !ok || v != uint16(1) {
 		t.Fatalf("ClusterRevision %v %v", v, ok)
 	}
 	if got := f.p.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x02, 0x04}) {

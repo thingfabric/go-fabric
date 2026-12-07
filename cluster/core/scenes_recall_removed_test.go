@@ -79,7 +79,7 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 			if light.during != nil {
 				t.Fatal("the recall applied nothing")
 			}
-			v, _ := s.MatterReadFiltered(fabric1, 0x0002)
+			v, _ := s.MatterRead(fabric1, 0x0002)
 			for _, si := range v.([]core.SceneInfoStruct) {
 				if si.FabricIndex == 1 && si.SceneValid {
 					t.Errorf("FabricSceneInfo %+v: valid for a scene the table no longer holds", si)

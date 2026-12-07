@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -40,7 +41,7 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 		servers = append(servers, srv)
 		decls = append(decls, HostServer(srv))
 	}
-	root, err := newRootNode(testOptions("root"), decls...)
+	root, err := newRootNode(t.Context(), testOptions("root"), decls...)
 	if err != nil {
 		t.Fatalf("newRootNode over HostServer: %v", err)
 	}
@@ -67,7 +68,7 @@ func TestHostServerResolvesTheGeneratedDeclaration(t *testing.T) {
 		t.Fatalf("HostServer(OnOff server) = %#v, want onoffdef.Declare{HostServer: srv}", HostServer(srv))
 	}
 	opts := testOptions("lamp")
-	if _, err := NewOnOffLight(opts, HostServer(srv), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "declared twice") {
+	if _, err := NewOnOffLight(context.Background(), opts, HostServer(srv), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "declared twice") {
 		t.Errorf("HostServer beside the typed Declare: %v, want declared twice", err)
 	}
 
@@ -76,10 +77,10 @@ func TestHostServerResolvesTheGeneratedDeclaration(t *testing.T) {
 	if !ok || o.decl.Server != vendor || !o.undeclared {
 		t.Errorf("HostServer(manufacturer-specific) = %#v, want WithServer's mount", HostServer(vendor))
 	}
-	if _, err := NewOnOffLight(opts, HostServer(vendor)); err != nil {
+	if _, err := NewOnOffLight(context.Background(), opts, HostServer(vendor)); err != nil {
 		t.Errorf("a manufacturer-specific server over HostServer: %v", err)
 	}
-	if _, err := NewOnOffLight(opts, HostServer(nil)); !errors.Is(err, ErrConfiguration) {
+	if _, err := NewOnOffLight(context.Background(), opts, HostServer(nil)); !errors.Is(err, ErrConfiguration) {
 		t.Errorf("HostServer(nil): %v, want ErrConfiguration", err)
 	}
 }

@@ -125,7 +125,7 @@ func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 		if current == uint32(7) {
 			want = uint32(7)
 		}
-		if v, _ := srv.MatterRead(sadef.AttrCurrentArea); v != want {
+		if v, _ := srv.MatterRead(context.Background(), sadef.AttrCurrentArea); v != want {
 			t.Errorf("CurrentArea %v: the server reads %v, want %v", current, v, want)
 		}
 	}
@@ -147,7 +147,7 @@ func TestMicrowaveModeStartsInTheDeclaredMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(mwomdef.AttrCurrentMode); v != uint8(1) {
+	if v, _ := srv.MatterRead(context.Background(), mwomdef.AttrCurrentMode); v != uint8(1) {
 		t.Errorf("CurrentMode %v, want 1", v)
 	}
 }
@@ -257,10 +257,10 @@ func TestOperationalStateStartsFromTheDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opdef.OperationalStateRunning) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opdef.OperationalStateRunning) {
 		t.Errorf("OperationalState %v", v)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase %v", v)
 	}
 
@@ -358,11 +358,11 @@ func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 func TestAPartIsNotBoundOnItsOwn(t *testing.T) {
 	t.Parallel()
 
-	owner, err := NewBridgedNode(testOptions("owner"))
+	owner, err := NewBridgedNode(context.Background(), testOptions("owner"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := NewOnOffLight(testOptions("part"))
+	part, err := NewOnOffLight(context.Background(), testOptions("part"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestADeclarationMustStateItsOwnCluster(t *testing.T) {
 	t.Parallel()
 
 	for _, d := range []badDeclaration{{id: 6, declares: 8}, {id: 0, declares: 0}} {
-		if _, err := NewOnOffLight(testOptions("bad"), d); !errors.Is(err, ErrConfiguration) {
+		if _, err := NewOnOffLight(context.Background(), testOptions("bad"), d); !errors.Is(err, ErrConfiguration) {
 			t.Errorf("declaration %+v: %v, want ErrConfiguration", d, err)
 		}
 	}
@@ -415,7 +415,7 @@ func TestAHookForAClusterThatIsNotMounted(t *testing.T) {
 	t.Parallel()
 
 	attach := func(contract.ClusterServer) error { return nil }
-	_, err := NewOnOffLight(testOptions("hooked"), clusterOption{decl: specserver.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: attach}})
+	_, err := NewOnOffLight(context.Background(), testOptions("hooked"), clusterOption{decl: specserver.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: attach}})
 	if !errors.Is(err, ErrConfiguration) {
 		t.Errorf("a hook for an unmounted cluster: %v, want ErrConfiguration", err)
 	}

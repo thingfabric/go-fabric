@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type FlowSensor struct{ *Device }
 // NewFlowSensor returns a FlowSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type FlowSensorID (see [New]).
-func NewFlowSensor(opts Options, decls ...Declaration) (*FlowSensor, error) {
-	d, err := FromSpec(Spec{Type: FlowSensorID, Options: opts, Declarations: decls})
+func NewFlowSensor(ctx context.Context, opts Options, decls ...Declaration) (*FlowSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: FlowSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

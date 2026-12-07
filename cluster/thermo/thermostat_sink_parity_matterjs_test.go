@@ -115,7 +115,7 @@ func TestSinkStatusErrorPassesThrough(t *testing.T) {
 	if got := sinkStatus(t, err); got != im.StatusBusy {
 		t.Errorf("status = %s, want BUSY", got)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
 		t.Errorf("SystemMode = %v after a refusal, want Auto", v)
 	}
 }
@@ -134,7 +134,7 @@ func TestSinkSeesSystemModeAndTheCompanions(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeCool)); err != nil {
 		t.Fatalf("SystemMode: %v", err)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
 		t.Errorf("SystemMode = %v, want Cool", v)
 	}
 	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
@@ -278,7 +278,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	defer unsub()
 
 	srv.SetSystemMode(uint8(tdef.SystemModeHeat))
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
 	srv.SetOccupiedHeatingSetpoint(2500)
@@ -311,11 +311,11 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
 	srv.SetSystemMode(uint8(tdef.SystemModeCool))
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat kept", v)
 	}
 	srv.SetOccupiedCoolingSetpoint(2000) // no COOL: ignored
-	if _, ok := srv.MatterRead(tdef.AttrOccupiedCoolingSetpoint); ok {
+	if _, ok := srv.MatterRead(context.Background(), tdef.AttrOccupiedCoolingSetpoint); ok {
 		t.Error("OccupiedCoolingSetpoint served without COOL")
 	}
 }

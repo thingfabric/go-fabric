@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -278,17 +279,16 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 	}
 }
 
-// hostScopedReader is a host's own FabricScopedReader on the
-// OperationalCredentials cluster id: its filtered read answers (nil,
-// false) for every attribute, and its MatterRead answers every one.
+// hostScopedReader is a host's own server on the OperationalCredentials
+// cluster id: its read on a request for a fabric-scoped attribute fails
+// (nil, false), and it answers every other read.
 type hostScopedReader struct{}
 
-func (hostScopedReader) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (hostScopedReader) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if cluster.ScopedReadFailed(ctx, 0x003E, attrID) {
+		return nil, false
+	}
 	return []uint8{1, 2}, true
-}
-
-func (hostScopedReader) MatterReadFiltered(context.Context, datatype.AttributeID) (any, bool) {
-	return nil, false
 }
 
 func (hostScopedReader) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
@@ -311,14 +311,12 @@ func (h hostScopedReader) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-var _ contract.FabricScopedReader = hostScopedReader{}
-
-// TestFabricScopedReaderNotOkOnARequest holds the rule for every
-// FabricScopedReader, a host's included: on a request, (nil, false) for a
-// fabric-scoped attribute it serves answers FAILURE, for one it does not
-// serve UNSUPPORTED_ATTRIBUTE, and for any other attribute — or with no
-// request behind the read — MatterRead answers.
-func TestFabricScopedReaderNotOkOnARequest(t *testing.T) {
+// TestFabricScopedReadNotOkOnARequest holds the rule for every server, a
+// host's included: on a request, (nil, false) for a fabric-scoped
+// attribute it serves answers FAILURE, for one it does not serve
+// UNSUPPORTED_ATTRIBUTE, and for any other attribute — or with no request
+// behind the read — MatterRead answers.
+func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(&Topology{
 		Endpoints: []*Endpoint{rootEndpointWith(hostScopedReader{}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},

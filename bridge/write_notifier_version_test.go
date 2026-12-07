@@ -156,7 +156,7 @@ type hostTemperature struct {
 	value int16
 }
 
-func (s *hostTemperature) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *hostTemperature) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != tempdef.AttrMeasuredValue {
 		return nil, false
 	}

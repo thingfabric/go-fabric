@@ -127,11 +127,11 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	if desc == nil {
 		t.Fatal("no Descriptor mounted")
 	}
-	v, _ := desc.MatterRead(0x0001) // ServerList
+	v, _ := desc.MatterRead(context.Background(), 0x0001) // ServerList
 	if list, _ := v.([]datatype.ClusterID); !slices.Equal(list, mounted) {
 		t.Errorf("ServerList = %v, want the mounted set %v", list, mounted)
 	}
-	v, _ = desc.MatterRead(0x0000) // DeviceTypeList
+	v, _ = desc.MatterRead(context.Background(), 0x0000) // DeviceTypeList
 	types, _ := v.([]descdef.DeviceTypeStruct)
 	wantRev, _ := schema.DeviceTypeRevision(deviceType)
 	if len(types) == 0 || types[0].DeviceType != deviceType || types[0].Revision != wantRev {

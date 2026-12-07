@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -46,8 +47,8 @@ type Chime struct{ *Device }
 // NewChime returns a Chime device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ChimeID (see [New]).
-func NewChime(opts Options, decls ...Declaration) (*Chime, error) {
-	d, err := FromSpec(Spec{Type: ChimeID, Options: opts, Declarations: decls})
+func NewChime(ctx context.Context, opts Options, decls ...Declaration) (*Chime, error) {
+	d, err := FromSpec(ctx, Spec{Type: ChimeID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

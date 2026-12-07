@@ -166,20 +166,20 @@ func TestDimensionReads(t *testing.T) {
 		cd.AttrOverflow:          uint8(cd.OverflowTopInside),
 		cd.AttrLatchControlModes: uint8(3),
 	} {
-		if got, ok := srv.MatterRead(attr); !ok || got != want {
+		if got, ok := srv.MatterRead(context.Background(), attr); !ok || got != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, got, ok, want)
 		}
 	}
-	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 10000 {
+	if v, _ := srv.MatterRead(context.Background(), cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 10000 {
 		t.Errorf("CurrentState %+v", v)
 	}
-	if _, ok := srv.MatterRead(cd.AttrTranslationDirection); ok {
+	if _, ok := srv.MatterRead(context.Background(), cd.AttrTranslationDirection); ok {
 		t.Error("TranslationDirection read without TR")
 	}
 	if err := srv.SetUnitRange(nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := srv.MatterRead(cd.AttrUnitRange); !ok || v != nil {
+	if v, ok := srv.MatterRead(context.Background(), cd.AttrUnitRange); !ok || v != nil {
 		t.Errorf("a null UnitRange reads %v", v)
 	}
 	if _, err := srv.MatterWrite(context.Background(), cd.AttrLimitRange, cd.RangePercent100thsStruct{}); err == nil {
@@ -189,20 +189,20 @@ func TestDimensionReads(t *testing.T) {
 		Features: cd.FeaturePositioning | cd.FeatureTranslation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, TranslationDirection: cd.TranslationDirectionUpward,
 	})
-	if v, _ := tr.MatterRead(cd.AttrTranslationDirection); v != uint8(cd.TranslationDirectionUpward) {
+	if v, _ := tr.MatterRead(context.Background(), cd.AttrTranslationDirection); v != uint8(cd.TranslationDirectionUpward) {
 		t.Errorf("TranslationDirection %v", v)
 	}
-	if v, ok := tr.MatterRead(cd.AttrCurrentState); !ok || v != nil {
+	if v, ok := tr.MatterRead(context.Background(), cd.AttrCurrentState); !ok || v != nil {
 		t.Errorf("a null CurrentState reads %v", v)
 	}
 	md := newDimension(t, closure.DimensionConfig{
 		Features: cd.FeaturePositioning | cd.FeatureModulation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, ModulationType: cd.ModulationTypeOpacity,
 	})
-	if v, _ := md.MatterRead(cd.AttrModulationType); v != uint8(cd.ModulationTypeOpacity) {
+	if v, _ := md.MatterRead(context.Background(), cd.AttrModulationType); v != uint8(cd.ModulationTypeOpacity) {
 		t.Errorf("ModulationType %v", v)
 	}
-	if v, ok := md.MatterRead(0xFFFC); !ok || v != md.FeatureMap() {
+	if v, ok := md.MatterRead(context.Background(), 0xFFFC); !ok || v != md.FeatureMap() {
 		t.Errorf("FeatureMap %v", v)
 	}
 }
@@ -428,7 +428,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	if changes != 3 || srv.MatterDataVersion() == held {
 		t.Errorf("a held-back change: %d changes, version %d → %d; want it told to the change listeners and the version advanced", changes, held, srv.MatterDataVersion())
 	}
-	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 6000 {
+	if v, _ := srv.MatterRead(context.Background(), cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 6000 {
 		t.Error("a held-back value does not read")
 	}
 	version := srv.MatterDataVersion()
@@ -484,7 +484,7 @@ func TestDimensionSetters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if v, ok := srv.MatterRead(cd.AttrTargetState); !ok || v != nil {
+	if v, ok := srv.MatterRead(context.Background(), cd.AttrTargetState); !ok || v != nil {
 		t.Errorf("a null TargetState reads %v", v)
 	}
 	if err := srv.SetTargetState(&cd.DimensionStateStruct{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {

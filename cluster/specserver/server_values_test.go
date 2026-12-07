@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -27,17 +28,17 @@ func TestServerDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := temp.MatterRead(temperaturemeasurement.AttrTolerance); !ok || v != uint16(0) {
+	if v, ok := temp.MatterRead(context.Background(), temperaturemeasurement.AttrTolerance); !ok || v != uint16(0) {
 		t.Errorf("Tolerance %#v (%v)", v, ok)
 	}
-	if v, ok := temp.MatterRead(temperaturemeasurement.AttrMeasuredValue); ok {
+	if v, ok := temp.MatterRead(context.Background(), temperaturemeasurement.AttrMeasuredValue); ok {
 		t.Errorf("MeasuredValue states no default, got %#v", v)
 	}
 	smoke, err := specserver.New(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []datatype.AttributeID{smokecoalarm.AttrUnmounted}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := smoke.MatterRead(smokecoalarm.AttrUnmounted); !ok || v != false {
+	if v, ok := smoke.MatterRead(context.Background(), smokecoalarm.AttrUnmounted); !ok || v != false {
 		t.Errorf("Unmounted %#v (%v)", v, ok)
 	}
 	if _, err := specserver.New(icdmanagement.Definition, specserver.Selection{}, specserver.Config{}); err != nil {

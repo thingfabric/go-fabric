@@ -34,7 +34,7 @@ func TestBoundsMatchTheDefinition(t *testing.T) {
 		return a.Constraint.Max.Int
 	}
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	v, _ := srv.MatterRead(msdef.AttrDescription)
+	v, _ := srv.MatterRead(context.Background(), msdef.AttrDescription)
 	if got, ok := v.(tlv.BoundedString); !ok || int64(got.MaxBytes) != maxOf("Description") {
 		t.Errorf("Description = %#v, want the bound %d", v, maxOf("Description"))
 	}

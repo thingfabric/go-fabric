@@ -27,7 +27,7 @@ type freshStructServer struct {
 	latch bool
 }
 
-func (s *freshStructServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *freshStructServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -64,7 +64,7 @@ var _ contract.ClusterServer = (*freshStructServer)(nil)
 type freshStructDispatcher struct{ srv *freshStructServer }
 
 func (d freshStructDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
-	v, _ := d.srv.MatterRead(0)
+	v, _ := d.srv.MatterRead(context.Background(), 0)
 	return []im.ReadResult{{Path: im.ConcreteAttributePath{
 		Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: 0,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,

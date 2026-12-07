@@ -5,6 +5,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -49,7 +50,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 		_, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte(id)})
 		return err
 	}
-	enabled := func() any { v, _ := w.MatterRead(netcommAttrInterfaceEnabled); return v }
+	enabled := func() any { v, _ := w.MatterRead(context.Background(), netcommAttrInterfaceEnabled); return v }
 
 	off()
 	before := w.MatterDataVersion()

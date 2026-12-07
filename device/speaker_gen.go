@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type Speaker struct{ *Device }
 // NewSpeaker returns a Speaker device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SpeakerID (see [New]).
-func NewSpeaker(opts Options, decls ...Declaration) (*Speaker, error) {
-	d, err := FromSpec(Spec{Type: SpeakerID, Options: opts, Declarations: decls})
+func NewSpeaker(ctx context.Context, opts Options, decls ...Declaration) (*Speaker, error) {
+	d, err := FromSpec(ctx, Spec{Type: SpeakerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

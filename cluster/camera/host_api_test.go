@@ -157,7 +157,7 @@ func TestRequestorHostAPI(t *testing.T) {
 	if len(got) != 2 || got[1].VideoStreamId == nil || got[1].VideoStreamId.Value != 10 {
 		t.Fatalf("CurrentSessions %+v", got)
 	}
-	filtered, _ := r.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), wrdef.AttrCurrentSessions)
+	filtered, _ := r.MatterRead(im.WithFabricFilter(context.Background(), true, 2), wrdef.AttrCurrentSessions)
 	if l := filtered.(spec.List[wrdef.WebRTCSessionStruct]); len(l) != 1 || l[0].FabricIndex != 2 {
 		t.Fatalf("fabric 2 reads %+v", l)
 	}

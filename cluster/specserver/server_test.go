@@ -119,20 +119,20 @@ func TestServerRead(t *testing.T) {
 		hepa.AttrChangeIndication: uint8(hepa.ChangeIndicationCritical),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(id); !ok || got != w {
+		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != w {
 			t.Errorf("read 0x%04X = %#v (%v), want %#v", id, got, ok, w)
 		}
 	}
 	if v, ok := srv.Value(hepa.AttrCondition); !ok || v != uint8(40) {
 		t.Errorf("stored Condition %#v", v)
 	}
-	if l, ok := srv.MatterRead(hepa.AttrReplacementProductList); !ok || !slices.Equal(l.(spec.List[hepa.ReplacementProductStruct]), products) {
+	if l, ok := srv.MatterRead(context.Background(), hepa.AttrReplacementProductList); !ok || !slices.Equal(l.(spec.List[hepa.ReplacementProductStruct]), products) {
 		t.Errorf("ReplacementProductList %#v", l)
 	}
-	if v, ok := srv.MatterRead(hepa.AttrLastChangedTime); !ok || v != nil {
+	if v, ok := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); !ok || v != nil {
 		t.Errorf("LastChangedTime starts at its model default, null; got %#v (%v)", v, ok)
 	}
-	if v, ok := srv.MatterRead(hepa.AttrInPlaceIndicator); ok {
+	if v, ok := srv.MatterRead(context.Background(), hepa.AttrInPlaceIndicator); ok {
 		t.Errorf("an attribute not served is absent, got %#v", v)
 	}
 	if !slices.Equal(srv.MatterDescribe().Attributes, []datatype.AttributeID{0, 1, 2, 4, 5}) {
@@ -153,7 +153,7 @@ func TestServerWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	v1 := srv.MatterDataVersion()
-	if got, _ := srv.MatterRead(hepa.AttrLastChangedTime); got != uint32(1000) || v1 == v0 {
+	if got, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); got != uint32(1000) || v1 == v0 {
 		t.Errorf("after write: %#v, version %d → %d", got, v0, v1)
 	}
 	if len(seen) != 1 || !slices.Equal(seen[0], []datatype.AttributeID{hepa.AttrLastChangedTime}) {
@@ -165,7 +165,7 @@ func TestServerWrite(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := srv.MatterRead(hepa.AttrLastChangedTime); !ok || got != nil {
+	if got, ok := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); !ok || got != nil {
 		t.Errorf("null write: %#v %v", got, ok)
 	}
 	if !slices.Equal(sk.writes, []any{uint32(1000), nil}) { // the equal write reaches no Sink
@@ -176,7 +176,7 @@ func TestServerWrite(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, sk.err) {
 		t.Errorf("sink refusal: %v", err)
 	}
-	if got, _ := srv.MatterRead(hepa.AttrLastChangedTime); got != nil {
+	if got, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); got != nil {
 		t.Errorf("a refused write is stored: %#v", got)
 	}
 	for _, c := range []struct {
@@ -207,7 +207,7 @@ func TestServerSet(t *testing.T) {
 	if err := srv.Set(hepa.AttrCondition, 30); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(hepa.AttrCondition); got != uint8(30) || srv.MatterDataVersion() == v0 {
+	if got, _ := srv.MatterRead(context.Background(), hepa.AttrCondition); got != uint8(30) || srv.MatterDataVersion() == v0 {
 		t.Errorf("after Set: %#v", got)
 	}
 	v1 := srv.MatterDataVersion()
@@ -249,7 +249,7 @@ func TestServerSet(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("batch: %v", err)
 	}
-	if got, _ := srv.MatterRead(hepa.AttrCondition); got != uint8(100) || len(seen) != 2 {
+	if got, _ := srv.MatterRead(context.Background(), hepa.AttrCondition); got != uint8(100) || len(seen) != 2 {
 		t.Errorf("a refused batch changed Condition to %#v", got)
 	}
 }
@@ -271,7 +271,7 @@ func TestServerSetPeers(t *testing.T) {
 	if err := srv.Set(temperaturemeasurement.AttrMeasuredValue, 2150); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(temperaturemeasurement.AttrMeasuredValue); got != int16(2150) {
+	if got, _ := srv.MatterRead(context.Background(), temperaturemeasurement.AttrMeasuredValue); got != int16(2150) {
 		t.Errorf("MeasuredValue %#v", got)
 	}
 	if err := srv.Set(temperaturemeasurement.AttrMeasuredValue, int64(4001)); !errors.Is(err, specserver.ErrInvalidValue) {
@@ -297,7 +297,7 @@ func TestServerInvoke(t *testing.T) {
 	if resp, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, hepa.ResetConditionRequest{}); err != nil || resp != nil {
 		t.Fatalf("ResetCondition: %v %v", resp, err)
 	}
-	if v, _ := srv.MatterRead(hepa.AttrCondition); got != (hepa.ResetConditionRequest{}) || v != uint8(100) {
+	if v, _ := srv.MatterRead(context.Background(), hepa.AttrCondition); got != (hepa.ResetConditionRequest{}) || v != uint8(100) {
 		t.Errorf("handler saw %#v; Condition %#v", got, v)
 	}
 	srv.Handle(0x01, func(context.Context, any) (any, error) { return "never", nil })
@@ -362,7 +362,7 @@ func TestServerEvents(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), smokecoalarm.CmdSelfTestRequest, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(smokecoalarm.AttrTestInProgress); v != true {
+	if v, _ := srv.MatterRead(context.Background(), smokecoalarm.AttrTestInProgress); v != true {
 		t.Errorf("TestInProgress %#v", v)
 	}
 	if !slices.Equal(srv.MatterDescribe().Events, []datatype.EventID{0, 2, 3, 4, 5, 10}) {

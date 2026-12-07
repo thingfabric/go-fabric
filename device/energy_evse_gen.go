@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	energyevsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	energyevsemodedef "thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -57,8 +58,8 @@ type EnergyEvse struct{ *Device }
 // NewEnergyEvse returns a EnergyEvse device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type EnergyEvseID (see [New]).
-func NewEnergyEvse(opts Options, decls ...Declaration) (*EnergyEvse, error) {
-	d, err := FromSpec(Spec{Type: EnergyEvseID, Options: opts, Declarations: decls})
+func NewEnergyEvse(ctx context.Context, opts Options, decls ...Declaration) (*EnergyEvse, error) {
+	d, err := FromSpec(ctx, Spec{Type: EnergyEvseID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

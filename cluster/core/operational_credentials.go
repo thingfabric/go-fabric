@@ -1209,7 +1209,6 @@ var errOpcredsFailsafeRequired error = opcredsFailsafeRequiredErr{}
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer      = (*OperationalCredentials)(nil)
-	_ contract.FabricScopedReader = (*OperationalCredentials)(nil)
 	_ contract.ChangeNotifier     = (*OperationalCredentials)(nil)
 	_ contract.ClusterDataVersion = (*OperationalCredentials)(nil)
 )
@@ -1245,8 +1244,8 @@ type NOCStruct struct {
 	FabricIndex datatype.FabricIndex
 }
 
-// MatterRead implements [contract.ClusterServer].
-func (o *OperationalCredentials) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
+// readPlain is MatterRead's read with no request behind it.
+func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
 	ctx := context.Background()
 	switch attrID {
 	case opcredsAttrNOCs:
@@ -1270,7 +1269,7 @@ func (o *OperationalCredentials) MatterRead(attrID datatype.AttributeID) (any, b
 			case err != nil:
 				// An identity the store cannot give fails the read, as
 				// the fabric list's failure does above and as the
-				// fabric-filtered read does ([OperationalCredentials.MatterReadFiltered]),
+				// fabric-filtered read does ([OperationalCredentials.MatterRead]),
 				// instead of answering SUCCESS without that fabric's
 				// entry (review II, R2-P4-fr-sec-04). matter.js derives
 				// every fabric's NOCStruct from the fabric it holds
@@ -1422,7 +1421,7 @@ func (o *OperationalCredentials) MatterRead(attrID datatype.AttributeID) (any, b
 	return nil, false
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader].
+// readScoped is MatterRead's read by its reader.
 // When the request carries FabricFiltered=true and a non-zero
 // FabricIndex, fabric-sensitive list attributes (Fabrics, NOCs) are
 // projected to only the entries owned by the requesting fabric.
@@ -1445,10 +1444,10 @@ func (o *OperationalCredentials) MatterRead(attrID datatype.AttributeID) (any, b
 // `session.fabric` for a fabric-filtered session. A read with no request
 // behind it ([im.LookupFabricFilter] reports no filter) is a local one
 // and keeps [OperationalCredentials.MatterRead].
-func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabricIndex, request := im.LookupFabricFilter(ctx)
 	if !request {
-		return o.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
+		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
 	}
 	// CurrentFabricIndex per Matter §11.18.6.6 is the FabricIndex of
 	// the requesting session. On CASE (fabricIndex > 0) we MUST return
@@ -1474,7 +1473,7 @@ func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID 
 	// An unfiltered read, and every attribute that is not fabric-scoped,
 	// is served by the unfiltered MatterRead path.
 	if !filtered || fabricIndex == 0 {
-		return o.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
+		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
 	}
 
 	switch attrID {
@@ -1534,8 +1533,22 @@ func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID 
 	default:
 		// All other attributes (scalars, TrustedRootCertificates, …) are
 		// not fabric-scoped per Matter §11.18; forward to MatterRead.
-		return o.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
+		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
 	}
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [OperationalCredentials.readScoped] for a reader its value depends on, and
+// [OperationalCredentials.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (o *OperationalCredentials) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := o.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, o.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return o.readPlain(attrID)
 }
 
 // MatterWrite always rejects — every state change goes through commands.
@@ -1758,7 +1771,8 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 // packages/model/src/standard/elements/operational-credentials.element.ts.
 func (o *OperationalCredentials) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
-		ID: opcredsClusterID,
+		ID:           opcredsClusterID,
+		FilteredRead: true,
 		Attributes: []datatype.AttributeID{
 			opcredsAttrNOCs,
 			opcredsAttrFabrics,

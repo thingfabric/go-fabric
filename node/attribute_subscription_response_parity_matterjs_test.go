@@ -19,6 +19,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -143,7 +144,7 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("dimmer:1"), Name: "dimmer"}, levelcontrol.Declare{HostServer: lvl})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("dimmer:1"), Name: "dimmer"}, levelcontrol.Declare{HostServer: lvl})
 	if err != nil {
 		t.Fatal(err)
 	}

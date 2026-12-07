@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	"fmt"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -43,11 +44,11 @@ type VideoDoorbell struct {
 // component must be given; further parts join with [Device.AddPart].
 // The components move all or none: a refused one leaves each where it
 // was.
-func NewVideoDoorbell(opts Options, camera *Camera, doorbell *Doorbell, decls ...Declaration) (*VideoDoorbell, error) {
+func NewVideoDoorbell(ctx context.Context, opts Options, camera *Camera, doorbell *Doorbell, decls ...Declaration) (*VideoDoorbell, error) {
 	if camera == nil || doorbell == nil {
 		return nil, fmt.Errorf("%w: VideoDoorbell needs its components Camera and Doorbell", ErrComposition)
 	}
-	d, err := newOfSpec(Spec{Type: VideoDoorbellID, Options: opts, Declarations: decls})
+	d, err := newOfSpec(ctx, Spec{Type: VideoDoorbellID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

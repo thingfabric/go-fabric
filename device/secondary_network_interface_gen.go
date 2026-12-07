@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	ethernetnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	networkcommissioningdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -56,8 +57,8 @@ type SecondaryNetworkInterface struct{ *Device }
 // NewSecondaryNetworkInterface returns a SecondaryNetworkInterface device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SecondaryNetworkInterfaceID (see [New]).
-func NewSecondaryNetworkInterface(opts Options, decls ...Declaration) (*SecondaryNetworkInterface, error) {
-	d, err := FromSpec(Spec{Type: SecondaryNetworkInterfaceID, Options: opts, Declarations: decls})
+func NewSecondaryNetworkInterface(ctx context.Context, opts Options, decls ...Declaration) (*SecondaryNetworkInterface, error) {
+	d, err := FromSpec(ctx, Spec{Type: SecondaryNetworkInterfaceID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

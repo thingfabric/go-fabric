@@ -49,13 +49,13 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	}
 	check := func(t *testing.T, srv *specserver.Server, active string, supported []string) {
 		t.Helper()
-		if v, _ := srv.MatterRead(lcfgdef.AttrActiveLocale); v != active {
+		if v, _ := srv.MatterRead(context.Background(), lcfgdef.AttrActiveLocale); v != active {
 			t.Errorf("ActiveLocale %v, want %q", v, active)
 		}
 		if supported == nil {
 			return
 		}
-		if v, _ := srv.MatterRead(lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), supported) {
+		if v, _ := srv.MatterRead(context.Background(), lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), supported) {
 			t.Errorf("SupportedLocales %v, want %q", v, supported)
 		}
 	}

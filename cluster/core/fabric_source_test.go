@@ -110,7 +110,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Binding without a source: %v, want UNSUPPORTED_ACCESS", err)
 	}
-	if v, _ := bare.MatterRead(0x0000); len(v.([]core.TargetStruct)) != 0 {
+	if v, _ := bare.MatterRead(context.Background(), 0x0000); len(v.([]core.TargetStruct)) != 0 {
 		t.Errorf("Binding without a source kept %v", v)
 	}
 

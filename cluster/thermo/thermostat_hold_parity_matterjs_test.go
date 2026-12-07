@@ -96,7 +96,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 		if slices.Contains(plain.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X served without the configuration", id)
 		}
-		if _, ok := plain.MatterRead(id); ok {
+		if _, ok := plain.MatterRead(context.Background(), id); ok {
 			t.Errorf("attribute 0x%04X readable without the configuration", id)
 		}
 	}
@@ -115,13 +115,13 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 	if slices.Contains(attrs, tdef.AttrSetpointHoldExpiryTimestamp) {
 		t.Error("SetpointHoldExpiryTimestamp served; matter.js leaves it unset")
 	}
-	if v, ok := srv.MatterRead(tdef.AttrTemperatureSetpointHold); !ok || v != uint8(0) {
+	if v, ok := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); !ok || v != uint8(0) {
 		t.Errorf("TemperatureSetpointHold = %v, %v; want 0 (SetpointHoldOff)", v, ok)
 	}
-	if v, ok := srv.MatterRead(tdef.AttrTemperatureSetpointHoldDuration); !ok || v != nil {
+	if v, ok := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHoldDuration); !ok || v != nil {
 		t.Errorf("TemperatureSetpointHoldDuration = %v, %v; want null", v, ok)
 	}
-	if v, ok := srv.MatterRead(tdef.AttrThermostatRunningState); !ok || v != uint16(0) {
+	if v, ok := srv.MatterRead(context.Background(), tdef.AttrThermostatRunningState); !ok || v != uint16(0) {
 		t.Errorf("ThermostatRunningState = %v, %v; want 0", v, ok)
 	}
 }
@@ -166,7 +166,7 @@ func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	if got, want := sink.recorded(), []sinkCall{{hold: true, holdValue: on}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Sink calls = %+v, want %+v", got, want)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHold); v != on {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); v != on {
 		t.Errorf("TemperatureSetpointHold = %v, want SetpointHoldOn", v)
 	}
 	if got, want := rec.attrs(contract.OriginControllerWrite), []datatype.AttributeID{tdef.AttrTemperatureSetpointHold}; !reflect.DeepEqual(got, want) {
@@ -196,7 +196,7 @@ func TestTemperatureSetpointHoldRefusal(t *testing.T) {
 			if got := sinkStatus(t, err); got != c.want {
 				t.Errorf("status = %s, want %s", got, c.want)
 			}
-			if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHold); v != uint8(0) {
+			if v, _ := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); v != uint8(0) {
 				t.Errorf("TemperatureSetpointHold = %v after a refusal, want 0", v)
 			}
 			if got := rec.attrs(contract.OriginControllerWrite); len(got) != 0 {
@@ -229,7 +229,7 @@ func TestTemperatureSetpointHoldWriteChecks(t *testing.T) {
 	if _, err := alone.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := alone.MatterRead(tdef.AttrTemperatureSetpointHold); v != uint8(1) {
+	if v, _ := alone.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); v != uint8(1) {
 		t.Errorf("TemperatureSetpointHold = %v without a Sink, want 1 stored", v)
 	}
 }
@@ -246,13 +246,13 @@ func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, uint16(90)); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHoldDuration); v != uint16(90) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHoldDuration); v != uint16(90) {
 		t.Errorf("TemperatureSetpointHoldDuration = %v, want 90", v)
 	}
 	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := srv.MatterRead(tdef.AttrTemperatureSetpointHoldDuration); !ok || v != nil {
+	if v, ok := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHoldDuration); !ok || v != nil {
 		t.Errorf("TemperatureSetpointHoldDuration = %v, %v; want null", v, ok)
 	}
 	if got := sinkStatus(t, func() error {
@@ -264,7 +264,7 @@ func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 	if n := len(sink.recorded()); n != 0 {
 		t.Errorf("Sink called %d times for the duration, want 0", n)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHold); v != uint8(0) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); v != uint8(0) {
 		t.Errorf("TemperatureSetpointHold = %v after duration writes, want 0 (no hold timer)", v)
 	}
 }
@@ -286,10 +286,10 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 	srv.SetThermostatRunningState(heating)
 	srv.SetThermostatRunningState(1 << 7) // reserved bit: ignored
 
-	if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHold); v != uint8(1) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); v != uint8(1) {
 		t.Errorf("TemperatureSetpointHold = %v, want SetpointHoldOn", v)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrThermostatRunningState); v != heating {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrThermostatRunningState); v != heating {
 		t.Errorf("ThermostatRunningState = %v, want 0x%04X", v, heating)
 	}
 	if n := len(sink.recorded()); n != 0 {
@@ -303,7 +303,7 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 	plain := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
 	plain.SetTemperatureSetpointHold(1)
 	plain.SetThermostatRunningState(1)
-	if _, ok := plain.MatterRead(tdef.AttrTemperatureSetpointHold); ok {
+	if _, ok := plain.MatterRead(context.Background(), tdef.AttrTemperatureSetpointHold); ok {
 		t.Error("the inbound hold served an attribute the configuration left out")
 	}
 }

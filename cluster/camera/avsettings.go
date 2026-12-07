@@ -925,8 +925,8 @@ func (a *AvSettings) OnAttributeChange(cb func(change contract.Change)) (unsubsc
 }
 
 // MatterRead resolves an attribute.
-func (a *AvSettings) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return a.srv.MatterRead(attrID)
+func (a *AvSettings) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write by the definition: no attribute is

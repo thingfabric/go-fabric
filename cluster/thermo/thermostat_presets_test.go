@@ -139,7 +139,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	srv := mustNew(t, cfg)
 	changes := recordThermostatChanges(srv)
 
-	if v, _ := srv.MatterRead(tdef.AttrOccupancy); v != uint8(0) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupancy); v != uint8(0) {
 		t.Errorf("Occupancy %v, want 0", v)
 	}
 	if h, c := readInt16(t, srv, tdef.AttrUnoccupiedHeatingSetpoint), readInt16(t, srv, tdef.AttrUnoccupiedCoolingSetpoint); h != 2000 || c != 2600 {
@@ -178,7 +178,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	}
 
 	srv.SetOccupied(true)
-	if v, _ := srv.MatterRead(tdef.AttrOccupancy); v != uint8(1) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupancy); v != uint8(1) {
 		t.Errorf("Occupancy %v, want 1", v)
 	}
 	if changes.count(tdef.AttrOccupancy) != 1 {
@@ -234,10 +234,10 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	if _, err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterReadFiltered(peer, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 1 {
+	if v, _ := srv.MatterRead(peer, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 1 {
 		t.Errorf("the holding peer reads %v, want its staged preset", v)
 	}
-	if v, _ := srv.MatterReadFiltered(other, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 0 {
+	if v, _ := srv.MatterRead(other, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 0 {
 		t.Errorf("another peer reads %v, want the stored presets", v)
 	}
 	if _, err := srv.MatterWrite(other, presetsAttribute, spec.List[tdef.PresetStruct]{}); err == nil {

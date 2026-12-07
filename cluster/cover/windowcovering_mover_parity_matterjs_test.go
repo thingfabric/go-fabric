@@ -79,7 +79,7 @@ func newMoverServer(t *testing.T, m *recordingMover, initial uint16) *cover.Wind
 
 func readU16(t *testing.T, srv *cover.WindowCoveringServer, attrID datatype.AttributeID) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(attrID)
+	v, ok := srv.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("MatterRead(0x%04X): ok=false", attrID)
 	}
@@ -203,10 +203,10 @@ func TestInboundSettersReportWithoutTheMover(t *testing.T) {
 	if got := readU16(t, srv, wcdef.AttrCurrentPositionLiftPercent100ths); got != 10000 {
 		t.Errorf("current %d, want 10000", got)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercentage); v != uint8(100) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercentage); v != uint8(100) {
 		t.Errorf("CurrentPositionLiftPercentage %v, want 100", v)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != uint8(0b0000_1010) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(0b0000_1010) {
 		t.Errorf("OperationalStatus %v, want 0x0A", v)
 	}
 	if n := len(m.recorded()); n != 0 {
@@ -260,7 +260,7 @@ func TestMoverPathRefusesWhatTheServerRefuses(t *testing.T) {
 		t.Error("unknown command accepted")
 	}
 	srv.SetOperationalStatus(0xC5)
-	if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != uint8(0x05) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(0x05) {
 		t.Errorf("OperationalStatus %v, want 0x05", v)
 	}
 	if n := len(m.recorded()); n != 0 {

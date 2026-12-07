@@ -286,7 +286,7 @@ func (s *TemperatureServer) MatterDataVersion() datatype.DataVersion {
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *TemperatureServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *TemperatureServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable (e.g. the host lost the device): return
@@ -371,7 +371,7 @@ func NewHumidityServer(src contract.FloatMeasurementSource) *HumidityServer {
 func (s *HumidityServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *HumidityServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *HumidityServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
@@ -454,7 +454,7 @@ func NewIlluminanceServer(src contract.FloatMeasurementSource) *IlluminanceServe
 func (s *IlluminanceServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *IlluminanceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *IlluminanceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
@@ -545,7 +545,7 @@ func NewPressureServer(src contract.FloatMeasurementSource) *PressureServer {
 func (s *PressureServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *PressureServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *PressureServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
@@ -652,7 +652,7 @@ func NewBooleanStateServer(src contract.BoolMeasurementSource) *BooleanStateServ
 func (s *BooleanStateServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *BooleanStateServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *BooleanStateServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrBoolStateValue:
 		// BooleanState.StateValue is type bool with conformance M and NO
@@ -793,7 +793,7 @@ func (s *OccupancySensingServer) inst() *specserver.Elements {
 func (s *OccupancySensingServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *OccupancySensingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *OccupancySensingServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrOccupancy:
 		// Occupancy is a map8 with conformance M and no quality X
@@ -969,7 +969,7 @@ func (s *ElectricalPowerServer) OnMatterValueChanged(cb func()) func() {
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *ElectricalPowerServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrElPwrPowerMode:
 		// The kind of current the feature names: DC under DIRC, AC under
@@ -1150,7 +1150,7 @@ func (s *ElectricalEnergyServer) OnMatterValueChanged(cb func()) func() {
 }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *ElectricalEnergyServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrElEnAccuracy:
 		// One MeasurementAccuracyStruct, not a list: unlike
@@ -1287,7 +1287,7 @@ func NewAirQualityServer(class contract.MeasurementClass, src contract.FloatMeas
 func (s *AirQualityServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *AirQualityServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *AirQualityServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrAirQualityLevel:
 		// Unlike the measurement clusters this attribute is not
@@ -1379,7 +1379,7 @@ const (
 	concMaxMeasured = 100000.0
 )
 
-func (s *concentrationServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrConcMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
@@ -1631,7 +1631,7 @@ func (s *PowerSourceServer) SetEndpoint(endpoint datatype.EndpointNumber) { s.en
 func (s *PowerSourceServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *PowerSourceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrPwrStatus:
 		return pwrStatusActive, true
@@ -1807,7 +1807,7 @@ func (s *PowerTopologyServer) MatterDataVersion() datatype.DataVersion { return 
 
 // MatterRead answers the cluster's globals; under NODE it has no other
 // conformant attributes.
-func (s *PowerTopologyServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *PowerTopologyServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return powerTopologyInst.ReadGlobal(attrID)

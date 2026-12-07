@@ -375,14 +375,14 @@ func TestDoorStateAndAlarms(t *testing.T) {
 	if err := srv.SetDoorState(lockdef.DoorStateDoorJammed); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
+	if v, _ := srv.MatterRead(context.Background(), lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
 		t.Errorf("DoorState %v", v)
 	}
 	srv.ReportAlarm(lockdef.AlarmCodeLockJammed)
 	if err := srv.SetLockState(lockdef.LockStateNotFullyLocked); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
+	if v, _ := srv.MatterRead(context.Background(), lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
 		t.Errorf("LockState %v", v)
 	}
 	ids := make([]uint32, 0, len(em.calls))
@@ -450,7 +450,7 @@ func TestDoorStateUnchangedIsNoChange(t *testing.T) {
 	if n != 1 {
 		t.Errorf("%d DoorStateChange events for one change, want 1", n)
 	}
-	if v, ok := srv.MatterRead(lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
+	if v, ok := srv.MatterRead(context.Background(), lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
 		t.Errorf("DoorOpenEvents %v, want 1", v)
 	}
 	_ = srv.MatterClose(context.Background())

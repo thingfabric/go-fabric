@@ -123,7 +123,7 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 	if err != nil {
 		return nil, err
 	}
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
+	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
 	if err == nil {
 		light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
@@ -425,9 +425,9 @@ endpoint itself (`DeviceTypeConformance.ts:596-613` at `db021da0`). Their
 constructors take the components and add them as parts:
 
 ```go
-camera, _ := device.NewCamera(device.Options{StableKey: endpoint.StringKey("door/cam")}, camDecls...)
-bell, _ := device.NewDoorbell(device.Options{StableKey: endpoint.StringKey("door/bell")})
-door, err := device.NewVideoDoorbell(device.Options{StableKey: endpoint.StringKey("door")}, camera, bell)
+camera, _ := device.NewCamera(ctx, device.Options{StableKey: endpoint.StringKey("door/cam")}, camDecls...)
+bell, _ := device.NewDoorbell(ctx, device.Options{StableKey: endpoint.StringKey("door/bell")})
+door, err := device.NewVideoDoorbell(ctx, device.Options{StableKey: endpoint.StringKey("door")}, camera, bell)
 // door.Camera(), door.Doorbell(); err wraps device.ErrComposition without a component
 ```
 

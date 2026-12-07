@@ -4,6 +4,7 @@
 package cover_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
@@ -31,7 +32,7 @@ func TestParity_WindowCovering_ConfigStatus_Bitmap(t *testing.T) {
 		FeatureMap:     0x05, // LF (bit 0) + PA_LF (bit 2)
 	})
 
-	v, ok := srv.MatterRead(wcdef.AttrConfigStatus)
+	v, ok := srv.MatterRead(context.Background(), wcdef.AttrConfigStatus)
 	if !ok {
 		t.Fatal("ConfigStatus: ok=false")
 	}

@@ -199,7 +199,7 @@ func TestWakeOnLan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := bare.MatterRead(woldef.AttrMacAddress); ok {
+	if _, ok := bare.MatterRead(context.Background(), woldef.AttrMacAddress); ok {
 		t.Error("MacAddress served without being listed")
 	}
 }

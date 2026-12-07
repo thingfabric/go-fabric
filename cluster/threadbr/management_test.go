@@ -160,7 +160,7 @@ func TestManagementRefresh(t *testing.T) {
 	v0 := s.MatterDataVersion()
 	br.set(func(f *fakeBorderRouter) { f.pending = timestamped(99) })
 	mustT(t, s.Refresh(context.Background()))
-	if v, _ := s.MatterRead(tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
+	if v, _ := s.MatterRead(context.Background(), tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
 		t.Errorf("PendingDatasetTimestamp = %v", v)
 	}
 	if !dirty.has(uint32(tbrm.AttrPendingDatasetTimestamp)) || s.MatterDataVersion() == v0 {
@@ -172,15 +172,15 @@ func TestManagementRefresh(t *testing.T) {
 	if err := s.Refresh(context.Background()); err == nil {
 		t.Error("Refresh of a silent border router reported no error")
 	}
-	if v, _ := s.MatterRead(tbrm.AttrInterfaceEnabled); v != false {
+	if v, _ := s.MatterRead(context.Background(), tbrm.AttrInterfaceEnabled); v != false {
 		t.Errorf("InterfaceEnabled = %v, want false", v)
 	}
 	for _, id := range []datatype.AttributeID{tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp} {
-		if v, _ := s.MatterRead(id); v != nil {
+		if v, _ := s.MatterRead(context.Background(), id); v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
-	if v, _ := s.MatterRead(tbrm.AttrBorderAgentId); len(v.([]byte)) != threadbr.BorderAgentIDLen {
+	if v, _ := s.MatterRead(context.Background(), tbrm.AttrBorderAgentId); len(v.([]byte)) != threadbr.BorderAgentIDLen {
 		t.Error("the agent id was dropped")
 	}
 	br.set(func(f *fakeBorderRouter) { f.agentErr, f.agentID = nil, make([]byte, 3) })

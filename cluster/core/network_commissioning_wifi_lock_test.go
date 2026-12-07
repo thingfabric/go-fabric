@@ -34,7 +34,7 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 			return
 		}
 		w.mu.Unlock()
-		w.MatterRead(netcommAttrNetworks)
+		w.MatterRead(context.Background(), netcommAttrNetworks)
 	}
 	var err error
 	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{

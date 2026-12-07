@@ -27,14 +27,14 @@ func TestPartMovesBeforeTheNodeRuns(t *testing.T) {
 	ctx := context.Background()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
 	newOwner := func(key string) *device.BridgedNode {
-		d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+		d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return d
 	}
 	a, b := newOwner("a"), newOwner("b")
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,15 +105,15 @@ func TestPartDoesNotMoveDuringTheStartsSnapshot(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
-	a, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("a"), Name: "a"})
+	a, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("a"), Name: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("b"), Name: "b"})
+	b, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("b"), Name: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,15 +156,15 @@ func TestFailedStartLetsPartsMoveAgain(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.Network.Listen = busy.LocalAddr().String()
 	n := newNode(t, cfg)
-	a, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("a"), Name: "a"})
+	a, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("a"), Name: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("b"), Name: "b"})
+	b, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("b"), Name: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

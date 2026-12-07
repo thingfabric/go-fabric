@@ -134,7 +134,7 @@ func (l *nodeLight) advance(n int, d time.Duration) {
 // mireds reads ColorTemperatureMireds.
 func (l *nodeLight) mireds(t *testing.T) uint16 {
 	t.Helper()
-	v, ok := l.color.MatterRead(datatype.AttributeID(colorTemperatureMireds))
+	v, ok := l.color.MatterRead(context.Background(), datatype.AttributeID(colorTemperatureMireds))
 	m, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("ColorTemperatureMireds %v (%T)", v, v)

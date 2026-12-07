@@ -55,7 +55,7 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 				if id >= 0xFFF8 {
 					continue // the globals, written by the bridge itself
 				}
-				v, _ := srv.MatterRead(id)
+				v, _ := srv.MatterRead(context.Background(), id)
 				switch v.(type) {
 				case nil, bool, uint8, uint16, uint32, uint64, int8, int16, int32, int64, string, spec.Encodable:
 				default:
@@ -176,7 +176,7 @@ func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one seque
 	f := marketFleet(t)
 	srv := f.energyTariff.tariff.Underlying()
 	read := func(attr datatype.AttributeID) any {
-		v, _ := srv.MatterRead(attr)
+		v, _ := srv.MatterRead(context.Background(), attr)
 		return v
 	}
 	for run := range 2 {
@@ -291,15 +291,15 @@ func TestPriceAndGridTriggers(t *testing.T) {
 		t.Errorf("CurrentPrice %+v", p)
 	}
 	fireMarket(t, f, triggerPriceForecastUpdate|0x0000_0001_0000_0000) // endpoint bits are cleared
-	if v, _ := d.price.Underlying().MatterRead(cp.AttrPriceForecast); len(v.(spec.List[cp.CommodityPriceStruct])) != 56 {
+	if v, _ := d.price.Underlying().MatterRead(context.Background(), cp.AttrPriceForecast); len(v.(spec.List[cp.CommodityPriceStruct])) != 56 {
 		t.Errorf("PriceForecast %d entries", len(v.(spec.List[cp.CommodityPriceStruct])))
 	}
 	fireMarket(t, f, triggerGridCurrentConditions)
-	if v, _ := d.grid.Underlying().MatterRead(egc.AttrCurrentConditions); v.(egc.ElectricalGridConditionsStruct).GridCarbonIntensity != 230 {
+	if v, _ := d.grid.Underlying().MatterRead(context.Background(), egc.AttrCurrentConditions); v.(egc.ElectricalGridConditionsStruct).GridCarbonIntensity != 230 {
 		t.Errorf("CurrentConditions %v", v)
 	}
 	fireMarket(t, f, triggerGridForecastConditions)
-	if v, _ := d.grid.Underlying().MatterRead(egc.AttrForecastConditions); len(v.(spec.List[egc.ElectricalGridConditionsStruct])) != 48 {
+	if v, _ := d.grid.Underlying().MatterRead(context.Background(), egc.AttrForecastConditions); len(v.(spec.List[egc.ElectricalGridConditionsStruct])) != 48 {
 		t.Errorf("ForecastConditions %v", v)
 	}
 	for amount, want := range map[int64]string{5000: "Low", 15000: "Medium", 30000: "High"} {

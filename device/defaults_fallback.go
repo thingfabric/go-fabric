@@ -4,6 +4,8 @@
 package device
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -98,7 +100,7 @@ func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
 		return
 	}
 	for _, id := range srv.MatterDescribe().Attributes {
-		if _, held := srv.MatterRead(id); held {
+		if _, held := srv.MatterRead(context.Background(), id); held {
 			continue
 		}
 		a := def.Attribute(id)

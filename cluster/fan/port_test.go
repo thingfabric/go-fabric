@@ -50,7 +50,7 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(fandef.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
+	if v, _ := srv.MatterRead(context.Background(), fandef.AttrPercentCurrent); v != uint8(33) && v != uint64(33) {
 		t.Errorf("PercentCurrent %v, want the port's 33", v)
 	}
 	writes := []struct {

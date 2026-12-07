@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -156,7 +157,7 @@ func TestClientCSRRules(t *testing.T) {
 	// A CSR of an existing CCDID adds no entry.
 	resp, err := invoke[tcmdef.ClientCsrResponse](ctx, t, c, tcmdef.CmdClientCsr, tcmdef.ClientCsrRequest{Nonce: make([]byte, 32), Ccdid: spec.ValueOf(first)})
 	wantStatus(t, "renew", err, im.StatusSuccess)
-	if resp.Ccdid != first || len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)) != 1 {
+	if resp.Ccdid != first || len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)) != 1 {
 		t.Fatalf("renew %+v", resp)
 	}
 	keys.csrErr = spec.Errorf(im.StatusBusy, "busy")
@@ -244,10 +245,10 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	_, err = certs.MatterInvoke(ctx, tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: roots[1]})
 	wantStatus(t, "root unused", err, im.StatusSuccess)
 	// Fabric isolation of the reads.
-	if v, _ := m.MatterReadFiltered(peer(datatype.FabricIndex(otherFabric)), tcldef.AttrProvisionedEndpoints); len(v.(spec.List[tcldef.TLSEndpointStruct])) != 0 {
+	if v, _ := m.MatterRead(peer(datatype.FabricIndex(otherFabric)), tcldef.AttrProvisionedEndpoints); len(v.(spec.List[tcldef.TLSEndpointStruct])) != 0 {
 		t.Fatal("another fabric reads the endpoint")
 	}
-	if v, _ := certs.MatterReadFiltered(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates); len(v.(spec.List[tcmdef.TLSCertStruct])) != 1 {
+	if v, _ := certs.MatterRead(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates); len(v.(spec.List[tcmdef.TLSCertStruct])) != 1 {
 		t.Fatal("the fabric's own read")
 	}
 	// The removal contract names the fabric each server holds state for.
@@ -262,9 +263,9 @@ func TestDependencyAndFabricRemoval(t *testing.T) {
 	if len(m.MatterHeldFabrics()) != 0 || len(certs.MatterHeldFabrics()) != 0 {
 		t.Fatal("a server still holds the removed fabric")
 	}
-	if len(readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints)) != 0 ||
-		len(readAs[[]tcmdef.TLSCertStruct](t, certs.MatterRead, tcmdef.AttrProvisionedRootCertificates)) != 0 ||
-		len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, certs.MatterRead, tcmdef.AttrProvisionedClientCertificates)) != 0 {
+	if len(readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints)) != 0 ||
+		len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(certs), tcmdef.AttrProvisionedRootCertificates)) != 0 ||
+		len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(certs), tcmdef.AttrProvisionedClientCertificates)) != 0 {
 		t.Fatal("the fabric's entries survived its removal")
 	}
 }
@@ -376,7 +377,7 @@ func TestPersistence(t *testing.T) {
 	_, err = c2.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdProvisionRootCertificate,
 		tcmdef.ProvisionRootCertificateRequest{Certificate: testCertificate(t, 3), Caid: spec.NullOf[uint16]()})
 	wantStatus(t, "failed save", err, im.StatusFailure)
-	if n := len(readAs[[]tcmdef.TLSCertStruct](t, c2.MatterRead, tcmdef.AttrProvisionedRootCertificates)); n != 2 {
+	if n := len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c2), tcmdef.AttrProvisionedRootCertificates)); n != 2 {
 		t.Fatalf("%d root certificates after a failed save", n)
 	}
 	st.m["tls.certificates:broken"] = "{"

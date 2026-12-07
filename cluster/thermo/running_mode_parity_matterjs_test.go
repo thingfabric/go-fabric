@@ -21,7 +21,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	ctx := context.Background()
 	srv, rec := tevtServer(t, featAutoTEVT)
 	runningMode := func() uint8 {
-		v, _ := srv.MatterRead(tdef.AttrThermostatRunningMode)
+		v, _ := srv.MatterRead(context.Background(), tdef.AttrThermostatRunningMode)
 		return v.(uint8)
 	}
 	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {

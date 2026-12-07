@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -24,15 +25,15 @@ import (
 // schema's device-type revisions and the bridged devices' keys.
 func TestEndpointsEqualsTheWire(t *testing.T) {
 	t.Parallel()
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
+	part, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

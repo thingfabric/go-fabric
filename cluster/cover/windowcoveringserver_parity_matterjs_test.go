@@ -65,7 +65,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			t.Parallel()
 			srv := createTiltBlindLift(t)
 			read := func() uint8 {
-				v, _ := srv.MatterRead(wcdef.AttrOperationalStatus)
+				v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus)
 				u, _ := v.(uint8)
 				return u
 			}

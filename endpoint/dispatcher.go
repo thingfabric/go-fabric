@@ -290,9 +290,8 @@ var (
 // adds no status, :149-197).
 //
 // ctx carries the FabricFiltered flag + FabricIndex via
-// [im.WithFabricFilter] / [im.FabricFilterFromContext]. Cluster servers
-// that implement [contract.FabricScopedReader] receive MatterReadFiltered
-// instead of MatterRead so they can project fabric-sensitive list
+// [im.WithFabricFilter] / [im.FabricFilterFromContext], and every server's
+// MatterRead receives it, so a server can project fabric-sensitive list
 // attributes (OperationalCredentials.Fabrics, AccessControl.ACL) down
 // to the requesting fabric. Mirrors matter.js InteractionServer.ts
 // #executeReadInteraction → #prepareOnlineContext(…, isFabricFiltered)
@@ -1052,21 +1051,19 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // so every cluster surfaces a consistent global-attribute set without
 // each cluster server having to repeat the boilerplate.
 //
-// ctx carries the FabricFiltered flag + FabricIndex. When srv
-// implements [contract.FabricScopedReader], MatterReadFiltered is
-// called in preference to MatterRead so the server can project
-// fabric-sensitive lists (e.g. OperationalCredentials.Fabrics) to
-// the requesting fabric. Mirrors matter.js InteractionServer.ts
-// #executeReadInteraction → #prepareOnlineContext(…, isFabricFiltered)
-// (:306-326 at 862ad75f). A reader's (nil, false) hands the attribute to
-// MatterRead, except on a request for a fabric-scoped attribute
-// ([fabricScopedReadFailed]).
+// ctx carries the FabricFiltered flag + FabricIndex, and MatterRead takes
+// it, so the server can project fabric-sensitive lists (e.g.
+// OperationalCredentials.Fabrics) to the requesting fabric. Mirrors
+// matter.js InteractionServer.ts #executeReadInteraction →
+// #prepareOnlineContext(…, isFabricFiltered) (:306-326 at 862ad75f). The
+// server's (nil, false) on a request for a fabric-scoped attribute is a
+// failed scoped read ([fabricScopedReadFailed]).
 //
 // On a request, the value of a fabric-scoped attribute carries its scope
 // ([fabricScopeFor]): the dispatcher scopes every fabric-scoped attribute
-// of the model, whatever the server returns — from MatterReadFiltered or
-// MatterRead alike — and the scope is applied where the value is encoded
-// ([im.MaskFabricScoped]). A read with no request behind it carries none.
+// of the model, whatever the server returns, and the scope is applied
+// where the value is encoded ([im.MaskFabricScoped]). A read with no
+// request behind it carries none.
 //
 // DataVersion: the cluster's current DataVersion ([clusterDataVersionFor])
 // is stamped on the ReadResult with HasDataVersion. The IM layer uses
@@ -1078,24 +1075,12 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 	}
 	dv, hasDV := clusterDataVersionFor(ep, srv)
 	scope := fabricScopeFor(ctx, srv, path.Attribute)
-	// Fabric-scoped attributes: prefer MatterReadFiltered when the
-	// cluster server opts in by implementing FabricScopedReader.
-	if fsr, ok := srv.(contract.FabricScopedReader); ok {
-		v, ok := fsr.MatterReadFiltered(ctx, path.Attribute)
-		if ok {
-			if v == nil {
-				return im.ReadResult{Path: path, Value: im.AttributeValue{IsNull: true}, Status: im.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV, FabricScope: scope}
-			}
-			return im.ReadResult{Path: path, Value: im.AttributeValue{Value: v}, Status: im.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV, FabricScope: scope}
-		}
+	v, ok := srv.MatterRead(ctx, path.Attribute)
+	if !ok {
 		if status, failed := fabricScopedReadFailed(ctx, srv, path.Attribute); failed {
 			return im.ReadResult{Path: path, Status: status}
 		}
-		// FabricScopedReader returned (nil, false) for an attribute it
-		// does not scope — fall through to the universal MatterRead path
-		// so non-fabric attributes on the same server are still served.
 	}
-	v, ok := srv.MatterRead(path.Attribute)
 	if ok {
 		if v == nil {
 			return im.ReadResult{Path: path, Value: im.AttributeValue{IsNull: true}, Status: im.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV, FabricScope: scope}
@@ -1120,8 +1105,7 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 // for an attribute that is not fabric-scoped. For a cluster of the schema
 // snapshot the generated table is the whole answer
 // ([schema.AttributeFabricScope]) — whatever the server is, a host's own
-// or the module's, and whether or not it is a
-// [contract.FabricScopedReader]. A cluster outside the snapshot, and a
+// or the module's, and whatever its read returns. A cluster outside the snapshot, and a
 // manufacturer-specific attribute ([spec.VendorPrefix]) the table does not
 // hold on a cluster of the snapshot, is scoped as its server's description
 // states ([contract.ClusterDescription.FabricScopes]; specserver.Elements
@@ -1157,17 +1141,17 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 	return &im.FabricScope{Fabric: fabric, Filtered: filtered, Sensitive: sensitive, Fields: fields}
 }
 
-// fabricScopedReadFailed decides a [contract.FabricScopedReader]'s
-// (nil, false) on a request — a context [im.LookupFabricFilter] finds a
-// filter in — for an attribute whose access is fabric-scoped
-// ([schema.IsFabricScopedRead]). The reader is the only read such a request
-// may get: MatterRead has no request behind it and answers what a local
-// actor sees, every fabric's entries whole. So the request answers FAILURE
-// when the server lists the attribute — its scoped read failed — and
+// fabricScopedReadFailed decides a server's (nil, false) on a request — a
+// context [im.LookupFabricFilter] finds a filter in — for an attribute
+// whose access is fabric-scoped ([schema.IsFabricScopedRead]): the
+// server's read of the request is the only read such a request may get —
+// a read without the request answers what a local actor sees, every
+// fabric's entries whole. So the request answers FAILURE when the server
+// lists the attribute — its scoped read failed — and
 // UNSUPPORTED_ATTRIBUTE when the server's description leaves it out
-// ([contract.ClusterDescription.Attributes]). Every other
-// (nil, false) — an attribute that is not fabric-scoped, or a read with no
-// request behind it — reports failed=false and is MatterRead's to answer.
+// ([contract.ClusterDescription.Attributes]). Every other (nil, false) —
+// an attribute that is not fabric-scoped, or a read with no request
+// behind it — reports failed=false.
 //
 // Mirrors matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:425-459 at
@@ -1351,7 +1335,7 @@ func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatyp
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, cmdID) {
 		return nil
 	}
-	return specserver.CheckResponseAsWritten(ctx, def, featureMapOf(srv), cmdID, request, response, srv.MatterRead, write)
+	return specserver.CheckResponseAsWritten(ctx, def, featureMapOf(srv), cmdID, request, response, specserver.LocalRead(srv), write)
 }
 
 // requestHeld holds the request fields of cmdID to the definition of srv's
@@ -1376,7 +1360,7 @@ func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, cmdID) {
 		return nil
 	}
-	return specserver.CheckRequest(ctx, def, featureMapOf(srv), cmdID, fields, srv.MatterRead)
+	return specserver.CheckRequest(ctx, def, featureMapOf(srv), cmdID, fields, specserver.LocalRead(srv))
 }
 
 // writtenHeld is the status the definition of srv's cluster answers a
@@ -1394,7 +1378,7 @@ func writtenHeld(srv contract.ClusterServer, attrID datatype.AttributeID, value 
 	if value.IsNull {
 		v = nil
 	}
-	if err := specserver.CheckWrite(def, features, attrID, v, srv.MatterRead); err != nil {
+	if err := specserver.CheckWrite(def, features, attrID, v, specserver.LocalRead(srv)); err != nil {
 		return specserver.StatusOf(err)
 	}
 	return im.StatusSuccess
@@ -1757,7 +1741,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 		if srv.MatterDescribe().ID != 0x001F {
 			continue
 		}
-		v, ok := srv.MatterRead(0xFFFC)
+		v, ok := srv.MatterRead(context.Background(), 0xFFFC)
 		if !ok {
 			return false
 		}
@@ -1950,7 +1934,7 @@ func attachedDescriptorDeviceTypes(ep *Endpoint) ([]descdef.DeviceTypeStruct, bo
 		if !ok {
 			continue
 		}
-		v, ok := desc.MatterRead(descdef.AttrDeviceTypeList)
+		v, ok := desc.MatterRead(context.Background(), descdef.AttrDeviceTypeList)
 		if !ok {
 			return nil, false
 		}
@@ -2070,15 +2054,9 @@ func isGlobalAttribute(id datatype.AttributeID) bool { return id >= 0xFFF8 && id
 // is read from its current value: a nil one (a null list, or none) stays
 // CONSTRAINT_ERROR.
 func appendListValue(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (im.AttributeValue, im.StatusCode) {
-	var current any
-	var ok bool
-	fr, isFR := srv.(contract.FabricScopedReader)
-	if isFR {
-		_, fabric := im.FabricFilterFromContext(ctx)
-		current, ok = fr.MatterReadFiltered(im.WithFabricFilter(ctx, true, fabric), attrID)
-	} else {
-		current, ok = srv.MatterRead(attrID)
-	}
+	_, fabric := im.FabricFilterFromContext(ctx)
+	current, ok := srv.MatterRead(im.WithFabricFilter(ctx, true, fabric), attrID)
+	filteredRead := srv.MatterDescribe().FilteredRead
 	if ok && current != nil {
 		if _, octets := current.([]byte); octets || reflect.ValueOf(current).Kind() != reflect.Slice {
 			return value, im.StatusInvalidAction
@@ -2094,7 +2072,7 @@ func appendListValue(ctx context.Context, srv contract.ClusterServer, attrID dat
 	}
 	if scope := fabricScopeFor(ctx, srv, attrID); scope != nil {
 		var status im.StatusCode
-		if list, status = writersEntries(list, scope.Fabric, isFR); status != im.StatusSuccess {
+		if list, status = writersEntries(list, scope.Fabric, filteredRead); status != im.StatusSuccess {
 			return value, status
 		}
 	}
@@ -2112,9 +2090,10 @@ func appendListValue(ctx context.Context, srv contract.ClusterServer, attrID dat
 // fabric-filtered read judges it ([im.MaskFabricScoped]): an entry another
 // fabric owns is left out, and one without a valid owner answers FAILURE,
 // as the read of the list does. A list whose entries do not encode
-// themselves is the server's fabric-filtered read when the server is a
-// [contract.FabricScopedReader] (filtered, which returns the accessing
-// fabric's entries alone), and answers FAILURE otherwise: the dispatcher
+// themselves is the server's fabric-filtered read when its description
+// says it honours the filter ([contract.ClusterDescription.FilteredRead]:
+// the read returns the accessing fabric's entries alone), and answers
+// FAILURE otherwise: the dispatcher
 // cannot tell whose entry it is, and hands the server no entry it does not
 // know to be the writer's. An empty list has no entry to judge.
 func writersEntries(list reflect.Value, fabric datatype.FabricIndex, filteredRead bool) (reflect.Value, im.StatusCode) {

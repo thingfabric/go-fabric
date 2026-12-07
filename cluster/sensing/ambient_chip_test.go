@@ -85,7 +85,7 @@ func newACS(t *testing.T, cfg sensing.AmbientContextConfig) *sensing.AmbientCont
 
 func read[T any](t *testing.T, c *sensing.AmbientContext, id uint32) T {
 	t.Helper()
-	v, ok := c.MatterRead(datatype.AttributeID(id))
+	v, ok := c.MatterRead(context.Background(), datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not read", id)
 	}
@@ -164,7 +164,7 @@ func TestAttributes(t *testing.T) {
 	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
-	if _, ok := c.MatterRead(def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
+	if _, ok := c.MatterRead(context.Background(), def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
 		t.Error("ObjectCount served without the optional attribute")
 	}
 	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != sensing.DefaultSimultaneousDetectionLimit {
@@ -568,7 +568,7 @@ func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 // model at the pin, so the attribute is not served.
 func TestSensorFusionSupported(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
-	if _, ok := c.MatterRead(0x000C); ok {
+	if _, ok := c.MatterRead(context.Background(), 0x000C); ok {
 		t.Error("SensorFusionSupported served")
 	}
 	if slices.Contains(c.MatterDescribe().Attributes, 0x000C) {

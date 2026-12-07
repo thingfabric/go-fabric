@@ -225,10 +225,10 @@ func (refusal) MatterStatusCode() im.StatusCode { return im.StatusInvalidInState
 func TestWaterHeaterState(t *testing.T) {
 	t.Parallel()
 	srv := newWaterHeater(t, whm.FeatureEnergyManagement|whm.FeatureTankPercent, &booster{})
-	if v, _ := srv.MatterRead(whm.AttrHeaterTypes); v != uint8(whm.WaterHeaterHeatSourceImmersionElement1|whm.WaterHeaterHeatSourceImmersionElement2) {
+	if v, _ := srv.MatterRead(context.Background(), whm.AttrHeaterTypes); v != uint8(whm.WaterHeaterHeatSourceImmersionElement1|whm.WaterHeaterHeatSourceImmersionElement2) {
 		t.Errorf("HeaterTypes = %v", v)
 	}
-	if v, _ := srv.MatterRead(whm.AttrBoostState); v != uint8(whm.BoostStateInactive) {
+	if v, _ := srv.MatterRead(context.Background(), whm.AttrBoostState); v != uint8(whm.BoostStateInactive) {
 		t.Errorf("BoostState = %v", v)
 	}
 	if err := srv.SetHeatDemand(whm.WaterHeaterHeatSourceImmersionElement2); err != nil {
@@ -266,7 +266,7 @@ func TestWaterHeaterState(t *testing.T) {
 	if err := plain.SetTankPercentage(10); err == nil {
 		t.Error("TankPercentage set without TP")
 	}
-	if _, ok := plain.MatterRead(whm.AttrTankVolume); ok {
+	if _, ok := plain.MatterRead(context.Background(), whm.AttrTankVolume); ok {
 		t.Error("TankVolume served without EM")
 	}
 }
@@ -328,10 +328,10 @@ func TestEnergyPreference(t *testing.T) {
 	if _, ok := srv.CurrentLowPowerModeSensitivity(); ok {
 		t.Error("CurrentLowPowerModeSensitivity served without LPMS")
 	}
-	if v, ok := srv.MatterRead(ep.AttrEnergyBalances); !ok || len(v.(spec.List[ep.BalanceStruct])) != 3 {
+	if v, ok := srv.MatterRead(context.Background(), ep.AttrEnergyBalances); !ok || len(v.(spec.List[ep.BalanceStruct])) != 3 {
 		t.Errorf("EnergyBalances %v", v)
 	}
-	if v, _ := srv.MatterRead(ep.AttrEnergyPriorities); v == nil {
+	if v, _ := srv.MatterRead(context.Background(), ep.AttrEnergyPriorities); v == nil {
 		t.Error("EnergyPriorities not served")
 	}
 	if _, err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint64(2)); err != nil {

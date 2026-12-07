@@ -53,7 +53,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	}
 	info := func() core.SceneInfoStruct {
 		t.Helper()
-		v, _ := sm.MatterReadFiltered(ctx, 0x0002)
+		v, _ := sm.MatterRead(ctx, 0x0002)
 		si, _ := v.([]core.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo %+v", v)

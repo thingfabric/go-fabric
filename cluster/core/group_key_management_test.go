@@ -42,7 +42,7 @@ func TestGKM_ClusterID(t *testing.T) {
 func TestGKM_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := gkm.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -67,7 +67,7 @@ func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	v, ok := gkm.MatterRead(0x0002)
+	v, ok := gkm.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("MaxGroupsPerFabric: ok=false")
 	}
@@ -84,7 +84,7 @@ func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	v, ok := gkm.MatterRead(0x0003)
+	v, ok := gkm.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("MaxGroupKeysPerFabric: ok=false")
 	}
@@ -96,7 +96,7 @@ func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 func TestGKM_ReadMaxGroupsPerFabric(t *testing.T) {
 	t.Parallel()
 	gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupsPerFabric: 32})
-	v, ok := gkm.MatterRead(0x0002)
+	v, ok := gkm.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("MaxGroupsPerFabric: ok=false")
 	}
@@ -108,7 +108,7 @@ func TestGKM_ReadMaxGroupsPerFabric(t *testing.T) {
 func TestGKM_ReadMaxGroupKeysPerFabric(t *testing.T) {
 	t.Parallel()
 	gkm, _ := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 8})
-	v, ok := gkm.MatterRead(0x0003)
+	v, ok := gkm.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("MaxGroupKeysPerFabric: ok=false")
 	}
@@ -120,7 +120,7 @@ func TestGKM_ReadMaxGroupKeysPerFabric(t *testing.T) {
 func TestGKM_ReadGroupKeyMapInitiallyEmpty(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(0x0000) // groupKeyMgmtAttrGroupKeyMap
+	v, ok := gkm.MatterRead(context.Background(), 0x0000) // groupKeyMgmtAttrGroupKeyMap
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false")
 	}
@@ -133,7 +133,7 @@ func TestGKM_ReadGroupKeyMapInitiallyEmpty(t *testing.T) {
 func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(0x0001) // groupKeyMgmtAttrGroupTable
+	v, ok := gkm.MatterRead(context.Background(), 0x0001) // groupKeyMgmtAttrGroupTable
 	if !ok {
 		t.Fatal("GroupTable: ok=false")
 	}
@@ -325,7 +325,7 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 		t.Fatalf("MatterWrite GroupKeyMap: %v", err)
 	}
 
-	v, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0000)
+	v, ok := gkm.MatterRead(im.WithFabricFilter(ctx, true, 2), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
@@ -363,7 +363,7 @@ func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 		t.Fatalf("MatterWrite GroupKeyMap with client-supplied FabricIndex: %v", err)
 	}
 
-	v, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 1), 0x0000)
+	v, ok := gkm.MatterRead(im.WithFabricFilter(ctx, true, 1), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
@@ -783,7 +783,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// MatterReadFiltered for fabric 2 must return only fabric-2 entries.
-	v2, ok := gkm.MatterReadFiltered(ctx2, 0x0000)
+	v2, ok := gkm.MatterRead(ctx2, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered fabric 2 GroupKeyMap: ok=false")
 	}
@@ -796,7 +796,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	}
 
 	// MatterReadFiltered for fabric 3 must return only fabric-3 entries.
-	v3, ok := gkm.MatterReadFiltered(ctx3, 0x0000)
+	v3, ok := gkm.MatterRead(ctx3, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered fabric 3 GroupKeyMap: ok=false")
 	}
@@ -812,7 +812,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 func TestGKM_MatterRead_GroupKeyMap_FabricZeroFallback(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	v, ok := gkm.MatterRead(0x0000)
+	v, ok := gkm.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead GroupKeyMap: ok=false")
 	}
@@ -903,7 +903,7 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 		t.Fatalf("MatterWrite GroupKeyMap (shortened): %v", err)
 	}
 
-	v, ok := gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0000)
+	v, ok := gkm.MatterRead(im.WithFabricFilter(ctx, true, 2), 0x0000)
 	if !ok {
 		t.Fatal("GroupKeyMap: ok=false after write")
 	}
@@ -916,7 +916,7 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 	if _, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{}); err != nil {
 		t.Fatalf("MatterWrite GroupKeyMap (empty): %v", err)
 	}
-	v, _ = gkm.MatterReadFiltered(im.WithFabricFilter(ctx, true, 2), 0x0000)
+	v, _ = gkm.MatterRead(im.WithFabricFilter(ctx, true, 2), 0x0000)
 	if got := v.([]core.GroupKeyMapStruct); len(got) != 0 {
 		t.Fatalf("GroupKeyMap after empty write = %+v, want empty", got)
 	}
@@ -952,7 +952,7 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	fctx := im.WithFabricFilter(ctx, true, fabric)
-	v, _ := gkm.MatterReadFiltered(fctx, 0x0000)
+	v, _ := gkm.MatterRead(fctx, 0x0000)
 	if got, want := v.([]core.GroupKeyMapStruct), []core.GroupKeyMapStruct{{GroupID: 0x0103, GroupKeySetID: 5, FabricIndex: fabric}}; !slices.Equal(got, want) {
 		t.Errorf("GroupKeyMap %+v, want %+v (the mapping to key set 0 is not served)", got, want)
 	}

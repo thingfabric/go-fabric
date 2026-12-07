@@ -33,8 +33,8 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []uint32{uint32(rvcrunmode.AttrSupportedModes), uint32(rvcrunmode.AttrCurrentMode)} {
-		want, _ := s.MatterRead(datatype.AttributeID(id))
-		got, ok := s.srv.MatterRead(datatype.AttributeID(id))
+		want, _ := s.MatterRead(context.Background(), datatype.AttributeID(id))
+		got, ok := s.srv.MatterRead(context.Background(), datatype.AttributeID(id))
 		if !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("attribute 0x%04X: the store reads %v (%v), the server %v", id, got, ok, want)
 		}

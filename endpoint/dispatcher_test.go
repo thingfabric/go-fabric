@@ -44,7 +44,7 @@ type fakeServerFull struct {
 	reportable []datatype.AttributeID
 }
 
-func (s *fakeServerFull) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (s *fakeServerFull) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
 
@@ -94,7 +94,7 @@ var _ contract.EndpointSource = fullSource{}
 // FeatureMap vs ClusterRevision so wildcard-attribute expansion can be verified.
 type globalAttrServer struct{ id uint32 }
 
-func (s *globalAttrServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *globalAttrServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch attr {
 	case cluster.AttrGlobalFeatureMap:
 		return uint32(0x42), true
@@ -470,14 +470,14 @@ func (s *listingAttrServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (s *listingAttrServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *listingAttrServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch attr {
 	case 0x0000:
 		return false, true
 	case 0x4001:
 		return uint16(0), true
 	}
-	return s.globalAttrServer.MatterRead(attr)
+	return s.globalAttrServer.MatterRead(context.Background(), attr)
 }
 
 // listingSource is a MatterEndpointSource backed by one listingAttrServer.
@@ -1115,7 +1115,7 @@ type dvServer struct {
 	ver uint32
 }
 
-func (s *dvServer) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (s *dvServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
@@ -1177,7 +1177,8 @@ func TestClusterDataVersion_WithoutVersion(t *testing.T) {
 // readOne (FabricScopedReader paths + null-value paths)
 // =============================================================================
 
-// fabricScopedServer implements FabricScopedReader + MatterClusterServer.
+// fabricScopedServer reads fVal by its reader (readScoped) and readVal
+// otherwise (readPlain).
 type fabricScopedServer struct {
 	id      uint32
 	fVal    any
@@ -1186,7 +1187,7 @@ type fabricScopedServer struct {
 	readOK  bool
 }
 
-func (s *fabricScopedServer) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (s *fabricScopedServer) readPlain(_ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
 
@@ -1203,14 +1204,25 @@ func (s *fabricScopedServer) MatterDescribe() contract.ClusterDescription {
 	return paritytest.Describe(datatype.ClusterID(s.id))
 }
 
-func (s *fabricScopedServer) MatterReadFiltered(_ context.Context, _ datatype.AttributeID) (any, bool) {
+func (s *fabricScopedServer) readScoped(_ context.Context, _ datatype.AttributeID) (any, bool) {
 	return s.fVal, s.fOK
 }
 
-var (
-	_ contract.ClusterServer      = (*fabricScopedServer)(nil)
-	_ contract.FabricScopedReader = (*fabricScopedServer)(nil)
-)
+// MatterRead implements [contract.ClusterServer]: the read of
+// [fabricScopedServer.readScoped] for a reader its value depends on, and
+// [fabricScopedServer.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *fabricScopedServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
+}
+
+var _ contract.ClusterServer = (*fabricScopedServer)(nil)
 
 // TestReadOne_FabricScoped_NonNilValue exercises MatterReadFiltered with a
 // non-nil value (StatusSuccess + populated value).

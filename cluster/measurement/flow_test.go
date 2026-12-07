@@ -45,7 +45,7 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv := NewFlowServer(flowSrc{value: tc.m3h, observed: true})
-			got, ok := srv.MatterRead(attrMeasuredValue)
+			got, ok := srv.MatterRead(context.Background(), attrMeasuredValue)
 			if !ok {
 				t.Fatal("MeasuredValue ok = false")
 			}
@@ -62,7 +62,7 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 		"unobserved": NewFlowServer(flowSrc{value: 3, observed: false}),
 		"nil source": NewFlowServer(nil),
 	} {
-		got, ok := srv.MatterRead(attrMeasuredValue)
+		got, ok := srv.MatterRead(context.Background(), attrMeasuredValue)
 		if !ok || got != nil {
 			t.Errorf("%s: MeasuredValue = (%v, %v), want (nil, true)", name, got, ok)
 		}
@@ -80,12 +80,12 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 		cluster.AttrGlobalClusterRevision: FlowRevision(),
 	}
 	for id, w := range want {
-		got, ok := srv.MatterRead(id)
+		got, ok := srv.MatterRead(context.Background(), id)
 		if !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v, %v), want (%v, true)", id, got, ok, w)
 		}
 	}
-	if _, ok := srv.MatterRead(0x0004); ok {
+	if _, ok := srv.MatterRead(context.Background(), 0x0004); ok {
 		t.Error("MatterRead(0x0004) ok = true for an attribute the cluster does not define")
 	}
 	if srv.MatterDescribe().ID != flowdef.ClusterID {

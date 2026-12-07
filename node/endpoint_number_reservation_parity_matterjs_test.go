@@ -139,7 +139,7 @@ func TestEndpointNumberReservationParityMatterJS(t *testing.T) {
 		t.Parallel()
 		d := reservationDevice(t)
 		subtree := func() *device.BridgedNode {
-			owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("subtree-owner"), Name: "subtree-owner"})
+			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("subtree-owner"), Name: "subtree-owner"})
 			if err != nil {
 				t.Fatal(err)
 			}

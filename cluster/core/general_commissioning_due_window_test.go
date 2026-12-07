@@ -165,7 +165,7 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 			}
 			defer func() { _ = gc.ArmFailSafeFor(context.Background(), 0, 0) }()
 			_ = gc.ArmOnPaseSession(context.Background(), 0)
-			if v, _ := gc.MatterRead(0x0000); v.(uint64) != 7 {
+			if v, _ := gc.MatterRead(context.Background(), 0x0000); v.(uint64) != 7 {
 				t.Fatalf("Breadcrumb after a new PASE session's arm = %v, want 7 (kept)", v)
 			}
 			clk.StepWall(61 * time.Second)

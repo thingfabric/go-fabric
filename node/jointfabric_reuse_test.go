@@ -37,7 +37,7 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	db := openDB(t, path)
 	n := newNode(t, minimalConfig(db))
-	dev, err := device.NewJointFabricAdministrator(device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
+	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 	defer cancel()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	n := newNode(t, minimalConfig(db))
-	dev, err := device.NewJointFabricAdministrator(device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
+	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(fabric datatype.FabricIndex) any {
-		v, _ := ds.MatterReadFiltered(im.WithSubject(im.WithFabricFilter(ctx, true, fabric), 0x77, nil), jfdsdef.AttrFriendlyName)
+		v, _ := ds.MatterRead(im.WithSubject(im.WithFabricFilter(ctx, true, fabric), 0x77, nil), jfdsdef.AttrFriendlyName)
 		return v
 	}
 	if v := read(fi); v != "jf" {

@@ -49,7 +49,7 @@ func TestAccessControl_ExtensionAttributeNeverNil(t *testing.T) {
 	ac := newAccessControl(t)
 
 	// Direct MatterRead (no fabric context).
-	v, ok := ac.MatterRead(0x0001)
+	v, ok := ac.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("Extension (0x0001): ok=false — attribute must be present")
 	}
@@ -79,7 +79,7 @@ func TestAccessControl_ExtensionAttributeNeverNil_FabricFiltered(t *testing.T) {
 	ac := newAccessControl(t)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 
-	v, ok := ac.MatterReadFiltered(ctx, 0x0001)
+	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
 		t.Fatal("Extension via MatterReadFiltered: ok=false")
 	}
@@ -115,7 +115,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 
-	v, ok := ac.MatterReadFiltered(ctx, 0x0001)
+	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
 		t.Fatal("MatterReadFiltered Extension after write: ok=false")
 	}
@@ -286,7 +286,7 @@ func TestAccessControl_RemoveFabricExtension_PurgesEntry(t *testing.T) {
 
 	ac.RemoveFabricExtension(1)
 
-	v, ok := ac.MatterReadFiltered(ctx, 0x0001)
+	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
 		t.Fatal("MatterReadFiltered Extension after purge: ok=false")
 	}
@@ -323,7 +323,7 @@ func TestAccessControl_RemoveFabricExtension_ReusedFabricIndexDoesNotInheritStal
 
 	// Controller B is commissioned and assigned the same fabric index 1.
 	ctxB := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctxB, 0x0001)
+	v, ok := ac.MatterRead(ctxB, 0x0001)
 	if !ok {
 		t.Fatal("controller B MatterReadFiltered Extension: ok=false")
 	}
@@ -390,7 +390,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := rebooted.MatterReadFiltered(ctx, 0x0001)
+	v, _ := rebooted.MatterRead(ctx, 0x0001)
 	got, _ := v.([]core.AccessControlExtensionEntry)
 	if len(got) != 1 || !bytes.Equal(got[0].Data, data) || got[0].FabricIndex != 2 {
 		t.Fatalf("after restart: %+v, want the written entry on fabric 2", got)
@@ -398,7 +398,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 
 	rebooted.RemoveFabricExtension(2)
 	again, _ := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
-	v, _ = again.MatterReadFiltered(ctx, 0x0001)
+	v, _ = again.MatterRead(ctx, 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
 		t.Fatalf("a removed fabric's extension came back after a restart: %+v", got)
 	}

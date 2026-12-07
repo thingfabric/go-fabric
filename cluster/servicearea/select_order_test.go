@@ -77,7 +77,7 @@ func TestSelectAreasStoresTheSelectionTheDeviceAcceptedLast(t *testing.T) {
 		sel.mu.Lock()
 		last := sel.accepted[len(sel.accepted)-1]
 		sel.mu.Unlock()
-		v, _ := srv.MatterRead(sa.AttrSelectedAreas)
+		v, _ := srv.MatterRead(context.Background(), sa.AttrSelectedAreas)
 		if got := v.([]uint32); !slices.Equal(got, last) {
 			t.Errorf("SelectedAreas %v, want %v, the selection the device accepted last", got, last)
 		}

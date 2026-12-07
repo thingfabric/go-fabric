@@ -700,13 +700,13 @@ func (s *ThermostatServer) initOccupancy(occupied *bool) {
 // an attribute is implemented when its state is not undefined).
 func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 	if h := cfg.TemperatureSetpointHold; h != nil {
-		if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, *h, s.MatterRead); err != nil {
+		if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, *h, specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: TemperatureSetpointHold %d: %w", *h, err)
 		}
 		s.hold = *h
 	}
 	if r := cfg.ThermostatRunningState; r != nil {
-		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, *r, s.MatterRead); err != nil {
+		if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, *r, specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("thermo: ThermostatRunningState 0x%04X: %w", *r, err)
 		}
 		s.runningState = *r
@@ -837,7 +837,7 @@ func (s *ThermostatServer) SetSystemMode(mode uint8) {
 // hold ([ThermostatConfig.TemperatureSetpointHold] nil), or a value
 // outside TemperatureSetpointHoldEnum, is logged and changes nothing.
 func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
-	if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, hold, s.MatterRead); err != nil {
+	if _, err := s.inst.CheckSet(thermoAttrTemperatureSetpointHold, hold, specserver.LocalRead(s)); err != nil {
 		s.logger().Warn("matter.thermostat.inbound_setpoint_hold_ignored",
 			slog.String("attribute", "temperature_setpoint_hold"), slog.Int("value", int(hold)), slog.String("reason", err.Error()))
 		return
@@ -859,7 +859,7 @@ func (s *ThermostatServer) SetTemperatureSetpointHold(hold uint8) {
 // ([ThermostatConfig.ThermostatRunningState] nil), or a bitmap with a bit
 // RelayStateBitmap does not define, is logged and changes nothing.
 func (s *ThermostatServer) SetThermostatRunningState(state uint16) {
-	if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, state, s.MatterRead); err != nil {
+	if _, err := s.inst.CheckSet(thermoAttrThermostatRunningState, state, specserver.LocalRead(s)); err != nil {
 		s.logger().Warn("matter.thermostat.inbound_running_state_ignored",
 			slog.String("attribute", "thermostat_running_state"), slog.Int("value", int(state)), slog.String("reason", err.Error()))
 		return
@@ -948,10 +948,10 @@ func sinkError(what string, err error) error {
 	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %v", what, err)
 }
 
-// MatterRead implements [contract.ClusterServer]. An attribute the
+// readPlain is MatterRead's read with no request behind it. An attribute the
 // selection does not serve returns (nil, false) — the IM dispatcher
 // handles the UnsupportedAttribute response.
-func (s *ThermostatServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *ThermostatServer) readPlain(attrID datatype.AttributeID) (any, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.readLocked(attrID)
@@ -1077,13 +1077,13 @@ func (s *ThermostatServer) readOptionalLocked(attrID datatype.AttributeID) (any,
 	return s.readSuggestionLocked(attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for the two
+// readScoped is MatterRead's read by its reader for the two
 // attributes whose value depends on the reader: Presets and Schedules,
 // which the peer holding an atomic write of them reads as it staged them —
 // matter.js's Presets and Schedules getters (ThermostatServer.ts:3196-3222,
 // :3244-3270 at b25ed960). Every other attribute falls through to
 // [ThermostatServer.MatterRead].
-func (s *ThermostatServer) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (s *ThermostatServer) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if (attrID != tdef.AttrPresets && attrID != tdef.AttrSchedules) || !s.inst.Serves(attrID) {
 		return nil, false
 	}
@@ -1095,13 +1095,27 @@ func (s *ThermostatServer) MatterReadFiltered(ctx context.Context, attrID dataty
 			return spec.List[tdef.ScheduleStruct](deepcopy.Each(staged)), true
 		}
 	}
-	return s.MatterRead(attrID)
+	return s.readPlain(attrID)
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [ThermostatServer.readScoped] for a reader its value depends on, and
+// [ThermostatServer.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *ThermostatServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
 }
 
 // answers reports whether the server reads stored — a written value in its
 // stored form — for attrID: the comparison in front of the host's veto.
 func (s *ThermostatServer) answers(attrID datatype.AttributeID, stored any) bool {
-	cur, ok := s.MatterRead(attrID)
+	cur, ok := s.readPlain(attrID)
 	if !ok || cur == nil || stored == nil {
 		return ok && cur == nil && stored == nil
 	}
@@ -1233,7 +1247,7 @@ func (s *ThermostatServer) MatterWrite(ctx context.Context, attrID datatype.Attr
 // (:1289-1291) — and stages it. A list arrives element by element (the
 // REPLACE-ALL, then one append each): every step is validated and staged,
 // and the dispatcher appends to what the peer staged
-// ([ThermostatServer.MatterReadFiltered]).
+// ([ThermostatServer.MatterRead]).
 func (s *ThermostatServer) writePresets(ctx context.Context, v any) error {
 	presets, err := presetsValue(v)
 	if err != nil {
@@ -1933,6 +1947,7 @@ func controlSequenceOfOperation(features uint32) uint8 {
 func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 	d := s.inst.MatterDescribe()
 	d.ID = tdef.ClusterID
+	d.FilteredRead = true
 	d.Reportable = []datatype.AttributeID{
 		thermoAttrLocalTemperature,
 		thermoAttrSystemMode,
@@ -1993,11 +2008,10 @@ func (thermoInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.Stat
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer      = (*ThermostatServer)(nil)
-	_ contract.FabricScopedReader = (*ThermostatServer)(nil)
-	_ contract.FabricScopedState  = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
-	_ im.StatusCodeError          = thermoConstraintErr{}
-	_ im.StatusCodeError          = thermoInvalidCommandErr{}
+	_ contract.ClusterServer     = (*ThermostatServer)(nil)
+	_ contract.FabricScopedState = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
+	_ im.StatusCodeError         = thermoConstraintErr{}
+	_ im.StatusCodeError         = thermoInvalidCommandErr{}
 )
 
 // logger is the ThermostatServer's logger; a value built without its constructor

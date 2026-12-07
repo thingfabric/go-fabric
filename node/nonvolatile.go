@@ -343,7 +343,7 @@ func (v *nonVolatile) heldForm(k *nvKey) (string, bool) {
 	if k.srv == nil {
 		return "", false
 	}
-	val, ok := k.srv.MatterRead(k.attrID)
+	val, ok := k.srv.MatterRead(context.Background(), k.attrID)
 	if !ok {
 		return "", false
 	}

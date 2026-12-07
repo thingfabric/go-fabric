@@ -293,7 +293,7 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // nullable ranges are capped, and an OperationMode, ControlMode or their
 // Effective twin the selection does not admit is logged and the last
 // admitted one served instead (R2-C2-wire-1553).
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}

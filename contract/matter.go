@@ -87,14 +87,33 @@ type ClusterServer interface {
 	// path, logged at ERROR; the rest of the read, the priming report or the
 	// subscription's report goes out, and the subscription stays.
 	//
-	// It takes no context on purpose: a read answers from memory —
-	// the value the server holds or its source last observed — and
-	// does not wait on a backend, so there is nothing to cancel. A
-	// wildcard read or a subscription report calls it for every
-	// attribute of every endpoint, on the request's goroutine. A read
-	// that depends on who asks implements [FabricScopedReader], whose
-	// MatterReadFiltered carries the request's context.
-	MatterRead(attrID datatype.AttributeID) (value any, ok bool)
+	// ctx is the reader's. On an Interaction Model request it carries the
+	// FabricFiltered flag and the accessing fabric ([AccessingFabric]),
+	// and the requester's subject; a read with no request behind it — the
+	// bridge comparing a value for change, a host's own read — carries no
+	// accessing fabric and sees what a local actor sees, every fabric's
+	// entries whole. A server whose value depends on its reader reads ctx:
+	// a fabric-filtered read of a fabric-scoped list returns the accessing
+	// fabric's entries alone — none for fabric 0, a session without a
+	// fabric — and an unfiltered one every fabric's
+	// ([ClusterDescription.FilteredRead] says it does). Every other server
+	// ignores it. The dispatcher scopes every fabric-scoped attribute of
+	// the model on a request whatever the read returns: another fabric's
+	// entries filtered, their fabric-sensitive fields withheld
+	// ([FabricScope]; for a cluster outside the model,
+	// [ClusterDescription.FabricScopes]).
+	//
+	// On a request for an attribute whose access is fabric-scoped ("F" or
+	// "S" in the cluster's schema), (nil, false) means the scoped read
+	// failed: the request answers FAILURE, and no other read stands in for
+	// it.
+	//
+	// A read answers from memory — the value the server holds or its
+	// source last observed — and does not wait on a backend: a wildcard
+	// read or a subscription report calls it for every attribute of every
+	// endpoint, on the request's goroutine. ctx is for what the read is
+	// judged by, not a deadline to wait out.
+	MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
 
 	// MatterWrite applies an attribute write and names the attributes of
 	// the cluster it changed. The bridge has already decoded the TLV;
@@ -167,53 +186,6 @@ type ClusterServer interface {
 	// invoke unaffected. The command has run by then, and nothing undoes
 	// what it did: a controller that retries runs it again.
 	MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error)
-}
-
-// FabricScopedReader is the optional capability a [ClusterServer]
-// can implement when one or more of its attributes are fabric-sensitive
-// (Matter §7.5.2 — fabric-scoped fields). When a cluster server
-// implements this interface the endpoint dispatcher calls
-// MatterReadFiltered instead of MatterRead so that the FabricFiltered
-// flag + the requesting FabricIndex (both carried by the request's
-// context, read with [AccessingFabric]) can be honoured.
-//
-// Mirrors matter.js's OnlineContext.forFabricFilteredRead pattern in
-// packages/protocol/src/interaction/InteractionServer.ts:startReadInteraction
-// — the context carries the filter rather than propagating via a
-// separate call-stack argument.
-//
-// The dispatcher scopes every fabric-scoped attribute of the model,
-// whatever the server returns: on a request it filters a fabric-scoped
-// list's entries and withholds another fabric's fabric-sensitive fields
-// ([FabricScope]; for a cluster outside the model, [ClusterDescription.FabricScopes]).
-// A server returns every fabric's entries whole from MatterRead and from an
-// unfiltered MatterReadFiltered, and the accessing fabric's entries alone
-// from a filtered one; the dispatcher's scope applies on top of either.
-// A list-append write of a fabric-scoped list appends to the accessing
-// fabric's entries, and the dispatcher reads them with a filtered
-// MatterReadFiltered: for an entry that encodes itself (an
-// EncodeTLV(*tlv.Encoder, tlv.Tag) method, as every generated struct has)
-// it keeps the entries whose FabricIndex names that fabric whatever the
-// read returns; an entry that does not encode itself is taken as the
-// filtered read returns it, and without a FabricScopedReader such an
-// append answers FAILURE. FabricScopedReader is also for a value that
-// depends on the reader in another way than that projection.
-type FabricScopedReader interface {
-	// MatterReadFiltered resolves an attribute value with awareness of
-	// the FabricFiltered flag. ctx carries the filter, which
-	// [AccessingFabric] reads; when filtered is true,
-	// implementations return only the entries that belong to
-	// fabricIndex — none for fabricIndex 0 — and when it is false every
-	// fabric's entries.
-	//
-	// (nil, false) hands the attribute to MatterRead — except on an
-	// Interaction Model request for an attribute whose access is
-	// fabric-scoped ("F" or "S" in the cluster's schema): MatterRead has
-	// no request behind it, so the dispatcher never lets it stand in for
-	// one. There (nil, false) means the scoped read failed, and the
-	// request answers FAILURE, or UNSUPPORTED_ATTRIBUTE for an attribute
-	// the server's [ClusterDescription.Attributes] leaves out.
-	MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
 }
 
 // ClusterDataVersion is the optional capability a

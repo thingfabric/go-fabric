@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
@@ -168,7 +169,7 @@ const settingPrefix = "jointfabric.datastore:"
 // its pushes act with the anchor's authority. A command of a request of
 // any other fabric answers UNSUPPORTED_ACCESS; a read or a subscription
 // of one sees every list empty and every other attribute at its zero
-// value ([Datastore.MatterReadFiltered] — the contract has no way yet for
+// value ([Datastore.MatterRead] — the contract has no way yet for
 // a server to refuse a read with a status). While no anchor is recorded,
 // every peer is refused so: a Datastore without an [Administrator], or
 // one whose anchor fabric's NOC lacks the administrator and anchor CATs,
@@ -300,7 +301,6 @@ var (
 	_ contract.ClusterDataVersion      = (*Datastore)(nil)
 	_ contract.AttributeChangeNotifier = (*Datastore)(nil)
 	_ contract.FabricScopedState       = (*Datastore)(nil)
-	_ contract.FabricScopedReader      = (*Datastore)(nil)
 	_ contract.Lifecycle               = (*Datastore)(nil)
 	_ specserver.CommandRegistrar      = (*Datastore)(nil)
 )
@@ -1013,10 +1013,11 @@ func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID
 func (d *Datastore) MatterDescribe() contract.ClusterDescription {
 	desc := d.Elements.MatterDescribe()
 	desc.ReadAccess = d.readAllowed
+	desc.FilteredRead = true
 	return desc
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a request
+// readScoped is MatterRead's read by its reader: a request
 // of a fabric the datastore does not admit ([Datastore.admits]) reads
 // every list empty and every other attribute at its zero value. Behind the
 // endpoint dispatcher such a request never gets here
@@ -1025,13 +1026,27 @@ func (d *Datastore) MatterDescribe() contract.ClusterDescription {
 // [contract.ClusterDescription] — no attribute content leaves either way.
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
-func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (d *Datastore) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
 		if v, ok := withheld(attrID); ok {
 			return v, true
 		}
 	}
-	return d.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+	return d.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Datastore.readScoped] for a reader its value depends on, and
+// [Datastore.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (d *Datastore) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := d.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, d.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return d.readPlain(attrID)
 }
 
 // withheld is what a request the datastore does not admit reads of attrID:
@@ -1097,9 +1112,9 @@ func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 	return d.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute.
-func (d *Datastore) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return d.srv.MatterRead(attrID)
+// readPlain resolves an attribute.
+func (d *Datastore) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return d.srv.MatterRead(context.Background(), attrID)
 }
 
 // MatterWrite refuses a write: every attribute is read-only.

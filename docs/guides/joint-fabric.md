@@ -30,7 +30,7 @@ clusters. The kit mounts the module's servers when the declarations carry
 their ports. Without the ports, the generated servers stay.
 
 ```go
-jfa, err := device.NewJointFabricAdministrator(opts,
+jfa, err := device.NewJointFabricAdministrator(ctx, opts,
 	dsdef.Declare{Sync: mySync, Store: myNode.Store()},
 	jfadef.Declare{AdministratorPort: myKey, CommissionerReach: myReach})
 ```

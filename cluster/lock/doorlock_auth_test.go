@@ -139,7 +139,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
 	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Source: &stubSourceFull{}})
-	if fm, _ := srv.MatterRead(0xFFFC); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(context.Background(), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, lockdef.CmdUnlockWithTimeout) {

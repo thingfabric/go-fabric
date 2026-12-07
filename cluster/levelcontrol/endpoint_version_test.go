@@ -98,6 +98,6 @@ func (c *changeReports) count() int {
 
 // currentLevel is CurrentLevel as srv serves it.
 func currentLevel(srv *levelcontrol.Server) any {
-	v, _ := srv.MatterRead(lvldef.AttrCurrentLevel)
+	v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel)
 	return v
 }

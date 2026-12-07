@@ -34,7 +34,7 @@ func TestManagementEdges(t *testing.T) {
 	br := newFake()
 	br.active = []byte{0x0e, 0x09, 0}
 	s := newManagement(t, failingBorderRouter{br}.fakeBorderRouter, 0, true, nil)
-	if v, _ := s.MatterRead(tbrm.AttrActiveDatasetTimestamp); v != nil {
+	if v, _ := s.MatterRead(context.Background(), tbrm.AttrActiveDatasetTimestamp); v != nil {
 		t.Errorf("timestamp of an unframed dataset = %v", v)
 	}
 	if s.BorderRouter() == nil {

@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"testing"
 
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
@@ -31,7 +32,7 @@ func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 	t.Parallel()
 	lo, hi := int16(-4000), int16(12500)
-	d, err := NewTemperatureSensor(testOptions("t"), tmdef.Declare{
+	d, err := NewTemperatureSensor(context.Background(), testOptions("t"), tmdef.Declare{
 		Initial: tmdef.Patch{MinMeasuredValue: &lo, MaxMeasuredValue: &hi},
 	})
 	if err != nil {
@@ -58,10 +59,10 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 		if srv.MatterDescribe().ID != tmdef.ClusterID {
 			continue
 		}
-		if v, _ := srv.MatterRead(tmdef.AttrMeasuredValue); v != int16(2150) {
+		if v, _ := srv.MatterRead(context.Background(), tmdef.AttrMeasuredValue); v != int16(2150) {
 			t.Errorf("MeasuredValue %v (%T), want 2150", v, v)
 		}
-		if v, _ := srv.MatterRead(tmdef.AttrMinMeasuredValue); v != lo {
+		if v, _ := srv.MatterRead(context.Background(), tmdef.AttrMinMeasuredValue); v != lo {
 			t.Errorf("MinMeasuredValue %v, want %d", v, lo)
 		}
 	}

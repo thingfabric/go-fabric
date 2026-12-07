@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -79,8 +80,8 @@ type PumpController struct{ *Device }
 // NewPumpController returns a PumpController device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type PumpControllerID (see [New]).
-func NewPumpController(opts Options, decls ...Declaration) (*PumpController, error) {
-	d, err := FromSpec(Spec{Type: PumpControllerID, Options: opts, Declarations: decls})
+func NewPumpController(ctx context.Context, opts Options, decls ...Declaration) (*PumpController, error) {
+	d, err := FromSpec(ctx, Spec{Type: PumpControllerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

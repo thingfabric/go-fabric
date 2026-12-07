@@ -28,7 +28,7 @@ func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := plain.Thermostat().Underlying().MatterRead(spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureMatterScheduleConfiguration) != 0 {
+	if fm, _ := plain.Thermostat().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureMatterScheduleConfiguration) != 0 {
 		t.Errorf("FeatureMap 0x%X serves MSCH without the flag", fm)
 	}
 

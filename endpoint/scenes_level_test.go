@@ -73,12 +73,12 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	valid := func() bool {
-		v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	currentLevel := func() any {
-		v, _ := level.MatterRead(lvldef.AttrCurrentLevel)
+		v, _ := level.MatterRead(context.Background(), lvldef.AttrCurrentLevel)
 		return v
 	}
 	invoke := func(cmd datatype.CommandID) {

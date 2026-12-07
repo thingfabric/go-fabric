@@ -251,7 +251,7 @@ func TestTypedHandler(t *testing.T) {
 // bare is a server with none of the optional interfaces.
 type bare struct{ values map[datatype.AttributeID]any }
 
-func (b bare) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (b bare) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := b.values[attrID]
 	return v, ok
 }

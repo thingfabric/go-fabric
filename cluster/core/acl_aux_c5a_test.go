@@ -57,7 +57,7 @@ func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	v0 := ac.MatterDataVersion()
 
 	readCtx := im.WithSubject(im.WithFabricFilter(context.Background(), true, 2), reader, nil)
-	if _, ok := ac.MatterReadFiltered(readCtx, 0x0000); !ok {
+	if _, ok := ac.MatterRead(readCtx, 0x0000); !ok {
 		t.Fatal("the Acl read failed")
 	}
 	if v := ac.MatterDataVersion(); v == v0 {

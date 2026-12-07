@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -54,8 +55,8 @@ type Closure struct{ *Device }
 // NewClosure returns a Closure device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ClosureID (see [New]).
-func NewClosure(opts Options, decls ...Declaration) (*Closure, error) {
-	d, err := FromSpec(Spec{Type: ClosureID, Options: opts, Declarations: decls})
+func NewClosure(ctx context.Context, opts Options, decls ...Declaration) (*Closure, error) {
+	d, err := FromSpec(ctx, Spec{Type: ClosureID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

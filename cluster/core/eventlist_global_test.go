@@ -4,6 +4,7 @@
 package core_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -36,10 +37,10 @@ func TestCoreServersDoNotServeEventList(t *testing.T) {
 	for name, srv := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if v, ok := srv.MatterRead(cluster.AttrGlobalEventList); ok {
+			if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalEventList); ok {
 				t.Errorf("MatterRead(EventList) = %v, true; want unsupported", v)
 			}
-			list, ok := srv.MatterRead(cluster.AttrGlobalAttributeList)
+			list, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalAttributeList)
 			if !ok {
 				t.Fatal("AttributeList not served")
 			}

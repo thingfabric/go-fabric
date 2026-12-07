@@ -87,13 +87,13 @@ func TestInitialValues(t *testing.T) {
 		dwa.AttrMask:      inflow | drain,
 		dwa.AttrState:     drain,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
 			t.Errorf("attribute %d = %v (%v), want 0x%X", id, v, ok, want)
 		}
 	}
 	// Latch is served with Reset only.
 	plain, _ := newDishwasher(t, alarmbase.Config{Supported: inflow, Latch: inflow})
-	if _, ok := plain.MatterRead(dwa.AttrLatch); ok {
+	if _, ok := plain.MatterRead(context.Background(), dwa.AttrLatch); ok {
 		t.Error("Latch served without Reset")
 	}
 }
@@ -303,7 +303,7 @@ func TestTemperatureThresholds(t *testing.T) {
 	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrMajorOverTemperatureThreshold: 6500}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(tma.AttrMajorOverTemperatureThreshold); v != int16(6500) {
+	if v, _ := srv.MatterRead(context.Background(), tma.AttrMajorOverTemperatureThreshold); v != int16(6500) {
 		t.Errorf("MajorOver = %v", v)
 	}
 	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrMinorOverTemperatureThreshold: 1}); !errors.Is(err, alarmbase.ErrThresholds) {

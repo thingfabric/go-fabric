@@ -46,7 +46,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, userlabeldef.Definition, 0)
-	if v, _ := srv.MatterRead(userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), initial) {
+	if v, _ := srv.MatterRead(context.Background(), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), initial) {
 		t.Errorf("initial LabelList %v", v)
 	}
 
@@ -74,7 +74,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if len(persisted) != 1 || len(persisted[0]) != DefaultUserLabelMaxLabels {
 		t.Errorf("persisted %d writes", len(persisted))
 	}
-	if v, _ := srv.MatterRead(userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != DefaultUserLabelMaxLabels {
+	if v, _ := srv.MatterRead(context.Background(), userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != DefaultUserLabelMaxLabels {
 		t.Error("a refused write changed LabelList")
 	}
 
@@ -91,7 +91,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(4)); err == nil {
 		t.Error("the host's refusal was not answered")
 	}
-	if v, _ := small.MatterRead(userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != 0 {
+	if v, _ := small.MatterRead(context.Background(), userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != 0 {
 		t.Error("a host-refused write was stored")
 	}
 	if _, err := NewUserLabel(UserLabelConfig{MaxLabels: 1, Labels: labels(2)}); !errors.Is(err, ErrUserLabelConfig) {

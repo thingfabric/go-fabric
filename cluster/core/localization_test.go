@@ -33,7 +33,7 @@ func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, def, lcfgdef.Definition, 0)
-	if v, _ := def.MatterRead(lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), []string{"de-DE"}) {
+	if v, _ := def.MatterRead(context.Background(), lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), []string{"de-DE"}) {
 		t.Errorf("default SupportedLocales %v", v)
 	}
 
@@ -54,7 +54,7 @@ func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, uint64(1)); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("not a string: %v, want CONSTRAINT_ERROR", err)
 	}
-	if v, _ := srv.MatterRead(lcfgdef.AttrActiveLocale); v != "en-US" || !slices.Equal(written, []string{"en-US"}) {
+	if v, _ := srv.MatterRead(context.Background(), lcfgdef.AttrActiveLocale); v != "en-US" || !slices.Equal(written, []string{"en-US"}) {
 		t.Errorf("ActiveLocale %v, persisted %v", v, written)
 	}
 
@@ -102,7 +102,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, tfldef.Definition, uint32(tfldef.FeatureCalendarFormat))
-	v, _ := srv.MatterRead(tfldef.AttrSupportedCalendarTypes)
+	v, _ := srv.MatterRead(context.Background(), tfldef.AttrSupportedCalendarTypes)
 	if l, ok := v.(enumList[tfldef.CalendarTypeEnum]); !ok || !slices.Equal(l, enumList[tfldef.CalendarTypeEnum]{tfldef.CalendarTypeGregorian}) {
 		t.Errorf("default SupportedCalendarTypes %#v", v)
 	}
@@ -111,7 +111,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	if got, err := enc.Bytes(); err != nil || !slices.Equal(got, []byte{0x16, 0x04, 0x04, 0x18}) {
 		t.Errorf("SupportedCalendarTypes TLV % X", got)
 	}
-	if v, _ := srv.MatterRead(tfldef.AttrHourFormat); v != uint8(tfldef.HourFormatV24Hr) {
+	if v, _ := srv.MatterRead(context.Background(), tfldef.AttrHourFormat); v != uint8(tfldef.HourFormatV24Hr) {
 		t.Errorf("HourFormat %v", v)
 	}
 	if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV12Hr)); err != nil {
@@ -165,11 +165,11 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, unitdef.Definition, uint32(unitdef.FeatureTemperatureUnit))
-	if v, _ := srv.MatterRead(unitdef.AttrTemperatureUnit); v != uint8(unitdef.TempUnitCelsius) {
+	if v, _ := srv.MatterRead(context.Background(), unitdef.AttrTemperatureUnit); v != uint8(unitdef.TempUnitCelsius) {
 		t.Errorf("default TemperatureUnit %v", v)
 	}
 	want := enumList[unitdef.TempUnitEnum]{unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit}
-	if v, _ := srv.MatterRead(unitdef.AttrSupportedTemperatureUnits); !slices.Equal(v.(enumList[unitdef.TempUnitEnum]), want) {
+	if v, _ := srv.MatterRead(context.Background(), unitdef.AttrSupportedTemperatureUnits); !slices.Equal(v.(enumList[unitdef.TempUnitEnum]), want) {
 		t.Errorf("default SupportedTemperatureUnits %v", v)
 	}
 	if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); err != nil {

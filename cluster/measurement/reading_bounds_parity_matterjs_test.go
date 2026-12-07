@@ -4,6 +4,7 @@
 package measurement
 
 import (
+	"context"
 	"math"
 	"testing"
 
@@ -29,41 +30,41 @@ func (floatReading) MatterMeasurementClass() contract.MeasurementClass {
 func TestReadingBoundsParity(t *testing.T) {
 	t.Parallel()
 	servers := map[string]func(contract.FloatMeasurementSource) interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}{
 		"Temperature": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
 			return NewTemperatureServer(s)
 		},
 		"Humidity": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
 			return NewHumidityServer(s)
 		},
 		"Illuminance": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
 			return NewIlluminanceServer(s)
 		},
 		"Pressure": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
 			return NewPressureServer(s)
 		},
 		"Flow": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
 			return NewFlowServer(s)
 		},
 		"CO2": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
 			return NewCO2ConcentrationServer(s)
 		},
 	}
 	for name, build := range servers {
-		if v, ok := build(floatReading(math.NaN())).MatterRead(0x0000); !ok || v != nil {
+		if v, ok := build(floatReading(math.NaN())).MatterRead(context.Background(), 0x0000); !ok || v != nil {
 			t.Errorf("%s: MeasuredValue of NaN = %v, %v; want null", name, v, ok)
 		}
 	}
@@ -79,14 +80,14 @@ func TestReadingBoundsParity(t *testing.T) {
 		{"CO2 below MinMeasuredValue", -1, float32(0)},
 	} {
 		var srv interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		}
 		if c.name[:3] == "CO2" {
 			srv = NewCO2ConcentrationServer(floatReading(c.reading))
 		} else {
 			srv = NewPressureServer(floatReading(c.reading))
 		}
-		if v, _ := srv.MatterRead(0x0000); v != c.want {
+		if v, _ := srv.MatterRead(context.Background(), 0x0000); v != c.want {
 			t.Errorf("%s: MeasuredValue %v (%T), want %v", c.name, v, v, c.want)
 		}
 	}
@@ -169,7 +170,7 @@ func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 		{"Frequency 50 Hz", attrElPwrFrequency, 50, int64(50000)},
 		{"Frequency 1000 Hz", attrElPwrFrequency, 1000, int64(1_000_000)},
 	} {
-		v, ok := NewElectricalPowerServerFromReadings(electricalReading(c.reading)).MatterRead(c.attr)
+		v, ok := NewElectricalPowerServerFromReadings(electricalReading(c.reading)).MatterRead(context.Background(), c.attr)
 		if !ok || v != c.want {
 			t.Errorf("%s: read %v (%T), %v; want %v", c.name, v, v, ok, c.want)
 		}

@@ -76,7 +76,7 @@ func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	if err := gc.ArmFailSafeFor(context.Background(), 60, 0); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := gc.MatterRead(0x0000); v != uint64(5) {
+	if v, _ := gc.MatterRead(context.Background(), 0x0000); v != uint64(5) {
 		t.Errorf("Breadcrumb after ArmFailSafeFor's fresh arm = %v, want the written 5", v)
 	}
 }

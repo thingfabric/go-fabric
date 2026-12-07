@@ -193,8 +193,8 @@ func (s *MicrowaveServer) OnAttributeChange(cb func(change contract.Change)) (un
 }
 
 // MatterRead resolves an attribute.
-func (s *MicrowaveServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *MicrowaveServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: every attribute is read-only.

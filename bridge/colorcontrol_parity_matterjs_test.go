@@ -94,7 +94,7 @@ func TestColorControlPayloadsMatchMatterJS(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				v, ok := srv.MatterRead(datatype.AttributeID(id))
+				v, ok := srv.MatterRead(context.Background(), datatype.AttributeID(id))
 				if !ok {
 					t.Fatalf("%s not served", f.Element)
 				}

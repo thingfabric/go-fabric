@@ -104,7 +104,7 @@ func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 	if got := s.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{tdir.CmdOperationalDatasetResponse}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
-	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
+	if fm, _ := s.MatterRead(context.Background(), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0 (:89-90)", fm)
 	}
 }
@@ -113,11 +113,11 @@ func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 func TestThreadNetworkDirectoryCluster_TestReadTableSize(t *testing.T) {
 	t.Parallel()
 	s, _ := newDirectory(t, 3)
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworkTableSize); v != uint8(3) {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrThreadNetworkTableSize); v != uint8(3) {
 		t.Errorf("ThreadNetworkTableSize %v, want 3", v)
 	}
 	d, _ := newDirectory(t, 0)
-	if v, _ := d.MatterRead(tdir.AttrThreadNetworkTableSize); v != uint8(netinfra.DefaultThreadNetworkCapacity) {
+	if v, _ := d.MatterRead(context.Background(), tdir.AttrThreadNetworkTableSize); v != uint8(netinfra.DefaultThreadNetworkCapacity) {
 		t.Errorf("default ThreadNetworkTableSize %v, want %d", v, netinfra.DefaultThreadNetworkCapacity)
 	}
 }
@@ -129,7 +129,7 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 	t.Parallel()
 	s, store := newDirectory(t, 0)
 	ctx := caseCtx()
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("initial PreferredExtendedPanID %v, want null", v)
 	}
 	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusConstraintError {
@@ -137,16 +137,16 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
 	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); return err }())
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
 		t.Errorf("PreferredExtendedPanID %X, want %X", v, exPanID1)
 	}
 	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, nil); return err }())
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the null write, want null", v)
 	}
 	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); return err }())
 	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{}); return err }())
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the empty write, want null", v)
 	}
 	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != im.StatusConstraintError {
@@ -160,12 +160,12 @@ func asBytes(v any) []byte { b, _ := v.([]byte); return b }
 func TestThreadNetworkDirectoryCluster_TestThreadNetworksList(t *testing.T) {
 	t.Parallel()
 	s, store := newDirectory(t, 0)
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 0 {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 0 {
 		t.Errorf("initial ThreadNetworks %v, want empty", v)
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
 	storeDirectly(t, s, store, exPanID2, dataset2)
-	v, _ := s.MatterRead(tdir.AttrThreadNetworks)
+	v, _ := s.MatterRead(context.Background(), tdir.AttrThreadNetworks)
 	list := v.(spec.List[tdir.ThreadNetworkStruct])
 	if len(list) != 2 {
 		t.Fatalf("ThreadNetworks %v, want two entries", list)

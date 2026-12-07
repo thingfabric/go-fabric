@@ -98,7 +98,7 @@ func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { retur
 
 // MatterRead resolves an attribute by ID (SoilMeasurementCluster.cpp
 // ReadAttribute :33-49).
-func (s *SoilMeasurementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *SoilMeasurementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case soildef.AttrSoilMoistureMeasurementLimits:
 		return s.limits, true

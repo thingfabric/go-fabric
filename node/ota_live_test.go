@@ -286,7 +286,7 @@ func TestLiveOTAProvider(t *testing.T) {
 	if got := statuses.states(); !slices.Equal(got, want) {
 		t.Fatalf("provider states %v, want %v", got, want)
 	}
-	if v, _ := requestor.Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := requestor.Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
 		t.Errorf("requestor SoftwareVersion %v, want 2", v)
 	}
 	var transitions []otadef.UpdateStateEnum

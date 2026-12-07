@@ -12,6 +12,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -54,7 +55,7 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			site := quietSite(t)
-			wc, err := device.NewWindowCovering(device.Options{StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
+			wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
 				wcdef.Declare{HostServer: cover.NewWindowCoveringServer(c.cfg)})
 			if err != nil {
 				t.Fatal(err)

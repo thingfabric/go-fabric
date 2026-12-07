@@ -13,6 +13,7 @@
 package client_test
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -69,7 +70,7 @@ func TestClientNodeSendsConstraintBreakingWriteParity(t *testing.T) {
 	setup := func(t *testing.T) *clientPair {
 		t.Helper()
 		levels, zero := uint8(3), uint8(0)
-		sensor, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("sensor:1"), Name: "sensor:1"}, bscdef.Declare{
+		sensor, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor:1"), Name: "sensor:1"}, bscdef.Declare{
 			Features: bscdef.FeatureSensitivityLevel,
 			Initial: bscdef.Patch{
 				SupportedSensitivityLevels: &levels,

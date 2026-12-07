@@ -22,7 +22,7 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	srv, rec := tevtServer(t, featHeatTEVT|thermo.ThermostatFeatureLTNE)
 	v := int16(2150)
 	srv.SetLocalTemperature(&v)
-	if got, ok := srv.MatterRead(tdef.AttrLocalTemperature); !ok || got != nil {
+	if got, ok := srv.MatterRead(context.Background(), tdef.AttrLocalTemperature); !ok || got != nil {
 		t.Fatalf("LocalTemperature %v, %v under LTNE; want null", got, ok)
 	}
 	if got := rec.take(); len(got) != 0 {
@@ -31,7 +31,7 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(tdef.AttrLocalTemperature); got != nil {
+	if got, _ := srv.MatterRead(context.Background(), tdef.AttrLocalTemperature); got != nil {
 		t.Fatalf("LocalTemperature %v after the host's set under LTNE; want null", got)
 	}
 }
@@ -51,7 +51,7 @@ func TestParityMatterJS_SetpointRaiseLowerDoesNotWrap(t *testing.T) {
 		tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 127}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(32700) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(32700) {
 		t.Fatalf("OccupiedHeatingSetpoint %v after +12.7 °C from 320.00 °C, want the 327.00 °C limit", v)
 	}
 }

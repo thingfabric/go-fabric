@@ -64,7 +64,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	if multi {
 		features |= uint32(swdef.FeatureMomentarySwitchMultiPress)
 	}
-	sw, err := device.NewGenericSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
+	sw, err := device.NewGenericSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
 		swdef.Declare{Features: swdef.Feature(features)})
 	if err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@
 package pump_test
 
 import (
+	"context"
 	"testing"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
@@ -41,7 +42,7 @@ func TestReadServesOnlyAdmittedModes(t *testing.T) {
 			if id == pumpdef.AttrControlMode || id == pumpdef.AttrEffectiveControlMode {
 				want = ctl
 			}
-			if v, _ := srv.MatterRead(id); v != want {
+			if v, _ := srv.MatterRead(context.Background(), id); v != want {
 				t.Errorf("%s: attribute 0x%04X reads %v, want %d", when, id, v, want)
 			}
 		}

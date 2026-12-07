@@ -31,7 +31,7 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	ctx := testContext(t)
 	c := site.AddController(fabrictest.ControllerOptions{})
 	a := site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) { cfg.Client = &node.ClientConfig{} }})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("device A's Toggle on device B: %v", err)
 	}
-	if v, _ := light.OnOff().Underlying().MatterRead(onoffdef.AttrOnOff); v != true {
+	if v, _ := light.OnOff().Underlying().MatterRead(context.Background(), onoffdef.AttrOnOff); v != true {
 		t.Fatalf("B's light OnOff %v after A's Toggle", v)
 	}
 }

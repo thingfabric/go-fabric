@@ -100,7 +100,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		heard := threadChangeListener(t, a)
-		if _, ok := a.MatterReadFiltered(wctx, accessControlAttrACL); !ok {
+		if _, ok := a.MatterRead(wctx, accessControlAttrACL); !ok {
 			t.Fatal("the Acl read failed")
 		}
 		inner.removeFabric(uint8(f))

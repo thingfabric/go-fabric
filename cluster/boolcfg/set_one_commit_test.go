@@ -4,6 +4,7 @@
 package boolcfg_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
@@ -25,7 +26,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	level, _ := srv.MatterRead(def.AttrCurrentSensitivityLevel)
+	level, _ := srv.MatterRead(context.Background(), def.AttrCurrentSensitivityLevel)
 	next := uint8(1)
 	if level == next {
 		next = 2

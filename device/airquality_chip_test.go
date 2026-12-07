@@ -14,6 +14,7 @@ package device_test
 // EnumSupported); a refused value is never served.
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -28,7 +29,7 @@ const allAirQualityFeatures = aqdef.FeatureFair | aqdef.FeatureModerate | aqdef.
 
 func airQualitySensor(t *testing.T, features aqdef.Feature) *device.AirQualitySensor {
 	t.Helper()
-	d, err := device.NewAirQualitySensor(device.Options{StableKey: endpoint.StringKey("aq"), Name: "aq"}, required("AirQualitySensor", aqdef.Declare{Features: features})...)
+	d, err := device.NewAirQualitySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("aq"), Name: "aq"}, required("AirQualitySensor", aqdef.Declare{Features: features})...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,10 +59,10 @@ func TestChipAirQualityAttributesAndFeatureMap(t *testing.T) {
 	for _, f := range []aqdef.Feature{allAirQualityFeatures, 0} {
 		d := airQualitySensor(t, f)
 		srv := d.Server(aqdef.ClusterID)
-		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap %v, want 0x%X", fm, uint32(f))
 		}
-		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != aqdef.Revision {
+		if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != aqdef.Revision {
 			t.Errorf("ClusterRevision %v, want %d", rev, aqdef.Revision)
 		}
 		if attrs := srv.MatterDescribe().Attributes; len(attrs) != 1 || attrs[0] != aqdef.AttrAirQuality {

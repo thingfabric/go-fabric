@@ -17,6 +17,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -43,7 +44,7 @@ var holdTimeLimits = occ.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100,
 // occupancyDevice is OccupancyDevice (:28-34): PassiveInfrared, PIR, HoldTime 50.
 func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, error) {
 	limits := holdTimeLimits
-	return device.NewOccupancySensor(device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
+	return device.NewOccupancySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
 		occ.Declare{
 			Features: occ.FeaturePassiveInfrared,
 			Initial: occ.Patch{
@@ -113,7 +114,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 		newSoil := func(t *testing.T) *specserver.Server {
 			t.Helper()
 			pct := uint16(1000)
-			d, err := device.NewSoilSensor(device.Options{StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
+			d, err := device.NewSoilSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
 				soil.Declare{Initial: soil.Patch{
 					SoilMoistureMeasurementLimits: &soil.MeasurementAccuracyStruct{
 						MeasurementType: soil.MeasurementTypeSoilMoisture, Measured: true, MinMeasuredValue: 20, MaxMeasuredValue: 80,

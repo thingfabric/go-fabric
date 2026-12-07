@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"fmt"
 	"go/token"
 	"log/slog"
@@ -67,21 +68,21 @@ func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	s.logger = slog.New(slog.DiscardHandler)
 	s.clock = &deviceClock{}
 	s.skipInitialCheck = true
-	d, err := buildDevice(t.clone(), Options{StableKey: endpoint.StringKey(s.key)}, s)
+	d, err := buildDevice(context.Background(), t.clone(), Options{StableKey: endpoint.StringKey(s.key)}, s)
 	if err != nil {
 		return nil, fmt.Errorf("device: %s: the defaults do not build without declarations, nothing measured: %w", t.Name, err)
 	}
 	if d == nil {
 		return nil, fmt.Errorf("device: %s: the defaults built no device, nothing measured", t.Name)
 	}
-	return d.refusedInitial(), nil
+	return d.refusedInitial(context.Background()), nil
 }
 
 // refusedInitial is the part of missingInitial matter.js refuses at a
 // server's initialisation: the attributes a host must state.
-func (d *Device) refusedInitial() []InitialRequirement {
+func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 	var out []InitialRequirement
-	for _, r := range d.missingInitial() {
+	for _, r := range d.missingInitial(ctx) {
 		def := spec.Lookup(r.Cluster)
 		if def == nil {
 			continue
@@ -205,7 +206,7 @@ func excludesZero(c spec.Constraint) bool {
 // answer no read of. The global attributes the dispatcher answers itself
 // are not read, and a server the host supplied (HostServer) is the host's
 // to keep ([contract.ClusterServer]).
-func (d *Device) missingInitial() []InitialRequirement {
+func (d *Device) missingInitial(ctx context.Context) []InitialRequirement {
 	var out []InitialRequirement
 	for _, srv := range d.servers {
 		id := srv.MatterDescribe().ID
@@ -214,7 +215,7 @@ func (d *Device) missingInitial() []InitialRequirement {
 		}
 		def := spec.Lookup(id)
 		for _, attr := range srv.MatterDescribe().Attributes {
-			if attr >= cluster.AttrGlobalGeneratedCommandList || answersRead(srv, def, attr) {
+			if attr >= cluster.AttrGlobalGeneratedCommandList || answersRead(ctx, srv, def, attr) {
 				continue
 			}
 			out = append(out, initialRequirement(def, id, attr))
@@ -224,10 +225,11 @@ func (d *Device) missingInitial() []InitialRequirement {
 }
 
 // answersRead reports whether srv answers a read of attr outside a
-// request: MatterRead, and a fabric-scoped attribute of a
-// [contract.FabricScopedReader] counts as answered.
-func answersRead(srv contract.ClusterServer, def *spec.Cluster, attr datatype.AttributeID) bool {
-	if _, scoped := srv.(contract.FabricScopedReader); scoped && def != nil {
+// request: MatterRead, and a fabric-scoped attribute of a server that
+// reads by its reader ([contract.ClusterDescription.FilteredRead]) counts
+// as answered.
+func answersRead(ctx context.Context, srv contract.ClusterServer, def *spec.Cluster, attr datatype.AttributeID) bool {
+	if srv.MatterDescribe().FilteredRead && def != nil {
 		if a := def.Attribute(attr); a != nil && a.Access.Fabric != "" {
 			// A fabric-scoped attribute answers a request only (the
 			// dispatcher never lets MatterRead stand in for it); New has
@@ -235,7 +237,7 @@ func answersRead(srv contract.ClusterServer, def *spec.Cluster, attr datatype.At
 			return true
 		}
 	}
-	_, ok := srv.MatterRead(attr)
+	_, ok := srv.MatterRead(ctx, attr)
 	return ok
 }
 

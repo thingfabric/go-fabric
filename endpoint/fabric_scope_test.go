@@ -23,7 +23,7 @@ type scopeServer struct {
 	declared *contract.FabricScope
 }
 
-func (s scopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s scopeServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr == s.attr {
 		return []uint8{}, true
 	}

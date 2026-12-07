@@ -545,7 +545,7 @@ func Revision() uint16 { return lvldef.Revision }
 // on Options — but the alternative is a bitmap the host never stated,
 // and a value invented here is indistinguishable on the wire from one
 // the host confirmed.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
 	case lvldef.AttrCurrentLevel, lvldef.AttrOptions, lvldef.AttrOnLevel:
 		if s.src == nil {

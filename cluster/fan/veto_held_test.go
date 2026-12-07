@@ -24,7 +24,7 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
 	for _, id := range []datatype.AttributeID{fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting, fandef.AttrRockSetting, fandef.AttrWindSetting, fandef.AttrAirflowDirection} {
-		v, ok := srv.MatterRead(id)
+		v, ok := srv.MatterRead(context.Background(), id)
 		if !ok {
 			t.Fatalf("0x%04X not served", id)
 		}

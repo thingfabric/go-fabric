@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -33,8 +34,8 @@ func sameDevice(t *testing.T, name string, a, b *Device) {
 			t.Errorf("%s: server %d is 0x%04X %T and 0x%04X %T", name, i, x.MatterDescribe().ID, x, y.MatterDescribe().ID, y)
 			continue
 		}
-		fx, _ := x.MatterRead(spec.AttrFeatureMap)
-		fy, _ := y.MatterRead(spec.AttrFeatureMap)
+		fx, _ := x.MatterRead(context.Background(), spec.AttrFeatureMap)
+		fy, _ := y.MatterRead(context.Background(), spec.AttrFeatureMap)
 		if fx != fy {
 			t.Errorf("%s: cluster 0x%04X FeatureMap %v and %v", name, x.MatterDescribe().ID, fx, fy)
 		}
@@ -54,7 +55,7 @@ func sameDevice(t *testing.T, name string, a, b *Device) {
 // TestFromSpecRefusesAnUnknownType: a Spec names a generated device type.
 func TestFromSpecRefusesAnUnknownType(t *testing.T) {
 	t.Parallel()
-	if _, err := FromSpec(Spec{Type: 0xFFF0, Options: testOptions("x")}); !errors.Is(err, ErrConfiguration) {
-		t.Errorf("FromSpec(0xFFF0): %v, want ErrConfiguration", err)
+	if _, err := FromSpec(context.Background(), Spec{Type: 0xFFF0, Options: testOptions("x")}); !errors.Is(err, ErrConfiguration) {
+		t.Errorf("FromSpec(context.Background(), 0xFFF0): %v, want ErrConfiguration", err)
 	}
 }

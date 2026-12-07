@@ -57,7 +57,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
+		a.MatterRead(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
 	st.removeFabric(uint8(f))
@@ -141,7 +141,7 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
+		a.MatterRead(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
 	if _, err := a.MatterWrite(im.WithFabricFilter(ctx, true, f), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {

@@ -367,7 +367,7 @@ func (b *BridgedDeviceBasicInformation) MatterDataVersion() datatype.DataVersion
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	switch attrID {

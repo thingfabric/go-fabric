@@ -43,7 +43,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if r.PosixTimeMs == nil || int64(*r.PosixTimeMs) < before || int64(*r.PosixTimeMs) > time.Now().UnixMilli() {
 		t.Fatalf("PosixTimeMs = %v, want the UTC time now", r.PosixTimeMs)
 	}
-	utc, ok := ts.MatterRead(timeSyncAttrUTCTime)
+	utc, ok := ts.MatterRead(context.Background(), timeSyncAttrUTCTime)
 	if !ok || utc == nil {
 		t.Fatal("UTCTime is null on a host clock past the Matter epoch")
 	}

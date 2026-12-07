@@ -134,6 +134,19 @@ type ClusterDescription struct {
 	// safe for concurrent use.
 	ReadAccess func(ctx context.Context, attrID datatype.AttributeID) bool
 
+	// FilteredRead marks a server whose MatterRead honours the
+	// FabricFiltered flag its ctx carries: a filtered read of a
+	// fabric-scoped list returns the accessing fabric's entries alone.
+	// A list-append write of such a list appends to the writing fabric's
+	// entries; for an entry that encodes itself (EncodeTLV, as every
+	// generated struct has) the dispatcher keeps those whose FabricIndex
+	// names that fabric, whatever the read returns, and for an entry that
+	// does not it takes the server's filtered read as the writer's entries
+	// when FilteredRead is set — and answers FAILURE when it is not: the
+	// dispatcher cannot tell whose entry it is and hands the server no
+	// entry it does not know to be the writer's.
+	FilteredRead bool
+
 	// KeepInstance marks a server that an endpoint materialises and that
 	// holds state of its own between reads — SoilMeasurement's last reading
 	// inside its limits is the case. The endpoint materialises its

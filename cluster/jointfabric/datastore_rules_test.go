@@ -456,14 +456,14 @@ func TestDatastoreAttributes(t *testing.T) {
 		dsdef.AttrAnchorRootCa, dsdef.AttrAnchorNodeId, dsdef.AttrAnchorVendorId, dsdef.AttrFriendlyName, dsdef.AttrGroupKeySetList, dsdef.AttrGroupList,
 		dsdef.AttrNodeList, dsdef.AttrAdminList, dsdef.AttrStatus, dsdef.AttrEndpointGroupIdList, dsdef.AttrEndpointBindingList, dsdef.AttrNodeKeySetList, dsdef.AttrNodeAclList, dsdef.AttrNodeEndpointList,
 	} {
-		if _, ok := d.MatterRead(id); !ok {
+		if _, ok := d.MatterRead(context.Background(), id); !ok {
 			t.Errorf("attribute %#x not served", id)
 		}
 	}
-	if v, _ := d.MatterRead(dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
+	if v, _ := d.MatterRead(context.Background(), dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
 		t.Fatalf("NodeList = %v", v)
 	}
-	if v, _ := d.MatterRead(dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
+	if v, _ := d.MatterRead(context.Background(), dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
 		t.Fatalf("Status = %v", v)
 	}
 }

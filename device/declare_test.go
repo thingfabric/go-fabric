@@ -65,7 +65,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 	sink := &relay{}
 	var toggles int
 	var mu sync.Mutex
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"},
 		onoffdef.Declare{
 			Initial: onoffdef.Patch{OnOff: new(true), OnTime: new(uint16(7))},
 			Sink:    sink,
@@ -85,7 +85,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cover, err := device.NewWindowCovering(device.Options{StableKey: endpoint.StringKey("cover"), Name: "Blind"},
+	cover, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: endpoint.StringKey("cover"), Name: "Blind"},
 		wcdef.Declare{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestDeclareOnAnyServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	var handled bool
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("host")},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("host")},
 		onoffdef.Declare{HostServer: srv, HandleOn: func(context.Context, onoffdef.OnRequest) (struct{}, error) { handled = true; return struct{}{}, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestDeclareOnAnyServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdOn, onoffdef.OnRequest{}); err != nil || !handled {
 		t.Errorf("On on the host's server: %v, handled %v; want the declared handler", err, handled)
 	}
-	purifier, err := device.NewAirPurifier(device.Options{StableKey: endpoint.StringKey("air")}, required("AirPurifier", groupsdef.Declare{})...)
+	purifier, err := device.NewAirPurifier(context.Background(), device.Options{StableKey: endpoint.StringKey("air")}, required("AirPurifier", groupsdef.Declare{})...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,20 +175,20 @@ func TestDeclareOnAnyServer(t *testing.T) {
 func TestDeclareRefusals(t *testing.T) {
 	t.Parallel()
 	opts := device.Options{StableKey: endpoint.StringKey("x")}
-	if _, err := device.NewOnOffLight(opts, onoffdef.Declare{}, onoffdef.Declare{}); !errors.Is(err, device.ErrConfiguration) {
+	if _, err := device.NewOnOffLight(context.Background(), opts, onoffdef.Declare{}, onoffdef.Declare{}); !errors.Is(err, device.ErrConfiguration) {
 		t.Errorf("OnOff declared twice: %v, want ErrConfiguration", err)
 	}
-	if _, err := device.NewOnOffLight(opts, wcdef.Declare{}); !errors.Is(err, device.ErrConfiguration) {
+	if _, err := device.NewOnOffLight(context.Background(), opts, wcdef.Declare{}); !errors.Is(err, device.ErrConfiguration) {
 		t.Errorf("WindowCovering on a light: %v, want ErrConfiguration", err)
 	}
 	host, _ := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{Unimplemented: true})
-	if _, err := device.NewOnOffLight(opts, onoffdef.Declare{HostServer: host, Sink: &relay{}}); !errors.Is(err, device.ErrConfiguration) {
+	if _, err := device.NewOnOffLight(context.Background(), opts, onoffdef.Declare{HostServer: host, Sink: &relay{}}); !errors.Is(err, device.ErrConfiguration) {
 		t.Errorf("a port beside a HostServer: %v, want ErrConfiguration", err)
 	}
-	if _, err := device.NewOnOffLight(opts, onoffdef.Declare{HostServer: host, Initial: onoffdef.Patch{OnOff: new(true)}}); !errors.Is(err, device.ErrConfiguration) {
+	if _, err := device.NewOnOffLight(context.Background(), opts, onoffdef.Declare{HostServer: host, Initial: onoffdef.Patch{OnOff: new(true)}}); !errors.Is(err, device.ErrConfiguration) {
 		t.Errorf("Initial beside a HostServer: %v, want ErrConfiguration", err)
 	}
-	if _, err := device.NewOnOffLight(opts, onoffdef.Declare{
+	if _, err := device.NewOnOffLight(context.Background(), opts, onoffdef.Declare{
 		HandleOffWithEffect: func(context.Context, onoffdef.OffWithEffectRequest) (struct{}, error) { return struct{}{}, nil },
 		Features:            onoffdef.FeatureOffOnly,
 	}); !errors.Is(err, device.ErrConfiguration) {

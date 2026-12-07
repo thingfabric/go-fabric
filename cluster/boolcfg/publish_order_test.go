@@ -50,7 +50,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := s.State().AlarmsActive
-	served, _ := s.MatterRead(def.AttrAlarmsActive)
+	served, _ := s.MatterRead(context.Background(), def.AttrAlarmsActive)
 	if served != any(uint8(state)) && served != any(state) {
 		t.Errorf("AlarmsActive serves %v while the server's state is 0x%02X", served, state)
 	}

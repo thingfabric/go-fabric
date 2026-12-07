@@ -124,7 +124,7 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 		}
 		check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterDescribe().Attributes))
 		check("command", js.Commands, paritytest.Uint32s(srv.MatterDescribe().AcceptedCommands))
-		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap = %v, want 0x%02X", fm, f)
 		}
 	}

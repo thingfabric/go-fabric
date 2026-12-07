@@ -54,13 +54,13 @@ type bridge struct {
 // newBridge declares the devices. switched hears every change of the
 // light's OnOff that a controller made — not the host's own.
 func newBridge(switched func(on bool)) (*bridge, error) {
-	light, err := device.NewDimmableLight(device.Options{StableKey: key("light"), Name: "Kitchen light"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: key("light"), Name: "Kitchen light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(128))}})
 	if err != nil {
 		return nil, err
 	}
-	door, err := device.NewContactSensor(device.Options{StableKey: key("door"), Name: "Front door"},
+	door, err := device.NewContactSensor(context.Background(), device.Options{StableKey: key("door"), Name: "Front door"},
 		booleanstatedef.Declare{Initial: booleanstatedef.Patch{StateValue: new(true)}})
 	if err != nil {
 		return nil, err

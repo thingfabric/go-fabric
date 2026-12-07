@@ -135,7 +135,7 @@ func TestAccessControlFailedSyncKeepsNoDroppedFabricContextW2B4(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		a.MatterRead(cluster.AttrGlobalClusterRevision) // settles: takes the owed contexts
+		a.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision) // settles: takes the owed contexts
 	}()
 	<-src.entered
 	st.removeFabric(f)

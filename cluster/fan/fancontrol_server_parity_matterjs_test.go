@@ -38,7 +38,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}
-		if v, ok := srv.MatterRead(fandef.AttrFanMode); !ok || v != uint8(fandef.FanModeOn) {
+		if v, ok := srv.MatterRead(context.Background(), fandef.AttrFanMode); !ok || v != uint8(fandef.FanModeOn) {
 			t.Errorf("FanMode %v, %v, want On", v, ok)
 		}
 	})
@@ -47,7 +47,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	// default feature set is not OffOnly, so On is accepted and completes.
 	t.Run("has not-off-only commands by default", func(t *testing.T) {
 		t.Parallel()
-		purifier, err := godevice.NewAirPurifier(godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
+		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
 			// The test's fanModeSequence (FanControlTest.ts:28 at db91886c),
 			// which device.New requires (decision 17).
 			onoffdef.Declare{}, fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})

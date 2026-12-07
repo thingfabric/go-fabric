@@ -135,7 +135,7 @@ func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	t.Parallel()
 	f := stubFloatSrc(12.5)
-	v, ok := NewElectricalPowerServer(f).MatterRead(epmdef.AttrAccuracy)
+	v, ok := NewElectricalPowerServer(f).MatterRead(context.Background(), epmdef.AttrAccuracy)
 	list, isList := v.([]AccuracyStruct)
 	if !ok || !isList || len(list) != 4 {
 		t.Fatalf("ElectricalPowerMeasurement Accuracy = %T (%v), want an entry per served measurement type", v, ok)
@@ -143,7 +143,7 @@ func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	if _, err := epmdef.Definition.Attribute(epmdef.AttrAccuracy).Decode(spectest.Decode(t, spectest.Encode(t, AccuracyList(list)))); err != nil {
 		t.Errorf("ElectricalPowerMeasurement Accuracy does not decode: %v", err)
 	}
-	v, ok = NewElectricalEnergyServer(f).MatterRead(eemdef.AttrAccuracy)
+	v, ok = NewElectricalEnergyServer(f).MatterRead(context.Background(), eemdef.AttrAccuracy)
 	acc, isStruct := v.(AccuracyStruct)
 	if !ok || !isStruct {
 		t.Fatalf("ElectricalEnergyMeasurement Accuracy = %T (%v), want one AccuracyStruct", v, ok)
@@ -154,7 +154,7 @@ func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	} else if d, _ := got.(eemdef.MeasurementAccuracyStruct); d.MeasurementType != eemdef.MeasurementTypeElectricalEnergy || len(d.AccuracyRanges) != 1 || d.AccuracyRanges[0].FixedMax == nil {
 		t.Errorf("ElectricalEnergyMeasurement Accuracy decoded as %+v", got)
 	}
-	v, _ = NewElectricalEnergyServer(f).MatterRead(eemdef.AttrCumulativeEnergyImported)
+	v, _ = NewElectricalEnergyServer(f).MatterRead(context.Background(), eemdef.AttrCumulativeEnergyImported)
 	e, isEnergy := v.(eemdef.EnergyMeasurementStruct)
 	if !isEnergy {
 		t.Fatalf("CumulativeEnergyImported = %T", v)
@@ -226,7 +226,7 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			for _, id := range tc.srv.MatterDescribe().Attributes {
-				v, ok := tc.srv.MatterRead(id)
+				v, ok := tc.srv.MatterRead(context.Background(), id)
 				if !ok || v != nil {
 					continue
 				}

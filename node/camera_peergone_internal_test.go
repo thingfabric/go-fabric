@@ -131,7 +131,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: g.port}, csdef.Declare{Initial: csdef.Patch{
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: g.port}, csdef.Declare{Initial: csdef.Patch{
 		MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 			MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 			SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},

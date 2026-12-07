@@ -99,7 +99,7 @@ func TestOperationalHoursSurviveARestart(t *testing.T) {
 	}
 	g2 := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
 	g2.SetPersistedOperationalTime(d + time.Minute)
-	if v, _ := g2.MatterRead(0x0003); v != uint32(4) {
+	if v, _ := g2.MatterRead(context.Background(), 0x0003); v != uint32(4) {
 		t.Fatalf("TotalOperationalHours = %v after 3h59m + 1m; want 4", v)
 	}
 

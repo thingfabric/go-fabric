@@ -73,7 +73,7 @@ func TestStaleTickDoesNothing(t *testing.T) {
 	stale := rc.f
 	_ = s.MatterClose(context.Background())
 	stale()
-	if v, _ := s.MatterRead(onoffdef.AttrOnTime); v != uint16(50) {
+	if v, _ := s.MatterRead(context.Background(), onoffdef.AttrOnTime); v != uint16(50) {
 		t.Errorf("OnTime %v after a stale tick", v)
 	}
 }

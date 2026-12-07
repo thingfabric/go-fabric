@@ -661,7 +661,7 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 	// Even with currentFabric never set (zero value), a CASE Subscribe
 	// on fabric=2 must produce the fabric-2 ACL entries.
 	ctx := im.WithFabricFilter(context.Background(), true, 2)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0000)
+	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered(ACL): ok=false")
 	}
@@ -882,7 +882,7 @@ func TestAccessControl_MatterRead_ACL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	v, ok := ac.MatterRead(0x0000)
+	v, ok := ac.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(ACL): ok=false, want true")
 	}
@@ -906,7 +906,7 @@ func TestAccessControl_MatterRead_UnknownAttr(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	v, ok := ac.MatterRead(0xDEAD)
+	v, ok := ac.MatterRead(context.Background(), 0xDEAD)
 	if ok || v != nil {
 		t.Errorf("MatterRead(unknown): got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -920,7 +920,7 @@ func TestAccessControl_MatterRead_ACL_StoreError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	v, ok := ac.MatterRead(0x0000)
+	v, ok := ac.MatterRead(context.Background(), 0x0000)
 	if ok || v != nil {
 		t.Errorf("MatterRead(ACL) with store error: got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -951,7 +951,7 @@ func TestAccessControl_MatterReadFiltered_WithFabric(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0000)
+	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("MatterReadFiltered(ACL, fabricIndex=1): ok=false")
 	}
@@ -973,7 +973,7 @@ func TestAccessControl_MatterReadFiltered_StoreError(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0000)
+	v, ok := ac.MatterRead(ctx, 0x0000)
 	if ok || v != nil {
 		t.Errorf("MatterReadFiltered with store error: got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -1139,7 +1139,7 @@ func TestAccessControl_MatterReadFiltered_ACL_FabricZero(t *testing.T) {
 	}
 	read := func(ctx context.Context) []core.AccessControlEntryStruct {
 		t.Helper()
-		v, ok := ac.MatterReadFiltered(ctx, 0x0000)
+		v, ok := ac.MatterRead(ctx, 0x0000)
 		if !ok {
 			t.Fatal("MatterReadFiltered(ACL): ok=false")
 		}
@@ -1208,7 +1208,7 @@ func TestAccessControl_MatterAttributes(t *testing.T) {
 func TestAccessControl_ReadSubjectsPerEntry(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(0x0002) // SubjectsPerAccessControlEntry
+	v, ok := ac.MatterRead(context.Background(), 0x0002) // SubjectsPerAccessControlEntry
 	if !ok {
 		t.Fatal("SubjectsPerAccessControlEntry: ok=false")
 	}
@@ -1222,7 +1222,7 @@ func TestAccessControl_ReadSubjectsPerEntry(t *testing.T) {
 func TestAccessControl_ReadTargetsPerEntry(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(0x0003) // TargetsPerAccessControlEntry
+	v, ok := ac.MatterRead(context.Background(), 0x0003) // TargetsPerAccessControlEntry
 	if !ok {
 		t.Fatal("TargetsPerAccessControlEntry: ok=false")
 	}
@@ -1236,7 +1236,7 @@ func TestAccessControl_ReadTargetsPerEntry(t *testing.T) {
 func TestAccessControl_ReadAccessControlEntriesPerFabric(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(0x0004) // AccessControlEntriesPerFabric
+	v, ok := ac.MatterRead(context.Background(), 0x0004) // AccessControlEntriesPerFabric
 	if !ok {
 		t.Fatal("AccessControlEntriesPerFabric: ok=false")
 	}
@@ -1250,7 +1250,7 @@ func TestAccessControl_ReadAccessControlEntriesPerFabric(t *testing.T) {
 func TestAccessControl_ReadFeatureMap(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(0xFFFC) // FeatureMap
+	v, ok := ac.MatterRead(context.Background(), 0xFFFC) // FeatureMap
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -1263,7 +1263,7 @@ func TestAccessControl_ReadFeatureMap(t *testing.T) {
 func TestAccessControl_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(0xFFFD) // ClusterRevision
+	v, ok := ac.MatterRead(context.Background(), 0xFFFD) // ClusterRevision
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -1276,7 +1276,7 @@ func TestAccessControl_ReadClusterRevision(t *testing.T) {
 func TestAccessControl_ReadExtension(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	v, ok := ac.MatterRead(0x0001) // Extension
+	v, ok := ac.MatterRead(context.Background(), 0x0001) // Extension
 	if !ok {
 		t.Fatal("Extension: ok=false")
 	}
@@ -1288,7 +1288,7 @@ func TestAccessControl_ReadExtension(t *testing.T) {
 func TestAccessControl_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	ac := newValidAccessControl(t)
-	if _, ok := ac.MatterRead(0xBEEF); ok {
+	if _, ok := ac.MatterRead(context.Background(), 0xBEEF); ok {
 		t.Fatal("MatterRead(0xBEEF) = true, want false")
 	}
 }
@@ -1305,7 +1305,7 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 	ac.SetEndpoint(0)
 	emitter := &fakeEmitter{}
 	ac.SetMatterEventEmitter(emitter)
-	cur, _ := ac.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 1), 0x0000)
+	cur, _ := ac.MatterRead(im.WithFabricFilter(context.Background(), true, 1), 0x0000)
 	list := append([]core.AccessControlEntryStruct(nil), cur.([]core.AccessControlEntryStruct)...)
 	list = append(list, core.AccessControlEntryStruct{Privilege: 3, AuthMode: 3, FabricIndex: 1})
 	ctx := im.WithListAppendWrite(im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 112233, nil))

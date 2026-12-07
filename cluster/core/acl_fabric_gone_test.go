@@ -105,7 +105,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	if _, err := ac.MatterWrite(im.WithFabricFilter(ctx, true, 1), 0x0001, ext(1)); err != nil {
 		t.Errorf("Extension write of fabric 1 once its value reads again: %v", err)
 	}
-	v, _ := ac.MatterReadFiltered(im.WithFabricFilter(ctx, true, 1), 0x0001)
+	v, _ := ac.MatterRead(im.WithFabricFilter(ctx, true, 1), 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 1 {
 		t.Errorf("fabric 1's Extension after the recovery = %+v, want the stored entry", v)
 	}
@@ -126,7 +126,7 @@ func TestACLUnfilteredExtensionReadWithoutAFabricListing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	v, ok := ac.MatterReadFiltered(im.WithFabricFilter(ctx, false, 1), 0x0001)
+	v, ok := ac.MatterRead(im.WithFabricFilter(ctx, false, 1), 0x0001)
 	got, _ := v.([]core.AccessControlExtensionEntry)
 	if !ok || len(got) != 2 {
 		t.Errorf("unfiltered Extension read from fabric 1 = %+v, want both fabrics' entries", v)

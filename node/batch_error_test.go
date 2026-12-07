@@ -287,7 +287,7 @@ func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	n := newNode(t, cfg)
 	agg := n.Aggregator()
 	bridged := func(key string, parts ...*device.Device) *device.BridgedNode {
-		d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low})
+		d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -306,7 +306,7 @@ func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	closure, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey("k/c"), Name: "c", Surface: low},
+	closure, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("k/c"), Name: "c", Surface: low},
 		closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})
 	if closure == nil {
 		t.Fatalf("closure: %v", err)

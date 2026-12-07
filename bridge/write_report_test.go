@@ -239,7 +239,7 @@ type siblingMovingOnOff struct {
 	offWaitTime uint16
 }
 
-func (s *siblingMovingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *siblingMovingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch attrID {
@@ -322,7 +322,7 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 	if attrID != hepadef.AttrLastChangedTime {
 		return nil
 	}
-	v, _ := s.srv.MatterRead(hepadef.AttrCondition)
+	v, _ := s.srv.MatterRead(context.Background(), hepadef.AttrCondition)
 	c, _ := v.(uint8)
 	err := s.srv.Set(hepadef.AttrCondition, c+1)
 	if s.after != nil {
@@ -390,7 +390,7 @@ type rootNotifyingServer struct {
 
 const rootNotifyingCluster = uint32(0xFFF1FC03)
 
-func (s *rootNotifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *rootNotifyingServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID > 1 {
 		return nil, false
 	}

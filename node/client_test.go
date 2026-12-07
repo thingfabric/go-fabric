@@ -51,7 +51,7 @@ func TestNodeBindingsFollowTheTopology(t *testing.T) {
 	if n.Bindings() == nil {
 		t.Fatal("no binding manager")
 	}
-	sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

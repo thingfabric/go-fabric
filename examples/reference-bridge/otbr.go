@@ -81,7 +81,7 @@ func newDemoBorderRouter(raw string, policies surface.Policies, logger *slog.Log
 	if err != nil {
 		return nil, err
 	}
-	d, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies},
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies},
 		tbrmdef.Declare{BorderRouter: br, Features: tbrmdef.FeaturePanChange},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures},
 		// ThreadNetworkDirectory (optional on the device type) over the

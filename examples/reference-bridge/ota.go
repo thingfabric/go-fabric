@@ -192,7 +192,7 @@ func (a *otaApplier) restartedWhenIdle(ctx context.Context) {
 	clk := clock.Or(a.clock)
 	deadline := clk.Now().Add(10 * time.Second)
 	for clk.Now().Before(deadline) {
-		if v, _ := r.MatterRead(otadef.AttrUpdateState); v == uint8(otadef.UpdateStateIdle) {
+		if v, _ := r.MatterRead(ctx, otadef.AttrUpdateState); v == uint8(otadef.UpdateStateIdle) {
 			break
 		}
 		clock.Sleep(clk, 10*time.Millisecond, ctx.Done())

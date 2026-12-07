@@ -43,7 +43,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		if !lamp.isOn() {
 			t.Fatal("MoveToLevelWithOnOff left the light off")
 		}
-		if v, _ := lvl.MatterRead(lvldef.AttrRemainingTime); v != uint16(20) {
+		if v, _ := lvl.MatterRead(context.Background(), lvldef.AttrRemainingTime); v != uint16(20) {
 			t.Errorf("RemainingTime = %v, want 20", v)
 		}
 		time.Sleep(time.Second)
@@ -62,7 +62,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if v, _ := cc.MatterRead(ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
+		if v, _ := cc.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
 			t.Errorf("after 1 s the colour temperature is %v, want on its way from 370 to 500", v)
 		}
 		_ = cc.MatterClose(context.Background())

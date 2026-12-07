@@ -241,7 +241,7 @@ func newChipAvStream(t *testing.T, edit ...func(*camera.AvStreamConfig)) (*camer
 // readAv reads an attribute as T.
 func readStream[T any](t *testing.T, a *camera.AvStream, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := a.MatterRead(attrID)
+	v, ok := a.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}
@@ -541,7 +541,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a, _ := newChipAvStream(t)
 			same := func(want any) bool {
-				got, ok := a.MatterRead(c.attrID)
+				got, ok := a.MatterRead(context.Background(), c.attrID)
 				if !ok {
 					return false
 				}

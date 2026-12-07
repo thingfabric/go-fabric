@@ -350,7 +350,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			if got := c.rec.of(uint32(tdef.EventSystemModeChange)); len(got) != 0 {
 				t.Fatalf("SystemModeChange %+v, want none", got)
 			}
-			if v, _ := c.srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
+			if v, _ := c.srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeAuto) {
 				t.Errorf("SystemMode %v, want Auto", v)
 			}
 		})
@@ -1015,7 +1015,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 				t.Errorf("EventList %v, want none", events)
 			}
 			wantIDs(t, c.rec.take())
-			if v, _ := c.srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
+			if v, _ := c.srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
 				t.Errorf("OccupiedHeatingSetpoint %v, want 2100", v)
 			}
 			if s := log.String(); s != "" {

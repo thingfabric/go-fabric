@@ -94,7 +94,7 @@ func (h *otaHarness) downloadErrors() []otadef.DownloadErrorEvent {
 }
 
 func (h *otaHarness) progressValue() (uint8, bool) {
-	v, _ := h.r.MatterRead(otadef.AttrUpdateStateProgress)
+	v, _ := h.r.MatterRead(context.Background(), otadef.AttrUpdateStateProgress)
 	p, ok := v.(uint8)
 	return p, ok
 }

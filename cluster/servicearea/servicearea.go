@@ -197,7 +197,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: InitialCurrentArea without CurrentArea", ErrConfig)
 	}
 	s := &Server{selector: cfg.Selector, skipper: cfg.Skipper, op: make(chan struct{}, 1)}
-	srv, err := newHeld(sa.Definition, opts, s.MatterRead, s.invoke)
+	srv, err := newHeld(sa.Definition, opts, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: %w", err)
 	}
@@ -490,7 +490,7 @@ func (s *Server) MatterDescribe() contract.ClusterDescription {
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}

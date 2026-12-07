@@ -133,7 +133,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := newInvokeHost(t, store.PrivilegeOperate, endpointSpec{key: "switch:1", build: func(site *fabrictest.Site) (node.Endpoint, error) {
-				return device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch"})
+				return device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch"})
 			}})
 			ep := h.ep("switch:1")
 			h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{on(ep)}}),
@@ -279,7 +279,7 @@ type endpointSpec struct {
 
 func lightSpec(key string, with ...device.Declaration) endpointSpec {
 	return endpointSpec{key: key, build: func(site *fabrictest.Site) (node.Endpoint, error) {
-		return device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key}, with...)
+		return device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, with...)
 	}}
 }
 
@@ -307,7 +307,7 @@ func failingLightSpec(key string, fail func() error) endpointSpec {
 			return nil, err
 		}
 		held.Store(srv)
-		return device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key},
+		return device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
 			onoffdef.Declare{HostServer: &failingOnOff{Server: srv, fail: fail}})
 	}}
 }
@@ -383,7 +383,7 @@ type fakeServer struct {
 	invoke   func(ctx context.Context, cmd datatype.CommandID) error
 }
 
-func (f *fakeServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (f *fakeServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := f.attrs[attrID]
 	return v, ok
 }

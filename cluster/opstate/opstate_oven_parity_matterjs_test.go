@@ -113,7 +113,7 @@ func TestOvenCavityPhaseList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-heating", "pre-heated", "cooling down"}) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-heating", "pre-heated", "cooling down"}) {
 		t.Errorf("PhaseList %v", v)
 	}
 	// The base cluster has no such rule.
@@ -141,7 +141,7 @@ func TestOvenCavityCommands(t *testing.T) {
 	if err != nil || resp.(ovendef.OperationalCommandResponse).CommandResponseState.ErrorStateId != 0 {
 		t.Fatalf("Start: %v %v", resp, err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("state %v", v)
 	}
 	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil); err == nil {
@@ -150,13 +150,13 @@ func TestOvenCavityCommands(t *testing.T) {
 	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
 		t.Errorf("state %v, events %v", v, rec.all())
 	}
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalError); v.(ovendef.ErrorStateStruct).ErrorStateId != 0 {
 		t.Errorf("error %v not cleared", v)
 	}
 }

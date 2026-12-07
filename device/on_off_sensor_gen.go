@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -70,8 +71,8 @@ type OnOffSensor struct{ *Device }
 // NewOnOffSensor returns a OnOffSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OnOffSensorID (see [New]).
-func NewOnOffSensor(opts Options, decls ...Declaration) (*OnOffSensor, error) {
-	d, err := FromSpec(Spec{Type: OnOffSensorID, Options: opts, Declarations: decls})
+func NewOnOffSensor(ctx context.Context, opts Options, decls ...Declaration) (*OnOffSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: OnOffSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

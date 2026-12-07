@@ -326,8 +326,8 @@ func (s *WaterHeaterManagementServer) OnAttributeChange(cb func(change contract.
 }
 
 // MatterRead resolves an attribute.
-func (s *WaterHeaterManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *WaterHeaterManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.

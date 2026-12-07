@@ -17,7 +17,7 @@ import (
 // countingServer counts its reads.
 type countingServer struct{ reads atomic.Int32 }
 
-func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *countingServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	if attr <= 1 {
 		return uint8(attr), true

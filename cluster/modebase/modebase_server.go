@@ -581,7 +581,7 @@ type modeSource struct{ s *Server }
 func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode:
-		return m.s.MatterRead(attrID)
+		return m.s.MatterRead(context.Background(), attrID)
 	}
 	return nil, false
 }
@@ -790,7 +790,7 @@ func (s *Server) MatterDescribe() contract.ClusterDescription {
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}

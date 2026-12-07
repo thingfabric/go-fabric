@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -57,8 +58,8 @@ type ThermostatController struct{ *Device }
 // NewThermostatController returns a ThermostatController device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ThermostatControllerID (see [New]).
-func NewThermostatController(opts Options, decls ...Declaration) (*ThermostatController, error) {
-	d, err := FromSpec(Spec{Type: ThermostatControllerID, Options: opts, Declarations: decls})
+func NewThermostatController(ctx context.Context, opts Options, decls ...Declaration) (*ThermostatController, error) {
+	d, err := FromSpec(ctx, Spec{Type: ThermostatControllerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -46,7 +46,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 
 	// Verify the root is pending (TrustedRootCertificates attribute must
 	// include it before AddNOC commits it).
-	raw, ok := oc.MatterRead(0x0004) // TrustedRootCertificates
+	raw, ok := oc.MatterRead(context.Background(), 0x0004) // TrustedRootCertificates
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false")
 	}
@@ -59,7 +59,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 	oc.OnFailSafeExpiry(context.Background(), 0)
 
 	// After expiry the pending root must be gone from the in-memory view.
-	raw, ok = oc.MatterRead(0x0004)
+	raw, ok = oc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates after expiry: ok=false")
 	}
@@ -112,7 +112,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	oc.OnFailSafeExpiry(ctx, 0)
 
 	// After expiry the root is gone from the attribute.
-	raw, ok := oc.MatterRead(0x0004)
+	raw, ok := oc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false")
 	}
@@ -179,7 +179,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		}
 
 		pendingRoots := func() int {
-			raw, _ := oc.MatterRead(0x0004)
+			raw, _ := oc.MatterRead(context.Background(), 0x0004)
 			return len(raw.([][]byte))
 		}
 		if pendingRoots() == 0 {

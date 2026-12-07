@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -42,7 +43,7 @@ func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 		}
 	}
 	for _, ty := range Types() {
-		d, err := New(ty, testOptions(ty.Name))
+		d, err := New(context.Background(), ty, testOptions(ty.Name))
 		if err != nil {
 			continue // refused bare: TestEveryTypeConstructsAndConforms lists why
 		}
@@ -52,7 +53,7 @@ func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 			if !ok || r.Definition == nil || d.hosted[id] {
 				continue
 			}
-			v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
 				t.Errorf("%s: cluster 0x%04X answers FeatureMap %v (%v)", ty.Name, id, v, ok)

@@ -63,7 +63,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	ctx := context.Background()
 	unitOf := func(t *testing.T, srv *specserver.Server) unitdef.TempUnitEnum {
 		t.Helper()
-		v, ok := srv.MatterRead(unitdef.AttrTemperatureUnit)
+		v, ok := srv.MatterRead(context.Background(), unitdef.AttrTemperatureUnit)
 		if !ok {
 			t.Fatal("no TemperatureUnit")
 		}
@@ -108,7 +108,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		if got := unitOf(t, srv); got != unitdef.TempUnitFahrenheit {
 			t.Errorf("TemperatureUnit %v, want Fahrenheit", got)
 		}
-		v, _ := srv.MatterRead(unitdef.AttrSupportedTemperatureUnits)
+		v, _ := srv.MatterRead(context.Background(), unitdef.AttrSupportedTemperatureUnits)
 		if got, want := enum8ListTLV(t, v), wantEnum8List(unitdef.TempUnitFahrenheit, unitdef.TempUnitKelvin); !slices.Equal(got, want) {
 			t.Errorf("SupportedTemperatureUnits % X, want % X", got, want)
 		}
@@ -152,7 +152,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		if got := unitOf(t, srv); got != unitdef.TempUnitCelsius {
 			t.Errorf("TemperatureUnit %v, want Celsius", got)
 		}
-		v, _ := srv.MatterRead(unitdef.AttrSupportedTemperatureUnits)
+		v, _ := srv.MatterRead(context.Background(), unitdef.AttrSupportedTemperatureUnits)
 		if got, want := enum8ListTLV(t, v), wantEnum8List(unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit); !slices.Equal(got, want) {
 			t.Errorf("SupportedTemperatureUnits % X, want % X", got, want)
 		}

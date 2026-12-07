@@ -287,7 +287,7 @@ func NewServer(cfg Config) (*Server, error) {
 		priority: DefaultExpressedStatePriority,
 		lastExpr: sdef.ExpressedStateNormal,
 	}
-	srv, err := newHeld(sdef.Definition, instanceOptions(cfg), s.MatterRead, s.invoke)
+	srv, err := newHeld(sdef.Definition, instanceOptions(cfg), specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("alarm: %w", err)
 	}
@@ -491,7 +491,7 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().C
 // a value is always returned; an attribute this configuration does not
 // serve reads as unsupported. A host enum value outside its enum is
 // logged and the last defined one served instead (R2-C2-wire-1553).
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}

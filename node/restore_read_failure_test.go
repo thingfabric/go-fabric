@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -80,7 +81,7 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 			cfg := minimalConfig(nil)
 			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
 			n := newNode(t, cfg)
-			sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+			sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -380,7 +380,7 @@ func (a *Administrator) VIDVerifiedFabric() datatype.FabricIndex {
 // value that is no fabric index (a type or a number the attribute cannot
 // hold), so a stored value of an unexpected form never matches a fabric.
 func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
-	v, ok := a.srv.MatterRead(jfadef.AttrAdministratorFabricIndex)
+	v, ok := a.srv.MatterRead(context.Background(), jfadef.AttrAdministratorFabricIndex)
 	if !ok || v == nil {
 		return invalidFabricByte
 	}
@@ -652,8 +652,8 @@ func (a *Administrator) OnAttributeChange(cb func(change contract.Change)) (unsu
 }
 
 // MatterRead resolves an attribute.
-func (a *Administrator) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return a.srv.MatterRead(attrID)
+func (a *Administrator) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite refuses a write: AdministratorFabricIndex is read-only.

@@ -315,7 +315,7 @@ func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Cluster
 		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		value, ok := srv.MatterRead(attrID)
+		value, ok := srv.MatterRead(context.Background(), attrID)
 		if !ok {
 			t.Fatalf("endpoint %d cluster 0x%04X does not serve attribute 0x%04X", ep.ID, clusterID, attrID)
 		}

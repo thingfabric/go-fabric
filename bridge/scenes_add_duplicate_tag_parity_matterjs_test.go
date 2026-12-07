@@ -20,7 +20,7 @@ import (
 // sceneableOnOff is an OnOff server whose OnOff attribute a scene stores.
 type sceneableOnOff struct{ on bool }
 
-func (s *sceneableOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneableOnOff) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	if a == 0 {
 		return s.on, true
 	}

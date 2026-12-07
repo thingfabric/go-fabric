@@ -4,6 +4,7 @@
 package opstate_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	if rec.n != 0 {
 		t.Errorf("%d events emitted by the refused call", rec.n)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("OperationalState %v after the refused call, want Running", v)
 	}
 	// The same error with Error is the consistent pair.

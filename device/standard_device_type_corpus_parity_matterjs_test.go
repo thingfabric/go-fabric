@@ -29,6 +29,7 @@
 package device
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -235,7 +236,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 					t.Skip(reason)
 				}
 				ty := committed[name]
-				d, err := New(ty, testOptions(name), testWith(t, name)...)
+				d, err := New(context.Background(), ty, testOptions(name), testWith(t, name)...)
 				if err != nil {
 					t.Fatalf("%s failed to build: %v", name, err)
 				}

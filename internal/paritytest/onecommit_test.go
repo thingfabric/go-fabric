@@ -4,6 +4,7 @@
 package paritytest_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -31,7 +32,7 @@ type fakeSetter struct {
 	listens []func(contract.Change)
 }
 
-func (f *fakeSetter) MatterRead(id datatype.AttributeID) (any, bool) {
+func (f *fakeSetter) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
 	v, ok := f.values[id]
 	return v, ok
 }

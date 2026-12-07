@@ -307,7 +307,6 @@ type ICDManagement struct {
 
 var (
 	_ contract.ClusterServer           = (*ICDManagement)(nil)
-	_ contract.FabricScopedReader      = (*ICDManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*ICDManagement)(nil)
 	_ contract.ClusterDataVersion      = (*ICDManagement)(nil)
 	_ contract.FabricScopedState       = (*ICDManagement)(nil)
@@ -928,27 +927,41 @@ func (s *ICDManagement) MatterHeldFabrics() []datatype.FabricIndex {
 	return out
 }
 
-// MatterRead implements [contract.ClusterServer]: a read without a request
-// behind it sees every fabric's registrations whole.
-func (s *ICDManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it, which sees
+// every fabric's registrations whole.
+func (s *ICDManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return s.read(attrID, func(icdClient) bool { return true })
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read lists the accessing fabric's registrations; an
 // unfiltered one lists every fabric's, whole — the dispatcher withholds
 // another fabric's fabric-sensitive fields from the request, as it scopes
 // every fabric-scoped attribute of the model. An entry holds no Key
 // ([icdClient.wire]).
-func (s *ICDManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (s *ICDManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != icddef.AttrRegisteredClients || !request {
-		return s.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return s.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	if filtered {
 		return s.read(attrID, func(c icdClient) bool { return c.fabricIndex == fabric })
 	}
-	return s.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+	return s.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [ICDManagement.readScoped] for a reader its value depends on, and
+// [ICDManagement.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *ICDManagement) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
 }
 
 func (c icdClient) wire() icddef.MonitoringRegistrationStruct {
@@ -1269,6 +1282,7 @@ func verificationKeyMatches(presented, stored []byte) bool {
 func (s *ICDManagement) MatterDescribe() contract.ClusterDescription {
 	d := s.inst.MatterDescribe()
 	d.ID = icddef.ClusterID
+	d.FilteredRead = true
 	return d
 }
 

@@ -39,7 +39,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		if _, err := s.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
-		read := func(id uint32) any { v, _ := s.MatterRead(datatype.AttributeID(id)); return v }
+		read := func(id uint32) any { v, _ := s.MatterRead(context.Background(), datatype.AttributeID(id)); return v }
 		if st := read(uint32(wcdef.AttrOperationalStatus)); st != uint8(0b0101) {
 			t.Fatalf("OperationalStatus while opening = %v, want 5 (global and lift Opening)", st)
 		}
@@ -107,7 +107,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
-		read := func(id uint32) any { v, _ := srv.MatterRead(datatype.AttributeID(id)); return v }
+		read := func(id uint32) any { v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id)); return v }
 		time.Sleep(step)
 		synctest.Wait()
 		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(8334) {

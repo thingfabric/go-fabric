@@ -116,13 +116,13 @@ func TestGroupsParityMatterJS(t *testing.T) {
 	t.Run("initialize: NameSupport and FeatureMap advertise GroupNames", func(t *testing.T) {
 		t.Parallel()
 		f := newGroupsFixture(t, 0)
-		if v, _ := f.ep3.MatterRead(0x0000); v != uint8(0x80) {
+		if v, _ := f.ep3.MatterRead(context.Background(), 0x0000); v != uint8(0x80) {
 			t.Errorf("NameSupport = %v, want 0x80", v)
 		}
-		if v, _ := f.ep3.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(1) {
+		if v, _ := f.ep3.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); v != uint32(1) {
 			t.Errorf("FeatureMap = %v, want 1", v)
 		}
-		if v, _ := f.ep3.MatterRead(cluster.AttrGlobalClusterRevision); v != uint16(4) {
+		if v, _ := f.ep3.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); v != uint16(4) {
 			t.Errorf("ClusterRevision = %v, want 4 (groups.element.ts)", v)
 		}
 	})
@@ -227,7 +227,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		if _, status := f.invoke(t, f.ep3, 0x04, nil); status != im.StatusSuccess {
 			t.Fatalf("RemoveAllGroups: %v", status)
 		}
-		table, _ := f.gkm.MatterReadFiltered(f.ctx, 0x0001)
+		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
 		got := table.([]core.GroupInfoMapStruct)
 		if len(got) != 1 || got[0].GroupID != 2 || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{4}) {
 			t.Errorf("GroupTable after RemoveAllGroups on ep 3 = %+v, want only group 2 on ep 4", got)
@@ -264,14 +264,14 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		if f.gkm.MatterDataVersion() == before {
 			t.Error("GroupTable change left the GroupKeyManagement DataVersion unchanged")
 		}
-		table, _ := f.gkm.MatterReadFiltered(f.ctx, 0x0001)
+		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
 		got := table.([]core.GroupInfoMapStruct)
 		if len(got) != 1 || got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{3, 4}) || got[0].FabricIndex != 1 {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.
 		other := im.WithFabricFilter(context.Background(), true, 2)
-		if v, ok := f.gkm.MatterReadFiltered(other, 0x0001); ok && len(v.([]core.GroupInfoMapStruct)) != 0 {
+		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]core.GroupInfoMapStruct)) != 0 {
 			t.Errorf("fabric 2 sees fabric 1's groups: %+v", v)
 		}
 	})
@@ -325,11 +325,11 @@ func TestGroupsServerSurface(t *testing.T) {
 		t.Fatal("attribute lists")
 	}
 	for _, attr := range []datatype.AttributeID{cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList, cluster.AttrGlobalAttributeList} {
-		if _, ok := s.MatterRead(attr); !ok {
+		if _, ok := s.MatterRead(context.Background(), attr); !ok {
 			t.Errorf("global 0x%04X not served", attr)
 		}
 	}
-	if _, ok := s.MatterRead(0x0042); ok {
+	if _, ok := s.MatterRead(context.Background(), 0x0042); ok {
 		t.Error("unknown attribute served")
 	}
 }

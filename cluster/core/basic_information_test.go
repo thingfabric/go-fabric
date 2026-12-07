@@ -68,7 +68,7 @@ func TestBasicInfo_ValidationProductIDZero(t *testing.T) {
 func TestBasicInfo_DefaultLocation(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0006)
+	v, ok := b.MatterRead(context.Background(), 0x0006)
 	if !ok {
 		t.Fatal("Location: ok=false")
 	}
@@ -89,7 +89,7 @@ func TestBasicInfo_DefaultDataModelRevision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0000)
+	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("DataModelRevision: ok=false")
 	}
@@ -106,7 +106,7 @@ func TestBasicInfo_DefaultMaxPathsPerInvoke(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0016)
+	v, ok := b.MatterRead(context.Background(), 0x0016)
 	if !ok {
 		t.Fatal("MaxPathsPerInvoke: ok=false")
 	}
@@ -126,7 +126,7 @@ func TestBasicInfo_ClusterID(t *testing.T) {
 func TestBasicInfo_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -138,7 +138,7 @@ func TestBasicInfo_ClusterRevision(t *testing.T) {
 func TestBasicInfo_ReadSpecificationVersion(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0015)
+	v, ok := b.MatterRead(context.Background(), 0x0015)
 	if !ok {
 		t.Fatal("SpecificationVersion: ok=false")
 	}
@@ -178,7 +178,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		uint32(cluster.AttrGlobalClusterRevision),
 	}
 	for _, id := range mandatoryIDs {
-		v, ok := b.MatterRead(datatype.AttributeID(id))
+		v, ok := b.MatterRead(context.Background(), datatype.AttributeID(id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) = (_, false), want true", id)
 		}
@@ -187,7 +187,7 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 	// LocalConfigDisabled must NOT be advertised when unset (matter.js
 	// parity); ConfigurationVersion is mandatory from revision 6.
 	for _, id := range []uint32{0x0010} {
-		if _, ok := b.MatterRead(datatype.AttributeID(id)); ok {
+		if _, ok := b.MatterRead(context.Background(), datatype.AttributeID(id)); ok {
 			t.Errorf("MatterRead(0x%04X) returned true; should be unimplemented", id)
 		}
 	}
@@ -207,7 +207,7 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 	}
 	b := newValidBasicInfo(t) // helper builds Config with none of the optional fields set
 	for _, id := range optionalIDs {
-		v, ok := b.MatterRead(datatype.AttributeID(id))
+		v, ok := b.MatterRead(context.Background(), datatype.AttributeID(id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) = (%v, true), want (nil, false) when unset", id, v)
 		}
@@ -220,7 +220,7 @@ func TestBasicInfo_OptionalAttributesAbsentWhenUnset(t *testing.T) {
 func TestBasicInfo_SerialNumberFallback(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	if v, ok := b.MatterRead(0x000F); ok {
+	if v, ok := b.MatterRead(context.Background(), 0x000F); ok {
 		t.Fatalf("MatterRead(SerialNumber) = %v, want not served", v)
 	}
 }
@@ -251,7 +251,7 @@ func TestBasicInfo_OptionalAttributesPresentWhenSet(t *testing.T) {
 		{0x0014, "ProductAppearance"},
 	}
 	for _, tc := range cases {
-		v, ok := b.MatterRead(tc.id)
+		v, ok := b.MatterRead(context.Background(), tc.id)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X %s) = (_, false), want (value, true) when set", tc.id, tc.name)
 		}
@@ -269,7 +269,7 @@ func TestBasicInfo_UniqueIDIs32CharHex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0012)
+	v, ok := b.MatterRead(context.Background(), 0x0012)
 	if !ok {
 		t.Fatal("UniqueID: ok=false")
 	}
@@ -292,8 +292,8 @@ func TestBasicInfo_UniqueIDDeterministicAcrossInstances(t *testing.T) {
 	cfg.SerialNumber = "SN001"
 	b1, _ := core.NewBasicInformation(cfg)
 	b2, _ := core.NewBasicInformation(cfg)
-	v1, _ := b1.MatterRead(0x0012)
-	v2, _ := b2.MatterRead(0x0012)
+	v1, _ := b1.MatterRead(context.Background(), 0x0012)
+	v2, _ := b2.MatterRead(context.Background(), 0x0012)
 	if v1.(string) != v2.(string) {
 		t.Fatalf("UniqueID drift across same-config instances: %q vs %q", v1, v2)
 	}
@@ -307,8 +307,8 @@ func TestBasicInfo_UniqueIDDiffersForDifferentSerial(t *testing.T) {
 	cfgB.SerialNumber = "SN002"
 	bA, _ := core.NewBasicInformation(cfgA)
 	bB, _ := core.NewBasicInformation(cfgB)
-	vA, _ := bA.MatterRead(0x0012)
-	vB, _ := bB.MatterRead(0x0012)
+	vA, _ := bA.MatterRead(context.Background(), 0x0012)
+	vB, _ := bB.MatterRead(context.Background(), 0x0012)
 	if vA.(string) == vB.(string) {
 		t.Fatalf("UniqueID collision for different SerialNumber: %q == %q", vA, vB)
 	}
@@ -321,7 +321,7 @@ func TestBasicInfo_WriteNodeLabelValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterWrite NodeLabel valid: %v", err)
 	}
-	v, _ := b.MatterRead(0x0005)
+	v, _ := b.MatterRead(context.Background(), 0x0005)
 	if v.(tlv.BoundedString).Value != "new-label" {
 		t.Fatalf("NodeLabel = %q, want new-label", v.(tlv.BoundedString).Value)
 	}
@@ -353,7 +353,7 @@ func TestBasicInfo_WriteLocationValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterWrite Location=DE: %v", err)
 	}
-	v, _ := b.MatterRead(0x0006)
+	v, _ := b.MatterRead(context.Background(), 0x0006)
 	if v.(tlv.BoundedString).Value != "DE" {
 		t.Fatalf("Location = %q, want DE", v.(tlv.BoundedString).Value)
 	}
@@ -404,7 +404,7 @@ func TestBasicInfo_RestoreNodeLabelValid(t *testing.T) {
 	if err := b.RestoreNodeLabel("updated"); err != nil {
 		t.Fatalf("RestoreNodeLabel: %v", err)
 	}
-	v, _ := b.MatterRead(0x0005)
+	v, _ := b.MatterRead(context.Background(), 0x0005)
 	if v.(tlv.BoundedString).Value != "updated" {
 		t.Fatalf("NodeLabel = %q, want updated", v.(tlv.BoundedString).Value)
 	}
@@ -425,7 +425,7 @@ func TestBasicInfo_RestoreNodeLabelTooLong(t *testing.T) {
 		if err := b.RestoreNodeLabel(stored); err != nil {
 			t.Fatalf("RestoreNodeLabel(%d bytes): %v", len(stored), err)
 		}
-		if v, _ := b.MatterRead(0x0005); v.(tlv.BoundedString).Value != want {
+		if v, _ := b.MatterRead(context.Background(), 0x0005); v.(tlv.BoundedString).Value != want {
 			t.Errorf("NodeLabel %q, want %q", v.(tlv.BoundedString).Value, want)
 		}
 	}
@@ -439,7 +439,7 @@ func TestBasicInfo_ReadConfigurationVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0018)
+	v, ok := b.MatterRead(context.Background(), 0x0018)
 	if !ok {
 		t.Fatal("ConfigurationVersion: ok=false")
 	}
@@ -456,7 +456,7 @@ func TestBasicInfo_ReadProductAppearanceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0014)
+	v, ok := b.MatterRead(context.Background(), 0x0014)
 	if !ok {
 		t.Fatal("ProductAppearance: ok=false")
 	}
@@ -478,7 +478,7 @@ func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(bidef.AttrProductAppearance)
+	v, ok := b.MatterRead(context.Background(), bidef.AttrProductAppearance)
 	if !ok {
 		t.Fatal("ProductAppearance {Other, Black}: not served")
 	}
@@ -493,7 +493,7 @@ func TestBasicInfo_ProductAppearanceOtherBlackIsServed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if _, ok := bare.MatterRead(bidef.AttrProductAppearance); ok {
+	if _, ok := bare.MatterRead(context.Background(), bidef.AttrProductAppearance); ok {
 		t.Error("ProductAppearance nil: served")
 	}
 }
@@ -713,7 +713,7 @@ func TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewBasicInformation: %v", err)
 			}
-			v, ok := b.MatterRead(0x0013)
+			v, ok := b.MatterRead(context.Background(), 0x0013)
 			if !ok {
 				t.Fatal("MatterRead(0x0013): ok=false")
 			}
@@ -1065,7 +1065,7 @@ func TestBasicInfo_ValidationVendorID0001Accepted(t *testing.T) {
 func TestBasicInfo_MatterRead_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	bi := newValidBasicInfo(t)
-	v, ok := bi.MatterRead(0xDEAD)
+	v, ok := bi.MatterRead(context.Background(), 0xDEAD)
 	if ok || v != nil {
 		t.Errorf("MatterRead(0xDEAD): got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -1200,14 +1200,14 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, ok := b.MatterRead(0x0009)
+		v, ok := b.MatterRead(context.Background(), 0x0009)
 		if !ok {
 			t.Fatal("SoftwareVersion: ok=false")
 		}
 		if got := v.(uint32); got != 32_001 {
 			t.Errorf("SoftwareVersion = %d, want 32001 (derived from %q)", got, cfg.SoftwareVersionStr)
 		}
-		s, ok := b.MatterRead(0x000A)
+		s, ok := b.MatterRead(context.Background(), 0x000A)
 		if !ok {
 			t.Fatal("SoftwareVersionString: ok=false")
 		}
@@ -1224,7 +1224,7 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, ok := b.MatterRead(0x0009)
+		v, ok := b.MatterRead(context.Background(), 0x0009)
 		if !ok {
 			t.Fatal("SoftwareVersion: ok=false")
 		}
@@ -1241,7 +1241,7 @@ func TestBasicInfo_SoftwareVersionDerivedFromVersionString(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, ok := b.MatterRead(0x0009)
+		v, ok := b.MatterRead(context.Background(), 0x0009)
 		if !ok {
 			t.Fatal("SoftwareVersion: ok=false")
 		}
@@ -1264,22 +1264,22 @@ func TestBasicInfo_UniqueIDSurvivesNodeLabelWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	uidBefore, _ := b.MatterRead(0x0012)
-	serialBefore, _ := b.MatterRead(0x000F)
+	uidBefore, _ := b.MatterRead(context.Background(), 0x0012)
+	serialBefore, _ := b.MatterRead(context.Background(), 0x000F)
 
 	if _, err := b.MatterWrite(context.Background(), 0x0005, "Wohnzimmer"); err != nil {
 		t.Fatalf("MatterWrite(NodeLabel): %v", err)
 	}
 
-	uidAfter, _ := b.MatterRead(0x0012)
+	uidAfter, _ := b.MatterRead(context.Background(), 0x0012)
 	if uidAfter != uidBefore {
 		t.Errorf("UniqueID changed on a NodeLabel write: %v → %v", uidBefore, uidAfter)
 	}
-	serialAfter, _ := b.MatterRead(0x000F)
+	serialAfter, _ := b.MatterRead(context.Background(), 0x000F)
 	if serialAfter != serialBefore {
 		t.Errorf("SerialNumber changed on a NodeLabel write: %v → %v", serialBefore, serialAfter)
 	}
-	if label, _ := b.MatterRead(0x0005); !strings.Contains(fmt.Sprint(label), "Wohnzimmer") {
+	if label, _ := b.MatterRead(context.Background(), 0x0005); !strings.Contains(fmt.Sprint(label), "Wohnzimmer") {
 		t.Errorf("NodeLabel = %v, want the written value", label)
 	}
 }
@@ -1298,17 +1298,17 @@ func TestBasicInfo_UniqueIDSurvivesRestoredNodeLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	uidBefore, _ := b.MatterRead(0x0012)
-	serialBefore, _ := b.MatterRead(0x000F)
+	uidBefore, _ := b.MatterRead(context.Background(), 0x0012)
+	serialBefore, _ := b.MatterRead(context.Background(), 0x000F)
 
 	if err := b.RestoreNodeLabel("Wohnzimmer"); err != nil {
 		t.Fatalf("RestoreNodeLabel: %v", err)
 	}
 
-	if uidAfter, _ := b.MatterRead(0x0012); uidAfter != uidBefore {
+	if uidAfter, _ := b.MatterRead(context.Background(), 0x0012); uidAfter != uidBefore {
 		t.Errorf("UniqueID changed when the persisted NodeLabel was restored: %v → %v", uidBefore, uidAfter)
 	}
-	if serialAfter, _ := b.MatterRead(0x000F); serialAfter != serialBefore {
+	if serialAfter, _ := b.MatterRead(context.Background(), 0x000F); serialAfter != serialBefore {
 		t.Errorf("SerialNumber changed when the persisted NodeLabel was restored: %v → %v", serialBefore, serialAfter)
 	}
 }
@@ -1325,7 +1325,7 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 	cfg.SerialNumber = ""
 	// The value a first boot derived and the daemon persisted.
 	persisted := core.DeriveUniqueID(cfg.VendorID, cfg.ProductID, cfg.NodeLabel, cfg.SerialNumber)
-	if got, _ := newValidBasicInfoWithSerial(t, cfg).MatterRead(0x0012); got != persisted {
+	if got, _ := newValidBasicInfoWithSerial(t, cfg).MatterRead(context.Background(), 0x0012); got != persisted {
 		t.Fatalf("DeriveUniqueID = %q, want the value the cluster derives (%v) — a migration could not seed the store from it", persisted, got)
 	}
 
@@ -1337,10 +1337,10 @@ func TestBasicInfo_PinnedUniqueIDIsAuthoritative(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if got, _ := b.MatterRead(0x0012); got != persisted {
+	if got, _ := b.MatterRead(context.Background(), 0x0012); got != persisted {
 		t.Errorf("UniqueID = %v, want the persisted %q — the attribute is quality F and must not follow the label", got, persisted)
 	}
-	if got, ok := b.MatterRead(0x000F); ok {
+	if got, ok := b.MatterRead(context.Background(), 0x000F); ok {
 		t.Errorf("SerialNumber = %v, want none: it is no longer derived from UniqueID (decision 166)", got)
 	}
 }
@@ -1386,7 +1386,7 @@ func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(0x0013)
+	v, _ := b.MatterRead(context.Background(), 0x0013)
 	cm, ok := v.(core.CapabilityMinimaStruct)
 	if !ok {
 		t.Fatalf("CapabilityMinima = %T", v)

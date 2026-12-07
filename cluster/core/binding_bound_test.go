@@ -66,7 +66,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 	if st := bindingWriteStatus(func() error { _, err := b.MatterWrite(fabric(5), 0x0000, groupTargets(1, 1)); return err }()); st != im.StatusResourceExhausted {
 		t.Fatalf("fabric 5 writes one entry past the table: status %v, want RESOURCE_EXHAUSTED", st)
 	}
-	if v, _ := b.MatterRead(0x0000); len(v.([]core.TargetStruct)) != bindingTableSize {
+	if v, _ := b.MatterRead(context.Background(), 0x0000); len(v.([]core.TargetStruct)) != bindingTableSize {
 		t.Fatalf("the refused write changed the list: %d entries", len(v.([]core.TargetStruct)))
 	}
 	if _, err := b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingFabricShare-1)); err != nil {

@@ -90,7 +90,6 @@ type EcosystemInformation struct {
 var (
 	_ contract.ClusterServer           = (*EcosystemInformation)(nil)
 	_ contract.ClusterDataVersion      = (*EcosystemInformation)(nil)
-	_ contract.FabricScopedReader      = (*EcosystemInformation)(nil)
 	_ contract.AttributeChangeNotifier = (*EcosystemInformation)(nil)
 	_ contract.EventReceiver           = (*EcosystemInformation)(nil)
 	_ specserver.AttributeSetter       = (*EcosystemInformation)(nil)
@@ -125,19 +124,41 @@ func (e *EcosystemInformation) DirectoryChanged() {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (e *EcosystemInformation) MatterDataVersion() datatype.DataVersion { return e.dv.Current() }
 
-// MatterRead answers a read with no Interaction Model request behind it:
+// readPlain answers a read with no Interaction Model request behind it:
 // every fabric's entries in full.
-func (e *EcosystemInformation) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (e *EcosystemInformation) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return e.read(context.Background(), attrID, false, 0, false)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader].
-func (e *EcosystemInformation) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+// readScoped is MatterRead's read by its reader.
+func (e *EcosystemInformation) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if !request {
-		return e.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return e.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	return e.read(ctx, attrID, filtered, fabric, true)
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (e *EcosystemInformation) MatterDescribe() contract.ClusterDescription {
+	d := e.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [EcosystemInformation.readScoped] for a reader its value depends on, and
+// [EcosystemInformation.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (e *EcosystemInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := e.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, e.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return e.readPlain(attrID)
 }
 
 // read projects the directory for one reader. scoped is false for a local

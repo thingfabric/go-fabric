@@ -147,7 +147,7 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 					t.Errorf("attribute 0x%04X: the veto ran %d times, want once", id, calls)
 					continue
 				}
-				read, _ := srv.MatterRead(id)
+				read, _ := srv.MatterRead(context.Background(), id)
 				if reflect.TypeOf(heard) != reflect.TypeOf(read) || fmt.Sprint(heard) != fmt.Sprint(read) {
 					t.Errorf("attribute 0x%04X: the veto heard %T %v, a read answers %T %v", id, heard, heard, read, read)
 				}

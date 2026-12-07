@@ -34,11 +34,11 @@ func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr 
 
 func TestKitDefaultsOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sensor, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("door"), Name: "door"})
+	sensor, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("door"), Name: "door"})
 	if err != nil {
 		t.Fatal(err)
 	}

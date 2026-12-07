@@ -632,8 +632,8 @@ func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ThreadDirectoryServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *ThreadDirectoryServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite implements [contract.ClusterServer]: PreferredExtendedPanID

@@ -131,7 +131,7 @@ func NewTemperatureControl(cfg TemperatureControlConfig) (*TemperatureControlSer
 		return nil, ErrNoTemperatureSetter
 	}
 	s := &TemperatureControlServer{cfg: cfg, op: make(chan struct{}, 1)}
-	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: %w", err)
 	}
@@ -215,7 +215,7 @@ func (s *TemperatureControlServer) MatterDataVersion() datatype.DataVersion {
 }
 
 // MatterRead resolves an attribute.
-func (s *TemperatureControlServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *TemperatureControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}

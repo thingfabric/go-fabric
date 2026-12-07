@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -86,7 +87,7 @@ func TestClientAcceptedCommands(t *testing.T) {
 // TestClientReadMaxProvisioned (:346-351).
 func TestClientReadMaxProvisioned(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint8](t, m.MatterRead, tcldef.AttrMaxProvisioned); got != testMaxProvisioned {
+	if got := readAs[uint8](t, specserver.LocalRead(m), tcldef.AttrMaxProvisioned); got != testMaxProvisioned {
 		t.Fatalf("MaxProvisioned %d", got)
 	}
 }
@@ -94,7 +95,7 @@ func TestClientReadMaxProvisioned(t *testing.T) {
 // TestClientReadClusterRevision (:353-358).
 func TestClientReadClusterRevision(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint16](t, m.MatterRead, 0xFFFD); got != tcldef.Revision {
+	if got := readAs[uint16](t, specserver.LocalRead(m), 0xFFFD); got != tcldef.Revision {
 		t.Fatalf("ClusterRevision %d", got)
 	}
 }
@@ -102,7 +103,7 @@ func TestClientReadClusterRevision(t *testing.T) {
 // TestClientReadFeatureMap (:360-365).
 func TestClientReadFeatureMap(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[uint32](t, m.MatterRead, 0xFFFC); got != 0 {
+	if got := readAs[uint32](t, specserver.LocalRead(m), 0xFFFC); got != 0 {
 		t.Fatalf("FeatureMap %d", got)
 	}
 }
@@ -110,7 +111,7 @@ func TestClientReadFeatureMap(t *testing.T) {
 // TestClientReadProvisionedEndpointsEmpty (:367-374).
 func TestClientReadProvisionedEndpointsEmpty(t *testing.T) {
 	m, _, _ := newClient(t)
-	if got := readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints); len(got) != 0 {
+	if got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints); len(got) != 0 {
 		t.Fatalf("ProvisionedEndpoints %v", got)
 	}
 }
@@ -122,7 +123,7 @@ func TestProvisionEndpointSuccess(t *testing.T) {
 	if id := provisionEndpoint(t, m, provisionRequest(roots[0])); id != 0 {
 		t.Fatalf("EndpointID %d, want the first id 0", id)
 	}
-	got := readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints)
+	got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints)
 	if len(got) != 1 || got[0].EndpointId != 0 || got[0].FabricIndex != datatype.FabricIndex(testFabric) {
 		t.Fatalf("ProvisionedEndpoints %+v", got)
 	}
@@ -197,7 +198,7 @@ func TestRemoveEndpointSuccess(t *testing.T) {
 	id := provisionEndpoint(t, m, provisionRequest(roots[0]))
 	_, err := m.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
 	wantStatus(t, "RemoveEndpoint", err, im.StatusSuccess)
-	if got := readAs[[]tcldef.TLSEndpointStruct](t, m.MatterRead, tcldef.AttrProvisionedEndpoints); len(got) != 0 {
+	if got := readAs[[]tcldef.TLSEndpointStruct](t, specserver.LocalRead(m), tcldef.AttrProvisionedEndpoints); len(got) != 0 {
 		t.Fatalf("ProvisionedEndpoints %+v", got)
 	}
 }

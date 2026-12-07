@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"testing"
@@ -30,7 +31,7 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("rec:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("rec:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}

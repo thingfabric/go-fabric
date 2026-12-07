@@ -406,7 +406,7 @@ func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) 
 	}
 	s := &ColorControlServer{cfg: cfg, inst: inst, onOff: cfg.OnOff, points: points}
 	for _, id := range slices.Sorted(maps.Keys(points)) {
-		if _, err := inst.CheckSet(id, points[id], s.MatterRead); err != nil {
+		if _, err := inst.CheckSet(id, points[id], specserver.LocalRead(s)); err != nil {
 			return nil, fmt.Errorf("colorcontrol: attribute 0x%04X: %w", id, err)
 		}
 	}
@@ -576,7 +576,7 @@ func (s *ColorControlServer) Color() ccdef.Color {
 // MatterRead returns the value of a served attribute. Returns (nil, false)
 // for an attribute the feature selection does not serve, so the IM
 // dispatcher can fall back to the global attribute path.
-func (s *ColorControlServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case cluster.AttrGlobalFeatureMap:
 		return uint32(s.cfg.Features), true

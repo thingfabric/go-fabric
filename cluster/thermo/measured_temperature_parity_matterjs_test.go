@@ -22,7 +22,7 @@ import (
 func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 	t.Parallel()
 	read := func(srv *thermo.ThermostatServer) any {
-		v, ok := srv.MatterRead(tdef.AttrLocalTemperature)
+		v, ok := srv.MatterRead(context.Background(), tdef.AttrLocalTemperature)
 		if !ok {
 			t.Fatal("LocalTemperature not served")
 		}

@@ -244,7 +244,9 @@ func (c *Chime) OnAttributeChange(cb func(change contract.Change)) (unsubscribe 
 }
 
 // MatterRead resolves an attribute.
-func (c *Chime) MatterRead(attrID datatype.AttributeID) (any, bool) { return c.srv.MatterRead(attrID) }
+func (c *Chime) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return c.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a write of SelectedChime or Enabled.
 //

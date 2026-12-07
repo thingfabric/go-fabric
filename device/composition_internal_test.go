@@ -309,7 +309,7 @@ func (h *refusingHost) Rename(context.Context, endpoint.SourceKey, string) error
 
 func mustOnOff(t *testing.T, name string) *Device {
 	t.Helper()
-	d, err := NewOnOffLight(testOptions(name))
+	d, err := NewOnOffLight(context.Background(), testOptions(name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func mustOnOff(t *testing.T, name string) *Device {
 
 func mustBridgedNode(t *testing.T, name string) *BridgedNode {
 	t.Helper()
-	d, err := NewBridgedNode(testOptions(name))
+	d, err := NewBridgedNode(context.Background(), testOptions(name))
 	if err != nil {
 		t.Fatal(err)
 	}

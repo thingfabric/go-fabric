@@ -10,6 +10,7 @@
 package client_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client"
@@ -27,12 +28,12 @@ func TestClientBridgeStructureBridgeParity(t *testing.T) {
 		opts := func(key string) device.Options {
 			return device.Options{StableKey: endpoint.StringKey(key), Name: key}
 		}
-		composed, err := device.NewBridgedNode(opts("composed"))
+		composed, err := device.NewBridgedNode(context.Background(), opts("composed"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, key := range []string{"composed:sensor1", "composed:sensor2"} {
-			s, err := device.NewTemperatureSensor(opts(key))
+			s, err := device.NewTemperatureSensor(context.Background(), opts(key))
 			if err != nil {
 				t.Fatal(err)
 			}

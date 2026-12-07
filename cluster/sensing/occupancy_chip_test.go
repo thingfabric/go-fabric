@@ -74,7 +74,7 @@ func occupied(t *testing.T, o *sensing.Occupancy) bool {
 
 func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
 	t.Helper()
-	v, ok := o.MatterRead(datatype.AttributeID(id))
+	v, ok := o.MatterRead(context.Background(), datatype.AttributeID(id))
 	u, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("attribute 0x%04X: %T %v", id, v, ok)
@@ -180,7 +180,7 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 		{occLimits(10, 20, 25), occLimits(10, 20, 20)},
 	} {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: c.in, Clock: newFake()})
-		v, _ := o.MatterRead(occdef.AttrHoldTimeLimits)
+		v, _ := o.MatterRead(context.Background(), occdef.AttrHoldTimeLimits)
 		if got, ok := v.(occdef.HoldTimeLimitsStruct); !ok || got != *c.want {
 			t.Errorf("limits %+v read %+v, want %+v", *c.in, v, *c.want)
 		}

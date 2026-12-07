@@ -114,7 +114,7 @@ func caseCtx() context.Context {
 
 func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) uint16 {
 	t.Helper()
-	v, ok := gc.MatterRead(attr)
+	v, ok := gc.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X: not served", attr)
 	}
@@ -127,7 +127,7 @@ func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr datatype.Attri
 
 func readBool(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) bool {
 	t.Helper()
-	v, ok := gc.MatterRead(attr)
+	v, ok := gc.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X: not served", attr)
 	}
@@ -172,10 +172,10 @@ func commissioningComplete(ctx context.Context, t *testing.T, gc *core.GeneralCo
 func TestGencommTerms_OffWithoutRequirement(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	if fm, _ := gc.MatterRead(cluster.AttrGlobalFeatureMap); fm.(uint32) != 0 {
+	if fm, _ := gc.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm.(uint32) != 0 {
 		t.Fatalf("FeatureMap = %v, want 0", fm)
 	}
-	if _, ok := gc.MatterRead(gencommdef.AttrTcAcceptedVersion); ok {
+	if _, ok := gc.MatterRead(context.Background(), gencommdef.AttrTcAcceptedVersion); ok {
 		t.Fatal("TcAcceptedVersion served without the feature")
 	}
 	if slices.Contains(gc.MatterDescribe().AcceptedCommands, gencommdef.CmdSetTcAcknowledgements) {
@@ -196,7 +196,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	t.Parallel()
 	deadline := uint32(1_700_000_000)
 	gc := newTermsGencomm(t, newSettingsFake(), &deadline)
-	if fm, _ := gc.MatterRead(cluster.AttrGlobalFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
+	if fm, _ := gc.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
 		t.Fatalf("FeatureMap = %v, want the TC bit", fm)
 	}
 	for _, attr := range []datatype.AttributeID{
@@ -228,7 +228,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	}
 	// Read through the bridge's value writer, the path TC-CGEN-2.5 step 3
 	// takes: a value the writer cannot encode answers FAILURE (E6).
-	v, _ := gc.MatterRead(gencommdef.AttrTcUpdateDeadline)
+	v, _ := gc.MatterRead(context.Background(), gencommdef.AttrTcUpdateDeadline)
 	if got, ok := v.(uint32); !ok || got != deadline {
 		t.Fatalf("TcUpdateDeadline = %#v, want %d", v, deadline)
 	}
@@ -236,7 +236,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 		t.Fatalf("TcUpdateDeadline does not encode: %v", err)
 	}
 	gcNoDeadline := newTermsGencomm(t, newSettingsFake(), nil)
-	v, _ = gcNoDeadline.MatterRead(gencommdef.AttrTcUpdateDeadline)
+	v, _ = gcNoDeadline.MatterRead(context.Background(), gencommdef.AttrTcUpdateDeadline)
 	if v != nil {
 		t.Fatalf("TcUpdateDeadline = %#v, want null (nil)", v)
 	}

@@ -234,7 +234,7 @@ func TestAttributeSurfaceFollowsFeatures(t *testing.T) {
 	if got := full.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("generated commands = %v", got)
 	}
-	if _, ok := basic.MatterRead(fandef.AttrSpeedMax); ok {
+	if _, ok := basic.MatterRead(context.Background(), fandef.AttrSpeedMax); ok {
 		t.Error("SpeedMax readable without SPD")
 	}
 	if full.MatterDescribe().ID != fandef.ClusterID || full.MatterDataVersion() == 0 {
@@ -267,17 +267,17 @@ func TestReadsProjectAndClampTheHostState(t *testing.T) {
 		cluster.AttrGlobalClusterRevision: fan.Revision(),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(id); !ok || got != w {
+		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want %v %T", id, got, got, ok, w, w)
 		}
 	}
 	d.st.PercentSetting, d.st.SpeedSetting = nil, nil
 	for _, id := range []datatype.AttributeID{fandef.AttrPercentSetting, fandef.AttrSpeedSetting} {
-		if got, ok := srv.MatterRead(id); !ok || got != nil {
+		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != nil {
 			t.Errorf("null setting 0x%04X read (%v, %v)", id, got, ok)
 		}
 	}
-	if _, ok := srv.MatterRead(0x0C); ok {
+	if _, ok := srv.MatterRead(context.Background(), 0x0C); ok {
 		t.Error("undefined attribute readable")
 	}
 }

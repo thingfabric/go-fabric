@@ -4,6 +4,7 @@
 package core
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -33,7 +34,7 @@ func TestGeneralDiagnosticsUpTimeCountsSuspendNeverLowered(t *testing.T) {
 	if got := NewGeneralDiagnostics(BootReasonPowerOnReboot).upTimeFrom(-time.Second, -time.Minute); got != 0 {
 		t.Errorf("negative elapsed times: upTime = %v, want 0", got)
 	}
-	if v, ok := g.MatterRead(gendiagAttrUpTime); !ok || v.(uint64) < uint64((2*time.Hour).Seconds()) {
+	if v, ok := g.MatterRead(context.Background(), gendiagAttrUpTime); !ok || v.(uint64) < uint64((2*time.Hour).Seconds()) {
 		t.Errorf("UpTime attribute %v went below the reported high-water mark", v)
 	}
 }

@@ -27,7 +27,7 @@ type changingOnRead struct {
 	onChange func()
 }
 
-func (c *changingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (c *changingOnRead) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -123,7 +123,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 // panics once armed.
 type panickingOnRead struct{ armed atomic.Bool }
 
-func (p *panickingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (p *panickingOnRead) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}

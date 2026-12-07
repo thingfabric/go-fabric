@@ -140,11 +140,11 @@ type brokenAfterCommandServer struct {
 	readPanics atomic.Bool
 }
 
-func (s *brokenAfterCommandServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *brokenAfterCommandServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if s.readPanics.Swap(false) {
 		panic("read after the failed command")
 	}
-	return s.notifyingCounterServer.MatterRead(attrID)
+	return s.notifyingCounterServer.MatterRead(context.Background(), attrID)
 }
 
 func (s *brokenAfterCommandServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

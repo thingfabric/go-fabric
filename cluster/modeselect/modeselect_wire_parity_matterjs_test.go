@@ -4,6 +4,7 @@
 package modeselect_test
 
 import (
+	"context"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
@@ -62,7 +63,7 @@ func TestSupportedModesMatchMatterJS(t *testing.T) {
 				src.modes = append(src.modes, opt)
 			}
 			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			v, ok := srv.MatterRead(msdef.AttrSupportedModes)
+			v, ok := srv.MatterRead(context.Background(), msdef.AttrSupportedModes)
 			if !ok {
 				t.Fatal("SupportedModes not read")
 			}

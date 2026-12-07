@@ -97,7 +97,7 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 	if err := plain.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
 		t.Errorf("SetAttributes(any list) = %v", err)
 	}
-	if v, _ := plain.MatterRead(opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := plain.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase %v, want 1", v)
 	}
 }
@@ -244,7 +244,7 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 					t.Errorf("%s is a %s, want a type of %s", what, got, c.want)
 				}
 			}
-			list, ok := srv.MatterRead(opdef.AttrOperationalStateList)
+			list, ok := srv.MatterRead(context.Background(), opdef.AttrOperationalStateList)
 			if !ok {
 				t.Fatal("OperationalStateList unreadable")
 			}

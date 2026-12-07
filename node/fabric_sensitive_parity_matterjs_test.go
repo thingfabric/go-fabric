@@ -80,7 +80,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 		Prepare: func(n *node.Node) {
 			ctx := context.Background()
 			for _, ty := range device.Types() {
-				dev, err := device.New(ty, device.Options{StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+				dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 				if err != nil {
 					refused++ // a type whose defaults need the host's declarations
 					continue
@@ -325,7 +325,7 @@ type scopeStub struct {
 	attrs   []datatype.AttributeID
 }
 
-func (s scopeStub) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s scopeStub) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch {
 	case slices.Contains(s.attrs, attr):
 		return []scopeStubEntry{1, 2}, true

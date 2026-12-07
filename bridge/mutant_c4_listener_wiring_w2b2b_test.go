@@ -34,7 +34,7 @@ type plainServerW2B2b struct {
 	reportable []datatype.AttributeID
 }
 
-func (plainServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (plainServerW2B2b) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return uint8(1), attrID == 0
 }
 

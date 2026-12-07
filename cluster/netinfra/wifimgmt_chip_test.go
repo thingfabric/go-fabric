@@ -5,6 +5,7 @@ package netinfra_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -38,7 +39,7 @@ func newWiFi(t *testing.T) *netinfra.WiFiManagementServer {
 // readNullable reads attrID: nil for null.
 func readNullable(t *testing.T, s *netinfra.WiFiManagementServer, attrID datatype.AttributeID) any {
 	t.Helper()
-	v, ok := s.MatterRead(attrID)
+	v, ok := s.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attrID)
 	}
@@ -58,10 +59,10 @@ func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if rev, _ := s.MatterRead(0xFFFD); rev != wdef.Revision {
+	if rev, _ := s.MatterRead(context.Background(), 0xFFFD); rev != wdef.Revision {
 		t.Errorf("ClusterRevision %v, want %d", rev, wdef.Revision)
 	}
-	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
+	if fm, _ := s.MatterRead(context.Background(), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
 	cmds := s.MatterDescribe().AcceptedCommands

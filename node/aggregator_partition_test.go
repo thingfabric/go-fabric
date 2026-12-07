@@ -249,7 +249,7 @@ func TestBatchRemoveUnbindsAfterTheReassembly(t *testing.T) {
 	ctx := context.Background()
 	n := startedAggNode(t)
 	key := endpoint.StringKey("light")
-	light, err := device.NewOnOffLight(device.Options{StableKey: key, Name: "Light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: key, Name: "Light"})
 	if err != nil {
 		t.Fatal(err)
 	}

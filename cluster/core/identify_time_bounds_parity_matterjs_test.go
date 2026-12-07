@@ -43,7 +43,7 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("IdentifyTime %T(%v): %v, want status 0x%02X", c.value, c.value, err, c.want)
 		}
-		if v, _ := id.MatterRead(0x0000); v != uint16(0) {
+		if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(0) {
 			t.Fatalf("IdentifyTime %v after the refused %v, want 0", v, c.value)
 		}
 	}
@@ -77,7 +77,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("Identify(%T %v): %v, want status %v", c.fields, c.fields, err, c.want)
 		}
-		if v, _ := id.MatterRead(0x0000); v == uint16(0) {
+		if v, _ := id.MatterRead(context.Background(), 0x0000); v == uint16(0) {
 			t.Fatalf("the refused Identify(%v) stopped the running identify", c.fields)
 		}
 	}
@@ -115,7 +115,7 @@ func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 		}
 		clk.Advance(time.Second)
 		for range 10_000 {
-			if v, _ := id.MatterRead(0x0000); v == want {
+			if v, _ := id.MatterRead(context.Background(), 0x0000); v == want {
 				break
 			}
 			clk.Yield()

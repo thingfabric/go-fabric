@@ -130,7 +130,7 @@ func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint6
 
 func networksOf(t *testing.T, n *ThreadNetworkCommissioning) spec.List[netcommdef.NetworkInfoStruct] {
 	t.Helper()
-	v, _ := n.MatterRead(netcommAttrNetworks)
+	v, _ := n.MatterRead(context.Background(), netcommAttrNetworks)
 	return v.(spec.List[netcommdef.NetworkInfoStruct])
 }
 
@@ -152,12 +152,12 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 		netcommdef.AttrThreadVersion:           uint16(5),
 		cluster.AttrGlobalFeatureMap:           NetworkCommFeatureThread,
 	} {
-		if v, _ := n.MatterRead(id); v != want {
+		if v, _ := n.MatterRead(context.Background(), id); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, v, v, want)
 		}
 	}
 	for _, id := range []uint32{uint32(netcommAttrLastNetworkingStatus), uint32(netcommAttrLastNetworkID), uint32(netcommAttrLastConnectErrorValue)} {
-		if v, ok := n.MatterRead(datatype.AttributeID(id)); !ok || v != nil {
+		if v, ok := n.MatterRead(context.Background(), datatype.AttributeID(id)); !ok || v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
@@ -168,7 +168,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	if !slices.Contains(n.MatterDescribe().Attributes, netcommdef.AttrThreadVersion) || slices.Contains(n.MatterDescribe().Attributes, netcommdef.AttrSupportedWiFiBands) {
 		t.Errorf("attribute list %v", n.MatterDescribe().Attributes)
 	}
-	if _, ok := n.MatterRead(0x7777); ok {
+	if _, ok := n.MatterRead(context.Background(), 0x7777); ok {
 		t.Error("an unknown attribute was served")
 	}
 	if n.MatterDescribe().ID != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterDescribe().Reportable) == 0 ||
@@ -206,7 +206,7 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 	if !slices.Equal(crumbs, []uint64{4}) {
 		t.Errorf("breadcrumbs %v", crumbs)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastNetworkingStatus); v != uint8(0) {
+	if v, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != uint8(0) {
 		t.Errorf("LastNetworkingStatus = %v", v)
 	}
 	br.active = nil
@@ -300,7 +300,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	if len(networksOf(t, n)) != 0 || len(br.active) != 0 {
 		t.Errorf("after the fail-safe: Networks %v, active %x", networksOf(t, n), br.active)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastNetworkingStatus); v != nil {
+	if v, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != nil {
 		t.Errorf("LastNetworkingStatus after the revert = %v", v)
 	}
 	// Commissioned: the backup goes, and a later expiry keeps the network.
@@ -328,10 +328,10 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	if r := resp.(netcommdef.ConnectNetworkResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError || r.ErrorValue.Null || r.ErrorValue.Value != 0 {
 		t.Errorf("a failed attach = %+v, want UnknownError with ErrorValue 0", r)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastConnectErrorValue); v != int32(0) {
+	if v, _ := n.MatterRead(context.Background(), netcommAttrLastConnectErrorValue); v != int32(0) {
 		t.Errorf("LastConnectErrorValue = %v after a failed attach, want 0", v)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), threadExtPANID) {
+	if v, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), threadExtPANID) {
 		t.Errorf("LastNetworkID = %v", v)
 	}
 	for _, cmd := range []datatype.CommandID{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
@@ -367,7 +367,7 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	v0 := n.MatterDataVersion()
 	br.enabled = false
 	n.Refresh(ctx)
-	if v, _ := n.MatterRead(netcommAttrInterfaceEnabled); v != false || n.MatterDataVersion() == v0 {
+	if v, _ := n.MatterRead(context.Background(), netcommAttrInterfaceEnabled); v != false || n.MatterDataVersion() == v0 {
 		t.Errorf("InterfaceEnabled after the border router went down = %v", v)
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)

@@ -46,7 +46,7 @@ func loggingSite(t *testing.T) (*fabrictest.Site, *bqLog) {
 
 func kitLight(t *testing.T, key string) *device.OnOffLight {
 	t.Helper()
-	l, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestDeviceTypeValidationNodeParityMatterJS(t *testing.T) {
 		t.Run("logs no warning for a light through start, runtime changes and close", func(t *testing.T) {
 			site, lg := loggingSite(t)
 			d := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{kitLight(t, "light")}})
-			sensor, err := device.NewTemperatureSensor(device.Options{StableKey: endpoint.StringKey("sensor"), Name: "sensor"})
+			sensor, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor"), Name: "sensor"})
 			if err != nil {
 				t.Fatal(err)
 			}

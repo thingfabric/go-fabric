@@ -30,7 +30,7 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	spectest.CheckServer(t, srv, fixedlabeldef.Definition, 0)
 	want := slices.Clone(labels)
 	labels[0].Value = "changed"
-	got, ok := srv.MatterRead(fixedlabeldef.AttrLabelList)
+	got, ok := srv.MatterRead(context.Background(), fixedlabeldef.AttrLabelList)
 	if l, isList := got.(spec.List[fixedlabeldef.LabelStruct]); !ok || !isList || !slices.Equal(l, want) {
 		t.Errorf("LabelList %#v", got)
 	}

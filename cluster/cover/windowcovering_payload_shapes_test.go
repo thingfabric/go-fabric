@@ -28,7 +28,7 @@ func newLiftServer() *cover.WindowCoveringServer {
 // matter.js packages/model/src/standard/elements/window-covering-cluster.element.ts:71).
 func readPercent100ths(t *testing.T, srv *cover.WindowCoveringServer) uint16 {
 	t.Helper()
-	raw, ok := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+	raw, ok := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if !ok {
 		t.Fatal("CurrentPositionLiftPercent100ths: ok = false")
 	}
@@ -150,7 +150,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 			t.Errorf("message = %q, want it to name the limit 15", msg)
 		}
 		// A refused write must not land.
-		raw, ok := srv.MatterRead(wcdef.AttrMode)
+		raw, ok := srv.MatterRead(context.Background(), wcdef.AttrMode)
 		if !ok || raw.(uint8) != 0 {
 			t.Errorf("Mode = %v after a refused write, want the default 0", raw)
 		}
@@ -179,14 +179,14 @@ func TestWindowCoveringReadsEveryAdvertisedAttribute(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()
 	for _, attrID := range srv.MatterDescribe().Attributes {
-		if _, ok := srv.MatterRead(attrID); !ok {
+		if _, ok := srv.MatterRead(context.Background(), attrID); !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is advertised", attrID)
 		}
 	}
 	// An attribute this profile does not carry stays unsupported: tilt
 	// needs the TL feature (window-covering-cluster.element.ts:96-99).
 	// CurrentPositionTiltPercent100ths, id 0xf.
-	if _, ok := srv.MatterRead(0x000F); ok {
+	if _, ok := srv.MatterRead(context.Background(), 0x000F); ok {
 		t.Error("CurrentPositionTiltPercent100ths answered on a lift-only server")
 	}
 }
@@ -205,7 +205,7 @@ func TestWindowCoveringDeprecatedLiftPercentageTracksPercent100ths(t *testing.T)
 	); err != nil {
 		t.Fatalf("GoToLiftPercentage: %v", err)
 	}
-	raw, ok := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercentage)
+	raw, ok := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercentage)
 	if !ok {
 		t.Fatal("CurrentPositionLiftPercentage: ok = false")
 	}

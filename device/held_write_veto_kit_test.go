@@ -47,7 +47,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("veto:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("veto:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}
@@ -63,7 +63,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 				if a == nil || !a.Writable() || a.Access.Fabric == "F" {
 					continue
 				}
-				cur, ok := srv.MatterRead(id)
+				cur, ok := srv.MatterRead(context.Background(), id)
 				if !ok {
 					continue
 				}

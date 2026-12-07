@@ -36,7 +36,7 @@ func newNotifyingServer(id uint32) *notifyingServer {
 	return &notifyingServer{id: id, cbs: map[int]func(){}}
 }
 
-func (s *notifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *notifyingServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}

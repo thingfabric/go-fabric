@@ -87,13 +87,13 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 
 // fabricScopedReader is the read side under test.
 type fabricScopedReader interface {
-	MatterReadFiltered(context.Context, datatype.AttributeID) (any, bool)
+	MatterRead(context.Context, datatype.AttributeID) (any, bool)
 }
 
 // read reads one attribute of a fabric-scoped reader.
 func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
 	t.Helper()
-	v, ok := r.MatterReadFiltered(ctx, attr)
+	v, ok := r.MatterRead(ctx, attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X unreadable", attr)
 	}
@@ -182,11 +182,11 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 	t.Parallel()
 	f := newFabriclessFixture(t)
 	for _, filtered := range []bool{true, false} {
-		if v, ok := f.oc.MatterReadFiltered(paseRequest(filtered), 0x0005); !ok || v != datatype.FabricIndex(0) {
+		if v, ok := f.oc.MatterRead(paseRequest(filtered), 0x0005); !ok || v != datatype.FabricIndex(0) {
 			t.Errorf("fabric-less CurrentFabricIndex (filtered=%v) = %v, %v; want 0", filtered, v, ok)
 		}
 	}
-	if v, ok := f.oc.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), 0x0005); !ok || v != datatype.FabricIndex(2) {
+	if v, ok := f.oc.MatterRead(im.WithFabricFilter(context.Background(), true, 2), 0x0005); !ok || v != datatype.FabricIndex(2) {
 		t.Errorf("CASE CurrentFabricIndex = %v, %v; want the session's fabric 2", v, ok)
 	}
 }
@@ -207,10 +207,10 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 	f := newFabriclessFixture(t)
 	local := context.Background()
 	direct := func(r interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}, attr datatype.AttributeID,
 	) any {
-		v, ok := r.MatterRead(attr)
+		v, ok := r.MatterRead(context.Background(), attr)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unreadable", attr)
 		}

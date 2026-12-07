@@ -17,6 +17,7 @@
 package core_test
 
 import (
+	"context"
 	"testing"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -51,7 +52,7 @@ func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.
 		0x0002: "clientList",
 		0x0003: "partsList",
 	} {
-		_, ok := d.MatterRead(datatype.AttributeID(attrID))
+		_, ok := d.MatterRead(context.Background(), datatype.AttributeID(attrID))
 		if !ok {
 			t.Errorf("attribute %s (0x%04X): ok=false — Descriptor defaults must be present", name, attrID)
 		}
@@ -74,7 +75,7 @@ func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -103,7 +104,7 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -140,7 +141,7 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 	d.SetServerListProvider(func() []datatype.ClusterID {
 		return []datatype.ClusterID{0x001D, 0x0006}
 	})
-	v, ok := d.MatterRead(0x0001)
+	v, ok := d.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("serverList: ok=false")
 	}
@@ -175,7 +176,7 @@ func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	d.SetPartsList([]datatype.EndpointNumber{2})
-	v, ok := d.MatterRead(0x0003)
+	v, ok := d.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("partsList: ok=false")
 	}
@@ -202,13 +203,13 @@ func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T)
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	// Initial state: [2].
-	v1, ok := d.MatterRead(0x0003)
+	v1, ok := d.MatterRead(context.Background(), 0x0003)
 	if !ok || len(v1.([]datatype.EndpointNumber)) != 1 {
 		t.Fatalf("initial partsList = %v, want [2]", v1)
 	}
 	// "Close" the child: clear parts list.
 	d.SetPartsList([]datatype.EndpointNumber{})
-	v2, ok := d.MatterRead(0x0003)
+	v2, ok := d.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("partsList after clear: ok=false")
 	}
@@ -240,7 +241,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -286,8 +287,8 @@ func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) 
 		t.Fatalf("NewDescriptor(parent): %v", err)
 	}
 
-	rootParts, _ := root.MatterRead(0x0003)
-	parentParts, _ := parent.MatterRead(0x0003)
+	rootParts, _ := root.MatterRead(context.Background(), 0x0003)
+	parentParts, _ := parent.MatterRead(context.Background(), 0x0003)
 
 	rootList := rootParts.([]datatype.EndpointNumber)
 	parentList := parentParts.([]datatype.EndpointNumber)
@@ -320,7 +321,7 @@ func TestParityMatterJS_DescriptorServer_PartsListLifecycle_AddAdditionalChild(t
 	// Add second child (endpoint 3).
 	d.SetPartsList([]datatype.EndpointNumber{2, 3})
 
-	v, ok := d.MatterRead(0x0003)
+	v, ok := d.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("partsList: ok=false")
 	}
@@ -412,7 +413,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 	}
 
 	// FeatureMap must be 0 (no TAGLIST).
-	fm, ok := d.MatterRead(0xFFFC)
+	fm, ok := d.MatterRead(context.Background(), 0xFFFC)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -421,7 +422,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 	}
 
 	// TagList (0x0004) must be absent when FeatureMap=0.
-	v, ok := d.MatterRead(0x0004)
+	v, ok := d.MatterRead(context.Background(), 0x0004)
 	if ok {
 		t.Errorf("TagList present = %v, want absent (conformance [TAGLIST] requires FeatureMap TAGLIST bit)", v)
 	}
@@ -454,7 +455,7 @@ func TestParityMatterJS_DescriptorServer_KeepsAListedDeviceTypeAtItsListedRevisi
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, _ := d.MatterRead(0x0000)
+	v, _ := d.MatterRead(context.Background(), 0x0000)
 	got := v.([]descdef.DeviceTypeStruct)
 	want := []descdef.DeviceTypeStruct{{DeviceType: 2, Revision: 1}, {DeviceType: 3, Revision: 1}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {

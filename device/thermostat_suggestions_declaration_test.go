@@ -38,7 +38,7 @@ func TestThermostatDeclaresSuggestions(t *testing.T) {
 		Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets, MaxThermostatSuggestions: &limit},
 	}
 	opts := device.Options{StableKey: device.StringKey("thermo-tsuggest"), Name: "thermo"}
-	d, err := device.NewThermostat(opts, decl)
+	d, err := device.NewThermostat(context.Background(), opts, decl)
 	if err != nil {
 		t.Fatalf("TSUGGEST without any register row: %v", err)
 	}

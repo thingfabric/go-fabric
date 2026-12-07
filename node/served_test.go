@@ -33,7 +33,7 @@ func TestReadServedAttributes(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	label := spec.Nullable[string]{Value: "Left"}
-	light, err := device.NewOnOffLight(device.Options{
+	light, err := device.NewOnOffLight(context.Background(), device.Options{
 		StableKey: device.StringKey("light"), Name: "Lamp",
 		Tags: []device.SemanticTag{{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}},
 	}, onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}})

@@ -92,7 +92,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage} {
-		if _, ok := srv.MatterRead(a); ok || slices.Contains(srv.MatterDescribe().Attributes, a) {
+		if _, ok := srv.MatterRead(context.Background(), a); ok || slices.Contains(srv.MatterDescribe().Attributes, a) {
 			t.Errorf("attribute 0x%04X served", a)
 		}
 	}
@@ -102,10 +102,13 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 	if !slices.Contains(srv.MatterDescribe().AcceptedCommands, wcdef.CmdGoToLiftPercentage) {
 		t.Error("GoToLiftPercentage not accepted")
 	}
-	if st, _ := srv.MatterRead(wcdef.AttrConfigStatus); st.(uint8)&(1<<3) != 0 {
+	if st, _ := srv.MatterRead(context.Background(), wcdef.AttrConfigStatus); st.(uint8)&(1<<3) != 0 {
 		t.Errorf("ConfigStatus 0x%02X names LiftPositionAware", st)
 	}
-	status := func() uint8 { v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); return v.(uint8) }
+	status := func() uint8 {
+		v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus)
+		return v.(uint8)
+	}
 	ctx := context.Background()
 	for _, c := range []struct {
 		cmd  datatype.CommandID
@@ -152,7 +155,7 @@ func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 		if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, req); err != nil {
 			t.Fatalf("GoToLiftPercentage(%T): %v", req, err)
 		}
-		if v, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
+		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
 			t.Errorf("TargetPositionLiftPercent100ths = %v, want 2500", v)
 		}
 	}

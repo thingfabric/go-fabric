@@ -30,7 +30,7 @@ acs, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{
 	HoldTime: persistedHoldTime,            // nil: HoldTimeLimits' default
 	Clock: clk,
 })
-d, err := device.NewContactSensor(opts, acsdef.Declare{HostServer: acs}) // acsdef: cluster/spec/ambientcontextsensing
+d, err := device.NewContactSensor(ctx, opts, acsdef.Declare{HostServer: acs}) // acsdef: cluster/spec/ambientcontextsensing
 ```
 
 The selection needs at least one of HumanActivity, ObjectCounting,

@@ -123,9 +123,13 @@ func (n *identifyNode) wantSupported(t *testing.T, invoke bool) {
 	}
 }
 
-func contactSensor(o device.Options) (node.Endpoint, error) { return device.NewContactSensor(o) }
+func contactSensor(o device.Options) (node.Endpoint, error) {
+	return device.NewContactSensor(context.Background(), o)
+}
 
-func onOffLight(o device.Options) (node.Endpoint, error) { return device.NewOnOffLight(o) }
+func onOffLight(o device.Options) (node.Endpoint, error) {
+	return device.NewOnOffLight(context.Background(), o)
+}
 
 func TestParityMatterJS_IdentifyServerTest(t *testing.T) {
 	t.Run("triggerEffect", func(t *testing.T) {

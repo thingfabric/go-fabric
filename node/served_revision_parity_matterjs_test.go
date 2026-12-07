@@ -63,7 +63,7 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	}
 	built, refused := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: endpoint.StringKey("rev:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("rev:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 		if err != nil {
 			// A type whose defaults need the host's declarations (a
 			// feature selection, a port); the device package's
@@ -146,22 +146,16 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 var unansweredWithDefaults = map[string]bool{}
 
 // answersRead reports whether srv answers a read of attr on the path the
-// dispatcher takes (endpoint/dispatcher.go readOne): the fabric-aware read
-// first when the server has one, then MatterRead.
+// dispatcher takes (endpoint/dispatcher.go readOne), outside a request.
 func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
-	if fsr, ok := srv.(contract.FabricScopedReader); ok {
-		if _, ok := fsr.MatterReadFiltered(context.Background(), attr); ok {
-			return true
-		}
-	}
-	_, ok := srv.MatterRead(attr)
+	_, ok := srv.MatterRead(context.Background(), attr)
 	return ok
 }
 
 // readUint reads a global attribute as an unsigned value, whatever unsigned
 // type the server answers it in.
 func readUint(srv contract.ClusterServer, attr datatype.AttributeID) (uint64, bool) {
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(context.Background(), attr)
 	if !ok {
 		return 0, false
 	}

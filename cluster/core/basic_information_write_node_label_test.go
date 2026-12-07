@@ -43,7 +43,7 @@ func TestBasicInfo_HostSetNodeLabel(t *testing.T) {
 	if err := b.SetNodeLabel(context.Background(), "Wohnzimmer"); err != nil {
 		t.Fatalf("SetNodeLabel: %v", err)
 	}
-	if v, _ := b.MatterRead(0x0005); v.(tlv.BoundedString).Value != "Wohnzimmer" {
+	if v, _ := b.MatterRead(context.Background(), 0x0005); v.(tlv.BoundedString).Value != "Wohnzimmer" {
 		t.Errorf("NodeLabel = %v, want Wohnzimmer", v)
 	}
 	if b.MatterDataVersion() == before {
@@ -59,7 +59,7 @@ func TestBasicInfo_HostSetNodeLabel(t *testing.T) {
 	if err := b.SetNodeLabel(context.Background(), ""); err != nil {
 		t.Errorf("SetNodeLabel(\"\"): %v", err)
 	}
-	if v, _ := b.MatterRead(0x0005); v.(tlv.BoundedString).Value != "" {
+	if v, _ := b.MatterRead(context.Background(), 0x0005); v.(tlv.BoundedString).Value != "" {
 		t.Errorf("NodeLabel = %v after the empty write, want empty", v)
 	}
 }
@@ -84,7 +84,7 @@ func TestBasicInfo_HostWriteNodeLabelTooLong(t *testing.T) {
 			t.Errorf("%s: %v, want CONSTRAINT_ERROR", name, err)
 		}
 	}
-	if v, _ := b.MatterRead(0x0005); v.(tlv.BoundedString).Value != "go-fabric-bridge" {
+	if v, _ := b.MatterRead(context.Background(), 0x0005); v.(tlv.BoundedString).Value != "go-fabric-bridge" {
 		t.Errorf("NodeLabel = %v, want unchanged", v)
 	}
 	if b.MatterDataVersion() != before || persisted != 0 || len(*changes) != 0 {
@@ -192,7 +192,7 @@ func TestBasicInfo_RestoresUseTheDefinition(t *testing.T) {
 	if err := b.RestoreLocation("FR"); err != nil {
 		t.Errorf("RestoreLocation(FR): %v", err)
 	}
-	if v, _ := b.MatterRead(0x0006); v.(tlv.BoundedString).Value != "FR" {
+	if v, _ := b.MatterRead(context.Background(), 0x0006); v.(tlv.BoundedString).Value != "FR" {
 		t.Errorf("Location = %v, want FR", v)
 	}
 }
@@ -223,10 +223,10 @@ func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {
 	if _, ok := errors.AsType[im.StatusCodeError](controllerErr); ok {
 		t.Errorf("controller: %v carries an IM status, want none (FAILURE)", controllerErr)
 	}
-	if v, _ := b.MatterRead(0x0005); v.(tlv.BoundedString).Value != "go-fabric-bridge" {
+	if v, _ := b.MatterRead(context.Background(), 0x0005); v.(tlv.BoundedString).Value != "go-fabric-bridge" {
 		t.Errorf("NodeLabel = %v, want unchanged", v)
 	}
-	if v, _ := b.MatterRead(0x0006); v.(tlv.BoundedString).Value != "XX" {
+	if v, _ := b.MatterRead(context.Background(), 0x0006); v.(tlv.BoundedString).Value != "XX" {
 		t.Errorf("Location = %v, want unchanged", v)
 	}
 	if b.MatterDataVersion() != before || len(*changes) != 0 {
@@ -258,7 +258,7 @@ func TestBasicInfo_RacingWritersKeepStoreAndServedInStep(t *testing.T) {
 			})
 		}
 		wg.Wait()
-		v, _ := b.MatterRead(0x0005)
+		v, _ := b.MatterRead(context.Background(), 0x0005)
 		mu.Lock()
 		got := stored
 		mu.Unlock()

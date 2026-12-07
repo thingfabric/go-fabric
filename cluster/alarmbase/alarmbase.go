@@ -308,7 +308,9 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite answers every write: every attribute is read-only.
 //

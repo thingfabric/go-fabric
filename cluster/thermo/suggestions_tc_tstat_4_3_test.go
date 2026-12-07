@@ -71,7 +71,7 @@ func TestChipSuggestionsAttributesAndAddRemoveCommands(t *testing.T) {
 	changes := recordChanges(srv)
 
 	// :180-183
-	if v, _ := srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
 		t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 	}
 	// 1. :185-192, no synced clock.
@@ -128,7 +128,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	ctx := context.Background()
-	if v, _ := srv.MatterRead(0xFFFC); v.(uint32)&thermo.ThermostatFeatureTSUGGEST == 0 { // 2a
+	if v, _ := srv.MatterRead(context.Background(), 0xFFFC); v.(uint32)&thermo.ThermostatFeatureTSUGGEST == 0 { // 2a
 		t.Fatal("FeatureMap without ThermostatSuggestions")
 	}
 
@@ -156,7 +156,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 	// The thermostat took the preset's heating setpoint, as
 	// SetActivePresetRequest does.
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(2200) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2200) {
 		t.Errorf("step 6a: OccupiedHeatingSetpoint %v, want the preset's 2200", v)
 	}
 	// 6b

@@ -56,7 +56,7 @@ func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 func TestParityMatterJS_BridgedServer_ClusterRevision6(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -77,7 +77,7 @@ func TestParityMatterJS_BridgedServer_ClusterRevision6(t *testing.T) {
 func TestParityMatterJS_BridgedServer_UniqueIDIsMandatory(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(0x0012)
+	v, ok := b.MatterRead(context.Background(), 0x0012)
 	if !ok {
 		t.Fatalf("UniqueID (0x0012): ok=false — mandatory attribute absent (conformance M)")
 	}
@@ -115,7 +115,7 @@ func TestParityMatterJS_BridgedServer_UniqueIDRejectsEmptyConfig(t *testing.T) {
 func TestParityMatterJS_BridgedServer_ReachableIsMandatory(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(0x0011)
+	v, ok := b.MatterRead(context.Background(), 0x0011)
 	if !ok {
 		t.Fatal("Reachable (0x0011): ok=false — mandatory attribute absent")
 	}
@@ -235,7 +235,7 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -270,7 +270,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 	b := newValidBridged(t)
 
 	const newLabel = "Kitchen Sensor"
-	v0, ok := b.MatterRead(0x0005)
+	v0, ok := b.MatterRead(context.Background(), 0x0005)
 	if !ok {
 		t.Fatal("initial NodeLabel: ok=false")
 	}
@@ -284,7 +284,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 	if _, err := b.MatterWrite(context.Background(), 0x0005, newLabel); err != nil {
 		t.Fatalf("MatterWrite NodeLabel: %v", err)
 	}
-	v1, ok := b.MatterRead(0x0005)
+	v1, ok := b.MatterRead(context.Background(), 0x0005)
 	if !ok {
 		t.Fatal("NodeLabel after write: ok=false")
 	}
@@ -340,7 +340,7 @@ func TestParityMatterJS_BridgedServer_ProductAppearanceAbsentWhenUnset(t *testin
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0014)
+	v, ok := b.MatterRead(context.Background(), 0x0014)
 	if ok {
 		t.Errorf("ProductAppearance (0x0014) present when unset = %v — optional attribute must be absent", v)
 	}
@@ -365,7 +365,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites(t
 		if _, err := b.MatterWrite(nil, 0x0005, label); err != nil { //nolint:staticcheck // SA1012: test exercises the nil-Context tolerance contract
 			t.Fatalf("MatterWrite %q: %v", label, err)
 		}
-		v, ok := b.MatterRead(0x0005)
+		v, ok := b.MatterRead(context.Background(), 0x0005)
 		if !ok {
 			t.Fatalf("NodeLabel read after writing %q: ok=false", label)
 		}

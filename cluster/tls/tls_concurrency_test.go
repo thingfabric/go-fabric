@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -94,7 +95,7 @@ func TestProvisionRootReplaceRacesRemove(t *testing.T) {
 	wantStatus(t, "replace of a removed CAID", err, im.StatusNotFound)
 	// A lock the replace stranded hangs this read (the test binary's
 	// timeout reports it).
-	c.MatterReadFiltered(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates)
+	c.MatterRead(peer(datatype.FabricIndex(testFabric)), tcmdef.AttrProvisionedRootCertificates)
 }
 
 // TestProvisionRootRechecksAfterThePort (R2-P6-conc-1109): a second
@@ -116,7 +117,7 @@ func TestProvisionRootRechecksAfterThePort(t *testing.T) {
 	if n := len(c.MatterHeldFabrics()); n != 1 {
 		t.Fatalf("held fabrics %d", n)
 	}
-	if n := len(readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates)); n != 5 {
+	if n := len(readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates)); n != 5 {
 		t.Fatalf("%d root certificates, capacity 5", n)
 	}
 
@@ -151,7 +152,7 @@ func TestClientCSRReservesItsSlot(t *testing.T) {
 	if _, err := freshCSR(peer(datatype.FabricIndex(testFabric)), c); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)); n != 5 {
+	if n := len(readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)); n != 5 {
 		t.Fatalf("%d client certificates, capacity 5", n)
 	}
 
@@ -264,7 +265,7 @@ func (h *checkerHook) RootCertificateInUse(fabric datatype.FabricIndex, caid uin
 
 // danglingEndpoints are the endpoints whose root certificate is gone.
 func danglingEndpoints(m *tls.ClientManagement, c *tls.CertificateManagement) []uint16 {
-	v, _ := m.MatterRead(tcldef.AttrProvisionedEndpoints)
+	v, _ := m.MatterRead(context.Background(), tcldef.AttrProvisionedEndpoints)
 	var eps []tcldef.TLSEndpointStruct
 	spec.Assign(&eps, v)
 	var out []uint16

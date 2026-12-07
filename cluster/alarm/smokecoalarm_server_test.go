@@ -165,7 +165,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	if got := smokeOnly.MatterDescribe().Attributes; !slices.Equal(got, want) {
 		t.Errorf("SMOKE-only attributes = %v, want %v", got, want)
 	}
-	if _, ok := smokeOnly.MatterRead(smokedef.AttrCoState); ok {
+	if _, ok := smokeOnly.MatterRead(context.Background(), smokedef.AttrCoState); ok {
 		t.Error("CoState readable without CO")
 	}
 	full := newFull(t, &device{})
@@ -207,12 +207,12 @@ func TestReadsProjectTheHostState(t *testing.T) {
 		cluster.AttrGlobalClusterRevision:   alarm.Revision(),
 	}
 	for id, w := range want {
-		got, ok := srv.MatterRead(id)
+		got, ok := srv.MatterRead(context.Background(), id)
 		if !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want (%v %T, true)", id, got, got, ok, w, w)
 		}
 	}
-	if _, ok := srv.MatterRead(0x0E); ok {
+	if _, ok := srv.MatterRead(context.Background(), 0x0E); ok {
 		t.Error("an undefined attribute reads as supported")
 	}
 }
@@ -226,7 +226,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range srv.MatterDescribe().Attributes {
-		v, ok := srv.MatterRead(id)
+		v, ok := srv.MatterRead(context.Background(), id)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unsupported", id)
 		}
@@ -388,7 +388,7 @@ func TestSelfTestRequest(t *testing.T) {
 	if d.selfTests != 1 {
 		t.Fatalf("self-tests = %d, want 1", d.selfTests)
 	}
-	if v, _ := srv.MatterRead(smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
+	if v, _ := srv.MatterRead(context.Background(), smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
 		t.Errorf("ExpressedState during the test = %v, want Testing", v)
 	}
 	// The test ends: SelfTestComplete.

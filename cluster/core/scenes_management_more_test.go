@@ -32,7 +32,7 @@ func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[dataty
 	s.ms = append(s.ms, transitionMs)
 }
 
-func (s *sceneLevel) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneLevel) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0:
 		if s.level == nil {
@@ -69,7 +69,7 @@ type sceneColor struct {
 	mired uint16
 }
 
-func (s *sceneColor) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneColor) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0x0007:
 		return s.mired, true
@@ -190,7 +190,9 @@ type commandLevel struct {
 	fields []any
 }
 
-func (s *commandLevel) MatterRead(a datatype.AttributeID) (any, bool) { return s.level.MatterRead(a) }
+func (s *commandLevel) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
+	return s.level.MatterRead(context.Background(), a)
+}
 
 func (s *commandLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
@@ -297,7 +299,7 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 	// and a fabric's removal takes its scenes and info along.
 	call(0x05, scenesdef.RecallSceneRequest{GroupId: 0x0202, SceneId: 1})
 	info := func() []core.SceneInfoStruct {
-		v, _ := s.MatterReadFiltered(ctx, 0x0002)
+		v, _ := s.MatterRead(ctx, 0x0002)
 		return v.([]core.SceneInfoStruct)
 	}
 	if !info()[0].SceneValid {

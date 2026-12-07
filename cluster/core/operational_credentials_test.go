@@ -43,7 +43,7 @@ func TestOpcreds_ClusterID(t *testing.T) {
 func TestOpcreds_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	v, ok := oc.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := oc.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -111,7 +111,7 @@ func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	v, ok := oc.MatterRead(0x0002) // opcredsAttrSupportedFabrics
+	v, ok := oc.MatterRead(context.Background(), 0x0002) // opcredsAttrSupportedFabrics
 	if !ok {
 		t.Fatal("SupportedFabrics attr not readable")
 	}
@@ -128,7 +128,7 @@ func TestOpcreds_SupportedFabricsRespectsConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	v, _ := oc.MatterRead(0x0002)
+	v, _ := oc.MatterRead(context.Background(), 0x0002)
 	if v.(uint8) != 1 {
 		t.Fatalf("SupportedFabrics configured=1: got %d, want 1", v.(uint8))
 	}
@@ -138,7 +138,7 @@ func TestOpcreds_ReadSupportedFabrics(t *testing.T) {
 	t.Parallel()
 	// newOpcreds uses SupportedFabrics: 5 (the spec floor).
 	oc := newOpcreds(t)
-	v, ok := oc.MatterRead(0x0002)
+	v, ok := oc.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("SupportedFabrics: ok=false")
 	}
@@ -153,7 +153,7 @@ func TestOpcreds_ReadSupportedFabrics(t *testing.T) {
 func TestOpcreds_ReadCommissionedFabricsInitial(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	v, ok := oc.MatterRead(0x0003)
+	v, ok := oc.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("CommissionedFabrics: ok=false")
 	}
@@ -165,7 +165,7 @@ func TestOpcreds_ReadCommissionedFabricsInitial(t *testing.T) {
 func TestOpcreds_ReadCurrentFabricIndexInitial(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	v, ok := oc.MatterRead(0x0005) // opcredsAttrCurrentFabricIndex
+	v, ok := oc.MatterRead(context.Background(), 0x0005) // opcredsAttrCurrentFabricIndex
 	if !ok {
 		t.Fatal("CurrentFabricIndex: ok=false")
 	}
@@ -832,7 +832,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	}
 
 	// CommissionedFabrics attribute should reflect the removal.
-	v, ok := oc.MatterRead(0x0003) // opcredsAttrCommissionedFabrics
+	v, ok := oc.MatterRead(context.Background(), 0x0003) // opcredsAttrCommissionedFabrics
 	if !ok {
 		t.Fatal("CommissionedFabrics: ok=false after RemoveFabric")
 	}
@@ -916,7 +916,7 @@ func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	// Before AddTrustedRootCertificate: attribute returns empty list.
-	v, ok := oc.MatterRead(0x0004)
+	v, ok := oc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false before AddTrustedRootCertificate")
 	}
@@ -930,7 +930,7 @@ func TestTrustedRootCertificates_IncludesPendingRoot(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
-	v, ok = oc.MatterRead(0x0004)
+	v, ok = oc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false after AddTrustedRootCertificate (pre-AddNOC)")
 	}
@@ -968,7 +968,7 @@ func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			v, ok := oc.MatterRead(tc.attrID)
+			v, ok := oc.MatterRead(context.Background(), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X) = (_, false); want true ", tc.attrID)
 			}
@@ -1097,7 +1097,7 @@ func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 		t.Fatalf("AddFabric legacy: %v", err)
 	}
 
-	got, ok := oc.MatterRead(0x0004) // opcredsAttrTrustedRootCertificates
+	got, ok := oc.MatterRead(context.Background(), 0x0004) // opcredsAttrTrustedRootCertificates
 	if !ok {
 		t.Fatal("TrustedRootCertificates: ok=false")
 	}
@@ -1218,7 +1218,7 @@ func TestOpcreds_VidVerificationCommandsInAcceptedList(t *testing.T) {
 	oc, _ := opcredsWithFakeStore(t)
 
 	// AcceptedCommandList (attribute 0xFFF9).
-	val, ok := oc.MatterRead(0xFFF9)
+	val, ok := oc.MatterRead(context.Background(), 0xFFF9)
 	if !ok {
 		t.Fatal("AcceptedCommandList read returned ok=false")
 	}
@@ -1238,7 +1238,7 @@ func TestOpcreds_VidVerificationCommandsInAcceptedList(t *testing.T) {
 	}
 
 	// GeneratedCommandList (attribute 0xFFF8).
-	genVal, ok := oc.MatterRead(0xFFF8)
+	genVal, ok := oc.MatterRead(context.Background(), 0xFFF8)
 	if !ok {
 		t.Fatal("GeneratedCommandList read returned ok=false")
 	}

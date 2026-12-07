@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -56,8 +57,8 @@ type RainSensor struct{ *Device }
 // NewRainSensor returns a RainSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type RainSensorID (see [New]).
-func NewRainSensor(opts Options, decls ...Declaration) (*RainSensor, error) {
-	d, err := FromSpec(Spec{Type: RainSensorID, Options: opts, Declarations: decls})
+func NewRainSensor(ctx context.Context, opts Options, decls ...Declaration) (*RainSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: RainSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

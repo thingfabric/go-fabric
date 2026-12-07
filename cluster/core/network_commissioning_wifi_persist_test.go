@@ -45,14 +45,14 @@ func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissio
 // wifiNetworks reads Networks as ssid → connected, in list order.
 func wifiNetworks(t *testing.T, w *WiFiNetworkCommissioning) []netcommdef.NetworkInfoStruct {
 	t.Helper()
-	v, _ := w.MatterRead(netcommAttrNetworks)
+	v, _ := w.MatterRead(context.Background(), netcommAttrNetworks)
 	return v.(spec.List[netcommdef.NetworkInfoStruct])
 }
 
 func wifiLast(w *WiFiNetworkCommissioning) (status, id, connectErr any) {
-	status, _ = w.MatterRead(netcommAttrLastNetworkingStatus)
-	id, _ = w.MatterRead(netcommAttrLastNetworkID)
-	connectErr, _ = w.MatterRead(netcommAttrLastConnectErrorValue)
+	status, _ = w.MatterRead(context.Background(), netcommAttrLastNetworkingStatus)
+	id, _ = w.MatterRead(context.Background(), netcommAttrLastNetworkID)
+	connectErr, _ = w.MatterRead(context.Background(), netcommAttrLastConnectErrorValue)
 	return status, id, connectErr
 }
 

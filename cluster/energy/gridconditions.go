@@ -186,8 +186,8 @@ func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *GridConditionsServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *GridConditionsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite stores a LocalGenerationAvailable write the definition

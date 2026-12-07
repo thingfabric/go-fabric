@@ -8,6 +8,7 @@
 package camera_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"sync"
@@ -260,7 +261,7 @@ func TestPushConnectionRules(t *testing.T) {
 	wantCode(t, "find none", statusOf(err), im.StatusNotFound) // :1590-1594
 	_, err = pushInvoke(p, padef.CmdFindTransport, padef.FindTransportRequest{ConnectionId: spec.ValueOf[uint16](77)})
 	wantCode(t, "find unknown", statusOf(err), im.StatusNotFound) // :1580-1585
-	if v, _ := p.MatterReadFiltered(other, padef.AttrCurrentConnections); len(v.(spec.List[padef.TransportConfigurationStruct])) != 0 {
+	if v, _ := p.MatterRead(other, padef.AttrCurrentConnections); len(v.(spec.List[padef.TransportConfigurationStruct])) != 0 {
 		t.Fatal("another fabric reads the connection")
 	}
 
@@ -403,7 +404,7 @@ func TestPushEmptyStreamListIsStoredAbsent(t *testing.T) {
 	p, _ := newPush(t)
 	read := func(id uint16) padef.TransportOptionsStruct {
 		t.Helper()
-		v, _ := p.MatterRead(padef.AttrCurrentConnections)
+		v, _ := p.MatterRead(context.Background(), padef.AttrCurrentConnections)
 		var conns []padef.TransportConfigurationStruct
 		if !spec.Assign(&conns, v) {
 			t.Fatalf("CurrentConnections %v", v)

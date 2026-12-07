@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	occupancysensingdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
@@ -52,8 +53,8 @@ type OccupancySensor struct{ *Device }
 // NewOccupancySensor returns a OccupancySensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OccupancySensorID (see [New]).
-func NewOccupancySensor(opts Options, decls ...Declaration) (*OccupancySensor, error) {
-	d, err := FromSpec(Spec{Type: OccupancySensorID, Options: opts, Declarations: decls})
+func NewOccupancySensor(ctx context.Context, opts Options, decls ...Declaration) (*OccupancySensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: OccupancySensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

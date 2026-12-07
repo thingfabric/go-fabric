@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -74,8 +75,8 @@ type CameraController struct{ *Device }
 // NewCameraController returns a CameraController device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CameraControllerID (see [New]).
-func NewCameraController(opts Options, decls ...Declaration) (*CameraController, error) {
-	d, err := FromSpec(Spec{Type: CameraControllerID, Options: opts, Declarations: decls})
+func NewCameraController(ctx context.Context, opts Options, decls ...Declaration) (*CameraController, error) {
+	d, err := FromSpec(ctx, Spec{Type: CameraControllerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

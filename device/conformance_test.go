@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -78,8 +79,8 @@ type fixture struct {
 // newRootNode builds a RootNode the way FromSpec does: the type has no
 // generated constructor (the root endpoint is the node's), but a host's
 // servers still mount on it and its typed accessors reach them.
-func newRootNode(opts Options, decls ...Declaration) (*RootNode, error) {
-	d, err := FromSpec(Spec{Type: RootNodeID, Options: opts, Declarations: decls})
+func newRootNode(ctx context.Context, opts Options, decls ...Declaration) (*RootNode, error) {
+	d, err := FromSpec(ctx, Spec{Type: RootNodeID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}
@@ -108,7 +109,7 @@ func refusesFixture(name string) bool {
 // build constructs a fixture's device with its parts.
 func build(t *testing.T, ty *Type) *Device {
 	t.Helper()
-	d, err := New(ty, testOptions(ty.Name), testWith(t, ty.Name)...)
+	d, err := New(context.Background(), ty, testOptions(ty.Name), testWith(t, ty.Name)...)
 	if err != nil {
 		t.Fatalf("%s: %v", ty.Name, err)
 	}
@@ -124,7 +125,7 @@ func part(t *testing.T, owner *Device, name string, conds []string, with ...Decl
 	ty := typeByName(name)
 	opts := testOptions(fmt.Sprintf("%s/%s#%d", owner.Type().Name, name, len(owner.Parts())))
 	opts.Conditions = conds
-	p, err := New(ty, opts, append(slices.Clone(with), initialFor(name)...)...)
+	p, err := New(context.Background(), ty, opts, append(slices.Clone(with), initialFor(name)...)...)
 	if err != nil {
 		t.Fatalf("part %s: %v", name, err)
 	}
@@ -325,7 +326,7 @@ func TestEveryTypeConstructsAndConforms(t *testing.T) {
 		seen[ty.Name] = true
 		t.Run(ty.Name, func(t *testing.T) {
 			t.Parallel()
-			_, err := New(ty, testOptions(ty.Name))
+			_, err := New(context.Background(), ty, testOptions(ty.Name))
 			want, refused := refusedDefaults[ty.Name]
 			if req, _ := ty.RequiredInitial(); !refused && len(req) > 0 {
 				// An attribute matter.js requires a value of: the host
@@ -382,7 +383,7 @@ func TestEveryTypeConstructsAndConforms(t *testing.T) {
 func TestRefusalsWrapTheirSentinel(t *testing.T) {
 	t.Parallel()
 	for name := range refusedDefaults {
-		_, err := New(typeByName(name), testOptions(name))
+		_, err := New(context.Background(), typeByName(name), testOptions(name))
 		if !errors.Is(err, ErrConfiguration) && !errors.Is(err, ErrNoDefaultServer) {
 			t.Errorf("%s: %v wraps neither sentinel", name, err)
 		}

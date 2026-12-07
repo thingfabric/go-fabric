@@ -80,7 +80,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	wantStatusCode(t, plain.SetPresets(ctx, nil), im.StatusUnsupportedAttribute, "")
 	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), im.StatusUnsupportedAttribute, "")
 	plain.SetOccupied(false) // logged and ignored
-	if _, ok := plain.MatterRead(tdef.AttrOccupancy); ok {
+	if _, ok := plain.MatterRead(context.Background(), tdef.AttrOccupancy); ok {
 		t.Error("Occupancy served without OCC")
 	}
 

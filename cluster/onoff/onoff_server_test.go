@@ -82,7 +82,7 @@ func (f *fixture) mustInvokeCtx(ctx context.Context, cmd datatype.CommandID, fie
 
 func (f *fixture) read(attr datatype.AttributeID) any {
 	f.t.Helper()
-	v, ok := f.srv.MatterRead(attr)
+	v, ok := f.srv.MatterRead(context.Background(), attr)
 	if !ok {
 		f.t.Fatalf("attribute 0x%04X absent", attr)
 	}
@@ -406,7 +406,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 	if !plain.srv.OnOff() {
 		t.Error("Toggle did not turn on")
 	}
-	if _, ok := plain.srv.MatterRead(onoffdef.AttrGlobalSceneControl); ok {
+	if _, ok := plain.srv.MatterRead(context.Background(), onoffdef.AttrGlobalSceneControl); ok {
 		t.Error("GlobalSceneControl served without LT")
 	}
 	if _, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting | onoffdef.FeatureOffOnly}); !errors.Is(err, onoff.ErrInvalidConfig) {

@@ -50,7 +50,7 @@ func TestOnChangedReportsTheOrigin(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestOnChangedAsyncDrainsAtStop(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

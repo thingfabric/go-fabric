@@ -294,7 +294,7 @@ func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 		t.Fatal("no stack ScenesManagement server")
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if v, ok := scenes.MatterReadFiltered(ctx, 0x0002); ok {
+	if v, ok := scenes.MatterRead(ctx, 0x0002); ok {
 		t.Fatalf("FabricSceneInfo on a fabric-list fault = %+v, Success; want FAILURE", v)
 	}
 }

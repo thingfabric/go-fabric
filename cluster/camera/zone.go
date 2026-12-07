@@ -720,7 +720,9 @@ func (z *Zones) OnAttributeChange(cb func(change contract.Change)) (unsubscribe 
 }
 
 // MatterRead resolves an attribute.
-func (z *Zones) MatterRead(attrID datatype.AttributeID) (any, bool) { return z.srv.MatterRead(attrID) }
+func (z *Zones) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return z.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a write of Sensitivity.
 //

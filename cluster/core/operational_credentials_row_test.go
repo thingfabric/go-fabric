@@ -510,7 +510,7 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	_ = r.updateNOC(ctx, t, idx, rootPriv, oldNode+1) // answered OK or not: the disarm restores either way
 	st.setFault(nil)
 	r.armOver(ctx, t, idx, 0)
-	v, _ := r.oc.MatterReadFiltered(fabCtx, 0x0001)
+	v, _ := r.oc.MatterRead(fabCtx, 0x0001)
 	fabrics, _ := v.([]core.FabricDescriptorStruct)
 	if len(fabrics) != 1 || !bytes.Equal(fabrics[0].VidVerificationStatement, statement) {
 		t.Fatalf("Fabrics after the rolled-back UpdateNOC = %+v; want the VID statement kept", fabrics)

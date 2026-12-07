@@ -21,7 +21,7 @@ type keyStoreOnly struct{ core.GroupStoreFacade }
 
 func gkmFabricsOf(ctx context.Context, t *testing.T, gkm *core.GroupKeyManagement, attr datatype.AttributeID) []datatype.FabricIndex {
 	t.Helper()
-	v, ok := gkm.MatterReadFiltered(ctx, attr)
+	v, ok := gkm.MatterRead(ctx, attr)
 	if !ok {
 		t.Fatal("read answered ok=false")
 	}

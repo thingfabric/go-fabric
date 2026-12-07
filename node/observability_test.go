@@ -23,7 +23,7 @@ import (
 // one bridged light.
 func observedPair(t *testing.T, site *fabrictest.Site, m *fabrictest.Metrics, extra func(*node.Config)) (*fabrictest.Pair, *device.OnOffLight) {
 	t.Helper()
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestMetricsReassemblyAndRetransmit(t *testing.T) {
 	pair, _ := observedPair(t, site, m, nil)
 	ctx := observeContext(t)
 	before := m.Count(node.MetricAggregatorReassemblies)
-	second, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light2"), Name: "Lamp 2"})
+	second, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light2"), Name: "Lamp 2"})
 	if err != nil {
 		t.Fatal(err)
 	}

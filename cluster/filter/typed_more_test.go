@@ -4,6 +4,7 @@
 package filter_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -57,7 +58,7 @@ func TestTypedChangeIndicationNeedsItsFeature(t *testing.T) {
 func TestTypedReplacementProductList(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
-	stored, _ := srv.MatterRead(hepa.AttrReplacementProductList)
+	stored, _ := srv.MatterRead(context.Background(), hepa.AttrReplacementProductList)
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrReplacementProductList: stored}); err != nil {
 		t.Errorf("the stored list: %v", err)
 	}

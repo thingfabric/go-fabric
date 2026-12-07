@@ -4,6 +4,7 @@
 package light_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -30,13 +31,13 @@ func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewColorControl: %v", err)
 	}
-	if v, ok := srv.MatterRead(ccdef.AttrPrimary1X); !ok || v != uint16(100) {
+	if v, ok := srv.MatterRead(context.Background(), ccdef.AttrPrimary1X); !ok || v != uint16(100) {
 		t.Errorf("Primary1X = %v (%v), want 100", v, ok)
 	}
 	if !slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrPrimary1X) {
 		t.Error("Primary1X is not in the AttributeList")
 	}
-	if v, _ := srv.MatterRead(ccdef.AttrNumberOfPrimaries); v != uint8(1) {
+	if v, _ := srv.MatterRead(context.Background(), ccdef.AttrNumberOfPrimaries); v != uint8(1) {
 		t.Errorf("NumberOfPrimaries = %v, want 1 (the supplied count)", v)
 	}
 }
@@ -66,7 +67,7 @@ func TestColorControlPrimaries(t *testing.T) {
 		ccdef.AttrWhitePointX: uint16(20542), ccdef.AttrWhitePointY: uint16(21562),
 		ccdef.AttrColorPointRx: uint16(45000), ccdef.AttrColorPointRy: uint16(19000), ccdef.AttrColorPointRIntensity: nil,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 		if id != ccdef.AttrNumberOfPrimaries && !slices.Contains(srv.MatterDescribe().Attributes, id) {
@@ -86,7 +87,7 @@ func TestColorControlPrimaries(t *testing.T) {
 		t.Errorf("%d PrimaryNX attributes listed, NumberOfPrimaries is 2", listed)
 	}
 	for _, id := range []datatype.AttributeID{ccdef.AttrPrimary3X, ccdef.AttrColorPointGx, ccdef.AttrColorPointBIntensity} {
-		if _, ok := srv.MatterRead(id); ok {
+		if _, ok := srv.MatterRead(context.Background(), id); ok {
 			t.Errorf("attribute 0x%04X served without being supplied", id)
 		}
 	}

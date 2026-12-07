@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	accountlogindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	applicationbasicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	applicationlauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
@@ -84,8 +85,8 @@ type ContentApp struct{ *Device }
 // NewContentApp returns a ContentApp device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ContentAppID (see [New]).
-func NewContentApp(opts Options, decls ...Declaration) (*ContentApp, error) {
-	d, err := FromSpec(Spec{Type: ContentAppID, Options: opts, Declarations: decls})
+func NewContentApp(ctx context.Context, opts Options, decls ...Declaration) (*ContentApp, error) {
+	d, err := FromSpec(ctx, Spec{Type: ContentAppID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -120,7 +120,7 @@ func (g *gcNode) leave(t *testing.T, fabric datatype.FabricIndex, groupID dataty
 // membership is node.stateOf(GroupcastServer).membership.
 func (g *gcNode) membership(t *testing.T) []core.GroupcastMembershipStruct {
 	t.Helper()
-	v, ok := g.dev.Node().Root().Groupcast.MatterRead(0x0000)
+	v, ok := g.dev.Node().Root().Groupcast.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Membership unreadable")
 	}
@@ -582,7 +582,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 			for _, e := range table {
 				eps[e.GroupID] = slices.Sorted(slices.Values(e.Endpoints))
 			}
-			v, ok := g.dev.Node().Root().AccessControl.MatterRead(0x0007)
+			v, ok := g.dev.Node().Root().AccessControl.MatterRead(context.Background(), 0x0007)
 			if !ok {
 				t.Fatal("AuxiliaryAcl unreadable")
 			}

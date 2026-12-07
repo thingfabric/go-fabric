@@ -49,7 +49,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	kit := func(key string) (*device.JointFabricAdministrator, *jointfabric.Administrator) {
-		jfa, err := device.NewJointFabricAdministrator(device.Options{StableKey: endpoint.StringKey(key), Name: key},
+		jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
 			dsdef.Declare{Sync: nopSync{}}, jfadef.Declare{AdministratorPort: newKeyPort(t), TrustAnchors: selfAnchored{}})
 		if err != nil {
 			t.Fatal(err)
@@ -76,7 +76,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 		t.Fatalf("commission the target: %v", err)
 	}
 	if err := site.Eventually(ctx, "the announcer's administrator fabric", func() bool {
-		idx, _ := announcerAdmin.MatterRead(jfadef.AttrAdministratorFabricIndex)
+		idx, _ := announcerAdmin.MatterRead(context.Background(), jfadef.AttrAdministratorFabricIndex)
 		i, ok := idx.(datatype.FabricIndex)
 		return ok && i != 0
 	}); err != nil {

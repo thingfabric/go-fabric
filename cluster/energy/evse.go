@@ -1416,8 +1416,8 @@ func (s *EvseServer) OnAttributeReport(cb func(change contract.Change)) (unsubsc
 }
 
 // MatterRead resolves an attribute.
-func (s *EvseServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *EvseServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite checks a write against the definition, then the cluster's

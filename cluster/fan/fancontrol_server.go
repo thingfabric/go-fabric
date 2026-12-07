@@ -265,7 +265,7 @@ func (s *Server) MatterDescribe() contract.ClusterDescription {
 // does not admit (a value outside the enum, Auto without the Auto
 // feature) is logged and the last admitted one served instead — Off and
 // Forward before the host reported one (R2-P6-wire-1564).
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}

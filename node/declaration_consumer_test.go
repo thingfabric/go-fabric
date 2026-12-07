@@ -48,7 +48,7 @@ type consumerDevices struct {
 func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error) {
 	d := &consumerDevices{level: 1, contact: true}
 	var err error
-	d.Light, err = device.NewDimmableLight(
+	d.Light, err = device.NewDimmableLight(context.Background(),
 		device.Options{StableKey: endpoint.StringKey("light:1"), Name: "Kitchen light", Vendor: "G1"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(uint8(1))}},
@@ -56,7 +56,7 @@ func newConsumerDevices(onControl func(consumerEvent)) (*consumerDevices, error)
 	if err != nil {
 		return nil, err
 	}
-	d.Sensor, err = device.NewContactSensor(
+	d.Sensor, err = device.NewContactSensor(context.Background(),
 		device.Options{StableKey: endpoint.StringKey("contact:1"), Name: "Front door", Vendor: "G1"},
 		booleanstatedef.Declare{Initial: booleanstatedef.Patch{StateValue: new(true)}},
 	)

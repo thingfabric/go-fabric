@@ -173,8 +173,8 @@ func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID datatype.Nod
 }
 
 func readQuality(srv *core.TimeSynchronization) (gran, src any) {
-	gran, _ = srv.MatterRead(tsdef.AttrGranularity)
-	src, _ = srv.MatterRead(tsdef.AttrTimeSource)
+	gran, _ = srv.MatterRead(context.Background(), tsdef.AttrGranularity)
+	src, _ = srv.MatterRead(context.Background(), tsdef.AttrTimeSource)
 	return gran, src
 }
 
@@ -203,7 +203,7 @@ func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 		t.Errorf("events %v, want none", ev)
 	}
 	clk.Set(time.Date(1999, 12, 31, 0, 0, 0, 0, time.UTC))
-	if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), tsdef.AttrUtcTime); v != nil {
 		t.Errorf("UTCTime %v before the Matter epoch, want null", v)
 	}
 	if gran, src := readQuality(srv); gran != uint8(tsdef.GranularityNoTimeGranularity) || src != uint8(tsdef.TimeSourceNone) {
@@ -231,7 +231,7 @@ func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 			Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime, PeerReader: peer,
 		}, "")
 		setTrusted(t, srv, 0x42)
-		if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil {
+		if v, _ := srv.MatterRead(context.Background(), tsdef.AttrUtcTime); v != nil {
 			t.Fatalf("UTCTime %v without a time, want null", v)
 		}
 		srv.Start(context.Background())
@@ -301,7 +301,7 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 			if !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 				t.Errorf("%s: events %v, want TimeFailure", label, ev)
 			}
-			if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
+			if v, _ := srv.MatterRead(context.Background(), tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
 				t.Errorf("%s: UTCTime %v Granularity %v TimeSource %v, want no time", label, v, gran, src)
 			}
 			continue

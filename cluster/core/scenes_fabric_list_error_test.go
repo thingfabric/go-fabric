@@ -29,7 +29,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := failing.MatterReadFiltered(ctx, 0x0002); ok {
+	if v, ok := failing.MatterRead(ctx, 0x0002); ok {
 		t.Errorf("FabricSceneInfo on a fabric-list error = %+v, Success; want FAILURE", v)
 	}
 	listing, err := core.NewScenesManagement(core.ScenesConfig{
@@ -39,7 +39,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, ok := listing.MatterReadFiltered(ctx, 0x0002)
+	v, ok := listing.MatterRead(ctx, 0x0002)
 	if info, _ := v.([]core.SceneInfoStruct); !ok || len(info) != 2 || info[0].FabricIndex != 1 || info[1].FabricIndex != 2 {
 		t.Errorf("FabricSceneInfo with fabrics 1 and 2 = %+v, %v; want both entries", v, ok)
 	}

@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"testing"
@@ -45,7 +46,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	ctx := t.Context()
 	added, refused := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: endpoint.StringKey("read:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler), Surface: cfg.Surface})
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("read:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler), Surface: cfg.Surface})
 		if err != nil {
 			refused++ // a type whose defaults need the host's declarations
 			continue

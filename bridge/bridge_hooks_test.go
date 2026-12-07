@@ -144,7 +144,7 @@ type fakeMatterClusterServer struct {
 	id datatype.ClusterID
 }
 
-func (f *fakeMatterClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (f *fakeMatterClusterServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 

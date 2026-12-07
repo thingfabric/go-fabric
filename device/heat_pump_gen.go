@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -45,8 +46,8 @@ type HeatPump struct{ *Device }
 // NewHeatPump returns a HeatPump device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type HeatPumpID (see [New]).
-func NewHeatPump(opts Options, decls ...Declaration) (*HeatPump, error) {
-	d, err := FromSpec(Spec{Type: HeatPumpID, Options: opts, Declarations: decls})
+func NewHeatPump(ctx context.Context, opts Options, decls ...Declaration) (*HeatPump, error) {
+	d, err := FromSpec(ctx, Spec{Type: HeatPumpID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

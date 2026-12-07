@@ -81,7 +81,7 @@ func statusOf(err error) im.StatusCode {
 
 func readChime[T any](t *testing.T, c *camera.Chime, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := c.MatterRead(attrID)
+	v, ok := c.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}
@@ -127,7 +127,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			t.Fatalf("PlayChimeSound %s, played %v", got, m.played)
 		}
 		m.soundsErr = errors.New("internal")
-		if _, ok := c.MatterRead(chimedef.AttrInstalledChimeSounds); ok {
+		if _, ok := c.MatterRead(context.Background(), chimedef.AttrInstalledChimeSounds); ok {
 			t.Fatal("InstalledChimeSounds read with a failing port")
 		}
 	})

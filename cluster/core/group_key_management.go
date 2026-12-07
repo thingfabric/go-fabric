@@ -723,19 +723,33 @@ type GroupKeySetStruct struct {
 // (group-key-management.element.ts GroupKeyMulticastPolicyEnum).
 const GroupKeyMulticastPolicyPerGroupID uint8 = 0
 
-// MatterRead implements [contract.ClusterServer].
+// readPlain is MatterRead's read with no request behind it.
 //
 // A read without an IM request behind it is a local one: GroupKeyMap and
 // GroupTable cover every fabric (see readFabrics).
-func (g *GroupKeyManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (g *GroupKeyManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return g.matterReadWithCtx(context.Background(), attrID)
 }
 
-// MatterReadFiltered is the read path for the fabric-scoped GroupKeyMap
+// readScoped is the read path for the fabric-scoped GroupKeyMap
 // and GroupTable: a fabric-filtered read sees the accessing fabric's
 // entries, an unfiltered one every fabric's (see readFabrics).
-func (g *GroupKeyManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (g *GroupKeyManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return g.matterReadWithCtx(ctx, attrID)
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [GroupKeyManagement.readScoped] for a reader its value depends on, and
+// [GroupKeyManagement.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *GroupKeyManagement) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
 }
 
 func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
@@ -852,8 +866,8 @@ type fabricLister interface {
 // config.fabricSensitive`, the way OperationalCredentials.Fabrics and NOCs
 // already read here.
 //
-// A read with no request behind it — [GroupKeyManagement.MatterRead], or
-// the node facade's read through MatterReadFiltered — is a local actor's
+// A read with no request behind it — [GroupKeyManagement.readPlain], or
+// the node facade's read through MatterRead — is a local actor's
 // and covers every fabric. Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ListManager.ts:609-616
 // at db021da0 (createProxy filters a fabric-scoped list only for a remote
@@ -1256,7 +1270,8 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // packages/model/src/standard/elements/group-key-management.element.ts:48,54,65,71.
 func (g *GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
-		ID: groupKeyMgmtClusterID,
+		ID:           groupKeyMgmtClusterID,
+		FilteredRead: true,
 		Attributes: []datatype.AttributeID{
 			groupKeyMgmtAttrGroupKeyMap,
 			groupKeyMgmtAttrGroupTable,

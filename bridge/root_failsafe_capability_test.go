@@ -19,7 +19,9 @@ import (
 // [contract.GeneralCommissioningServer].
 type bareGeneralCommissioning struct{}
 
-func (bareGeneralCommissioning) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (bareGeneralCommissioning) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (bareGeneralCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

@@ -1173,8 +1173,8 @@ func (s *DeviceEnergyManagementServer) MatterClose(ctx context.Context) error {
 func (*DeviceEnergyManagementServer) MatterStart(context.Context) error { return nil }
 
 // MatterRead resolves an attribute.
-func (s *DeviceEnergyManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *DeviceEnergyManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.

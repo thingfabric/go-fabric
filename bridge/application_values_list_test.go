@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
 	if err := epmdef.Wrap(srv).Set(epmdef.Patch{Accuracy: &accuracy}); err != nil {
 		t.Fatal(err)
 	}
-	v, _ := srv.MatterRead(epmdef.AttrAccuracy)
+	v, _ := srv.MatterRead(context.Background(), epmdef.AttrAccuracy)
 	list, ok := v.(spec.List[epmdef.MeasurementAccuracyStruct])
 	if !ok {
 		t.Fatalf("Accuracy is stored as %T, want its spec.List", v)

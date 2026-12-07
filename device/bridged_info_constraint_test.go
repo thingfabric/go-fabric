@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -26,12 +27,12 @@ func TestBridgedInfoBeyondItsConstraintIsRefused(t *testing.T) {
 		"ManufacturingDate": {ManufacturingDate: s(17)},
 		"VendorName":        {VendorName: s(33)},
 	} {
-		_, err := NewOnOffLight(testOptions("bdbi-"+name), bdbidef.Declare{Initial: p})
+		_, err := NewOnOffLight(context.Background(), testOptions("bdbi-"+name), bdbidef.Declare{Initial: p})
 		if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s beyond its constraint: %v, want ErrConfiguration naming %s", name, err, name)
 		}
 	}
-	d, err := NewOnOffLight(testOptions("bdbi-max"), bdbidef.Declare{Initial: bdbidef.Patch{ProductName: s(32), VendorName: s(32)}})
+	d, err := NewOnOffLight(context.Background(), testOptions("bdbi-max"), bdbidef.Declare{Initial: bdbidef.Patch{ProductName: s(32), VendorName: s(32)}})
 	if err != nil {
 		t.Fatalf("ProductName and VendorName of 32 bytes: %v", err)
 	}
@@ -41,7 +42,7 @@ func TestBridgedInfoBeyondItsConstraintIsRefused(t *testing.T) {
 
 	opts := testOptions("vendor")
 	opts.Vendor = *s(33)
-	if _, err := NewOnOffLight(opts); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "VendorName") {
+	if _, err := NewOnOffLight(context.Background(), opts); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "VendorName") {
 		t.Errorf("Options.Vendor beyond VendorName's constraint: %v, want ErrConfiguration naming VendorName", err)
 	}
 }

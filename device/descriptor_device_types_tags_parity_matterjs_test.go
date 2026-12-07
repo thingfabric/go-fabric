@@ -13,6 +13,7 @@ package device
 // DescriptorServer.ts:91-110); the TagList feature is on only with tags.
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -42,7 +43,7 @@ func descriptorOf(t *testing.T, topo *endpoint.Topology, d *Device) contract.Clu
 
 func deviceTypeList(t *testing.T, desc contract.ClusterServer) []descriptordef.DeviceTypeStruct {
 	t.Helper()
-	v, _ := desc.MatterRead(descriptordef.AttrDeviceTypeList)
+	v, _ := desc.MatterRead(context.Background(), descriptordef.AttrDeviceTypeList)
 	l, ok := v.([]descriptordef.DeviceTypeStruct)
 	if !ok {
 		t.Fatalf("DeviceTypeList is %T", v)
@@ -72,7 +73,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("composed")
 		opts.DeviceTypes = []datatype.DeviceTypeID{PowerSourceID, PowerSourceID, BridgedNodeID}
-		composed, err := NewBridgedNode(opts)
+		composed, err := NewBridgedNode(context.Background(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +97,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("sensor")
 		opts.DeviceTypes = []datatype.DeviceTypeID{PowerSourceID}
-		sensor, err := NewTemperatureSensor(opts)
+		sensor, err := NewTemperatureSensor(context.Background(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -120,7 +121,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("unknown")
 		opts.DeviceTypes = []datatype.DeviceTypeID{0xFFF1}
-		if _, err := NewTemperatureSensor(opts); err == nil {
+		if _, err := NewTemperatureSensor(context.Background(), opts); err == nil {
 			t.Fatal("device type 0xFFF1 accepted")
 		}
 	})
@@ -131,29 +132,29 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 		t.Parallel()
 		tagged := testOptions("tagged")
 		tagged.Tags = []SemanticTag{numberTag(1, "One")}
-		one, err := NewTemperatureSensor(tagged)
+		one, err := NewTemperatureSensor(context.Background(), tagged)
 		if err != nil {
 			t.Fatal(err)
 		}
-		plain, err := NewTemperatureSensor(testOptions("plain"))
+		plain, err := NewTemperatureSensor(context.Background(), testOptions("plain"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		topo := assemble(t, one.Device, plain.Device)
 		desc := descriptorOf(t, topo, one.Device)
-		if fm, _ := desc.MatterRead(0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) == 0 {
+		if fm, _ := desc.MatterRead(context.Background(), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) == 0 {
 			t.Errorf("tagged FeatureMap %v without TAGLIST", fm)
 		}
-		v, ok := desc.MatterRead(descriptordef.AttrTagList)
+		v, ok := desc.MatterRead(context.Background(), descriptordef.AttrTagList)
 		tags, _ := v.([]descriptordef.Semtag)
 		if !ok || len(tags) != 1 || tags[0].Tag != 1 || tags[0].Label == nil || tags[0].Label.Value != "One" {
 			t.Errorf("TagList = %+v, want CommonNumberTag One", v)
 		}
 		bare := descriptorOf(t, topo, plain.Device)
-		if fm, _ := bare.MatterRead(0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) != 0 {
+		if fm, _ := bare.MatterRead(context.Background(), 0xFFFC); fm.(uint32)&uint32(descriptordef.FeatureTagList) != 0 {
 			t.Errorf("untagged FeatureMap %v with TAGLIST", fm)
 		}
-		if _, ok := bare.MatterRead(descriptordef.AttrTagList); ok {
+		if _, ok := bare.MatterRead(context.Background(), descriptordef.AttrTagList); ok {
 			t.Error("untagged Descriptor serves TagList")
 		}
 	})

@@ -330,7 +330,7 @@ func (a *AdministratorCommissioning) SetIsFailSafeArmed(fn func() bool) {
 }
 
 // MatterRead resolves attribute reads.
-func (a *AdministratorCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.mu.RLock()
 	c := a.controller
 	a.mu.RUnlock()

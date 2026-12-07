@@ -25,7 +25,7 @@ import (
 // Sources.
 func TestBridgedPowerSourceConfiguration(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		psdef.Declare{Features: psdef.FeatureBattery, Initial: psdef.Patch{
 			Order: new(uint8(0)), BatReplacementNeeded: new(false),
 		}})

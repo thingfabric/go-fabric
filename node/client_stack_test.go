@@ -41,7 +41,7 @@ type clientPair struct {
 func newClientPair(t *testing.T, site *fabrictest.Site, configureA, configureB func(*node.Config)) *clientPair {
 	t.Helper()
 	ctx := parityCtx(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}

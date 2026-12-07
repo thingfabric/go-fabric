@@ -420,7 +420,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	// Nothing is staged until the peer writes: matter.js keeps a pending
 	// value only once written and commits only those
 	// (AtomicWriteHandler.ts:272, :298-301 at b25ed960); the peer reads the
-	// stored value until then (MatterReadFiltered).
+	// stored value until then (MatterRead).
 	st := newAtomicWriteState(peer, req.AttributeRequests, *req.Timeout)
 	s.atomic.add(st)
 	st.start(s.clk)

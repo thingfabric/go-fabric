@@ -270,7 +270,7 @@ func (p *ocuPair) gc() *mattercore.GeneralCommissioning { return p.dev().Root().
 func (p *ocuPair) armed() bool { return p.gc().FailSafeArmed() }
 
 func (p *ocuPair) breadcrumb() uint64 {
-	v, _ := p.gc().MatterRead(gencomm.AttrBreadcrumb)
+	v, _ := p.gc().MatterRead(context.Background(), gencomm.AttrBreadcrumb)
 	b, _ := v.(uint64)
 	return b
 }

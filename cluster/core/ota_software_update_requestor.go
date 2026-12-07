@@ -369,7 +369,6 @@ var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Comm
 var (
 	_ contract.ClusterServer           = (*OTASoftwareUpdateRequestor)(nil)
 	_ contract.ClusterDataVersion      = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedReader      = (*OTASoftwareUpdateRequestor)(nil)
 	_ contract.AttributeChangeNotifier = (*OTASoftwareUpdateRequestor)(nil)
 	_ contract.EventReceiver           = (*OTASoftwareUpdateRequestor)(nil)
 	_ contract.FabricScopedState       = (*OTASoftwareUpdateRequestor)(nil)
@@ -490,21 +489,43 @@ func (r *OTASoftwareUpdateRequestor) changed(attrs ...datatype.AttributeID) {
 	r.Notify(attrs...)
 }
 
-// MatterRead answers a read without a request: every fabric's providers.
-func (r *OTASoftwareUpdateRequestor) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain answers a read without a request: every fabric's providers.
+func (r *OTASoftwareUpdateRequestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return r.read(attrID, false, 0)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read of DefaultOTAProviders sees the reading fabric's
 // entries, an unfiltered one every fabric's (ProviderLocation has no
 // fabric-sensitive field).
-func (r *OTASoftwareUpdateRequestor) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (r *OTASoftwareUpdateRequestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if !request {
-		return r.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	return r.read(attrID, filtered, fabric)
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (r *OTASoftwareUpdateRequestor) MatterDescribe() contract.ClusterDescription {
+	d := r.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [OTASoftwareUpdateRequestor.readScoped] for a reader its value depends on, and
+// [OTASoftwareUpdateRequestor.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (r *OTASoftwareUpdateRequestor) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := r.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return r.readPlain(attrID)
 }
 
 func (r *OTASoftwareUpdateRequestor) read(attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) (any, bool) {

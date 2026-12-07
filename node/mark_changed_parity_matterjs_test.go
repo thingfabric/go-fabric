@@ -22,6 +22,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -251,7 +252,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("serves the attribute from the accessor rather than a stored slot", func(t *testing.T) {
 		c := newComputedServer(t)
 		c.computed.source.Store(true)
-		if v, ok := c.srv.MatterRead(onoffdef.AttrOnOff); !ok || v != true {
+		if v, ok := c.srv.MatterRead(context.Background(), onoffdef.AttrOnOff); !ok || v != true {
 			t.Fatalf("onOff reads %v, %v; want true from the source", v, ok)
 		}
 		if v, _ := c.srv.Value(onoffdef.AttrOnOff); v == true {

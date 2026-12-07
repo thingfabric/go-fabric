@@ -23,6 +23,7 @@ package core_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
@@ -45,7 +46,7 @@ func maxPathsOf(t *testing.T, limit uint16) uint16 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(0x0016) // MaxPathsPerInvoke
+	v, _ := b.MatterRead(context.Background(), 0x0016) // MaxPathsPerInvoke
 	n, ok := v.(uint16)
 	if !ok {
 		t.Fatalf("MaxPathsPerInvoke = %T", v)
@@ -81,10 +82,10 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 		if err := g.CheckDataModelTest(maxPathsOf(t, 1), nil); err != nil {
 			t.Fatalf("start with maxPathsPerInvoke 1: %v", err)
 		}
-		if v, _ := g.MatterRead(0x0003); v != uint32(0) { // TotalOperationalHours
+		if v, _ := g.MatterRead(context.Background(), 0x0003); v != uint32(0) { // TotalOperationalHours
 			t.Errorf("TotalOperationalHours = %v, want 0", v)
 		}
-		if v, _ := g.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0) {
+		if v, _ := g.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); v != uint32(0) {
 			t.Errorf("FeatureMap = %v, want 0", v)
 		}
 		if slices.Contains(g.MatterDescribe().AcceptedCommands, 0x03) || slices.Contains(g.MatterDescribe().GeneratedCommands, 0x04) {

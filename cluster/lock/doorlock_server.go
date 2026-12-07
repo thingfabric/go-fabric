@@ -980,7 +980,7 @@ func (s *DoorLockServer) setActuated(locked bool) error {
 
 // isLocked reports whether LockState is Locked.
 func (s *DoorLockServer) isLocked() bool {
-	v, _ := s.MatterRead(lockdef.AttrLockState)
+	v, _ := s.MatterRead(context.Background(), lockdef.AttrLockState)
 	state, ok := v.(uint8)
 	return ok && lockdef.LockStateEnum(state) == lockdef.LockStateLocked
 }

@@ -142,18 +142,18 @@ func TestMessagesPerFabric(t *testing.T) {
 	if !slices.Equal(ev.ids, []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessageQueued}) {
 		t.Errorf("events %v", ev.ids)
 	}
-	v, _ := m.MatterReadFiltered(msgCtx(2, true), messagesdef.AttrMessages)
+	v, _ := m.MatterRead(msgCtx(2, true), messagesdef.AttrMessages)
 	if l := v.(spec.List[messagesdef.MessageStruct]); len(l) != 1 || l[0].MessageText != "two" {
 		t.Errorf("fabric 2 filtered read %+v", l)
 	}
 	// An unfiltered read lists both, whole; the dispatcher withholds
 	// fabric 1's fabric-sensitive fields from the request
 	// (TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields).
-	v, _ = m.MatterReadFiltered(msgCtx(2, false), messagesdef.AttrMessages)
+	v, _ = m.MatterRead(msgCtx(2, false), messagesdef.AttrMessages)
 	if l := v.(spec.List[messagesdef.MessageStruct]); len(l) != 2 {
 		t.Errorf("unfiltered read %+v", l)
 	}
-	local, _ := m.MatterRead(messagesdef.AttrMessages)
+	local, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages)
 	if len(local.(spec.List[messagesdef.MessageStruct])) != 2 {
 		t.Errorf("local read %+v", local)
 	}
@@ -173,7 +173,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 {
+	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 {
 		t.Errorf("after dropping fabric 1: %+v", v)
 	}
 	if got := m.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
@@ -196,14 +196,14 @@ func TestMessagesLifecycle(t *testing.T) {
 	if !m.Presented(id) || m.Presented(id) || m.Presented(messageID(9)) {
 		t.Fatal("Presented: want true once for a queued id")
 	}
-	if v, _ := m.MatterRead(messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 1 {
+	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 1 {
 		t.Errorf("ActiveMessageIds %v", v)
 	}
 	// The same id again: the presented one completes, the new one queues.
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(id, "hello again")); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 || v.(spec.List[messagesdef.MessageStruct])[0].MessageText != "hello again" {
+	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 || v.(spec.List[messagesdef.MessageStruct])[0].MessageText != "hello again" {
 		t.Errorf("Messages %+v", v)
 	}
 	want := []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessagePresented, messagesdef.EventMessageComplete, messagesdef.EventMessageQueued}
@@ -216,7 +216,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	if !m.Complete(id, mattercore.MessageOutcome{ResponseID: &resp, Reply: &reply, FutureMessagesPreference: &pref}) || m.Complete(id, mattercore.MessageOutcome{}) {
 		t.Fatal("Complete: want true once")
 	}
-	if v, _ := m.MatterRead(messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 0 {
+	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrActiveMessageIds); len(v.([][]byte)) != 0 {
 		t.Errorf("ActiveMessageIds %v after Complete", v)
 	}
 	// Cancel: a presented message completes, a queued one is dropped.
@@ -231,7 +231,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	if len(d.cancelled) != 2 || !slices.Equal(ev.ids[n:], []datatype.EventID{messagesdef.EventMessageComplete}) {
 		t.Errorf("cancelled %v, events %v", d.cancelled, ev.ids[n:])
 	}
-	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
+	if v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {
 		t.Errorf("Messages %+v after the cancel", v)
 	}
 }
@@ -280,7 +280,7 @@ func TestMessagesRefusals(t *testing.T) {
 	if _, err := mattercore.NewMessages(mattercore.MessagesConfig{}); !errors.Is(err, mattercore.ErrNilPresenter) {
 		t.Errorf("no presenter: %v", err)
 	}
-	if _, ok := m.MatterRead(0x0042); ok {
+	if _, ok := m.MatterRead(context.Background(), 0x0042); ok {
 		t.Error("an undefined attribute read")
 	}
 }

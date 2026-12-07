@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -42,7 +43,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if got.Node != 2 {
 			t.Errorf("node version %d, want 2 (raised once for the device)", got.Node)
 		}
-		if v, _ := bi.MatterRead(0x0018); v != uint32(2) {
+		if v, _ := bi.MatterRead(context.Background(), 0x0018); v != uint32(2) {
 			t.Errorf("BasicInformation.ConfigurationVersion = %v, want 2", v)
 		}
 		if none := b.IncreaseConfigurationVersion("ccu1", "NO-SUCH-DEVICE"); len(none.Bridged) != 0 || none.Node != 0 {

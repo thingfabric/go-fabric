@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	audiooutputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	contentcontroldef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
@@ -94,8 +95,8 @@ type BasicVideoPlayer struct{ *Device }
 // NewBasicVideoPlayer returns a BasicVideoPlayer device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type BasicVideoPlayerID (see [New]).
-func NewBasicVideoPlayer(opts Options, decls ...Declaration) (*BasicVideoPlayer, error) {
-	d, err := FromSpec(Spec{Type: BasicVideoPlayerID, Options: opts, Declarations: decls})
+func NewBasicVideoPlayer(ctx context.Context, opts Options, decls ...Declaration) (*BasicVideoPlayer, error) {
+	d, err := FromSpec(ctx, Spec{Type: BasicVideoPlayerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -42,7 +42,7 @@ func TestAddNode(t *testing.T) {
 	if dev.Passcode() != 34567890 || dev.Discriminator() != 1234 {
 		t.Fatalf("passcode %d, discriminator %d", dev.Passcode(), dev.Discriminator())
 	}
-	plug, err := device.NewOnOffPlugInUnit(device.Options{StableKey: device.StringKey("plug"), Name: "plug"})
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "plug"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -113,7 +113,7 @@ func TestTemperatureServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, tmpdef.ClusterID)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false, want true")
 	}
@@ -121,7 +121,7 @@ func TestTemperatureServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %d, want %d", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -136,7 +136,7 @@ func TestTemperatureServerHappyPath(t *testing.T) {
 func TestTemperatureServerSaturatesHigh(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 1000.0, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -151,7 +151,7 @@ func TestTemperatureServerSaturatesHigh(t *testing.T) {
 func TestTemperatureServerSaturatesLow(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: -1000.0, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -167,7 +167,7 @@ func TestTemperatureServerSaturatesLow(t *testing.T) {
 func TestTemperatureServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 21.5, obs: false})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok || v != nil {
 		t.Errorf("want (nil, true), got (%v, %v)", v, ok)
 	}
@@ -177,7 +177,7 @@ func TestTemperatureServerUnobserved(t *testing.T) {
 func TestTemperatureServerUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 21.5, obs: true})
-	v, ok := s.MatterRead(0x9999)
+	v, ok := s.MatterRead(context.Background(), 0x9999)
 	if ok || v != nil {
 		t.Errorf("want (nil, false) for unknown attr, got (%v, %v)", v, ok)
 	}
@@ -266,7 +266,7 @@ func TestHumidityServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, rhdef.ClusterID)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false")
 	}
@@ -274,7 +274,7 @@ func TestHumidityServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %d, want %d", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -287,7 +287,7 @@ func TestHumidityServerHappyPath(t *testing.T) {
 func TestHumidityServerClampsHigh(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 150.0, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -300,7 +300,7 @@ func TestHumidityServerClampsHigh(t *testing.T) {
 func TestHumidityServerClampsLow(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: -5.0, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -320,7 +320,7 @@ func TestIlluminanceServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, illdef.ClusterID)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false")
 	}
@@ -328,7 +328,7 @@ func TestIlluminanceServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %d, want %d", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -341,7 +341,7 @@ func TestIlluminanceServerHappyPath(t *testing.T) {
 func TestIlluminanceServerSubLuxClampsToOne(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 0.5, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -354,7 +354,7 @@ func TestIlluminanceServerSubLuxClampsToOne(t *testing.T) {
 func TestIlluminanceServerOneLuxIsOne(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 1.0, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -367,7 +367,7 @@ func TestIlluminanceServerOneLuxIsOne(t *testing.T) {
 func TestIlluminanceServerSaturatesHigh(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 1e10, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -391,7 +391,7 @@ func TestPressureServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, prsdef.ClusterID)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false")
 	}
@@ -399,7 +399,7 @@ func TestPressureServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %d, want %d", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -428,7 +428,7 @@ func TestPressureServerMeasuredValueIsDeciKiloPascal(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := measurement.NewPressureServer(fakeFloat{val: tc.hpa, obs: true})
-			v, ok := s.MatterRead(0x0000)
+			v, ok := s.MatterRead(context.Background(), 0x0000)
 			if !ok {
 				t.Fatal("MatterRead(MeasuredValue) ok = false")
 			}
@@ -446,7 +446,7 @@ func TestPressureServerMeasuredValueIsDeciKiloPascal(t *testing.T) {
 func TestPressureServerMinMeasuredValueIsZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.0, obs: true})
-	v, ok := s.MatterRead(0x0001)
+	v, ok := s.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("MatterRead(MinMeasuredValue) ok = false")
 	}
@@ -460,7 +460,7 @@ func TestPressureServerMinMeasuredValueIsZero(t *testing.T) {
 func TestPressureServerMaxMeasuredValueIs32766(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.0, obs: true})
-	v, ok := s.MatterRead(0x0002)
+	v, ok := s.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("MatterRead(MaxMeasuredValue) ok = false")
 	}
@@ -481,7 +481,7 @@ func TestBooleanStateServerTrue(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, booldef.ClusterID)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false")
 	}
@@ -489,7 +489,7 @@ func TestBooleanStateServerTrue(t *testing.T) {
 		t.Error("StateValue = false, want true")
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -502,7 +502,7 @@ func TestBooleanStateServerTrue(t *testing.T) {
 func TestBooleanStateServerFalse(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: false, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -518,7 +518,7 @@ func TestBooleanStateServerFalse(t *testing.T) {
 func TestBooleanStateServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: true, obs: false})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok || v != false {
 		t.Errorf("want (false, true) — non-nullable default, got (%v, %v)", v, ok)
 	}
@@ -535,7 +535,7 @@ func TestOccupancyServerOccupied(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, occdef.ClusterID)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false")
 	}
@@ -543,7 +543,7 @@ func TestOccupancyServerOccupied(t *testing.T) {
 		t.Errorf("Occupancy = %d, want %d", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -556,7 +556,7 @@ func TestOccupancyServerOccupied(t *testing.T) {
 func TestOccupancyServerUnoccupied(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: false, obs: true})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("ok = false")
 	}
@@ -569,7 +569,7 @@ func TestOccupancyServerUnoccupied(t *testing.T) {
 func TestOccupancyServerSensorType(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: true, obs: true})
-	v, ok := s.MatterRead(0x0001)
+	v, ok := s.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("MatterRead(0x0001) ok = false")
 	}
@@ -582,7 +582,7 @@ func TestOccupancyServerSensorType(t *testing.T) {
 func TestOccupancyServerSensorBitmap(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: true, obs: true})
-	v, ok := s.MatterRead(0x0002)
+	v, ok := s.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("MatterRead(0x0002) ok = false")
 	}
@@ -598,7 +598,7 @@ func TestOccupancyServerSensorBitmap(t *testing.T) {
 func TestOccupancyServerPIRDelayNotAdvertised(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: true, obs: true})
-	if _, ok := s.MatterRead(0x0010); ok {
+	if _, ok := s.MatterRead(context.Background(), 0x0010); ok {
 		t.Error("0x0010 must not be served — it is deprecated + HoldTime-gated, and HoldTime is not implemented")
 	}
 	for _, a := range s.MatterDescribe().Attributes {
@@ -720,7 +720,7 @@ func TestFromMeasurementClassBattery_FloatSource(t *testing.T) {
 	if got := servers[0].MatterDescribe().ID; got != psdef.ClusterID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X (PowerSource)", got, psdef.ClusterID)
 	}
-	v, ok := servers[0].MatterRead(0x000C) // BatPercentRemaining
+	v, ok := servers[0].MatterRead(context.Background(), 0x000C) // BatPercentRemaining
 	if !ok {
 		t.Fatal("MatterRead(BatPercentRemaining) ok = false")
 	}
@@ -834,7 +834,7 @@ func TestAirQualityServerClassifiesAgainstGuideline(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := measurement.NewAirQualityServer(tc.class, fakeFloat{class: tc.class, val: tc.val, obs: tc.obs})
-			v, ok := s.MatterRead(0x0000)
+			v, ok := s.MatterRead(context.Background(), 0x0000)
 			if !ok {
 				t.Fatal("MatterRead(AirQuality) ok = false")
 			}
@@ -860,14 +860,14 @@ func TestAirQualityServerGlobalAttributes(t *testing.T) {
 	if got, want := s.MatterDescribe().ID, uint32(0x005B); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
 	if got, want := rev.(uint16), uint16(1); got != want {
 		t.Errorf("ClusterRevision = %d, want %d", got, want)
 	}
-	fm, ok := s.MatterRead(0xFFFC)
+	fm, ok := s.MatterRead(context.Background(), 0xFFFC)
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap) ok = false")
 	}
@@ -907,7 +907,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false, want true")
 	}
@@ -915,7 +915,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %v, want %v", got, want)
 	}
 
-	unit, ok := s.MatterRead(0x0008)
+	unit, ok := s.MatterRead(context.Background(), 0x0008)
 	if !ok {
 		t.Fatal("MatterRead(0x0008) ok = false")
 	}
@@ -923,7 +923,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("MeasurementUnit = %d, want %d (PPM)", got, want)
 	}
 
-	medium, ok := s.MatterRead(0x0009)
+	medium, ok := s.MatterRead(context.Background(), 0x0009)
 	if !ok {
 		t.Fatal("MatterRead(0x0009) ok = false")
 	}
@@ -931,7 +931,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("MeasurementMedium = %d, want %d (Air)", got, want)
 	}
 
-	fm, ok := s.MatterRead(0xFFFC)
+	fm, ok := s.MatterRead(context.Background(), 0xFFFC)
 	if !ok {
 		t.Fatal("MatterRead(0xFFFC) ok = false")
 	}
@@ -939,7 +939,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("FeatureMap = %d, want %d", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -955,7 +955,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 func TestCO2ConcentrationServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 425.0, obs: false})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok || v != nil {
 		t.Errorf("want (nil, true), got (%v, %v)", v, ok)
 	}
@@ -965,7 +965,7 @@ func TestCO2ConcentrationServerUnobserved(t *testing.T) {
 func TestCO2ConcentrationServerUnknownAttr(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 425.0, obs: true})
-	v, ok := s.MatterRead(0x9999)
+	v, ok := s.MatterRead(context.Background(), 0x9999)
 	if ok || v != nil {
 		t.Errorf("want (nil, false) for unknown attr, got (%v, %v)", v, ok)
 	}
@@ -1014,7 +1014,7 @@ func TestPM25ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false, want true")
 	}
@@ -1022,7 +1022,7 @@ func TestPM25ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %v, want %v", got, want)
 	}
 
-	unit, ok := s.MatterRead(0x0008)
+	unit, ok := s.MatterRead(context.Background(), 0x0008)
 	if !ok {
 		t.Fatal("MatterRead(0x0008) ok = false")
 	}
@@ -1036,7 +1036,7 @@ func TestPM25ConcentrationServerMinMax(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPM25ConcentrationServer(fakeFloat{val: 42.5, obs: true})
 
-	minV, ok := s.MatterRead(0x0001)
+	minV, ok := s.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("MatterRead(0x0001) ok = false")
 	}
@@ -1044,7 +1044,7 @@ func TestPM25ConcentrationServerMinMax(t *testing.T) {
 		t.Errorf("MinMeasuredValue = %v, want %v", got, want)
 	}
 
-	maxV, ok := s.MatterRead(0x0002)
+	maxV, ok := s.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("MatterRead(0x0002) ok = false")
 	}
@@ -1065,7 +1065,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false, want true")
 	}
@@ -1073,7 +1073,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 		t.Errorf("MeasuredValue = %v, want %v", got, want)
 	}
 
-	unit, ok := s.MatterRead(0x0008)
+	unit, ok := s.MatterRead(context.Background(), 0x0008)
 	if !ok {
 		t.Fatal("MatterRead(0x0008) ok = false")
 	}
@@ -1096,7 +1096,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
-	status, ok := s.MatterRead(0x0000)
+	status, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000) ok = false")
 	}
@@ -1104,7 +1104,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 		t.Errorf("Status = %d, want %d (Active)", got, want)
 	}
 
-	order, ok := s.MatterRead(0x0001)
+	order, ok := s.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("MatterRead(0x0001) ok = false")
 	}
@@ -1112,7 +1112,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 		t.Errorf("Order = %d, want %d (primary)", got, want)
 	}
 
-	desc, ok := s.MatterRead(0x0002)
+	desc, ok := s.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("MatterRead(0x0002) ok = false")
 	}
@@ -1125,7 +1125,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 func TestPowerSourceServerBatChargeOK(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	v, ok := s.MatterRead(0x000E)
+	v, ok := s.MatterRead(context.Background(), 0x000E)
 	if !ok {
 		t.Fatal("MatterRead(0x000E) ok = false")
 	}
@@ -1138,7 +1138,7 @@ func TestPowerSourceServerBatChargeOK(t *testing.T) {
 func TestPowerSourceServerBatChargeWarning(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: true, obs: true})
-	v, ok := s.MatterRead(0x000E)
+	v, ok := s.MatterRead(context.Background(), 0x000E)
 	if !ok {
 		t.Fatal("MatterRead(0x000E) ok = false")
 	}
@@ -1151,7 +1151,7 @@ func TestPowerSourceServerBatChargeWarning(t *testing.T) {
 func TestPowerSourceServerBatChargeUnobservedDefaultsToOK(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: false})
-	v, ok := s.MatterRead(0x000E)
+	v, ok := s.MatterRead(context.Background(), 0x000E)
 	if !ok {
 		t.Fatal("MatterRead(0x000E) ok = false, want true (defensive default)")
 	}
@@ -1164,7 +1164,7 @@ func TestPowerSourceServerBatChargeUnobservedDefaultsToOK(t *testing.T) {
 func TestPowerSourceServerBatReplacementNeededTrue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: true, obs: true})
-	v, ok := s.MatterRead(0x000F)
+	v, ok := s.MatterRead(context.Background(), 0x000F)
 	if !ok {
 		t.Fatal("MatterRead(0x000F) ok = false")
 	}
@@ -1177,7 +1177,7 @@ func TestPowerSourceServerBatReplacementNeededTrue(t *testing.T) {
 func TestPowerSourceServerBatReplacementNeededFalse(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	v, ok := s.MatterRead(0x000F)
+	v, ok := s.MatterRead(context.Background(), 0x000F)
 	if !ok {
 		t.Fatal("MatterRead(0x000F) ok = false")
 	}
@@ -1190,7 +1190,7 @@ func TestPowerSourceServerBatReplacementNeededFalse(t *testing.T) {
 func TestPowerSourceServerBatReplaceability(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	v, ok := s.MatterRead(0x0010)
+	v, ok := s.MatterRead(context.Background(), 0x0010)
 	if !ok {
 		t.Fatal("MatterRead(0x0010) ok = false")
 	}
@@ -1206,7 +1206,7 @@ func TestPowerSourceServerFeatureMapAndRevision(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
 
-	fm, ok := s.MatterRead(0xFFFC)
+	fm, ok := s.MatterRead(context.Background(), 0xFFFC)
 	if !ok {
 		t.Fatal("MatterRead(0xFFFC) ok = false")
 	}
@@ -1214,7 +1214,7 @@ func TestPowerSourceServerFeatureMapAndRevision(t *testing.T) {
 		t.Errorf("FeatureMap = 0x%02X, want 0x%02X (BAT bit)", got, want)
 	}
 
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -1227,7 +1227,7 @@ func TestPowerSourceServerFeatureMapAndRevision(t *testing.T) {
 func TestPowerSourceServerUnknownAttr(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	v, ok := s.MatterRead(0x9999)
+	v, ok := s.MatterRead(context.Background(), 0x9999)
 	if ok || v != nil {
 		t.Errorf("want (nil, false) for unknown attr, got (%v, %v)", v, ok)
 	}
@@ -1285,7 +1285,7 @@ func TestPowerSourceServerFromBool_BatPercentRemainingNotSupported(t *testing.T)
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
 
-	if v, ok := s.MatterRead(0x000C); ok || v != nil {
+	if v, ok := s.MatterRead(context.Background(), 0x000C); ok || v != nil {
 		t.Errorf("MatterRead(BatPercentRemaining) = (%v, %v), want (nil, false)", v, ok)
 	}
 	for _, a := range s.MatterDescribe().Attributes {
@@ -1309,7 +1309,7 @@ func TestPowerSourceServerFromFloat_BatPercentRemaining(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServerFromFloat(fakeFloat{class: contract.MeasurementBattery, val: 42.3, obs: true})
 
-	v, ok := s.MatterRead(0x000C)
+	v, ok := s.MatterRead(context.Background(), 0x000C)
 	if !ok {
 		t.Fatal("MatterRead(BatPercentRemaining) ok = false")
 	}
@@ -1317,7 +1317,7 @@ func TestPowerSourceServerFromFloat_BatPercentRemaining(t *testing.T) {
 		t.Errorf("BatPercentRemaining = %d, want %d", got, want)
 	}
 
-	charge, ok := s.MatterRead(0x000E)
+	charge, ok := s.MatterRead(context.Background(), 0x000E)
 	if !ok {
 		t.Fatal("MatterRead(BatChargeLevel) ok = false")
 	}
@@ -1332,7 +1332,7 @@ func TestPowerSourceServerFromFloat_BatPercentRemaining(t *testing.T) {
 func TestPowerSourceServerFromFloat_BatPercentRemaining_Unobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServerFromFloat(fakeFloat{class: contract.MeasurementBattery, val: 0, obs: false})
-	v, ok := s.MatterRead(0x000C)
+	v, ok := s.MatterRead(context.Background(), 0x000C)
 	if !ok {
 		t.Fatal("MatterRead(BatPercentRemaining) ok = false, want true (present, null)")
 	}
@@ -1357,7 +1357,7 @@ func TestPowerSourceServerFromFloat_BatPercentRemaining_Clamped(t *testing.T) {
 	}
 	for _, tc := range tests {
 		s := measurement.NewPowerSourceServerFromFloat(fakeFloat{class: contract.MeasurementBattery, val: tc.pct, obs: true})
-		v, ok := s.MatterRead(0x000C)
+		v, ok := s.MatterRead(context.Background(), 0x000C)
 		if !ok {
 			t.Fatalf("pct=%v: MatterRead(BatPercentRemaining) ok = false", tc.pct)
 		}
@@ -1491,7 +1491,7 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 	}
 
 	// PowerMode at 0x0000 = uint8(2) (AC).
-	pm, ok := s.MatterRead(0x0000)
+	pm, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(0x0000 PowerMode) ok = false")
 	}
@@ -1500,7 +1500,7 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 	}
 
 	// ActivePower at 0x0008 = int64 mW: 1500.0 W * 1000 = 1500000.
-	ap, ok := s.MatterRead(0x0008)
+	ap, ok := s.MatterRead(context.Background(), 0x0008)
 	if !ok {
 		t.Fatal("MatterRead(0x0008 ActivePower) ok = false")
 	}
@@ -1509,7 +1509,7 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 	}
 
 	// FeatureMap at 0xFFFC = uint32(2) (ALTC bit, 1<<1).
-	fm, ok := s.MatterRead(0xFFFC)
+	fm, ok := s.MatterRead(context.Background(), 0xFFFC)
 	if !ok {
 		t.Fatal("MatterRead(0xFFFC FeatureMap) ok = false")
 	}
@@ -1518,7 +1518,7 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 	}
 
 	// ClusterRevision at 0xFFFD = uint16(3).
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -1533,7 +1533,7 @@ func TestElectricalPowerServerHappyPath(t *testing.T) {
 func TestElectricalPowerServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: false})
-	v, ok := s.MatterRead(0x0008)
+	v, ok := s.MatterRead(context.Background(), 0x0008)
 	if !ok || v != nil {
 		t.Errorf("ActivePower unobserved: want (nil, true), got (%v, %v)", v, ok)
 	}
@@ -1551,7 +1551,7 @@ func TestElectricalPowerServerNullAttributes(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
 	for _, attrID := range []uint32{0x0004, 0x0005, 0x000E} {
-		v, ok := s.MatterRead(datatype.AttributeID(attrID))
+		v, ok := s.MatterRead(context.Background(), datatype.AttributeID(attrID))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, want true (null present)", attrID)
 		}
@@ -1588,7 +1588,7 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 	// CumulativeEnergyImported at 0x0001 = EnergyMeasurementStruct with
 	// Energy in int64 mWh: 12345.0 Wh * 1000 = 12345000. A bare int64
 	// is wire-invalid — chip-tool's typed decode rejects it.
-	ce, ok := s.MatterRead(0x0001)
+	ce, ok := s.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("MatterRead(0x0001 CumulativeImported) ok = false")
 	}
@@ -1599,7 +1599,7 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 	// FeatureMap at 0xFFFC = uint32(5): IMPE (bit 0) | CUME (bit 2).
 	// CumulativeEnergyImported has conformance "IMPE & CUME", so serving
 	// it obliges both bits.
-	fm, ok := s.MatterRead(0xFFFC)
+	fm, ok := s.MatterRead(context.Background(), 0xFFFC)
 	if !ok {
 		t.Fatal("MatterRead(0xFFFC FeatureMap) ok = false")
 	}
@@ -1608,7 +1608,7 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 	}
 
 	// ClusterRevision at 0xFFFD = uint16(2) per matter.js HEAD (@matter/model 0.16.11).
-	rev, ok := s.MatterRead(attrClusterRevision)
+	rev, ok := s.MatterRead(context.Background(), attrClusterRevision)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) ok = false")
 	}
@@ -1623,7 +1623,7 @@ func TestElectricalEnergyServerHappyPath(t *testing.T) {
 func TestElectricalEnergyServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 12345.0, obs: false})
-	v, ok := s.MatterRead(0x0001)
+	v, ok := s.MatterRead(context.Background(), 0x0001)
 	if !ok || v != nil {
 		t.Errorf("CumulativeImported unobserved: want (nil, true), got (%v, %v)", v, ok)
 	}
@@ -1638,7 +1638,7 @@ func TestElectricalEnergyServerUnobserved(t *testing.T) {
 func TestElectricalEnergyServerExportedIsUnsupported(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 12345.0, obs: true})
-	v, ok := s.MatterRead(0x0002)
+	v, ok := s.MatterRead(context.Background(), 0x0002)
 	if ok {
 		t.Errorf("MatterRead(0x0002 CumulativeExported) = (%v, true), want ok = false (unsupported attribute)", v)
 	}
@@ -1657,7 +1657,7 @@ func TestElectricalEnergyServerExportedIsUnsupported(t *testing.T) {
 func TestElectricalPowerServerAccuracyRangesNonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
-	v, ok := s.MatterRead(0x0002) // attrElPwrAccuracy
+	v, ok := s.MatterRead(context.Background(), 0x0002) // attrElPwrAccuracy
 	if !ok {
 		t.Fatal("MatterRead(0x0002 Accuracy) ok = false, want true")
 	}
@@ -1679,7 +1679,7 @@ func TestElectricalPowerServerAccuracyRangesNonEmpty(t *testing.T) {
 func TestElectricalEnergyServerAccuracyRangesNonEmpty(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 12345.0, obs: true})
-	v, ok := s.MatterRead(0x0000) // attrElEnAccuracy
+	v, ok := s.MatterRead(context.Background(), 0x0000) // attrElEnAccuracy
 	if !ok {
 		t.Fatal("MatterRead(0x0000 Accuracy) ok = false, want true")
 	}
@@ -1786,7 +1786,7 @@ func TestElectricalEnergyServerOnMatterValueChangedNoNotifierFallback(t *testing
 func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	v, ok := s.MatterRead(0xFFFC) // AttrGlobalFeatureMap
+	v, ok := s.MatterRead(context.Background(), 0xFFFC) // AttrGlobalFeatureMap
 	if !ok {
 		t.Fatal("MatterRead(0xFFFC FeatureMap) ok = false")
 	}
@@ -1803,7 +1803,7 @@ func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 		t.Errorf("FeatureMap = 0x%02X: REPLC bit (0x08) set, but neither BatReplacementDescription (0x0013) nor BatQuantity (0x0019) is served", fm)
 	}
 	// BatReplaceability stays readable — it is gated on BAT, not REPLC.
-	if _, served := s.MatterRead(0x0010); !served {
+	if _, served := s.MatterRead(context.Background(), 0x0010); !served {
 		t.Error("MatterRead(0x0010 BatReplaceability) ok = false; it is mandatory under BAT")
 	}
 }
@@ -1954,7 +1954,7 @@ func TestHumidityServer_MatterAttributes_NonEmpty(t *testing.T) {
 func TestHumidityServer_MatterRead_Unobserved_ReturnsNilTrue(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: false})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok || v != nil {
 		t.Errorf("unobserved: want (nil, true), got (%v, %v)", v, ok)
 	}
@@ -1963,7 +1963,7 @@ func TestHumidityServer_MatterRead_Unobserved_ReturnsNilTrue(t *testing.T) {
 func TestHumidityServer_MatterRead_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
-	_, ok := s.MatterRead(0x9999)
+	_, ok := s.MatterRead(context.Background(), 0x9999)
 	if ok {
 		t.Error("unknown attr: want ok=false")
 	}
@@ -2008,7 +2008,7 @@ func TestIlluminanceServer_MatterAttributes_NonEmpty(t *testing.T) {
 func TestIlluminanceServer_MatterRead_Unobserved(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{obs: false})
-	v, ok := s.MatterRead(0x0000)
+	v, ok := s.MatterRead(context.Background(), 0x0000)
 	if !ok || v != nil {
 		t.Errorf("unobserved: want (nil, true), got (%v, %v)", v, ok)
 	}
@@ -2017,7 +2017,7 @@ func TestIlluminanceServer_MatterRead_Unobserved(t *testing.T) {
 func TestIlluminanceServer_MatterRead_UnknownAttr(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 500, obs: true})
-	_, ok := s.MatterRead(0x9999)
+	_, ok := s.MatterRead(context.Background(), 0x9999)
 	if ok {
 		t.Error("unknown attr: want ok=false")
 	}
@@ -2326,7 +2326,7 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 	t.Run("default/unset returns empty list", func(t *testing.T) {
 		t.Parallel()
 		s := measurement.NewPowerSourceServer(src)
-		v, ok := s.MatterRead(0x001F)
+		v, ok := s.MatterRead(context.Background(), 0x001F)
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
@@ -2343,7 +2343,7 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		t.Parallel()
 		s := measurement.NewPowerSourceServer(src)
 		s.SetEndpoint(3)
-		v, ok := s.MatterRead(0x001F)
+		v, ok := s.MatterRead(context.Background(), 0x001F)
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
@@ -2361,7 +2361,7 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		s := measurement.NewPowerSourceServer(src)
 		s.SetEndpoint(3)
 		s.SetEndpoint(0)
-		v, ok := s.MatterRead(0x001F)
+		v, ok := s.MatterRead(context.Background(), 0x001F)
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
@@ -2425,16 +2425,16 @@ func TestMomentarySwitchFeaturesFollowTheSource(t *testing.T) {
 			t.Fatalf("%s: %d servers, want one", tc.name, len(got))
 		}
 		srv := got[0]
-		if fm, _ := srv.MatterRead(0xFFFC); fm != tc.featureMap {
+		if fm, _ := srv.MatterRead(context.Background(), 0xFFFC); fm != tc.featureMap {
 			t.Errorf("%s: FeatureMap = %v, want 0x%02X", tc.name, fm, tc.featureMap)
 		}
-		if n, _ := srv.MatterRead(swdef.AttrNumberOfPositions); n != tc.positions {
+		if n, _ := srv.MatterRead(context.Background(), swdef.AttrNumberOfPositions); n != tc.positions {
 			t.Errorf("%s: NumberOfPositions = %v, want %d", tc.name, n, tc.positions)
 		}
-		if m, _ := srv.MatterRead(swdef.AttrMultiPressMax); m != tc.multiPress {
+		if m, _ := srv.MatterRead(context.Background(), swdef.AttrMultiPressMax); m != tc.multiPress {
 			t.Errorf("%s: MultiPressMax = %v, want %v", tc.name, m, tc.multiPress)
 		}
-		if c, _ := srv.MatterRead(swdef.AttrCurrentPosition); c != tc.currentWant {
+		if c, _ := srv.MatterRead(context.Background(), swdef.AttrCurrentPosition); c != tc.currentWant {
 			t.Errorf("%s: CurrentPosition = %v, want %d", tc.name, c, tc.currentWant)
 		}
 	}

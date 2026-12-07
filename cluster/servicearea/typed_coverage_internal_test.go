@@ -25,7 +25,7 @@ func definitionWith(tb testing.TB, edit func(attrs []spec.Attribute)) *Server {
 	def.Attributes = append([]spec.Attribute(nil), sa.Definition.Attributes...)
 	edit(def.Attributes)
 	s := &Server{op: make(chan struct{}, 1)}
-	srv, err := newHeld(&def, specserver.Selection{}, s.MatterRead, s.invoke)
+	srv, err := newHeld(&def, specserver.Selection{}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		tb.Fatal(err)
 	}

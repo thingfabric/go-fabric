@@ -16,6 +16,7 @@
 package device_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -41,20 +42,20 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	// Lighting attributes.
 	t.Run("LevelControl selects nothing and serves no Lighting element", func(t *testing.T) {
 		t.Parallel()
-		d, err := device.NewSpeaker(opts("speaker"))
+		d, err := device.NewSpeaker(context.Background(), opts("speaker"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		srv := d.LevelControl()
-		fm, _ := srv.Underlying().MatterRead(spec.AttrFeatureMap)
+		fm, _ := srv.Underlying().MatterRead(context.Background(), spec.AttrFeatureMap)
 		if fm != uint32(0) {
 			t.Errorf("FeatureMap %v, want 0", fm)
 		}
-		if _, ok := srv.Underlying().MatterRead(levelcontroldef.AttrCurrentLevel); !ok {
+		if _, ok := srv.Underlying().MatterRead(context.Background(), levelcontroldef.AttrCurrentLevel); !ok {
 			t.Error("CurrentLevel not served")
 		}
 		for _, id := range []uint32{uint32(levelcontroldef.AttrRemainingTime), uint32(levelcontroldef.AttrStartUpCurrentLevel)} {
-			if _, ok := srv.Underlying().MatterRead(datatype.AttributeID(id)); ok {
+			if _, ok := srv.Underlying().MatterRead(context.Background(), datatype.AttributeID(id)); ok {
 				t.Errorf("Lighting attribute 0x%04X served without Lighting", id)
 			}
 		}
@@ -69,12 +70,12 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 			"none": 0,
 			"both": powersourcedef.FeatureWired | powersourcedef.FeatureBattery,
 		} {
-			_, err := device.NewPowerSource(opts("ps-"+name), powersourcedef.Declare{Features: f})
+			_, err := device.NewPowerSource(context.Background(), opts("ps-"+name), powersourcedef.Declare{Features: f})
 			if !errors.Is(err, device.ErrConfiguration) {
 				t.Errorf("%s: %v, want ErrConfiguration", name, err)
 			}
 		}
-		if _, err := device.NewPowerSource(opts("ps-wired"), powersourcedef.Declare{
+		if _, err := device.NewPowerSource(context.Background(), opts("ps-wired"), powersourcedef.Declare{
 			Features: powersourcedef.FeatureWired, Initial: powersourcedef.Patch{Order: new(uint8(1))},
 		}); err != nil {
 			t.Errorf("Wired: %v", err)
@@ -89,12 +90,12 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	// serves the feature and lists StateChange.
 	t.Run("BooleanState serves ChangeEvent by default", func(t *testing.T) {
 		t.Parallel()
-		d, err := device.NewContactSensor(opts("contact"))
+		d, err := device.NewContactSensor(context.Background(), opts("contact"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		srv := d.BooleanState().Underlying()
-		fm, _ := srv.MatterRead(spec.AttrFeatureMap)
+		fm, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap)
 		if fm != uint32(booleanstatedef.FeatureChangeEvent) {
 			t.Errorf("FeatureMap %v, want ChangeEvent (%d)", fm, booleanstatedef.FeatureChangeEvent)
 		}
@@ -109,11 +110,11 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	// base server's AutoMode, Occupancy and Presets.
 	t.Run("a default selects no base-implementation feature", func(t *testing.T) {
 		t.Parallel()
-		d, err := device.NewThermostat(opts("thermo"), thermostatdef.Declare{Features: thermostatdef.FeatureHeating})
+		d, err := device.NewThermostat(context.Background(), opts("thermo"), thermostatdef.Declare{Features: thermostatdef.FeatureHeating})
 		if err != nil {
 			t.Fatal(err)
 		}
-		fm, _ := d.Thermostat().Underlying().MatterRead(spec.AttrFeatureMap)
+		fm, _ := d.Thermostat().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap)
 		if fm != uint32(thermostatdef.FeatureHeating) {
 			t.Errorf("FeatureMap %v, want Heating alone: the kit adds none of the base server's features", fm)
 		}
@@ -138,13 +139,13 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 			p := surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}
 			o := opts("thermo")
 			o.Surface = p
-			d, err := device.NewThermostat(o, thermostatdef.Declare{Features: tc.features})
+			d, err := device.NewThermostat(context.Background(), o, thermostatdef.Declare{Features: tc.features})
 			if err != nil {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
 			srv := d.Thermostat().Underlying()
 			listed := slices.Contains(srv.MatterDescribe().Attributes, thermostatdef.AttrThermostatRunningMode)
-			v, held := srv.MatterRead(thermostatdef.AttrThermostatRunningMode)
+			v, held := srv.MatterRead(context.Background(), thermostatdef.AttrThermostatRunningMode)
 			switch {
 			case listed != tc.served || held != tc.served:
 				t.Errorf("%s: ThermostatRunningMode listed %v, read %v; want served %v", tc.name, listed, held, tc.served)

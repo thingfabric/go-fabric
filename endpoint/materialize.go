@@ -532,7 +532,7 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 		return inner
 	}
 	srv, err := mattercore.NewGroups(ep.ID, ep.groups, func() uint16 {
-		v, _ := identify.MatterRead(0x0000) // IdentifyTime
+		v, _ := identify.MatterRead(context.Background(), 0x0000) // IdentifyTime
 		t, _ := v.(uint16)
 		return t
 	})

@@ -76,7 +76,7 @@ func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // [failingValueW625] of the kind it holds and whose attribute 1 is true.
 type failingServerW625 struct{ kind atomic.Pointer[string] }
 
-func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *failingServerW625) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case 0:
 		kind := ""

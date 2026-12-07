@@ -61,9 +61,9 @@ func ecoRead(t *testing.T, e *EcosystemInformation, ctx context.Context, attrID 
 		ok bool
 	)
 	if ctx == nil {
-		v, ok = e.MatterRead(attrID)
+		v, ok = e.MatterRead(context.Background(), attrID)
 	} else {
-		v, ok = e.MatterReadFiltered(ctx, attrID)
+		v, ok = e.MatterRead(ctx, attrID)
 	}
 	l, isList := v.(spec.List[spec.Encodable])
 	if !ok || !isList {

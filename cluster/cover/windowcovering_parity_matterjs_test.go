@@ -165,7 +165,7 @@ func TestWindowCoveringServer_MandatoryAttributeRead(t *testing.T) {
 	}
 
 	for _, id := range mandatory {
-		v, ok := srv.MatterRead(id)
+		v, ok := srv.MatterRead(context.Background(), id)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) ok = false, want true", id)
 		}
@@ -184,7 +184,7 @@ func TestWindowCoveringServer_InitialPosition(t *testing.T) {
 	const initial uint16 = 7500
 	srv := cover.NewWindowCoveringServer(cover.Config{InitialPositionPercent100ths: initial})
 
-	v, ok := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+	v, ok := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if !ok {
 		t.Fatal("CurrentPositionLiftPercent100ths: ok = false")
 	}
@@ -193,7 +193,7 @@ func TestWindowCoveringServer_InitialPosition(t *testing.T) {
 		t.Errorf("CurrentPositionLiftPercent100ths = %d, want %d", got, initial)
 	}
 
-	v2, ok := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths)
+	v2, ok := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths)
 	if !ok {
 		t.Fatal("TargetPositionLiftPercent100ths: ok = false")
 	}
@@ -213,7 +213,7 @@ func TestWindowCoveringServer_UpOrOpen(t *testing.T) {
 		t.Fatalf("UpOrOpen: %v", err)
 	}
 
-	v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+	v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if got, _ := v.(uint16); got != 0 {
 		t.Errorf("after UpOrOpen: CurrentPosition = %d, want 0", got)
 	}
@@ -229,7 +229,7 @@ func TestWindowCoveringServer_DownOrClose(t *testing.T) {
 		t.Fatalf("DownOrClose: %v", err)
 	}
 
-	v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+	v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if got, _ := v.(uint16); got != 10000 {
 		t.Errorf("after DownOrClose: CurrentPosition = %d, want 10000", got)
 	}
@@ -246,7 +246,7 @@ func TestWindowCoveringServer_StopMotion(t *testing.T) {
 		t.Fatalf("StopMotion: %v", err)
 	}
 
-	v, _ := srv.MatterRead(wcdef.AttrOperationalStatus)
+	v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus)
 	if got, _ := v.(uint8); got != 0 {
 		t.Errorf("after StopMotion: OperationalStatus = %d, want 0", got)
 	}
@@ -264,12 +264,12 @@ func TestWindowCoveringServer_GoToLiftPercentage(t *testing.T) {
 		t.Fatalf("GoToLiftPercentage: %v", err)
 	}
 
-	v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+	v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
 	if got, _ := v.(uint16); got != target {
 		t.Errorf("after GoToLiftPercentage(%d): CurrentPosition = %d, want %d", target, got, target)
 	}
 
-	v2, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths)
+	v2, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths)
 	if got, _ := v2.(uint16); got != target {
 		t.Errorf("after GoToLiftPercentage(%d): TargetPosition = %d, want %d", target, got, target)
 	}
@@ -311,7 +311,7 @@ func TestWindowCoveringServer_WriteModeAccepted(t *testing.T) {
 	if _, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(9)); err != nil {
 		t.Fatalf("MatterWrite(Mode, 9): unexpected error: %v", err)
 	}
-	v, ok := srv.MatterRead(wcdef.AttrMode)
+	v, ok := srv.MatterRead(context.Background(), wcdef.AttrMode)
 	if !ok {
 		t.Fatal("MatterRead(Mode): ok=false after write")
 	}
@@ -428,7 +428,7 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 	const featureMap uint32 = 0x05 // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:15,17
 	srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: featureMap})
 
-	v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap (0xFFFC): ok=false — the dispatcher does not synthesise it, so the read answers UnsupportedAttribute")
 	}
@@ -436,7 +436,7 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 		t.Errorf("FeatureMap = %v (%T), want uint32 0x%02X", v, v, featureMap)
 	}
 
-	v, ok = srv.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok = srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision (0xFFFD): ok=false — the dispatcher does not synthesise it, so the read answers UnsupportedAttribute")
 	}
@@ -485,7 +485,7 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdGoToLiftPercentage, fields); err != nil {
 		t.Fatalf("GoToLiftPercentage(%T): %v", fields, err)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(2500) {
 		t.Errorf("TargetPositionLiftPercent100ths = %v, want 2500", v)
 	}
 
@@ -546,7 +546,7 @@ func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	var notes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	status := func() uint8 {
-		v, _ := srv.MatterRead(wcdef.AttrConfigStatus)
+		v, _ := srv.MatterRead(context.Background(), wcdef.AttrConfigStatus)
 		return v.(uint8)
 	}
 	if got := status(); got != 0x09 {

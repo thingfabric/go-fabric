@@ -39,7 +39,10 @@ import (
 // read by the gate.
 type handFormServer struct{ id uint32 }
 
-func (handFormServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (handFormServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
+
 func (handFormServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
 }

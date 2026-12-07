@@ -46,7 +46,7 @@ func setpointPayload(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum, amount 
 
 func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 	t.Helper()
-	raw, ok := srv.MatterRead(attrID)
+	raw, ok := srv.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("MatterRead(0x%04X): ok = false", attrID)
 	}
@@ -172,7 +172,7 @@ func TestSetpointRaiseLowerCoolOnlyBothMovesTheCoolingSetpoint(t *testing.T) {
 	}
 	// Without HEAT the heating setpoint is not even readable, so the
 	// Both arm cannot have written one a controller would then see.
-	if _, ok := srv.MatterRead(attrOccupiedHeatingSetpint); ok {
+	if _, ok := srv.MatterRead(context.Background(), attrOccupiedHeatingSetpint); ok {
 		t.Error("OccupiedHeatingSetpoint answered on a COOL-only server")
 	}
 }
@@ -227,7 +227,7 @@ func TestThermostatLocalTemperatureIsNullableAndSettable(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
 
-	raw, ok := srv.MatterRead(attrLocalTemperature)
+	raw, ok := srv.MatterRead(context.Background(), attrLocalTemperature)
 	if !ok {
 		t.Fatal("LocalTemperature: ok = false, want present-with-null")
 	}
@@ -243,7 +243,7 @@ func TestThermostatLocalTemperatureIsNullableAndSettable(t *testing.T) {
 
 	// Back to null when the sensor drops out.
 	srv.SetLocalTemperature(nil)
-	raw, ok = srv.MatterRead(attrLocalTemperature)
+	raw, ok = srv.MatterRead(context.Background(), attrLocalTemperature)
 	if !ok || raw != nil {
 		t.Errorf("LocalTemperature = %v (ok=%v), want present-with-null again", raw, ok)
 	}
@@ -265,21 +265,21 @@ func TestThermostatReadsEveryAdvertisedAttribute(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			for _, attrID := range srv.MatterDescribe().Attributes {
-				if _, ok := srv.MatterRead(attrID); !ok {
+				if _, ok := srv.MatterRead(context.Background(), attrID); !ok {
 					t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is advertised", attrID)
 				}
 			}
 			// The two universal globals are answered by the server
 			// itself; nothing upstream fills them in.
-			if _, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); !ok {
+			if _, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); !ok {
 				t.Error("FeatureMap: ok = false")
 			}
-			if _, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision); !ok {
+			if _, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); !ok {
 				t.Error("ClusterRevision: ok = false")
 			}
 			// ThermostatRunningMode (0x001E) needs the AUTO feature and
 			// this server never serves it.
-			if _, ok := srv.MatterRead(0x001E); ok {
+			if _, ok := srv.MatterRead(context.Background(), 0x001E); ok {
 				t.Error("ThermostatRunningMode answered, but the server does not implement it")
 			}
 		})
@@ -297,7 +297,7 @@ func TestThermostatReportableAttributesAreReadable(t *testing.T) {
 		t.Fatal("description Reportable is empty; LocalTemperature and SystemMode change at runtime")
 	}
 	for _, attrID := range reportable {
-		if _, ok := srv.MatterRead(attrID); !ok {
+		if _, ok := srv.MatterRead(context.Background(), attrID); !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, but the attribute is reportable", attrID)
 		}
 	}
@@ -355,7 +355,7 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 		// The value a controller reads is still the derived one:
 		// CoolingAndHeating (4) for a HEAT+COOL server
 		// (thermostat-cluster.element.ts:517-521 ControlSequenceOfOperationEnum).
-		raw, ok := srv.MatterRead(0x001B)
+		raw, ok := srv.MatterRead(context.Background(), 0x001B)
 		if !ok || raw.(uint8) != 4 {
 			t.Errorf("ControlSequenceOfOperation = %v, want 4 (CoolingAndHeating)", raw)
 		}
@@ -386,7 +386,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, attrSystemMode, uint8(3)); err != nil {
 		t.Fatalf("SystemMode Cool refused on a COOL-only server: %v", err)
 	}
-	raw, ok := srv.MatterRead(attrSystemMode)
+	raw, ok := srv.MatterRead(context.Background(), attrSystemMode)
 	if !ok || raw.(uint8) != 3 {
 		t.Errorf("SystemMode = %v, want 3 (Cool)", raw)
 	}

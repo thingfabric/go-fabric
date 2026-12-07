@@ -184,7 +184,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 		auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4}, 5),
 		auxEntry(1, []datatype.EndpointNumber{5, 6}, 5),
 	}
-	v, ok := acl.MatterRead(0x0007)
+	v, ok := acl.MatterRead(context.Background(), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
@@ -230,7 +230,7 @@ func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 
 	src.emit(auxEntry(1, []datatype.EndpointNumber{1, 2, 3, 4, 5, 6}, 1, 2, 3, 4, 5, 6))
 
-	v, ok := acl.MatterRead(0x0007)
+	v, ok := acl.MatterRead(context.Background(), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}
@@ -301,7 +301,7 @@ func realACL(t *testing.T, p *fabrictest.Pair, fabric datatype.FabricIndex) []co
 	t.Helper()
 	var out []core.AccessControlEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
-		v, ok := n.Root().AccessControl.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, fabric), 0x0000)
+		v, ok := n.Root().AccessControl.MatterRead(im.WithFabricFilter(context.Background(), true, fabric), 0x0000)
 		if !ok {
 			return errors.New("ACL unreadable")
 		}
@@ -318,7 +318,7 @@ func auxiliaryACL(t *testing.T, p *fabrictest.Pair) []core.AccessControlAuxiliar
 	t.Helper()
 	var out []core.AccessControlAuxiliaryEntryStruct
 	if err := p.Device.Act(func(n *node.Node) error {
-		v, ok := n.Root().AccessControl.MatterRead(0x0007)
+		v, ok := n.Root().AccessControl.MatterRead(context.Background(), 0x0007)
 		if !ok {
 			return errors.New("AuxiliaryAcl unreadable")
 		}

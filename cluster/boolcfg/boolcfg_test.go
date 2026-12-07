@@ -121,7 +121,7 @@ func full(d def.Delegate) boolcfg.Config {
 
 func read(t *testing.T, srv *boolcfg.Server, attr datatype.AttributeID) any {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}

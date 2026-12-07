@@ -19,7 +19,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 	t.Parallel()
 	read := func(p *PowerSourceConfiguration) []datatype.EndpointNumber {
 		t.Helper()
-		v, ok := p.MatterRead(pscfgdef.AttrSources)
+		v, ok := p.MatterRead(context.Background(), pscfgdef.AttrSources)
 		l, isList := v.([]datatype.EndpointNumber)
 		if !ok || !isList {
 			t.Fatalf("Sources = %#v (%v)", v, ok)

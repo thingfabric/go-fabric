@@ -454,7 +454,7 @@ func NewWindowCoveringServer(cfg Config) *WindowCoveringServer {
 // globals. The dispatcher synthesises only the list-valued globals; a
 // server that leaves FeatureMap and ClusterRevision to it answers
 // UnsupportedAttribute on every wildcard read.
-func (s *WindowCoveringServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *WindowCoveringServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}

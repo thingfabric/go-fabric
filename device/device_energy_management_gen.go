@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	deviceenergymanagementdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	deviceenergymanagementmodedef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	"thingfabric.dev/go-fabric/datatype"
@@ -52,8 +53,8 @@ type DeviceEnergyManagement struct{ *Device }
 // NewDeviceEnergyManagement returns a DeviceEnergyManagement device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DeviceEnergyManagementID (see [New]).
-func NewDeviceEnergyManagement(opts Options, decls ...Declaration) (*DeviceEnergyManagement, error) {
-	d, err := FromSpec(Spec{Type: DeviceEnergyManagementID, Options: opts, Declarations: decls})
+func NewDeviceEnergyManagement(ctx context.Context, opts Options, decls ...Declaration) (*DeviceEnergyManagement, error) {
+	d, err := FromSpec(ctx, Spec{Type: DeviceEnergyManagementID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

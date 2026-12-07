@@ -231,14 +231,14 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	ctx := context.Background()
 	s := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
 	const csoo, deadband uint32 = 0x001B, 0x0019
-	before, _ := s.MatterRead(datatype.AttributeID(csoo))
+	before, _ := s.MatterRead(context.Background(), datatype.AttributeID(csoo))
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(4)); err != nil {
 		t.Fatalf("write ControlSequenceOfOperation=4: %v", err)
 	}
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(2)); err != nil {
 		t.Fatalf("write ControlSequenceOfOperation=2: %v", err)
 	}
-	if after, _ := s.MatterRead(datatype.AttributeID(csoo)); after != before {
+	if after, _ := s.MatterRead(context.Background(), datatype.AttributeID(csoo)); after != before {
 		t.Errorf("ControlSequenceOfOperation changed %v -> %v; the write must be ignored", before, after)
 	}
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(6)); !isConstraintError(err) {
@@ -247,7 +247,7 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); err != nil {
 		t.Fatalf("write MinSetpointDeadBand=5: %v", err)
 	}
-	if v, _ := s.MatterRead(datatype.AttributeID(deadband)); v != int8(20) {
+	if v, _ := s.MatterRead(context.Background(), datatype.AttributeID(deadband)); v != int8(20) {
 		t.Errorf("MinSetpointDeadBand = %v after an ignored write, want 20", v)
 	}
 	for _, bad := range []int16{-1, 128} {
@@ -280,7 +280,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, s *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 		t.Helper()
-		v, ok := s.MatterRead(attrID)
+		v, ok := s.MatterRead(context.Background(), attrID)
 		if !ok {
 			t.Fatalf("attribute 0x%04X not served", attrID)
 		}

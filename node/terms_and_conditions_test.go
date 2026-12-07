@@ -155,7 +155,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := newNode(t, cfg)
-	if v, _ := again.Root().GeneralCommissioning.MatterRead(gencommdef.AttrTcAcceptedVersion); v.(uint16) != 1 {
+	if v, _ := again.Root().GeneralCommissioning.MatterRead(context.Background(), gencommdef.AttrTcAcceptedVersion); v.(uint16) != 1 {
 		t.Fatalf("TcAcceptedVersion after restart = %v, want 1", v)
 	}
 }

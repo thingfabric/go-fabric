@@ -45,7 +45,7 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	if m.moves != moves {
 		t.Errorf("the mover was driven to the outstanding target while latched (%d MoveTo calls, want %d)", m.moves, moves)
 	}
-	if v, _ := srv.MatterRead(closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
+	if v, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); v != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState %v, want Stopped unchanged", v)
 	}
 }

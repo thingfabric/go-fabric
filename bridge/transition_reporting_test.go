@@ -25,7 +25,9 @@ type transitioningServer struct {
 	quiesced int
 }
 
-func (*transitioningServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
+func (*transitioningServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return uint8(0), true
+}
 
 func (*transitioningServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

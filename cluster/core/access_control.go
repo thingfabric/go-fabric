@@ -496,7 +496,6 @@ func (a *AccessControl) persistExtension(ctx context.Context, fabric datatype.Fa
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer           = (*AccessControl)(nil)
-	_ contract.FabricScopedReader      = (*AccessControl)(nil)
 	_ contract.EventReceiver           = (*AccessControl)(nil)
 	_ contract.ClusterDataVersion      = (*AccessControl)(nil)
 	_ contract.FabricScopedState       = (*AccessControl)(nil)
@@ -676,16 +675,16 @@ func (a *AccessControl) MatterHeldFabrics() []datatype.FabricIndex {
 	return out
 }
 
-// MatterRead implements [contract.ClusterServer]. It has no request behind
-// it: Acl and Extension carry every fabric's entries whole, as
-// [AccessControl.MatterReadFiltered] serves a local read.
-func (a *AccessControl) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it: Acl and
+// Extension carry every fabric's entries whole, as a local read is
+// served.
+func (a *AccessControl) readPlain(attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(context.Background())
 	return a.readSettled(attrID)
 }
 
 // readSettled is MatterRead after the owed synchronisation was settled:
-// a read settles once, so MatterReadFiltered, which settled already,
+// a read settles once, so readScoped, which settled already,
 // serves its non-list attributes here (#621).
 func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
@@ -721,7 +720,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader].
+// readScoped is MatterRead's read by its reader.
 // AccessControl.ACL is a fabric-scoped attribute per Matter §9.10.5.3
 // — every entry carries a FabricIndex and the wire MUST return only
 // entries for the requesting fabric when FabricFiltered=true. Apple
@@ -752,7 +751,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 // The read settles an owed auxiliary synchronisation once, before it
 // serves any attribute: the fall-through serves MatterRead's attributes
 // without settling a second time.
-func (a *AccessControl) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (a *AccessControl) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(ctx)
 	if attrID == accessControlAttrAuxiliaryACL {
 		filtered, fabricIndex := im.FabricFilterFromContext(ctx)
@@ -779,6 +778,20 @@ func (a *AccessControl) MatterReadFiltered(ctx context.Context, attrID datatype.
 		}
 	}
 	return a.listRead(ctx, attrID, fabrics)
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [AccessControl.readScoped] for a reader its value depends on, and
+// [AccessControl.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (a *AccessControl) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := a.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, a.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return a.readPlain(attrID)
 }
 
 // localListRead is the Acl or Extension read of a local actor — a read
@@ -1424,10 +1437,11 @@ func (a *AccessControl) describeEvents() []datatype.EventID {
 // packages/model/src/standard/elements/access-control.element.ts:28,32.
 func (a *AccessControl) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
-		ID:         accessControlClusterID,
-		Attributes: a.describeAttributes(),
-		Events:     a.describeEvents(),
-		Reportable: []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension},
+		ID:           accessControlClusterID,
+		FilteredRead: true,
+		Attributes:   a.describeAttributes(),
+		Events:       a.describeEvents(),
+		Reportable:   []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension},
 		ReadPrivilege: map[datatype.AttributeID]uint8{
 			accessControlAttrACL:          accessControlPrivilegeAdminister,
 			accessControlAttrExtension:    accessControlPrivilegeAdminister,

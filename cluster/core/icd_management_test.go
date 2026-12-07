@@ -134,11 +134,11 @@ func TestICDManagementDefaults(t *testing.T) {
 		icddef.AttrIcdCounter:                uint32(0),
 		cluster.AttrGlobalFeatureMap:         uint32(icddef.FeatureCheckInProtocolSupport),
 	} {
-		if v, ok := s.MatterRead(attr); !ok || v != want {
+		if v, ok := s.MatterRead(context.Background(), attr); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, v, ok, want)
 		}
 	}
-	if _, ok := s.MatterRead(icddef.AttrOperatingMode); ok {
+	if _, ok := s.MatterRead(context.Background(), icddef.AttrOperatingMode); ok {
 		t.Error("OperatingMode served without LITS")
 	}
 	if _, err := s.MatterWrite(context.Background(), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
@@ -253,11 +253,11 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		// fabric whole; on the wire the dispatcher reduces another fabric's
 		// entry to its index
 		// (TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields).
-		filtered, _ := s.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), icddef.AttrRegisteredClients)
+		filtered, _ := s.MatterRead(im.WithFabricFilter(context.Background(), true, 2), icddef.AttrRegisteredClients)
 		if l := filtered.(spec.List[icddef.MonitoringRegistrationStruct]); len(l) != 1 || l[0].CheckInNodeId != 0x20 {
 			t.Fatalf("filtered %+v", l)
 		}
-		unfiltered, _ := s.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 2), icddef.AttrRegisteredClients)
+		unfiltered, _ := s.MatterRead(im.WithFabricFilter(context.Background(), false, 2), icddef.AttrRegisteredClients)
 		l := unfiltered.(spec.List[icddef.MonitoringRegistrationStruct])
 		if len(l) != 3 || l[0].FabricIndex != 1 || l[2].CheckInNodeId != 0x20 {
 			t.Fatalf("unfiltered %+v", l)
@@ -485,7 +485,7 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 		if got := slices.Contains(s.MatterDescribe().Attributes, icddef.AttrUserActiveModeTriggerInstruction); got != tc.served {
 			t.Errorf("instruction %q: AttributeList lists UserActiveModeTriggerInstruction %v, want %v", tc.instruction, got, tc.served)
 		}
-		v, ok := s.MatterRead(icddef.AttrUserActiveModeTriggerInstruction)
+		v, ok := s.MatterRead(context.Background(), icddef.AttrUserActiveModeTriggerInstruction)
 		if ok != tc.served || (ok && v != tc.instruction) {
 			t.Errorf("instruction %q: read (%v, %v), want served %v", tc.instruction, v, ok, tc.served)
 		}

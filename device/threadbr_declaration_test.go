@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -38,7 +39,7 @@ func fakeBorderRouter(t *testing.T) *otbr.BorderRouter {
 func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	t.Parallel()
 	br := fakeBorderRouter(t)
-	d, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
 		tbrmdef.Declare{BorderRouter: br, Features: tbrmdef.FeaturePanChange},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures})...)
 	if err != nil {
@@ -58,11 +59,11 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	if _, ok := d.ThreadNetworkDiagnostics().Underlying().(*threadbr.DiagnosticsServer); !ok {
 		t.Fatalf("ThreadNetworkDiagnostics is %T", d.ThreadNetworkDiagnostics().Underlying())
 	}
-	if fm, _ := d.ThreadNetworkDiagnostics().Underlying().MatterRead(spec.AttrFeatureMap); fm != uint32(threadbr.DiagnosticsFeatures) {
+	if fm, _ := d.ThreadNetworkDiagnostics().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(threadbr.DiagnosticsFeatures) {
 		t.Errorf("diagnostics FeatureMap %v", fm)
 	}
 
-	plain, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey("plain"), Name: "plain"}, required("ThreadBorderRouter")...)
+	plain, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("plain"), Name: "plain"}, required("ThreadBorderRouter")...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 // (threadbr.DiagnosticsFeatures, chip's camera-app root FeatureMap 0x000F).
 func TestThreadBorderRouterServesTheFourCounts(t *testing.T) {
 	t.Parallel()
-	d, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey("tbr"), Name: "tbr"}, required("ThreadBorderRouter",
 		tbrmdef.Declare{BorderRouter: fakeBorderRouter(t)},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures})...)
 	if err != nil {

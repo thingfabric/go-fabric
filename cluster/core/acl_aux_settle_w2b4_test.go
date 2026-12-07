@@ -32,7 +32,7 @@ func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 		uint32(accessControlAttrSubjectsPerAccessControl),
 	} {
 		src.reads.Store(0)
-		if _, ok := a.MatterReadFiltered(rctx, datatype.AttributeID(attr)); !ok {
+		if _, ok := a.MatterRead(rctx, datatype.AttributeID(attr)); !ok {
 			t.Fatalf("attribute %#x: read failed", attr)
 		}
 		if n := src.reads.Load(); n != 1 {
@@ -56,7 +56,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	a.syncAuxiliary(ctx, true) // a change whose synchronisation fails
 	for range 5 {
 		for _, attr := range []uint32{uint32(accessControlAttrACL), uint32(cluster.AttrGlobalClusterRevision), uint32(accessControlAttrAuxiliaryACL)} {
-			a.MatterReadFiltered(rctx, datatype.AttributeID(attr))
+			a.MatterRead(rctx, datatype.AttributeID(attr))
 		}
 	}
 	if n := h.count(slog.LevelWarn); n != 1 {
@@ -67,7 +67,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	}
 
 	src.failing.Store(false)
-	a.MatterReadFiltered(rctx, cluster.AttrGlobalClusterRevision) // settles
+	a.MatterRead(rctx, cluster.AttrGlobalClusterRevision) // settles
 	a.mu.RLock()
 	owed := a.auxOwed
 	a.mu.RUnlock()
@@ -76,7 +76,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	}
 	src.failing.Store(true)
 	a.syncAuxiliary(ctx, true)
-	a.MatterReadFiltered(rctx, cluster.AttrGlobalClusterRevision)
+	a.MatterRead(rctx, cluster.AttrGlobalClusterRevision)
 	if n := h.count(slog.LevelWarn); n != 2 {
 		t.Errorf("a new debt after recovery: %d Warns in all, want 2", n)
 	}

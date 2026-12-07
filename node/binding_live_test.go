@@ -291,7 +291,7 @@ func waitLive(t *testing.T, what string, cond func() bool) {
 }
 
 func onOff(srv *onoff.Server) bool {
-	v, _ := srv.MatterRead(onoffdef.AttrOnOff)
+	v, _ := srv.MatterRead(context.Background(), onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }
@@ -323,7 +323,7 @@ func TestLiveBinding(t *testing.T) {
 		c.Logger = slog.New(dutLog)
 	}, func(n *node.Node) error {
 		var err error
-		if sw, err = device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
+		if sw, err = device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
 			return err
 		}
 		return n.Aggregator().Add(context.Background(), sw)
@@ -553,7 +553,7 @@ func TestLiveBinding(t *testing.T) {
 	// the binding manager registers it (BindingServer.ts:120-126), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)
-	sw2, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

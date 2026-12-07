@@ -39,7 +39,7 @@ type scriptedOnOff struct {
 	dataRuns int // cmdData invocations: the effect a response command had
 }
 
-func (s *scriptedOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *scriptedOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if attrID == 0x0000 {

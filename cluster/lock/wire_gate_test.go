@@ -21,18 +21,18 @@ import (
 // and is validated by neither.
 func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd datatype.CommandID, fields any) (any, error) {
 	var features uint32
-	if v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); ok {
+	if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); ok {
 		features, _ = v.(uint32)
 	}
 	def := spec.Lookup(srv.MatterDescribe().ID)
-	if err := specserver.CheckRequest(ctx, def, features, cmd, fields, srv.MatterRead); err != nil {
+	if err := specserver.CheckRequest(ctx, def, features, cmd, fields, specserver.LocalRead(srv)); err != nil {
 		return nil, err
 	}
 	resp, err := srv.MatterInvoke(ctx, cmd, fields)
 	if err != nil {
 		return resp, err
 	}
-	if err := specserver.CheckResponse(ctx, def, features, cmd, fields, resp, srv.MatterRead); err != nil {
+	if err := specserver.CheckResponse(ctx, def, features, cmd, fields, resp, specserver.LocalRead(srv)); err != nil {
 		return nil, err
 	}
 	return resp, nil

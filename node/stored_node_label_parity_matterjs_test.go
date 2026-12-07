@@ -37,7 +37,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 		cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		bi := n.Root().BasicInformation
-		if v, _ := bi.MatterRead(bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != strings.Repeat("日", 10) {
+		if v, _ := bi.MatterRead(context.Background(), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != strings.Repeat("日", 10) {
 			t.Fatalf("NodeLabel %v, want 10 × 日", v)
 		}
 		if _, err := bi.MatterWrite(contract.WithOrigin(context.WithoutCancel(ctx), contract.OriginHostSet), bidef.AttrLocation, "DE"); err != nil {
@@ -84,7 +84,7 @@ func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 			if srv.MatterDescribe().ID != userlabeldef.ClusterID {
 				continue
 			}
-			v, _ := srv.MatterRead(userlabeldef.AttrLabelList)
+			v, _ := srv.MatterRead(context.Background(), userlabeldef.AttrLabelList)
 			list, _ := v.(spec.List[userlabeldef.LabelStruct])
 			if len(list) != 1 || list[0].Label != strings.Repeat("é", 8) || list[0].Value != "v" {
 				t.Errorf("endpoint %d LabelList %+v, want one entry 8 × é = v", ep.ID, v)

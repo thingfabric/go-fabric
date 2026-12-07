@@ -56,7 +56,7 @@ func TestProviderKeepUnderServerLockW2B6(t *testing.T) {
 	run(func(int) { _ = p.MatterHeldFabrics() })
 	run(func(int) { p.AttachPeerConnector(&fakePeers{}) })
 	run(func(i int) { _ = p.End(context.Background(), uint16(i%4), 0) })
-	run(func(int) { _, _ = p.MatterRead(wpdef.AttrCurrentSessions) })
+	run(func(int) { _, _ = p.MatterRead(context.Background(), wpdef.AttrCurrentSessions) })
 	wg.Wait()
 }
 
@@ -88,6 +88,6 @@ func TestRequestorKeepUnderServerLockW2B6(t *testing.T) {
 	})
 	run(func(int) { _ = r.Sessions() })
 	run(func(int) { _ = r.MatterHeldFabrics() })
-	run(func(int) { _, _ = r.MatterRead(wrdef.AttrCurrentSessions) })
+	run(func(int) { _, _ = r.MatterRead(context.Background(), wrdef.AttrCurrentSessions) })
 	wg.Wait()
 }

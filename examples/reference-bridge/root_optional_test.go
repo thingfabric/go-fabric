@@ -63,7 +63,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := testNode(t, newFleet(), path)
-	if v, _ := userLabel(second).MatterRead(userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), want) {
+	if v, _ := userLabel(second).MatterRead(context.Background(), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), want) {
 		t.Errorf("after restart LabelList %v, want %v", v, want)
 	}
 }

@@ -270,7 +270,7 @@ func (n *ThreadNetworkCommissioning) MatterDescribe() contract.ClusterDescriptio
 // GetMaxNetworks, GenericNetworkCommissioningThreadDriver.h:103), the
 // staged network with its Extended PAN ID as the network id (GTD
 // :354-385), SupportedThreadFeatures and ThreadVersion (:1102-1108).
-func (n *ThreadNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	switch attrID {

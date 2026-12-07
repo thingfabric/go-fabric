@@ -259,7 +259,7 @@ func TestOTAPushFromTheController(t *testing.T) {
 	if !slices.Equal(statuses, wantPushStatuses) {
 		t.Errorf("statuses %v, want %v in this order", statuses, wantPushStatuses)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
 		t.Errorf("device SoftwareVersion %v, want 2", v)
 	}
 	if q := mgr.QueuedUpdates(); len(q) != 0 {

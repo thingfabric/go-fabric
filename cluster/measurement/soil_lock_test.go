@@ -4,6 +4,7 @@
 package measurement
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ type reentrantSoil struct {
 func (s *reentrantSoil) MatterFloatValue() (float64, bool) {
 	if !s.nested {
 		s.nested = true
-		s.srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		s.srv.MatterRead(context.Background(), soildef.AttrSoilMoistureMeasuredValue)
 	}
 	return s.value, s.observed
 }
@@ -35,7 +36,7 @@ func TestSoilSourceReadWithoutTheLock(t *testing.T) {
 	src.srv = srv
 	got := make(chan any, 1)
 	go func() {
-		v, _ := srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		v, _ := srv.MatterRead(context.Background(), soildef.AttrSoilMoistureMeasuredValue)
 		got <- v
 	}()
 	select {

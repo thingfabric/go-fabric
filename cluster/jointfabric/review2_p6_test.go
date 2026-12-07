@@ -470,7 +470,7 @@ func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
 	mustOK(t, d.SetAnchorRootCA(ctx, []byte{1, 2, 3}))
 	keySets := func(ctx context.Context) int {
-		v, ok := d.MatterReadFiltered(ctx, dsdef.AttrGroupKeySetList)
+		v, ok := d.MatterRead(ctx, dsdef.AttrGroupKeySetList)
 		if !ok {
 			t.Fatal("GroupKeySetList not read")
 		}
@@ -484,12 +484,12 @@ func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 		t.Fatalf("fabric 2 read %d key sets", n)
 	}
 	for id := range attrIDs() {
-		v, ok := d.MatterReadFiltered(peerOf(2), id)
+		v, ok := d.MatterRead(peerOf(2), id)
 		if !ok || v == nil {
 			t.Errorf("attribute 0x%04X of fabric 2: %v %v", id, v, ok)
 		}
 	}
-	if v, _ := d.MatterReadFiltered(peerOf(2), dsdef.AttrAnchorRootCa); len(v.([]byte)) != 0 {
+	if v, _ := d.MatterRead(peerOf(2), dsdef.AttrAnchorRootCa); len(v.([]byte)) != 0 {
 		t.Fatalf("fabric 2 read AnchorRootCA %X", v)
 	}
 	if n := keySets(peerOf(1)); n != 1 {
@@ -711,7 +711,7 @@ func TestEveryAttributeIsWithheld(t *testing.T) {
 		t.Fatalf("definition %d attributes, allAttrs %d", len(dsdef.Definition.Attributes), len(allAttrs))
 	}
 	for _, a := range dsdef.Definition.Attributes {
-		got, ok := d.MatterReadFiltered(peerOf(2), a.ID)
+		got, ok := d.MatterRead(peerOf(2), a.ID)
 		want, known := withheld(a.ID)
 		if !ok || !known || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s (0x%04X) of fabric 2: %#v %v", a.Name, a.ID, got, ok)
@@ -786,7 +786,7 @@ func TestAReusedIndexIsNotTheAnchor(t *testing.T) {
 	}
 	table.fabrics[0].RootPublicKey = []byte{4, 0xB}
 	mustOK(t, d3.SetFriendlyName(ctx, "x"))
-	if v, _ := d3.MatterReadFiltered(peerOf(4), dsdef.AttrFriendlyName); v != "" {
+	if v, _ := d3.MatterRead(peerOf(4), dsdef.AttrFriendlyName); v != "" {
 		t.Fatalf("a fabric of another root read FriendlyName %q", v)
 	}
 }
@@ -896,7 +896,7 @@ func TestIdentityAdoptionReports(t *testing.T) {
 	if d.MatterDataVersion() == dv {
 		t.Fatal("the adoption reported nothing")
 	}
-	if v, _ := d.MatterReadFiltered(peerOf(4), dsdef.AttrFriendlyName); v != "x" {
+	if v, _ := d.MatterRead(peerOf(4), dsdef.AttrFriendlyName); v != "x" {
 		t.Fatalf("the anchor reads FriendlyName %q", v)
 	}
 

@@ -28,7 +28,9 @@ func (p *p10Plug) Spec() endpoint.Spec { return p.spec }
 // mode.
 type p10Singleton struct{}
 
-func (p10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (p10Singleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (p10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

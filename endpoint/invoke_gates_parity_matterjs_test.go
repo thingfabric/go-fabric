@@ -31,7 +31,7 @@ type gateServer struct {
 	invokes int
 }
 
-func (s *gateServer) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *gateServer) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	v, ok := s.vals[a]
 	return v, ok
 }

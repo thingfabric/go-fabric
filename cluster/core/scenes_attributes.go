@@ -212,7 +212,7 @@ func (s *ScenesManagement) captureValues() []SceneClusterValues {
 		}
 		cv := SceneClusterValues{ClusterID: srv.MatterDescribe().ID}
 		for _, a := range attrs {
-			raw, ok := srv.MatterRead(a.id)
+			raw, ok := srv.MatterRead(context.Background(), a.id)
 			if !ok {
 				continue
 			}
@@ -340,7 +340,7 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 		switch cv.ClusterID {
 		case 0x0006:
 			if v, ok := get(cv, 0x0000); ok && !v.Null {
-				current, _ := srv.MatterRead(0x0000)
+				current, _ := srv.MatterRead(ctx, 0x0000)
 				if b, isBool := current.(bool); isBool && b == (v.Unsigned == 1) {
 					continue
 				}

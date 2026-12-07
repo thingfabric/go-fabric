@@ -5,6 +5,7 @@ package device
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"reflect"
@@ -112,7 +113,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if req, listed := d.Type().Server(tc.cluster); listed {
 				def = req.Definition
 			}
-			fm, _ := srv.MatterRead(spec.AttrFeatureMap)
+			fm, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap)
 			features, _ := fm.(uint32)
 			inst, err := specserver.NewElements(def, specserver.Selection{Features: features})
 			if err != nil {
@@ -190,7 +191,7 @@ func TestADefaultSelectionKeepsTheGeneratedServer(t *testing.T) {
 // DimmableLightDevice's LevelControlServer and OnOffServer do.
 func TestDimmableLightCouplesItsServers(t *testing.T) {
 	t.Parallel()
-	d, err := NewDimmableLight(testOptions("dim"), withInitial(0x0008, map[datatype.AttributeID]any{0x0011: uint8(80)}))
+	d, err := NewDimmableLight(context.Background(), testOptions("dim"), withInitial(0x0008, map[datatype.AttributeID]any{0x0011: uint8(80)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 // BD-Matter-CommandOrigin-PerServerFlag). Issue #658.
 func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 	t.Parallel()
-	d, err := NewDimmableLight(testOptions("dim"))
+	d, err := NewDimmableLight(context.Background(), testOptions("dim"))
 	if err != nil {
 		t.Fatal(err)
 	}

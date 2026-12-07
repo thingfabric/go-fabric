@@ -32,7 +32,7 @@ func (f *fakeColorTemperatureWriter) SetColorTemperatureMireds(_ context.Context
 // server and fails the test if the attribute is absent or has the wrong type.
 func currentMireds(t *testing.T, srv *light.ColorControlServer) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(ccdef.AttrColorTemperatureMireds)
+	v, ok := srv.MatterRead(context.Background(), ccdef.AttrColorTemperatureMireds)
 	if !ok {
 		t.Fatal("MatterRead(ColorTemperatureMireds) returned ok=false")
 	}
@@ -208,7 +208,7 @@ func TestColorControlOptionsWritable(t *testing.T) {
 	if _, err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(1)); err != nil {
 		t.Fatalf("write Options 1: %v", err)
 	}
-	if v, _ := s.MatterRead(ccdef.AttrOptions); v != uint8(1) {
+	if v, _ := s.MatterRead(context.Background(), ccdef.AttrOptions); v != uint8(1) {
 		t.Fatalf("Options = %v, want 1", v)
 	}
 	_, err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(0x80))
@@ -216,7 +216,7 @@ func TestColorControlOptionsWritable(t *testing.T) {
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("an undefined bit: %v, want CONSTRAINT_ERROR", err)
 	}
-	if v, _ := s.MatterRead(ccdef.AttrOptions); v != uint8(1) {
+	if v, _ := s.MatterRead(context.Background(), ccdef.AttrOptions); v != uint8(1) {
 		t.Fatalf("a refused write changed Options to %v", v)
 	}
 }

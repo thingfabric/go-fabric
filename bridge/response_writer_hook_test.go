@@ -25,7 +25,9 @@ type answering struct {
 	resp any
 }
 
-func (answering) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (answering) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (answering) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

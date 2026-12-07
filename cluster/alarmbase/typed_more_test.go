@@ -55,13 +55,13 @@ func TestTypedSetThresholds(t *testing.T) {
 	if err := s.Set(tma.Patch{MajorOverTemperatureThreshold: alarm(int16(6000))}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(tma.AttrMajorOverTemperatureThreshold); v != int16(6000) {
+	if v, _ := srv.MatterRead(context.Background(), tma.AttrMajorOverTemperatureThreshold); v != int16(6000) {
 		t.Errorf("MajorOver = %v", v)
 	}
 	if err := s.Set(tma.Patch{CriticalOverTemperatureThreshold: alarm(int16(9500)), Mask: alarm(tma.AlarmBitmap(0x1))}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(tma.AttrCriticalOverTemperatureThreshold); v != int16(9500) || srv.Mask() != 0x1 {
+	if v, _ := srv.MatterRead(context.Background(), tma.AttrCriticalOverTemperatureThreshold); v != int16(9500) || srv.Mask() != 0x1 {
 		t.Errorf("CriticalOver = %v, Mask 0x%X", v, srv.Mask())
 	}
 }

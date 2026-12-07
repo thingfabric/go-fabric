@@ -62,7 +62,7 @@ func (p *plug) MatterClusterServers() []contract.ClusterServer {
 }
 
 func onOff(srv *onoff.Server) bool {
-	v, _ := srv.MatterRead(onoffdef.AttrOnOff)
+	v, _ := srv.MatterRead(context.Background(), onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }
@@ -111,7 +111,7 @@ func startHarness(t *testing.T, edit func(*node.Config)) *harness {
 	if err := n.Aggregator().Add(context.Background(), &plug{key: "plug", srv: srv}); err != nil {
 		t.Fatal(err)
 	}
-	sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +494,7 @@ func TestReferenceController(t *testing.T) {
 // the tool decides by. The server itself stays mounted.
 func hideGroupcast(t *testing.T, n *node.Node) {
 	t.Helper()
-	v, ok := n.Root().Descriptor.MatterRead(0x0001)
+	v, ok := n.Root().Descriptor.MatterRead(context.Background(), 0x0001)
 	ids, _ := v.([]datatype.ClusterID)
 	if !ok || len(ids) == 0 {
 		t.Fatalf("root ServerList %v", v)
@@ -566,7 +566,7 @@ func TestReferenceControllerOTA(t *testing.T) {
 			t.Fatalf("ota serve lacks %q:\n%s", want, out)
 		}
 	}
-	if v, _ := h.n.Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := h.n.Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
 		t.Errorf("the harness's SoftwareVersion %v, want 2", v)
 	}
 }

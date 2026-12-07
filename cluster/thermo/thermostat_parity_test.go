@@ -57,14 +57,14 @@ func TestParity_Thermostat_SystemMode_ControlSequenceConsistency(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			v, ok := tc.srv.MatterRead(0x001C) // SystemMode
+			v, ok := tc.srv.MatterRead(context.Background(), 0x001C) // SystemMode
 			if !ok {
 				t.Fatal("SystemMode: ok=false")
 			}
 			if got := v.(uint8); got != tc.wantMode {
 				t.Errorf("SystemMode = %d, want %d", got, tc.wantMode)
 			}
-			fv, ok := tc.srv.MatterRead(0xFFFC) // FeatureMap
+			fv, ok := tc.srv.MatterRead(context.Background(), 0xFFFC) // FeatureMap
 			if !ok {
 				t.Fatal("FeatureMap: ok=false")
 			}
@@ -144,7 +144,7 @@ func TestParityMatterJS_Thermostat_SetpointWithinLimitsAccepted(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, 0x0012, int16(2500)); err != nil {
 		t.Fatalf("write within limits: %v", err)
 	}
-	v, _ := srv.MatterRead(0x0012)
+	v, _ := srv.MatterRead(context.Background(), 0x0012)
 	if v.(int16) != 2500 {
 		t.Errorf("OccupiedHeatingSetpoint = %d, want 2500", v.(int16))
 	}
@@ -241,7 +241,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAppliesDelta(t *testing.T) 
 	if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 		t.Fatalf("SetpointRaiseLower: %v", err)
 	}
-	v, _ := srv.MatterRead(0x0012)
+	v, _ := srv.MatterRead(context.Background(), 0x0012)
 	if v.(int16) != 2050 {
 		t.Errorf("OccupiedHeatingSetpoint after raise = %d, want 2050", v.(int16))
 	}
@@ -264,7 +264,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerClampsToLimits(t *testing.T
 	if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 		t.Fatalf("SetpointRaiseLower clamp: %v", err)
 	}
-	v, _ := srv.MatterRead(0x0012)
+	v, _ := srv.MatterRead(context.Background(), 0x0012)
 	if v.(int16) != 3000 {
 		t.Errorf("OccupiedHeatingSetpoint clamped = %d, want 3000", v.(int16))
 	}
@@ -299,8 +299,8 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerModeEnum(t *testing.T) {
 			if _, err := srv.MatterInvoke(ctx, 0x00, fields); err != nil {
 				t.Fatalf("SetpointRaiseLower(mode=%d): %v", tc.mode, err)
 			}
-			heat, _ := srv.MatterRead(0x0012)
-			cool, _ := srv.MatterRead(0x0011)
+			heat, _ := srv.MatterRead(context.Background(), 0x0012)
+			cool, _ := srv.MatterRead(context.Background(), 0x0011)
 			if heat.(int16) != tc.wantHeat || cool.(int16) != tc.wantCool {
 				t.Errorf("mode=%d: heat=%d cool=%d, want heat=%d cool=%d",
 					tc.mode, heat.(int16), cool.(int16), tc.wantHeat, tc.wantCool)
@@ -329,7 +329,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerAcceptsEveryPayloadShape(t 
 			if _, err := srv.MatterInvoke(ctx, 0x00, tc.fields); err != nil {
 				t.Fatalf("SetpointRaiseLower(%T): %v", tc.fields, err)
 			}
-			v, _ := srv.MatterRead(0x0012)
+			v, _ := srv.MatterRead(context.Background(), 0x0012)
 			if v.(int16) != 2050 {
 				t.Errorf("OccupiedHeatingSetpoint = %d, want 2050", v.(int16))
 			}

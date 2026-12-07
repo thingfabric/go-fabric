@@ -19,7 +19,7 @@ import (
 // its own whose command 0 moves attribute 0.
 type counterServer struct{ n atomic.Uint32 }
 
-func (s *counterServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *counterServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}

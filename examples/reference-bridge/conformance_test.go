@@ -106,7 +106,7 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		if srv.MatterDescribe().ID != onoffdef.ClusterID {
 			continue
 		}
-		raw, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+		raw, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 		fm, isU32 := raw.(uint32)
 		if !ok || !isU32 || fm&uint32(onoffdef.FeatureLighting) == 0 {
 			t.Errorf("%s (endpoint %d): OnOff FeatureMap = %v, want the LT bit (%#x) set — the device type mandates the LIGHTING feature",
@@ -203,7 +203,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		if !light.isOn() {
 			t.Fatal("OnWithTimedOff left the light off")
 		}
-		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOnTime); v != uint16(3) {
+		if v, _ := srv.Underlying().MatterRead(context.Background(), onoffdef.AttrOnTime); v != uint16(3) {
 			t.Fatalf("OnTime right after OnWithTimedOff = %v, want 3", v)
 		}
 		// OnTime counts down once per tick (3 -> 2 -> 1) and the tick
@@ -214,7 +214,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		if !light.isOn() {
 			t.Fatal("the light turned off before the OnTime countdown elapsed")
 		}
-		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOnTime); v != uint16(1) {
+		if v, _ := srv.Underlying().MatterRead(context.Background(), onoffdef.AttrOnTime); v != uint16(1) {
 			t.Fatalf("OnTime one nanosecond before the last tick = %v, want 1", v)
 		}
 		time.Sleep(time.Nanosecond)
@@ -222,7 +222,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		if light.isOn() {
 			t.Fatal("the light is still on after OnWithTimedOff(OnTime=3 tenths) elapsed")
 		}
-		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOnTime); v != uint16(0) {
+		if v, _ := srv.Underlying().MatterRead(context.Background(), onoffdef.AttrOnTime); v != uint16(0) {
 			t.Errorf("OnTime after the countdown = %v, want 0", v)
 		}
 		// Every tick reports what it changed — the request that started the
@@ -262,7 +262,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 		}
 		time.Sleep(2 * onOffTick)
 		synctest.Wait()
-		if v, _ := srv.Underlying().MatterRead(onoffdef.AttrOffWaitTime); v != uint16(0) {
+		if v, _ := srv.Underlying().MatterRead(context.Background(), onoffdef.AttrOffWaitTime); v != uint16(0) {
 			t.Fatalf("OffWaitTime after the guard = %v, want 0", v)
 		}
 		reportedMu.Lock()
@@ -289,7 +289,7 @@ func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 	srv := dev.Server(onoffdef.ClusterID)
 	reads := 0
 	light.OnMatterValueChanged(func() {
-		if _, ok := srv.MatterRead(onoffdef.AttrOnTime); ok {
+		if _, ok := srv.MatterRead(context.Background(), onoffdef.AttrOnTime); ok {
 			reads++
 		}
 	})
@@ -326,7 +326,7 @@ func TestLightKeepsItsOnOffStateAcrossDispatches(t *testing.T) {
 		t.Fatalf("write OnTime: %v", err)
 	}
 	again := dev.Spec().Source.MatterClusterServers()[0]
-	if v, _ := again.MatterRead(onoffdef.AttrOnTime); v != uint16(30) {
+	if v, _ := again.MatterRead(context.Background(), onoffdef.AttrOnTime); v != uint16(30) {
 		t.Fatalf("OnTime on the next dispatch = %v, want 30", v)
 	}
 }

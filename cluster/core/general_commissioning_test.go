@@ -80,7 +80,7 @@ func TestGencomm_ClusterID(t *testing.T) {
 func TestGencomm_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	v, ok := gc.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := gc.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -110,7 +110,7 @@ func TestGencomm_FailSafeMaxSecondsDefault(t *testing.T) {
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 0,
 	})
-	v, ok := gc.MatterRead(0x0001) // BasicCommissioningInfo
+	v, ok := gc.MatterRead(context.Background(), 0x0001) // BasicCommissioningInfo
 	if !ok {
 		t.Fatal("BasicCommissioningInfo: ok=false")
 	}
@@ -128,7 +128,7 @@ func TestGencomm_CumulativeFailSafeBumpedToMax(t *testing.T) {
 		FailSafeMaxSeconds:           600,
 		CumulativeFailSafeMaxSeconds: 100, // less than 600
 	})
-	v, ok := gc.MatterRead(0x0001)
+	v, ok := gc.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("BasicCommissioningInfo: ok=false")
 	}
@@ -150,7 +150,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 		CumulativeFailSafeMaxSeconds: 1200,
 	})
 
-	v, ok := gc.MatterRead(0x0000) // Breadcrumb
+	v, ok := gc.MatterRead(context.Background(), 0x0000) // Breadcrumb
 	if !ok {
 		t.Fatal("Breadcrumb: ok=false")
 	}
@@ -159,14 +159,14 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	}
 
 	// BasicCommissioningInfo.
-	v, ok = gc.MatterRead(0x0001)
+	v, ok = gc.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("BasicCommissioningInfo: ok=false")
 	}
 	_ = v.(core.BasicCommissioningInfoStruct)
 
 	// RegulatoryConfig == LocationCapability initially.
-	v, ok = gc.MatterRead(0x0002)
+	v, ok = gc.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("RegulatoryConfig: ok=false")
 	}
@@ -175,7 +175,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	}
 
 	// LocationCapability.
-	v, ok = gc.MatterRead(0x0003)
+	v, ok = gc.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("LocationCapability: ok=false")
 	}
@@ -184,7 +184,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	}
 
 	// SupportsConcurrentConnection.
-	v, ok = gc.MatterRead(0x0004)
+	v, ok = gc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("SupportsConcurrentConnection: ok=false")
 	}
@@ -193,7 +193,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	}
 
 	// FeatureMap == 0.
-	v, ok = gc.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok = gc.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -205,7 +205,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 func TestGencomm_ReadUnknownAttr(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	v, ok := gc.MatterRead(0xDEAD)
+	v, ok := gc.MatterRead(context.Background(), 0xDEAD)
 	if ok || v != nil {
 		t.Fatalf("unknown attr: got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -219,7 +219,7 @@ func TestGencomm_WriteBreadcrumbValid(t *testing.T) {
 	if _, err := gc.MatterWrite(context.Background(), 0x0000, uint64(42)); err != nil {
 		t.Fatalf("MatterWrite Breadcrumb: %v", err)
 	}
-	v, ok := gc.MatterRead(0x0000)
+	v, ok := gc.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Breadcrumb: ok=false")
 	}
@@ -333,7 +333,7 @@ func TestGencomm_ArmFailSafe_SetsBreadcrumb(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
-	v, _ := gc.MatterRead(0x0000)
+	v, _ := gc.MatterRead(context.Background(), 0x0000)
 	if v.(uint64) != 77 {
 		t.Fatalf("Breadcrumb = %v, want 77", v)
 	}
@@ -702,7 +702,7 @@ func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 	if r.ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ErrorCode = %d, want OK", r.ErrorCode)
 	}
-	v, _ := gc.MatterRead(0x0002)
+	v, _ := gc.MatterRead(context.Background(), 0x0002)
 	if v.(uint8) != core.RegulatoryIndoor {
 		t.Fatalf("RegulatoryConfig = %v, want Indoor", v)
 	}
@@ -884,7 +884,7 @@ func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
 	}
-	v, _ := gc.MatterRead(0x0000)
+	v, _ := gc.MatterRead(context.Background(), 0x0000)
 	if v.(uint64) != 42 {
 		t.Fatalf("Breadcrumb after ArmFailSafe = %v, want 42", v)
 	}
@@ -897,7 +897,7 @@ func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
 	if resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ErrorCode != OK")
 	}
-	v, _ = gc.MatterRead(0x0000)
+	v, _ = gc.MatterRead(context.Background(), 0x0000)
 	if v.(uint64) != 0 {
 		t.Fatalf("Breadcrumb after CommissioningComplete = %v, want 0", v)
 	}
@@ -947,8 +947,8 @@ func TestGencomm_Concurrent_Race(t *testing.T) {
 				_, _ = gc.MatterInvoke(ctx, 0x00,
 					gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 			case 1:
-				_, _ = gc.MatterRead(0x0000)
-				_, _ = gc.MatterRead(0x0002)
+				_, _ = gc.MatterRead(context.Background(), 0x0000)
+				_, _ = gc.MatterRead(context.Background(), 0x0002)
 			case 2:
 				_, _ = gc.MatterWrite(ctx, 0x0000, uint64(99))
 			}
@@ -1012,7 +1012,7 @@ func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
 	if !gc.FailSafeArmed() {
 		t.Fatal("the fresh auto-arm armed nothing")
 	}
-	if v, _ := gc.MatterRead(0x0000); v != uint64(5) {
+	if v, _ := gc.MatterRead(context.Background(), 0x0000); v != uint64(5) {
 		t.Fatalf("Breadcrumb after a new PASE session's fresh auto-arm = %v, want the written 5", v)
 	}
 }
@@ -1285,7 +1285,7 @@ func TestGencomm_ArmFailSafeZeroLeavesTheBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	breadcrumb := func() uint64 {
-		v, _ := gc.MatterRead(0x0000)
+		v, _ := gc.MatterRead(context.Background(), 0x0000)
 		return v.(uint64)
 	}
 	arm := func(seconds uint16, crumb uint64) {
@@ -1372,7 +1372,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 					t.Fatalf("ArmFailSafe: %v", err)
 				}
 				awaitFailSafeExpiryHook(t, time.Second, fired)
-				if v, _ := gc.MatterRead(0x0000); v != uint64(0) {
+				if v, _ := gc.MatterRead(context.Background(), 0x0000); v != uint64(0) {
 					t.Fatalf("Breadcrumb after expiry = %v, want 0", v)
 				}
 				mu.Lock()
@@ -1474,7 +1474,7 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the expiry did not reset the Breadcrumb")
 	}
-	if v, _ := gc.MatterRead(0x0000); v != uint64(0) {
+	if v, _ := gc.MatterRead(context.Background(), 0x0000); v != uint64(0) {
 		t.Fatalf("Breadcrumb after expiry = %v, want 0", v)
 	}
 	resp, err := gc.MatterInvoke(fab1, 0x04, nil)

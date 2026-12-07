@@ -67,7 +67,7 @@ func TestAmbientContextConfigValues(t *testing.T) {
 	}
 	// No counting: neither the counting attributes nor ObjectCount.
 	for _, id := range []datatype.AttributeID{def.AttrObjectCountConfig, def.AttrObjectCount, def.AttrObjectIdentified, def.AttrPredictedActivity} {
-		if _, ok := c.MatterRead(id); ok {
+		if _, ok := c.MatterRead(context.Background(), id); ok {
 			t.Errorf("0x%04X served", id)
 		}
 	}

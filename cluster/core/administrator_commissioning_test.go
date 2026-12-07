@@ -75,7 +75,7 @@ func TestAdmComm_ClusterID(t *testing.T) {
 func TestAdmComm_Read_ClusterRevision_IsOne(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrRev)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrRev)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) returned ok=false")
 	}
@@ -87,7 +87,7 @@ func TestAdmComm_Read_ClusterRevision_IsOne(t *testing.T) {
 func TestAdmComm_Read_FeatureMap_IsZero(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrFeatMap)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrFeatMap)
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap) returned ok=false")
 	}
@@ -99,7 +99,7 @@ func TestAdmComm_Read_FeatureMap_IsZero(t *testing.T) {
 func TestAdmComm_Read_WindowStatus_NoController_ReturnsClosed(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrWindow)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrWindow)
 	if !ok {
 		t.Fatal("MatterRead(WindowStatus) returned ok=false")
 	}
@@ -111,7 +111,7 @@ func TestAdmComm_Read_WindowStatus_NoController_ReturnsClosed(t *testing.T) {
 func TestAdmComm_Read_AdminFabricIndex_NoController_ReturnsNull(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrFabric)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrFabric)
 	if !ok {
 		t.Fatal("MatterRead(AdminFabricIndex) returned ok=false")
 	}
@@ -123,7 +123,7 @@ func TestAdmComm_Read_AdminFabricIndex_NoController_ReturnsNull(t *testing.T) {
 func TestAdmComm_Read_AdminVendorID_NoController_ReturnsNull(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrVendor)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrVendor)
 	if !ok {
 		t.Fatal("MatterRead(AdminVendorID) returned ok=false")
 	}
@@ -135,7 +135,7 @@ func TestAdmComm_Read_AdminVendorID_NoController_ReturnsNull(t *testing.T) {
 func TestAdmComm_Read_UnknownAttr_ReturnsFalse(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	_, ok := ac.MatterRead(0xDEAD)
+	_, ok := ac.MatterRead(context.Background(), 0xDEAD)
 	if ok {
 		t.Error("MatterRead(unknown) returned ok=true, want false")
 	}
@@ -153,7 +153,7 @@ func TestAdmComm_Read_WindowStatus_WithController_Enhanced(t *testing.T) {
 	}
 	ac.SetController(ctrl)
 
-	v, ok := ac.MatterRead(admCommAttrWindow)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrWindow)
 	if !ok {
 		t.Fatal("MatterRead(WindowStatus) returned ok=false")
 	}
@@ -175,7 +175,7 @@ func TestAdmComm_Read_AdminFabricIndex_NotNull_ReturnsFabricIndex(t *testing.T) 
 	}
 	ac.SetController(ctrl)
 
-	v, ok := ac.MatterRead(admCommAttrFabric)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrFabric)
 	if !ok {
 		t.Fatal("MatterRead(AdminFabricIndex) returned ok=false")
 	}
@@ -197,7 +197,7 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 	}
 	ac.SetController(ctrl)
 
-	v, ok := ac.MatterRead(admCommAttrVendor)
+	v, ok := ac.MatterRead(context.Background(), admCommAttrVendor)
 	if !ok {
 		t.Fatal("MatterRead(AdminVendorID) returned ok=false")
 	}

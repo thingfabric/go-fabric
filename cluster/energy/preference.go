@@ -178,8 +178,8 @@ func (s *PreferenceServer) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterRead resolves an attribute.
-func (s *PreferenceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *PreferenceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a write to one of the two indexes; the definition

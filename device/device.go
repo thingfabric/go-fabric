@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -170,7 +171,7 @@ var assemblerMounted = map[datatype.ClusterID]string{
 // Mirrors matter.js's construction of an Endpoint from its generated
 // MutableEndpoint type (packages/node/src/devices/dimmable-light.ts:103-116,
 // packages/node/src/endpoint/Endpoint.ts:596-637 at db021da0).
-func New(t *Type, opts Options, decls ...Declaration) (*Device, error) {
+func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Device, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%w: no device type", ErrConfiguration)
 	}
@@ -200,12 +201,12 @@ func New(t *Type, opts Options, decls ...Declaration) (*Device, error) {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	s.clock = &deviceClock{}
-	return buildDevice(t, opts, s)
+	return buildDevice(ctx, t, opts, s)
 }
 
 // buildDevice is New's construction once the declarations are collected; t is
 // the device's own copy.
-func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
+func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Device, error) {
 	clk, _ := s.clock.(*deviceClock)
 	// The Base device type's optional clusters (FixedLabel, UserLabel)
 	// are the type's too when a declaration names them (base.go); eff is
@@ -254,7 +255,7 @@ func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
 	// default that couples to the endpoint's other servers after them —
 	// mounted in the type's order.
 	s.measured = m.ids
-	if d.servers, d.report, err = compose(eff, s, opts); err != nil {
+	if d.servers, d.report, err = compose(ctx, eff, s, opts); err != nil {
 		if errors.Is(err, surface.ErrWithheld) {
 			// The level withheld the device: it serves nothing and
 			// reports its decisions; node.Aggregator.Add of it records
@@ -276,7 +277,7 @@ func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
 	// An attribute matter.js requires a value of when the server
 	// initialises, which neither the model nor the kit gives one, is the
 	// host's to state (decision 17, R2-P5-apidev-10).
-	if refused := d.refusedInitial(); len(refused) > 0 && !s.skipInitialCheck {
+	if refused := d.refusedInitial(ctx); len(refused) > 0 && !s.skipInitialCheck {
 		return nil, initialError(t, refused)
 	}
 
@@ -422,7 +423,7 @@ func onlyHostServer(s *settings, id datatype.ClusterID) bool {
 // `BaseServer.with(features).alter(...)` of the generated device file
 // (ClusterRequirements.ts:137-208, RequirementGenerator.ts:253-296).
 // sibling returns the device's servers built before it.
-func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(datatype.ClusterID) contract.ClusterServer) (contract.ClusterServer, error) {
+func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *settings, sibling func(datatype.ClusterID) contract.ClusterServer) (contract.ClusterServer, error) {
 	def := r.Definition
 	if def == nil {
 		return nil, fmt.Errorf("%w: %s requires %s (0x%04X, conformance %q) and no generated definition is committed for it",
@@ -474,7 +475,7 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(dat
 		heldInitial := maps.Clone(initial)
 		var bindings []func() func()
 		srv, err := factory(defaultBuild{
-			def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
+			ctx: ctx, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
 			ports: s.ports[r.ID], transitions: s.transitions[r.ID], initial: heldInitial,
 			bind: func(subscribe func() func()) { bindings = append(bindings, subscribe) },
 		})

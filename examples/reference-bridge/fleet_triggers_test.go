@@ -42,7 +42,7 @@ func TestMeterTestEventTriggers(t *testing.T) {
 	ctx := context.Background()
 	read := func(id uint32) any {
 		t.Helper()
-		v, _ := f.meter.srv.Underlying().MatterRead(datatype.AttributeID(id))
+		v, _ := f.meter.srv.Underlying().MatterRead(context.Background(), datatype.AttributeID(id))
 		return v
 	}
 	beforeType, beforeSerial := read(uint32(mtrid.AttrMeterType)), read(uint32(mtrid.AttrMeterSerialNumber))

@@ -196,8 +196,8 @@ func (s *WasherServer) OnAttributeChange(cb func(change contract.Change)) (unsub
 }
 
 // MatterRead resolves an attribute.
-func (s *WasherServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *WasherServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's SpinSpeedCurrent or NumberOfRinses
@@ -322,8 +322,8 @@ func (s *DryerServer) OnAttributeChange(cb func(change contract.Change)) (unsubs
 }
 
 // MatterRead resolves an attribute.
-func (s *DryerServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *DryerServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's SelectedDrynessLevel write: the

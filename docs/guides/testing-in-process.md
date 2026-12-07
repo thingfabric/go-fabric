@@ -19,7 +19,7 @@ default clock is a `clocktest.Fake`, matter.js's `MockTime`.
 ```go
 func TestPlugToggles(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	plug, err := device.NewOnOffPlugInUnit(device.Options{
+	plug, err := device.NewOnOffPlugInUnit(ctx, device.Options{
 		StableKey: device.StringKey("plug:1"), Name: "plug",
 	})
 	if err != nil {

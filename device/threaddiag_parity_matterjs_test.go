@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -17,7 +18,7 @@ import (
 // AttributeList.
 func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []datatype.AttributeID {
 	t.Helper()
-	d, err := device.NewThreadBorderRouter(device.Options{StableKey: device.StringKey(key), Name: key}, required("ThreadBorderRouter", decl)...)
+	d, err := device.NewThreadBorderRouter(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key}, required("ThreadBorderRouter", decl)...)
 	if err != nil {
 		t.Fatal(err)
 	}

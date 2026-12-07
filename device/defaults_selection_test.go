@@ -49,7 +49,7 @@ func (fakeLevel) StopWithOnOff(context.Context, lvldef.StopWithOnOffRequest) err
 // (LevelControlServer.ts:865) — not the generated server a FeatureMap
 // mismatch would leave behind.
 func TestALevelSourceServesTheSelection(t *testing.T) {
-	d, err := NewSpeaker(testOptions("speaker"), lvldef.Declare{LevelSource: fakeLevel{}})
+	d, err := NewSpeaker(context.Background(), testOptions("speaker"), lvldef.Declare{LevelSource: fakeLevel{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +57,10 @@ func TestALevelSourceServesTheSelection(t *testing.T) {
 	if !ok {
 		t.Fatalf("LevelControl is %T, want the port server", d.Server(lvldef.ClusterID))
 	}
-	if fm, _ := srv.MatterRead(spec.AttrFeatureMap); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want the Speaker's empty selection", fm)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != uint8(100) {
+	if v, _ := srv.MatterRead(context.Background(), lvldef.AttrCurrentLevel); v != uint8(100) {
 		t.Errorf("CurrentLevel %v, want the source's 100", v)
 	}
 }
@@ -81,7 +81,7 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	if !ok {
 		t.Fatalf("PumpConfigurationAndControl is %T, want the module's server", d.Server(pumpdef.ClusterID))
 	}
-	if v, _ := srv.MatterRead(pumpdef.AttrMaxConstSpeed); v != hi {
+	if v, _ := srv.MatterRead(context.Background(), pumpdef.AttrMaxConstSpeed); v != hi {
 		t.Errorf("MaxConstSpeed %v, want %d", v, hi)
 	}
 }

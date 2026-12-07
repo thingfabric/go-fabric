@@ -80,7 +80,7 @@ func TestProviderChangesDoNotLoseEachOther(t *testing.T) {
 	if s := p.Sessions(); len(s) != 1 || s[0].Id != 2 {
 		t.Errorf("Sessions() = %+v, want session 2 only", s)
 	}
-	attr, _ := p.MatterRead(wpdef.AttrCurrentSessions)
+	attr, _ := p.MatterRead(context.Background(), wpdef.AttrCurrentSessions)
 	if l, ok := attr.(spec.List[wpdef.WebRTCSessionStruct]); !ok || len(l) != 1 || l[0].Id != 2 {
 		t.Errorf("CurrentSessions = %#v, want session 2 only", attr)
 	}

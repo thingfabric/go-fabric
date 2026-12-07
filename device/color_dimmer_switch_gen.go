@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -73,8 +74,8 @@ type ColorDimmerSwitch struct{ *Device }
 // NewColorDimmerSwitch returns a ColorDimmerSwitch device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ColorDimmerSwitchID (see [New]).
-func NewColorDimmerSwitch(opts Options, decls ...Declaration) (*ColorDimmerSwitch, error) {
-	d, err := FromSpec(Spec{Type: ColorDimmerSwitchID, Options: opts, Declarations: decls})
+func NewColorDimmerSwitch(ctx context.Context, opts Options, decls ...Declaration) (*ColorDimmerSwitch, error) {
+	d, err := FromSpec(ctx, Spec{Type: ColorDimmerSwitchID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

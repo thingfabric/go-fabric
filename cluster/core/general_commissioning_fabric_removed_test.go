@@ -42,7 +42,7 @@ func TestGencomm_FailSafeOfARemovedFabricExpires(t *testing.T) {
 	if len(expired) != 1 || expired[0] != 2 {
 		t.Errorf("expiry hook calls %v, want one for fabric 2 (the rollback the timeout runs)", expired)
 	}
-	if v, _ := gc.MatterRead(0x0000); v.(uint64) != 0 {
+	if v, _ := gc.MatterRead(context.Background(), 0x0000); v.(uint64) != 0 {
 		t.Errorf("Breadcrumb %v after the expiry, want 0", v)
 	}
 	if resp, err := gc.MatterInvoke(im.WithFabricFilter(ctx, true, 1), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {

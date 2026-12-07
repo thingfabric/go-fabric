@@ -304,7 +304,9 @@ func (s *Server) setState(origin contract.Origin, st State, extra map[datatype.A
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a LastChangedTime write, the one writable attribute;
 // the definition answers every other write and every value outside the

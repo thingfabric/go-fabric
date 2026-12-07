@@ -21,7 +21,7 @@ type listingServer struct {
 	featureMap          any
 }
 
-func (s listingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s listingServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch {
 	case attr == 0xFFFC:
 		return s.featureMap, s.featureMap != nil

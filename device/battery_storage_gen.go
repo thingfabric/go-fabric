@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -40,8 +41,8 @@ type BatteryStorage struct{ *Device }
 // NewBatteryStorage returns a BatteryStorage device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type BatteryStorageID (see [New]).
-func NewBatteryStorage(opts Options, decls ...Declaration) (*BatteryStorage, error) {
-	d, err := FromSpec(Spec{Type: BatteryStorageID, Options: opts, Declarations: decls})
+func NewBatteryStorage(ctx context.Context, opts Options, decls ...Declaration) (*BatteryStorage, error) {
+	d, err := FromSpec(ctx, Spec{Type: BatteryStorageID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

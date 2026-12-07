@@ -26,7 +26,7 @@ func TestTimeSync_ClusterID(t *testing.T) {
 func TestTimeSync_ReadUTCTimePositive(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(0x0000)
+	v, ok := ts.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("UTCTime: ok=false")
 	}
@@ -40,7 +40,7 @@ func TestTimeSync_ReadUTCTimePositive(t *testing.T) {
 func TestTimeSync_ReadGranularity(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(0x0001)
+	v, ok := ts.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("Granularity: ok=false")
 	}
@@ -53,7 +53,7 @@ func TestTimeSync_ReadGranularity(t *testing.T) {
 func TestTimeSync_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := ts.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -65,7 +65,7 @@ func TestTimeSync_ReadFeatureMapZero(t *testing.T) {
 func TestTimeSync_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := ts.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -77,7 +77,7 @@ func TestTimeSync_ReadClusterRevision(t *testing.T) {
 func TestTimeSync_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
-	if _, ok := ts.MatterRead(0xBEEF); ok {
+	if _, ok := ts.MatterRead(context.Background(), 0xBEEF); ok {
 		t.Fatal("MatterRead(0xBEEF) = true, want false")
 	}
 }

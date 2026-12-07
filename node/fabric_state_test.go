@@ -141,7 +141,7 @@ func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	v, _ := ac.MatterReadFiltered(im.WithFabricFilter(ctx, false, fi+1), 0x0001)
+	v, _ := ac.MatterRead(im.WithFabricFilter(ctx, false, fi+1), 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
 		t.Errorf("unfiltered Extension after RemoveFabric(%d) = %+v, want none", fi, got)
 	}

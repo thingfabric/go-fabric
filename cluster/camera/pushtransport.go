@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -130,7 +131,6 @@ var (
 	_ contract.ClusterDataVersion      = (*PushTransport)(nil)
 	_ contract.AttributeChangeNotifier = (*PushTransport)(nil)
 	_ contract.EventReceiver           = (*PushTransport)(nil)
-	_ contract.FabricScopedReader      = (*PushTransport)(nil)
 	_ specserver.CommandRegistrar      = (*PushTransport)(nil)
 	_ padef.Host                       = (*PushTransport)(nil)
 )
@@ -1081,19 +1081,19 @@ func (p *PushTransport) OnAttributeChange(cb func(change contract.Change)) (unsu
 	return p.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute for a local caller: CurrentConnections
+// readPlain resolves an attribute for a local caller: CurrentConnections
 // holds every fabric's connections.
-func (p *PushTransport) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return p.srv.MatterRead(attrID)
+func (p *PushTransport) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return p.srv.MatterRead(context.Background(), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]:
+// readScoped is MatterRead's read by its reader:
 // CurrentConnections is fabric-sensitive ("R S V"), so a peer's read sees
 // its own fabric's connections only.
-func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (p *PushTransport) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, remote := im.LookupFabricFilter(ctx)
 	if attrID != padef.AttrCurrentConnections || !remote {
-		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+		return p.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
 	out := spec.List[padef.TransportConfigurationStruct]{}
 	for _, c := range p.Connections() {
@@ -1102,6 +1102,28 @@ func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID datatype.
 		}
 	}
 	return out, true
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (p *PushTransport) MatterDescribe() contract.ClusterDescription {
+	d := p.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [PushTransport.readScoped] for a reader its value depends on, and
+// [PushTransport.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (p *PushTransport) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := p.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, p.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return p.readPlain(attrID)
 }
 
 // MatterWrite answers every write by the definition: the cluster has no

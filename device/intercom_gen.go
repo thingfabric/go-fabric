@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	cameraavsettingsuserlevelmanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -77,8 +78,8 @@ type Intercom struct{ *Device }
 // NewIntercom returns a Intercom device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type IntercomID (see [New]).
-func NewIntercom(opts Options, decls ...Declaration) (*Intercom, error) {
-	d, err := FromSpec(Spec{Type: IntercomID, Options: opts, Declarations: decls})
+func NewIntercom(ctx context.Context, opts Options, decls ...Declaration) (*Intercom, error) {
+	d, err := FromSpec(ctx, Spec{Type: IntercomID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

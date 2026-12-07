@@ -385,7 +385,7 @@ var (
 
 // MatterRead implements [contract.ClusterServer]. The cluster
 // has no readable attributes other than the global ones (DLC:166-179).
-func (d *DiagnosticLogs) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (d *DiagnosticLogs) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return diaglogsInst.ReadGlobal(attrID)

@@ -903,8 +903,8 @@ func (c *AmbientContext) OnAttributeChange(cb func(change contract.Change)) (uns
 }
 
 // MatterRead resolves an attribute.
-func (c *AmbientContext) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return c.srv.MatterRead(attrID)
+func (c *AmbientContext) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return c.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a write of ObjectCountConfig or HoldTime.

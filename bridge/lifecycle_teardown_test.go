@@ -42,7 +42,9 @@ type quiesceCounter struct {
 	closeErr          error
 }
 
-func (*quiesceCounter) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (*quiesceCounter) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (*quiesceCounter) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
@@ -258,7 +260,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 						if hostProvider {
 							want = []datatype.EndpointNumber{42}
 						}
-						v, ok := d.MatterRead(0x0003)
+						v, ok := d.MatterRead(context.Background(), 0x0003)
 						got, _ := v.([]datatype.EndpointNumber)
 						if !ok || !slices.Equal(got, want) {
 							t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)

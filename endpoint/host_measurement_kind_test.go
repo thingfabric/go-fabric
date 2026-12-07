@@ -75,7 +75,7 @@ type hostFlowServer struct {
 	endpoint datatype.EndpointNumber
 }
 
-func (s *hostFlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *hostFlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
 	}
@@ -170,7 +170,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	if flow == nil {
 		t.Fatalf("no cluster 0x%04X on the bridged endpoint; the registry advertised an exposure the assembler did not build", hostFlowClusterID)
 	}
-	got, ok := flow.MatterRead(hostFlowMeasuredValue)
+	got, ok := flow.MatterRead(context.Background(), hostFlowMeasuredValue)
 	if !ok || got != uint16(42) {
 		t.Errorf("MeasuredValue = %v, %v; want 42, true — the mounted server is not reading the host source", got, ok)
 	}

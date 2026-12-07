@@ -4,6 +4,7 @@
 package appliance_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 		t.Errorf("a NumberOfRinses outside SupportedRinses: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The stored list form compares as the configured list too.
-	stored, _ := washer.MatterRead(lwc.AttrSupportedRinses)
+	stored, _ := washer.MatterRead(context.Background(), lwc.AttrSupportedRinses)
 	if err := washer.SetAttributes(map[datatype.AttributeID]any{lwc.AttrSupportedRinses: stored}); err != nil {
 		t.Errorf("the stored SupportedRinses: %v", err)
 	}

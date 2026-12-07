@@ -78,7 +78,7 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 	if _, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: exPanID1}); st != im.StatusFailure {
 		t.Errorf("failing removal: %v, want FAILURE", st)
 	}
-	if v, _ := s.MatterRead(tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 1 {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrThreadNetworks); len(v.(spec.List[tdir.ThreadNetworkStruct])) != 1 {
 		t.Errorf("ThreadNetworks %v after the failures, want the one network", v)
 	}
 	store.save = netinfra.ErrStoreFull
@@ -130,7 +130,7 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("TableSize: %v, want ErrNotHeld", err)
 	}
-	cur, _ := s.MatterRead(tdir.AttrThreadNetworks)
+	cur, _ := s.MatterRead(context.Background(), tdir.AttrThreadNetworks)
 	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: cur}))
 	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
@@ -146,7 +146,7 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	if !dirty.has(uint32(tdir.AttrThreadNetworks)) || !dirty.has(uint32(tdir.AttrPreferredExtendedPanId)) || s.MatterDataVersion() == before {
 		t.Error("the reload reported no change")
 	}
-	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
+	if v, _ := s.MatterRead(context.Background(), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %X after its network left the store, want null", v)
 	}
 	// A dataset that does not frame: a TLV past the end, the extended

@@ -140,7 +140,7 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 				if !ok {
 					continue
 				}
-				v, _ := d.MatterRead(0x0001)
+				v, _ := d.MatterRead(context.Background(), 0x0001)
 				list, _ := v.([]datatype.ClusterID)
 				seen := 0
 				for _, id := range list {
@@ -241,10 +241,10 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	if _, ok := scenes.(*mattercore.ScenesManagement); !ok {
 		t.Fatalf("ScenesManagement is %T, want the stack's server", scenes)
 	}
-	if v, _ := scenes.MatterRead(0x0001); v != uint16(128) {
+	if v, _ := scenes.MatterRead(context.Background(), 0x0001); v != uint16(128) {
 		t.Fatalf("SceneTableSize = %v, want 128", v)
 	}
-	if v, _ := scenes.MatterRead(0xFFFC); v != uint32(1) {
+	if v, _ := scenes.MatterRead(context.Background(), 0xFFFC); v != uint32(1) {
 		t.Fatalf("FeatureMap = %v, want 1 (SceneNames)", v)
 	}
 }
@@ -326,7 +326,7 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	valid := func() bool {
-		v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
@@ -381,7 +381,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 			t.Fatal(err)
 		}
 		valid := func() bool {
-			v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+			v, _ := scenes.MatterRead(ctx, 0x0002)
 			si, _ := v.([]mattercore.SceneInfoStruct)
 			return len(si) == 1 && si[0].SceneValid
 		}

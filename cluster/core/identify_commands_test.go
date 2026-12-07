@@ -95,7 +95,7 @@ func TestIdentify_ReadAllAttributes(t *testing.T) {
 		{cluster.AttrGlobalClusterRevision, "ClusterRevision"},
 	}
 	for _, tc := range cases {
-		v, ok := id.MatterRead(tc.attrID)
+		v, ok := id.MatterRead(context.Background(), tc.attrID)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X %s) = (_, false), want true", tc.attrID, tc.name)
 		}
@@ -106,7 +106,7 @@ func TestIdentify_ReadAllAttributes(t *testing.T) {
 func TestIdentify_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	if _, ok := id.MatterRead(0xBEEF); ok {
+	if _, ok := id.MatterRead(context.Background(), 0xBEEF); ok {
 		t.Fatal("MatterRead(0xBEEF) = true, want false for unknown attr")
 	}
 }
@@ -114,7 +114,7 @@ func TestIdentify_ReadUnknownAttrReturnsFalse(t *testing.T) {
 func TestIdentify_ReadIdentifyTimeDefaultZero(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	v, ok := id.MatterRead(0x0000)
+	v, ok := id.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime: ok=false")
 	}
@@ -126,7 +126,7 @@ func TestIdentify_ReadIdentifyTimeDefaultZero(t *testing.T) {
 func TestIdentify_ReadIdentifyTypeIsNone(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	v, ok := id.MatterRead(0x0001)
+	v, ok := id.MatterRead(context.Background(), 0x0001)
 	if !ok {
 		t.Fatal("IdentifyType: ok=false")
 	}
@@ -142,7 +142,7 @@ func TestIdentify_WriteIdentifyTimeUint16(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint16: %v", err)
 	}
-	v, _ := id.MatterRead(0x0000)
+	v, _ := id.MatterRead(context.Background(), 0x0000)
 	if v.(uint16) != 5 {
 		t.Fatalf("IdentifyTime = %v, want 5", v)
 	}
@@ -155,7 +155,7 @@ func TestIdentify_WriteIdentifyTimeUint32(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint32: %v", err)
 	}
-	v, _ := id.MatterRead(0x0000)
+	v, _ := id.MatterRead(context.Background(), 0x0000)
 	if v.(uint16) != 7 {
 		t.Fatalf("IdentifyTime = %v, want 7", v)
 	}
@@ -195,7 +195,7 @@ func TestIdentify_WriteIdentifyTimeNilCoercesToZero(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime nil: %v", err)
 	}
-	v, _ := id.MatterRead(0x0000)
+	v, _ := id.MatterRead(context.Background(), 0x0000)
 	if v.(uint16) != 0 {
 		t.Fatalf("IdentifyTime after nil write = %v, want 0", v)
 	}
@@ -339,7 +339,7 @@ func TestIdentify_CloseStopsTheCountdownAndIsIdempotent(t *testing.T) {
 	if _, err := id.MatterWrite(ctx, 0x0000, uint16(5)); err != nil {
 		t.Fatalf("MatterWrite(IdentifyTime) after Close: %v", err)
 	}
-	got, ok := id.MatterRead(0x0000)
+	got, ok := id.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("MatterRead(IdentifyTime) reported the attribute as absent after Close")
 	}
@@ -400,7 +400,7 @@ func TestIdentify_InvokeIdentifyCommandWithBridgeTagMap(t *testing.T) {
 	if _, err := id.MatterInvoke(context.Background(), 0x00, map[uint8]any{0: uint64(30)}); err != nil {
 		t.Fatalf("MatterInvoke Identify(map[uint8]any): %v", err)
 	}
-	v, ok := id.MatterRead(0x0000)
+	v, ok := id.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime: ok=false")
 	}

@@ -48,7 +48,7 @@ func (d *directions) Stop(context.Context) error {
 func TestWindowCoveringLiftAlone(t *testing.T) {
 	t.Parallel()
 	mover := &directions{}
-	wc, err := device.NewWindowCovering(device.Options{StableKey: device.StringKey("wc"), Name: "wc"},
+	wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: device.StringKey("wc"), Name: "wc"},
 		wcdef.Declare{Features: wcdef.FeatureLift, Mover: mover})
 	if err != nil {
 		t.Fatal(err)

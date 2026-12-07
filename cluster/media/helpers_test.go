@@ -54,7 +54,7 @@ func wantResponse(t *testing.T, def *spec.Cluster, respID uint32, resp, want spe
 // read reads attrID or fails.
 func read(t *testing.T, srv contract.ClusterServer, attrID datatype.AttributeID) any {
 	t.Helper()
-	v, ok := srv.MatterRead(attrID)
+	v, ok := srv.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X absent", attrID)
 	}

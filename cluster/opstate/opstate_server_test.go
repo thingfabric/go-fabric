@@ -165,7 +165,7 @@ func invoke(t *testing.T, srv *opstate.Server, cmd datatype.CommandID) opstate.E
 
 func state(t *testing.T, srv *opstate.Server) opstate.State {
 	t.Helper()
-	v, _ := srv.MatterRead(opdef.AttrOperationalState)
+	v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState)
 	return opstate.State(v.(uint8))
 }
 
@@ -231,31 +231,31 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if got := srv.MatterDescribe().Reportable; slices.Contains(got, opdef.AttrCountdownTime) {
 		t.Errorf("CountdownTime is reportable: %v", got)
 	}
-	if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
-	if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
+	if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
-	if v, ok := srv.MatterRead(opdef.AttrCountdownTime); ok || v != nil {
+	if v, ok := srv.MatterRead(context.Background(), opdef.AttrCountdownTime); ok || v != nil {
 		t.Errorf("CountdownTime read without the attribute: %v, %v", v, ok)
 	}
-	if _, ok := srv.MatterRead(0x0F00); ok {
+	if _, ok := srv.MatterRead(context.Background(), 0x0F00); ok {
 		t.Error("unknown attribute read")
 	}
-	if v, _ := srv.MatterRead(opdef.AttrPhaseList); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); v != nil {
 		t.Errorf("PhaseList = %v, want null", v)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrCurrentPhase); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != nil {
 		t.Errorf("CurrentPhase = %v, want null", v)
 	}
-	v, _ := srv.MatterRead(opdef.AttrOperationalStateList)
+	v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalStateList)
 	list := v.([]opdef.OperationalStateStruct)
 	if len(list) != 5 || list[0].OperationalStateLabel != nil ||
 		!reflect.DeepEqual(list[4], opdef.OperationalStateStruct{OperationalStateId: 0x80, OperationalStateLabel: ptr("Pre-soak")}) {
 		t.Errorf("OperationalStateList = %+v", list)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
 		t.Errorf("OperationalError = %+v, want NoError", v)
 	}
 
@@ -279,7 +279,7 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if got := quiet.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("EventList for a LaundryWasher = %v", got)
 	}
-	if v, ok := quiet.MatterRead(opdef.AttrCountdownTime); !ok || v != nil {
+	if v, ok := quiet.MatterRead(context.Background(), opdef.AttrCountdownTime); !ok || v != nil {
 		t.Errorf("CountdownTime = %v, %v, want null", v, ok)
 	}
 	if quiet.MatterDescribe().ID != opdef.ClusterID || quiet.MatterDataVersion() == 0 {
@@ -379,7 +379,7 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 	if srv.MatterDescribe().ID != rvcdef.ClusterID {
 		t.Error("RVC cluster id")
 	}
-	if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != opstate.RvcRevision() {
+	if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != opstate.RvcRevision() {
 		t.Errorf("RVC revision %v", rev)
 	}
 }
@@ -474,7 +474,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
 		t.Errorf("OperationalError after leaving Error = %+v", v)
 	}
 	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrOperationalState, opdef.AttrOperationalError}) {
@@ -506,10 +506,10 @@ func TestPhases(t *testing.T) {
 	})
 	ch := &changes{}
 	srv.OnAttributeChange(ch.record)
-	if v, _ := srv.MatterRead(opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-soak", "rinse"}) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); !slices.Equal(v.([]string), []string{"pre-soak", "rinse"}) {
 		t.Errorf("PhaseList = %v", v)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase = %v", v)
 	}
 	if err := srv.SetCurrentPhase(ptr(uint8(2))); !errors.Is(err, opstate.ErrCurrentPhase) {
@@ -541,10 +541,10 @@ func TestPhases(t *testing.T) {
 	if err := srv.SetPhaseList([]string{}, ptr(uint8(0))); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrCurrentPhase); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCurrentPhase); v != nil {
 		t.Errorf("CurrentPhase with an empty list = %v", v)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrPhaseList); v == nil || len(v.([]string)) != 0 {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrPhaseList); v == nil || len(v.([]string)) != 0 {
 		t.Errorf("PhaseList = %#v, want an empty list", v)
 	}
 	if err := srv.SetCurrentPhase(ptr(uint8(0))); !errors.Is(err, opstate.ErrCurrentPhase) {
@@ -604,7 +604,7 @@ func TestCountdownTimeLimits(t *testing.T) {
 	if err := srv.SetCountdownTime(ptr(opstate.CountdownTimeMax)); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrCountdownTime); v != opstate.CountdownTimeMax {
+	if v, _ := srv.MatterRead(context.Background(), opdef.AttrCountdownTime); v != opstate.CountdownTimeMax {
 		t.Errorf("CountdownTime = %v", v)
 	}
 }

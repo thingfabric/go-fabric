@@ -45,7 +45,7 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 	n = newNode(t, cfg)
 	// other serves no requestor, so before ctl's Add no fabric holds the
 	// entry: the assertion at the end pins the ensure after ctl's reassembly.
-	other, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
+	other, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,9 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 // every mode (as aggregator_refused_p10_test.go's p10Singleton).
 type healableSingleton struct{}
 
-func (healableSingleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (healableSingleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (healableSingleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil
@@ -181,7 +183,7 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 		return true
 	}}
 	n = newNode(t, cfg)
-	other, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
+	other, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +195,7 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}

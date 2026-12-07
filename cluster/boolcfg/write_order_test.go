@@ -42,7 +42,7 @@ func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := s.State().CurrentSensitivityLevel
-	served, _ := s.MatterRead(def.AttrCurrentSensitivityLevel)
+	served, _ := s.MatterRead(context.Background(), def.AttrCurrentSensitivityLevel)
 	if fmt.Sprintf("%d", served) != strconv.FormatUint(uint64(state), 10) {
 		t.Errorf("CurrentSensitivityLevel serves %v while the server's state is %d", served, state)
 	}

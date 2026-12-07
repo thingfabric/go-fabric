@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	pressuremeasurementdef "thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type PressureSensor struct{ *Device }
 // NewPressureSensor returns a PressureSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type PressureSensorID (see [New]).
-func NewPressureSensor(opts Options, decls ...Declaration) (*PressureSensor, error) {
-	d, err := FromSpec(Spec{Type: PressureSensorID, Options: opts, Declarations: decls})
+func NewPressureSensor(ctx context.Context, opts Options, decls ...Declaration) (*PressureSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: PressureSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

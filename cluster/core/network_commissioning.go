@@ -177,7 +177,7 @@ func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (n *NetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	switch attrID {

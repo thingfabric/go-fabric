@@ -4,6 +4,7 @@
 package alarm_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -133,7 +134,7 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 			}
 			built++
 			names := featureNames(features)
-			if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(features) {
+			if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(features) {
 				t.Fatalf("FeatureMap = %v, want %d", fm, features)
 			}
 			check := func(kind string, elems []snapElement, served []uint32) {

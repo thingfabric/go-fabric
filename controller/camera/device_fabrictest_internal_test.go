@@ -102,7 +102,7 @@ func devCamera(t *testing.T, port *devPort, key string) *device.Camera {
 		MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxResolution: csdef.VideoResolutionStruct{Width: 1280, Height: 720},
 		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000,
 	}}
-	cam, err := device.NewCamera(device.Options{StableKey: device.StringKey(key), Name: "Camera"},
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey(key), Name: "Camera"},
 		csdef.Declare{
 			Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot,
 			Initial: csdef.Patch{
@@ -392,7 +392,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}}
 	d.cam = devCamera(t, d.port, "camera")
 	usages := []csdef.StreamUsageEnum{csdef.StreamUsageLiveView}
-	snap, err := device.NewSnapshotCamera(device.Options{StableKey: device.StringKey("snapshot"), Name: "Snapshot"},
+	snap, err := device.NewSnapshotCamera(context.Background(), device.Options{StableKey: device.StringKey("snapshot"), Name: "Snapshot"},
 		csdef.Declare{Features: csdef.FeatureSnapshot, Initial: csdef.Patch{SupportedStreamUsages: &usages, StreamUsagePriorities: &usages}, SnapshotStreamPort: d.port, SnapshotCapturePort: d.port})
 	if err != nil {
 		t.Fatal(err)

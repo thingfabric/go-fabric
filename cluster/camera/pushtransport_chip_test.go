@@ -305,7 +305,7 @@ func TestPushAllocateReadDeallocate(t *testing.T) {
 		}
 	}
 	check("response", conn)
-	v, _ := p.MatterRead(padef.AttrCurrentConnections)
+	v, _ := p.MatterRead(context.Background(), padef.AttrCurrentConnections)
 	var conns []padef.TransportConfigurationStruct
 	if !spec.Assign(&conns, v) || len(conns) != 1 || conns[0].ConnectionId != conn.ConnectionId {
 		t.Fatalf("CurrentConnections %v", v)

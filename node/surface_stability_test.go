@@ -114,7 +114,7 @@ func (r stabilityRun) stop(t *testing.T) {
 // rootVersion is the root's BasicInformation ConfigurationVersion.
 func rootVersion(t *testing.T, n *node.Node) uint32 {
 	t.Helper()
-	v, ok := n.Root().BasicInformation.MatterRead(0x0018)
+	v, ok := n.Root().BasicInformation.MatterRead(context.Background(), 0x0018)
 	if !ok {
 		t.Fatal("BasicInformation serves no ConfigurationVersion")
 	}
@@ -148,7 +148,7 @@ func thermostat(t *testing.T, key string, withSchedules bool, p *surface.Policie
 		one, transitions := uint8(1), uint8(4)
 		decl.Initial = thermostatdef.Patch{ScheduleTypes: &types, NumberOfSchedules: &one, NumberOfScheduleTransitions: &transitions}
 	}
-	d, err := device.NewThermostat(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +339,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "withheld.db"))
 	closure := func(p *surface.Policies, label string) node.Endpoint {
-		d, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
+		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
 			// MainState is required (decision 17): test input, no
 			// reference value.
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning, Initial: closurecontroldef.Patch{MainState: new(closurecontroldef.MainStateStopped)}})

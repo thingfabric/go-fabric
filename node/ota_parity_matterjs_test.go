@@ -312,7 +312,7 @@ func (s *otaSite) versionsApplied() []uint32 {
 
 // updateState is the requestor's UpdateState.
 func (s *otaSite) updateState() otadef.UpdateStateEnum {
-	v, _ := s.requestor().MatterRead(otadef.AttrUpdateState)
+	v, _ := s.requestor().MatterRead(context.Background(), otadef.AttrUpdateState)
 	if u, ok := v.(uint8); ok {
 		return otadef.UpdateStateEnum(u)
 	}
@@ -440,7 +440,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 	// :91-219.
 	t.Run("Successfully processes a software update", func(t *testing.T) {
 		s := newOTASite(t, otaSiteOptions{})
-		if v, _ := s.requestor().MatterRead(otadef.AttrDefaultOtaProviders); v == nil {
+		if v, _ := s.requestor().MatterRead(context.Background(), otadef.AttrDefaultOtaProviders); v == nil {
 			t.Fatal("no DefaultOTAProviders")
 		}
 		if err := s.announce(t, otadef.AnnouncementReasonUpdateAvailable); err != nil {

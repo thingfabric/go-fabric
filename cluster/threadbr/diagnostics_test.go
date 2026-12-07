@@ -62,7 +62,7 @@ func newDiagnostics(t *testing.T, br *fakeBorderRouter, features tnd.Feature) *t
 
 func read(t *testing.T, s *threadbr.DiagnosticsServer, id uint32) any {
 	t.Helper()
-	v, ok := s.MatterRead(datatype.AttributeID(id))
+	v, ok := s.MatterRead(context.Background(), datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", id)
 	}

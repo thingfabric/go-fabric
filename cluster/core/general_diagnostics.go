@@ -539,11 +539,11 @@ func (g *GeneralDiagnostics) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// MatterRead implements [contract.ClusterServer].
-func (g *GeneralDiagnostics) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it.
+func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) {
 	if attrID == gendiagAttrDeviceLoadStatus {
 		// Without an accessing fabric; the provider runs outside g.mu.
-		return g.MatterReadFiltered(context.Background(), attrID)
+		return g.readScoped(context.Background(), attrID)
 	}
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -717,13 +717,13 @@ func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex datatype.
 	g.mu.Unlock()
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for
+// readScoped is MatterRead's read by its reader for
 // DeviceLoadStatus, whose CurrentSubscriptionsForFabric counts the
 // accessing fabric's subscriptions; every other attribute reads as
 // MatterRead does.
-func (g *GeneralDiagnostics) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (g *GeneralDiagnostics) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != gendiagAttrDeviceLoadStatus {
-		return g.MatterRead(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
+		return g.readPlain(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
 	}
 	_, fabricIndex := im.FabricFilterFromContext(ctx)
 	g.mu.RLock()
@@ -733,6 +733,20 @@ func (g *GeneralDiagnostics) MatterReadFiltered(ctx context.Context, attrID data
 		return gendiagdef.DeviceLoadStruct{}, true
 	}
 	return fn(fabricIndex), true
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [GeneralDiagnostics.readScoped] for a reader its value depends on, and
+// [GeneralDiagnostics.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *GeneralDiagnostics) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
 }
 
 // TestEventTriggerHandler performs one test event trigger (Matter §11.12.7.1).
@@ -1009,6 +1023,7 @@ func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
 	d := g.def().MatterDescribe()
 	d.ID = gendiagClusterID
+	d.FilteredRead = true
 	d.Reportable = []datatype.AttributeID{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
 	return d
 }

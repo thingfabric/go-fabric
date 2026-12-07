@@ -55,7 +55,7 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	}
 	// The same value must reach a controller through the global
 	// attribute, not only through the Go accessor.
-	raw, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	raw, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap): ok = false")
 	}
@@ -188,7 +188,7 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The state must not claim a move that never left the process.
-	if raw, ok := srv.MatterRead(closuredef.AttrMainState); !ok ||
+	if raw, ok := srv.MatterRead(context.Background(), closuredef.AttrMainState); !ok ||
 		raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState = %v, want SetupRequired after a failed MoveTo", raw)
 	}
@@ -220,7 +220,7 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("err = %v, want it to wrap %v", err, sentinel)
 	}
-	if raw, ok := srv.MatterRead(closuredef.AttrMainState); !ok ||
+	if raw, ok := srv.MatterRead(context.Background(), closuredef.AttrMainState); !ok ||
 		raw.(uint8) != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v, want Moving — a refused Stop is not a stop", raw)
 	}

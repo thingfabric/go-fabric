@@ -533,7 +533,7 @@ func (c *demoCamera) build() error {
 		}
 	}
 
-	cam, err := device.NewCamera(c.options("camera", "Camera"),
+	cam, err := device.NewCamera(context.Background(), c.options("camera", "Camera"),
 		csdef.Declare{
 			Features: avsFeatures, Initial: avs,
 			VideoStreamPort: camVideoPort{c}, AudioStreamPort: camAudioPort{c}, SnapshotStreamPort: camSnapshotPort{c}, SnapshotCapturePort: camCapturePort{c},
@@ -558,7 +558,7 @@ func (c *demoCamera) build() error {
 	// The chime (chime-manager.h:41-45; the chime server's defaults).
 	ch := restore[chimedef.Patch](c, restored.Chime)
 	ch.InstalledChimeSounds = nil // the ChimePort's
-	chime, err := device.NewChime(c.options("chime", "Chime"), chimedef.Declare{Initial: ch, ChimePort: camChimePort{c}})
+	chime, err := device.NewChime(context.Background(), c.options("chime", "Chime"), chimedef.Declare{Initial: ch, ChimePort: camChimePort{c}})
 	if err != nil {
 		return fmt.Errorf("chime: %w", err)
 	}

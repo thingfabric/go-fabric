@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -43,7 +44,7 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 			if s.MatterDescribe().ID != gencommdef.ClusterID {
 				continue
 			}
-			v, ok := s.MatterRead(attr)
+			v, ok := s.MatterRead(context.Background(), attr)
 			if !ok {
 				t.Fatalf("GeneralCommissioning serves no attribute 0x%04X", attr)
 			}

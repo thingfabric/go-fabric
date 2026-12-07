@@ -219,27 +219,27 @@ func TestReadsProjectLimitsAndState(t *testing.T) {
 		cluster.AttrGlobalClusterRevision:  pump.Revision(),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(id); !ok || got != w {
+		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want %v %T", id, got, got, ok, w, w)
 		}
 	}
 	d.st = pumpdef.State{}
 	for _, id := range []datatype.AttributeID{pumpdef.AttrCapacity, pumpdef.AttrSpeed, pumpdef.AttrLifetimeRunningHours, pumpdef.AttrPower, pumpdef.AttrLifetimeEnergyConsumed} {
-		if got, ok := srv.MatterRead(id); !ok || got != nil {
+		if got, ok := srv.MatterRead(context.Background(), id); !ok || got != nil {
 			t.Errorf("unknown 0x%04X read (%v, %v), want null", id, got, ok)
 		}
 	}
-	if _, ok := srv.MatterRead(pumpdef.AttrMinConstFlow); ok {
+	if _, ok := srv.MatterRead(context.Background(), pumpdef.AttrMinConstFlow); ok {
 		t.Error("MinConstFlow served without FLW")
 	}
 	temp, err := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantTemperature, Limits: pump.Limits{MinConstTemp: i16(-30000), MaxConstTemp: i16(4000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := temp.MatterRead(pumpdef.AttrMinConstTemp); v != int16(-27315) {
+	if v, _ := temp.MatterRead(context.Background(), pumpdef.AttrMinConstTemp); v != int16(-27315) {
 		t.Errorf("MinConstTemp = %v, want the min -27315 floor", v)
 	}
-	if v, _ := temp.MatterRead(pumpdef.AttrMaxConstTemp); v != int16(4000) {
+	if v, _ := temp.MatterRead(context.Background(), pumpdef.AttrMaxConstTemp); v != int16(4000) {
 		t.Errorf("MaxConstTemp = %v", v)
 	}
 }

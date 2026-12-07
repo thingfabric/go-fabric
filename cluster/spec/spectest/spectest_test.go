@@ -122,7 +122,7 @@ type fake struct {
 	spoilWrites bool
 }
 
-func (f *fake) MatterRead(id datatype.AttributeID) (any, bool) {
+func (f *fake) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
 	if id == spec.AttrFeatureMap && f.featureMap != nil {
 		return f.featureMap, true
 	}

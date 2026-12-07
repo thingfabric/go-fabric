@@ -466,7 +466,7 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 
 	// Read TrustedRootCertificates before any root is installed — must be
 	// an empty list (not nil, not error).
-	vBefore, ok := oc.MatterRead(0x0004)
+	vBefore, ok := oc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates before install: ok=false")
 	}
@@ -494,7 +494,7 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: pendingRoot}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
-	v, ok := oc.MatterRead(0x0004)
+	v, ok := oc.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TrustedRootCertificates after install: ok=false")
 	}

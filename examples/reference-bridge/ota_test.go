@@ -237,7 +237,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	var applyingSince time.Time
 	for applyingSince.IsZero() {
-		if v, _ := r.MatterRead(otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
+		if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
 			applyingSince = time.Now()
 			break
 		}
@@ -247,7 +247,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	time.Sleep(otaHarnessApplyHold / 2)
-	if v, _ := r.MatterRead(otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
+	if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
 		t.Fatalf("state %v %v after entering Applying, want still Applying", v, time.Since(applyingSince))
 	}
 	deadline = time.Now().Add(5 * time.Second)
@@ -272,7 +272,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if v, _ := r.MatterRead(otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
+	if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
 		t.Fatalf("state %v", v)
 	}
 }

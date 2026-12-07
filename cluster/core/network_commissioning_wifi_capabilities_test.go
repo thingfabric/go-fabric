@@ -91,13 +91,13 @@ func TestWiFiLinkWatcherMovesTheNetworkState(t *testing.T) {
 	if list := wifiNetworksOf(t, w); len(list) != 1 || list[0].Connected {
 		t.Fatalf("Networks after a reported loss %+v, want home disconnected", list)
 	}
-	if v, _ := w.MatterRead(netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusAuthFailure) {
+	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusAuthFailure) {
 		t.Errorf("LastNetworkingStatus %v, want AuthFailure", v)
 	}
-	if v, _ := w.MatterRead(netcommAttrLastConnectErrorValue); v != int32(4) {
+	if v, _ := w.MatterRead(context.Background(), netcommAttrLastConnectErrorValue); v != int32(4) {
 		t.Errorf("LastConnectErrorValue %v, want 4", v)
 	}
-	if v, _ := w.MatterRead(netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), []byte("home")) {
+	if v, _ := w.MatterRead(context.Background(), netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), []byte("home")) {
 		t.Errorf("LastNetworkID %v, want home", v)
 	}
 	clk.Advance(time.Minute)

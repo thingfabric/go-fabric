@@ -39,7 +39,7 @@ type recordingOnOff struct {
 	invoked chan uint32
 }
 
-func (s *recordingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *recordingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if attrID == 0x0000 {

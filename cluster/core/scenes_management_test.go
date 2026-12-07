@@ -21,7 +21,7 @@ import (
 // sceneOnOff is an OnOff server whose On/Off commands set its state.
 type sceneOnOff struct{ on bool }
 
-func (s *sceneOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneOnOff) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	if a == 0 {
 		return s.on, true
 	}
@@ -100,7 +100,7 @@ func TestScenesAddAndRecallOnOff(t *testing.T) {
 	if !light.on {
 		t.Fatal("RecallScene did not switch the light on")
 	}
-	info, _ := s.MatterReadFiltered(fabric1, 0x0002)
+	info, _ := s.MatterRead(fabric1, 0x0002)
 	si := info.([]core.SceneInfoStruct)
 	if len(si) != 1 || si[0].CurrentScene != 1 || si[0].CurrentGroup != 0x0101 || !si[0].SceneValid || si[0].SceneCount != 1 {
 		t.Fatalf("FabricSceneInfo after recall: %+v", si)
@@ -238,7 +238,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		return resp.(core.SceneStatusResponse).Status
 	}
 	remaining := func(fabric datatype.FabricIndex) uint8 {
-		v, _ := srv.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, fabric), 0x0002)
+		v, _ := srv.MatterRead(im.WithFabricFilter(context.Background(), true, fabric), 0x0002)
 		return v.([]core.SceneInfoStruct)[0].RemainingCapacity
 	}
 	for f := uint8(1); f <= 2; f++ {
@@ -282,10 +282,10 @@ func TestScenesParityWithSchema(t *testing.T) {
 	if !ok {
 		t.Fatal("ScenesManagement missing from the schema")
 	}
-	if got, _ := s.MatterRead(0xFFFD); got != want {
+	if got, _ := s.MatterRead(context.Background(), 0xFFFD); got != want {
 		t.Fatalf("ClusterRevision %v, schema %d", got, want)
 	}
-	if got, _ := s.MatterRead(0xFFFC); got != uint32(1) {
+	if got, _ := s.MatterRead(context.Background(), 0xFFFC); got != uint32(1) {
 		t.Fatalf("FeatureMap %v, want SceneNames (1)", got)
 	}
 	if got := s.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
@@ -330,7 +330,7 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 1})
 	info := func() core.SceneInfoStruct {
 		t.Helper()
-		v, _ := s.MatterReadFiltered(fabric1, 0x0002)
+		v, _ := s.MatterRead(fabric1, 0x0002)
 		si, _ := v.([]core.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo = %+v", v)
@@ -409,17 +409,24 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := s.MatterReadFiltered(fabric1, 0x0002); ok || v != nil {
+	if err := s.MatterStart(context.Background()); err == nil {
+		t.Error("MatterStart with the table unloadable succeeded")
+	}
+	if v, ok := s.MatterRead(fabric1, 0x0002); ok || v != nil {
 		t.Errorf("FabricSceneInfo with the table unloadable = %+v, %v; want (nil, false)", v, ok)
 	}
-	if _, ok := s.MatterRead(0x0002); ok {
+	if _, ok := s.MatterRead(context.Background(), 0x0002); ok {
 		t.Error("FabricSceneInfo without a request is served with the table unloadable")
 	}
-	if _, ok := s.MatterReadFiltered(fabric1, 0x0001); !ok {
+	if _, ok := s.MatterRead(fabric1, 0x0001); !ok {
 		t.Error("SceneTableSize is not served while the table does not load")
 	}
 	refuse = false
-	v, ok := s.MatterReadFiltered(fabric1, 0x0002)
+	// The read does no store I/O (review #116): the next start loads it.
+	if err := s.MatterStart(context.Background()); err != nil {
+		t.Fatalf("MatterStart once the table loads: %v", err)
+	}
+	v, ok := s.MatterRead(fabric1, 0x0002)
 	si, _ := v.([]core.SceneInfoStruct)
 	if !ok || len(si) != 1 || si[0].SceneCount != 1 {
 		t.Errorf("FabricSceneInfo once the table loads = %+v, %v; want fabric 1 with its stored scene", v, ok)

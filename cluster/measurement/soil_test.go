@@ -49,7 +49,7 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	t.Parallel()
 	src := &soilStub{limits: demoSoilLimits()}
 	srv := NewSoilMeasurementServer(src)
-	v, ok := srv.MatterRead(soildef.AttrSoilMoistureMeasurementLimits)
+	v, ok := srv.MatterRead(context.Background(), soildef.AttrSoilMoistureMeasurementLimits)
 	got, isStruct := v.(soildef.MeasurementAccuracyStruct)
 	if !ok || !isStruct || got.MinMeasuredValue != 10 || got.MaxMeasuredValue != 90 || len(got.AccuracyRanges) != 1 {
 		t.Fatalf("limits = %#v (%v)", v, ok)
@@ -61,10 +61,10 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	if srv.MatterDescribe().ID != 0x0430 {
 		t.Errorf("cluster id = 0x%04X", srv.MatterDescribe().ID)
 	}
-	if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != soildef.Revision {
+	if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != soildef.Revision {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
-	if _, ok := srv.MatterRead(0x0002); ok {
+	if _, ok := srv.MatterRead(context.Background(), 0x0002); ok {
 		t.Error("an unknown attribute read succeeded")
 	}
 }
@@ -79,7 +79,7 @@ func TestSoilMeasurementMeasuredValueFollowsChipBounds(t *testing.T) {
 	srv := NewSoilMeasurementServer(src)
 	read := func() any {
 		t.Helper()
-		v, ok := srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		v, ok := srv.MatterRead(context.Background(), soildef.AttrSoilMoistureMeasuredValue)
 		if !ok {
 			t.Fatal("SoilMoistureMeasuredValue unreadable")
 		}
@@ -162,7 +162,7 @@ func TestSoilMaterializedReadKeepsNoPreviousReading(t *testing.T) {
 	src := &soilStub{value: 40, observed: true, limits: demoSoilLimits()}
 	kept := m(src, contract.MeasurementContext{EndpointID: 3})[0]
 	read := func(srv contract.ClusterServer) any {
-		v, _ := srv.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		v, _ := srv.MatterRead(context.Background(), soildef.AttrSoilMoistureMeasuredValue)
 		return v
 	}
 	if v := read(kept); v != uint8(40) {

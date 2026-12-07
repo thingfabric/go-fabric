@@ -490,7 +490,9 @@ func (d *pumpDevice) SetOperationMode(_ context.Context, m pumpdef.OperationMode
 // servers are host-side in this module.
 type hostOnOff struct{}
 
-func (hostOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) { return false, attrID == 0 }
+func (hostOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return false, attrID == 0
+}
 
 func (hostOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

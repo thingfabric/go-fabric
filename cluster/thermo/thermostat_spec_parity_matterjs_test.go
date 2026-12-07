@@ -95,7 +95,7 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 	if _, err := srv.MatterWrite(ctx, tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
 		t.Fatalf("LocalTemperatureCalibration: %v", err)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrLocalTemperatureCalibration); v != int8(-5) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrLocalTemperatureCalibration); v != int8(-5) {
 		t.Errorf("LocalTemperatureCalibration = %v, want -5", v)
 	}
 	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeFanOnly)); err != nil {
@@ -124,7 +124,7 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 			t.Fatalf("SetpointRaiseLower(%T): %v", req, err)
 		}
 	}
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2100) {
 		t.Errorf("OccupiedHeatingSetpoint = %v, want 2100 after two raises of 0.5 °C", v)
 	}
 	_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, (*tdef.SetpointRaiseLowerRequest)(nil))

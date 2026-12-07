@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -34,7 +35,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	seen := map[string]string{}
 	built := 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}

@@ -34,7 +34,7 @@ func TestAccessControlLimits(t *testing.T) {
 		{0x0003, 5},
 		{0x0004, 6},
 	} {
-		v, ok := ac.MatterRead(tc.attr)
+		v, ok := ac.MatterRead(context.Background(), tc.attr)
 		if !ok || v.(uint16) != tc.want {
 			t.Errorf("attribute %#x = %v (%v), want %d", tc.attr, v, ok, tc.want)
 		}

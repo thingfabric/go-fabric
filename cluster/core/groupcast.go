@@ -247,7 +247,6 @@ type Groupcast struct {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer      = (*Groupcast)(nil)
-	_ contract.FabricScopedReader = (*Groupcast)(nil)
 	_ contract.ClusterDataVersion = (*Groupcast)(nil)
 	_ contract.EventReceiver      = (*Groupcast)(nil)
 	_ contract.ChangeNotifier     = (*Groupcast)(nil)
@@ -349,19 +348,33 @@ func (*Groupcast) featureMap() uint32 {
 	return groupcastFeatureListener | groupcastFeatureSender | groupcastFeaturePerGroup
 }
 
-// MatterRead implements [contract.ClusterServer]. A read without an IM
-// request behind it is a local one and sees Membership whole.
-func (g *Groupcast) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it, a local one,
+// which sees Membership whole.
+func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return g.read(context.Background(), attrID, false, 0, true)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for the
+// readScoped is MatterRead's read by its reader for the
 // fabric-scoped Membership: a fabric-filtered read sees the accessing
 // fabric's entries, an unfiltered one every fabric's, whole — the
 // dispatcher withholds KeySetId (access "S") from the others'.
-func (g *Groupcast) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (g *Groupcast) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric := im.FabricFilterFromContext(ctx)
 	return g.read(ctx, attrID, filtered, fabric, false)
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Groupcast.readScoped] for a reader its value depends on, and
+// [Groupcast.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *Groupcast) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
 }
 
 func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex, local bool) (any, bool) {
@@ -443,7 +456,8 @@ func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, 
 // ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
 func (g *Groupcast) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
-		ID: GroupcastClusterID,
+		ID:           GroupcastClusterID,
+		FilteredRead: true,
 		Attributes: []datatype.AttributeID{
 			groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
 			groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,

@@ -32,7 +32,7 @@ func TestResetConditionStampsLastChangedTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := uint32(clk.Now().Unix() - 946684800)
-	if v, _ := srv.MatterRead(hepa.AttrLastChangedTime); v != want {
+	if v, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); v != want {
 		t.Errorf("LastChangedTime %v after the reset, want %d", v, want)
 	}
 	if st := srv.State(); st.LastChangedTime == nil || *st.LastChangedTime != want {

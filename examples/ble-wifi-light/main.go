@@ -166,7 +166,7 @@ func newNode(ctx context.Context, o options, network node.Network, radio contrac
 	if err != nil {
 		return nil, err
 	}
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light-1"), Name: "Light"})
+	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Light"})
 	if err == nil {
 		light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {

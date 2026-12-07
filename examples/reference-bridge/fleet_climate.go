@@ -271,7 +271,7 @@ func (t *demoThermostat) device(opts device.Options) (*device.Thermostat, error)
 		t.declareSchedules(&decl)
 	}
 	decl.Features |= thermostatdef.FeatureThermostatSuggestions
-	d, err := device.NewThermostat(opts,
+	d, err := device.NewThermostat(context.Background(), opts,
 		decl,
 		epdef.Declare{
 			Features: epdef.FeatureEnergyBalance,
@@ -405,7 +405,7 @@ func (p *demoPump) declarations() []device.Declaration {
 // device builds the pump: Pump with the device layer's default OnOff
 // server, which the pump follows through the device's OnChanged hook.
 func (p *demoPump) device(opts device.Options) (*device.Pump, error) {
-	dev, err := device.NewPump(opts, append(p.declarations(), device.WithChangeNotifier(p))...)
+	dev, err := device.NewPump(context.Background(), opts, append(p.declarations(), device.WithChangeNotifier(p))...)
 	if err != nil {
 		return nil, err
 	}

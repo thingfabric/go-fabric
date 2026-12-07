@@ -4,6 +4,7 @@
 package pump_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -108,7 +109,7 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 		if !slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID)) {
 			continue
 		}
-		v, ok := srv.MatterRead(datatype.AttributeID(a.ID))
+		v, ok := srv.MatterRead(context.Background(), datatype.AttributeID(a.ID))
 		if !ok {
 			t.Errorf("%s not readable", a.Name)
 			continue
@@ -150,7 +151,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 					t.Errorf("features 0x%02X opt 0x%X: %s (%q) served but not allowed", f, opt, a.Name, a.Conformance)
 				}
 			}
-			if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+			if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
 				t.Errorf("FeatureMap = %v, want 0x%02X", fm, f)
 			}
 		}

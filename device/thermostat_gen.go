@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	energypreferencedef "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -79,8 +80,8 @@ type Thermostat struct{ *Device }
 // NewThermostat returns a Thermostat device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ThermostatID (see [New]).
-func NewThermostat(opts Options, decls ...Declaration) (*Thermostat, error) {
-	d, err := FromSpec(Spec{Type: ThermostatID, Options: opts, Declarations: decls})
+func NewThermostat(ctx context.Context, opts Options, decls ...Declaration) (*Thermostat, error) {
+	d, err := FromSpec(ctx, Spec{Type: ThermostatID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -143,7 +143,7 @@ type fabricsOperationalCredentials struct {
 	fabrics []datatype.FabricIndex
 }
 
-func (o fabricsOperationalCredentials) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (o fabricsOperationalCredentials) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr != opcredsdef.AttrFabrics {
 		return nil, false
 	}

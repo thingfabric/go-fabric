@@ -204,13 +204,13 @@ func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
 		mode("Auto-scheduled with Solar charging", evseModeTimeOfUseAndSolarCharging, evsemdef.ModeTagTimeOfUse, evsemdef.ModeTagSolarCharging),
 	}
 	current := evseModeManual
-	charger, err := device.NewEnergyEvse(opts,
+	charger, err := device.NewEnergyEvse(context.Background(), opts,
 		evse.Declare{HostServer: e.evse},
 		evsemdef.Declare{ModeChanger: e, Initial: evsemdef.Patch{SupportedModes: &modes, CurrentMode: &current}})
 	if err != nil {
 		return nil, err
 	}
-	power, err := device.NewPowerSource(partOf(opts, "demo:evse:power"), wiredPowerSource())
+	power, err := device.NewPowerSource(context.Background(), partOf(opts, "demo:evse:power"), wiredPowerSource())
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +218,7 @@ func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
 	if err != nil {
 		return nil, err
 	}
-	meter, err := device.NewElectricalSensor(partOf(opts, "demo:evse:meter"), electricalSensorDeclarations()...)
+	meter, err := device.NewElectricalSensor(context.Background(), partOf(opts, "demo:evse:meter"), electricalSensorDeclarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -495,7 +495,7 @@ func (d *demoDem) device(opts device.Options) (*device.DeviceEnergyManagement, e
 			demmdef.ModeTagLocalOptimization, demmdef.ModeTagDeviceOptimization, demmdef.ModeTagGridOptimization),
 	}
 	current := demModeNoOptimization
-	dev, err := device.NewDeviceEnergyManagement(opts,
+	dev, err := device.NewDeviceEnergyManagement(context.Background(), opts,
 		dem.Declare{Features: d.features, DemManager: d, Initial: dem.Patch{
 			EsaType: &esaType, EsaState: &state, AbsMinPower: &minPower, AbsMaxPower: &maxPower,
 		}},

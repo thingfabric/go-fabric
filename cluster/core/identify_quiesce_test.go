@@ -49,7 +49,7 @@ func identifyFor(t *testing.T, id *core.Identify, seconds uint16) {
 
 func identifyTimeOf(t *testing.T, id *core.Identify) uint16 {
 	t.Helper()
-	v, ok := id.MatterRead(0x0000)
+	v, ok := id.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime not readable")
 	}

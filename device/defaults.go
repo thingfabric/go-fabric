@@ -64,6 +64,9 @@ import (
 // device built before it (the endpoint's other clusters a server couples
 // to).
 type defaultBuild struct {
+	// ctx is New's: a factory that reads a host port or the store while
+	// it builds the server reads it under ctx.
+	ctx     context.Context //nolint:containedctx // New's, for the one build call
 	def     *spec.Cluster
 	opts    specserver.Selection
 	clock   clock.Clock
@@ -580,7 +583,7 @@ func onOffOf(srv contract.ClusterServer) onOffPort { return onOffPort{srv: srv} 
 
 // OnOff implements [levelcontrol.OnOff] and [light.OnOffState].
 func (p onOffPort) OnOff() bool {
-	v, _ := p.srv.MatterRead(onoffdef.AttrOnOff)
+	v, _ := p.srv.MatterRead(context.Background(), onoffdef.AttrOnOff)
 	on, _ := v.(bool)
 	return on
 }
@@ -641,7 +644,7 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.
 // selection the device type and the host made: its FeatureMap, the
 // attributes, commands and events the selection mandates.
 func checkSelection(name string, srv contract.ClusterServer, opts specserver.Selection) error {
-	if fm, ok := srv.MatterRead(spec.AttrFeatureMap); ok {
+	if fm, ok := srv.MatterRead(context.Background(), spec.AttrFeatureMap); ok {
 		if got, _ := fm.(uint32); got != opts.Features {
 			return notServed(fmt.Errorf("device: %s: the server advertises FeatureMap 0x%X, the selection is 0x%X", name, got, opts.Features))
 		}

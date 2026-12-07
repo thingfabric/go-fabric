@@ -4,6 +4,7 @@
 package thermo_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -24,11 +25,11 @@ func TestSetAttributesRefusedLimitStoresNoPreset(t *testing.T) {
 	if err == nil {
 		t.Fatal("an absolute limit above the user limit was accepted")
 	}
-	v, _ := srv.MatterRead(tdef.AttrPresets)
+	v, _ := srv.MatterRead(context.Background(), tdef.AttrPresets)
 	if got := *v.(spec.List[tdef.PresetStruct])[0].HeatingSetpoint; got != 2000 {
 		t.Errorf("preset 1 heats to %d after the refused call, want 2000", got)
 	}
-	if abs, _ := srv.MatterRead(tdef.AttrAbsMinHeatSetpointLimit); abs != int16(700) {
+	if abs, _ := srv.MatterRead(context.Background(), tdef.AttrAbsMinHeatSetpointLimit); abs != int16(700) {
 		t.Errorf("AbsMinHeatSetpointLimit %v after the refused call, want 700", abs)
 	}
 }
@@ -50,7 +51,7 @@ func TestSetAttributesJudgesASetpointAgainstTheCallsLimit(t *testing.T) {
 		t.Fatalf("a limit and a setpoint inside it in one call: %v", err)
 	}
 	for id, want := range map[datatype.AttributeID]int16{tdef.AttrMinHeatSetpointLimit: 900, tdef.AttrOccupiedHeatingSetpoint: 950} {
-		if v, _ := srv.MatterRead(id); v != want {
+		if v, _ := srv.MatterRead(context.Background(), id); v != want {
 			t.Errorf("attribute 0x%04X reads %v, want %d", id, v, want)
 		}
 	}

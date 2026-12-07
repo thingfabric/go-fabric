@@ -143,7 +143,7 @@ func TestCommodityTariffNoRandomization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := srv.MatterRead(ct.AttrDefaultRandomizationType); ok {
+	if _, ok := srv.MatterRead(context.Background(), ct.AttrDefaultRandomizationType); ok {
 		t.Error("DefaultRandomizationType served without RNDM")
 	}
 	tariff := sample2()

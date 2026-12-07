@@ -51,7 +51,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }
 	sink := &holdSink{}
 	off, heating := thermostatdef.TemperatureSetpointHoldSetpointHoldOff, thermostatdef.RelayStateHeat
-	d, err := device.NewThermostat(opts("thermo-hold"), thermostatdef.Declare{
+	d, err := device.NewThermostat(context.Background(), opts("thermo-hold"), thermostatdef.Declare{
 		Features: thermostatdef.FeatureHeating,
 		Initial:  thermostatdef.Patch{TemperatureSetpointHold: &off, ThermostatRunningState: &heating},
 		Sink:     sink,
@@ -64,7 +64,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 		uint32(thermostatdef.AttrTemperatureSetpointHold), uint32(thermostatdef.AttrTemperatureSetpointHoldDuration),
 		uint32(thermostatdef.AttrThermostatRunningState),
 	} {
-		if _, ok := srv.Underlying().MatterRead(datatype.AttributeID(id)); !ok {
+		if _, ok := srv.Underlying().MatterRead(context.Background(), datatype.AttributeID(id)); !ok {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
@@ -91,11 +91,11 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 		t.Errorf("Sink holds %v, want [1 0]", sink.holds)
 	}
 
-	plain, err := device.NewThermostat(opts("thermo-plain"), thermostatdef.Declare{Features: thermostatdef.FeatureHeating})
+	plain, err := device.NewThermostat(context.Background(), opts("thermo-plain"), thermostatdef.Declare{Features: thermostatdef.FeatureHeating})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := plain.Thermostat().Underlying().MatterRead(thermostatdef.AttrTemperatureSetpointHold); ok {
+	if _, ok := plain.Thermostat().Underlying().MatterRead(context.Background(), thermostatdef.AttrTemperatureSetpointHold); ok {
 		t.Error("TemperatureSetpointHold served without the declaration setting it")
 	}
 }

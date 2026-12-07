@@ -21,13 +21,13 @@ import (
 func TestPowerSourceEndpointList(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	own, err := device.NewPowerSource(device.Options{StableKey: device.StringKey("own"), Name: "own"},
+	own, err := device.NewPowerSource(context.Background(), device.Options{StableKey: device.StringKey("own"), Name: "own"},
 		powersourcedef.Declare{Features: powersourcedef.FeatureWired, Initial: powersourcedef.Patch{Order: new(uint8(0))}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	named := []datatype.EndpointNumber{7, 8}
-	declared, err := device.NewPowerSource(device.Options{StableKey: device.StringKey("declared"), Name: "declared"},
+	declared, err := device.NewPowerSource(context.Background(), device.Options{StableKey: device.StringKey("declared"), Name: "declared"},
 		powersourcedef.Declare{Features: powersourcedef.FeatureWired, Initial: powersourcedef.Patch{Order: new(uint8(1)), EndpointList: &named}})
 	if err != nil {
 		t.Fatal(err)

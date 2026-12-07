@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	electricalenergymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	electricalpowermeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	powertopologydef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
@@ -51,8 +52,8 @@ type ElectricalSensor struct{ *Device }
 // NewElectricalSensor returns a ElectricalSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ElectricalSensorID (see [New]).
-func NewElectricalSensor(opts Options, decls ...Declaration) (*ElectricalSensor, error) {
-	d, err := FromSpec(Spec{Type: ElectricalSensorID, Options: opts, Declarations: decls})
+func NewElectricalSensor(ctx context.Context, opts Options, decls ...Declaration) (*ElectricalSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: ElectricalSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

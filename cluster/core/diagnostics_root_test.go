@@ -57,15 +57,15 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	for id, want := range map[datatype.AttributeID]uint64{
 		swdiagdef.AttrCurrentHeapFree: 100, swdiagdef.AttrCurrentHeapUsed: 200, swdiagdef.AttrCurrentHeapHighWatermark: 300,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %d", id, v, ok, want)
 		}
 	}
 	h.known = false
-	if v, _ := srv.MatterRead(swdiagdef.AttrCurrentHeapUsed); v != uint64(0) {
+	if v, _ := srv.MatterRead(context.Background(), swdiagdef.AttrCurrentHeapUsed); v != uint64(0) {
 		t.Errorf("unknown heap reads %v, want 0", v)
 	}
-	if _, ok := srv.MatterRead(swdiagdef.AttrThreadMetrics); ok {
+	if _, ok := srv.MatterRead(context.Background(), swdiagdef.AttrThreadMetrics); ok {
 		t.Error("ThreadMetrics served")
 	}
 	if !slices.Equal(srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{swdiagdef.CmdResetWatermarks}) {
@@ -110,7 +110,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 		ethdiagdef.AttrPhyRate: uint8(ethdiagdef.PHYRateRate1G), ethdiagdef.AttrFullDuplex: true,
 		ethdiagdef.AttrCarrierDetect: true, ethdiagdef.AttrTimeSinceReset: uint64(42),
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
@@ -121,11 +121,11 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	for id, want := range map[datatype.AttributeID]any{
 		ethdiagdef.AttrPhyRate: nil, ethdiagdef.AttrFullDuplex: nil, ethdiagdef.AttrCarrierDetect: nil, ethdiagdef.AttrTimeSinceReset: uint64(0),
 	} {
-		if v, ok := unknown.MatterRead(id); !ok || v != want {
+		if v, ok := unknown.MatterRead(context.Background(), id); !ok || v != want {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
-	if _, ok := unknown.MatterRead(ethdiagdef.AttrPacketRxCount); ok {
+	if _, ok := unknown.MatterRead(context.Background(), ethdiagdef.AttrPacketRxCount); ok {
 		t.Error("PacketRxCount served without PKTCNT")
 	}
 	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{}); !errors.Is(err, ErrNilReporter) {

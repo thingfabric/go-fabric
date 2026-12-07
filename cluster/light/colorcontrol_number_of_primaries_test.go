@@ -4,6 +4,7 @@
 package light_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestColorControlServer_NumberOfPrimaries_Null(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 
-	val, ok := srv.MatterRead(ccdef.AttrNumberOfPrimaries)
+	val, ok := srv.MatterRead(context.Background(), ccdef.AttrNumberOfPrimaries)
 	if !ok {
 		t.Fatal("MatterRead(NumberOfPrimaries 0x0010) returned ok=false; attribute must be present (mandatory, Quality X)")
 	}

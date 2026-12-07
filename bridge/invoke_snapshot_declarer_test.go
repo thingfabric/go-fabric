@@ -24,7 +24,7 @@ type fencedCounter struct {
 	n  uint8
 }
 
-func (s *fencedCounter) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *fencedCounter) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr != 0 {
 		return nil, false
 	}

@@ -221,7 +221,7 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := srv.MatterRead(tc.attrID)
+			got, ok := srv.MatterRead(context.Background(), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X) returned ok=false", tc.attrID)
 			}
@@ -240,7 +240,7 @@ func TestUnobservedQualityXAttributesReadAsNull(t *testing.T) {
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}})
 	for _, attrID := range []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrOnLevel} {
-		got, ok := srv.MatterRead(attrID)
+		got, ok := srv.MatterRead(context.Background(), attrID)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) returned ok=false", attrID)
 		}
@@ -260,7 +260,7 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 	// DefaultMoveRate (O), StartUpCurrentLevel (LT). MinLevel / MaxLevel
 	// are served — see TestMinAndMaxLevelAreServed.
 	for _, attrID := range []uint32{0x0001, 0x0004, 0x0010, 0x0014, 0x4000} {
-		if _, ok := srv.MatterRead(datatype.AttributeID(attrID)); ok {
+		if _, ok := srv.MatterRead(context.Background(), datatype.AttributeID(attrID)); ok {
 			t.Errorf("MatterRead(0x%04X) resolved, but the attribute is not conformance M here", attrID)
 		}
 	}
@@ -273,10 +273,10 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 func TestMinAndMaxLevelAreServed(t *testing.T) {
 	t.Parallel()
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
-	if v, ok := srv.MatterRead(lvldef.AttrMinLevel); !ok || v != lvldef.LevelMin {
+	if v, ok := srv.MatterRead(context.Background(), lvldef.AttrMinLevel); !ok || v != lvldef.LevelMin {
 		t.Errorf("MinLevel = %v, %v; want %d", v, ok, lvldef.LevelMin)
 	}
-	if v, ok := srv.MatterRead(lvldef.AttrMaxLevel); !ok || v != lvldef.LevelMax {
+	if v, ok := srv.MatterRead(context.Background(), lvldef.AttrMaxLevel); !ok || v != lvldef.LevelMax {
 		t.Errorf("MaxLevel = %v, %v; want %d", v, ok, lvldef.LevelMax)
 	}
 }

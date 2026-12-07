@@ -112,7 +112,7 @@ type modeSource struct{ s *Server }
 func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case msdef.AttrDescription, msdef.AttrStandardNamespace, msdef.AttrSupportedModes, msdef.AttrCurrentMode:
-		return m.s.MatterRead(attrID)
+		return m.s.MatterRead(context.Background(), attrID)
 	}
 	return nil, false
 }
@@ -186,7 +186,7 @@ func Revision() uint16 { return msdef.Revision }
 // fabricated Description or a CurrentMode the device never reported,
 // and a value invented here is indistinguishable on the wire from one
 // the device confirmed.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
 	case msdef.AttrDescription, msdef.AttrStandardNamespace, msdef.AttrSupportedModes, msdef.AttrCurrentMode:
 		if s.src == nil {

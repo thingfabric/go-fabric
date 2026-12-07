@@ -94,7 +94,7 @@ func (j *demoJointFabric) devices() ([]node.Endpoint, error) {
 		if st != nil {
 			decl.Store = st
 		}
-		d, err := device.NewJointFabricAdministrator(o, decl, jfadef.Declare{AdministratorPort: j})
+		d, err := device.NewJointFabricAdministrator(context.Background(), o, decl, jfadef.Declare{AdministratorPort: j})
 		if err != nil {
 			return nil, fmt.Errorf("joint fabric administrator: %w", err)
 		}

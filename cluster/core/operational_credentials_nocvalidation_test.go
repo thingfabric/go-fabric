@@ -434,7 +434,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
 	}
 	oc.OnFailSafeExpiry(ctx, fabricIndex)
-	if v, _ := oc.MatterReadFiltered(fabCtx, 0x0001); v.([]core.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
+	if v, _ := oc.MatterRead(fabCtx, 0x0001); v.([]core.FabricDescriptorStruct)[0].VidVerificationStatement != nil {
 		t.Error("a statement set under the expired update survived it")
 	}
 	if changes != 1 {

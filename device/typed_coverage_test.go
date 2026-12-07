@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"testing"
 
 	acdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -34,7 +35,7 @@ func hostServerOf(id uint32) contract.ClusterServer { return bareServer{id: id} 
 func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 	t.Parallel()
 
-	root, err := newRootNode(testOptions("root"),
+	root, err := newRootNode(t.Context(), testOptions("root"),
 		bidef.Declare{HostServer: hostServerOf(uint32(bidef.ClusterID))},
 		gcdef.Declare{HostServer: hostServerOf(uint32(gcdef.ClusterID))},
 		gddef.Declare{HostServer: hostServerOf(uint32(gddef.ClusterID))},
@@ -87,7 +88,7 @@ func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 func TestOtaRequestorAccessorWrapsTheHostsServer(t *testing.T) {
 	t.Parallel()
 
-	ota, err := NewOtaRequestor(testOptions("ota"), otardef.Declare{HostServer: hostServerOf(uint32(otardef.ClusterID))})
+	ota, err := NewOtaRequestor(context.Background(), testOptions("ota"), otardef.Declare{HostServer: hostServerOf(uint32(otardef.ClusterID))})
 	if err != nil {
 		t.Fatalf("NewOtaRequestor: %v", err)
 	}

@@ -33,11 +33,11 @@ func TestReadsAreDeepCopies(t *testing.T) {
 		}
 		for _, read := range []func() spec.List[messagesdef.MessageStruct]{
 			func() spec.List[messagesdef.MessageStruct] {
-				v, _ := m.MatterRead(messagesdef.AttrMessages)
+				v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages)
 				return v.(spec.List[messagesdef.MessageStruct])
 			},
 			func() spec.List[messagesdef.MessageStruct] {
-				v, _ := m.MatterReadFiltered(msgCtx(1, true), messagesdef.AttrMessages)
+				v, _ := m.MatterRead(msgCtx(1, true), messagesdef.AttrMessages)
 				return v.(spec.List[messagesdef.MessageStruct])
 			},
 		} {
@@ -57,9 +57,9 @@ func TestReadsAreDeepCopies(t *testing.T) {
 		if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}}); err != nil {
 			t.Fatal(err)
 		}
-		v, _ := srv.MatterRead(tsdef.AttrTimeZone)
+		v, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone)
 		*v.(spec.List[tsdef.TimeZoneStruct])[0].Name = "changed"
-		again, _ := srv.MatterRead(tsdef.AttrTimeZone)
+		again, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone)
 		if n := again.(spec.List[tsdef.TimeZoneStruct])[0].Name; n == nil || *n != "Europe/Berlin" {
 			t.Errorf("a reader's change reached TimeZone: %v", n)
 		}

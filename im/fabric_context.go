@@ -23,7 +23,7 @@ import (
 // flag from the request and the operational FabricIndex resolved from
 // the inbound session. Cluster servers that expose fabric-scoped
 // attributes (OperationalCredentials.Fabrics, AccessControl.ACL) read
-// this via [FabricFilterFromContext] inside their MatterReadFiltered and
+// this via [FabricFilterFromContext] inside their MatterRead and
 // project the underlying list down to the requesting fabric when
 // filtered=true. fabricIndex==0 means a session with no fabric yet — a
 // PASE session before AddNOC. matter.js gives such a session no

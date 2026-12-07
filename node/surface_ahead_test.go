@@ -198,7 +198,7 @@ func TestAddRefusesTheReservedKey(t *testing.T) {
 	if err := agg.Add(ctx, light(t, node.AggregatorSurfaceKey, nil)); !errors.Is(err, node.ErrReservedKey) {
 		t.Fatalf("Add with the reserved key: %v", err)
 	}
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner")})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner")})
 	if err != nil {
 		t.Fatal(err)
 	}

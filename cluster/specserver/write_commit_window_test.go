@@ -111,7 +111,7 @@ func TestNestedWriteJoinsTheOpenCommit(t *testing.T) {
 	if d := srv.MatterDataVersion() - v0; d != 1 {
 		t.Errorf("the nested write advanced the version %d times, want once", d)
 	}
-	if v, _ := srv.MatterRead(hepa.AttrLastChangedTime); v != uint32(1000) {
+	if v, _ := srv.MatterRead(context.Background(), hepa.AttrLastChangedTime); v != uint32(1000) {
 		t.Errorf("LastChangedTime = %v, want the outer write's 1000", v)
 	}
 }
@@ -139,7 +139,7 @@ func TestConcurrentWritesAndSets(t *testing.T) {
 	}
 	wg.Wait()
 	v := srv.MatterDataVersion()
-	c, _ := srv.MatterRead(hepa.AttrCondition)
+	c, _ := srv.MatterRead(context.Background(), hepa.AttrCondition)
 	n, _ := c.(uint8)
 	if err := srv.Set(hepa.AttrCondition, (n+1)%100); err != nil {
 		t.Fatal(err)

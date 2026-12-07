@@ -4,6 +4,7 @@
 package alarm_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
@@ -32,7 +33,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 		smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel,
 	}
 	read := func(id uint32) uint8 {
-		v, _ := srv.MatterRead(datatype.AttributeID(id))
+		v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id))
 		return v.(uint8)
 	}
 	// Undefined before any defined value: the enum's first value.

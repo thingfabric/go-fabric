@@ -108,7 +108,7 @@ func newDemoBridgeSim(f *fleet) (*demoBridgeSim, error) {
 		return &bridgeSimLight{light: l, dev: dev}
 	}
 	sensor := func(opts device.Options) *device.TemperatureSensor {
-		d, err := device.NewTemperatureSensor(opts, temperatureDeclaration(bridgeSimInitialCelsius))
+		d, err := device.NewTemperatureSensor(context.Background(), opts, temperatureDeclaration(bridgeSimInitialCelsius))
 		errs = append(errs, err)
 		return d
 	}
@@ -139,7 +139,7 @@ func newDemoBridgeSim(f *fleet) (*demoBridgeSim, error) {
 	// deviceTypeList :330-335).
 	composedOpts := f.bridged("bridgesim-composed", bridgeSimComposedLabel)
 	composedOpts.DeviceTypes = []datatype.DeviceTypeID{device.PowerSourceID}
-	composed, err := device.NewBridgedNode(composedOpts, bridgeSimBattery())
+	composed, err := device.NewBridgedNode(context.Background(), composedOpts, bridgeSimBattery())
 	errs = append(errs, err)
 	if err := errors.Join(errs...); err != nil {
 		return nil, fmt.Errorf("bridge simulation: %w", err)

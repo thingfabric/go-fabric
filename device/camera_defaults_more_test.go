@@ -32,7 +32,7 @@ func (requestorPort) End(context.Context, wrdef.WebRTCSessionStruct, uint8) {}
 // store sizes its in-memory one from Initial.
 func TestCameraDefaultsFromTheDeclaration(t *testing.T) {
 	t.Parallel()
-	d, err := device.NewCameraController(device.Options{StableKey: device.StringKey("ccp"), Name: "cc"},
+	d, err := device.NewCameraController(context.Background(), device.Options{StableKey: device.StringKey("ccp"), Name: "cc"},
 		wrdef.Declare{RequestorPort: requestorPort{}})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestCameraDefaultsFromTheDeclaration(t *testing.T) {
 	}
 
 	off := false
-	c, err := device.NewChime(device.Options{StableKey: device.StringKey("chime-off"), Name: "chime"},
+	c, err := device.NewChime(context.Background(), device.Options{StableKey: device.StringKey("chime-off"), Name: "chime"},
 		chimedef.Declare{Initial: chimedef.Patch{Enabled: &off}, ChimePort: chimePort{}})
 	if err != nil {
 		t.Fatal(err)
@@ -53,14 +53,14 @@ func TestCameraDefaultsFromTheDeclaration(t *testing.T) {
 
 	// MechanicalPan without a MechanicalPTZ port: the server refuses the
 	// configuration and the kit keeps the generated server.
-	_, err = device.NewCamera(device.Options{StableKey: device.StringKey("ptz-none"), Name: "cam"}, required("Camera",
+	_, err = device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("ptz-none"), Name: "cam"}, required("Camera",
 		avdef.Declare{Features: avdef.FeatureMechanicalPan})...)
 	if err != nil && !errors.Is(err, device.ErrSelectionNotServed) {
 		t.Fatalf("camera without a PTZ port: %v", err)
 	}
 
 	size := uint8(4)
-	n, err := device.NewNetworkInfrastructureManager(device.Options{StableKey: device.StringKey("nim"), Name: "nim"},
+	n, err := device.NewNetworkInfrastructureManager(context.Background(), device.Options{StableKey: device.StringKey("nim"), Name: "nim"},
 		required("NetworkInfrastructureManager", tdirdef.Declare{Initial: tdirdef.Patch{ThreadNetworkTableSize: &size}})...)
 	if err != nil {
 		t.Fatal(err)

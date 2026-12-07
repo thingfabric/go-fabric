@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -125,7 +126,7 @@ func TestDeviceRequirementsParityMatterJS(t *testing.T) {
 		}
 		// The default behaviors: what a device of the type mounts, the
 		// assembler's Identify, Groups and ScenesManagement included.
-		d, err := New(ty, testOptions(ty.Name))
+		d, err := New(context.Background(), ty, testOptions(ty.Name))
 		if err != nil {
 			t.Fatal(err)
 		}

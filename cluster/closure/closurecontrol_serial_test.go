@@ -87,7 +87,7 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 		if m.most != 1 {
 			t.Errorf("%d MoveTo calls inside the mover at once, want 1", m.most)
 		}
-		v, _ := srv.MatterRead(closuredef.AttrOverallTargetState)
+		v, _ := srv.MatterRead(context.Background(), closuredef.AttrOverallTargetState)
 		if got := v.(*closuredef.OverallTargetStateStruct).Position; got == nil || got.Null || got.Value != closuredef.TargetPositionMoveToFullyClosed {
 			t.Errorf("OverallTargetState.Position %v, want the second MoveTo's FullyClosed", got)
 		}

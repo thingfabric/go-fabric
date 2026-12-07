@@ -16,8 +16,7 @@ import (
 // AssertClusterServerContract holds srv to [contract.ClusterServer]'s read
 // contract — the check the module runs over its own servers, offered to a
 // host for its own: every attribute srv lists ([contract.ClusterDescription])
-// answers a read ok (MatterRead, or MatterReadFiltered for a
-// [contract.FabricScopedReader]); every attribute the description's Reportable names is
+// answers a read ok outside a request (MatterRead); every attribute the description's Reportable names is
 // one it lists; FeatureMap, when answered, is a uint32 and ClusterRevision a
 // uint16. The three global lists the dispatcher answers itself
 // (AttributeList, AcceptedCommandList, GeneratedCommandList) are not read;
@@ -44,12 +43,12 @@ func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tole
 			tb.Errorf("cluster 0x%04X reports attribute 0x%04X itself, which its description does not list", id, attr)
 		}
 	}
-	if v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); ok {
+	if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); ok {
 		if _, isUint32 := v.(uint32); !isUint32 {
 			tb.Errorf("cluster 0x%04X answers FeatureMap as %T, want uint32", id, v)
 		}
 	}
-	if v, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision); ok {
+	if v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); ok {
 		if _, isUint16 := v.(uint16); !isUint16 {
 			tb.Errorf("cluster 0x%04X answers ClusterRevision as %T, want uint16", id, v)
 		}
@@ -73,15 +72,10 @@ func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tole
 	return unanswered
 }
 
-// answersRead reports whether srv answers a read of attr ok, as the
-// dispatcher reads it: the fabric-scoped read first, MatterRead otherwise.
+// answersRead reports whether srv answers a read of attr ok outside a
+// request.
 func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
-	if fsr, ok := srv.(contract.FabricScopedReader); ok {
-		if _, ok := fsr.MatterReadFiltered(context.Background(), attr); ok {
-			return true
-		}
-	}
-	_, ok := srv.MatterRead(attr)
+	_, ok := srv.MatterRead(context.Background(), attr)
 	return ok
 }
 

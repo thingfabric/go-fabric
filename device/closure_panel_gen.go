@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	closuredimensiondef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
@@ -48,8 +49,8 @@ type ClosurePanel struct{ *Device }
 // NewClosurePanel returns a ClosurePanel device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ClosurePanelID (see [New]).
-func NewClosurePanel(opts Options, decls ...Declaration) (*ClosurePanel, error) {
-	d, err := FromSpec(Spec{Type: ClosurePanelID, Options: opts, Declarations: decls})
+func NewClosurePanel(ctx context.Context, opts Options, decls ...Declaration) (*ClosurePanel, error) {
+	d, err := FromSpec(ctx, Spec{Type: ClosurePanelID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

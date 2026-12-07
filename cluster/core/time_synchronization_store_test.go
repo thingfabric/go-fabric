@@ -36,7 +36,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != im.StatusFailure {
 		t.Errorf("SetDefaultNTP: %v, want FAILURE", err)
 	}
-	if v, _ := srv.MatterRead(tsdef.AttrDefaultNtp); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), tsdef.AttrDefaultNtp); v != nil {
 		t.Errorf("DefaultNTP %v served after the refused store, want null", v)
 	}
 	h := uint64(time.Hour / time.Microsecond)
@@ -44,7 +44,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: list}); tsStatus(err) != im.StatusConstraintError {
 		t.Errorf("SetDSTOffset: %v, want CONSTRAINT_ERROR", err)
 	}
-	if dst, _ := srv.MatterRead(tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
+	if dst, _ := srv.MatterRead(context.Background(), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 		t.Errorf("DSTOffset %v served after the refused store", dst)
 	}
 	if slices.Contains(changed, tsdef.AttrDefaultNtp) || slices.Contains(changed, tsdef.AttrDstOffset) {
@@ -76,10 +76,10 @@ func TestTimeSyncLoadIsHeldToTheRules(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Logger: logger})
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 2 {
+	if tz, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 2 {
 		t.Errorf("TimeZone %v, want the first two stored entries", tz)
 	}
-	if dst, _ := srv.MatterRead(tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
+	if dst, _ := srv.MatterRead(context.Background(), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 		t.Errorf("DSTOffset %v, want the invalid stored list dropped", dst)
 	}
 	if !strings.Contains(logs.String(), "TimeZone") || !strings.Contains(logs.String(), "DSTOffset") {

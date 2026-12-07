@@ -1218,8 +1218,8 @@ func (s *CommodityTariffServer) OnAttributeChange(cb func(change contract.Change
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *CommodityTariffServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *CommodityTariffServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -82,8 +83,8 @@ type OnOffLight struct{ *Device }
 // NewOnOffLight returns a OnOffLight device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OnOffLightID (see [New]).
-func NewOnOffLight(opts Options, decls ...Declaration) (*OnOffLight, error) {
-	d, err := FromSpec(Spec{Type: OnOffLightID, Options: opts, Declarations: decls})
+func NewOnOffLight(ctx context.Context, opts Options, decls ...Declaration) (*OnOffLight, error) {
+	d, err := FromSpec(ctx, Spec{Type: OnOffLightID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

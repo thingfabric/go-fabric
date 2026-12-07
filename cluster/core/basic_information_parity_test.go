@@ -26,6 +26,7 @@
 package core_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -60,7 +61,7 @@ func TestParityMatterJS_BasicInfoServer_ClusterID(t *testing.T) {
 func TestParityMatterJS_BasicInfoServer_ClusterRevision6(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -85,7 +86,7 @@ func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0000)
+	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("DataModelRevision: ok=false")
 	}
@@ -104,7 +105,7 @@ func TestParityMatterJS_BasicInfoServer_DataModelRevision21(t *testing.T) {
 func TestParityMatterJS_BasicInfoServer_SpecificationVersion(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0015)
+	v, ok := b.MatterRead(context.Background(), 0x0015)
 	if !ok {
 		t.Fatal("SpecificationVersion: ok=false")
 	}
@@ -156,7 +157,7 @@ func TestParityMatterJS_AdvertisedRevisionsMatchSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0000)
+	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("DataModelRevision: ok=false")
 	}
@@ -180,7 +181,7 @@ func TestParityMatterJS_BasicInfoServer_MaxPathsPerInvoke10(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0016)
+	v, ok := b.MatterRead(context.Background(), 0x0016)
 	if !ok {
 		t.Fatal("MaxPathsPerInvoke: ok=false")
 	}
@@ -208,7 +209,7 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0013)
+	v, ok := b.MatterRead(context.Background(), 0x0013)
 	if !ok {
 		t.Fatal("CapabilityMinima: ok=false")
 	}
@@ -233,7 +234,7 @@ func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 func TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0011)
+	v, ok := b.MatterRead(context.Background(), 0x0011)
 	if !ok {
 		t.Fatal("Reachable: ok=false — must be present on Root endpoint (Apple HMAccessory.Reachable depends on it)")
 	}
@@ -251,7 +252,7 @@ func TestParityMatterJS_BasicInfoServer_ReachableAlwaysTrue(t *testing.T) {
 func TestBasicInformationRootReachableTrue(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0011)
+	v, ok := b.MatterRead(context.Background(), 0x0011)
 	if !ok {
 		t.Fatal("Reachable attribute (0x0011) not present on Root BasicInformation")
 	}
@@ -282,7 +283,7 @@ func TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0006)
+	v, ok := b.MatterRead(context.Background(), 0x0006)
 	if !ok {
 		t.Fatal("Location: ok=false — must always be present (mandatory attribute)")
 	}
@@ -312,7 +313,7 @@ func TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback(t *testing
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0008)
+	v, ok := b.MatterRead(context.Background(), 0x0008)
 	if !ok {
 		t.Fatal("HardwareVersionString: ok=false")
 	}
@@ -358,7 +359,7 @@ func TestParityMatterJS_BasicInfoServer_SoftwareVersionStringFallback(t *testing
 			if err != nil {
 				t.Fatalf("NewBasicInformation: %v", err)
 			}
-			v, ok := b.MatterRead(0x000A)
+			v, ok := b.MatterRead(context.Background(), 0x000A)
 			if !ok {
 				t.Fatal("SoftwareVersionString: ok=false")
 			}
@@ -372,7 +373,7 @@ func TestParityMatterJS_BasicInfoServer_SoftwareVersionStringFallback(t *testing
 			if bs.Value != tc.wantStr {
 				t.Errorf("SoftwareVersionString = %q, want %q (matter.js BasicInformationServer.ts:71 toString derivation)", bs.Value, tc.wantStr)
 			}
-			n, ok := b.MatterRead(0x0009)
+			n, ok := b.MatterRead(context.Background(), 0x0009)
 			if !ok {
 				t.Fatal("SoftwareVersion: ok=false")
 			}
@@ -430,7 +431,7 @@ func TestParityMatterJS_BasicInfoServer_StartUpShutDownLeaveEvents(t *testing.T)
 func TestParityMatterJS_BasicInfoServer_LocalConfigDisabledAbsent(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(0x0010)
+	v, ok := b.MatterRead(context.Background(), 0x0010)
 	if ok {
 		t.Errorf("LocalConfigDisabled (0x0010) present on Root = %v — should be absent (matter.js bridge sample omits it)", v)
 	}
@@ -450,7 +451,7 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if v, ok := b.MatterRead(0x0018); !ok || v != uint32(1) {
+	if v, ok := b.MatterRead(context.Background(), 0x0018); !ok || v != uint32(1) {
 		t.Fatalf("ConfigurationVersion = %v (%v), want 1", v, ok)
 	}
 	if !slices.Contains(b.MatterDescribe().Attributes, 0x0018) {
@@ -460,7 +461,7 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 	if got := b.IncreaseConfigurationVersion(); got != 2 {
 		t.Errorf("IncreaseConfigurationVersion = %d, want 2", got)
 	}
-	if v, _ := b.MatterRead(0x0018); v != uint32(2) {
+	if v, _ := b.MatterRead(context.Background(), 0x0018); v != uint32(2) {
 		t.Errorf("ConfigurationVersion after increase = %v, want 2", v)
 	}
 	if b.MatterDataVersion() == dv {
@@ -472,14 +473,14 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := restored.MatterRead(0x0018); v != uint32(7) {
+	if v, _ := restored.MatterRead(context.Background(), 0x0018); v != uint32(7) {
 		t.Errorf("restored ConfigurationVersion = %v, want 7", v)
 	}
 	// The version never decreases — matter.js
 	// packages/node/test/behaviors/basic-information/ConfigurationVersionTest.ts
 	// ("rejects decrease of configurationVersion").
 	restored.RestoreConfigurationVersion(3)
-	if v, _ := restored.MatterRead(0x0018); v != uint32(7) {
+	if v, _ := restored.MatterRead(context.Background(), 0x0018); v != uint32(7) {
 		t.Errorf("ConfigurationVersion after restoring a lower value = %v, want 7", v)
 	}
 }
@@ -511,7 +512,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if v, ok := b.MatterRead(0x000F); ok {
+	if v, ok := b.MatterRead(context.Background(), 0x000F); ok {
 		t.Errorf("SerialNumber = %v served although the host stated none", v)
 	}
 	if slices.Contains(b.MatterDescribe().Attributes, datatype.AttributeID(0x000F)) {
@@ -522,7 +523,7 @@ func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T)
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if v, ok := b.MatterRead(0x000F); !ok || v != "SN-ROOT" {
+	if v, ok := b.MatterRead(context.Background(), 0x000F); !ok || v != "SN-ROOT" {
 		t.Errorf("stated SerialNumber = %v, %v", v, ok)
 	}
 	if !slices.Contains(b.MatterDescribe().Attributes, datatype.AttributeID(0x000F)) {
@@ -555,8 +556,8 @@ func TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction(t 
 		t.Fatalf("NewBasicInformation (second): %v", err)
 	}
 
-	v1, ok1 := b1.MatterRead(0x0012) // UniqueID
-	v2, ok2 := b2.MatterRead(0x0012)
+	v1, ok1 := b1.MatterRead(context.Background(), 0x0012) // UniqueID
+	v2, ok2 := b2.MatterRead(context.Background(), 0x0012)
 	if !ok1 || !ok2 {
 		t.Fatalf("UniqueID read ok=(%v, %v), both must be true", ok1, ok2)
 	}
@@ -592,7 +593,7 @@ func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		v, _ := b.MatterRead(0x0008)
+		v, _ := b.MatterRead(context.Background(), 0x0008)
 		if s, _ := v.(tlv.BoundedString); s.Value != tc.want {
 			t.Errorf("HardwareVersion %d: HardwareVersionString %#v, want %q", tc.hw, v, tc.want)
 		}
@@ -602,7 +603,7 @@ func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if v, ok := b.MatterRead(0x000E); !ok || v != validBasicInfoConfig().ProductName {
+	if v, ok := b.MatterRead(context.Background(), 0x000E); !ok || v != validBasicInfoConfig().ProductName {
 		t.Errorf("ProductLabel (%v, %v), want the ProductName %q", v, ok, validBasicInfoConfig().ProductName)
 	}
 	if !slices.Contains(b.MatterDescribe().Attributes, 0x000E) {
@@ -614,7 +615,7 @@ func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	if b, err = core.NewBasicInformation(cfg); err != nil {
 		t.Fatalf("NewBasicInformation: %v", err)
 	}
-	if v, _ := b.MatterRead(0x000E); v != "Label" {
+	if v, _ := b.MatterRead(context.Background(), 0x000E); v != "Label" {
 		t.Errorf("ProductLabel %v, want the host's %q", v, "Label")
 	}
 
@@ -625,10 +626,10 @@ func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	if b, err = core.NewBasicInformation(cfg); err != nil {
 		t.Fatalf("NewBasicInformation with no NodeLabel: %v", err)
 	}
-	if v, _ := b.MatterRead(0x0005); v != (tlv.BoundedString{Value: cfg.ProductName, MaxBytes: 32}) {
+	if v, _ := b.MatterRead(context.Background(), 0x0005); v != (tlv.BoundedString{Value: cfg.ProductName, MaxBytes: 32}) {
 		t.Errorf("NodeLabel %#v, want the ProductName %q", v, cfg.ProductName)
 	}
-	if v, _ := newValidBasicInfo(t).MatterRead(0x0005); v != (tlv.BoundedString{Value: validBasicInfoConfig().NodeLabel, MaxBytes: 32}) {
+	if v, _ := newValidBasicInfo(t).MatterRead(context.Background(), 0x0005); v != (tlv.BoundedString{Value: validBasicInfoConfig().NodeLabel, MaxBytes: 32}) {
 		t.Errorf("NodeLabel %#v, want the host's %q", v, validBasicInfoConfig().NodeLabel)
 	}
 }

@@ -134,7 +134,7 @@ func (w *demoWasher) device(opts device.Options) (*device.LaundryWasher, error) 
 	speeds, spin := []string{"Off", "400", "800", "1200"}, uint8(2)
 	rinses := []lwcdef.NumberOfRinsesEnum{lwcdef.NumberOfRinsesNone, lwcdef.NumberOfRinsesNormal, lwcdef.NumberOfRinsesExtra}
 	rinse := lwcdef.NumberOfRinsesNormal
-	d, err := device.NewLaundryWasher(opts,
+	d, err := device.NewLaundryWasher(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: w,
 			Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
@@ -742,7 +742,7 @@ func (r *demoFridge) reportDoor(open bool) error {
 // Refrigerator requires of a descendant.
 func (r *demoFridge) device(opts device.Options) (*device.Refrigerator, error) {
 	auto, supported, mask := fridgeAuto, fridgeDoorOpen, fridgeDoorOpen
-	fridge, err := device.NewRefrigerator(opts,
+	fridge, err := device.NewRefrigerator(context.Background(), opts,
 		rtccdef.Declare{ModeChanger: r, Initial: rtccdef.Patch{SupportedModes: fridgeModes(), CurrentMode: &auto}},
 		rfadef.Declare{Initial: rfadef.Patch{Supported: &supported, Mask: &mask}})
 	if err != nil {
@@ -751,7 +751,7 @@ func (r *demoFridge) device(opts device.Options) (*device.Refrigerator, error) {
 	r.mu.Lock()
 	r.alarm = rfadef.WrapOn(fridge.Server(rfadef.ClusterID), nil)
 	r.mu.Unlock()
-	cabinet, err := device.NewTemperatureControlledCabinet(partOf(opts, "demo:fridge:cabinet", conditionCooler), r.cabinet.declarations()...)
+	cabinet, err := device.NewTemperatureControlledCabinet(context.Background(), partOf(opts, "demo:fridge:cabinet", conditionCooler), r.cabinet.declarations()...)
 	if err != nil {
 		return nil, err
 	}

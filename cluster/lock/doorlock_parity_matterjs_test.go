@@ -76,12 +76,12 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 		Source:   &stubSource{observed: true},
 	})
 
-	_, revOK := srv.MatterRead(0xFFFD) // ClusterRevision
+	_, revOK := srv.MatterRead(context.Background(), 0xFFFD) // ClusterRevision
 	if !revOK {
 		t.Fatal("DoorLockServer.MatterRead(ClusterRevision) returned ok=false")
 	}
 
-	revAny, _ := srv.MatterRead(0xFFFD)
+	revAny, _ := srv.MatterRead(context.Background(), 0xFFFD)
 	rev, _ := revAny.(uint16)
 	if rev != js.Revision {
 		t.Errorf("DoorLockServer cluster revision %d != matter.js %d for DoorLock (0x%04X)",
@@ -120,7 +120,7 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 		if !attrs[m.id] {
 			t.Errorf("DoorLockServer.MatterDescribe().Attributes missing %s", m.name)
 		}
-		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
+		_, ok := srv.MatterRead(context.Background(), datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("DoorLockServer.MatterRead(0x%04X) returned ok=false for %s", m.id, m.name)
 		}
@@ -166,7 +166,7 @@ func TestParityMatterJS_DoorLockLockStateMapping(t *testing.T) {
 			t.Parallel()
 			src := tc.src
 			srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &src})
-			val, ok := srv.MatterRead(lockdef.AttrLockState)
+			val, ok := srv.MatterRead(context.Background(), lockdef.AttrLockState)
 			if !ok {
 				t.Fatal("MatterRead returned ok=false")
 			}
@@ -259,7 +259,7 @@ func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 		if _, err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode); err != nil {
 			t.Fatalf("write OperatingMode=%d: %v", mode, err)
 		}
-		if v, _ := srv.MatterRead(lockdef.AttrOperatingMode); v != mode {
+		if v, _ := srv.MatterRead(context.Background(), lockdef.AttrOperatingMode); v != mode {
 			t.Fatalf("OperatingMode after writing %d = %v", mode, v)
 		}
 	}

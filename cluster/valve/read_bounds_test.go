@@ -4,6 +4,7 @@
 package valve_test
 
 import (
+	"context"
 	"testing"
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -24,7 +25,7 @@ func TestReadHoldsHostValuesToTheAttribute(t *testing.T) {
 		Source: h, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel},
 	})
 	read := func(id uint32) any {
-		v, _ := srv.MatterRead(datatype.AttributeID(id))
+		v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id))
 		return v
 	}
 	for id, want := range map[datatype.AttributeID]any{

@@ -140,7 +140,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		// The tick that waited gave up with the Close: nothing counted
 		// the new time down. The countdown Close ended is reported once
 		// as a stop, after the request's handler (F-db021da0-9).
-		if v, _ := id.MatterRead(0x0000); v != uint16(10) {
+		if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(10) {
 			t.Errorf("IdentifyTime %v after the request, want 10", v)
 		}
 		for len(h.handled()) < 3 && ctx.Err() == nil {
@@ -180,7 +180,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		default:
 			t.Error("IdentifyTime reaching 0 was not reported while the host still handles the stop")
 		}
-		if v, _ := id.MatterRead(0x0000); v != uint16(0) {
+		if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(0) {
 			t.Errorf("IdentifyTime %v while the host handles the stop, want 0", v)
 		}
 		close(h.release)
@@ -229,7 +229,7 @@ func TestIdentify_ARequestWaitsForTheCountdownsStop(t *testing.T) {
 	if got := h.handled(); !slices.Equal(got, []uint16{1, 0, 7}) {
 		t.Fatalf("the host handled %v, want [1 0 7]", got)
 	}
-	if v, _ := id.MatterRead(0x0000); v != uint16(7) {
+	if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(7) {
 		t.Errorf("IdentifyTime %v after the request, want 7", v)
 	}
 }
@@ -278,7 +278,7 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	if got := h.handled(); !slices.Equal(got, []uint16{5, 0}) {
 		t.Fatalf("the host handled %v, want [5 0]: the removal's stop", got)
 	}
-	if v, _ := id.MatterRead(0x0000); v != uint16(5) {
+	if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(5) {
 		t.Errorf("IdentifyTime %v after Close, want it unchanged (5)", v)
 	}
 	if id.MatterDataVersion() != before || reported.Load() {

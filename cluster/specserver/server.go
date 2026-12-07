@@ -355,7 +355,7 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().C
 // MatterRead implements [contract.ClusterServer]: FeatureMap and
 // ClusterRevision, then — for a served attribute — the Source's value,
 // then the stored one. An attribute neither answers is absent.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -395,7 +395,9 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 }
 
 // peers resolves a sibling attribute a constraint names.
-func (s *Server) peers(attrID datatype.AttributeID) (any, bool) { return s.MatterRead(attrID) }
+func (s *Server) peers(attrID datatype.AttributeID) (any, bool) {
+	return s.MatterRead(context.Background(), attrID)
+}
 
 // MatterWrite implements [contract.ClusterServer]: [Elements.ValidateWrite]
 // answers the status of a write the definition refuses; the

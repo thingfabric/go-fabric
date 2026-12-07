@@ -4,6 +4,7 @@
 package lock_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestFaceLockMatchesTheDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(cfg.Features))
-	if fm, ok := srv.MatterRead(0xFFFC); !ok || fm != uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials) {
+	if fm, ok := srv.MatterRead(context.Background(), 0xFFFC); !ok || fm != uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials) {
 		t.Errorf("FeatureMap %v (%v), want USR|FACE 0x%X", fm, ok, uint32(lockdef.FeatureUser|lockdef.FeatureFaceCredentials))
 	}
 

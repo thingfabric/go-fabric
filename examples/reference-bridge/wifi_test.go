@@ -52,17 +52,17 @@ func TestWiFiFlag(t *testing.T) {
 	if srv == nil {
 		t.Fatal("no WiFiNetworkDiagnostics with --wifi")
 	}
-	if fm, _ := srv.MatterRead(0xFFFC); fm != uint32(wifidiagdef.FeaturePacketCounts|wifidiagdef.FeatureErrorCounts) {
+	if fm, _ := srv.MatterRead(context.Background(), 0xFFFC); fm != uint32(wifidiagdef.FeaturePacketCounts|wifidiagdef.FeatureErrorCounts) {
 		t.Errorf("FeatureMap %v", fm)
 	}
-	if v, ok := srv.MatterRead(wifidiagdef.AttrCurrentMaxRate); !ok || v == nil {
+	if v, ok := srv.MatterRead(context.Background(), wifidiagdef.AttrCurrentMaxRate); !ok || v == nil {
 		t.Errorf("CurrentMaxRate %v (%v)", v, ok)
 	}
-	if v, _ := srv.MatterRead(wifidiagdef.AttrRssi); v.(int8) < -120 || v.(int8) > 0 {
+	if v, _ := srv.MatterRead(context.Background(), wifidiagdef.AttrRssi); v.(int8) < -120 || v.(int8) > 0 {
 		t.Errorf("RSSI %v outside -120..0", v)
 	}
 	rx := func() uint32 {
-		v, _ := srv.MatterRead(wifidiagdef.AttrPacketUnicastRxCount)
+		v, _ := srv.MatterRead(context.Background(), wifidiagdef.AttrPacketUnicastRxCount)
 		return v.(uint32)
 	}
 	before := rx()
@@ -79,11 +79,11 @@ func TestWiFiFlag(t *testing.T) {
 		wifidiagdef.AttrBeaconLostCount, wifidiagdef.AttrBeaconRxCount, wifidiagdef.AttrPacketMulticastRxCount,
 		wifidiagdef.AttrPacketMulticastTxCount, wifidiagdef.AttrPacketUnicastRxCount, wifidiagdef.AttrPacketUnicastTxCount,
 	} {
-		if v, _ := srv.MatterRead(id); v != uint32(0) {
+		if v, _ := srv.MatterRead(context.Background(), id); v != uint32(0) {
 			t.Errorf("attribute 0x%04X = %v after ResetCounts", id, v)
 		}
 	}
-	if v, _ := srv.MatterRead(wifidiagdef.AttrOverrunCount); v != uint64(0) {
+	if v, _ := srv.MatterRead(context.Background(), wifidiagdef.AttrOverrunCount); v != uint64(0) {
 		t.Errorf("OverrunCount = %v after ResetCounts", v)
 	}
 

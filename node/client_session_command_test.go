@@ -30,7 +30,7 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handsh
 	t.Helper()
 	ctx := parityCtx(t)
 	site := tcpSite(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -50,7 +50,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	build := func() node.Endpoint {
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +117,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 	}{
 		{"device", "switch:1", nil, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,7 +125,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 		}, false},
 		{"device with part", "switch:1", []string{partKey}, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +136,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 		}, false},
 		{"device with part removed before the batch", "switch:1", []string{partKey}, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -231,7 +231,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 		}},
 		{"part key", func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("fresh"), Name: "fresh"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("fresh"), Name: "fresh"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -249,7 +249,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 			cfg := minimalConfig(nil)
 			cfg.Store = node.Store{Credentials: st, Endpoints: eps}
 			n := newNode(t, cfg)
-			owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -344,7 +344,7 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 	if heldV.err != nil || otherV.err != nil || !heldV.changed || !otherV.changed {
 		t.Fatalf("writes: fabric 1 %+v, fabric 2 %+v; want both changed", heldV, otherV)
 	}
-	v, _ := r.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 1), attr)
+	v, _ := r.MatterRead(im.WithFabricFilter(context.Background(), false, 1), attr)
 	got, _ := v.(spec.List[otadef.ProviderLocation])
 	nodes := make([]uint64, 0, len(got))
 	for _, p := range got {
@@ -393,7 +393,7 @@ func TestBridgedNodeLabelHookHearsTheStoredChangesInOrder(t *testing.T) {
 			return len(ids) > 0, err
 		},
 	)
-	held, _ := b.MatterRead(nodeLabel)
+	held, _ := b.MatterRead(context.Background(), nodeLabel)
 	if want := []string{"desk", "hall"}; !slices.Equal(heard, want) || held != "hall" {
 		t.Errorf("hook heard %q, the server holds %v; want %q and the last one held", heard, held, want)
 	}

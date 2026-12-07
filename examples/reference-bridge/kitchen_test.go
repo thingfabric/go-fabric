@@ -65,7 +65,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 	if _, err := ops.MatterInvoke(context.Background(), operationalstate.CmdStart, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := ops.MatterRead(operationalstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := ops.MatterRead(context.Background(), operationalstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("after Start: %v", v)
 	}
 }
@@ -96,7 +96,7 @@ func TestMicrowaveCooks(t *testing.T) {
 	if v := readMounted(t, mw, microwaveovenmode.ClusterID, rvcrunmode.AttrCurrentMode); v != microwaveDefrost {
 		t.Errorf("CurrentMode %v", v)
 	}
-	if v, _ := control.MatterRead(mwo.AttrCookTime); v != cook {
+	if v, _ := control.MatterRead(context.Background(), mwo.AttrCookTime); v != cook {
 		t.Errorf("CookTime %v", v)
 	}
 	// Running: a second SetCookingParameters is INVALID_IN_STATE.
@@ -106,7 +106,7 @@ func TestMicrowaveCooks(t *testing.T) {
 	if _, err := control.MatterInvoke(context.Background(), mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 30}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := control.MatterRead(mwo.AttrCookTime); v != cook+30 {
+	if v, _ := control.MatterRead(context.Background(), mwo.AttrCookTime); v != cook+30 {
 		t.Errorf("CookTime after AddMoreTime %v", v)
 	}
 }

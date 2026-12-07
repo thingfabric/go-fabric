@@ -26,7 +26,7 @@ func TestDemoThermostatServesSuggestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := d.Thermostat().Underlying().MatterRead(spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureThermostatSuggestions) == 0 {
+	if fm, _ := d.Thermostat().Underlying().MatterRead(context.Background(), spec.AttrFeatureMap); fm.(uint32)&uint32(thermostatdef.FeatureThermostatSuggestions) == 0 {
 		t.Errorf("FeatureMap 0x%X does not serve TSUGGEST by default", fm)
 	}
 	srv := d.Thermostat()

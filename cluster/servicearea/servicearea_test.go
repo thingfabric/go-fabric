@@ -114,7 +114,7 @@ func notifications(srv *servicearea.Server) *[]datatype.AttributeID {
 
 func read[T any](t *testing.T, srv *servicearea.Server, attr datatype.AttributeID) T {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not read", attr)
 	}
@@ -379,10 +379,10 @@ func TestSetters(t *testing.T) {
 	if err := bare.SetEstimatedEndTime(nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetEstimatedEndTime unserved: %v", err)
 	}
-	if _, ok := bare.MatterRead(sa.AttrCurrentArea); ok {
+	if _, ok := bare.MatterRead(context.Background(), sa.AttrCurrentArea); ok {
 		t.Error("an unserved attribute was read")
 	}
-	if v, ok := bare.MatterRead(0xFFFD); !ok || v != sa.Revision {
+	if v, ok := bare.MatterRead(context.Background(), 0xFFFD); !ok || v != sa.Revision {
 		t.Errorf("ClusterRevision %v", v)
 	}
 	bare.RemoveSupportedMapsEntry(0) // no maps: nothing to do
@@ -407,7 +407,7 @@ func TestEstimatedEndTime(t *testing.T) {
 		}
 		return n
 	}
-	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime starts at %v, want null", v)
 	}
 	if err := srv.SetEstimatedEndTime(ptr[uint32](1000)); err != nil {
@@ -435,7 +435,7 @@ func TestEstimatedEndTime(t *testing.T) {
 	if err := srv.SetCurrentArea(nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("a null CurrentArea left EstimatedEndTime %v", v)
 	}
 	if got := srv.MatterDescribe().Reportable; slices.Contains(got, sa.AttrEstimatedEndTime) || !slices.Contains(got, sa.AttrCurrentArea) {
@@ -502,10 +502,10 @@ func TestRemoveEntries(t *testing.T) {
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); !slices.Equal(got, []uint32{9, 10}) {
 		t.Errorf("SelectedAreas %v", got)
 	}
-	if v, _ := srv.MatterRead(sa.AttrCurrentArea); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrCurrentArea); v != nil {
 		t.Errorf("CurrentArea %v, want null", v)
 	}
-	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
 	if got := read[spec.List[sa.ProgressStruct]](t, srv, sa.AttrProgress); len(got) != 2 {

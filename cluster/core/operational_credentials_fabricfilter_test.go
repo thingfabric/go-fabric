@@ -53,7 +53,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 	t.Run("filtered_returns_own_fabric_only", func(t *testing.T) {
 		t.Parallel()
 		ctx2 := im.WithFabricFilter(context.Background(), true, idx2)
-		v, ok := oc.MatterReadFiltered(ctx2, 0x0001 /* opcredsAttrFabrics */)
+		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics): ok=false")
 		}
@@ -75,7 +75,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 	t.Run("unfiltered_returns_all_fabrics", func(t *testing.T) {
 		t.Parallel()
 		ctx2 := im.WithFabricFilter(context.Background(), false, idx1)
-		v, ok := oc.MatterReadFiltered(ctx2, 0x0001 /* opcredsAttrFabrics */)
+		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) unfiltered: ok=false")
 		}
@@ -95,7 +95,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		// filters a fabric-filtered read to `session.fabric`, which such a
 		// session does not have: the list is empty.
 		ctx2 := im.WithFabricFilter(context.Background(), true, 0)
-		v, ok := oc.MatterReadFiltered(ctx2, 0x0001 /* opcredsAttrFabrics */)
+		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase: ok=false")
 		}
@@ -114,7 +114,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		// an unfiltered read shows every fabric whole, to a fabric-less
 		// session too (matter.js ListManager createProxy).
 		ctx2 := im.WithFabricFilter(context.Background(), false, 0)
-		v, ok := oc.MatterReadFiltered(ctx2, 0x0001 /* opcredsAttrFabrics */)
+		v, ok := oc.MatterRead(ctx2, 0x0001 /* opcredsAttrFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(Fabrics) pase unfiltered: ok=false")
 		}
@@ -132,7 +132,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		// SupportedFabrics (0x0002) is not fabric-scoped; it must still
 		// be readable via MatterReadFiltered.
 		ctx2 := im.WithFabricFilter(context.Background(), true, idx1)
-		v, ok := oc.MatterReadFiltered(ctx2, 0x0002 /* opcredsAttrSupportedFabrics */)
+		v, ok := oc.MatterRead(ctx2, 0x0002 /* opcredsAttrSupportedFabrics */)
 		if !ok {
 			t.Fatal("MatterReadFiltered(SupportedFabrics): ok=false")
 		}

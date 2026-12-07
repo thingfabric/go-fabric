@@ -130,7 +130,7 @@ func responseOf(srv *modebase.Server, resp any) (modeResponse, bool) {
 // generated ModeOptionStruct, back as [modebase.ModeOption]s.
 func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
 	t.Helper()
-	v, _ := srv.MatterRead(rvcrunmode.AttrSupportedModes)
+	v, _ := srv.MatterRead(context.Background(), rvcrunmode.AttrSupportedModes)
 	list := reflect.ValueOf(v)
 	if list.Kind() != reflect.Slice || list.Type().Elem().Name() != "ModeOptionStruct" ||
 		list.Type().Elem().PkgPath() == "thingfabric.dev/go-fabric/cluster/wire" {
@@ -155,7 +155,7 @@ func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
 }
 
 func current(srv *modebase.Server) uint8 {
-	v, _ := srv.MatterRead(rvcrunmode.AttrCurrentMode)
+	v, _ := srv.MatterRead(context.Background(), rvcrunmode.AttrCurrentMode)
 	return v.(uint8)
 }
 
@@ -228,10 +228,10 @@ func TestReadsAndLists(t *testing.T) {
 		if srv.MatterDescribe().ID != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
 			t.Errorf("0x%04X: id / revision", tc.id)
 		}
-		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
+		if rev, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
 			t.Errorf("0x%04X ClusterRevision %v", tc.id, rev)
 		}
-		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+		if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
 			t.Errorf("0x%04X FeatureMap %v", tc.id, fm)
 		}
 		if current(srv) != tc.modes[1].Mode {
@@ -247,7 +247,7 @@ func TestReadsAndLists(t *testing.T) {
 			t.Errorf("0x%04X lists", tc.id)
 		}
 		for _, attr := range []uint32{0x0002, 0x0003} { // StartUpMode, OnMode: "X"
-			if _, ok := srv.MatterRead(datatype.AttributeID(attr)); ok {
+			if _, ok := srv.MatterRead(context.Background(), datatype.AttributeID(attr)); ok {
 				t.Errorf("0x%04X serves attribute 0x%04X", tc.id, attr)
 			}
 		}
@@ -256,7 +256,7 @@ func TestReadsAndLists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(1<<20) {
+	if fm, _ := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm != uint32(1<<20) {
 		t.Errorf("FeatureMap with DIRECTMODECH = %v", fm)
 	}
 }

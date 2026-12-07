@@ -27,11 +27,11 @@ import (
 func ptrTo[T any](v T) *T { return &v }
 
 func read(t *testing.T, srv interface {
-	MatterRead(datatype.AttributeID) (any, bool)
+	MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 }, attr datatype.AttributeID,
 ) any {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}

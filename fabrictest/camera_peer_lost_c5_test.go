@@ -99,7 +99,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: slog.New(logs)})
 	tcp := node.TCPConfig{Incoming: true, Outgoing: true}
 	camPort := &lostCameraPortC5{}
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: camPort}, csdef.Declare{Initial: csdef.Patch{
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: camPort}, csdef.Declare{Initial: csdef.Patch{
 		MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 			MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 			SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -118,7 +118,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	// Registered after the site: it runs before the site closes, so the
 	// requestor's handler returns before its node stops.
 	t.Cleanup(silent.free)
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: silent})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: silent})
 	if err != nil {
 		t.Fatal(err)
 	}

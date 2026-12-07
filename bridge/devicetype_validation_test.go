@@ -27,7 +27,9 @@ import (
 // singletonServer is a BasicInformation-id server: a RootNode singleton.
 type singletonServer struct{}
 
-func (singletonServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (singletonServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (singletonServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

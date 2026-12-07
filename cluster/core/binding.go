@@ -269,7 +269,6 @@ func (b *Binding) OnAttributeChange(fn func(contract.Change)) (unsubscribe func(
 // attribute-lister and the fabric-scoped-reader capabilities.
 var (
 	_ contract.ClusterServer           = (*Binding)(nil)
-	_ contract.FabricScopedReader      = (*Binding)(nil)
 	_ contract.EventReceiver           = (*Binding)(nil)
 	_ contract.AttributeChangeNotifier = (*Binding)(nil)
 	_ contract.FabricScopedState       = (*Binding)(nil)
@@ -279,9 +278,9 @@ var (
 	_ specserver.BeforeWriteSetter     = (*Binding)(nil)
 )
 
-// MatterRead returns the bindings list under a copy: every fabric's
+// readPlain returns the bindings list under a copy: every fabric's
 // entries, as a read without a request behind it sees them.
-func (b *Binding) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (b *Binding) readPlain(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case bindingAttrBinding:
 		return b.entries(), true
@@ -291,15 +290,15 @@ func (b *Binding) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read lists the accessing fabric's entries only; an
 // unfiltered one, and a read without a request, list every fabric's (the
 // struct carries no fabric-sensitive field). Mirrors matter.js's
 // fabric-filtered list view (ListManager.ts FabricFilteredListProxyHandler).
-func (b *Binding) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (b *Binding) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != bindingAttrBinding || !request || !filtered {
-		return b.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return b.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -310,6 +309,20 @@ func (b *Binding) MatterReadFiltered(ctx context.Context, attrID datatype.Attrib
 		}
 	}
 	return out, true
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Binding.readScoped] for a reader its value depends on, and
+// [Binding.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (b *Binding) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := b.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, b.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return b.readPlain(attrID)
 }
 
 // Entries returns every fabric's entries, in list order, in the
@@ -871,6 +884,7 @@ func (b *Binding) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ an
 func (b *Binding) MatterDescribe() contract.ClusterDescription {
 	d := bindingInst.MatterDescribe()
 	d.ID = bindingClusterID
+	d.FilteredRead = true
 	d.Reportable = []datatype.AttributeID{bindingAttrBinding}
 	return d
 }

@@ -68,7 +68,7 @@ func watch(srv *light.ColorControlServer, attrs ...datatype.AttributeID) *report
 			if !slices.Contains(attrs, id) {
 				continue
 			}
-			v, _ := srv.MatterRead(id)
+			v, _ := srv.MatterRead(context.Background(), id)
 			var n uint64
 			switch x := v.(type) {
 			case uint8:
@@ -127,7 +127,7 @@ func invoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID,
 
 func read(t *testing.T, srv *light.ColorControlServer, attr datatype.AttributeID) uint64 {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("0x%04X not served", attr)
 	}

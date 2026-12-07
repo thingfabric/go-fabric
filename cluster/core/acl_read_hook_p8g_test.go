@@ -24,7 +24,7 @@ type aclReadingEmitterP8G struct {
 }
 
 func (e *aclReadingEmitterP8G) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
-	if _, ok := e.a.MatterReadFiltered(e.ctx, accessControlAttrACL); ok {
+	if _, ok := e.a.MatterRead(e.ctx, accessControlAttrACL); ok {
 		e.reads.Add(1)
 	}
 }

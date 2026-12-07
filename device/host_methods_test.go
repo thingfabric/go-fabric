@@ -297,7 +297,6 @@ var (
 // the contract's, never a Host's.
 var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.ClusterServer](),
-	reflect.TypeFor[contract.FabricScopedReader](),
 	reflect.TypeFor[contract.ClusterDataVersion](),
 	reflect.TypeFor[contract.ElectricalReadings](),
 	reflect.TypeFor[contract.MeasurementSource](),
@@ -429,7 +428,9 @@ func TestHostIsTheKitServer(t *testing.T) {
 // else.
 type ownServer struct{ id uint32 }
 
-func (ownServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (ownServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (ownServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

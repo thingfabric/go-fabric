@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
@@ -130,7 +131,6 @@ var (
 	_ contract.ClusterServer           = (*Requestor)(nil)
 	_ contract.ClusterDataVersion      = (*Requestor)(nil)
 	_ contract.AttributeChangeNotifier = (*Requestor)(nil)
-	_ contract.FabricScopedReader      = (*Requestor)(nil)
 	_ contract.Lifecycle               = (*Requestor)(nil)
 	_ specserver.AttributeSetter       = (*Requestor)(nil)
 	_ specserver.CommandRegistrar      = (*Requestor)(nil)
@@ -390,23 +390,23 @@ func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 	return r.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute for a local caller: CurrentSessions
+// readPlain resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
-func (r *Requestor) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return r.srv.MatterRead(attrID)
+func (r *Requestor) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return r.srv.MatterRead(context.Background(), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader].
+// readScoped is MatterRead's read by its reader.
 // CurrentSessions is a fabric-sensitive list ("R S A"): a peer's read sees
 // the sessions of its own fabric only, whether or not it filters, and a
 // session without a fabric sees none. Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ListManager.ts:461-478
 // (createProxy: a fabric-sensitive list is filtered for every read of a
 // remote actor).
-func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (r *Requestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != wrdef.AttrCurrentSessions || !request {
-		return r.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
 	out := spec.List[wrdef.WebRTCSessionStruct]{}
 	for _, s := range r.Sessions() {
@@ -415,6 +415,28 @@ func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID datatype.Attr
 		}
 	}
 	return out, true
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (r *Requestor) MatterDescribe() contract.ClusterDescription {
+	d := r.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Requestor.readScoped] for a reader its value depends on, and
+// [Requestor.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (r *Requestor) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := r.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return r.readPlain(attrID)
 }
 
 // MatterWrite answers every write by the definition: the cluster has no

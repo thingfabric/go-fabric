@@ -76,22 +76,22 @@ func TestTilt_ConfigStatusAndAttributes(t *testing.T) {
 		{cover.ServedLiftTiltFeatureMap, 1<<0 | 1<<3 | 1<<4, true, true},
 	} {
 		srv := cover.NewWindowCoveringServer(cover.Config{Type: uint8(wcdef.TypeUnknown), EndProductType: uint8(wcdef.EndProductTypeUnknown), FeatureMap: c.fm, InitialPositionPercent100ths: 1000, InitialTiltPositionPercent100ths: 2000})
-		if v, _ := srv.MatterRead(wcdef.AttrConfigStatus); v != c.configBits {
+		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrConfigStatus); v != c.configBits {
 			t.Errorf("0x%X: ConfigStatus %v, want 0x%02X", c.fm, v, c.configBits)
 		}
-		_, liftOK := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
-		_, tiltOK := srv.MatterRead(wcdef.AttrCurrentPositionTiltPercent100ths)
+		_, liftOK := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
+		_, tiltOK := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionTiltPercent100ths)
 		if liftOK != c.lift || tiltOK != c.tilt {
 			t.Errorf("0x%X: lift served %v tilt served %v, want %v %v", c.fm, liftOK, tiltOK, c.lift, c.tilt)
 		}
 		if c.tilt {
-			if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(2000) {
+			if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(2000) {
 				t.Errorf("0x%X: tilt current %v, want 2000", c.fm, v)
 			}
-			if v, _ := srv.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2000) {
+			if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2000) {
 				t.Errorf("0x%X: tilt target %v, want 2000 (synced at start, WindowCoveringServer.ts:138-140)", c.fm, v)
 			}
-			if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionTiltPercentage); v != uint8(20) {
+			if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionTiltPercentage); v != uint8(20) {
 				t.Errorf("0x%X: tilt percentage %v, want 20", c.fm, v)
 			}
 		}
@@ -130,15 +130,15 @@ func TestTilt_CommandsMoveBothAxes(t *testing.T) {
 	invoke(wcdef.CmdDownOrClose, nil)
 	invoke(wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 2500})
 	invoke(wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 7500})
-	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2500) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2500) {
 		t.Errorf("tilt target %v, want 2500", v)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(7500) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(7500) {
 		t.Errorf("lift target %v, want 7500", v)
 	}
 	srv.SetCurrentPosition(u16(7500), u16(2600))
 	invoke(wcdef.CmdStopMotion, nil)
-	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2600) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2600) {
 		t.Errorf("tilt target after stop %v, want 2600 (the position)", v)
 	}
 	want := []axesCall{
@@ -189,27 +189,27 @@ func TestTilt_SelfContainedTravelAndGlobalStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	// tilt Opening (1) in bits 4-5, lift stopped, global follows tilt.
-	if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != uint8(1<<4|1) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(1<<4|1) {
 		t.Fatalf("OperationalStatus %v, want 0x11 (tilt Opening, global Opening)", v)
 	}
 	if _, err := srv.MatterInvoke(ctx, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 10000}); err != nil {
 		t.Fatal(err)
 	}
 	// lift Closing (2) in bits 2-3 wins the global.
-	if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != uint8(1<<4|2<<2|2) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(1<<4|2<<2|2) {
 		t.Fatalf("OperationalStatus %v, want 0x1A (tilt Opening, lift Closing, global Closing)", v)
 	}
 	if _, err := srv.MatterInvoke(ctx, wcdef.CmdStopMotion, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != uint8(0) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(0) {
 		t.Fatalf("OperationalStatus after stop %v, want 0", v)
 	}
 	srv2 := cover.NewWindowCoveringServer(cover.Config{Type: uint8(wcdef.TypeTiltBlindTiltOnly), EndProductType: uint8(wcdef.EndProductTypeTiltOnlyInteriorBlind), FeatureMap: cover.ServedTiltFeatureMap, InitialTiltPositionPercent100ths: 10000})
 	if _, err := srv2.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv2.MatterRead(wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(0) {
+	if v, _ := srv2.MatterRead(context.Background(), wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(0) {
 		t.Errorf("tilt-only UpOrOpen: current %v, want 0 (moves at once without a MoveStep)", v)
 	}
 }
@@ -240,10 +240,10 @@ func TestSetTargetPosition_StoresAndReportsWithoutTheMover(t *testing.T) {
 	srv.SetTargetPosition(u16(0), nil)    // unchanged: not reported
 	srv.SetTargetPosition(nil, nil)
 	srv.SetTargetPosition(u16(12000), nil) // clamped
-	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(10000) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(10000) {
 		t.Errorf("target %v, want 10000", v)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != uint8(0b0000_0101) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != uint8(0b0000_0101) {
 		t.Errorf("OperationalStatus %v, want unchanged 0x05 (the host's)", v)
 	}
 	if n := len(m.recorded()); n != 0 {
@@ -284,7 +284,7 @@ func TestSetTargetPosition_DuringAFailingMoverStands(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), wcdef.CmdUpOrOpen, nil); err == nil {
 		t.Fatal("UpOrOpen succeeded, want the Mover's failure")
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(4242) {
+	if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(4242) {
 		t.Errorf("target %v, want 4242 (the host's report during the Mover)", v)
 	}
 	// Without an overlap the failed command restores the previous target.
@@ -293,7 +293,7 @@ func TestSetTargetPosition_DuringAFailingMoverStands(t *testing.T) {
 	if _, err := srv2.MatterInvoke(context.Background(), wcdef.CmdUpOrOpen, nil); err == nil {
 		t.Fatal("UpOrOpen succeeded, want the Mover's failure")
 	}
-	if v, _ := srv2.MatterRead(wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(5000) {
+	if v, _ := srv2.MatterRead(context.Background(), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(5000) {
 		t.Errorf("target %v, want 5000 restored", v)
 	}
 }
@@ -314,7 +314,7 @@ func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 			t.Fatalf("shape %d (%T): %v", i, req, err)
 		}
 		want := uint16((i + 1) * 100)
-		if v, _ := srv.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != want {
+		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrTargetPositionTiltPercent100ths); v != want {
 			t.Errorf("shape %d: tilt target %v, want %d", i, v, want)
 		}
 	}
@@ -328,7 +328,7 @@ func TestTilt_GoToTiltPercentageAcceptsEveryPayloadShape(t *testing.T) {
 	if _, err := moved.MatterInvoke(ctx, wcdef.CmdGoToTiltPercentage, wcdef.GoToTiltPercentageRequest{TiltPercent100thsValue: 1}); err == nil {
 		t.Fatal("GoToTiltPercentage succeeded, want the Mover's failure")
 	}
-	if v, _ := moved.MatterRead(wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(5000) {
+	if v, _ := moved.MatterRead(context.Background(), wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(5000) {
 		t.Errorf("tilt target %v, want 5000 restored", v)
 	}
 }

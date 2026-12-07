@@ -313,7 +313,7 @@ func TestEvseCommandChecks(t *testing.T) {
 	if err := srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEF"); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(evse.AttrVehicleId); v != "Test-Vehicle-ID-012345789-ABCDEF" {
+	if v, _ := srv.MatterRead(context.Background(), evse.AttrVehicleId); v != "Test-Vehicle-ID-012345789-ABCDEF" {
 		t.Errorf("VehicleID %v", v)
 	}
 	demWantStatus(t, "long vehicle id", srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEFG"), im.StatusFailure)
@@ -448,20 +448,20 @@ func TestEvseTargetsSevenDays(t *testing.T) {
 func TestEvseScheduleAndConfig(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEvse(t, evse.FeatureChargingPreferences)
-	if v, _ := srv.MatterRead(evse.AttrMinimumChargeCurrent); v != int64(6000) {
+	if v, _ := srv.MatterRead(context.Background(), evse.AttrMinimumChargeCurrent); v != int64(6000) {
 		t.Errorf("MinimumChargeCurrent %v", v)
 	}
-	if v, _ := srv.MatterRead(evse.AttrRandomizationDelayWindow); v != uint32(600) {
+	if v, _ := srv.MatterRead(context.Background(), evse.AttrRandomizationDelayWindow); v != uint32(600) {
 		t.Errorf("RandomizationDelayWindow %v", v)
 	}
 	start, target, soc := uint32(100), uint32(200), uint8(100)
 	if err := srv.SetChargeSchedule(energy.ChargeSchedule{StartTime: &start, TargetTime: &target, TargetSoC: &soc}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(evse.AttrNextChargeTargetTime); v != uint32(200) {
+	if v, _ := srv.MatterRead(context.Background(), evse.AttrNextChargeTargetTime); v != uint32(200) {
 		t.Errorf("NextChargeTargetTime %v", v)
 	}
-	if v, _ := srv.MatterRead(evse.AttrNextChargeRequiredEnergy); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), evse.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v", v)
 	}
 	if err := srv.SetNominalMainsVoltage(230000); err != nil || srv.NominalMainsVoltage() != 230000 {

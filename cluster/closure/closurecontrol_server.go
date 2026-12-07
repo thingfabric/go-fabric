@@ -240,7 +240,7 @@ func New(cfg Config) (*ControlServer, error) {
 		mainState: closuredef.MainStateSetupRequired,
 		errorList: []closuredef.ClosureErrorEnum{},
 	}
-	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: fm}, s.MatterRead, s.invoke)
+	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: fm}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -295,7 +295,7 @@ func NewControlServer(cfg Config) *ControlServer {
 //
 // CountdownTime (conformance "[PS & !IS]") is optional and not served;
 // LatchControlModes (conformance "LT") is answered with MotionLatching.
-func (s *ControlServer) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *ControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	// FeatureMap and ClusterRevision: every cluster server answers the two
 	// universal globals itself; nothing upstream fills them in. Without
 	// FeatureMap a controller cannot see the Ventilation feature, which is

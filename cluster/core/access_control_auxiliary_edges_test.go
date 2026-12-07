@@ -115,7 +115,7 @@ func TestAuxiliarySyncOnASourceErrorKeepsTheState(t *testing.T) {
 	if got := auxUpdates(em); len(got) != 0 {
 		t.Errorf("a failing source emitted %+v", got)
 	}
-	if v, ok := acl.MatterRead(0x0007); ok {
+	if v, ok := acl.MatterRead(context.Background(), 0x0007); ok {
 		t.Errorf("AuxiliaryAcl with a failing source = %+v, want unreadable", v)
 	}
 }
@@ -193,7 +193,7 @@ func TestAuxiliaryACLSplitEdges(t *testing.T) {
 	wildcard := auxEntry(1, []datatype.EndpointNumber{1})
 	wildcard.Subjects = nil
 	src.emit(wildcard, auxEntry(1, []datatype.EndpointNumber{2}, 1, 2, 3, 4, 5, 6, 7, 8))
-	v, ok := acl.MatterRead(0x0007)
+	v, ok := acl.MatterRead(context.Background(), 0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")
 	}

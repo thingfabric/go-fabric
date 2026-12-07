@@ -94,7 +94,7 @@ func invokeAv(a *camera.AvSettings, cmd datatype.CommandID, req any) error {
 
 func readAv[T any](t *testing.T, a *camera.AvSettings, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := a.MatterRead(attrID)
+	v, ok := a.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}

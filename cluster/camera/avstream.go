@@ -1333,8 +1333,8 @@ func (a *AvStream) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 }
 
 // MatterRead resolves an attribute.
-func (a *AvStream) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return a.srv.MatterRead(attrID)
+func (a *AvStream) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's write: the definition's checks, then

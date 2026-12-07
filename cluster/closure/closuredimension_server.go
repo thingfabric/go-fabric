@@ -183,7 +183,7 @@ func NewDimension(cfg DimensionConfig) (*DimensionServer, error) {
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
 	s := &DimensionServer{cfg: cfg}
-	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -411,7 +411,7 @@ func (s *DimensionServer) MatterDescribe() contract.ClusterDescription {
 }
 
 // MatterRead resolves an attribute.
-func (s *DimensionServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *DimensionServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}

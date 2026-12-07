@@ -45,7 +45,7 @@ type appendScopeServer struct {
 	written any // the ADD's value, when it reached MatterWrite
 }
 
-func (s *appendScopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *appendScopeServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr != appendScopeAttr {
 		return nil, false
 	}
@@ -76,14 +76,20 @@ func (a *appendScopeServer) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-// appendScopeReader is an appendScopeServer that is also a
-// contract.FabricScopedReader: its filtered read returns the accessing
-// fabric's entries.
+// appendScopeReader is an appendScopeServer whose read honours the
+// fabric filter (contract.ClusterDescription.FilteredRead): its filtered
+// read returns the accessing fabric's entries.
 type appendScopeReader struct{ *appendScopeServer }
 
-func (r appendScopeReader) MatterReadFiltered(ctx context.Context, attr datatype.AttributeID) (any, bool) {
+func (r appendScopeReader) MatterDescribe() contract.ClusterDescription {
+	d := r.appendScopeServer.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+func (r appendScopeReader) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	filtered, fabric := im.FabricFilterFromContext(ctx)
-	v, ok := r.MatterRead(attr)
+	v, ok := r.appendScopeServer.MatterRead(ctx, attr)
 	if !ok || !filtered {
 		return v, ok
 	}

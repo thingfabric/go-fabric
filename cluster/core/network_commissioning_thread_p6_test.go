@@ -67,7 +67,7 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	if _, err := n.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.AddOrUpdateThreadNetworkRequest{OperationalDataset: threadDataset}); err != nil {
 		t.Fatal(err)
 	}
-	statusBefore, _ := n.MatterRead(netcommAttrLastNetworkingStatus)
+	statusBefore, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkingStatus)
 	done := make(chan struct{})
 	var resp any
 	var respErr error
@@ -95,10 +95,10 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	if len(crumbs) > crumbsAtExpiry {
 		t.Errorf("Breadcrumb %v written after the fail-safe expired", crumbs[crumbsAtExpiry:])
 	}
-	if last, _ := n.MatterRead(netcommAttrLastNetworkID); last != nil {
+	if last, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkID); last != nil {
 		t.Errorf("LastNetworkID = %x after the abandoned ConnectNetwork, want it untouched (null)", last)
 	}
-	if st, _ := n.MatterRead(netcommAttrLastNetworkingStatus); st != statusBefore {
+	if st, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); st != statusBefore {
 		t.Errorf("LastNetworkingStatus = %v after the abandoned ConnectNetwork, want %v", st, statusBefore)
 	}
 	nets := networksOf(t, n)
@@ -119,7 +119,7 @@ func TestThreadBreadcrumbListenerMayReadTheServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		n.AttachFailSafe(nil, func(uint64) { n.MatterRead(netcommAttrNetworks) })
+		n.AttachFailSafe(nil, func(uint64) { n.MatterRead(context.Background(), netcommAttrNetworks) })
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

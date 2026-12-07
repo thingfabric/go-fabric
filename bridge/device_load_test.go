@@ -46,7 +46,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		v, ok := gd.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 3), 0x000A)
+		v, ok := gd.MatterRead(im.WithFabricFilter(context.Background(), false, 3), 0x000A)
 		if !ok {
 			t.Fatal("DeviceLoadStatus not served")
 		}
@@ -76,7 +76,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		if m[0] != uint64(1) || m[2] != uint64(2) || m[3] != uint64(3) || m[4] != uint64(5) {
 			t.Errorf("wire struct %v", m)
 		}
-		if fm, _ := gd.MatterRead(cluster.AttrGlobalFeatureMap); fm == nil {
+		if fm, _ := gd.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); fm == nil {
 			t.Error("FeatureMap missing")
 		}
 	})

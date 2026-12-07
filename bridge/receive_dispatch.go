@@ -1547,7 +1547,7 @@ func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
 		if s.MatterDescribe().ID != opcredsdef.ClusterID {
 			continue
 		}
-		v, ok := s.MatterRead(opcredsdef.AttrFabrics)
+		v, ok := s.MatterRead(context.Background(), opcredsdef.AttrFabrics)
 		if !ok {
 			return false
 		}

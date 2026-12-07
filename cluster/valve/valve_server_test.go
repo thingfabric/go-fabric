@@ -98,14 +98,14 @@ func TestServer_ClusterIdentity(t *testing.T) {
 	if got := srv.MatterDescribe().ID; got != 0x0081 {
 		t.Fatalf("description ID = 0x%04X, want 0x0081", got)
 	}
-	rev, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision)
+	rev, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
 	if rev != valve.Revision() {
 		t.Fatalf("ClusterRevision = %v, want %v", rev, valve.Revision())
 	}
-	fm, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	fm, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -137,7 +137,7 @@ func TestServer_MandatoryAttributesReadBackFromPort(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := srv.MatterRead(tc.attrID)
+			got, ok := srv.MatterRead(context.Background(), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X): ok=false", tc.attrID)
 			}
@@ -162,7 +162,7 @@ func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 		valvedef.AttrCurrentState,
 		valvedef.AttrTargetState,
 	} {
-		got, ok := srv.MatterRead(attrID)
+		got, ok := srv.MatterRead(context.Background(), attrID)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X): ok=false, want ok=true with a null value", attrID)
 		}
@@ -181,14 +181,14 @@ func TestServer_UnknownAttributeMatchesSiblingServers(t *testing.T) {
 	const unknown datatype.AttributeID = 0x1234
 
 	servers := map[string]interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}{
 		"valve":          valve.NewServer(valve.Config{Source: fullyObservedHost()}),
 		"closurecontrol": closure.NewControlServer(closure.Config{}),
 		"doorlock":       lock.NewDoorLockServer(lock.DoorLockConfig{}),
 	}
 	for name, srv := range servers {
-		value, ok := srv.MatterRead(unknown)
+		value, ok := srv.MatterRead(context.Background(), unknown)
 		if ok || value != nil {
 			t.Fatalf("%s.MatterRead(0x%04X) = (%#v, %v), want (nil, false)", name, unknown, value, ok)
 		}
@@ -429,7 +429,7 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 	// Every advertised attribute must be answerable, or a wildcard read
 	// reports UnsupportedAttribute for something the server claims.
 	for _, attrID := range gotAttrs {
-		if _, ok := srv.MatterRead(attrID); !ok {
+		if _, ok := srv.MatterRead(context.Background(), attrID); !ok {
 			t.Fatalf("advertised attribute 0x%04X is not readable", attrID)
 		}
 	}

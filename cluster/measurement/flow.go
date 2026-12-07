@@ -72,7 +72,7 @@ func FlowRevision() uint16 { return schema.ClusterRevisions[flowdef.ClusterID] }
 func (s *FlowServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterRead resolves an attribute by ID against the underlying source.
-func (s *FlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *FlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case attrMeasuredValue:
 		// No reading yet — TLV null, the spec's "unknown"

@@ -116,7 +116,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := srv.MatterRead(tc.attrID)
+			got, ok := srv.MatterRead(context.Background(), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X) returned ok=false", tc.attrID)
 			}
@@ -134,7 +134,7 @@ func TestStandardNamespaceAbsentReadsAsNull(t *testing.T) {
 	t.Parallel()
 
 	srv := modeselect.NewServer(modeselect.Config{Source: &fakeSource{}})
-	got, ok := srv.MatterRead(msdef.AttrStandardNamespace)
+	got, ok := srv.MatterRead(context.Background(), msdef.AttrStandardNamespace)
 	if !ok {
 		t.Fatal("MatterRead(StandardNamespace) returned ok=false")
 	}
@@ -150,7 +150,7 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	got, _ := srv.MatterRead(msdef.AttrSupportedModes)
+	got, _ := srv.MatterRead(context.Background(), msdef.AttrSupportedModes)
 	modes, ok := got.(spec.List[msdef.ModeOptionStruct])
 	if !ok {
 		t.Fatalf("SupportedModes = %T, want spec.List[ModeOptionStruct]", got)
@@ -456,7 +456,7 @@ func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 
 // currentMode is CurrentMode as srv serves it.
 func currentMode(srv *modeselect.Server) any {
-	v, _ := srv.MatterRead(msdef.AttrCurrentMode)
+	v, _ := srv.MatterRead(context.Background(), msdef.AttrCurrentMode)
 	return v
 }
 
@@ -528,7 +528,7 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 
 	srv := modeselect.NewServer(modeselect.Config{})
 	for _, attrID := range srv.MatterDescribe().Attributes {
-		got, ok := srv.MatterRead(attrID)
+		got, ok := srv.MatterRead(context.Background(), attrID)
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false, want a null value", attrID)
 		}

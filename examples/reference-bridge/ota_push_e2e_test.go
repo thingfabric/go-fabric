@@ -105,7 +105,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	if err := site.Eventually(ctx, "the update done", func() bool { return len(done) > 0 }); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := n.Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := n.Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(2) {
 		t.Errorf("the daemon's SoftwareVersion %v, want 2", v)
 	}
 }

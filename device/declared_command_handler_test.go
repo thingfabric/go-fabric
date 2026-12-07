@@ -37,7 +37,7 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 	stopped := opdef.OperationalStateStopped
 	build := func(d opdef.Declare) (*device.Device, error) {
 		d.Initial.OperationalState = &stopped
-		return device.New(device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
+		return device.New(context.Background(), device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
 	}
 	accepted := func(t *testing.T, d *device.Device) []datatype.CommandID {
 		t.Helper()

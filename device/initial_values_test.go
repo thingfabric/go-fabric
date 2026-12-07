@@ -4,6 +4,8 @@
 package device
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	abdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
@@ -194,7 +196,7 @@ func initialFor(name string) []Declaration { return initialValues[name] }
 // newWith is New with the statements of the attributes New requires of
 // ty (initialFor), after decls.
 func newWith(ty *Type, opts Options, decls ...Declaration) (*Device, error) {
-	return New(ty, opts, append(decls, initialFor(ty.Name)...)...)
+	return New(context.Background(), ty, opts, append(decls, initialFor(ty.Name)...)...)
 }
 
 // req is decls with the statements of the attributes New requires of the

@@ -57,7 +57,7 @@ type dial struct {
 	cbs   []func()
 }
 
-func (d *dial) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (d *dial) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.value, attrID == 0
@@ -127,7 +127,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 
 	knob := &dial{}
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"}, device.HostServer(knob))
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"}, device.HostServer(knob))
 	if err != nil {
 		t.Fatal(err)
 	}

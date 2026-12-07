@@ -80,7 +80,7 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		tz, _ := srv.MatterRead(tsdef.AttrTimeZone)
+		tz, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone)
 		list := tz.(spec.List[tsdef.TimeZoneStruct])
 		if tc.want != im.StatusSuccess {
 			if len(list) != 1 || list[0].Offset != 0 {
@@ -124,7 +124,7 @@ func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 || tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != 0 {
+	if tz, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 || tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != 0 {
 		t.Errorf("TimeZone %v after an empty list, want the default entry", tz)
 	}
 }
@@ -150,7 +150,7 @@ func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	if i := slices.Index(ids, tsdef.EventDstStatus); i < 0 || !data[i].(tsdef.DstStatusEvent).DstOffsetActive {
 		t.Errorf("events %v, want DSTStatus(true)", ids)
 	}
-	if lt, _ := srv.MatterRead(tsdef.AttrLocalTime); lt != epochUs(tsNow)+7200*1_000_000 {
+	if lt, _ := srv.MatterRead(context.Background(), tsdef.AttrLocalTime); lt != epochUs(tsNow)+7200*1_000_000 {
 		t.Errorf("LocalTime %v, want UTC + 2 h", lt)
 	}
 }
@@ -176,7 +176,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		dst, _ := srv.MatterRead(tsdef.AttrDstOffset)
+		dst, _ := srv.MatterRead(context.Background(), tsdef.AttrDstOffset)
 		if tc.want != im.StatusSuccess {
 			if len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 				t.Errorf("%s: a refused list was stored", label)
@@ -207,11 +207,11 @@ func TestTimeSyncLocalTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = rec.take()
-	if lt, _ := srv.MatterRead(tsdef.AttrLocalTime); lt != now+2*h {
+	if lt, _ := srv.MatterRead(context.Background(), tsdef.AttrLocalTime); lt != now+2*h {
 		t.Fatalf("LocalTime %v, want UTC + 2 h", lt)
 	}
 	clk.Advance(2 * time.Hour)
-	if lt, ok := srv.MatterRead(tsdef.AttrLocalTime); !ok || lt != nil {
+	if lt, ok := srv.MatterRead(context.Background(), tsdef.AttrLocalTime); !ok || lt != nil {
 		t.Errorf("LocalTime %v after the last DST offset ended, want null", lt)
 	}
 	if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventDstTableEmpty) {
@@ -226,13 +226,13 @@ func TestTimeSyncLocalTime(t *testing.T) {
 	}
 	_, _ = rec.take()
 	clk.Advance(2 * time.Hour)
-	if lt, _ := srv.MatterRead(tsdef.AttrLocalTime); lt != epochUs(clk.Now())+2*h {
+	if lt, _ := srv.MatterRead(context.Background(), tsdef.AttrLocalTime); lt != epochUs(clk.Now())+2*h {
 		t.Errorf("LocalTime %v, want UTC + 2 h under the second zone", lt)
 	}
 	if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventTimeZoneStatus) {
 		t.Errorf("events %v, want TimeZoneStatus", ids)
 	}
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 {
+	if tz, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 {
 		t.Errorf("TimeZone %v, want the passed zone dropped", tz)
 	}
 }
@@ -260,7 +260,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		v, _ := srv.MatterRead(tsdef.AttrDefaultNtp)
+		v, _ := srv.MatterRead(context.Background(), tsdef.AttrDefaultNtp)
 		switch {
 		case tc.want != im.StatusSuccess && v != nil:
 			t.Errorf("%s: refused, DefaultNTP %v", label, v)
@@ -328,17 +328,17 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	if ntp, ok := again.DefaultNTP(); !ok || ntp != "fd00::7" {
 		t.Errorf("DefaultNTP %q %v after the restart", ntp, ok)
 	}
-	if tz, _ := again.MatterRead(tsdef.AttrTimeZone); tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != -18000 {
+	if tz, _ := again.MatterRead(context.Background(), tsdef.AttrTimeZone); tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != -18000 {
 		t.Errorf("TimeZone %v after the restart", tz)
 	}
-	if dst, _ := again.MatterRead(tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 1 {
+	if dst, _ := again.MatterRead(context.Background(), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 1 {
 		t.Errorf("DSTOffset %v after the restart", dst)
 	}
-	if v, _ := again.MatterRead(tsdef.AttrNtpServerAvailable); v != true {
+	if v, _ := again.MatterRead(context.Background(), tsdef.AttrNtpServerAvailable); v != true {
 		t.Errorf("NTPServerAvailable %v", v)
 	}
 	again.SetNTPServerAvailable(false)
-	if v, _ := again.MatterRead(tsdef.AttrNtpServerAvailable); v != false {
+	if v, _ := again.MatterRead(context.Background(), tsdef.AttrNtpServerAvailable); v != false {
 		t.Errorf("NTPServerAvailable %v after the setter", v)
 	}
 }
@@ -395,10 +395,10 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 		if want := time.UnixMicro(int64(tc.req.UtcTime) + 946684800_000_000); !after.Equal(want) { //nolint:gosec // a test constant
 			t.Errorf("%s: UTC %v, want %v", label, after, want)
 		}
-		if g, _ := srv.MatterRead(tsdef.AttrGranularity); g != uint8(tc.req.Granularity) {
+		if g, _ := srv.MatterRead(context.Background(), tsdef.AttrGranularity); g != uint8(tc.req.Granularity) {
 			t.Errorf("%s: Granularity %v, want %d", label, g, tc.req.Granularity)
 		}
-		if src, _ := srv.MatterRead(tsdef.AttrTimeSource); src != uint8(tsdef.TimeSourceAdmin) {
+		if src, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeSource); src != uint8(tsdef.TimeSourceAdmin) {
 			t.Errorf("%s: TimeSource %v, want Admin", label, src)
 		}
 	}

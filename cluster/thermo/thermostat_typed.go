@@ -443,7 +443,7 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 		if v, ok := values[id]; ok {
 			return v, true
 		}
-		return s.MatterRead(id)
+		return s.readPlain(id)
 	}
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], peers)
@@ -486,7 +486,7 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 		case tdef.AttrCurrentThermostatSuggestion:
 			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the suggestions' own state", specserver.ErrNotHeld, id)
 		case thermoAttrControlSequenceOfOperation, thermoAttrMinSetpointDeadBand:
-			if cur, _ := s.MatterRead(id); v != cur {
+			if cur, _ := s.readPlain(id); v != cur {
 				return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, cur)
 			}
 			continue

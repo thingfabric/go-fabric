@@ -120,7 +120,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	t.Parallel()
 	inputs := []inputdef.InputInfoStruct{{Index: 1, Name: "HDMI"}, {Index: 2, Name: "HDMI"}}
 	current := uint8(1)
-	d, err := NewCastingVideoPlayer(testOptions("player"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}, Initial: inputdef.Patch{InputList: &inputs, CurrentInput: &current}})...)
+	d, err := NewCastingVideoPlayer(context.Background(), testOptions("player"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}, Initial: inputdef.Patch{InputList: &inputs, CurrentInput: &current}})...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,10 +138,10 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 		t.Errorf("MediaInput state %+v after the command", st)
 	}
 
-	if _, err := NewCastingVideoPlayer(testOptions("bare"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}})...); !errors.Is(err, ErrConfiguration) || !errors.Is(err, media.ErrMissingState) {
+	if _, err := NewCastingVideoPlayer(context.Background(), testOptions("bare"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}})...); !errors.Is(err, ErrConfiguration) || !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("a port without InputList: %v, want ErrConfiguration wrapping media.ErrMissingState", err)
 	}
-	app, err := NewContentApp(testOptions("app"), req("ContentApp")...)
+	app, err := NewContentApp(context.Background(), testOptions("app"), req("ContentApp")...)
 	if err != nil {
 		t.Fatal(err)
 	}

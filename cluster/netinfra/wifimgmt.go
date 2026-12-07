@@ -272,8 +272,8 @@ func (s *WiFiManagementServer) OnAttributeChange(cb func(change contract.Change)
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *WiFiManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *WiFiManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite implements [contract.ClusterServer]: both attributes are

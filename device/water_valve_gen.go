@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	valveconfigurationandcontroldef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
@@ -57,8 +58,8 @@ type WaterValve struct{ *Device }
 // NewWaterValve returns a WaterValve device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterValveID (see [New]).
-func NewWaterValve(opts Options, decls ...Declaration) (*WaterValve, error) {
-	d, err := FromSpec(Spec{Type: WaterValveID, Options: opts, Declarations: decls})
+func NewWaterValve(ctx context.Context, opts Options, decls ...Declaration) (*WaterValve, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterValveID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

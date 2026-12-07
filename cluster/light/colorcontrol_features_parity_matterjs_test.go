@@ -55,7 +55,7 @@ func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 			t.Fatalf("features 0b%05b: %v", f, err)
 		}
 		spectest.CheckServer(t, srv, ccdef.Definition, uint32(want))
-		if v, _ := srv.MatterRead(ccdef.AttrColorCapabilities); v != uint16(want) {
+		if v, _ := srv.MatterRead(context.Background(), ccdef.AttrColorCapabilities); v != uint16(want) {
 			t.Errorf("features 0b%05b: ColorCapabilities %v, want the FeatureMap (matter.js initialize)", f, v)
 		}
 		if !slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrRemainingTime) {
@@ -100,10 +100,10 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 			t.Errorf("XY+CT server does not accept 0x%02X", id)
 		}
 	}
-	if v, _ := srv.MatterRead(ccdef.AttrColorMode); v != uint8(light.ColorModeXY) {
+	if v, _ := srv.MatterRead(context.Background(), ccdef.AttrColorMode); v != uint8(light.ColorModeXY) {
 		t.Errorf("XY+CT server starts in mode %v, want XY (matter.js default EnhancedColorMode)", v)
 	}
-	if v, _ := srv.MatterRead(ccdef.AttrCurrentX); v != uint16(24939) {
+	if v, _ := srv.MatterRead(context.Background(), ccdef.AttrCurrentX); v != uint16(24939) {
 		t.Errorf("CurrentX starts at %v, want matter.js's 24939", v)
 	}
 }
@@ -131,10 +131,10 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m, _ := srv.MatterRead(ccdef.AttrColorMode); m != uint8(0) {
+	if m, _ := srv.MatterRead(context.Background(), ccdef.AttrColorMode); m != uint8(0) {
 		t.Errorf("ColorMode %v in the enhanced mode, want hue and saturation (0)", m)
 	}
-	if m, _ := srv.MatterRead(ccdef.AttrEnhancedColorMode); m != uint8(3) {
+	if m, _ := srv.MatterRead(context.Background(), ccdef.AttrEnhancedColorMode); m != uint8(3) {
 		t.Errorf("EnhancedColorMode %v, want 3", m)
 	}
 	defer func() {

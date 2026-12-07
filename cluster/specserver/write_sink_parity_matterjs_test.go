@@ -107,7 +107,7 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 	if attrID != hepa.AttrLastChangedTime {
 		return nil
 	}
-	v, _ := k.srv.MatterRead(hepa.AttrCondition)
+	v, _ := k.srv.MatterRead(context.Background(), hepa.AttrCondition)
 	c, _ := v.(uint8)
 	return k.srv.Set(hepa.AttrCondition, c+1)
 }

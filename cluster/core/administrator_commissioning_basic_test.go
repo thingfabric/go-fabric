@@ -31,11 +31,11 @@ func newBasicAdmComm() *core.AdministratorCommissioning {
 
 func TestAdmComm_Basic_FeatureMapAdvertisesBC(t *testing.T) {
 	t.Parallel()
-	got, ok := newBasicAdmComm().MatterRead(spec.AttrFeatureMap)
+	got, ok := newBasicAdmComm().MatterRead(context.Background(), spec.AttrFeatureMap)
 	if !ok || got != uint32(admdef.FeatureBasic) {
 		t.Fatalf("FeatureMap = %v, %v; want %d (BC)", got, ok, uint32(admdef.FeatureBasic))
 	}
-	got, ok = newAdmComm().MatterRead(spec.AttrFeatureMap)
+	got, ok = newAdmComm().MatterRead(context.Background(), spec.AttrFeatureMap)
 	if !ok || got != uint32(0) {
 		t.Fatalf("FeatureMap without the feature = %v, %v; want 0", got, ok)
 	}

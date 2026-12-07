@@ -82,8 +82,8 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 		s.transitionsPerDay = &v
 	}
 	for _, id := range []datatype.AttributeID{tdef.AttrNumberOfSchedules, tdef.AttrNumberOfScheduleTransitions, tdef.AttrNumberOfScheduleTransitionPerDay} {
-		v, _ := s.MatterRead(id)
-		if _, err := s.inst.CheckValue(id, v, s.MatterRead); err != nil {
+		v, _ := s.readPlain(id)
+		if _, err := s.inst.CheckValue(id, v, specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("%w: attribute 0x%04X: %w", ErrSchedules, id, err)
 		}
 	}

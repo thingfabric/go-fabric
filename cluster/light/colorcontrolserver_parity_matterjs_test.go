@@ -80,7 +80,7 @@ func setupColorNode(t *testing.T) *colorNode {
 		if !slices.Contains(ids, ccdef.AttrRemainingTime) {
 			return
 		}
-		v, _ := srv.MatterRead(ccdef.AttrRemainingTime)
+		v, _ := srv.MatterRead(context.Background(), ccdef.AttrRemainingTime)
 		rt, _ := v.(uint16)
 		c.mu.Lock()
 		c.reports = append(c.reports, rt)
@@ -112,7 +112,7 @@ func (c *colorNode) wantReports(t *testing.T, want ...uint16) {
 
 func (c *colorNode) read(t *testing.T, attr datatype.AttributeID) any {
 	t.Helper()
-	v, ok := c.srv.MatterRead(attr)
+	v, ok := c.srv.MatterRead(context.Background(), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}

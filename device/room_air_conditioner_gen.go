@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -97,8 +98,8 @@ type RoomAirConditioner struct{ *Device }
 // NewRoomAirConditioner returns a RoomAirConditioner device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type RoomAirConditionerID (see [New]).
-func NewRoomAirConditioner(opts Options, decls ...Declaration) (*RoomAirConditioner, error) {
-	d, err := FromSpec(Spec{Type: RoomAirConditionerID, Options: opts, Declarations: decls})
+func NewRoomAirConditioner(ctx context.Context, opts Options, decls ...Declaration) (*RoomAirConditioner, error) {
+	d, err := FromSpec(ctx, Spec{Type: RoomAirConditionerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -26,7 +26,7 @@ func TestBinding_ClusterID(t *testing.T) {
 func TestBinding_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	v, ok := b.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -38,7 +38,7 @@ func TestBinding_ClusterRevision(t *testing.T) {
 func TestBinding_ReadInitiallyEmpty(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	v, ok := b.MatterRead(0x0000)
+	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("Binding attr: ok=false")
 	}
@@ -59,7 +59,7 @@ func TestBinding_WriteSetsList(t *testing.T) {
 	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
-	v, ok := b.MatterRead(0x0000)
+	v, ok := b.MatterRead(context.Background(), 0x0000)
 	if !ok {
 		t.Fatal("read after write: ok=false")
 	}
@@ -98,10 +98,10 @@ func TestBinding_ReadReturnsDefensiveCopy(t *testing.T) {
 	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
-	v1, _ := b.MatterRead(0x0000)
+	v1, _ := b.MatterRead(context.Background(), 0x0000)
 	list1 := v1.([]core.TargetStruct)
 	list1[0].Node = 0xDEAD
-	v2, _ := b.MatterRead(0x0000)
+	v2, _ := b.MatterRead(context.Background(), 0x0000)
 	list2 := v2.([]core.TargetStruct)
 	if list2[0].Node == 0xDEAD {
 		t.Fatal("mutation of returned slice affected internal state")
@@ -137,7 +137,7 @@ func TestBinding_ConcurrentReadWrite(t *testing.T) {
 		}(i)
 		go func() {
 			defer wg.Done()
-			_, _ = b.MatterRead(0x0000)
+			_, _ = b.MatterRead(context.Background(), 0x0000)
 		}()
 	}
 	wg.Wait()

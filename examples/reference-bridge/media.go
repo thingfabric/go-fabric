@@ -218,7 +218,7 @@ func (m *demoMedia) newPlayer() (*device.CastingVideoPlayer, error) {
 		// composition would fail it the same way.
 		decls = append(decls, msgdef.Declare{HostServer: messages})
 	}
-	return device.NewCastingVideoPlayer(opts, decls...)
+	return device.NewCastingVideoPlayer(context.Background(), opts, decls...)
 }
 
 func (m *demoMedia) newApp() (*device.ContentApp, error) {
@@ -228,7 +228,7 @@ func (m *demoMedia) newApp() (*device.ContentApp, error) {
 	allowed := []datatype.VendorID{mediaAppVendorID}
 	opts := bridged("contentapp", "Example App")
 	opts.Surface = m.surface
-	return device.NewContentApp(opts,
+	return device.NewContentApp(context.Background(), opts,
 		basicdef.Declare{Initial: basicdef.Patch{
 			VendorName: &vendor, VendorId: &vendorID, ApplicationName: &name, ProductId: &productID,
 			Application:        &basicdef.ApplicationStruct{CatalogVendorId: mediaCatalogVendorID, ApplicationId: mediaAppID},

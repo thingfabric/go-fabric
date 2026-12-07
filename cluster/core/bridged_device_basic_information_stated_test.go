@@ -31,7 +31,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 		if slices.Contains(attrs, a) {
 			t.Errorf("attribute 0x%04X listed although the host stated none", a)
 		}
-		if _, ok := b.MatterRead(a); ok {
+		if _, ok := b.MatterRead(context.Background(), a); ok {
 			t.Errorf("attribute 0x%04X read although the host stated none", a)
 		}
 	}
@@ -47,10 +47,10 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := stated.MatterRead(bdbidef.AttrNodeLabel); !ok || v != "" {
+	if v, ok := stated.MatterRead(context.Background(), bdbidef.AttrNodeLabel); !ok || v != "" {
 		t.Errorf("stated empty NodeLabel = %v, %v; want served as empty", v, ok)
 	}
-	if v, ok := stated.MatterRead(bdbidef.AttrSerialNumber); !ok || v != "SN-1" {
+	if v, ok := stated.MatterRead(context.Background(), bdbidef.AttrSerialNumber); !ok || v != "SN-1" {
 		t.Errorf("stated SerialNumber = %v, %v", v, ok)
 	}
 }

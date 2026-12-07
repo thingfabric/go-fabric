@@ -102,12 +102,16 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 // reads for its attribute (MatterRead), converted to the field's type
 // ([spec.StateReader]). An attribute srv does not answer, or answers with a
 // value the field's type cannot hold, leaves the field at its zero value.
+// It reads as a local actor does, with no request behind the read: every
+// fabric's entries whole.
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader
 }](srv contract.ClusterServer) S {
 	var st S
-	P(&st).FromAttributeValues(srv.MatterRead)
+	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
+		return srv.MatterRead(context.Background(), id)
+	})
 	return st
 }
 
@@ -121,7 +125,7 @@ func stateWith[S any, P interface {
 		if id == attrID {
 			return value, true
 		}
-		return srv.MatterRead(id)
+		return srv.MatterRead(context.Background(), id)
 	})
 	return st
 }

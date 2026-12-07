@@ -8,6 +8,7 @@
 package sensing_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 		if slices.Contains(o.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
-		if v, ok := o.MatterRead(occdef.AttrPirUnoccupiedToOccupiedThreshold); ok && v != nil {
+		if v, ok := o.MatterRead(context.Background(), occdef.AttrPirUnoccupiedToOccupiedThreshold); ok && v != nil {
 			t.Errorf("PirUnoccupiedToOccupiedThreshold reads %v, want undefined", v)
 		}
 	})

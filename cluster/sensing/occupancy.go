@@ -561,8 +561,8 @@ func (o *Occupancy) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 }
 
 // MatterRead resolves an attribute.
-func (o *Occupancy) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return o.srv.MatterRead(attrID)
+func (o *Occupancy) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return o.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's write: HoldTime, or a deprecated

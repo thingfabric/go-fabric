@@ -130,7 +130,7 @@ var (
 )
 
 // MatterRead implements [contract.ClusterServer].
-func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Groups) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case groupsAttrNameSupport:
 		// GroupsServer.initialize: nameSupport.groupNames follows the

@@ -128,7 +128,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 		g, heard := newServer(t, gkmStoreNoLister{st})
-		if _, ok := g.MatterReadFiltered(wctx, attrGKM); !ok {
+		if _, ok := g.MatterRead(wctx, attrGKM); !ok {
 			t.Fatal("the GroupKeyMap read failed")
 		}
 		remove(t, st)

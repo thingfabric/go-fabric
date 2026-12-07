@@ -344,6 +344,14 @@ func (st *ScenesState) ready(ctx context.Context) bool {
 	return st.ensureLoaded(ctx)
 }
 
+// isLoaded reports whether the table is loaded, without loading it: the
+// read path's view, which does no store I/O (review #116).
+func (st *ScenesState) isLoaded() bool {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.loaded || st.load == nil
+}
+
 // fabricCapacity is matter.js #fabricSceneCapacity.
 func (st *ScenesState) fabricCapacity() int {
 	return min((int(st.tableSize)-1)/2, 253)
@@ -669,9 +677,9 @@ func NewScenesManagement(cfg ScenesConfig) (*ScenesManagement, error) {
 
 var (
 	_ contract.ClusterServer           = (*ScenesManagement)(nil)
-	_ contract.FabricScopedReader      = (*ScenesManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*ScenesManagement)(nil)
 	_ contract.FabricScopedState       = (*ScenesManagement)(nil)
+	_ contract.Lifecycle               = (*ScenesManagement)(nil)
 )
 
 // The global scene: matter.js GLOBAL_SCENE_ID in UNDEFINED_GROUP
@@ -779,23 +787,42 @@ func (s *ScenesManagement) MatterDropFabric(ctx context.Context, fabricIndex dat
 	return nil
 }
 
+// errScenesNotLoaded is MatterStart's error for a table the store did not
+// load.
+var errScenesNotLoaded = errors.New("core: ScenesManagement: the store did not load the scene table")
+
+// MatterStart implements [contract.Lifecycle]: it loads the stored
+// table, so a read answers from memory (review #116). A table the store
+// refuses stays unloaded — a read fails, a command loads it again — and
+// MatterStart returns the store's refusal.
+func (s *ScenesManagement) MatterStart(ctx context.Context) error {
+	if !s.cfg.State.ready(ctx) {
+		return errScenesNotLoaded
+	}
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: the server holds no
+// timer and no background work.
+func (*ScenesManagement) MatterClose(context.Context) error { return nil }
+
 // MatterHeldFabrics implements [contract.FabricScopedState]
 // ([ScenesState.Fabrics]).
 func (s *ScenesManagement) MatterHeldFabrics() []datatype.FabricIndex { return s.cfg.State.Fabrics() }
 
-// MatterRead implements [contract.ClusterServer]: a read without a
-// request behind it, which sees every fabric's entry whole.
-func (s *ScenesManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.MatterReadFiltered(context.Background(), attrID)
+// readPlain is MatterRead's read with no request behind it, which sees
+// every fabric's entry whole.
+func (s *ScenesManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return s.readScoped(context.Background(), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]:
+// readScoped is MatterRead's read by its reader:
 // FabricSceneInfo is fabric-scoped ("R F V"). A fabric-filtered read lists
 // the accessing fabric's entry; an unfiltered one every fabric's, each
 // whole — the dispatcher withholds the fabric-sensitive fields of another
 // fabric's entry from a request, as it scopes every fabric-scoped
 // attribute of the model.
-func (s *ScenesManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	st := s.cfg.State
 	switch attrID {
 	case scenesAttrSceneTableSize:
@@ -803,10 +830,12 @@ func (s *ScenesManagement) MatterReadFiltered(ctx context.Context, attrID dataty
 		defer st.mu.Unlock()
 		return st.tableSize, true
 	case scenesAttrFabricSceneInfo:
-		// A table not loaded yet is loaded for the read; one the store
-		// still refuses fails the read and stays unloaded — answered
-		// FAILURE on a request ([contract.FabricScopedReader]'s (nil,
-		// false)), not SceneCount 0 with the whole capacity free, which
+		// The read does no store I/O (review #116): the table is loaded
+		// when the server starts ([ScenesManagement.MatterStart]) and
+		// before a command needs it. One the store still refuses fails
+		// the read and stays unloaded — answered
+		// FAILURE on a request (MatterRead's (nil, false) for a
+		// fabric-scoped attribute), not SceneCount 0 with the whole capacity free, which
 		// the commands' FAILURE would contradict. Mirrors connectedhomeip
 		// src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
 		// at 6170af84 (the FabricSceneInfo encoder returns the scene
@@ -814,7 +843,7 @@ func (s *ScenesManagement) MatterReadFiltered(ctx context.Context, attrID dataty
 		// src/app/storage/FabricTableImpl.ipp:578-581, :596-597 (a storage
 		// error is returned; only NOT_FOUND reads as an empty fabric).
 		// matter.js models no unloaded table.
-		if !st.ready(ctx) {
+		if !st.isLoaded() {
 			return nil, false
 		}
 		filtered, fabric, _ := im.LookupFabricFilter(ctx)
@@ -858,6 +887,20 @@ func (s *ScenesManagement) MatterReadFiltered(ctx context.Context, attrID dataty
 	return nil, false
 }
 
+// MatterRead implements [contract.ClusterServer]: the read of
+// [ScenesManagement.readScoped] for a reader its value depends on, and
+// [ScenesManagement.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *ScenesManagement) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
+}
+
 // scenesInst is the definition bound to SN (scene names) and the optional
 // CopyScene, as the default ScenesManagementServer serves them.
 var scenesInst = mustInstance(scenesdef.Definition, specserver.Selection{
@@ -875,6 +918,7 @@ func (s *ScenesManagement) MatterWrite(_ context.Context, attrID datatype.Attrib
 func (s *ScenesManagement) MatterDescribe() contract.ClusterDescription {
 	d := scenesInst.MatterDescribe()
 	d.ID = scenesdef.ClusterID
+	d.FilteredRead = true
 	d.Reportable = []datatype.AttributeID{scenesAttrSceneTableSize, scenesAttrFabricSceneInfo}
 	return d
 }

@@ -522,8 +522,8 @@ func (s *ManagementServer) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *ManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is

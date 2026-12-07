@@ -108,7 +108,7 @@ func TestSinkSynchronousSystemModeEcho(t *testing.T) {
 			t.Errorf("write: %v", err)
 		}
 	})
-	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
 }

@@ -332,7 +332,7 @@ func (b *Bridge) WithdrawBLE(ctx context.Context) error {
 	if central != nil && !b.connHasSecureSession(conn) {
 		b.logger.Info("matter.ble.central_dropped", slog.String("peer", central.Remote()),
 			slog.String("reason", "the commissioning window ended before PASE completed"))
-		_ = central.Disconnect()
+		_ = central.Disconnect(ctx)
 	}
 	return waitBLE(ctx, done)
 }
@@ -369,7 +369,7 @@ func (b *Bridge) watchBLEPASE(c contract.BLEConnection, conn *btp.Conn) {
 		}
 		b.logger.Info("matter.ble.central_dropped", slog.String("peer", c.Remote()),
 			slog.String("reason", "no PASE within the handshake bound"))
-		_ = c.Disconnect()
+		_ = c.Disconnect(context.Background())
 	}
 	mu.Lock()
 	timer = clk.AfterFunc(btp.ConnRspTimeout, check)
@@ -593,7 +593,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 	if b.ble.central != nil {
 		b.ble.mu.Unlock()
 		b.logger.Info("matter.ble.central_refused", slog.String("peer", c.Remote()))
-		_ = c.Disconnect()
+		_ = c.Disconnect(context.Background())
 		return
 	}
 	b.ble.central = c
@@ -630,7 +630,7 @@ func (b *Bridge) acceptBLE(c contract.BLEConnection) {
 	}, btp.Options{TimeSource: b.clk(), Logger: b.logger})
 	if err != nil {
 		b.logger.Warn("matter.ble.accept", slog.Any("err", err))
-		_ = c.Disconnect()
+		_ = c.Disconnect(context.Background())
 	}
 }
 

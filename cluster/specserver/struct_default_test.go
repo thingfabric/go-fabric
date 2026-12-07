@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"testing"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -19,7 +20,7 @@ func TestStructDefaultIsServed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, ok := srv.MatterRead(opdef.AttrOperationalError)
+	v, ok := srv.MatterRead(context.Background(), opdef.AttrOperationalError)
 	if got, isStruct := v.(opdef.ErrorStateStruct); !ok || !isStruct || got.ErrorStateId != 0 {
 		t.Fatalf("OperationalError = %#v (%v), want ErrorStateStruct{ErrorStateId: 0}", v, ok)
 	}

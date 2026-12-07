@@ -69,7 +69,7 @@ type resolutionKey struct {
 }
 
 func newDemoLightSwitch(f *fleet, logger *slog.Logger) (*demoLightSwitch, error) {
-	dev, err := device.NewOnOffLightSwitch(f.bridged("lightswitch", "Light Switch"))
+	dev, err := device.NewOnOffLightSwitch(context.Background(), f.bridged("lightswitch", "Light Switch"))
 	if err != nil {
 		return nil, fmt.Errorf("light switch: %w", err)
 	}

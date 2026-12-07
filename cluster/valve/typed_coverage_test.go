@@ -206,7 +206,7 @@ func TestNoPortReadsNull(t *testing.T) {
 		valvedef.AttrOpenDuration, valvedef.AttrDefaultOpenDuration, valvedef.AttrRemainingDuration,
 		valvedef.AttrCurrentState, valvedef.AttrTargetState,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != nil {
+		if v, ok := srv.MatterRead(context.Background(), id); !ok || v != nil {
 			t.Errorf("MatterRead(0x%04X) = %v, %v; want null", id, v, ok)
 		}
 	}

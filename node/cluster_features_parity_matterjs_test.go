@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -37,11 +38,11 @@ import (
 // (review II, F-db021da0-23, R2-P5-apidev-12).
 func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	contact, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
+	contact, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
 				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterDescribe().ID, v, ok)

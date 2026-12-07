@@ -270,7 +270,7 @@ func TestBatchRemoveOfAHeldAddDropsItsWithheldRecord(t *testing.T) {
 	const key = "k"
 	bridged := func(k string, parts ...string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low})
+		d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +290,7 @@ func TestBatchRemoveOfAHeldAddDropsItsWithheldRecord(t *testing.T) {
 	if err := agg.Add(ctx, bridged("owner", "owner/light")); err != nil {
 		t.Fatal(err)
 	}
-	closure, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
+	closure, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
 		closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})
 	if closure == nil {
 		t.Fatalf("closure: %v", err)

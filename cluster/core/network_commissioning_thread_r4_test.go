@@ -33,13 +33,13 @@ func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 		if _, err := n.MatterInvoke(ctx, netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{}); err != nil {
 			t.Fatal(err)
 		}
-		if st, _ := n.MatterRead(netcommAttrLastNetworkingStatus); st == nil {
+		if st, _ := n.MatterRead(context.Background(), netcommAttrLastNetworkingStatus); st == nil {
 			t.Fatal("the scan set no LastNetworkingStatus: the case does not hold its premise")
 		}
 		heard.take()
 		n.OnFailSafeExpired(ctx)
 		for _, a := range last {
-			if v, _ := n.MatterRead(a); v != nil {
+			if v, _ := n.MatterRead(context.Background(), a); v != nil {
 				t.Errorf("attribute 0x%04X = %v after the expiry with no network left, want null", a, v)
 			}
 		}

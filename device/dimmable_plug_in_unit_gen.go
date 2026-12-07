@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -83,8 +84,8 @@ type DimmablePlugInUnit struct{ *Device }
 // NewDimmablePlugInUnit returns a DimmablePlugInUnit device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DimmablePlugInUnitID (see [New]).
-func NewDimmablePlugInUnit(opts Options, decls ...Declaration) (*DimmablePlugInUnit, error) {
-	d, err := FromSpec(Spec{Type: DimmablePlugInUnitID, Options: opts, Declarations: decls})
+func NewDimmablePlugInUnit(ctx context.Context, opts Options, decls ...Declaration) (*DimmablePlugInUnit, error) {
+	d, err := FromSpec(ctx, Spec{Type: DimmablePlugInUnitID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

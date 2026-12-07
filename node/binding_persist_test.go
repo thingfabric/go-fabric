@@ -32,7 +32,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 	boot := func() (*node.Node, *mattercore.Binding) {
 		t.Helper()
 		n := newNode(t, minimalConfig(db))
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 		if err != nil {
 			t.Fatal(err)
 		}

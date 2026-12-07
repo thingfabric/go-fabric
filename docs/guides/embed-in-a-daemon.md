@@ -88,7 +88,7 @@ the typed form (since `v0.10.9`; the daemon's v0.10.8 form follows
 below) the declaration is:
 
 ```go
-dev, err := device.NewElectricalSensor(device.Options{
+dev, err := device.NewElectricalSensor(ctx, device.Options{
 	StableKey: device.StringKey("zendure:" + sn), Name: name, Vendor: "Zendure", DeviceAddress: sn,
 },
 	powertopologydef.Declare{Features: powertopologydef.FeatureNodeTopology},

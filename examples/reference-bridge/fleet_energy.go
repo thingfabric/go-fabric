@@ -114,7 +114,7 @@ func (w *demoWaterHeater) device(opts device.Options) (*device.WaterHeater, erro
 		mode("Timed", waterHeaterTimed, whmdef.ModeTagTimed),
 	}
 	off, minHeat, maxHeat, setpoint := waterHeaterOff, int16(3000), int16(8000), waterTargetTemperature
-	d, err := device.NewWaterHeater(opts,
+	d, err := device.NewWaterHeater(context.Background(), opts,
 		whmgdef.Declare{
 			Features: whmgdef.FeatureEnergyManagement | whmgdef.FeatureTankPercent,
 			Booster:  w,
@@ -380,7 +380,7 @@ func newDemoMeter(name string) *demoMeter { return &demoMeter{name: name} }
 // PointOfDelivery null.
 func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter, error) {
 	serial := "DEMO-0001"
-	d, err := device.NewElectricalUtilityMeter(opts, mtrid.Declare{Initial: mtrid.Patch{
+	d, err := device.NewElectricalUtilityMeter(context.Background(), opts, mtrid.Declare{Initial: mtrid.Patch{
 		MeterSerialNumber: &serial, Null: []datatype.AttributeID{mtrid.AttrMeterType, mtrid.AttrPointOfDelivery},
 	}})
 	if err != nil {

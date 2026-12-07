@@ -332,7 +332,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		if h := srv.ActivePresetHandle(); h != nil {
 			t.Errorf("activePresetHandle %x, want null", h)
 		}
-		if v, _ := srv.MatterRead(0x004E); v != nil {
+		if v, _ := srv.MatterRead(context.Background(), 0x004E); v != nil {
 			t.Errorf("ActivePresetHandle reads %v, want null", v)
 		}
 	})

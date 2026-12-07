@@ -34,7 +34,7 @@ const readsNothingSubject uint64 = 0x1111
 // reads of its OnOff attribute.
 type countingOnOff struct{ reads atomic.Int64 }
 
-func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (c *countingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}

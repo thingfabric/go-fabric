@@ -177,11 +177,11 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 	if _, err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("no-fabric write: %v", err)
 	}
-	v, _ := b.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), 0)
+	v, _ := b.MatterRead(im.WithFabricFilter(context.Background(), true, 2), 0)
 	if l := v.([]core.TargetStruct); len(l) != 1 || l[0].Group != 7 {
 		t.Fatalf("filtered read %+v", l)
 	}
-	v, _ = b.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 2), 0)
+	v, _ = b.MatterRead(im.WithFabricFilter(context.Background(), false, 2), 0)
 	if l := v.([]core.TargetStruct); len(l) != 2 {
 		t.Fatalf("unfiltered read %+v", l)
 	}

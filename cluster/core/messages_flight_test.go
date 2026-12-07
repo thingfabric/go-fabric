@@ -97,7 +97,7 @@ func fullQueueWithBlockedRepresent(t *testing.T) (*Messages, *flightPresenter, <
 }
 
 func queuedIDs(m *Messages) [][]byte {
-	v, _ := m.MatterRead(messagesdef.AttrMessages)
+	v, _ := m.MatterRead(context.Background(), messagesdef.AttrMessages)
 	list := v.(spec.List[messagesdef.MessageStruct])
 	ids := make([][]byte, 0, len(list))
 	for _, msg := range list {

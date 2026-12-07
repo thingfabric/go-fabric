@@ -59,7 +59,7 @@ func genDiagOf(t *testing.T, d *fabrictest.Device) *core.GeneralDiagnostics {
 // upTimeOf reads UpTime (0x0002) in seconds.
 func upTimeOf(t *testing.T, g *core.GeneralDiagnostics) uint64 {
 	t.Helper()
-	v, _ := g.MatterRead(0x0002)
+	v, _ := g.MatterRead(context.Background(), 0x0002)
 	u, ok := v.(uint64)
 	if !ok {
 		t.Fatalf("UpTime = %T", v)
@@ -70,7 +70,7 @@ func upTimeOf(t *testing.T, g *core.GeneralDiagnostics) uint64 {
 // totalOperationalHoursOf reads TotalOperationalHours (0x0003).
 func totalOperationalHoursOf(t *testing.T, g *core.GeneralDiagnostics) uint32 {
 	t.Helper()
-	v, _ := g.MatterRead(0x0003)
+	v, _ := g.MatterRead(context.Background(), 0x0003)
 	h, ok := v.(uint32)
 	if !ok {
 		t.Fatalf("TotalOperationalHours = %T", v)

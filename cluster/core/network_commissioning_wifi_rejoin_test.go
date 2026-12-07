@@ -151,7 +151,7 @@ func awaitConnected(t *testing.T, w *WiFiNetworkCommissioning, changed <-chan st
 
 func wifiNetworksOf(t *testing.T, w *WiFiNetworkCommissioning) spec.List[netcommdef.NetworkInfoStruct] {
 	t.Helper()
-	v, _ := w.MatterRead(netcommAttrNetworks)
+	v, _ := w.MatterRead(context.Background(), netcommAttrNetworks)
 	return v.(spec.List[netcommdef.NetworkInfoStruct])
 }
 

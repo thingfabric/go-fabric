@@ -176,7 +176,7 @@ func New(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
 		}
 	}
-	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: cfg.Features, Attributes: cfg.Attributes, Events: cfg.Events}, s.MatterRead, s.invoke)
+	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: cfg.Features, Attributes: cfg.Attributes, Events: cfg.Events}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSelection, err)
 	}
@@ -210,7 +210,7 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().C
 
 // MatterRead resolves the served attributes plus the two universal
 // globals every cluster server answers itself.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}

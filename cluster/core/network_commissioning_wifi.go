@@ -761,7 +761,7 @@ func (b wifiBands) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // MatterRead implements [contract.ClusterServer]
 // (ReadAttribute, NetworkCommissioningCluster.cpp:1067-1113).
-func (w *WiFiNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (w *WiFiNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch attrID {

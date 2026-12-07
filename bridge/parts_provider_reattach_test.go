@@ -59,7 +59,7 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 				}
 				fresh := descriptor()
 				ep.attach(b, []contract.ClusterServer{fresh})
-				v, ok := fresh.MatterRead(0x0003)
+				v, ok := fresh.MatterRead(context.Background(), 0x0003)
 				if got, _ := v.([]datatype.EndpointNumber); !ok || !slices.Equal(got, []datatype.EndpointNumber{42}) {
 					t.Errorf("re-attached Descriptor's PartsList = %v (ok %v), want the host's [42]", v, ok)
 				}

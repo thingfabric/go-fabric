@@ -270,14 +270,14 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	// one long step fires — MockTime.resolve(queryImagePromise) (:1108).
 	r.eventually(t, "the device's query", queried.Load)
 	r.eventually(t, "the requestor idle", func() bool {
-		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(otareq.AttrUpdateState)
+		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(context.Background(), otareq.AttrUpdateState)
 		return fmt.Sprint(v) == strconv.Itoa(int(otareq.UpdateStateIdle))
 	})
 	statuses, done, _ := r.snapshot()
 	if done != 0 || slices.Contains(statuses, mattercore.OTAUpdateDownloading) {
 		t.Errorf("statuses %v, done %d: the image was downloaded", statuses, done)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(0x0009); v != uint32(1) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(context.Background(), 0x0009); v != uint32(1) {
 		t.Errorf("device SoftwareVersion %v, want 1", v)
 	}
 }

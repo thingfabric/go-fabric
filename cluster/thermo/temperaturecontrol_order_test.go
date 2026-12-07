@@ -66,7 +66,7 @@ func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		served, _ := srv.MatterRead(tc.AttrTemperatureSetpoint)
+		served, _ := srv.MatterRead(context.Background(), tc.AttrTemperatureSetpoint)
 		last := g.heard[len(g.heard)-1]
 		if fmt.Sprint(served) != strconv.Itoa(int(last)) {
 			t.Errorf("TemperatureSetpoint serves %v; the Setter heard %v last (order %v)", served, last, g.heard)
@@ -115,7 +115,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if served, _ := srv.MatterRead(tc.AttrTemperatureSetpoint); fmt.Sprint(served) != "0" {
+		if served, _ := srv.MatterRead(context.Background(), tc.AttrTemperatureSetpoint); fmt.Sprint(served) != "0" {
 			t.Errorf("TemperatureSetpoint serves %v after the listener's SetTemperature(0)", served)
 		}
 	})

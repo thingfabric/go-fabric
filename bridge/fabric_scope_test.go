@@ -32,7 +32,7 @@ type hostListServer struct {
 	value     any
 }
 
-func (s hostListServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s hostListServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID == s.attribute {
 		return s.value, true
 	}
@@ -401,7 +401,7 @@ func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 		}
 	}
 	// A read with no request behind it — a local actor — reads both.
-	v, _ := srv.MatterRead(tcldef.AttrProvisionedEndpoints)
+	v, _ := srv.MatterRead(context.Background(), tcldef.AttrProvisionedEndpoints)
 	if got, _ := v.(spec.List[tcldef.TLSEndpointStruct]); len(got) != 2 {
 		t.Errorf("local read %v, want both fabrics' entries", v)
 	}

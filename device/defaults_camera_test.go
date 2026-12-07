@@ -160,9 +160,9 @@ func cameraCases() []struct {
 		build   func() (*Device, error)
 		want    any
 	}{
-		{wrdef.ClusterID, func() (*Device, error) { return New(CameraControllerType(), testOptions("cc")) }, (*camera.Requestor)(nil)},
+		{wrdef.ClusterID, func() (*Device, error) { return New(context.Background(), CameraControllerType(), testOptions("cc")) }, (*camera.Requestor)(nil)},
 		{chimedef.ClusterID, func() (*Device, error) {
-			return New(ChimeType(), testOptions("chime"), chimedef.Declare{ChimePort: fakeChime{}})
+			return New(context.Background(), ChimeType(), testOptions("chime"), chimedef.Declare{ChimePort: fakeChime{}})
 		}, (*camera.Chime)(nil)},
 		{avdef.ClusterID, func() (*Device, error) {
 			return newWith(CameraType(), testOptions("ptz"), avdef.Declare{Features: avdef.FeatureMechanicalPan, MechanicalPTZ: fakePTZ{}})

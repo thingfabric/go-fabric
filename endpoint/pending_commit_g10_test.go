@@ -31,7 +31,9 @@ func (g10Flow) MatterFloatValue() (float64, bool)                 { return 1, tr
 // misplaced RootNode singleton, which refuses the assembly in every mode.
 type g10Singleton struct{}
 
-func (g10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (g10Singleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 func (g10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

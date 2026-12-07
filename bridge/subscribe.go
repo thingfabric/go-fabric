@@ -3241,7 +3241,7 @@ func (qp *quietPath) read() (attributeReading, bool) {
 		if srv == nil || srv.MatterDescribe().ID != qp.path.Cluster {
 			continue
 		}
-		v, ok := srv.MatterRead(qp.path.Attribute)
+		v, ok := srv.MatterRead(context.Background(), qp.path.Attribute)
 		if !ok {
 			return attributeReading{}, false
 		}
@@ -3520,7 +3520,7 @@ func (e *booleanStateEvents) read() (value, ok bool) {
 			return s.ObservedStateValue()
 		}
 		if srv.MatterDescribe().ID == booleanstate.ClusterID {
-			v, ok := srv.MatterRead(0x0000)
+			v, ok := srv.MatterRead(context.Background(), 0x0000)
 			bv, isBool := v.(bool)
 			return bv, ok && isBool
 		}
@@ -3674,7 +3674,7 @@ func (e *electricalEnergyEvents) read() (int64, bool) {
 		if !ok {
 			continue
 		}
-		v, _ := s.MatterRead(eemdef.AttrCumulativeEnergyImported)
+		v, _ := s.MatterRead(context.Background(), eemdef.AttrCumulativeEnergyImported)
 		m, isStruct := v.(eemdef.EnergyMeasurementStruct)
 		return m.Energy, isStruct
 	}
@@ -3800,7 +3800,7 @@ func (v *pathValues) read() map[im.ConcreteAttributePath]attributeReading {
 		if srv == nil {
 			continue
 		}
-		if val, ok := srv.MatterRead(p.Attribute); ok {
+		if val, ok := srv.MatterRead(context.Background(), p.Attribute); ok {
 			out[p] = readingOf(im.AttributeValue{Value: val})
 		}
 	}

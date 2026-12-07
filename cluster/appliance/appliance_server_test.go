@@ -160,7 +160,7 @@ func TestSetCookingParameters(t *testing.T) {
 	if got := o.params[1]; got.mode != 1 || got.cookTime != 30 || !got.start || *got.power != 40 {
 		t.Errorf("host saw %+v", got)
 	}
-	if v, _ := srv.MatterRead(mwo.AttrPowerSetting); v != uint8(40) {
+	if v, _ := srv.MatterRead(context.Background(), mwo.AttrPowerSetting); v != uint8(40) {
 		t.Errorf("PowerSetting %v", v)
 	}
 }
@@ -179,14 +179,14 @@ func TestSetCookingParametersWatts(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{WattSettingIndex: ptr(uint8(0))}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(mwo.AttrSelectedWattIndex); v != uint8(0) || *o.params[0].watts != 0 {
+	if v, _ := srv.MatterRead(context.Background(), mwo.AttrSelectedWattIndex); v != uint8(0) || *o.params[0].watts != 0 {
 		t.Errorf("SelectedWattIndex %v", v)
 	}
 	// Default: the last index.
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(mwo.AttrSelectedWattIndex); v != uint8(2) {
+	if v, _ := srv.MatterRead(context.Background(), mwo.AttrSelectedWattIndex); v != uint8(2) {
 		t.Errorf("SelectedWattIndex %v", v)
 	}
 	if err := srv.SetSelectedWattIndex(3); err == nil {
@@ -196,7 +196,7 @@ func TestSetCookingParametersWatts(t *testing.T) {
 		t.Error("PowerSetting on WATTS set")
 	}
 	// SupportedWatts encodes as a list of unsigned integers.
-	v, _ := srv.MatterRead(mwo.AttrSupportedWatts)
+	v, _ := srv.MatterRead(context.Background(), mwo.AttrSupportedWatts)
 	enc := tlv.NewEncoder()
 	v.(spec.Encodable).EncodeTLV(enc, tlv.AnonymousTag())
 	got, _ := enc.Bytes()
@@ -330,7 +330,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if len(l.spins) != 2 {
 		t.Error("a device-side change reached the listener")
 	}
-	if v, _ := srv.MatterRead(lwc.AttrSpinSpeeds); len(v.([]string)) != 3 {
+	if v, _ := srv.MatterRead(context.Background(), lwc.AttrSpinSpeeds); len(v.([]string)) != 3 {
 		t.Errorf("SpinSpeeds %v", v)
 	}
 

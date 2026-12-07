@@ -123,10 +123,10 @@ func TestClosureControlEvents(t *testing.T) {
 	if e := rec.events[3]; e.priority != contract.EventPriorityCritical || e.endpoint != 7 {
 		t.Errorf("OperationalError %+v, want critical on endpoint 7", e)
 	}
-	if raw, _ := srv.MatterRead(closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateError) {
+	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateError) {
 		t.Errorf("MainState after an error = %v, want Error", raw)
 	}
-	if raw, _ := srv.MatterRead(closuredef.AttrCurrentErrorList); len(raw.([]closuredef.ClosureErrorEnum)) != 1 {
+	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrCurrentErrorList); len(raw.([]closuredef.ClosureErrorEnum)) != 1 {
 		t.Errorf("CurrentErrorList = %v, want the reported error", raw)
 	}
 
@@ -148,7 +148,7 @@ func TestClosureControlEngageState(t *testing.T) {
 	if got := rec.ids(); !slices.Equal(got, []datatype.EventID{0x02, 0x02}) {
 		t.Fatalf("events %v, want two EngageStateChanged", got)
 	}
-	if raw, _ := srv.MatterRead(closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateStopped) {
+	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateStopped) {
 		t.Errorf("MainState after re-engaging = %v, want Stopped", raw)
 	}
 	plain, prec, _ := newEmittingServer(t, 0)
@@ -184,7 +184,7 @@ func TestClosureControlMoveToAndStopRules(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil || h.stopped != 0 {
 		t.Errorf("Stop in SetupRequired: err %v, stopped %d — want SUCCESS and no action", err, h.stopped)
 	}
-	if raw, _ := srv.MatterRead(closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
+	if raw, _ := srv.MatterRead(context.Background(), closuredef.AttrMainState); raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState after Stop in SetupRequired = %v", raw)
 	}
 }

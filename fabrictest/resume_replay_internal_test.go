@@ -92,7 +92,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
 	site := NewSite(t, Options{Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler)})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}

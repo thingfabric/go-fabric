@@ -40,7 +40,7 @@ import (
 func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	create := func(t *testing.T) interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
 	} {
 		t.Helper()
@@ -67,14 +67,14 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v, _ := srv.MatterRead(tfldef.AttrHourFormat); v != uint8(tfldef.HourFormatV24Hr) {
+		if v, _ := srv.MatterRead(context.Background(), tfldef.AttrHourFormat); v != uint8(tfldef.HourFormatV24Hr) {
 			t.Errorf("HourFormat %v, want 24Hr", v)
 		}
-		if v, _ := srv.MatterRead(0xFFFC); v != uint32(0) {
+		if v, _ := srv.MatterRead(context.Background(), 0xFFFC); v != uint32(0) {
 			t.Errorf("FeatureMap %v (%T), want 0", v, v)
 		}
 		for _, attr := range []datatype.AttributeID{tfldef.AttrActiveCalendarType, tfldef.AttrSupportedCalendarTypes} {
-			if v, ok := srv.MatterRead(attr); ok {
+			if v, ok := srv.MatterRead(context.Background(), attr); ok {
 				t.Errorf("attribute 0x%04X served without CalendarFormat: %v", attr, v)
 			}
 		}
@@ -87,7 +87,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		if _, err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeChinese)); err != nil {
 			t.Fatalf("ActiveCalendarType Chinese: %v", err)
 		}
-		if v, _ := srv.MatterRead(tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeChinese && v != uint8(tfldef.CalendarTypeChinese) {
+		if v, _ := srv.MatterRead(context.Background(), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeChinese && v != uint8(tfldef.CalendarTypeChinese) {
 			t.Errorf("ActiveCalendarType %v, want Chinese", v)
 		}
 	})
@@ -101,7 +101,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 			t.Fatalf("ActiveCalendarType Gregorian: %v, want CONSTRAINT_ERROR", err)
 		}
-		if v, _ := srv.MatterRead(tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeCoptic && v != uint8(tfldef.CalendarTypeCoptic) {
+		if v, _ := srv.MatterRead(context.Background(), tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeCoptic && v != uint8(tfldef.CalendarTypeCoptic) {
 			t.Errorf("ActiveCalendarType %v after the refusal, want Coptic", v)
 		}
 	})
@@ -135,7 +135,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	}
 	read := func(t *testing.T, srv *specserver.Server, attr datatype.AttributeID) uint8 {
 		t.Helper()
-		v, ok := srv.MatterRead(attr)
+		v, ok := srv.MatterRead(context.Background(), attr)
 		if !ok {
 			t.Fatalf("no attribute 0x%04X", attr)
 		}
@@ -143,7 +143,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	}
 	checkSupported := func(t *testing.T, srv *specserver.Server, want ...tfldef.CalendarTypeEnum) {
 		t.Helper()
-		v, _ := srv.MatterRead(tfldef.AttrSupportedCalendarTypes)
+		v, _ := srv.MatterRead(context.Background(), tfldef.AttrSupportedCalendarTypes)
 		if got, w := enum8ListTLV(t, v), wantEnum8List(want...); !slices.Equal(got, w) {
 			t.Errorf("SupportedCalendarTypes % X, want % X", got, w)
 		}

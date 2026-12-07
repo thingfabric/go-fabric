@@ -824,7 +824,7 @@ func TestPositiveWriteControl(t *testing.T) {
 		if _, err := srv.MatterWrite(context.Background(), 0x0012, int16(3000)); err != nil {
 			t.Fatalf("write at maxHeat boundary: %v", err)
 		}
-		v, ok := srv.MatterRead(0x0012)
+		v, ok := srv.MatterRead(context.Background(), 0x0012)
 		if !ok {
 			t.Fatal("OccupiedHeatingSetpoint read after boundary write: ok=false")
 		}
@@ -848,7 +848,7 @@ func TestPositiveWriteControl(t *testing.T) {
 		if _, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(15)); err != nil {
 			t.Fatalf("write Mode=15 (boundary): %v", err)
 		}
-		v, ok := srv.MatterRead(wcdef.AttrMode)
+		v, ok := srv.MatterRead(context.Background(), wcdef.AttrMode)
 		if !ok {
 			t.Fatal("Mode read after boundary write: ok=false")
 		}
@@ -874,7 +874,7 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 		if _, err := srv.MatterWrite(context.Background(), fandef.AttrSpeedSetting, uint64(4)); err != nil {
 			t.Fatalf("SpeedSetting 4 (SpeedMax): %v", err)
 		}
-		if v, _ := srv.MatterRead(fandef.AttrPercentSetting); v != uint8(100) {
+		if v, _ := srv.MatterRead(context.Background(), fandef.AttrPercentSetting); v != uint8(100) {
 			t.Errorf("PercentSetting after SpeedSetting=SpeedMax = %v, want 100 (speed rule)", v)
 		}
 	})
@@ -888,7 +888,7 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 		if _, err := srv.MatterWrite(context.Background(), pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil {
 			t.Fatalf("LifetimeRunningHours 0xFFFFFE: %v", err)
 		}
-		if v, _ := srv.MatterRead(pumpdef.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
+		if v, _ := srv.MatterRead(context.Background(), pumpdef.AttrLifetimeRunningHours); v != uint32(0xFFFFFE) {
 			t.Errorf("LifetimeRunningHours = %v", v)
 		}
 	})
@@ -899,7 +899,7 @@ func TestPositiveWriteControlApplicationClusters(t *testing.T) {
 		if _, err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 			t.Fatalf("write Low: %v", err)
 		}
-		if v, _ := srv.MatterRead(smokedef.AttrSmokeSensitivityLevel); v != uint8(smokedef.SensitivityLow) {
+		if v, _ := srv.MatterRead(context.Background(), smokedef.AttrSmokeSensitivityLevel); v != uint8(smokedef.SensitivityLow) {
 			t.Errorf("SmokeSensitivityLevel = %v, want 2", v)
 		}
 	})
@@ -917,7 +917,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		if err != nil || resp.(dishdef.ChangeToModeResponse).Status != 0 {
 			t.Fatalf("ChangeToMode 1: %+v, %v", resp, err)
 		}
-		if v, _ := srv.MatterRead(rvcrundef.AttrCurrentMode); v != uint8(1) {
+		if v, _ := srv.MatterRead(context.Background(), rvcrundef.AttrCurrentMode); v != uint8(1) {
 			t.Errorf("CurrentMode = %v", v)
 		}
 	})
@@ -945,7 +945,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GoToLiftPercentage(10000) boundary: %v", err)
 		}
-		v, ok := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
+		v, ok := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths)
 		if !ok {
 			t.Fatal("CurrentPositionLiftPercent100ths read after invoke: ok=false")
 		}

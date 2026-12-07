@@ -81,7 +81,7 @@ func awaitStarted(t *testing.T, br *fakeBorderRouter) []byte {
 func TestThreadBorderRouterManagementCluster_TestReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if v, _ := s.MatterRead(cluster.AttrGlobalClusterRevision); v != tbrm.Revision {
+	if v, _ := s.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision); v != tbrm.Revision {
 		t.Errorf("ClusterRevision = %v, want %d", v, tbrm.Revision)
 	}
 }
@@ -120,14 +120,14 @@ func TestThreadBorderRouterManagementCluster_TestReadAttributes(t *testing.T) {
 		tbrm.AttrInterfaceEnabled:       true,
 		tbrm.AttrActiveDatasetTimestamp: uint64(12345),
 	} {
-		if v, _ := s.MatterRead(id); v != want {
+		if v, _ := s.MatterRead(context.Background(), id); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, v, v, want)
 		}
 	}
-	if v, ok := s.MatterRead(tbrm.AttrBorderAgentId); !ok || len(v.([]byte)) != threadbr.BorderAgentIDLen {
+	if v, ok := s.MatterRead(context.Background(), tbrm.AttrBorderAgentId); !ok || len(v.([]byte)) != threadbr.BorderAgentIDLen {
 		t.Errorf("BorderAgentID = %v", v)
 	}
-	if v, ok := s.MatterRead(tbrm.AttrPendingDatasetTimestamp); !ok || v != nil {
+	if v, ok := s.MatterRead(context.Background(), tbrm.AttrPendingDatasetTimestamp); !ok || v != nil {
 		t.Errorf("PendingDatasetTimestamp = %v, want null", v)
 	}
 }
@@ -148,7 +148,7 @@ func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_InvalidLength
 func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_ValidLength(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	if v, _ := s.MatterRead(tbrm.AttrBorderAgentId); len(v.([]byte)) != 16 {
+	if v, _ := s.MatterRead(context.Background(), tbrm.AttrBorderAgentId); len(v.([]byte)) != 16 {
 		t.Errorf("BorderAgentID of %d bytes", len(v.([]byte)))
 	}
 }
@@ -157,7 +157,7 @@ func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_ValidLength(t
 func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if v, _ := s.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(tbrm.FeaturePanChange) {
+	if v, _ := s.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); v != uint32(tbrm.FeaturePanChange) {
 		t.Errorf("FeatureMap = %v", v)
 	}
 }
@@ -166,7 +166,7 @@ func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeSupported(t
 func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeNotSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	if v, _ := s.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0) {
+	if v, _ := s.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap); v != uint32(0) {
 		t.Errorf("FeatureMap = %v", v)
 	}
 }

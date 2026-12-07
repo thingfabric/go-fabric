@@ -215,7 +215,7 @@ type dsTagLabel struct {
 
 func tagsOf(t *testing.T, d *core.Descriptor) []dsTagLabel {
 	t.Helper()
-	v, ok := d.MatterRead(0x0004)
+	v, ok := d.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("TagList not served")
 	}
@@ -297,7 +297,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 		if err := d.AddTags(dsTag(1)); !errors.Is(err, core.ErrTagListNotEnabled) {
 			t.Errorf("AddTags without the feature = %v, want ErrTagListNotEnabled", err)
 		}
-		if fm, _ := createTagged(t).MatterRead(0xFFFC); fm != uint32(1) {
+		if fm, _ := createTagged(t).MatterRead(context.Background(), 0xFFFC); fm != uint32(1) {
 			t.Errorf("FeatureMap with TagList = %v, want TAGLIST (1)", fm)
 		}
 	})

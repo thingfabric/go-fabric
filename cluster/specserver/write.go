@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -13,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
@@ -762,4 +764,13 @@ func asFloat(v any) (float64, bool) {
 		return float64(n), true
 	}
 	return 0, false
+}
+
+// LocalRead is srv's read with no request behind it — a local actor's,
+// which sees every fabric's entries whole: the read a sibling attribute,
+// a constraint or a conformance resolves against.
+func LocalRead(srv contract.ClusterServer) Siblings {
+	return func(attrID datatype.AttributeID) (any, bool) {
+		return srv.MatterRead(context.Background(), attrID)
+	}
 }

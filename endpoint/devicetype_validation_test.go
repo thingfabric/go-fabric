@@ -436,7 +436,7 @@ type dtServer struct {
 	events   []datatype.EventID
 }
 
-func (s dtServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s dtServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID == cluster.AttrGlobalFeatureMap && s.features != nil {
 		return s.features, true
 	}
@@ -465,11 +465,11 @@ func (s dtServer) MatterDescribe() contract.ClusterDescription {
 // cannot read.
 type listedServer struct{ dtServer }
 
-func (s listedServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s listedServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID == cluster.AttrGlobalAttributeList {
 		return "not a list", true
 	}
-	return s.dtServer.MatterRead(attrID)
+	return s.dtServer.MatterRead(context.Background(), attrID)
 }
 
 func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...datatype.DeviceTypeID) *mattercore.Descriptor {

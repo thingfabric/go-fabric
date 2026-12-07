@@ -638,7 +638,7 @@ type noopCluster struct {
 	id uint32
 }
 
-func (n *noopCluster) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (n *noopCluster) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 

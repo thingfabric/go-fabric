@@ -14,6 +14,7 @@
 package filter_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -50,7 +51,7 @@ func TestHepaFilterMonitoringServerParityMatterJS(t *testing.T) {
 		if got := srv.State().Condition; got != 50 {
 			t.Errorf("condition %d, want 50", got)
 		}
-		if v, _ := srv.MatterRead(hepa.AttrCondition); v != uint8(50) {
+		if v, _ := srv.MatterRead(context.Background(), hepa.AttrCondition); v != uint8(50) {
 			t.Errorf("Condition reads %v, want 50", v)
 		}
 	})

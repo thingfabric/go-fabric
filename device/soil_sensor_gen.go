@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	soilmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
@@ -52,8 +53,8 @@ type SoilSensor struct{ *Device }
 // NewSoilSensor returns a SoilSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SoilSensorID (see [New]).
-func NewSoilSensor(opts Options, decls ...Declaration) (*SoilSensor, error) {
-	d, err := FromSpec(Spec{Type: SoilSensorID, Options: opts, Declarations: decls})
+func NewSoilSensor(ctx context.Context, opts Options, decls ...Declaration) (*SoilSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: SoilSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

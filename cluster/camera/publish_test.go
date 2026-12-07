@@ -187,11 +187,11 @@ func TestProviderEndsTheSessionItCouldNotStore(t *testing.T) {
 }
 
 func readList[T spec.Encodable](t *testing.T, srv interface {
-	MatterRead(datatype.AttributeID) (any, bool)
+	MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 }, attrID datatype.AttributeID,
 ) spec.List[T] {
 	t.Helper()
-	v, ok := srv.MatterRead(attrID)
+	v, ok := srv.MatterRead(context.Background(), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}

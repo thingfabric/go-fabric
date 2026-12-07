@@ -53,7 +53,7 @@ func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 func TestParityMatterJS_AccessControl_ClusterRevision3(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0xFFFD) // ClusterRevision
+	v, ok := ac.MatterRead(context.Background(), 0xFFFD) // ClusterRevision
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -83,7 +83,7 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 	}
 
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0000)
+	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("ACL (0x0000): ok=false — attribute must be present")
 	}
@@ -116,7 +116,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 	}
 	// Fabric 2 CASE context — must only see fabric-2 entries.
 	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
-	v, ok := ac.MatterReadFiltered(ctx2, 0x0000)
+	v, ok := ac.MatterRead(ctx2, 0x0000)
 	if !ok {
 		t.Fatal("ACL fabric-filtered read: ok=false")
 	}
@@ -140,7 +140,7 @@ func TestParityMatterJS_AccessControl_ExtensionAttributePresent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0001)
+	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
 		t.Fatal("Extension (0x0001): ok=false — attribute must be present")
 	}
@@ -167,7 +167,7 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 		{0x0004, "AccessControlEntriesPerFabric"},
 	}
 	for _, tc := range cases {
-		v, ok := ac.MatterRead(tc.id)
+		v, ok := ac.MatterRead(context.Background(), tc.id)
 		if !ok {
 			t.Errorf("%s (0x%04X): ok=false — mandatory capacity attribute missing", tc.name, tc.id)
 			continue
@@ -199,7 +199,7 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0xFFFC) // FeatureMap
+	v, ok := ac.MatterRead(context.Background(), 0xFFFC) // FeatureMap
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -326,7 +326,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0x0002)
+	v, ok := ac.MatterRead(context.Background(), 0x0002)
 	if !ok {
 		t.Fatal("SubjectsPerAccessControlEntry: ok=false")
 	}
@@ -342,7 +342,7 @@ func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0x0003)
+	v, ok := ac.MatterRead(context.Background(), 0x0003)
 	if !ok {
 		t.Fatal("TargetsPerAccessControlEntry: ok=false")
 	}
@@ -359,7 +359,7 @@ func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0x0004)
+	v, ok := ac.MatterRead(context.Background(), 0x0004)
 	if !ok {
 		t.Fatal("AccessControlEntriesPerFabric: ok=false")
 	}

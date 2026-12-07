@@ -38,7 +38,7 @@ type turningBadW2B10 struct {
 	bad atomic.Bool
 }
 
-func (s *turningBadW2B10) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *turningBadW2B10) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}

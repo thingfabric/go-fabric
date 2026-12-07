@@ -37,11 +37,11 @@ type malformedServerP10 struct {
 	kind string
 }
 
-func (s *malformedServerP10) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *malformedServerP10) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID == 0 {
 		return malformedValueP10{kind: s.kind}, true
 	}
-	return s.failingServerW625.MatterRead(attrID)
+	return s.failingServerW625.MatterRead(context.Background(), attrID)
 }
 
 // TestMalformedHostElementCostsItsPathOnReadP10 (P10-wire-6402): a Read

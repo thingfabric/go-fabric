@@ -13,6 +13,7 @@ import (
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -322,18 +323,18 @@ func tagsAndLabels(ep *endpoint.Endpoint) (tags []SemanticTag, labels []Label) {
 		}
 		switch srv.MatterDescribe().ID {
 		case descdef.ClusterID:
-			if v, ok := srv.MatterRead(descdef.AttrTagList); ok {
+			if v, ok := srv.MatterRead(context.Background(), descdef.AttrTagList); ok {
 				spec.Assign(&tags, v)
 			}
 		case fixedlabeldef.ClusterID:
 			var st fixedlabeldef.State
-			st.FromAttributeValues(srv.MatterRead)
+			st.FromAttributeValues(specserver.LocalRead(srv))
 			for _, l := range st.LabelList {
 				fixed = append(fixed, Label{Label: l.Label, Value: l.Value})
 			}
 		case userlabeldef.ClusterID:
 			var st userlabeldef.State
-			st.FromAttributeValues(srv.MatterRead)
+			st.FromAttributeValues(specserver.LocalRead(srv))
 			for _, l := range st.LabelList {
 				user = append(user, Label{Label: l.Label, Value: l.Value, User: true})
 			}

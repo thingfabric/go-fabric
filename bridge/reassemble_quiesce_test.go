@@ -28,7 +28,9 @@ type rearmingServer struct {
 	afterSetEndpoint func()
 }
 
-func (*rearmingServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
+func (*rearmingServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return uint8(0), true
+}
 
 func (*rearmingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

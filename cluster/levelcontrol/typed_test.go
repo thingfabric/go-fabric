@@ -333,7 +333,7 @@ func ptr[T any](v T) *T { return &v }
 // servedValue is attribute id as srv serves it, a nullable level as a
 // uint8 or nil and Options as its uint8 bits, the form a set names it in.
 func servedValue(srv *levelcontrol.Server, id uint32) any {
-	v, _ := srv.MatterRead(datatype.AttributeID(id))
+	v, _ := srv.MatterRead(context.Background(), datatype.AttributeID(id))
 	switch x := v.(type) {
 	case *uint8:
 		if x == nil {

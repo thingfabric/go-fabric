@@ -295,7 +295,7 @@ func TestRefusedPresetLeavesTheActivePreset(t *testing.T) {
 	if got := srv.ActivePresetHandle(); got != nil {
 		t.Errorf("ActivePresetHandle %q after the Sink refused", got)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(2000) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrOccupiedHeatingSetpoint); v != int16(2000) {
 		t.Errorf("OccupiedHeatingSetpoint %v, want 2000 kept", v)
 	}
 }
@@ -312,7 +312,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 		t.Errorf("MaxThermostatSuggestions 4: %v, want ErrFeatures", err)
 	}
 	srv := newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 7 }))
-	if v, _ := srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
+	if v, _ := srv.MatterRead(context.Background(), tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
 		t.Errorf("MaxThermostatSuggestions %v, want 7", v)
 	}
 	for _, id := range []datatype.AttributeID{tdef.AttrMaxThermostatSuggestions, tdef.AttrCurrentThermostatSuggestion} {
@@ -375,7 +375,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 	if _, err := addSuggestion(plain, handleB, nil, 30); statusOfErr(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("without TSUGGEST: %v, want UNSUPPORTED_COMMAND", err)
 	}
-	if _, ok := plain.MatterRead(tdef.AttrThermostatSuggestions); ok {
+	if _, ok := plain.MatterRead(context.Background(), tdef.AttrThermostatSuggestions); ok {
 		t.Error("ThermostatSuggestions served without TSUGGEST")
 	}
 	plain.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)) // arms nothing

@@ -76,6 +76,13 @@ var ErrConfig = errors.New("switch: configuration outside the cluster's model")
 // :122-126).
 var ErrPositionOutOfRange = errors.New("switch: position outside 0..NumberOfPositions-1")
 
+// ErrEventNotServed is the error a gesture input ([Server.FireInitialPress]
+// and its siblings) returns for an event the server's features do not
+// serve: the event is not recorded, as the delivery drops one outside
+// EventList ([Server] deliver), and the position change that goes with
+// the gesture is applied all the same.
+var ErrEventNotServed = errors.New("switch: event not in the server's EventList")
+
 // Config carries the construction parameters. The zero value of a delay
 // or a count is matter.js's default.
 type Config struct {
@@ -841,26 +848,26 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 
 // FireInitialPress implements [contract.SwitchEventEmitter]: InitialPress,
 // then CurrentPosition moves to newPosition (when it is a position).
-func (s *Server) FireInitialPress(newPosition uint8) {
-	s.gesture(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: newPosition}, newPosition, true)
+func (s *Server) FireInitialPress(newPosition uint8) error {
+	return s.gesture(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: newPosition}, newPosition, true)
 }
 
 // FireShortRelease implements [contract.SwitchEventEmitter]: ShortRelease
 // (MSR), then CurrentPosition returns to the neutral position.
-func (s *Server) FireShortRelease(previousPosition uint8) {
-	s.gesture(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
+func (s *Server) FireShortRelease(previousPosition uint8) error {
+	return s.gesture(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
 }
 
 // FireLongPress implements [contract.SwitchEventEmitter]: LongPress (MSL);
 // CurrentPosition stays.
-func (s *Server) FireLongPress(newPosition uint8) {
-	s.gesture(swdef.EventLongPress, swdef.LongPressEvent{NewPosition: newPosition}, 0, false)
+func (s *Server) FireLongPress(newPosition uint8) error {
+	return s.gesture(swdef.EventLongPress, swdef.LongPressEvent{NewPosition: newPosition}, 0, false)
 }
 
 // FireLongRelease implements [contract.SwitchEventEmitter]: LongRelease
 // (MSL), then CurrentPosition returns to the neutral position.
-func (s *Server) FireLongRelease(previousPosition uint8) {
-	s.gesture(swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
+func (s *Server) FireLongRelease(previousPosition uint8) error {
+	return s.gesture(swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
 }
 
 func (s *Server) neutral() uint8 {
@@ -871,10 +878,18 @@ func (s *Server) neutral() uint8 {
 
 // gesture emits one narrated event and, with move, writes position to
 // CurrentPosition; the decided position and rawPosition follow it, so a
-// later position input is decided from there.
-func (s *Server) gesture(event datatype.EventID, payload any, position uint8, move bool) {
+// later position input is decided from there. An event the server does
+// not serve is not queued and answers [ErrEventNotServed].
+func (s *Server) gesture(event datatype.EventID, payload any, position uint8, move bool) error {
+	var err error
+	served := slices.Contains(s.MatterDescribe().Events, event)
+	if !served {
+		err = fmt.Errorf("%w: event 0x%02X", ErrEventNotServed, uint32(event))
+	}
 	s.mu.Lock()
-	s.push(delivery{kind: changeEvent, event: event, payload: payload})
+	if served {
+		s.push(delivery{kind: changeEvent, event: event, payload: payload})
+	}
 	if move && position < s.numberOfPositions && position != s.currentPosition {
 		old := s.currentPosition
 		s.currentPosition, s.rawPosition, s.previouslyReportedPosition = position, position, position
@@ -882,6 +897,7 @@ func (s *Server) gesture(event datatype.EventID, payload any, position uint8, mo
 	}
 	s.mu.Unlock()
 	s.drain()
+	return err
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

@@ -19,7 +19,7 @@ import (
 // as the page shows it, so the page cannot drift from the API.
 func TestPlugToggles(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	plug, err := device.NewOnOffPlugInUnit(device.Options{
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
 		StableKey: device.StringKey("plug:1"), Name: "plug",
 	})
 	if err != nil {

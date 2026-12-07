@@ -29,7 +29,7 @@ func TestDiagLogs_ClusterID(t *testing.T) {
 func TestDiagLogs_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	v, ok := d.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := d.MatterRead(context.Background(), cluster.AttrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -41,7 +41,7 @@ func TestDiagLogs_ClusterRevision(t *testing.T) {
 func TestDiagLogs_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
-	v, ok := d.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := d.MatterRead(context.Background(), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -54,7 +54,7 @@ func TestDiagLogs_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
 	d := core.NewDiagnosticLogs()
 	for _, attrID := range []uint32{0x0000, 0x0001, 0xBEEF} {
-		v, ok := d.MatterRead(datatype.AttributeID(attrID))
+		v, ok := d.MatterRead(context.Background(), datatype.AttributeID(attrID))
 		if ok || v != nil {
 			t.Errorf("MatterRead(0x%04X) = (%v, %v), want (nil, false)", attrID, v, ok)
 		}

@@ -593,7 +593,7 @@ type BasicCommissioningInfoStruct struct {
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (g *GeneralCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (g *GeneralCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 	switch attrID {

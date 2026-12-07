@@ -129,21 +129,21 @@ func TestTemperatureControlReadsAndLists(t *testing.T) {
 		tc.AttrTemperatureSetpoint: int16(-1800), tc.AttrMinTemperature: int16(-2000), tc.AttrMaxTemperature: int16(500), tc.AttrStep: int16(100),
 		cluster.AttrGlobalFeatureMap: uint32(tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep),
 	} {
-		if v, ok := num.MatterRead(attr); !ok || v != want {
+		if v, ok := num.MatterRead(context.Background(), attr); !ok || v != want {
 			t.Errorf("read 0x%04X = %v, want %v", attr, v, want)
 		}
 	}
-	if _, ok := num.MatterRead(tc.AttrSelectedTemperatureLevel); ok {
+	if _, ok := num.MatterRead(context.Background(), tc.AttrSelectedTemperatureLevel); ok {
 		t.Error("TN server serves SelectedTemperatureLevel")
 	}
 	lvl := newTC(t, levelConfig(&setter{}))
-	if v, _ := lvl.MatterRead(tc.AttrSelectedTemperatureLevel); v != uint8(1) {
+	if v, _ := lvl.MatterRead(context.Background(), tc.AttrSelectedTemperatureLevel); v != uint8(1) {
 		t.Errorf("SelectedTemperatureLevel %v", v)
 	}
-	if v, _ := lvl.MatterRead(tc.AttrSupportedTemperatureLevels); !slices.Equal(v.([]string), []string{"Cold", "Colder", "Coldest"}) {
+	if v, _ := lvl.MatterRead(context.Background(), tc.AttrSupportedTemperatureLevels); !slices.Equal(v.([]string), []string{"Cold", "Colder", "Coldest"}) {
 		t.Errorf("SupportedTemperatureLevels %v", v)
 	}
-	if _, ok := lvl.MatterRead(tc.AttrTemperatureSetpoint); ok {
+	if _, ok := lvl.MatterRead(context.Background(), tc.AttrTemperatureSetpoint); ok {
 		t.Error("TL server serves TemperatureSetpoint")
 	}
 	if _, err := num.MatterWrite(context.Background(), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != im.StatusUnsupportedWrite {
@@ -179,7 +179,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-1900)}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := num.MatterRead(tc.AttrTemperatureSetpoint); v != int16(-1900) || !slices.Equal(s.targets, []int16{-1900}) || len(notes) != 1 {
+	if v, _ := num.MatterRead(context.Background(), tc.AttrTemperatureSetpoint); v != int16(-1900) || !slices.Equal(s.targets, []int16{-1900}) || len(notes) != 1 {
 		t.Errorf("setpoint %v, asked %v, notes %v", v, s.targets, notes)
 	}
 	// Max is on a step from Min here; the bounds themselves are inside.
@@ -198,14 +198,14 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)}); statusOf(err) != im.StatusInvalidInState {
 		t.Errorf("refused change: %v", err)
 	}
-	if v, _ := num.MatterRead(tc.AttrTemperatureSetpoint); v != int16(-1900) {
+	if v, _ := num.MatterRead(context.Background(), tc.AttrTemperatureSetpoint); v != int16(-1900) {
 		t.Errorf("setpoint moved on a refused change: %v", v)
 	}
 	s.err = errors.New("offline")
 	if _, err := num.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)}); err == nil || statusOf(err) != 0xFF {
 		t.Errorf("device error: %v", err)
 	}
-	if v, _ := num.MatterRead(tc.AttrTemperatureSetpoint); v != int16(-1900) {
+	if v, _ := num.MatterRead(context.Background(), tc.AttrTemperatureSetpoint); v != int16(-1900) {
 		t.Errorf("setpoint moved on a device error: %v", v)
 	}
 	if _, err := num.MatterInvoke(ctx, 0x01, nil); statusOf(err) != im.StatusUnsupportedCommand {
@@ -230,7 +230,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	if _, err := lvl.MatterInvoke(ctx, tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](-30000), TargetTemperatureLevel: ptr[uint8](2)}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := lvl.MatterRead(tc.AttrSelectedTemperatureLevel); v != uint8(2) || !slices.Equal(ls.levels, []uint8{2}) || len(ls.targets) != 0 {
+	if v, _ := lvl.MatterRead(context.Background(), tc.AttrSelectedTemperatureLevel); v != uint8(2) || !slices.Equal(ls.levels, []uint8{2}) || len(ls.targets) != 0 {
 		t.Errorf("level %v, asked %v, targets %v", v, ls.levels, ls.targets)
 	}
 	ls.err = thermo.ErrTemperatureRefused

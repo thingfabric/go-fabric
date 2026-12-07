@@ -18,7 +18,7 @@ import (
 // attribute 1 only from fabric 1; it counts its reads.
 type fencedServer struct{ reads atomic.Int32 }
 
-func (s *fencedServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *fencedServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	if attr <= 1 {
 		return uint8(attr + 10), true

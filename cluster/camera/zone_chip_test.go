@@ -193,7 +193,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	t.Run("FeatureMapAttributeEncodesConfiguredFeatures", func(t *testing.T) { // :257-265
 		f := zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined | zmdef.FeatureFocusZones
 		z, _ := newChipZones(t, f)
-		if v, _ := z.MatterRead(0xFFFC); v != uint32(f) {
+		if v, _ := z.MatterRead(context.Background(), 0xFFFC); v != uint32(f) {
 			t.Fatalf("FeatureMap %v", v)
 		}
 	})
@@ -202,7 +202,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		var persisted any
 		z.OnAttributeChange(func(c contract.Change) {
 			if slices.Contains(c.Attributes, zmdef.AttrSensitivity) {
-				persisted, _ = z.MatterRead(zmdef.AttrSensitivity)
+				persisted, _ = z.MatterRead(context.Background(), zmdef.AttrSensitivity)
 			}
 		})
 		if _, err := z.MatterWrite(context.Background(), zmdef.AttrSensitivity, uint64(3)); err != nil {

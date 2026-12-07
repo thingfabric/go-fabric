@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -90,8 +91,8 @@ type AudioDoorbell struct{ *Device }
 // NewAudioDoorbell returns a AudioDoorbell device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type AudioDoorbellID (see [New]).
-func NewAudioDoorbell(opts Options, decls ...Declaration) (*AudioDoorbell, error) {
-	d, err := FromSpec(Spec{Type: AudioDoorbellID, Options: opts, Declarations: decls})
+func NewAudioDoorbell(ctx context.Context, opts Options, decls ...Declaration) (*AudioDoorbell, error) {
+	d, err := FromSpec(ctx, Spec{Type: AudioDoorbellID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

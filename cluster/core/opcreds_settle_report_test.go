@@ -116,7 +116,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-expired
-	v, _ := oc.MatterRead(0x0004)
+	v, _ := oc.MatterRead(context.Background(), 0x0004)
 	if roots := reflect.ValueOf(v); roots.Len() != 0 {
 		t.Errorf("TrustedRootCertificates after the window ended = %d entries, want none", roots.Len())
 	}

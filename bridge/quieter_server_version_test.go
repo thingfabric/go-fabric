@@ -27,7 +27,9 @@ type colourServer struct {
 	cluster.AttributeChanges
 }
 
-func (*colourServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
+func (*colourServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return uint8(0), true
+}
 
 func (*colourServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	return []datatype.AttributeID{attrID}, nil

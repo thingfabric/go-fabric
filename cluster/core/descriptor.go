@@ -71,9 +71,9 @@ type Descriptor struct {
 // every cluster's Datasource carries a version that advances when its
 // state changes (Datasource.ts).
 func (d *Descriptor) MatterDataVersion() datatype.DataVersion {
-	deviceTypes, _ := d.MatterRead(descriptorAttrDeviceTypeList)
-	server, _ := d.MatterRead(descriptorAttrServerList)
-	parts, _ := d.MatterRead(descriptorAttrPartsList)
+	deviceTypes, _ := d.MatterRead(context.Background(), descriptorAttrDeviceTypeList)
+	server, _ := d.MatterRead(context.Background(), descriptorAttrServerList)
+	parts, _ := d.MatterRead(context.Background(), descriptorAttrPartsList)
 	lists := fmt.Sprint(deviceTypes, server, parts, d.tagListDigest())
 	d.versionMu.Lock()
 	defer d.versionMu.Unlock()
@@ -185,7 +185,7 @@ var _ contract.ClusterServer = (*Descriptor)(nil)
 
 // MatterRead returns the static lists. PartsList is mutable when the
 // topology changes — callers update it via [Descriptor.SetPartsList].
-func (d *Descriptor) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case descriptorAttrDeviceTypeList:
 		return append([]descdef.DeviceTypeStruct(nil), d.deviceTypes...), true

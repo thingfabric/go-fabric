@@ -4,6 +4,7 @@
 package fan_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
@@ -28,8 +29,8 @@ func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 		d.mu.Unlock()
 	}
 	read := func() (any, any) {
-		m, _ := srv.MatterRead(fandef.AttrFanMode)
-		a, _ := srv.MatterRead(fandef.AttrAirflowDirection)
+		m, _ := srv.MatterRead(context.Background(), fandef.AttrFanMode)
+		a, _ := srv.MatterRead(context.Background(), fandef.AttrAirflowDirection)
 		return m, a
 	}
 	report(9, 5)

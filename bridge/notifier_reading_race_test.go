@@ -25,7 +25,7 @@ type heldReadServer struct {
 	entered, release chan struct{}
 }
 
-func (s *heldReadServer) MatterRead(datatype.AttributeID) (any, bool) {
+func (s *heldReadServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	first := s.armed && !s.held
 	if first {

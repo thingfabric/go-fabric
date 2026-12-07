@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"testing"
@@ -73,7 +74,7 @@ func TestFilterPayloadsMatchMatterJS(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				v, _ := srv.MatterRead(hepa.AttrReplacementProductList)
+				v, _ := srv.MatterRead(context.Background(), hepa.AttrReplacementProductList)
 				if got := encodeValue(t, v); got != f.BytesHex {
 					t.Fatalf("encoded %s, matter.js %s", got, f.BytesHex)
 				}

@@ -172,7 +172,7 @@ func partsList(t *testing.T, ep *endpoint.Endpoint) []datatype.EndpointNumber {
 		if srv == nil || srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
-		raw, ok := srv.MatterRead(0x0003)
+		raw, ok := srv.MatterRead(context.Background(), 0x0003)
 		if !ok {
 			t.Fatalf("endpoint %d: Descriptor.PartsList unreadable", ep.ID)
 		}
@@ -197,7 +197,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 	servers, _ := testRootClusters(t)
 	features := map[uint32]uint32{}
 	for _, srv := range servers {
-		if v, ok := srv.MatterRead(0xFFFC); ok {
+		if v, ok := srv.MatterRead(context.Background(), 0xFFFC); ok {
 			if fm, isU32 := v.(uint32); isU32 {
 				features[uint32(srv.MatterDescribe().ID)] = fm
 			}
@@ -213,7 +213,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 		if srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
-		raw, _ := srv.MatterRead(0x0001)
+		raw, _ := srv.MatterRead(context.Background(), 0x0001)
 		if list, _ := raw.([]datatype.ClusterID); !slices.Contains(list, mattercore.GroupcastClusterID) {
 			t.Errorf("root ServerList %v does not name Groupcast", list)
 		}
@@ -250,7 +250,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	}
 	deadline := time.After(20 * time.Second)
 	for {
-		if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); v == uint16(9000) {
+		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths); v == uint16(9000) {
 			break
 		}
 		select {
@@ -265,7 +265,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := secondDevice.Server(wcdef.ClusterID).MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(9000) {
+	if v, _ := secondDevice.Server(wcdef.ClusterID).MatterRead(context.Background(), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(9000) {
 		t.Fatalf("restarted blind at %v, want 9000", v)
 	}
 }

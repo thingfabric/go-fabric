@@ -68,11 +68,11 @@ func TestOpcredsReadsFailWithTheStore(t *testing.T) {
 	}
 	st.down.Store(true)
 	for _, attr := range []uint32{0x0000, 0x0004} { // NOCs, TrustedRootCertificates
-		if v, ok := oc.MatterRead(datatype.AttributeID(attr)); ok {
+		if v, ok := oc.MatterRead(context.Background(), datatype.AttributeID(attr)); ok {
 			t.Errorf("MatterRead(0x%04X) with a failing store = %v, want unreadable", attr, v)
 		}
 	}
-	if v, ok := oc.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 1), 0x0000); ok {
+	if v, ok := oc.MatterRead(im.WithFabricFilter(context.Background(), true, 1), 0x0000); ok {
 		t.Errorf("filtered NOCs with a failing store = %v, want unreadable", v)
 	}
 }
@@ -375,8 +375,8 @@ func TestOpcredsLocalReadOfCurrentFabricIndex(t *testing.T) {
 	ctx := context.Background()
 	oc := newOpcreds(t)
 	commissionTestFabric(ctx, t, oc)
-	want, _ := oc.MatterRead(0x0005)
-	if got, ok := oc.MatterReadFiltered(ctx, 0x0005); !ok || got != want {
+	want, _ := oc.MatterRead(context.Background(), 0x0005)
+	if got, ok := oc.MatterRead(ctx, 0x0005); !ok || got != want {
 		t.Fatalf("local CurrentFabricIndex = %v (%v), want MatterRead's %v", got, ok, want)
 	}
 	if want == datatype.FabricIndex(0) {

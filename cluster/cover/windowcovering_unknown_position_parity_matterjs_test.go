@@ -79,9 +79,9 @@ func readPositions(srv *cover.WindowCoveringServer, tilt bool) (current, percent
 	if tilt {
 		ids = [3]uint32{uint32(wcdef.AttrCurrentPositionTiltPercent100ths), uint32(wcdef.AttrCurrentPositionTiltPercentage), uint32(wcdef.AttrTargetPositionTiltPercent100ths)}
 	}
-	current, _ = srv.MatterRead(datatype.AttributeID(ids[0]))
-	percentage, _ = srv.MatterRead(datatype.AttributeID(ids[1]))
-	target, _ = srv.MatterRead(datatype.AttributeID(ids[2]))
+	current, _ = srv.MatterRead(context.Background(), datatype.AttributeID(ids[0]))
+	percentage, _ = srv.MatterRead(context.Background(), datatype.AttributeID(ids[1]))
+	target, _ = srv.MatterRead(context.Background(), datatype.AttributeID(ids[2]))
 	return current, percentage, target
 }
 
@@ -135,7 +135,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		if _, _, g := readPositions(srv, false); g != nil {
 			t.Errorf("target after StopMotion %v, want null", g)
 		}
-		if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
+		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
 			t.Errorf("OperationalStatus %v, want Stopped", v)
 		}
 	})
@@ -166,7 +166,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 		if c, p, g := readPositions(srv, false); c != nil || p != nil || g != uint16(0) {
 			t.Errorf("after UpOrOpen: current %v, percentage %v, target %v, want null, null, 0", c, p, g)
 		}
-		if v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
+		if v, _ := srv.MatterRead(context.Background(), wcdef.AttrOperationalStatus); v != operationalStatus(0, 0, 0) {
 			t.Errorf("OperationalStatus %v, want Stopped", v)
 		}
 	})

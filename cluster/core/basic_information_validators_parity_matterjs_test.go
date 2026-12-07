@@ -16,6 +16,7 @@
 package core_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -44,7 +45,7 @@ func TestBasicInformationValidatorsSkipsAbsentIdentity(t *testing.T) {
 			t.Errorf("attribute 0x%04X served although absent", id)
 		}
 	}
-	if v, ok := b.MatterRead(0x000F); !ok || v != "def" { // SerialNumber
+	if v, ok := b.MatterRead(context.Background(), 0x000F); !ok || v != "def" { // SerialNumber
 		t.Errorf("SerialNumber = %v, %v; want def", v, ok)
 	}
 }

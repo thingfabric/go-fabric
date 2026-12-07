@@ -74,11 +74,11 @@ func TestDeclaredClientMountsBinding(t *testing.T) {
 	}
 	for _, srv := range ClusterServers(bound) {
 		if srv.MatterDescribe().ID == 0x001D {
-			v, _ := srv.MatterRead(0x0002)
+			v, _ := srv.MatterRead(context.Background(), 0x0002)
 			if l, _ := v.([]datatype.ClusterID); !slices.Equal(l, []datatype.ClusterID{onOff}) {
 				t.Fatalf("ClientList = %v", v)
 			}
-			v, _ = srv.MatterRead(0x0001)
+			v, _ = srv.MatterRead(context.Background(), 0x0001)
 			if l, _ := v.([]datatype.ClusterID); !slices.Contains(l, bindingClusterID) {
 				t.Fatalf("ServerList %v lacks Binding", v)
 			}

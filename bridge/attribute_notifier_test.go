@@ -25,7 +25,7 @@ type statefulServer struct {
 	cbs []func(contract.Change)
 }
 
-func (*statefulServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (*statefulServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return uint8(attrID), attrID < 3
 }
 

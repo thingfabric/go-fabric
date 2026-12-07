@@ -32,7 +32,7 @@ func largeBridge(t *testing.T) []node.Endpoint {
 	eps := make([]node.Endpoint, 0, largeBridgeNodeCount)
 	for i := range largeBridgeNodeCount {
 		key := fmt.Sprintf("light-%d", i)
-		light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey(key), Name: key})
+		light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}

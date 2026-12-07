@@ -146,7 +146,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		display = *cfg.TemperatureDisplayMode
 	case cfg.UnitLocalization != nil:
 		// matter.js ThermostatUserInterfaceConfigurationServer.ts:20-24.
-		if v, ok := cfg.UnitLocalization.MatterRead(unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
+		if v, ok := cfg.UnitLocalization.MatterRead(context.Background(), unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
 			display = tsuic.TemperatureDisplayModeFahrenheit
 		}
 	}
@@ -229,7 +229,7 @@ func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, values ma
 	if !ok || s.keypad == nil {
 		return s.Server.SetAttributesFrom(origin, values)
 	}
-	v, err := s.CheckSet(tsuic.AttrKeypadLockout, given, s.MatterRead)
+	v, err := s.CheckSet(tsuic.AttrKeypadLockout, given, specserver.LocalRead(s))
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: %w", err)
 	}

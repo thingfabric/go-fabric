@@ -11,6 +11,7 @@
 package lock_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -39,7 +40,7 @@ func (f *lockFixture) writeOperatingMode(mode lockdef.OperatingModeEnum) error {
 
 // operatingModeNow reads OperatingMode.
 func (f *lockFixture) operatingModeNow() any {
-	v, _ := f.srv.MatterRead(lockdef.AttrOperatingMode)
+	v, _ := f.srv.MatterRead(context.Background(), lockdef.AttrOperatingMode)
 	return v
 }
 

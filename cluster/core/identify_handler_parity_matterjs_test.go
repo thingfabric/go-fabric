@@ -83,7 +83,7 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 				clk.Advance(time.Second)
 				want := uint16(1 - tick)
 				for range 10_000 {
-					if v, _ := id.MatterRead(0x0000); v == want {
+					if v, _ := id.MatterRead(context.Background(), 0x0000); v == want {
 						break
 					}
 					clk.Yield()
@@ -110,7 +110,7 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 		if se, ok := errors.AsType[contract.StatusError](err); !ok || se.Status != uint8(im.StatusBusy) {
 			t.Fatalf("write: %v, want the handler's BUSY", err)
 		}
-		if v, _ := id.MatterRead(0x0000); v != uint16(0) {
+		if v, _ := id.MatterRead(context.Background(), 0x0000); v != uint16(0) {
 			t.Fatalf("IdentifyTime %v after a refused write, want 0", v)
 		}
 	})
@@ -200,12 +200,12 @@ func TestIdentifyCountdownStopDoesNotOvertakeAWrite(t *testing.T) {
 			}
 			// The tick that fired is the new countdown's first: 10 → 9.
 			for range 2_000 {
-				if v, _ := id.MatterRead(0x0000); v == uint16(9) {
+				if v, _ := id.MatterRead(context.Background(), 0x0000); v == uint16(9) {
 					break
 				}
 				clk.Yield()
 			}
-			v, _ := id.MatterRead(0x0000)
+			v, _ := id.MatterRead(context.Background(), 0x0000)
 			if got := h.seen(); len(got) != 2 || got[0] != 1 || got[1] != 10 || v != uint16(9) {
 				t.Fatalf("the host saw %v and IdentifyTime is %v; want [1 10] and 9: the countdown's stop overtook the %s", got, v, entry.name)
 			}

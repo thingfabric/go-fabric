@@ -80,7 +80,7 @@ func gdPayload(t *testing.T, g *core.GeneralDiagnostics, key []byte, count uint1
 
 func gdEnabled(t *testing.T, g *core.GeneralDiagnostics) bool {
 	t.Helper()
-	v, ok := g.MatterRead(0x0008)
+	v, ok := g.MatterRead(context.Background(), 0x0008)
 	if !ok {
 		t.Fatal("TestEventTriggersEnabled is not served")
 	}
@@ -368,7 +368,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 		agree := func(what string) {
 			t.Helper()
 			sys := snapshot(t, g).SystemTimeMs
-			up, _ := g.MatterRead(0x0002)
+			up, _ := g.MatterRead(context.Background(), 0x0002)
 			if d := int64(sys) - int64(up.(uint64))*1000; d < 0 || d >= 1000 {
 				t.Errorf("%s: SystemTimeMs %d, UpTime %d s", what, sys, up)
 			}

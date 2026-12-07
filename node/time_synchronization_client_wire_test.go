@@ -138,8 +138,8 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 
 	quality := func(d *fabrictest.Device) (any, any) {
 		srv := d.Node().Root().TimeSynchronization
-		g, _ := srv.MatterRead(tsdef.AttrGranularity)
-		s, _ := srv.MatterRead(tsdef.AttrTimeSource)
+		g, _ := srv.MatterRead(context.Background(), tsdef.AttrGranularity)
+		s, _ := srv.MatterRead(context.Background(), tsdef.AttrTimeSource)
 		return g, s
 	}
 	if err := site.Eventually(ctx, "the reader adopts the source's time", func() bool {

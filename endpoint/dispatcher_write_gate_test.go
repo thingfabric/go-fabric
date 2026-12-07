@@ -24,7 +24,9 @@ type recordingServer struct {
 	writeCalls []datatype.AttributeID
 }
 
-func (s *recordingServer) MatterRead(_ datatype.AttributeID) (any, bool) { return nil, false }
+func (s *recordingServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
 // MatterDescribe implements [contract.ClusterServer].
 func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
@@ -226,7 +228,7 @@ type listServer struct {
 	written [][]uint16
 }
 
-func (s *listServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *listServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr == 0 {
 		return append([]uint16(nil), s.list...), true
 	}

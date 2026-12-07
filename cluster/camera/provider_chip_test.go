@@ -142,7 +142,7 @@ func TestProviderSessionManagement(t *testing.T) {
 // TestProviderReadCurrentSessions (:179-197).
 func TestProviderReadCurrentSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	v, ok := p.MatterRead(wpdef.AttrCurrentSessions)
+	v, ok := p.MatterRead(context.Background(), wpdef.AttrCurrentSessions)
 	var got []wpdef.WebRTCSessionStruct
 	if !ok || !spec.Assign(&got, v) || len(got) != 0 {
 		t.Fatalf("CurrentSessions %v %v", v, ok)
@@ -152,7 +152,7 @@ func TestProviderReadCurrentSessions(t *testing.T) {
 // TestProviderReadClusterRevision (:199-215).
 func TestProviderReadClusterRevision(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	v, ok := p.MatterRead(0xFFFD)
+	v, ok := p.MatterRead(context.Background(), 0xFFFD)
 	var got uint16
 	if !ok || !spec.Assign(&got, v) || got != wpdef.Revision {
 		t.Fatalf("ClusterRevision %v", v)
@@ -162,7 +162,7 @@ func TestProviderReadClusterRevision(t *testing.T) {
 // TestProviderReadUnsupportedAttribute (:217-233).
 func TestProviderReadUnsupportedAttribute(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	if _, ok := p.MatterRead(0xFFFF); ok {
+	if _, ok := p.MatterRead(context.Background(), 0xFFFF); ok {
 		t.Fatal("attribute 0xFFFF read")
 	}
 }

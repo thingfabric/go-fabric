@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -124,7 +125,6 @@ var (
 	_ contract.ClusterServer           = (*CertificateManagement)(nil)
 	_ contract.ClusterDataVersion      = (*CertificateManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*CertificateManagement)(nil)
-	_ contract.FabricScopedReader      = (*CertificateManagement)(nil)
 	_ specserver.CommandRegistrar      = (*CertificateManagement)(nil)
 	_ tcmdef.Host                      = (*CertificateManagement)(nil)
 	_ contract.FabricScopedState       = (*CertificateManagement)(nil)
@@ -860,20 +860,20 @@ func (c *CertificateManagement) OnAttributeChange(cb func(change contract.Change
 	return c.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute for a local caller: the lists hold
+// readPlain resolves an attribute for a local caller: the lists hold
 // every fabric's entries.
-func (c *CertificateManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return c.srv.MatterRead(attrID)
+func (c *CertificateManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return c.srv.MatterRead(context.Background(), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a peer's
+// readScoped is MatterRead's read by its reader: a peer's
 // read of either list sees its own fabric's entries only, as chip's
 // ReadAttribute encodes the accessing fabric's certificates
 // (TLSCertificateManagementCluster.cpp:102-171).
-func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (c *CertificateManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, remote := im.LookupFabricFilter(ctx)
 	if !remote || (attrID != tcmdef.AttrProvisionedRootCertificates && attrID != tcmdef.AttrProvisionedClientCertificates) {
-		return c.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+		return c.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -893,6 +893,28 @@ func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID d
 		}
 	}
 	return out, true
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (c *CertificateManagement) MatterDescribe() contract.ClusterDescription {
+	d := c.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [CertificateManagement.readScoped] for a reader its value depends on, and
+// [CertificateManagement.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (c *CertificateManagement) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := c.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, c.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return c.readPlain(attrID)
 }
 
 // MatterWrite answers every write by the definition: the cluster has no

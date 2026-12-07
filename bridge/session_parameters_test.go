@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -32,7 +33,7 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(id uint32) uint64 {
-		v, _ := bi.MatterRead(datatype.AttributeID(id))
+		v, _ := bi.MatterRead(context.Background(), datatype.AttributeID(id))
 		switch x := v.(type) {
 		case uint16:
 			return uint64(x)

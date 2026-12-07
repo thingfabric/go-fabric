@@ -375,7 +375,7 @@ func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 func (i *Identify) MatterDataVersion() datatype.DataVersion { return i.dataVersion.Current() }
 
 // MatterRead implements [contract.ClusterServer].
-func (i *Identify) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case identifyAttrTime:
 		return uint16(i.identifyTime.Load() & 0xFFFF), true // value capped at uint16 by every writer

@@ -91,7 +91,7 @@ func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) 
 	if qa == nil {
 		return fmt.Errorf("%w: %s attribute 0x%04X is not quieter; report it with MarkChanged", ErrNotReportable, s.def.Name, attrID)
 	}
-	v, _ := s.MatterRead(attrID)
+	v, _ := s.MatterRead(context.Background(), attrID)
 	s.mu.Lock()
 	wasNull := qa.null
 	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true

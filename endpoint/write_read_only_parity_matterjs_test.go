@@ -29,7 +29,7 @@ type storingServer struct {
 	written []uint32
 }
 
-func (s *storingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *storingServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if !slices.Contains(s.attrs, attr) {
 		return nil, false
 	}

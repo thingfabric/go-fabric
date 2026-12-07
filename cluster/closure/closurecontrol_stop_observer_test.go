@@ -44,7 +44,7 @@ func stopServer(t *testing.T, m closuredef.Mover, state closuredef.MainStateEnum
 
 func mainState(t *testing.T, srv *closure.ControlServer) uint8 {
 	t.Helper()
-	raw, ok := srv.MatterRead(closuredef.AttrMainState)
+	raw, ok := srv.MatterRead(context.Background(), closuredef.AttrMainState)
 	if !ok {
 		t.Fatal("MainState unreadable")
 	}

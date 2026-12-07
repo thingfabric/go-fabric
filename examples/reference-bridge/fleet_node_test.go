@@ -73,7 +73,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	if !ok {
 		t.Fatal("the EV charger's PowerSource part has no endpoint")
 	}
-	if v, _ := pscfg.MatterRead(pscfgdef.AttrSources); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{power}) {
+	if v, _ := pscfg.MatterRead(context.Background(), pscfgdef.AttrSources); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{power}) {
 		t.Errorf("Sources = %v, want [%d]", v, power)
 	}
 	if _, ok := endpointByKey(n.Topology(), "demo:none:1"); ok {
@@ -85,7 +85,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 		t.Fatal(err)
 	}
 	lamp := mountedEndpoint(t, br, "demo-light-1")
-	v, _ := actions.MatterRead(actionsdef.AttrEndpointLists)
+	v, _ := actions.MatterRead(context.Background(), actionsdef.AttrEndpointLists)
 	lists := v.(spec.List[actionsdef.EndpointListStruct])
 	if len(lists) != 1 || !slices.Equal(lists[0].Endpoints, []datatype.EndpointNumber{lamp.ID}) {
 		t.Errorf("EndpointLists = %+v, want the desk lamp's endpoint %d", lists, lamp.ID)

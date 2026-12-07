@@ -15,6 +15,7 @@
 package core_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -37,7 +38,7 @@ func TestCapabilityMinimaPreservesCallerValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(0x0013) // CapabilityMinima
+	v, _ := b.MatterRead(context.Background(), 0x0013) // CapabilityMinima
 	cm, ok := v.(core.CapabilityMinimaStruct)
 	if !ok {
 		t.Fatalf("CapabilityMinima = %T", v)

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -58,8 +59,8 @@ type Fan struct{ *Device }
 // NewFan returns a Fan device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type FanID (see [New]).
-func NewFan(opts Options, decls ...Declaration) (*Fan, error) {
-	d, err := FromSpec(Spec{Type: FanID, Options: opts, Declarations: decls})
+func NewFan(ctx context.Context, opts Options, decls ...Declaration) (*Fan, error) {
+	d, err := FromSpec(ctx, Spec{Type: FanID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@
 package measurement_test
 
 import (
+	"context"
 	"math"
 	"slices"
 	"testing"
@@ -67,7 +68,7 @@ func TestConcentrationSelectionFeatureMap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := measurement.NewCO2ConcentrationServer(selectedConc{class: contract.MeasurementCO2, sel: tc.sel})
-			if v, ok := s.MatterRead(globalFeatureMap); !ok || v != tc.want {
+			if v, ok := s.MatterRead(context.Background(), globalFeatureMap); !ok || v != tc.want {
 				t.Errorf("FeatureMap = %v (%v), want 0x%02X", v, ok, tc.want)
 			}
 		})
@@ -93,7 +94,7 @@ func TestConcentrationSelectionReadings(t *testing.T) {
 		{concAverageWindow, uint32(contract.ConcentrationWindowMax)},
 		{concLevelValue, uint8(3)},
 	} {
-		if v, ok := s.MatterRead(datatype.AttributeID(tc.id)); !ok || v != tc.want {
+		if v, ok := s.MatterRead(context.Background(), datatype.AttributeID(tc.id)); !ok || v != tc.want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", tc.id, v, ok, tc.want)
 		}
 	}
@@ -109,10 +110,10 @@ func TestConcentrationSelectionReadings(t *testing.T) {
 	} {
 		r := contract.ConcentrationReadings{Level: level, Peak: math.NaN(), PeakObserved: true}
 		s := measurement.NewPM25ConcentrationServer(readingConc{selectedConc{class: contract.MeasurementPM25, sel: sel, readings: &r}})
-		if v, _ := s.MatterRead(concLevelValue); v != want {
+		if v, _ := s.MatterRead(context.Background(), concLevelValue); v != want {
 			t.Errorf("LevelValue of %d = %v, want %d", level, v, want)
 		}
-		if v, ok := s.MatterRead(concPeak); !ok || v != nil {
+		if v, ok := s.MatterRead(context.Background(), concPeak); !ok || v != nil {
 			t.Errorf("a NaN peak reads %v (%v), want null", v, ok)
 		}
 	}
@@ -120,7 +121,7 @@ func TestConcentrationSelectionReadings(t *testing.T) {
 	for level, want := range map[contract.ConcentrationLevel]uint8{contract.ConcentrationLevelMedium: 2, contract.ConcentrationLevelCritical: 4} {
 		r := contract.ConcentrationReadings{Level: level}
 		s := measurement.NewPM25ConcentrationServer(readingConc{selectedConc{class: contract.MeasurementPM25, sel: full, readings: &r}})
-		if v, _ := s.MatterRead(concLevelValue); v != want {
+		if v, _ := s.MatterRead(context.Background(), concLevelValue); v != want {
 			t.Errorf("LevelValue of %d with MED|CRI = %v, want %d", level, v, want)
 		}
 	}
@@ -132,17 +133,17 @@ func TestConcentrationSelectionReadings(t *testing.T) {
 func TestConcentrationSelectionWithoutReadings(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewRadonConcentrationServer(selectedConc{class: contract.MeasurementRadon, sel: contract.ConcentrationSelection{Level: true, Peak: true}})
-	if v, ok := s.MatterRead(concLevelValue); !ok || v != uint8(0) {
+	if v, ok := s.MatterRead(context.Background(), concLevelValue); !ok || v != uint8(0) {
 		t.Errorf("LevelValue = %v (%v), want Unknown", v, ok)
 	}
-	if v, ok := s.MatterRead(concPeak); !ok || v != nil {
+	if v, ok := s.MatterRead(context.Background(), concPeak); !ok || v != nil {
 		t.Errorf("PeakMeasuredValue = %v (%v), want null", v, ok)
 	}
-	if v, ok := s.MatterRead(concPeakWindow); !ok || v != uint32(0) {
+	if v, ok := s.MatterRead(context.Background(), concPeakWindow); !ok || v != uint32(0) {
 		t.Errorf("PeakMeasuredValueWindow = %v (%v), want 0", v, ok)
 	}
 	for _, id := range []uint32{concAverage, concAverageWindow} {
-		if _, ok := s.MatterRead(datatype.AttributeID(id)); ok {
+		if _, ok := s.MatterRead(context.Background(), datatype.AttributeID(id)); ok {
 			t.Errorf("attribute 0x%04X served without AverageMeasurement", id)
 		}
 		if slices.Contains(s.MatterDescribe().Attributes, datatype.AttributeID(id)) {
@@ -150,7 +151,7 @@ func TestConcentrationSelectionWithoutReadings(t *testing.T) {
 		}
 	}
 	plain := measurement.NewRadonConcentrationServer(fakeFloat{class: contract.MeasurementRadon, val: 1, obs: true})
-	if _, ok := plain.MatterRead(concLevelValue); ok {
+	if _, ok := plain.MatterRead(context.Background(), concLevelValue); ok {
 		t.Error("LevelValue served by the zero selection")
 	}
 }
@@ -195,10 +196,10 @@ func TestAirQualityGrades(t *testing.T) {
 			t.Parallel()
 			src := selectedConc{class: tc.class, val: tc.val, sel: contract.ConcentrationSelection{AirQuality: tc.levels}}
 			s := measurement.NewAirQualityServer(tc.class, src)
-			if v, ok := s.MatterRead(0x0000); !ok || v != tc.want {
+			if v, ok := s.MatterRead(context.Background(), 0x0000); !ok || v != tc.want {
 				t.Errorf("AirQuality = %v (%v), want %d", v, ok, tc.want)
 			}
-			if v, _ := s.MatterRead(globalFeatureMap); v != uint32(tc.levels) {
+			if v, _ := s.MatterRead(context.Background(), globalFeatureMap); v != uint32(tc.levels) {
 				t.Errorf("FeatureMap = %v, want 0x%X", v, tc.levels)
 			}
 		})

@@ -34,7 +34,7 @@ const (
 // keypadLockoutOf reads KeypadLockout.
 func keypadLockoutOf(t *testing.T, srv *thermo.ThermostatUIServer) tsuic.KeypadLockoutEnum {
 	t.Helper()
-	v, ok := srv.MatterRead(tsuic.AttrKeypadLockout)
+	v, ok := srv.MatterRead(context.Background(), tsuic.AttrKeypadLockout)
 	if !ok {
 		t.Fatal("KeypadLockout not served")
 	}

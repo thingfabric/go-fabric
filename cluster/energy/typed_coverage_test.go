@@ -335,7 +335,7 @@ func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 		t.Error("DataVersion did not move on a stored write")
 	}
 
-	v, ok := srv.MatterRead(ep.AttrEnergyPriorities)
+	v, ok := srv.MatterRead(context.Background(), ep.AttrEnergyPriorities)
 	if !ok {
 		t.Fatal("EnergyPriorities not served")
 	}

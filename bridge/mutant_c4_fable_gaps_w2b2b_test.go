@@ -155,7 +155,7 @@ type valuesServerW2B2b struct {
 	values map[datatype.AttributeID]any
 }
 
-func (s valuesServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s valuesServerW2B2b) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := s.values[attrID]
 	return v, ok
 }

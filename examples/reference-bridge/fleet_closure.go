@@ -98,7 +98,7 @@ func (g *demoGarage) device(opts device.Options) (*device.Closure, error) {
 		decl.Initial.OverallCurrentState.Latch = &spec.Nullable[bool]{Value: false}
 		decl.Initial.OverallCurrentState.Speed = &auto
 	}
-	d, err := device.NewClosure(opts, decl)
+	d, err := device.NewClosure(context.Background(), opts, decl)
 	if err != nil {
 		return withheldOr(d, err)
 	}
@@ -384,7 +384,7 @@ func (p *demoPanel) device(opts device.Options) (*device.ClosurePanel, error) {
 	// enables (packages/node/src/devices/closure-panel.ts:59 at db91886c):
 	// ClosurePanel namespace (0x45), Rotate (0x03).
 	opts.Tags = []device.SemanticTag{{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x45, Tag: 0x03}}
-	d, err := device.NewClosurePanel(opts, cdim.Declare{
+	d, err := device.NewClosurePanel(context.Background(), opts, cdim.Declare{
 		Features: cdim.FeaturePositioning | cdim.FeatureMotionLatching | cdim.FeatureUnit |
 			cdim.FeatureLimitation | cdim.FeatureSpeed | cdim.FeatureRotation,
 		DimensionHandler: p,

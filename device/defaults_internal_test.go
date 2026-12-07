@@ -78,7 +78,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := tui.MatterRead(tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
+	if v, ok := tui.MatterRead(context.Background(), tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
 		t.Errorf("ScheduleProgrammingVisibility %v, %t", v, ok)
 	}
 }
@@ -90,7 +90,7 @@ type bareServer struct {
 	read map[datatype.AttributeID]any
 }
 
-func (b bareServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (b bareServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := b.read[attrID]
 	return v, ok
 }

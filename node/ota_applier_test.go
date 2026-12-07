@@ -100,7 +100,7 @@ func (a *inPlaceOTAApplier) restartedWhenIdle(n *node.Node) {
 	r := n.Root().OTARequestor
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if v, _ := r.MatterRead(otadef.AttrUpdateState); v == uint8(otadef.UpdateStateIdle) {
+		if v, _ := r.MatterRead(context.Background(), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateIdle) {
 			break
 		}
 		if !clock.Sleep(clock.System{}, 10*time.Millisecond, a.life.Done()) {

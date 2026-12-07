@@ -52,11 +52,11 @@ func TestDefaultsAreMatterJSs(t *testing.T) {
 		t.Errorf("delays = %v / %v / %v, want 2s / 300ms / none", s.longPressDelay, s.multiPressDelay, s.debounceDelay)
 	}
 	for id, want := range map[datatype.AttributeID]uint8{swdef.AttrNumberOfPositions: 2, swdef.AttrCurrentPosition: 0, swdef.AttrMultiPressMax: 2} {
-		if v, ok := s.MatterRead(id); !ok || v != want {
+		if v, ok := s.MatterRead(context.Background(), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %d", id, v, ok, want)
 		}
 	}
-	if fm, _ := s.MatterRead(spec.AttrFeatureMap); fm != uint32(0x1E) {
+	if fm, _ := s.MatterRead(context.Background(), spec.AttrFeatureMap); fm != uint32(0x1E) {
 		t.Errorf("FeatureMap = %v, want 0x1E", fm)
 	}
 	s.SetLongPressDelay(0)
@@ -138,14 +138,26 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	e := &emitted{}
 	s.SetMatterEventEmitter(e)
 
-	s.FireInitialPress(1)
+	if err := s.FireInitialPress(1); err != nil {
+		t.Fatalf("FireInitialPress: %v", err)
+	}
 	if s.CurrentPosition() != 1 {
 		t.Fatalf("CurrentPosition after InitialPress = %d, want 1", s.CurrentPosition())
 	}
-	s.FireLongPress(1) // no MSL: dropped
-	s.FireLongRelease(1)
-	s.FireInitialPress(1)
-	s.FireShortRelease(1)
+	// No MSL: dropped, and said so (B6, #150); the release still moves
+	// CurrentPosition back.
+	if err := s.FireLongPress(1); !errors.Is(err, ErrEventNotServed) {
+		t.Errorf("FireLongPress without MSL = %v, want ErrEventNotServed", err)
+	}
+	if err := s.FireLongRelease(1); !errors.Is(err, ErrEventNotServed) {
+		t.Errorf("FireLongRelease without MSL = %v, want ErrEventNotServed", err)
+	}
+	if err := s.FireInitialPress(1); err != nil {
+		t.Fatalf("FireInitialPress: %v", err)
+	}
+	if err := s.FireShortRelease(1); err != nil {
+		t.Fatalf("FireShortRelease: %v", err)
+	}
 	if s.CurrentPosition() != 0 {
 		t.Fatalf("CurrentPosition after the release = %d, want 0", s.CurrentPosition())
 	}
@@ -167,7 +179,9 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 		t.Error("a press after the gestures reported no InitialPress")
 	}
 	// A gesture position outside the range emits but does not move.
-	s.FireInitialPress(9)
+	if err := s.FireInitialPress(9); err != nil {
+		t.Fatalf("FireInitialPress(9): %v", err)
+	}
 	if s.CurrentPosition() != 1 {
 		t.Error("an out-of-range gesture moved CurrentPosition")
 	}

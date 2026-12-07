@@ -34,7 +34,7 @@ func WithAccessingFabric(ctx context.Context, fabricIndex datatype.FabricIndex, 
 // Model request is behind ctx — a local call, which sees every entry
 // whole. ok true with fabricIndex 0 is a remote session that has no fabric
 // yet: the two must not stand for one another, because the first may see
-// what the second may not. A [FabricScopedReader] and a command handler
+// what the second may not. A server's [ClusterServer.MatterRead] and a command handler
 // read the request's fabric here, without importing the protocol engine.
 func AccessingFabric(ctx context.Context) (fabricIndex datatype.FabricIndex, filtered, ok bool) {
 	v, ok := ctx.Value(accessingFabricKey{}).(accessingFabricValue)

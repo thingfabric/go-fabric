@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	commissionercontroldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -51,8 +52,8 @@ type Aggregator struct{ *Device }
 // NewAggregator returns a Aggregator device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type AggregatorID (see [New]).
-func NewAggregator(opts Options, decls ...Declaration) (*Aggregator, error) {
-	d, err := FromSpec(Spec{Type: AggregatorID, Options: opts, Declarations: decls})
+func NewAggregator(ctx context.Context, opts Options, decls ...Declaration) (*Aggregator, error) {
+	d, err := FromSpec(ctx, Spec{Type: AggregatorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

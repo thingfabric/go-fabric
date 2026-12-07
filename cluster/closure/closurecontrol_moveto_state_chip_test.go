@@ -40,7 +40,7 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 		s.SetMainState(c.state)
 		target := closuredef.TargetPositionMoveToFullyOpen
 		_, err := s.MatterInvoke(context.Background(), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &target})
-		state, _ := s.MatterRead(closuredef.AttrMainState)
+		state, _ := s.MatterRead(context.Background(), closuredef.AttrMainState)
 		if c.ok {
 			if err != nil || len(h.moved) != 1 || state != uint8(closuredef.MainStateMoving) {
 				t.Errorf("MainState %d: %v, moved %v, MainState after %v; want accepted and Moving", c.state, err, h.moved, state)

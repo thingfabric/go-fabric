@@ -29,7 +29,7 @@ type heldStub struct {
 	writes int
 }
 
-func (s *heldStub) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *heldStub) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	v, ok := s.values[a]
 	return v, ok
 }

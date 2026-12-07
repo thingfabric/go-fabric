@@ -96,10 +96,10 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrCurrentArea: nil}); err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
-	if v, _ := srv.MatterRead(sa.AttrCurrentArea); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrCurrentArea); v != nil {
 		t.Errorf("CurrentArea %v, want null", v)
 	}
-	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
 
@@ -109,7 +109,7 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 	if err := srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrEstimatedEndTime: nil}); err != nil {
 		t.Fatalf("SetAttributes(EstimatedEndTime null): %v", err)
 	}
-	if v, _ := srv.MatterRead(sa.AttrEstimatedEndTime); v != nil {
+	if v, _ := srv.MatterRead(context.Background(), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
 

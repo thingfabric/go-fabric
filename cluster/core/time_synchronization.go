@@ -186,7 +186,7 @@ var (
 // (MillisecondsGranularity and MixedNTP by default,
 // [TimeSynchronizationConfig].PlatformTime) until SetUTCTime, the trusted
 // time source or the NTP fallback set them.
-func (t *TimeSynchronization) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (t *TimeSynchronization) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case timeSyncAttrUTCTime:
 		if v, ok := t.chipEpochMicros(); ok {
