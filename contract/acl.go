@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package contract
+
+import "thingfabric.dev/go-fabric/datatype"
+
+// ACLEntry is one access control entry of a fabric's ACL, as a value the
+// ports name: the fields of the AccessControl cluster's
+// AccessControlEntryStruct (Matter §9.10.5), without their wire encoding
+// and without the position a store keeps for it. It is role-neutral: a
+// server that installs an entry, one that reports it and a host that
+// observes it name the same value.
+type ACLEntry struct {
+	// FabricIndex is the fabric whose ACL holds the entry.
+	FabricIndex datatype.FabricIndex
+	// Privilege is the privilege the entry grants, one of the Matter
+	// privileges: [PrivilegeView] 1, ProxyView 2, [PrivilegeOperate] 3,
+	// [PrivilegeManage] 4, [PrivilegeAdminister] 5 — the representation
+	// [ClusterDescription]'s privilege maps use.
+	Privilege uint8
+	// AuthMode is the authentication the entry applies to:
+	// [AuthModePASE], [AuthModeCASE] or [AuthModeGroup]. It is the auth
+	// mode a [Subject] carries, as connectedhomeip's access-control entry
+	// and its subject descriptor share one AuthMode
+	// (src/access/AccessControl.h:136, :142 at 6170af84). [AuthModeNone]
+	// and [AuthModeInternal] name no entry. On the wire it is the
+	// AccessControlEntryAuthModeEnum, whose values differ from these
+	// constants; a server converts at its encoding.
+	AuthMode AuthMode
+	// Subjects are the subject ids the entry grants — operational node
+	// ids or CASE Authenticated Tags for [AuthModeCASE], group ids for
+	// [AuthModeGroup].
+	Subjects []uint64
+	// Targets restrict the entry to clusters, endpoints or device types;
+	// nil grants every cluster of every endpoint.
+	Targets []ACLTarget
+}
+
+// ACLTarget is one entry of an [ACLEntry]'s Targets. Each field is
+// optional: a nil field matches anything in that dimension.
+type ACLTarget struct {
+	Cluster    *datatype.ClusterID
+	Endpoint   *datatype.EndpointNumber
+	DeviceType *datatype.DeviceTypeID
+}
+
+// AdminEntrySource is the capability of an OperationalCredentials server
+// the bridge connects on the root: AddNOC runs the registered callbacks
+// with the default Administer entry it installed for CaseAdminSubject. A
+// registration adds to the others and is removed only by its stop. With
+// OperationalCredentials and AccessControl both served on the root, a
+// server lacking it is refused and nothing is attached (fail closed).
+type AdminEntrySource interface {
+	OnAdminEntryInstalled(fn func(entry ACLEntry)) (stop func())
+}
+
+// AdminEntryReporter is the capability of an AccessControl server the
+// bridge connects on the root: it reports the entry AddNOC installed as an
+// ACL change (DataVersion and AccessControlEntryChanged), as matter.js's
+// AccessControlServer does for the entry it adds on fabric creation, and
+// settles what the fabric index owes before the new fabric uses it. With
+// OperationalCredentials and AccessControl both served on the root, a
+// server lacking it is refused and nothing is attached (fail closed).
+type AdminEntryReporter interface {
+	NotifyAdminEntryInstalled(entry ACLEntry)
+}
