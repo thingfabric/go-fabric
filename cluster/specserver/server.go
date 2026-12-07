@@ -157,7 +157,7 @@ type Config struct {
 // The call's error is the reaction's, and store's whenever store failed:
 // a reaction that returns nil after a failed store returns store's error,
 // and one that returns without calling store refuses the call — with its
-// error, or with one of the server's when it gave none, so no call
+// error, or with [ErrNotStored] when it gave none, so no call
 // reports success for a store that did not run (a controller's write is
 // answered FAILURE then).
 //
@@ -826,15 +826,16 @@ func keepBoth(keep, reaction func()) func() {
 var (
 	// errStoredTwice is store's answer to a second call ([AroundStore]).
 	errStoredTwice = errors.New("specserver: AroundStore called store twice")
-	// errNotStored is a call's answer when its reaction returned nil
-	// without calling store ([AroundStore]).
-	errNotStored = errors.New("specserver: AroundStore returned without storing")
+	// ErrNotStored is a call's answer when its [AroundStore] reaction
+	// returned nil without calling store: the call stored nothing. A
+	// controller's write is answered FAILURE with it.
+	ErrNotStored = errors.New("specserver: AroundStore returned without storing")
 )
 
 // around runs fn through the server's [AroundStore], when it has one:
 // fn's keep is the reaction's keep step, bound to the server's held
 // values, or nil. The call's error is the reaction's, joined with store's
-// when the reaction's does not carry it; errNotStored when the reaction
+// when the reaction's does not carry it; ErrNotStored when the reaction
 // returned nil without calling store.
 func (s *Server) around(ctx context.Context, path StorePath, origin contract.Origin, values map[datatype.AttributeID]any, fn func(keep func()) error) error {
 	if s.aroundStore == nil {
@@ -858,7 +859,7 @@ func (s *Server) around(ctx context.Context, path StorePath, origin contract.Ori
 	})
 	switch {
 	case !called && err == nil:
-		return errNotStored
+		return ErrNotStored
 	case storeErr == nil || errors.Is(err, storeErr):
 		return err
 	case err == nil:

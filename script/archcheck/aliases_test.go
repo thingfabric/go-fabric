@@ -198,7 +198,7 @@ func loadTypes(fset *token.FileSet, dir, goos, tags string, mode packages.LoadMo
 	out := make([]*types.Package, 0, len(loaded))
 	for _, p := range loaded {
 		for _, e := range p.Errors {
-			errs = append(errs, fmt.Errorf("load %s (GOOS=%s): %v", p.PkgPath, goos, e))
+			errs = append(errs, fmt.Errorf("load %s (GOOS=%s): %w", p.PkgPath, goos, e))
 		}
 		out = append(out, p.Types)
 	}
@@ -527,7 +527,7 @@ func TestFacadeSignaturesNameNoLowerType(t *testing.T) {
 	}
 	// Every load configuration: a file only one GOOS builds is judged too
 	// (review PR 2, C-9).
-	var refs []facadeRef
+	perConfig := make([][]facadeRef, 0, len(loadConfigs))
 	for _, lc := range loadConfigs {
 		pkgs, err := loadTypes(token.NewFileSet(), root, lc.goos, lc.tags, packages.NeedName|packages.NeedTypes|packages.NeedSyntax|packages.NeedTypesInfo|packages.NeedImports|packages.NeedDeps, patterns...)
 		if err != nil {
@@ -536,9 +536,9 @@ func TestFacadeSignaturesNameNoLowerType(t *testing.T) {
 		if len(pkgs) != len(r.Facade.Packages) {
 			t.Fatalf("GOOS=%s: loaded %d packages, want %d", lc.goos, len(pkgs), len(r.Facade.Packages))
 		}
-		refs = append(refs, facadeRefs(r.Facade, pkgs)...)
+		perConfig = append(perConfig, facadeRefs(r.Facade, pkgs))
 	}
-	if v := checkFacade(r.Facade, refs); len(v) > 0 {
+	if v := checkFacade(r.Facade, slices.Concat(perConfig...)); len(v) > 0 {
 		t.Errorf("%d facade signature violation(s):\n%s", len(v), strings.Join(v, "\n"))
 	}
 }

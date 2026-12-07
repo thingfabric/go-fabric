@@ -6,6 +6,7 @@ package serverlife_test
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -101,7 +102,9 @@ func TestCloseAndWaitReturnTheDeadline(t *testing.T) {
 
 // TestWaitWhileGoStarts (review PR 2, C-4): Wait running while Go starts
 // work is no data race — the race detector watches — and Wait returns
-// only once no goroutine runs: each started one has finished by then.
+// only once no goroutine runs: each started one has finished by then. A
+// starter keeps the work's counter dropping to zero and rising again
+// while Wait waits on it.
 func TestWaitWhileGoStarts(t *testing.T) {
 	t.Parallel()
 	var l serverlife.Life
@@ -117,13 +120,14 @@ func TestWaitWhileGoStarts(t *testing.T) {
 			default:
 			}
 			started.Add(1)
-			if err := l.Go(func() { time.Sleep(10 * time.Microsecond); finished.Add(1) }); err != nil {
+			if err := l.Go(func() { busy(); finished.Add(1) }); err != nil {
 				t.Error(err)
 				return
 			}
+			busy()
 		}
 	}()
-	for range 200 {
+	for range 300 {
 		if err := l.Wait(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -138,5 +142,12 @@ func TestWaitWhileGoStarts(t *testing.T) {
 	}
 	if err := l.Close(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// busy keeps a goroutine running for a few hundred scheduler turns.
+func busy() {
+	for range 500 {
+		runtime.Gosched()
 	}
 }

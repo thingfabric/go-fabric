@@ -174,11 +174,11 @@ func TestAroundStoreCannotReportUnstored(t *testing.T) {
 		srv := hepaServer(t, specserver.Config{AroundStore: func(context.Context, specserver.StoreCall, func(func(specserver.Siblings)) error) error {
 			return nil
 		}})
-		if err := srv.Set(hepa.AttrCondition, uint8(41)); err == nil {
-			t.Error("Set succeeded although the reaction did not store")
+		if err := srv.Set(hepa.AttrCondition, uint8(41)); !errors.Is(err, specserver.ErrNotStored) {
+			t.Errorf("Set = %v although the reaction did not store, want ErrNotStored", err)
 		}
-		if changed, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err == nil {
-			t.Errorf("MatterWrite = %v, nil although the reaction did not store", changed)
+		if changed, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); !errors.Is(err, specserver.ErrNotStored) {
+			t.Errorf("MatterWrite = %v, %v although the reaction did not store, want ErrNotStored", changed, err)
 		}
 		if v, _ := srv.Value(hepa.AttrCondition); v != uint8(40) {
 			t.Errorf("Condition %v, want 40", v)
