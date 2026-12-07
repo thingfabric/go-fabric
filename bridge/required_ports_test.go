@@ -151,6 +151,39 @@ func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
 			t.Fatalf("Start: %v", err)
 		}
 	})
+	t.Run("a Reassemble that brings the first one is refused without it", func(t *testing.T) {
+		t.Parallel()
+		mgr, err := groups.NewManager(memstore.New(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv, err := core.NewGroups(0, mgr, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := newPortRig(t)
+		if err := r.b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		served := r.b.Topology()
+		if err := r.b.AttachRootClusters([]contract.ClusterServer{srv}); err != nil {
+			t.Fatal(err)
+		}
+		err = r.b.Reassemble(t.Context())
+		if !errors.Is(err, bridge.ErrGroupMessagingMissing) || !errors.Is(err, bridge.ErrPortMissing) {
+			t.Fatalf("Reassemble = %v, want ErrGroupMessagingMissing (an ErrPortMissing)", err)
+		}
+		if r.b.Topology() != served {
+			t.Fatal("the refused Reassemble swapped its topology in")
+		}
+		r.b.AttachGroupMessaging(mgr)
+		if err := r.b.Reassemble(t.Context()); err != nil {
+			t.Fatalf("Reassemble with group messaging: %v", err)
+		}
+		if r.b.Topology() == served {
+			t.Fatal("the Reassemble with group messaging swapped nothing in")
+		}
+	})
 	t.Run("not required without a Groups server", func(t *testing.T) {
 		t.Parallel()
 		r := newPortRig(t)

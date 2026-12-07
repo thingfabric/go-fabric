@@ -191,9 +191,10 @@
 // Group communication — needed by any node with a Groups server, which
 // a node with lights or plugs has:
 //
-//   - AttachGroupMessaging — required once the topology Start assembles
-//     serves a Groups cluster ([ErrGroupMessagingMissing]); optional
-//     without one. Pass the *groups.Manager GroupKeyManagement and the
+//   - AttachGroupMessaging — required once the topology Start or a
+//     [Bridge.Reassemble] assembles serves a Groups cluster
+//     ([ErrGroupMessagingMissing]; a refused Reassemble keeps the served
+//     topology); optional without one. Pass the *groups.Manager GroupKeyManagement and the
 //     assembler (endpoint.Config.Groups) were given. Without it every
 //     group message is dropped, no multicast group is joined, a fabric
 //     removal leaves the group state behind and GroupTable changes reach
@@ -347,8 +348,9 @@ var (
 	// Without it every CASE handshake is refused.
 	ErrCaseHandlerProviderMissing = fmt.Errorf("%w: AttachCaseHandlerProvider", ErrPortMissing)
 	// ErrGroupMessagingMissing: no [Bridge.AttachGroupMessaging] while the
-	// assembled topology serves a Groups cluster. Without it every group
-	// message is dropped, unanswered. Required only with a Groups server.
+	// topology Start or a Reassemble assembles serves a Groups cluster.
+	// Without it every group message is dropped, unanswered. Required
+	// only with a Groups server.
 	ErrGroupMessagingMissing = fmt.Errorf("%w: AttachGroupMessaging (a Groups server is assembled)", ErrPortMissing)
 	// ErrRequiredPortFixed is returned by the Attach call of a required
 	// port — AttachACLLister, AttachSessionLookup, AttachSessionRegistry,
@@ -1140,8 +1142,9 @@ func isNilPort(port any) bool {
 }
 
 // assembleWithRequiredPorts is the part of [Bridge.Start] before any
-// socket is bound: the required-port check, the initial topology assembly
-// and the group-messaging check the assembled topology may add.
+// socket is bound: the required-port check and the initial topology
+// assembly, which refuses a Groups server without group messaging
+// ([Bridge.missingGroupMessaging]).
 func (b *Bridge) assembleWithRequiredPorts(ctx context.Context) error {
 	// The required ports (ErrPortMissing), before anything is assembled
 	// or bound: a bridge without one would bind its socket, publish and
@@ -1157,13 +1160,13 @@ func (b *Bridge) assembleWithRequiredPorts(ctx context.Context) error {
 	b.installDefaultPartsListProviders()
 
 	// --- Topology assembly ---
+	// Group messaging is required once the assembled topology serves a
+	// Groups cluster; the assembly refuses it, still before the socket is
+	// bound.
 	if err := b.reassembleLocked(ctx, nil); err != nil {
 		return fmt.Errorf("bridge: initial topology: %w", err)
 	}
-
-	// Group messaging is required once the assembled topology serves a
-	// Groups cluster; still before the socket is bound.
-	return b.missingGroupMessaging()
+	return nil
 }
 
 // requiredPortFixedLocked reports whether the required ports are fixed:
@@ -1206,12 +1209,12 @@ func (b *Bridge) missingRequiredPorts() error {
 	return errors.Join(missing...)
 }
 
-// missingGroupMessaging returns [ErrGroupMessagingMissing] when the
-// assembled topology serves a Groups cluster on some endpoint and no group
+// missingGroupMessaging returns [ErrGroupMessagingMissing] when topo —
+// the topology an assembly is about to serve, at Start and at every
+// Reassemble — serves a Groups cluster on some endpoint and no group
 // messaging is attached; nil otherwise.
-func (b *Bridge) missingGroupMessaging() error {
+func (b *Bridge) missingGroupMessaging(topo *endpoint.Topology) error {
 	b.mu.RLock()
-	topo := b.topology
 	_, detached := b.groupMessaging.(noopGroupMessaging)
 	attached := b.groupMessaging != nil && !detached
 	unchecked := b.requiredPortsUnchecked
@@ -1425,7 +1428,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 // dispatcher swap in atomically so in-flight IM dispatches see a
 // consistent view at every point.
 //
-// Returns [ErrNotStarted] when the bridge has not been [Start]ed.
+// Returns [ErrNotStarted] when the bridge has not been [Start]ed, and
+// [ErrGroupMessagingMissing] when the new topology serves a Groups
+// cluster and no group messaging is attached; the served topology stays
+// then.
 //
 // Concurrent Reassembles run one at a time from the snapshot to the swap:
 // the one whose snapshot is taken later is installed later, so the live
@@ -1647,6 +1653,13 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// keeps its own clusters (review 2026-11 W2-api-03).
 	if agg := topology.Aggregator(); agg != nil && len(aggregatorClusters) > 0 {
 		agg.PublishClusterServers(aggregatorClusters)
+	}
+	// A Groups server without group messaging: at Start as at a
+	// Reassemble that brings the first one (the usual case of a bridge
+	// whose devices appear after Start), the topology is refused and the
+	// served one stays (C3 L5).
+	if err := b.missingGroupMessaging(topology); err != nil {
+		return fmt.Errorf("bridge: assemble: %w", err)
 	}
 	if err := b.validateDeviceTypes(topology); err != nil {
 		return fmt.Errorf("bridge: assemble: %w", err)

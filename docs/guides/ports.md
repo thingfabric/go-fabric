@@ -193,7 +193,7 @@ the next `Reassemble`.
 
 | Port | Failure mode | What a skip costs |
 | --- | --- | --- |
-| `AttachGroupMessaging` | required once the assembled topology serves a Groups cluster (`ErrGroupMessagingMissing` from `Start`) | every group message is dropped and no multicast group is joined |
+| `AttachGroupMessaging` | required once the assembled topology serves a Groups cluster (`ErrGroupMessagingMissing` from `Start`, and from a `Reassemble`, which then keeps the served topology) | every group message is dropped and no multicast group is joined |
 | `AttachAuxiliaryACL` | fails closed, silently | auxiliary ACL entries are listed but not enforced, and group commands relying on them are dropped |
 
 ### Optional
