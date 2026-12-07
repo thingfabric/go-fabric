@@ -401,8 +401,8 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	// Wire a CASE session context: FabricFilter(fabricIndex=1) indicates CASE
-	// (PASE sessions carry fabricIndex=0 per im.FabricFilterFromContext semantics).
+	// Wire a CASE subject on fabric 1 (a PASE subject carries AuthModePASE
+	// and, before AddNOC, no fabric).
 	// Also stamp a non-zero session ID (100) for the CSR-session-binding guard.
 	caseCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	csrCtx := core.WithInvokeSessionID(caseCtx, 100)

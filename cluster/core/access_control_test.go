@@ -92,7 +92,7 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		fabricIndex datatype.FabricIndex // the request's fabric (im.WithFabricFilter); 0 → a local write, the entries' fabric
+		fabricIndex datatype.FabricIndex // the request's fabric (the contract.Subject's Fabric); 0 → a local write, the entries' fabric
 		entries     []core.AccessControlEntryStruct
 		wantErr     bool
 		errContains []string // all substrings must be present in error message
