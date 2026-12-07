@@ -15,6 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -34,7 +35,7 @@ func TestSubscriptionSnapshot(t *testing.T) {
 	p := site.CommissionedPair(fabrictest.PairOptions{})
 	ctx := parityCtx(t)
 	path := lifecycleAttr(0, bidef.ClusterID, bidef.AttrNodeLabel)
-	sub, err := fabrictest.Subscribe(ctx, p, fabrictest.SubscribeRequest{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
+	sub, err := fabrictest.Subscribe(ctx, p, client.SubscribePaths{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}

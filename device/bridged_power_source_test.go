@@ -186,10 +186,10 @@ func TestMeasurementBatteryReportsItsChanges(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	reports := make(chan *fabrictest.Report, 16)
-	sub, err := fabrictest.Subscribe(ctx, pair, fabrictest.SubscribeRequest{
-		Attributes: []fabrictest.AttributePath{client.AttributeAt(ep, psdef.ClusterID, psdef.AttrBatPercentRemaining)},
-		Updated:    func(r *fabrictest.Report) error { reports <- r; return nil },
+	reports := make(chan *client.Report, 16)
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, psdef.ClusterID, psdef.AttrBatPercentRemaining)},
+		Updated:    func(r *client.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

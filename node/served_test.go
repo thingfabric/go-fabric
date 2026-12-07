@@ -266,9 +266,9 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 
 	// The controller's wildcard read of the cluster reports the same
 	// values in the same order and no status.
-	var rep *fabrictest.Report
+	var rep *client.Report
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		rep, err = fabrictest.ReadWith(ctx, pair, fabrictest.ReadRequest{Attributes: []fabrictest.AttributePath{client.ClusterAt(num, cluster)}})
+		rep, err = fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{client.ClusterAt(num, cluster)}})
 		return err
 	}); err != nil {
 		t.Fatal(err)

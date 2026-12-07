@@ -580,7 +580,7 @@ type Pair struct {
 	Device     *Device
 	// Address is the device's peer address on the controller's fabric;
 	// zero before commissioning.
-	Address PeerAddress
+	Address client.PeerAddress
 
 	// The pair's transport — the client machinery's peer, interaction and
 	// PASE session — is the module's seam (internal/fabrictestseam), not

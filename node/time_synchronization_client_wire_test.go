@@ -91,7 +91,7 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	cmd := func(id uint32) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: datatype.CommandID(id)}
 	}
-	attr := func(id uint32) fabrictest.AttributePath {
+	attr := func(id uint32) client.AttributePath {
 		return client.AttributeAt(0, tsdef.ClusterID, datatype.AttributeID(id))
 	}
 	invoke := func(p *fabrictest.Pair, id uint32, fields spec.Encodable) {

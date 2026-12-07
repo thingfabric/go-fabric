@@ -203,7 +203,7 @@ func icdServer(p *fabrictest.Pair) *mattercore.ICDManagement {
 	return p.Device.Node().Root().ICDManagement
 }
 
-func icdCommand(cmd datatype.CommandID) fabrictest.CommandPath {
+func icdCommand(cmd datatype.CommandID) client.CommandPath {
 	return client.CommandAt(0, icddef.ClusterID, cmd)
 }
 
@@ -277,7 +277,7 @@ func pairFabric(ctx context.Context, t *testing.T, p *fabrictest.Pair) datatype.
 
 func wantStatus(t *testing.T, err error, want im.StatusCode) {
 	t.Helper()
-	var se *fabrictest.StatusError
+	var se *client.StatusError
 	if !errors.As(err, &se) || se.Status != want {
 		t.Fatalf("error %v, want status %v", err, want)
 	}
@@ -1051,8 +1051,8 @@ func TestIcdManagementServer(t *testing.T) {
 			rec := &icdRecorder{}
 			site, pair := icdPair(t, icdSetup{cfg: checkInConfig, recorder: rec})
 			ctx := t.Context()
-			sub, err := fabrictest.Subscribe(ctx, pair, fabrictest.SubscribeRequest{
-				Attributes: []fabrictest.AttributePath{client.AttributeAt(0, icddef.ClusterID, icddef.AttrIdleModeDuration)},
+			sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+				Attributes: []client.AttributePath{client.AttributeAt(0, icddef.ClusterID, icddef.AttrIdleModeDuration)},
 			})
 			if err != nil {
 				t.Fatal(err)

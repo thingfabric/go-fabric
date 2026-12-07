@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -578,7 +579,7 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	if !ok {
 		t.Fatal("no zones endpoint")
 	}
-	invoke := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) fabrictest.Result {
+	invoke := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) client.Result {
 		t.Helper()
 		res, err := fabrictest.Invoke(wireCtx(t), pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: zmdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
 		if err != nil && res.Status == im.StatusSuccess { // a refusal comes back as its status and an error

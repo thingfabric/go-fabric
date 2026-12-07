@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -63,7 +64,7 @@ func TestLargeBridgeParityMatterJS(t *testing.T) {
 		start := time.Now()
 		// The whole node: every attribute of every endpoint, as
 		// interaction.read with no path reads it (:51).
-		rep, err := fabrictest.ReadWith(ctx, pair, fabrictest.ReadRequest{Attributes: []fabrictest.AttributePath{{}}})
+		rep, err := fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{{}}})
 		if err != nil {
 			t.Fatal(err)
 		}

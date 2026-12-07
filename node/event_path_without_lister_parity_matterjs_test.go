@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -31,7 +32,7 @@ import (
 func TestSubscribeToEventsOfAClusterWithoutEventsIsRefused(t *testing.T) {
 	t.Parallel()
 	m := newMockPair(t, mockOptions{})
-	subscribe := func(p im.ConcreteEventPath) (*fabrictest.Subscription, error) {
+	subscribe := func(p im.ConcreteEventPath) (*client.Subscription, error) {
 		return fabrictest.Subscribe(parityCtx(t), m.pair, interaction.SubscribeRequest{
 			Events:             []im.ConcreteEventPath{p},
 			MinIntervalFloor:   interaction.Interval(0),
