@@ -5,6 +5,8 @@ package sigma
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // TestResponder_PeerSessionID_BeforeSigma1 verifies that PeerSessionID
@@ -33,7 +35,7 @@ func TestResponder_PeerNodeID_BeforeSigma1(t *testing.T) {
 func TestResponder_SetSessionParameters_Nil(t *testing.T) {
 	t.Parallel()
 	r := &Responder{}
-	r.SetSessionParameters(&SessionParameters{SessionIdleInterval: 1000})
+	r.SetSessionParameters(&sessionparams.Parameters{SessionIdleInterval: 1000})
 	r.SetSessionParameters(nil)
 	if got := r.SessionParameters(); got != nil {
 		t.Fatalf("SessionParameters after SetSessionParameters(nil) = %+v, want nil", got)
@@ -50,7 +52,7 @@ func TestResponder_SetSessionParameters_NonNil(t *testing.T) {
 	if got := r.SessionParameters(); got != nil {
 		t.Fatalf("SessionParameters on a new responder = %+v, want nil", got)
 	}
-	params := SessionParameters{
+	params := sessionparams.Parameters{
 		SessionIdleInterval:    1000,
 		SessionActiveInterval:  200,
 		SessionActiveThreshold: 4000,

@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // nocVerifier is a test verifier whose NOCs are bare public keys and whose
@@ -120,7 +121,7 @@ func (f peerFixture) initiator(t *testing.T, sessionID datatype.SessionID, rec *
 		PeerNodeID:    f.controller.NodeID,
 		RootPublicKey: f.root,
 		Resumption:    rec,
-		SessionParams: &SessionParameters{SessionIdleInterval: 500, SessionActiveInterval: 300},
+		SessionParams: &sessionparams.Parameters{SessionIdleInterval: 500, SessionActiveInterval: 300},
 	})
 	if err != nil {
 		t.Fatal(err)

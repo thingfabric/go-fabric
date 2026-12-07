@@ -7,6 +7,8 @@ package sigma
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // =============================================================================
@@ -56,7 +58,7 @@ func TestPeek_LongerSlice(t *testing.T) {
 // SessionParameters reports isEmpty=true.
 func TestSessionParameters_IsEmpty_AllZero(t *testing.T) {
 	t.Parallel()
-	sp := SessionParameters{}
+	sp := sessionparams.Parameters{}
 	if !sp.IsEmpty() {
 		t.Error("expected isEmpty=true for zero SessionParameters")
 	}
@@ -66,7 +68,7 @@ func TestSessionParameters_IsEmpty_AllZero(t *testing.T) {
 // SessionIdleInterval makes isEmpty=false.
 func TestSessionParameters_IsEmpty_NonZeroIdle(t *testing.T) {
 	t.Parallel()
-	sp := SessionParameters{SessionIdleInterval: 500}
+	sp := sessionparams.Parameters{SessionIdleInterval: 500}
 	if sp.IsEmpty() {
 		t.Error("expected isEmpty=false when SessionIdleInterval != 0")
 	}
@@ -76,7 +78,7 @@ func TestSessionParameters_IsEmpty_NonZeroIdle(t *testing.T) {
 // SessionActiveInterval makes isEmpty=false.
 func TestSessionParameters_IsEmpty_NonZeroActive(t *testing.T) {
 	t.Parallel()
-	sp := SessionParameters{SessionActiveInterval: 300}
+	sp := sessionparams.Parameters{SessionActiveInterval: 300}
 	if sp.IsEmpty() {
 		t.Error("expected isEmpty=false when SessionActiveInterval != 0")
 	}
@@ -86,7 +88,7 @@ func TestSessionParameters_IsEmpty_NonZeroActive(t *testing.T) {
 // SessionActiveThreshold makes isEmpty=false.
 func TestSessionParameters_IsEmpty_NonZeroThreshold(t *testing.T) {
 	t.Parallel()
-	sp := SessionParameters{SessionActiveThreshold: 4000}
+	sp := sessionparams.Parameters{SessionActiveThreshold: 4000}
 	if sp.IsEmpty() {
 		t.Error("expected isEmpty=false when SessionActiveThreshold != 0")
 	}
@@ -100,7 +102,7 @@ func TestSessionParameters_IsEmpty_NonZeroThreshold(t *testing.T) {
 // three fields when they are non-zero. Uses the internal sigmaEncoder.
 func TestSessionParameters_Encode_AllNonZero(t *testing.T) {
 	t.Parallel()
-	sp := SessionParameters{
+	sp := sessionparams.Parameters{
 		SessionIdleInterval:    500,
 		SessionActiveInterval:  300,
 		SessionActiveThreshold: 4000,
@@ -117,7 +119,7 @@ func TestSessionParameters_Encode_AllNonZero(t *testing.T) {
 // container (but no fields) when all values are zero.
 func TestSessionParameters_Encode_AllZero(t *testing.T) {
 	t.Parallel()
-	sp := SessionParameters{}
+	sp := sessionparams.Parameters{}
 	enc := sigmaTLVEncoder()
 	encodeSessionParameters(enc, 5, sp)
 	b := enc.bytes()
@@ -132,7 +134,7 @@ func TestSessionParameters_Encode_AllZero(t *testing.T) {
 func TestSessionParameters_Encode_PartialFields(t *testing.T) {
 	t.Parallel()
 	// Only SessionIdleInterval is set — only putUint32(1, …) fires.
-	sp := SessionParameters{SessionIdleInterval: 1000}
+	sp := sessionparams.Parameters{SessionIdleInterval: 1000}
 	enc := sigmaTLVEncoder()
 	encodeSessionParameters(enc, 1, sp)
 	b := enc.bytes()

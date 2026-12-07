@@ -13,6 +13,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -62,7 +63,7 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 			p.SessionIdleInterval, p.SessionActiveInterval, p.SessionActiveThreshold)
 	}
 
-	own := &sigma.SessionParameters{MaxPathsPerInvoke: 3}
+	own := &sessionparams.Parameters{MaxPathsPerInvoke: 3}
 	r2 := sigma.NewResponder(nil, nil, 2)
 	r2.SetSessionParameters(own)
 	NewCaseAdapter(r2)

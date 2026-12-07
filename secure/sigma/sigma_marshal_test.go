@@ -15,6 +15,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -381,7 +382,7 @@ func TestMarshalSigma2Resume_WithSessionParams(t *testing.T) {
 		ResumptionID:       make([]byte, 16),
 		Sigma2ResumeMIC:    make([]byte, 16),
 		ResponderSessionID: 0x1234,
-		SessionParams: &SessionParameters{
+		SessionParams: &sessionparams.Parameters{
 			SessionIdleInterval:   5000,
 			SessionActiveInterval: 300,
 		},
@@ -405,7 +406,7 @@ func TestMarshalSigma2Resume_EmptySessionParams(t *testing.T) {
 		ResumptionID:       make([]byte, 16),
 		Sigma2ResumeMIC:    make([]byte, 16),
 		ResponderSessionID: 0x9999,
-		SessionParams:      &SessionParameters{}, // all zero → isEmpty=true
+		SessionParams:      &sessionparams.Parameters{}, // all zero → isEmpty=true
 	})
 	withNil := MarshalSigma2Resume(Sigma2Resume{
 		ResumptionID:       make([]byte, 16),

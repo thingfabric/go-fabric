@@ -1045,7 +1045,7 @@ func (a *PaseAdapter) responderSessionParamsLocked() *sessionparams.Parameters {
 // 64000 bytes unless the host passes its own bound (SessionParameters.ts:58-63,
 // :152). A node without TCP states the bitmap as 0 and no size, as matter.js
 // does ([sessionparams.Parameters.Encode]; review II, R2-P6-par-2905).
-func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sigma.SessionParameters {
+func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sessionparams.Parameters {
 	p := DefaultSessionParameters()
 	p.SupportedTransports = transports
 	if p.SupportsTCP() {
@@ -1065,8 +1065,8 @@ func SessionParametersFor(transports uint16, maxTCPMessageSize uint32) sigma.Ses
 // revision and SpecificationVersion, and MaxPathsPerInvoke equal to what
 // BasicInformation advertises and the invoke path enforces
 // ([im.DefaultMaxPathsPerInvoke]).
-func DefaultSessionParameters() sigma.SessionParameters {
-	return sigma.SessionParameters{
+func DefaultSessionParameters() sessionparams.Parameters {
+	return sessionparams.Parameters{
 		SessionIdleInterval:      500,
 		SessionActiveInterval:    300,
 		SessionActiveThreshold:   4000,

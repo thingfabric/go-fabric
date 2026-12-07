@@ -256,7 +256,7 @@ type Sigma1 struct {
 	// initiator's advertised idle/active intervals — matter.js
 	// MRP.ts:129 retransmissionIntervalOf reads them from the
 	// session's parameters.
-	InitiatorSessionParams *SessionParameters
+	InitiatorSessionParams *sessionparams.Parameters
 }
 
 // Marshal serialises Sigma1 as a Matter TLV anonymous structure per
@@ -418,7 +418,7 @@ func peek(b []byte, n int) []byte {
 
 // --- Sigma2 ---
 
-// SessionParameters carries the responder's MRP tuning hints emitted
+// The SessionParameters structure carries the responder's MRP tuning hints emitted
 // inside Sigma2 (and Sigma2_Resume) as context-tag 5. Mirrors matter.js
 // `packages/protocol/src/session/SessionParameters.ts` and chip
 // `src/protocols/secure_channel/Constants.h` `SessionParameters`. The
@@ -446,21 +446,20 @@ func peek(b []byte, n int) []byte {
 // SessionParameters is the handshake's SessionParameters structure,
 // shared with the PASE path: [sessionparams.Parameters] (tags 1-9,
 // PaseMessages.ts:28-58; CaseMessages.ts:34, :46, :55 reuse the schema).
-type SessionParameters = sessionparams.Parameters
 
 // parseSessionParameters reads a SessionParameters container the
 // decoder has just entered (Sigma1 initiatorSessionParams, Sigma2 and
 // Sigma2_Resume responderSessionParams) with the one decoder the PASE
 // messages use: decoded strictly, unknown tags skipped
 // ([sessionparams.DecodeFields]).
-func parseSessionParameters(dec *sigmaDecoder) (SessionParameters, error) {
+func parseSessionParameters(dec *sigmaDecoder) (sessionparams.Parameters, error) {
 	return sessionparams.DecodeFields(dec.dec)
 }
 
 // encodeSessionParameters writes sp into `enc` as a context-tag-`outerTag`
 // sub-struct (Sigma2 uses 5; Sigma2_Resume uses 4 — Matter §4.14.2.3 /
 // §4.14.2.4). Widths and the tag-9 rule are [sessionparams.Parameters.Encode].
-func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp SessionParameters) {
+func encodeSessionParameters(enc *sigmaEncoder, outerTag uint8, sp sessionparams.Parameters) {
 	sp.Encode(enc.enc, tlv.ContextTag(outerTag))
 }
 
@@ -479,7 +478,7 @@ type Sigma2 struct {
 	// defaults to spec values (500/300/4000 ms) which can be wrong for
 	// a bridge that wants longer idle intervals to coalesce upstream
 	// poll bursts.
-	SessionParams *SessionParameters
+	SessionParams *sessionparams.Parameters
 }
 
 // Marshal serialises Sigma2 as a Matter TLV anonymous structure per
@@ -754,7 +753,7 @@ type Sigma2Resume struct {
 	// (`sendSigma2Resume({ ..., responderSessionParams: this.#sessions.sessionParameters })`
 	// Sigma2ResumeTags tag 4 = kResponderSessionParams) and chip
 	// CASESession.cpp:1113,1144 (`outSigma2ResData.responderMrpConfig`).
-	SessionParams *SessionParameters
+	SessionParams *sessionparams.Parameters
 }
 
 // MarshalSigma2Resume encodes the Sigma2Resume reply as a Matter TLV
