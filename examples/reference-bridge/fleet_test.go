@@ -60,7 +60,16 @@ import (
 // subscribes to; the dirty path alone would pass on a notifier that fires
 // without the device having moved.
 func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.T) {
-	f, br := startFleetBridge(t)
+	// The test's subscription manager is attached before Start: from
+	// Start on the bridge's required ports are fixed
+	// (bridge.ErrRequiredPortFixed).
+	mgr := subscription.NewManager(subscription.Config{}, nil)
+	f, n := startFleetNodeWith(t, func(n *node.Node) {
+		if err := n.Bridge().AttachSubscriptionManager(mgr); err != nil {
+			t.Fatalf("AttachSubscriptionManager: %v", err)
+		}
+	})
+	br := n.Bridge()
 
 	cases := []struct {
 		name string
@@ -145,9 +154,9 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 	}
 
 	for _, tc := range cases {
-		// Deliberately not parallel: each subtest attaches its own
-		// subscription manager, and attaching one re-wires the bridge's
-		// notifier listeners for every endpoint.
+		// Deliberately not parallel: each subtest installs its own report
+		// sender on the one manager and ends its subscription after it.
+		const sessionID = 1
 		t.Run(tc.name, func(t *testing.T) {
 			ep := mountedEndpoint(t, br, tc.deviceAddress)
 			path := im.ConcreteAttributePath{
@@ -165,20 +174,18 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			}
 
 			spy := &reporterSpy{}
-			mgr := subscription.NewManager(subscription.Config{}, nil)
-			mgr.SetReportSender(pathsSender(spy.report))
+			mgr.SetReportSender(pathsSender(spy.report)) // in place of the bridge's sender
+			t.Cleanup(func() { mgr.CloseSession(sessionID) })
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 				FabricIndex:        0,
 				PeerNodeID:         1,
-				SessionID:          1,
+				SessionID:          sessionID,
 				MinIntervalFloor:   0,
 				MaxIntervalCeiling: 60,
 				AttributePaths:     []im.ConcreteAttributePath{path},
 			}); err != nil {
 				t.Fatalf("Subscribe: %v", err)
 			}
-			br.AttachSubscriptionManager(mgr)
-			mgr.SetReportSender(pathsSender(spy.report))
 
 			tc.change(t)
 
@@ -220,8 +227,18 @@ func startFleetBridge(t *testing.T) (*fleet, *matterbridge.Bridge) {
 // startFleetNode is [startFleetBridge] returning the node.
 func startFleetNode(t *testing.T) (*fleet, *node.Node) {
 	t.Helper()
+	return startFleetNodeWith(t, nil)
+}
+
+// startFleetNodeWith is [startFleetNode] with beforeStart run on the
+// built node before it starts — where a test attaches a port of its own.
+func startFleetNodeWith(t *testing.T, beforeStart func(*node.Node)) (*fleet, *node.Node) {
+	t.Helper()
 	f := newFleet()
 	n := testNode(t, f, filepath.Join(t.TempDir(), "fleet.db"))
+	if beforeStart != nil {
+		beforeStart(n)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	if err := n.Start(ctx); err != nil {
