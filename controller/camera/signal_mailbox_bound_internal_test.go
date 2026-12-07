@@ -14,6 +14,7 @@ import (
 
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -34,13 +35,13 @@ func newBoundFixture(t *testing.T) *boundFixture {
 }
 
 // signal delivers one camera command for session 42.
-func (b *boundFixture) signal(sig Signal) {
+func (b *boundFixture) signal(sig controller.CameraSignal) {
 	sig.Session = wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}
 	b.x.s.onSignal(sig)
 }
 
-func candidateSignal(i int) Signal {
-	return Signal{Kind: SignalICECandidates, Candidates: []wrdef.ICECandidateStruct{{Candidate: "candidate:" + strconv.Itoa(i)}}}
+func candidateSignal(i int) controller.CameraSignal {
+	return controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Candidates: []wrdef.ICECandidateStruct{{Candidate: "candidate:" + strconv.Itoa(i)}}}
 }
 
 // endSessions are the EndSessions the camera received for session 42.
@@ -129,7 +130,7 @@ func TestSignalMailboxIsBounded(t *testing.T) {
 		b := newBoundFixture(t)
 		sdp := strings.Repeat("x", 64000)
 		for range signalMailboxBytes/len(sdp) + 1 {
-			b.signal(Signal{Kind: SignalAnswer, SDP: sdp})
+			b.signal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, SDP: sdp})
 		}
 		b.overflowed(t)
 	})
@@ -160,7 +161,7 @@ func TestSignalMailboxIsBounded(t *testing.T) {
 	t.Run("a burst at the bound is delivered in order", func(t *testing.T) {
 		t.Parallel()
 		b := newBoundFixture(t)
-		b.signal(Signal{Kind: SignalAnswer, SDP: "answer"})
+		b.signal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, SDP: "answer"})
 		for i := range signalMailboxLimit - 1 {
 			b.signal(candidateSignal(i))
 		}
@@ -170,9 +171,9 @@ func TestSignalMailboxIsBounded(t *testing.T) {
 			select {
 			case sig := <-b.sess.Signals():
 				switch {
-				case i == 0 && (sig.Kind != SignalAnswer || sig.SDP != "answer"):
+				case i == 0 && (sig.Kind != controller.CameraSignalAnswer || sig.SDP != "answer"):
 					t.Fatalf("signal 0 = %+v, want the answer", sig)
-				case i > 0 && (sig.Kind != SignalICECandidates || sig.Candidates[0].Candidate != "candidate:"+strconv.Itoa(i-1)):
+				case i > 0 && (sig.Kind != controller.CameraSignalICECandidates || sig.Candidates[0].Candidate != "candidate:"+strconv.Itoa(i-1)):
 					t.Fatalf("signal %d = %+v, want candidate %d", i, sig, i-1)
 				}
 			case <-ctx.Done():

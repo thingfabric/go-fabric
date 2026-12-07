@@ -489,17 +489,17 @@ func answerDirection(log string) string {
 }
 
 // nextSignal waits for the session's next signal.
-func nextSignal(th *goTH, s *camera.Session, d time.Duration) (camera.Signal, error) {
+func nextSignal(th *goTH, s *camera.Session, d time.Duration) (gocontroller.CameraSignal, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, d)
 	defer cancel()
 	select {
 	case sig, ok := <-s.Signals():
 		if !ok {
-			return camera.Signal{}, fmt.Errorf("session %d's Signals closed", s.ID)
+			return gocontroller.CameraSignal{}, fmt.Errorf("session %d's Signals closed", s.ID)
 		}
 		return sig, nil
 	case <-ctx.Done():
-		return camera.Signal{}, fmt.Errorf("no signal of session %d within %v", s.ID, d)
+		return gocontroller.CameraSignal{}, fmt.Errorf("no signal of session %d within %v", s.ID, d)
 	}
 }
 
@@ -511,7 +511,7 @@ func (r *cameraRun) answer(th *goTH) error {
 	if err != nil {
 		return err
 	}
-	if sig.Kind != camera.SignalAnswer || !strings.Contains(sig.SDP, "m=video") {
+	if sig.Kind != gocontroller.CameraSignalAnswer || !strings.Contains(sig.SDP, "m=video") {
 		return fmt.Errorf("the first signal is kind %d with SDP %q, want the Answer to the video offer", sig.Kind, sig.SDP)
 	}
 	mline, dir := "", ""
@@ -554,7 +554,7 @@ func (r *cameraRun) candidates(th *goTH) error {
 		if err != nil {
 			return fmt.Errorf("after ProvideICECandidates: %w", err)
 		}
-		if sig.Kind != camera.SignalICECandidates {
+		if sig.Kind != gocontroller.CameraSignalICECandidates {
 			return fmt.Errorf("after ProvideICECandidates the camera sent signal kind %d, want ICECandidates", sig.Kind)
 		}
 		candidates += len(sig.Candidates)
@@ -656,7 +656,7 @@ func (r *cameraRun) second(th *goTH) error {
 	if err != nil {
 		return fmt.Errorf("the second session's Answer: %w", err)
 	}
-	if sig.Kind != camera.SignalAnswer {
+	if sig.Kind != gocontroller.CameraSignalAnswer {
 		return fmt.Errorf("the second session's first signal is kind %d, want the Answer", sig.Kind)
 	}
 	line, err := r.stop(th, s)

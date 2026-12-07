@@ -139,7 +139,7 @@ type devSite struct {
 	n       *client.Node
 	ep      datatype.EndpointNumber
 	reports func() []string
-	signals func() []Signal
+	signals func() []controller.CameraSignal
 	svc     *Service
 	cfg     controller.Config
 }
@@ -176,7 +176,7 @@ func (d *devSite) startService() {
 	d.t.Helper()
 	var mu sync.Mutex
 	var reports []string
-	var signals []Signal
+	var signals []controller.CameraSignal
 	record := func(_ datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 		ids := make([]int, 0, len(present))
 		for id := range present {
@@ -190,13 +190,13 @@ func (d *devSite) startService() {
 	// The recorder is installed by the constructor, before the session
 	// watch can read it: assigning svc.reported after New raced with the
 	// watch's goroutine.
-	svc, err := newService(context.Background(), d.c, Config{Observer: Observer{Signal: func(s Signal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
+	svc, err := newService(context.Background(), d.c, Config{Observer: Observer{Signal: func(s controller.CameraSignal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
 	if err != nil {
 		d.t.Fatal(err)
 	}
 	d.svc = svc
 	d.reports = func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(reports) }
-	d.signals = func() []Signal { mu.Lock(); defer mu.Unlock(); return slices.Clone(signals) }
+	d.signals = func() []controller.CameraSignal { mu.Lock(); defer mu.Unlock(); return slices.Clone(signals) }
 	d.t.Cleanup(func() { d.run(svc.Close) })
 }
 
@@ -324,7 +324,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		want := strings.Replace(offer, "recvonly", "sendonly", 1)
 		d.eventually("the narrowed answer", func() bool {
 			for _, s := range d.signals() {
-				if s.Kind == SignalAnswer && s.SDP == want {
+				if s.Kind == controller.CameraSignalAnswer && s.SDP == want {
 					return true
 				}
 			}

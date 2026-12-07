@@ -13,6 +13,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -143,7 +144,7 @@ func TestLateEndSparesTheSessionThatReusedItsID(t *testing.T) {
 			defer close(delivered)
 			// The camera ends 43: this goroutine delivers its end and
 			// holds the delivery in the observer.
-			x.s.onSignal(Signal{Kind: SignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 43, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
+			x.s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 43, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 		}()
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
@@ -203,7 +204,7 @@ func TestOverflowEndSparesTheSessionThatReusedItsID(t *testing.T) {
 	x.s.cfg.Observer.SessionEnded = x.ended
 	old := x.start(t, "a")
 	// The camera ends 42 and hands it out again.
-	x.s.onSignal(Signal{Kind: SignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
+	x.s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 	c := x.start(t, "c")
 	before := len(x.s.m.io.(routedIO).recorded())
 

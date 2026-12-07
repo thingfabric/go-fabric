@@ -618,7 +618,7 @@ not read ends the session (`camera.EndSignalOverflow`, the
 does not hold — chip's camera app only logs a refused Answer and sends
 nothing else — so the refusal is logged (`camera.requestor.refused`, with
 the command, the session id and the node) and surfaces as
-`CameraSignalRefused` (`camera.SignalRefused`), the refused command in
+`controller.CameraSignalRefused`, the refused command in
 `CameraSignal.Refused`; the service passes it to `Observer.Signal`. A new
 session is registered with the requestor when the ProvideOffer or
 SolicitOffer response arrives, on the receive path

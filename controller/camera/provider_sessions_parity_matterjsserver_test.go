@@ -59,7 +59,7 @@ type psFixture struct {
 	requestor []wrdef.WebRTCSessionStruct
 	calls     []string
 	reports   []string
-	signals   []Signal
+	signals   []controller.CameraSignal
 	respond   func(command string) (any, error)
 	svc       *Service
 	// arrival is what the receive path hears of the response (nil: the
@@ -238,7 +238,7 @@ func newPSFixture() *psFixture {
 	}
 	s.w = newSessionWatch(context.Background(), serviceWatch{s}, clk, log)
 	s.ps = &providerSessions{nodes: f, requestor: f, fabricIndex: datatype.FabricIndex(psFabric), watch: s.w, log: log, cleanup: s.m.cleanupContext, offers: map[providerKey]*sentOffer{}}
-	s.cfg.Observer.Signal = func(sig Signal) {
+	s.cfg.Observer.Signal = func(sig controller.CameraSignal) {
 		f.mu.Lock()
 		f.signals = append(f.signals, sig)
 		f.mu.Unlock()
@@ -267,7 +267,7 @@ func (f *psFixture) batch() {
 // SDP the service passed on (WebRtcProviderSessionsTest.ts:157-161,
 // matterjs-server at 0bd06f2).
 func (f *psFixture) answerSDP(s wrdef.WebRTCSessionStruct) string {
-	f.svc.onSignal(Signal{Kind: controller.CameraSignalAnswer, Session: s, SDP: psAnswer})
+	f.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: psAnswer})
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.signals[len(f.signals)-1].SDP
