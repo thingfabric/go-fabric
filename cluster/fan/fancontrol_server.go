@@ -356,33 +356,8 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // reaches no setter and leaves the DataVersion, as a null PercentSetting
 // or SpeedSetting does; any other value reaches the host's setter and
 // advances it once ([Server.MatterWriteChanged]).
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it reached the host's
-// setter. The written value, checked and resolved, is compared with the
-// one the host's state holds before the host is called: an equal value
-// reaches no setter and answers unchanged; a different one is applied and
-// answers changed, advancing the server's own version once, whatever the
-// host's state reads when the setter returns — a host that applies a
-// write later is judged by what was written, and a host's own change
-// around the write is never undone by a write that answers unchanged. A
-// host's setter is therefore called only for a value that differs from
-// what its state read. matter.js notes a change, and runs a reactor, only
-// for a value that differs from the held one
-// (packages/node/src/behavior/state/managed/Datasource.ts:1476-1492 at
-// db021da0, #noteIfChanged); its FanControlServer adds no behaviour to a
-// write (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.MatterWriteCommit(ctx, attrID, value)
-	return len(changed) > 0, err
-}
-
-// MatterWriteCommit implements [contract.ChangeNamingWriter]: the write of
-// [Server.MatterWriteChanged], and the attributes it changed — the written
+//
+// It names the attributes it changed — the written
 // one when it reached the host, and each sibling the coupling rules hand
 // the host with it (PercentSetting, SpeedSetting, FanMode) whose value
 // differs from the one the host's state held before the write; none for
@@ -392,7 +367,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 // :1456-1457, the list handed on at :1319, at db021da0); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
 // F-db021da0-57).
-func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	before := s.src.FanState()
 	var (
 		set    settings

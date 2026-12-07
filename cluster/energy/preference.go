@@ -186,14 +186,10 @@ func (s *PreferenceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite applies a write to one of the two indexes; the definition
 // answers every other write and every non-uint8 value.
-func (s *PreferenceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *PreferenceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *PreferenceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.

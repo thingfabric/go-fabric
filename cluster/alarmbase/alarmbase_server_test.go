@@ -317,7 +317,7 @@ func TestTemperatureThresholds(t *testing.T) {
 func TestReadOnly(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDishwasher(t, alarmbase.Config{Supported: inflow})
-	if err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint32(0)); status(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint32(0)); status(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write Mask: %v", err)
 	}
 	var seen []datatype.AttributeID

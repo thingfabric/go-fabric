@@ -48,8 +48,11 @@ func (s *fakeServerFull) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
 
-func (s *fakeServerFull) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return s.writeErr
+func (s *fakeServerFull) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	if err := s.writeErr; err != nil {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *fakeServerFull) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
@@ -94,8 +97,8 @@ func (s *globalAttrServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s *globalAttrServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return errors.New("read-only")
+func (s *globalAttrServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
 func (s *globalAttrServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
@@ -1096,8 +1099,8 @@ func (s *dvServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s *dvServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return nil
+func (s *dvServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *dvServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
@@ -1161,8 +1164,8 @@ func (s *fabricScopedServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return s.readVal, s.readOK
 }
 
-func (s *fabricScopedServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return nil
+func (s *fabricScopedServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *fabricScopedServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {

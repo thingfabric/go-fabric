@@ -56,7 +56,10 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 		name string
 		run  func(*core.Identify) error
 	}{
-		{"write", func(id *core.Identify) error { return id.MatterWrite(ctx, 0x0000, uint64(2)) }},
+		{"write", func(id *core.Identify) error {
+			_, err := id.MatterWrite(ctx, 0x0000, uint64(2))
+			return err
+		}},
 		{"command", func(id *core.Identify) error { _, err := id.MatterInvoke(ctx, 0x00, uint16(2)); return err }},
 	} {
 		t.Run(entry.name, func(t *testing.T) {
@@ -103,7 +106,7 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 		id := core.NewIdentify()
 		t.Cleanup(id.Close)
 		id.SetHandler(&recordingIdentify{refuse: contract.StatusError{Status: uint8(im.StatusBusy)}})
-		err := id.MatterWrite(ctx, 0x0000, uint64(5))
+		_, err := id.MatterWrite(ctx, 0x0000, uint64(5))
 		if se, ok := errors.AsType[contract.StatusError](err); !ok || se.Status != uint8(im.StatusBusy) {
 			t.Fatalf("write: %v, want the handler's BUSY", err)
 		}
@@ -167,7 +170,10 @@ func TestIdentifyCountdownStopDoesNotOvertakeAWrite(t *testing.T) {
 		name string
 		run  func(*core.Identify) error
 	}{
-		{"write", func(id *core.Identify) error { return id.MatterWrite(ctx, 0x0000, uint64(10)) }},
+		{"write", func(id *core.Identify) error {
+			_, err := id.MatterWrite(ctx, 0x0000, uint64(10))
+			return err
+		}},
 		{"command", func(id *core.Identify) error { _, err := id.MatterInvoke(ctx, 0x00, uint16(10)); return err }},
 	} {
 		t.Run(entry.name, func(t *testing.T) {

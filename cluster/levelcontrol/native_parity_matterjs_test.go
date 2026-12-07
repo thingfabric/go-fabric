@@ -329,7 +329,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	wantLog(t, d, "ramp 50 0s false")
 	// A mask bit with a clear override closes the gate even when the
 	// attribute opens it.
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(ex)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(ex)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdStop, lvldef.StopRequest{OptionsMask: lvldef.OptionsBitmap(ex)}); err != nil {
@@ -342,7 +342,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	wantLog(t, d, "stop")
 
 	// Ungated: StopWithOnOff with the attribute cleared again.
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
@@ -506,13 +506,13 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != uint8(80) {
 		t.Errorf("OnLevel = %v, want the configured 80", v)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(30)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(30)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"1/30", "1/null", "0/null"}; !slices.Equal(saved, want) {
@@ -522,10 +522,10 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 		t.Errorf("OnLevel = %v, want null", v)
 	}
 	refuse = fail
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(9)); !errors.Is(err, fail) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(9)); !errors.Is(err, fail) {
 		t.Errorf("refused persist: %v, want %v", err, fail)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(1)); !errors.Is(err, fail) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(1)); !errors.Is(err, fail) {
 		t.Errorf("refused persist: %v, want %v", err, fail)
 	}
 	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != nil {

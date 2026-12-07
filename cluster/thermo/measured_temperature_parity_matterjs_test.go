@@ -29,7 +29,7 @@ func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 		return v
 	}
 	srv := mustNew(t, thermo.DefaultThermostatConfig())
-	if err := srv.MatterWrite(context.Background(), tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
 		t.Fatal(err)
 	}
 	m := int16(2150)

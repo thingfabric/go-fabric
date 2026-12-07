@@ -77,7 +77,7 @@ func TestBasicInfo_HostWriteNodeLabelTooLong(t *testing.T) {
 	long := strings.Repeat("y", 33)
 
 	hostErr := b.SetNodeLabel(context.Background(), long)
-	controllerErr := b.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0x0005, long)
+	_, controllerErr := b.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0x0005, long)
 	for name, err := range map[string]error{"host": hostErr, "controller": controllerErr} {
 		sce, ok := errors.AsType[im.StatusCodeError](err)
 		if !ok || sce.MatterStatusCode() != im.StatusConstraintError {
@@ -100,10 +100,10 @@ func TestBasicInfo_MatterWriteReportsOrigin(t *testing.T) {
 	b := newValidBasicInfo(t)
 	changes := labelChanges(t, b)
 	ctx := contract.WithOrigin(context.Background(), contract.OriginControllerWrite)
-	if err := b.MatterWrite(ctx, 0x0005, "Küche"); err != nil {
+	if _, err := b.MatterWrite(ctx, 0x0005, "Küche"); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.MatterWrite(ctx, 0x0006, "DE"); err != nil {
+	if _, err := b.MatterWrite(ctx, 0x0006, "DE"); err != nil {
 		t.Fatal(err)
 	}
 	if len(*changes) != 2 {
@@ -152,11 +152,11 @@ func TestBasicInfo_UnchangedWriteCommitsNothing(t *testing.T) {
 		}
 	}
 	afterHost := b.MatterDataVersion()
-	if err := b.MatterWrite(controller, 0x0005, "Wohnzimmer"); err != nil {
+	if _, err := b.MatterWrite(controller, 0x0005, "Wohnzimmer"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := b.MatterWrite(controller, 0x0006, "DE"); err != nil {
+		if _, err := b.MatterWrite(controller, 0x0006, "DE"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -216,7 +216,7 @@ func TestBasicInfo_StoreFailureFailsTheWrite(t *testing.T) {
 	if !errors.Is(hostErr, errStore) {
 		t.Errorf("host: %v, want the store's error", hostErr)
 	}
-	controllerErr := b.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0x0006, "DE")
+	_, controllerErr := b.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0x0006, "DE")
 	if !errors.Is(controllerErr, errStore) {
 		t.Errorf("controller: %v, want the store's error", controllerErr)
 	}

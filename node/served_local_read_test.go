@@ -66,10 +66,10 @@ func TestReadServedFabricScopedListsWhole(t *testing.T) {
 	}
 	for _, f := range fabrics {
 		req := im.WithFabricFilter(ctx, false, f.FabricIndex)
-		if err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
+		if _, err := acl.MatterWrite(req, 0x0001, []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension of fabric %d: %v", f.FabricIndex, err)
 		}
-		if err := gkm.MatterWrite(req, 0x0000, []core.GroupKeyMapStruct{{GroupID: 0x0101, GroupKeySetID: 0x0101}}); err != nil {
+		if _, err := gkm.MatterWrite(req, 0x0000, []core.GroupKeyMapStruct{{GroupID: 0x0101, GroupKeySetID: 0x0101}}); err != nil {
 			t.Fatalf("GroupKeyMap of fabric %d: %v", f.FabricIndex, err)
 		}
 	}

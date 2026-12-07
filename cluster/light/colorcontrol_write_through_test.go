@@ -205,13 +205,13 @@ func TestColorControl_WriteThrough_SetWriterNil(t *testing.T) {
 func TestColorControlOptionsWritable(t *testing.T) {
 	t.Parallel()
 	s := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	if err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(1)); err != nil {
+	if _, err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(1)); err != nil {
 		t.Fatalf("write Options 1: %v", err)
 	}
 	if v, _ := s.MatterRead(ccdef.AttrOptions); v != uint8(1) {
 		t.Fatalf("Options = %v, want 1", v)
 	}
-	err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(0x80))
+	_, err := s.MatterWrite(context.Background(), ccdef.AttrOptions, uint8(0x80))
 	var sc interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("an undefined bit: %v, want CONSTRAINT_ERROR", err)

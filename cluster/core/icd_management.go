@@ -1010,15 +1010,9 @@ func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) b
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only.
-func (s *ICDManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *ICDManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *ICDManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), status: err}
 }
 
 // MatterInvoke implements [contract.ClusterServer]: RegisterClient,

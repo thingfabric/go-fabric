@@ -399,15 +399,9 @@ func (d *DiagnosticLogs) MatterRead(attrID datatype.AttributeID) (any, bool) {
 }
 
 // MatterWrite always rejects — DiagnosticLogs has no writable attributes.
-func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := diaglogsInst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (d *DiagnosticLogs) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, d.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), status: err}
 }
 
 // diaglogsInst is the definition bound to what the server serves: no

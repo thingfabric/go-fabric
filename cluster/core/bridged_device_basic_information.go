@@ -493,13 +493,8 @@ func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) 
 
 // MatterWrite accepts NodeLabel only; Reachable updates flow through
 // [BridgedDeviceBasicInformation.SetReachable] from the bridge core.
-func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := b.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [BridgedDeviceBasicInformation.MatterWrite], changed when the
+//
+// It names the written attribute when the
 // NodeLabel differs from the one held — the comparison, made under the
 // lock that stores it, that advances the server's own version (matter.js
 // Datasource.ts:1456-1457, :1479 at db021da0). OnNodeLabelWrite receives
@@ -508,17 +503,17 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 // field, Datasource.ts:1406-1407 and :1479). A hook that writes NodeLabel
 // to this server again deadlocks, and so does one that renames the
 // endpoint under [BridgedConfig.HoldNodeLabel].
-func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != bridgedBasicInfoAttrNodeLabel || !b.nodeLabelServed {
 		// UNSUPPORTED_WRITE for a served read-only attribute,
 		// UNSUPPORTED_ATTRIBUTE otherwise — a NodeLabel the host did not
 		// state included — as the definition judges them.
 		_, err := b.inst().ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBridgedBasicInfoUnknown, attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBridgedBasicInfoUnknown, attrID), status: err}
 	}
 	s, ok := value.(string)
 	if !ok {
-		return false, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
+		return nil, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
 	}
 	// NodeLabel is BasicInformation's by reference
 	// (bridged-device-basic-information.element.ts:30 at db91886c), "max
@@ -529,7 +524,7 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 	// db021da0 (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
-		return false, refusedWrite{sentinel: fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), status: err}
 	}
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
@@ -544,13 +539,13 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 	}
 	changed := held != s
 	if !changed {
-		return false, nil
+		return nil, nil
 	}
 	// Stored before it is held: a refused store answers FAILURE and the
 	// label held stays served (SaveNodeLabel).
 	if save != nil {
 		if err := save(ctx, s); err != nil {
-			return false, fmt.Errorf("core: BridgedDeviceBasicInformation: store NodeLabel: %w", err)
+			return nil, fmt.Errorf("core: BridgedDeviceBasicInformation: store NodeLabel: %w", err)
 		}
 	}
 	b.mu.Lock()
@@ -562,7 +557,7 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 	// A changed NodeLabel advances DataVersion so DataVersionFilter
 	// evaluation detects the cluster changed.
 	b.dataVersion.Bump()
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // MatterInvoke always rejects — BridgedDeviceBasicInformation has no

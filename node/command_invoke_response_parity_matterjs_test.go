@@ -389,8 +389,8 @@ func (f *fakeServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return v, ok
 }
 
-func (f *fakeServer) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return spec.Errorf(im.StatusUnsupportedWrite, "read-only")
+func (f *fakeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "read-only")
 }
 
 func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, _ any) (any, error) {

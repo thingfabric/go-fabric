@@ -43,7 +43,7 @@ func TestSetAttributesStoredInsideAnOpenWindowW2B6(t *testing.T) {
 	})
 	writeDone := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint32(1000))
+		_, err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint32(1000))
 		writeDone <- err
 	}()
 	<-windowOpen

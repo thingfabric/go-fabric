@@ -146,7 +146,7 @@ func TestTemperatureControlReadsAndLists(t *testing.T) {
 	if _, ok := lvl.MatterRead(tc.AttrTemperatureSetpoint); ok {
 		t.Error("TL server serves TemperatureSetpoint")
 	}
-	if err := num.MatterWrite(context.Background(), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := num.MatterWrite(context.Background(), tc.AttrTemperatureSetpoint, int64(0)); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("setpoint write: %v", err)
 	}
 }

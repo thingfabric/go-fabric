@@ -314,14 +314,10 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.
 // MatterWrite applies a LastChangedTime write, the one writable attribute;
 // the definition answers every other write and every value outside the
 // nullable epoch-s range.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // lastChangedSink hands a controller's LastChangedTime write to the host.

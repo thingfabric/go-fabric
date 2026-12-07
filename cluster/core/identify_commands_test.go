@@ -140,7 +140,7 @@ func TestIdentify_ReadIdentifyTypeIsNone(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUint16(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, uint16(5))
+	_, err := id.MatterWrite(context.Background(), 0x0000, uint16(5))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint16: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestIdentify_WriteIdentifyTimeUint16(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUint32(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, uint32(7))
+	_, err := id.MatterWrite(context.Background(), 0x0000, uint32(7))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint32: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestIdentify_WriteIdentifyTimeUint32(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUint64(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, uint64(3))
+	_, err := id.MatterWrite(context.Background(), 0x0000, uint64(3))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime uint64: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestIdentify_WriteIdentifyTimeUint64(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeInt(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, int(9))
+	_, err := id.MatterWrite(context.Background(), 0x0000, int(9))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime int: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestIdentify_WriteIdentifyTimeInt(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeInt64(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, int64(2))
+	_, err := id.MatterWrite(context.Background(), 0x0000, int64(2))
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime int64: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestIdentify_WriteIdentifyTimeInt64(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeNilCoercesToZero(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, nil)
+	_, err := id.MatterWrite(context.Background(), 0x0000, nil)
 	if err != nil {
 		t.Fatalf("MatterWrite IdentifyTime nil: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestIdentify_WriteIdentifyTimeNilCoercesToZero(t *testing.T) {
 func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0000, "bad")
+	_, err := id.MatterWrite(context.Background(), 0x0000, "bad")
 	if specserver.StatusOf(err) != im.StatusInvalidAction {
 		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidAction)
 	}
@@ -215,7 +215,7 @@ func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 func TestIdentify_WriteReadOnlyAttrReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
-	err := id.MatterWrite(context.Background(), 0x0001 /* IdentifyType, read-only */, uint8(0))
+	_, err := id.MatterWrite(context.Background(), 0x0001 /* IdentifyType, read-only */, uint8(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -225,7 +225,7 @@ func TestIdentify_DataVersionBumpsAfterWrite(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	v0 := id.MatterDataVersion()
-	if err := id.MatterWrite(context.Background(), 0x0000, uint16(5)); err != nil {
+	if _, err := id.MatterWrite(context.Background(), 0x0000, uint16(5)); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
 	v1 := id.MatterDataVersion()
@@ -338,7 +338,7 @@ func TestIdentify_CloseStopsTheCountdownAndIsIdempotent(t *testing.T) {
 
 	// The attribute stays writable (the cluster is not an error surface
 	// after disposal) but the countdown must not restart.
-	if err := id.MatterWrite(ctx, 0x0000, uint16(5)); err != nil {
+	if _, err := id.MatterWrite(ctx, 0x0000, uint16(5)); err != nil {
 		t.Fatalf("MatterWrite(IdentifyTime) after Close: %v", err)
 	}
 	got, ok := id.MatterRead(0x0000)

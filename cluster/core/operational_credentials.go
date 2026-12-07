@@ -1579,8 +1579,8 @@ func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID 
 }
 
 // MatterWrite always rejects — every state change goes through commands.
-func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) error {
-	return spec.Errorf(im.StatusUnsupportedWrite, "core: OperationalCredentials is read-only via attributes (got 0x%04X)", attrID)
+func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: OperationalCredentials is read-only via attributes (got 0x%04X)", attrID)
 }
 
 // Request / response payload structs. The requests arrive as the

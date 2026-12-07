@@ -132,7 +132,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int64(2100)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int64(2100)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	if len(seen) != 1 || seen[0] != 2100 || s.Get().OccupiedHeatingSetpoint != 2000 {

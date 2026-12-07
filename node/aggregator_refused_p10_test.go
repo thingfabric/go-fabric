@@ -30,7 +30,9 @@ type p10Singleton struct{}
 func (p10Singleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
 func (p10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (p10Singleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (p10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (p10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

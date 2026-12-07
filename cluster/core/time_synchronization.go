@@ -240,18 +240,15 @@ func (t *TimeSynchronization) MatterRead(attrID datatype.AttributeID) (any, bool
 // MatterWrite implements [contract.ClusterServer]. Every
 // attribute is read-only on the bridge — clients that try to set
 // TimeSource etc. get UnsupportedWrite.
-func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if !t.instance().Serves(attrID) {
 		_, err := t.instance().ValidateWrite(attrID, value, nil)
-		return err
+		if err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
-	return timeSyncReadOnlyErr{fmt.Sprintf("core: TimeSynchronization attribute 0x%04X is read-only", attrID)}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (t *TimeSynchronization) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, t.MatterWrite(ctx, attrID, value)
+	return nil, timeSyncReadOnlyErr{fmt.Sprintf("core: TimeSynchronization attribute 0x%04X is read-only", attrID)}
 }
 
 // timeSyncReadOnlyErr answers a write UNSUPPORTED_WRITE, as the comment

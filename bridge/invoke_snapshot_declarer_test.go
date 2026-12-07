@@ -33,8 +33,11 @@ func (s *fencedCounter) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return s.n, true
 }
 
-func (*fencedCounter) MatterAttributes() []datatype.AttributeID                     { return []datatype.AttributeID{0} }
-func (*fencedCounter) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*fencedCounter) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+func (*fencedCounter) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
 func (s *fencedCounter) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.mu.Lock()
 	s.n++

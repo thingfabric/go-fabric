@@ -217,7 +217,7 @@ func TestNetcomm_ReadUnknownAttr(t *testing.T) {
 func TestNetcomm_WriteInterfaceEnabled_False(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	if err := nc.MatterWrite(context.Background(), 0x0004, false); err != nil {
+	if _, err := nc.MatterWrite(context.Background(), 0x0004, false); err != nil {
 		t.Fatalf("MatterWrite InterfaceEnabled=false: %v", err)
 	}
 	v, ok := nc.MatterRead(0x0004)
@@ -250,13 +250,13 @@ func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
 	}
 
 	before := nc.MatterDataVersion()
-	if err := nc.MatterWrite(t.Context(), 0x0004, true); err != nil {
+	if _, err := nc.MatterWrite(t.Context(), 0x0004, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := nc.MatterDataVersion(); got != before {
 		t.Errorf("an unchanged write moved DataVersion %d -> %d", before, got)
 	}
-	if err := nc.MatterWrite(contract.WithOrigin(t.Context(), contract.OriginControllerWrite), 0x0004, false); err != nil {
+	if _, err := nc.MatterWrite(contract.WithOrigin(t.Context(), contract.OriginControllerWrite), 0x0004, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := nc.MatterDataVersion(); got == before {
@@ -272,7 +272,7 @@ func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
 func TestNetcomm_WriteInterfaceEnabled_WrongType(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	err := nc.MatterWrite(context.Background(), 0x0004, "yes")
+	_, err := nc.MatterWrite(context.Background(), 0x0004, "yes")
 	if specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -282,7 +282,7 @@ func TestNetcomm_WriteReadOnlyAttr(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	// MaxNetworks (0x0000) is read-only.
-	err := nc.MatterWrite(context.Background(), 0x0000, uint8(2))
+	_, err := nc.MatterWrite(context.Background(), 0x0000, uint8(2))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("write to read-only MaxNetworks: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -354,7 +354,7 @@ func TestNetcomm_Concurrent_Race(t *testing.T) {
 				_, _ = nc.MatterRead(0x0001)
 				_, _ = nc.MatterRead(0x0004)
 			case 1:
-				_ = nc.MatterWrite(ctx, 0x0004, i%2 == 0)
+				_, _ = nc.MatterWrite(ctx, 0x0004, i%2 == 0)
 			case 2:
 				_, _ = nc.MatterRead(cluster.AttrGlobalFeatureMap)
 			}

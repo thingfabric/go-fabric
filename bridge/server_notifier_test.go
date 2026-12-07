@@ -46,7 +46,9 @@ func (s *notifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.value, true
 }
 
-func (*notifyingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*notifyingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*notifyingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

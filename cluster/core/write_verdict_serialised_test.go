@@ -134,14 +134,20 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	if _, err := ac.MatterWriteChanged(ctx, 0, a); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0, a); err != nil {
 		t.Fatal(err)
 	}
 	v0 := ac.MatterDataVersion()
 
 	heldV, otherV := interleave(t, gate,
-		func() (bool, error) { return ac.MatterWriteChanged(context.WithValue(ctx, gateKey{}, true), 0, a) },
-		func() (bool, error) { return ac.MatterWriteChanged(ctx, 0, b) })
+		func() (bool, error) {
+			ids, err := ac.MatterWrite(context.WithValue(ctx, gateKey{}, true), 0, a)
+			return len(ids) > 0, err
+		},
+		func() (bool, error) {
+			ids, err := ac.MatterWrite(ctx, 0, b)
+			return len(ids) > 0, err
+		})
 	if heldV.err != nil || otherV.err != nil {
 		t.Fatalf("writes: held %v, other %v", heldV.err, otherV.err)
 	}
@@ -185,7 +191,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := im.WithFabricFilter(context.Background(), true, 1)
-			if _, err := gkm.MatterWriteChanged(ctx, 0, held); err != nil {
+			if _, err := gkm.MatterWrite(ctx, 0, held); err != nil {
 				t.Fatal(err)
 			}
 			v0 := gkm.MatterDataVersion()
@@ -193,9 +199,13 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 
 			heldV, otherV := interleave(t, gate,
 				func() (bool, error) {
-					return gkm.MatterWriteChanged(context.WithValue(ctx, gateKey{}, true), 0, tc.first)
+					ids, err := gkm.MatterWrite(context.WithValue(ctx, gateKey{}, true), 0, tc.first)
+					return len(ids) > 0, err
 				},
-				func() (bool, error) { return gkm.MatterWriteChanged(ctx, 0, last) })
+				func() (bool, error) {
+					ids, err := gkm.MatterWrite(ctx, 0, last)
+					return len(ids) > 0, err
+				})
 			if heldV.err != nil || otherV.err != nil {
 				t.Fatalf("writes: held %v, other %v", heldV.err, otherV.err)
 			}
@@ -294,13 +304,14 @@ func TestOTADefaultProvidersWriteOfTheHeldEntriesStoresNothing(t *testing.T) {
 	r, st := newGatedOtaRequestor(t)
 	attr := otadef.AttrDefaultOtaProviders
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		if changed, err := r.MatterWriteChanged(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node))); err != nil || !changed {
-			t.Fatalf("fabric %d's first write: changed %v, %v", f, changed, err)
+		if changedIDs, err := r.MatterWrite(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node))); err != nil || !(len(changedIDs) > 0) {
+			t.Fatalf("fabric %d's first write: changed %v, %v", f, (len(changedIDs) > 0), err)
 		}
 	}
 	v0, calls := r.MatterDataVersion(), st.replaced()
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		changed, err := r.MatterWriteChanged(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node)))
+		changedIDs, err := r.MatterWrite(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node)))
+		changed := len(changedIDs) > 0
 		if err != nil || changed {
 			t.Errorf("fabric %d's held entries again: changed %v, %v; want unchanged", f, changed, err)
 		}
@@ -323,9 +334,13 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
 	heldV, otherV := interleave(t, st.gate,
 		func() (bool, error) {
-			return r.MatterWriteChanged(context.WithValue(ctx1, gateKey{}, true), attr, providers(0xAA))
+			ids, err := r.MatterWrite(context.WithValue(ctx1, gateKey{}, true), attr, providers(0xAA))
+			return len(ids) > 0, err
 		},
-		func() (bool, error) { return r.MatterWriteChanged(ctx2, attr, providers(0xBB)) })
+		func() (bool, error) {
+			ids, err := r.MatterWrite(ctx2, attr, providers(0xBB))
+			return len(ids) > 0, err
+		})
 	if heldV.err != nil || otherV.err != nil || !heldV.changed || !otherV.changed {
 		t.Fatalf("writes: fabric 1 %+v, fabric 2 %+v; want both changed", heldV, otherV)
 	}
@@ -365,12 +380,18 @@ func TestBridgedNodeLabelHookHearsTheStoredChangesInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	const nodeLabel = 0x0005
-	if changed, err := b.MatterWriteChanged(ctx, nodeLabel, "lamp"); changed || err != nil || len(heard) != 0 {
-		t.Errorf("the held label: changed %v, %v, hook heard %q; want unchanged and nothing heard", changed, err, heard)
+	if changedIDs, err := b.MatterWrite(ctx, nodeLabel, "lamp"); (len(changedIDs) > 0) || err != nil || len(heard) != 0 {
+		t.Errorf("the held label: changed %v, %v, hook heard %q; want unchanged and nothing heard", (len(changedIDs) > 0), err, heard)
 	}
 	interleave(t, gate,
-		func() (bool, error) { return b.MatterWriteChanged(ctx, nodeLabel, "desk") },
-		func() (bool, error) { return b.MatterWriteChanged(ctx, nodeLabel, "hall") },
+		func() (bool, error) {
+			ids, err := b.MatterWrite(ctx, nodeLabel, "desk")
+			return len(ids) > 0, err
+		},
+		func() (bool, error) {
+			ids, err := b.MatterWrite(ctx, nodeLabel, "hall")
+			return len(ids) > 0, err
+		},
 	)
 	held, _ := b.MatterRead(nodeLabel)
 	if want := []string{"desk", "hall"}; !slices.Equal(heard, want) || held != "hall" {

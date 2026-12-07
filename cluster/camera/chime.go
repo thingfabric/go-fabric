@@ -252,14 +252,10 @@ func (c *Chime) OnAttributeChange(cb func(change contract.Change)) (unsubscribe 
 func (c *Chime) MatterRead(attrID datatype.AttributeID) (any, bool) { return c.srv.MatterRead(attrID) }
 
 // MatterWrite applies a write of SelectedChime or Enabled.
-func (c *Chime) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (c *Chime) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return c.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (c *Chime) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return c.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches PlayChimeSound; a host's handler runs in its

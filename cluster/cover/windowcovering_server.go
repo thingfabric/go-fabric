@@ -579,26 +579,13 @@ var (
 // calibration procedure; and ConfigStatus follows ([configStatusLocked]),
 // reported when it moved. In MaintenanceMode the movement commands answer
 // BUSY ([WindowCoveringServer.MatterInvoke]).
-func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [WindowCoveringServer.MatterWrite], changed when it moved Mode
-// or the ConfigStatus Mode drives — the attributes it notifies.
-func (s *WindowCoveringServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.MatterWriteCommit(ctx, attrID, value)
-	return len(changed) > 0, err
-}
-
-// MatterWriteCommit implements [contract.ChangeNamingWriter]: the write of
-// [WindowCoveringServer.MatterWrite], and the attributes it changed — Mode
+//
+// It names the attributes it changed — Mode
 // when it moved and ConfigStatus when the Mode moved it; none for the Mode
 // in effect. Mirrors matter.js: a commit names a property only when its
 // value differs (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481,
 // the list handed on at :1319, at db021da0; F-db021da0-57).
-func (s *WindowCoveringServer) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		if attrID == wcdef.AttrMode {

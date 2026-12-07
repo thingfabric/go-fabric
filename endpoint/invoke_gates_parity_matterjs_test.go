@@ -37,10 +37,10 @@ func (s *gateServer) MatterRead(a datatype.AttributeID) (any, bool) {
 }
 func (s *gateServer) MatterReportable() []datatype.AttributeID { return s.attrs }
 func (s *gateServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
-func (s *gateServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) error {
+func (s *gateServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	s.writes++
 	s.vals[a] = v
-	return nil
+	return []datatype.AttributeID{a}, nil
 }
 
 func (s *gateServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

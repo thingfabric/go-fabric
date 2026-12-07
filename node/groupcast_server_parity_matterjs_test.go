@@ -536,7 +536,8 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		g.join(t, g.fabric, ianaJoin(0x0202, []datatype.EndpointNumber{1}, true))
 		if err := g.dev.Act(func(n *node.Node) error {
-			return n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []core.GroupKeyMapStruct{})
+			_, err := n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []core.GroupKeyMapStruct{})
+			return err
 		}); err != nil {
 			t.Fatalf("clearing GroupKeyMap: %v", err)
 		}

@@ -21,12 +21,12 @@ type writing struct {
 	err    error
 }
 
-func (w *writing) MatterWrite(ctx context.Context, id datatype.AttributeID, _ any) error {
+func (w *writing) MatterWrite(ctx context.Context, id datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	if w.err != nil {
-		return w.err
+		return nil, w.err
 	}
 	w.notify(w.notifying, ctx, uint32(id))
-	return nil
+	return []datatype.AttributeID{id}, nil
 }
 
 func newWriting(notify func(n *notifying, ctx context.Context, id uint32), err error) func(tb testing.TB) contract.ClusterServer {
@@ -70,7 +70,7 @@ func TestCheckOriginsWrite(t *testing.T) {
 			Name: "unnamed write", Want: contract.OriginControllerWrite,
 			Act: func(tb testing.TB, srv contract.ClusterServer) {
 				tb.Helper()
-				_ = srv.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0, uint64(1))
+				_, _ = srv.MatterWrite(contract.WithOrigin(context.Background(), contract.OriginControllerWrite), 0, uint64(1))
 			},
 		})
 	}), "unnamed write: a controller-write case names the attribute it writes")

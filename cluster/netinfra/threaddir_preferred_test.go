@@ -33,7 +33,10 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID2) {
 		t.Errorf("start without a saved preferred: %X, want the configuration's %X", v, exPanID2)
 	}
-	mustT(t, s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1))
+	mustT(t, func() error {
+		_, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1)
+		return err
+	}())
 	if id, ok, _ := store.LoadPreferred(ctx); !ok || !bytes.Equal(id, exPanID1) {
 		t.Errorf("saved preferred %X (%v), want %X", id, ok, exPanID1)
 	}
@@ -48,7 +51,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	}
 	mustT(t, again.SetPreferredExtendedPanID(exPanID2))
 	again.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return errors.New("no") })
-	if err := again.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); err == nil {
+	if _, err := again.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); err == nil {
 		t.Error("the veto did not refuse the write")
 	}
 	if id, _, _ := store.LoadPreferred(ctx); !bytes.Equal(id, exPanID2) {
@@ -111,7 +114,7 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	broken := &failingStore{datasets: [][]byte{dataset1}, savePref: errors.New("disk")}
 	b, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: broken})
 	mustT(t, err)
-	if err := b.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusFailure {
+	if _, err := b.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusFailure {
 		t.Errorf("SavePreferred failing: %v, want FAILURE", err)
 	}
 	if err := b.SetPreferredExtendedPanID(exPanID1); statusOf(err) != im.StatusFailure {

@@ -41,7 +41,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	create := func(t *testing.T) interface {
 		MatterRead(datatype.AttributeID) (any, bool)
-		MatterWrite(context.Context, datatype.AttributeID, any) error
+		MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
 	} {
 		t.Helper()
 		srv, err := core.NewTimeFormatLocalization(core.TimeFormatLocalizationConfig{
@@ -84,7 +84,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("accepts valid date formats", func(t *testing.T) {
 		t.Parallel()
 		srv := create(t)
-		if err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeChinese)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeChinese)); err != nil {
 			t.Fatalf("ActiveCalendarType Chinese: %v", err)
 		}
 		if v, _ := srv.MatterRead(tfldef.AttrActiveCalendarType); v != tfldef.CalendarTypeChinese && v != uint8(tfldef.CalendarTypeChinese) {
@@ -96,7 +96,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("rejects invalid date formats", func(t *testing.T) {
 		t.Parallel()
 		srv := create(t)
-		err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeGregorian))
+		_, err := srv.MatterWrite(context.Background(), tfldef.AttrActiveCalendarType, uint8(tfldef.CalendarTypeGregorian))
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 			t.Fatalf("ActiveCalendarType Gregorian: %v, want CONSTRAINT_ERROR", err)
@@ -225,7 +225,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("rejects a controller write of a calendar outside the supported list with CONSTRAINT_ERROR", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
-		if err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeHebrew)); statusOf(err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeHebrew)); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("write of Hebrew: %v, want CONSTRAINT_ERROR", err)
 		}
 		if got := read(t, srv, tfldef.AttrActiveCalendarType); got != uint8(tfldef.CalendarTypeGregorian) {
@@ -237,7 +237,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("accepts a controller write of a calendar in the supported list", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting(tfldef.CalendarTypeBuddhist, tfldef.CalendarTypeGregorian))
-		if err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of Buddhist: %v, want SUCCESS", err)
 		}
 		if got := read(t, srv, tfldef.AttrActiveCalendarType); got != uint8(tfldef.CalendarTypeBuddhist) {
@@ -249,7 +249,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("stores HourFormat UseActiveLocale as written", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
-		if err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatUseActiveLocale)); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatUseActiveLocale)); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of UseActiveLocale: %v, want SUCCESS", err)
 		}
 		if got := read(t, srv, tfldef.AttrHourFormat); got != uint8(tfldef.HourFormatUseActiveLocale) {
@@ -261,7 +261,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Run("rejects ActiveCalendarType UseActiveLocale while it is not a supported calendar", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, detecting())
-		if err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeUseActiveLocale)); statusOf(err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeUseActiveLocale)); statusOf(err) != im.StatusConstraintError {
 			t.Fatalf("write of UseActiveLocale: %v, want CONSTRAINT_ERROR", err)
 		}
 	})
@@ -281,10 +281,10 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 			return nil
 		}
 		first := build(t, cfg)
-		if err := first.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV12Hr)); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(tfldef.HourFormatV12Hr)); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of 12Hr: %v, want SUCCESS", err)
 		}
-		if err := first.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, tfldef.AttrActiveCalendarType, uint64(tfldef.CalendarTypeBuddhist)); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of Buddhist: %v, want SUCCESS", err)
 		}
 		second := build(t, stored)

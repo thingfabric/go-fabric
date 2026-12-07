@@ -459,13 +459,8 @@ func nullableUint32(v *uint32, ceiling uint32) any {
 // "RW VM"). The definition checks the write — served, writable, a
 // supported enum value or a value inside the nullable range — and the
 // setter the host implements applies it.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it reached the host's
+//
+// It names the written attribute when it reached the host's
 // setter. The written value, checked and in its stored form, is compared
 // with the one the host's state holds before the host is called: an equal
 // value reaches no setter and answers unchanged; a different one is
@@ -478,18 +473,18 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // db021da0, #noteIfChanged); its PumpConfigurationAndControlServer adds
 // no behaviour to a write (packages/node/src/behaviors/
 // pump-configuration-and-control/PumpConfigurationAndControlServer.ts:18).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	// The held value reaches no veto: the host's veto hears a change only
 	// ([specserver.WriteVeto.Check]).
 	if heldEquals(s.src.PumpState(), attrID, v) {
-		return false, nil
+		return nil, nil
 	}
 	if err := s.veto.Check(ctx, attrID, spec.Stored(pumpdef.Definition.Attribute(attrID).Type, v)); err != nil {
-		return false, err
+		return nil, err
 	}
 	n, _ := v.(uint64) // an enum8 or a counter per ValidateWrite; nil for null
 	switch attrID {
@@ -506,10 +501,10 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 		err = setter.SetLifetimeEnergyConsumed(ctx, counter(v))
 	}
 	if err != nil {
-		return false, fmt.Errorf("pump: attribute 0x%04X write: %w", attrID, err)
+		return nil, fmt.Errorf("pump: attribute 0x%04X write: %w", attrID, err)
 	}
 	s.tracker().Bump()
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // heldEquals reports whether st holds v, a validated value of the

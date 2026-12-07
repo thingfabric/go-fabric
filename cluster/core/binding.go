@@ -391,40 +391,14 @@ func defTargets(l []TargetStruct) []bindingdef.TargetStruct {
 	return out
 }
 
-// MatterWrite replaces the bindings list. The value is a []TargetStruct,
-// or the generated []bindingdef.TargetStruct the definition decodes, which
-// is checked against the definition first (a refused value is
-// CONSTRAINT_ERROR, as matter.js's schema decode answers it).
-//
-// The write is fabric-scoped. With a request behind it the accessing
-// fabric arrives on ctx ([im.LookupFabricFilter]; the bridge stamps the
-// session's fabric on every write, bridge/receive_dispatch.go
-// writeFabricIndex): the write replaces that fabric's entries only, each
-// stamped with the fabric index whatever it carried — matter.js injects
-// the session's fabric into every written struct
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:461-467)
-// — and a session without a fabric is refused with UNSUPPORTED_ACCESS
-// (:246-249). Without a request (a local writer) the list is replaced as
-// given.
-//
-// After the write commits, every [Binding.OnChange] observer is told the
-// entries each fabric gained and lost, by [TargetStruct.Key]: a changed
-// entry is one removed and one added (BindingServer.ts:127-157). A failed
-// write tells nobody.
-func (b *Binding) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := b.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Binding.MatterWrite], unchanged when the written entries are
+// writeChanged applies the write, unchanged when the written entries are
 // the ones the accessing fabric holds, in their order (the whole list for
 // a local writer) — then nothing is committed or told, as matter.js
 // commits and stores nothing for an equal value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
 // :1479 at db021da0); only a save a fabric's drop still owes is made
 // (R4-store-4001).
-func (b *Binding) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), status: err}
@@ -510,6 +484,36 @@ func (b *Binding) MatterWriteChanged(ctx context.Context, attrID datatype.Attrib
 		}
 		return after, nil
 	})
+}
+
+// MatterWrite replaces the bindings list. The value is a []TargetStruct,
+// or the generated []bindingdef.TargetStruct the definition decodes, which
+// is checked against the definition first (a refused value is
+// CONSTRAINT_ERROR, as matter.js's schema decode answers it).
+//
+// The write is fabric-scoped. With a request behind it the accessing
+// fabric arrives on ctx ([im.LookupFabricFilter]; the bridge stamps the
+// session's fabric on every write, bridge/receive_dispatch.go
+// writeFabricIndex): the write replaces that fabric's entries only, each
+// stamped with the fabric index whatever it carried — matter.js injects
+// the session's fabric into every written struct
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:461-467)
+// — and a session without a fabric is refused with UNSUPPORTED_ACCESS
+// (:246-249). Without a request (a local writer) the list is replaced as
+// given.
+//
+// After the write commits, every [Binding.OnChange] observer is told the
+// entries each fabric gained and lost, by [TargetStruct.Key]: a changed
+// entry is one removed and one added (BindingServer.ts:127-157). A failed
+// write tells nobody.
+//
+// It names the written attribute when [Binding.writeChanged] reports a change.
+func (b *Binding) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := b.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // replace commits the list build makes of the current one: saved first,

@@ -98,7 +98,7 @@ func TestWireWriteIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = s.MatterWrite(context.Background(), swdef.AttrCurrentPosition, uint64(1))
+	_, err = s.MatterWrite(context.Background(), swdef.AttrCurrentPosition, uint64(1))
 	var st interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Fatalf("write = %v, want UNSUPPORTED_WRITE", err)

@@ -736,36 +736,10 @@ func (b *BasicInformation) uniqueID() string {
 	return DeriveUniqueID(b.vendorID, b.productID, b.identityLabel, b.serialNumber)
 }
 
-// MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
-// attributes are read-only, and LocalConfigDisabled is not served (the
-// bridge has no local configuration UI; matter.js's bridge sample leaves
-// the optional attribute off the root as well, BasicInformationServer.ts
-// sets no default for it) — a write answers UNSUPPORTED_ATTRIBUTE through
-// the fall-through below, as the dispatcher answers it for an unlisted
-// attribute before this method runs (review 2026-11 W3-clucore-10: the
-// arm that accepted and discarded the value was unreachable).
-//
-// A write that moves the value is stored through the persistence hook,
-// then served with its DataVersion advanced, and then reported to
-// [BasicInformation.OnAttributeChange] with the origin the context
-// carries (contract.OriginFrom): the dispatcher's OriginControllerWrite,
-// or [BasicInformation.SetNodeLabel]'s OriginHostSet; an unchanged value
-// and a store failure commit nothing (commitLabel). Mirrors matter.js's
-// one commit path for a controller's write and a host's set of the
-// behavior state, Datasource.ts at db021da0: #computePostCommitChanges
-// (:1427-1466) collects the changed store fields (:1446-1454) and calls
-// advanceVersion (:1456-1466), commit1 (:1232, store.set :1261) writes
-// the store fields, and postCommit (:1286) emits the change events.
-func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := b.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [BasicInformation.MatterWrite], changed when it committed a new
+// writeChanged applies the write, changed when it committed a new
 // NodeLabel or Location ([BasicInformation.commitLabel], whose comparison
 // advances the server's own version).
-func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	switch attrID {
 	case basicInfoAttrNodeLabel:
 		if err := b.checkLabelWrite(attrID, value); err != nil {
@@ -790,6 +764,36 @@ func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID dataty
 	// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
 	_, err := b.inst().ValidateWrite(attrID, value, nil)
 	return false, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), status: err}
+}
+
+// MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
+// attributes are read-only, and LocalConfigDisabled is not served (the
+// bridge has no local configuration UI; matter.js's bridge sample leaves
+// the optional attribute off the root as well, BasicInformationServer.ts
+// sets no default for it) — a write answers UNSUPPORTED_ATTRIBUTE through
+// the fall-through below, as the dispatcher answers it for an unlisted
+// attribute before this method runs (review 2026-11 W3-clucore-10: the
+// arm that accepted and discarded the value was unreachable).
+//
+// A write that moves the value is stored through the persistence hook,
+// then served with its DataVersion advanced, and then reported to
+// [BasicInformation.OnAttributeChange] with the origin the context
+// carries (contract.OriginFrom): the dispatcher's OriginControllerWrite,
+// or [BasicInformation.SetNodeLabel]'s OriginHostSet; an unchanged value
+// and a store failure commit nothing (commitLabel). Mirrors matter.js's
+// one commit path for a controller's write and a host's set of the
+// behavior state, Datasource.ts at db021da0: #computePostCommitChanges
+// (:1427-1466) collects the changed store fields (:1446-1454) and calls
+// advanceVersion (:1456-1466), commit1 (:1232, store.set :1261) writes
+// the store fields, and postCommit (:1286) emits the change events.
+//
+// It names the written attribute when [BasicInformation.writeChanged] reports a change.
+func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := b.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // commitLabel sets NodeLabel or Location to s. An unchanged value commits
@@ -914,7 +918,8 @@ func (b *BasicInformation) MatterAttributes() []datatype.AttributeID {
 // [BasicInformation.RestoreNodeLabel] is the boot-time restore and stays
 // distinct: it neither persists nor reports.
 func (b *BasicInformation) SetNodeLabel(ctx context.Context, label string) error {
-	return b.MatterWrite(contract.WithOrigin(ctx, contract.OriginHostSet), basicInfoAttrNodeLabel, label)
+	_, err := b.MatterWrite(contract.WithOrigin(ctx, contract.OriginHostSet), basicInfoAttrNodeLabel, label)
+	return err
 }
 
 // RestoreNodeLabel is the boot-time restore of a persisted NodeLabel (a

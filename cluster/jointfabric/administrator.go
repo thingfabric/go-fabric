@@ -660,14 +660,10 @@ func (a *Administrator) MatterRead(attrID datatype.AttributeID) (any, bool) {
 }
 
 // MatterWrite refuses a write: AdministratorFabricIndex is read-only.
-func (a *Administrator) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (a *Administrator) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return a.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (a *Administrator) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its

@@ -281,7 +281,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("GroupKeyMap write list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failListMappings: true})
-		err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
 		if !errors.Is(err, errStoreDown) {
 			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 		}
@@ -292,7 +292,7 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			failReplaceMap: true,
 			mappings:       []mstore.GroupKeyMapping{{FabricIndex: 1, GroupID: 9, GroupKeySetID: 2}},
 		})
-		err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
 		if !errors.Is(err, errStoreDown) {
 			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 		}
@@ -337,7 +337,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := gkm.MatterDataVersion()
-	err = gkm.MatterWrite(im.WithFabricFilter(ctx, false, idx), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+	_, err = gkm.MatterWrite(im.WithFabricFilter(ctx, false, idx), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
 	if !errors.Is(err, errStoreDown) {
 		t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 	}
@@ -361,7 +361,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	err := gkm.MatterWrite(context.Background(), 0x0000, "not a list")
+	_, err := gkm.MatterWrite(context.Background(), 0x0000, "not a list")
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidDataType {
 		t.Fatalf("GroupKeyMap write of a string: %v, want INVALID_DATA_TYPE (owner decision 234; W6-test-17, R2-P6-err-3112)", err)

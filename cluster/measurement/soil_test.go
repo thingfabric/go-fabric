@@ -115,7 +115,7 @@ func TestSoilMeasurementMeasuredValueFollowsChipBounds(t *testing.T) {
 func TestSoilMeasurementIsReadOnlyAndHasNoCommands(t *testing.T) {
 	t.Parallel()
 	srv := NewSoilMeasurementServer(&soilStub{limits: demoSoilLimits()})
-	if err := srv.MatterWrite(context.Background(), soildef.AttrSoilMoistureMeasuredValue, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(context.Background(), soildef.AttrSoilMoistureMeasuredValue, uint8(1)); err == nil {
 		t.Error("write accepted")
 	}
 	if _, err := srv.MatterInvoke(context.Background(), 0, nil); !errors.Is(err, errNoCommands) {

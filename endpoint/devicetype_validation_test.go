@@ -445,7 +445,10 @@ func (s dtServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (dtServer) MatterWrite(context.Context, datatype.AttributeID, any) error       { return nil }
+func (dtServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
 func (dtServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
 func (s dtServer) MatterReportable() []datatype.AttributeID { return s.attrs }

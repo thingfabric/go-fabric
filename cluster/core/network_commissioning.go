@@ -237,22 +237,10 @@ func (n *NetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, boo
 	return nil, false
 }
 
-// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.4).
-// Other attributes are read-only. A write that changes the value advances
-// the DataVersion — the server keeps its own, so the dispatcher does not —
-// and reports Networks; an unchanged one does neither. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c (a commit that changed a value calls advanceVersion).
-func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := n.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [NetworkCommissioning.MatterWrite], changed when it moved
+// writeChanged applies the write, changed when it moved
 // InterfaceEnabled — the comparison that advances the server's own
 // version.
-func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := netcommInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
@@ -272,6 +260,22 @@ func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID da
 		n.changes.NotifyFrom(contract.OriginFrom(ctx), netcommAttrNetworks)
 	}
 	return changed, nil
+}
+
+// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.4).
+// Other attributes are read-only. A write that changes the value advances
+// the DataVersion — the server keeps its own, so the dispatcher does not —
+// and reports Networks; an unchanged one does neither. Mirrors matter.js
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c (a commit that changed a value calls advanceVersion).
+//
+// It names the written attribute when [NetworkCommissioning.writeChanged] reports a change.
+func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := n.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter] for the one attribute

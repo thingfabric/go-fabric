@@ -310,7 +310,7 @@ func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 func TestThermostatServer_Write_OccupiedHeatingSetpoint(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	if err := srv.MatterWrite(context.Background(), 0x0012, int16(2200)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), 0x0012, int16(2200)); err != nil {
 		t.Fatalf("MatterWrite OccupiedHeatingSetpoint: %v", err)
 	}
 	raw, ok := srv.MatterRead(0x0012)
@@ -339,12 +339,12 @@ func TestMatterWriteAcceptsDecoderWidths(t *testing.T) {
 
 	// SystemMode (enum8) arrives as uint64 from the decoder.
 	srv := newHeatCool()
-	if err := srv.MatterWrite(ctx, attrSystemMode, uint64(4)); err != nil {
+	if _, err := srv.MatterWrite(ctx, attrSystemMode, uint64(4)); err != nil {
 		t.Fatalf("SystemMode write with uint64(4) must succeed, got: %v", err)
 	}
 
 	// Heating setpoint (int16) arrives as int64 from the decoder.
-	if err := srv.MatterWrite(ctx, attrOccupiedHeatingSetpoint, int64(2100)); err != nil {
+	if _, err := srv.MatterWrite(ctx, attrOccupiedHeatingSetpoint, int64(2100)); err != nil {
 		t.Fatalf("OccupiedHeatingSetpoint write with int64(2100) must succeed, got: %v", err)
 	}
 }

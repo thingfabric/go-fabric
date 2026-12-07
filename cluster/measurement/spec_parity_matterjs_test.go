@@ -111,25 +111,22 @@ func TestServersMatchTheGeneratedDefinitions(t *testing.T) {
 	}
 }
 
-// writeChangesNothing holds MatterWriteChanged of a server that stores no
-// written value: every listed attribute, and one the cluster does not
-// define, answers unchanged with the refusal MatterWrite gives.
+// writeChangesNothing holds the write of a server that stores no written
+// value: every listed attribute, and one the cluster does not define,
+// answers a refusal that names no changed attribute, the same refusal a
+// second time.
 func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 	t.Helper()
-	w, ok := srv.(contract.ChangeReportingWriter)
-	if !ok {
-		t.Fatalf("%T does not give the write verdict (contract.ChangeReportingWriter)", srv)
-	}
 	lister, ok := srv.(contract.ClusterAttributeLister)
 	if !ok {
 		t.Fatalf("%T lists no attributes", srv)
 	}
 	ctx := context.Background()
 	for _, id := range append(lister.MatterAttributes(), 0x7FF0) {
-		changed, err := w.MatterWriteChanged(ctx, id, uint64(0))
-		werr := srv.MatterWrite(ctx, id, uint64(0))
-		if changed || err == nil || werr == nil || err.Error() != werr.Error() || specserver.StatusOf(err) != specserver.StatusOf(werr) {
-			t.Errorf("attribute 0x%04X: MatterWriteChanged = %v, %v; want unchanged and MatterWrite's refusal %v", id, changed, err, werr)
+		changed, err := srv.MatterWrite(ctx, id, uint64(0))
+		_, werr := srv.MatterWrite(ctx, id, uint64(0))
+		if len(changed) > 0 || err == nil || werr == nil || err.Error() != werr.Error() || specserver.StatusOf(err) != specserver.StatusOf(werr) {
+			t.Errorf("attribute 0x%04X: MatterWrite = %v, %v; want no change and the refusal %v", id, changed, err, werr)
 		}
 	}
 }

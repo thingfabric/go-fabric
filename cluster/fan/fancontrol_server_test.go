@@ -290,51 +290,51 @@ func TestFanModeWriteCouplesPercentAndSpeed(t *testing.T) {
 	d := &device{st: fandef.State{FanMode: fandef.FanModeHigh}}
 	srv := newFull(t, d)
 
-	if err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOff)); err != nil {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOff)); err != nil {
 		t.Fatal(err)
 	}
 	if s := d.last(); *s.FanMode != fandef.FanModeOff || *s.PercentSetting != (fanSetting{}) || *s.SpeedSetting != (fanSetting{}) {
 		t.Errorf("Off resolved to %+v, want percent 0 / speed 0", s)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeAuto)); err != nil {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeAuto)); err != nil {
 		t.Fatal(err)
 	}
 	if s := d.last(); *s.FanMode != fandef.FanModeAuto || !s.PercentSetting.Null || !s.SpeedSetting.Null {
 		t.Errorf("Auto resolved to %+v, want null / null", s)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeMedium)); err != nil {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeMedium)); err != nil {
 		t.Fatal(err)
 	}
 	if s := d.last(); *s.FanMode != fandef.FanModeMedium || s.PercentSetting != nil || s.SpeedSetting != nil {
 		t.Errorf("Medium resolved to %+v, want the device's own mapping", s)
 	}
 	// Deprecated values: On → High, Smart → Auto where offered.
-	_ = srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOn))
+	_, _ = srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOn))
 	if s := d.last(); *s.FanMode != fandef.FanModeHigh {
 		t.Errorf("On resolved to %d, want High", *s.FanMode)
 	}
-	_ = srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeSmart))
+	_, _ = srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeSmart))
 	if s := d.last(); *s.FanMode != fandef.FanModeAuto {
 		t.Errorf("Smart resolved to %d, want Auto", *s.FanMode)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(7)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(7)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("FanMode 7: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrFanMode, nil); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrFanMode, nil); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("FanMode null: %v", err)
 	}
 
 	// Without Auto: Smart becomes High, Auto is refused, and the speed
 	// field stays nil without MultiSpeed.
 	plain := newBasic(t, d, fandef.FanModeSequenceOffLowHigh, 0)
-	_ = plain.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeSmart))
+	_, _ = plain.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeSmart))
 	if s := d.last(); *s.FanMode != fandef.FanModeHigh {
 		t.Errorf("Smart without Auto resolved to %d, want High", *s.FanMode)
 	}
-	if err := plain.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeAuto)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := plain.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeAuto)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("Auto without AUT: %v", err)
 	}
-	_ = plain.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOff))
+	_, _ = plain.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeOff))
 	if s := d.last(); s.SpeedSetting != nil {
 		t.Errorf("Off without SPD carried a SpeedSetting %+v", s.SpeedSetting)
 	}
@@ -358,7 +358,7 @@ func TestFanModeMustBeOfferedByTheSequence(t *testing.T) {
 		}
 		srv := newBasic(t, &device{}, seq, features)
 		for _, m := range []fandef.FanModeEnum{fandef.FanModeOff, fandef.FanModeLow, fandef.FanModeMedium, fandef.FanModeHigh, fandef.FanModeAuto} {
-			err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(m))
+			_, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(m))
 			want := im.StatusConstraintError
 			if slices.Contains(modes, m) {
 				want = im.StatusSuccess
@@ -384,7 +384,7 @@ func TestPercentAndSpeedWrites(t *testing.T) {
 		{0, 0, true}, {1, 1, false}, {10, 1, false}, {11, 2, false}, {50, 5, false}, {99, 10, false}, {100, 10, false},
 	}
 	for _, c := range cases {
-		if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(c.percent)); err != nil {
+		if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(c.percent)); err != nil {
 			t.Fatalf("percent %d: %v", c.percent, err)
 		}
 		s := d.last()
@@ -397,7 +397,7 @@ func TestPercentAndSpeedWrites(t *testing.T) {
 		wantPercent uint8
 	}{{0, 0}, {1, 10}, {3, 30}, {10, 100}}
 	for _, c := range speeds {
-		if err := srv.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(c.speed)); err != nil {
+		if _, err := srv.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(c.speed)); err != nil {
 			t.Fatalf("speed %d: %v", c.speed, err)
 		}
 		if s := d.last(); s.PercentSetting.Value != c.wantPercent || (s.FanMode != nil) != (c.speed == 0) {
@@ -408,39 +408,39 @@ func TestPercentAndSpeedWrites(t *testing.T) {
 	// Null writes leave the attributes unchanged and succeed.
 	n := len(d.applied)
 	for _, id := range []datatype.AttributeID{fandef.AttrPercentSetting, fandef.AttrSpeedSetting} {
-		if err := srv.MatterWrite(ctx, id, nil); err != nil {
+		if _, err := srv.MatterWrite(ctx, id, nil); err != nil {
 			t.Errorf("null write 0x%04X: %v", id, err)
 		}
 	}
 	if len(d.applied) != n {
 		t.Error("a null write reached the device")
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(101)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(101)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("percent 101: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(11)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(11)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("speed 11 > SpeedMax: %v", err)
 	}
 	// The floor of the speed rule: SpeedMax 3, speed 1 → 33 %.
 	three := newBasic(t, d, fandef.FanModeSequenceOffLowHigh, fandef.FeatureMultiSpeed)
-	_ = three.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(1))
+	_, _ = three.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(1))
 	if s := d.last(); s.PercentSetting.Value != 33 {
 		t.Errorf("speed 1/3 → percent %d, want 33", s.PercentSetting.Value)
 	}
-	_ = three.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(34))
+	_, _ = three.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(34))
 	if s := d.last(); s.SpeedSetting.Value != 2 {
 		t.Errorf("percent 34 of SpeedMax 3 → speed %d, want 2 (ceiling)", s.SpeedSetting.Value)
 	}
 	// The rest of connectedhomeip's two rules at SpeedMax 3
 	// (FanControlCluster.cpp:197, :224 at the harness pin).
 	for _, c := range []struct{ percent, speed uint8 }{{33, 1}, {66, 2}, {67, 3}, {100, 3}} {
-		_ = three.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(c.percent))
+		_, _ = three.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(c.percent))
 		if s := d.last(); s.SpeedSetting.Value != c.speed {
 			t.Errorf("percent %d of SpeedMax 3 → speed %d, want %d", c.percent, s.SpeedSetting.Value, c.speed)
 		}
 	}
 	for _, c := range []struct{ speed, percent uint8 }{{2, 66}, {3, 100}} {
-		_ = three.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(c.speed))
+		_, _ = three.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(c.speed))
 		if s := d.last(); s.PercentSetting.Value != c.percent {
 			t.Errorf("speed %d of SpeedMax 3 → percent %d, want %d", c.speed, s.PercentSetting.Value, c.percent)
 		}
@@ -452,29 +452,29 @@ func TestBitmapAndDirectionWrites(t *testing.T) {
 	ctx := context.Background()
 	d := &device{}
 	srv := newFull(t, d) // RockSupport LR|UD, WindSupport Natural
-	if err := srv.MatterWrite(ctx, fandef.AttrRockSetting, uint64(fandef.RockRockUpDown)); err != nil || d.rock[0] != fandef.RockRockUpDown {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrRockSetting, uint64(fandef.RockRockUpDown)); err != nil || d.rock[0] != fandef.RockRockUpDown {
 		t.Errorf("RockSetting UpDown: %v %v", err, d.rock)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrRockSetting, uint64(fandef.RockRockRound)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrRockSetting, uint64(fandef.RockRockRound)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("RockSetting outside support: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrWindSetting, uint64(fandef.WindNaturalWind)); err != nil || d.wind[0] != fandef.WindNaturalWind {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrWindSetting, uint64(fandef.WindNaturalWind)); err != nil || d.wind[0] != fandef.WindNaturalWind {
 		t.Errorf("WindSetting Natural: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrWindSetting, uint64(fandef.WindSleepWind)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrWindSetting, uint64(fandef.WindSleepWind)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("WindSetting outside support: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrAirflowDirection, uint64(fandef.AirflowDirectionReverse)); err != nil || d.dirs[0] != fandef.AirflowDirectionReverse {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrAirflowDirection, uint64(fandef.AirflowDirectionReverse)); err != nil || d.dirs[0] != fandef.AirflowDirectionReverse {
 		t.Errorf("AirflowDirection Reverse: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrAirflowDirection, uint64(2)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrAirflowDirection, uint64(2)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("AirflowDirection 2: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentCurrent, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentCurrent, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("PercentCurrent write: %v", err)
 	}
 	basic := newBasic(t, d, fandef.FanModeSequenceOffHigh, 0)
-	if err := basic.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := basic.MatterWrite(ctx, fandef.AttrSpeedSetting, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("SpeedSetting without SPD: %v", err)
 	}
 }
@@ -484,12 +484,12 @@ func TestHostRefusalSurfaces(t *testing.T) {
 	ctx := context.Background()
 	d := &device{applyErr: fan.ErrInvalidInState}
 	srv := newFull(t, d)
-	err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeHigh))
+	_, err := srv.MatterWrite(ctx, fandef.AttrFanMode, uint64(fandef.FanModeHigh))
 	if statusOf(t, err) != im.StatusInvalidInState {
 		t.Errorf("host refusal: %v, want InvalidInState", err)
 	}
 	d.applyErr = errors.New("bus error")
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(5)); !errors.Is(err, d.applyErr) {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(5)); !errors.Is(err, d.applyErr) {
 		t.Errorf("host failure: %v", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); !errors.Is(err, d.applyErr) {
@@ -504,7 +504,7 @@ func TestDataVersionMovesOnWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(context.Background(), fandef.AttrFanMode, uint64(fandef.FanModeHigh)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), fandef.AttrFanMode, uint64(fandef.FanModeHigh)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
@@ -587,7 +587,7 @@ func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 		{"RockSetting UpDown over LeftRight", fandef.AttrRockSetting, uint64(fandef.RockRockUpDown), 1},
 	} {
 		before := srv.MatterDataVersion()
-		if err := srv.MatterWrite(ctx, w.attr, w.v); err != nil {
+		if _, err := srv.MatterWrite(ctx, w.attr, w.v); err != nil {
 			t.Fatalf("%s: %v", w.name, err)
 		}
 		if got := srv.MatterDataVersion() - before; got != datatype.DataVersion(w.want) {

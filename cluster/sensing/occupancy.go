@@ -570,31 +570,32 @@ func (o *Occupancy) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite applies a controller's write: HoldTime, or a deprecated
 // delay attribute as HoldTime (OccupancySensingCluster.cpp:170-181).
-func (o *Occupancy) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := o.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Occupancy.MatterWrite], changed when HoldTime moved — decided
+//
+// It names the written attribute when HoldTime moved — decided
 // with the hold time under the server's lock (chip's same-value no-op,
 // OccupancySensingCluster.cpp:212-215) — or the generated server's store
 // changed the value.
-func (o *Occupancy) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (o *Occupancy) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	written := attrID
 	if slices.Contains(holdTimeAliases, attrID) && o.Serves(attrID) {
 		attrID = occdef.AttrHoldTime
 	}
 	// The Sink queues the HoldTime store with its decision
 	// (errHoldTimeQueued) or keeps the hold time held (errHoldTimeKept);
 	// the generated server's checks run before it.
-	changed, err := o.srv.MatterWriteChanged(ctx, attrID, value)
+	changed, err := o.srv.MatterWrite(ctx, attrID, value)
 	switch {
 	case errors.Is(err, errHoldTimeQueued):
-		return true, nil
+		changed, err = []datatype.AttributeID{attrID}, nil
 	case errors.Is(err, errHoldTimeKept):
-		return false, nil
+		return nil, nil
 	}
-	return changed, err
+	if err != nil || len(changed) == 0 || written == attrID {
+		return changed, err
+	}
+	// A write of a deprecated delay attribute moves HoldTime and the
+	// attribute written, which reads HoldTime.
+	return append(changed, written), nil
 }
 
 // MatterInvoke answers every command: the cluster has none.

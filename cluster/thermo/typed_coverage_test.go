@@ -108,7 +108,7 @@ func TestTemperatureControlHandleEmitAndVeto(t *testing.T) {
 
 	ran := false
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { ran = true; return nil })
-	if err := srv.MatterWrite(ctx, tc.AttrTemperatureSetpoint, int16(-1500)); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, tc.AttrTemperatureSetpoint, int16(-1500)); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite = %v, want UnsupportedWrite", err)
 	}
 	if ran {

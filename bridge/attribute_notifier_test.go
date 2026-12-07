@@ -30,7 +30,9 @@ func (*statefulServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return uint8(attrID), attrID < 3
 }
 
-func (*statefulServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*statefulServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*statefulServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

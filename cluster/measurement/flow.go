@@ -105,14 +105,8 @@ func (s *FlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite) — every FlowMeasurement attribute is
 // access "R V".
-func (s *FlowServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(flowInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *FlowServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *FlowServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(flowInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — FlowMeasurement has no commands.

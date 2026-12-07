@@ -532,14 +532,10 @@ func (m *ClientManagement) MatterReadFiltered(ctx context.Context, attrID dataty
 
 // MatterWrite answers every write by the definition: the cluster has no
 // writable attribute.
-func (m *ClientManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (m *ClientManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return m.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (m *ClientManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return m.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in

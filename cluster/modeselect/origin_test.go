@@ -34,7 +34,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil || len(src.changed) != 1 {
 		t.Errorf("command: %v, the source saw %v, want one ChangeToMode", err, src.changed)
 	}
-	if err := srv.MatterWrite(ctx, msdef.AttrCurrentMode, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, msdef.AttrCurrentMode, uint8(1)); err == nil {
 		t.Error("a write of the read-only CurrentMode succeeded")
 	}
 }

@@ -945,31 +945,26 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // MatterWrite handles GroupKeyMap as a writable attribute (Matter
 // §11.2.10.4.1). The IM layer pre-filters the list to the requesting
 // fabric.
-func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := g.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [GroupKeyManagement.MatterWrite], changed when it stored the
+//
+// It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
 // equal to the held ones are not stored and leave the server's own
 // version (matter.js Datasource.ts:1456-1457, :1476-1492 at db021da0: an
 // equal value is no change); the read, the comparison and the store hold
 // writeMu. The written order counts: the same bindings in another order
 // are a change (sameGroupKeyMap).
-func (g *GroupKeyManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	g.reloadStale(ctx)
 	if attrID != groupKeyMgmtAttrGroupKeyMap {
-		return false, spec.Errorf(im.StatusUnsupportedWrite, "core: GroupKeyManagement attribute 0x%04X is read-only", attrID)
+		return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: GroupKeyManagement attribute 0x%04X is read-only", attrID)
 	}
 	list, ok := value.([]GroupKeyMapStruct)
 	if !ok {
-		return false, fmt.Errorf("%w: GroupKeyMap write expected []GroupKeyMapStruct, got %T", errGroupKeyMgmtInvalidValue, value)
+		return nil, fmt.Errorf("%w: GroupKeyMap write expected []GroupKeyMapStruct, got %T", errGroupKeyMgmtInvalidValue, value)
 	}
 	fabric, err := g.writeFabric(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 
 	// Matter §11.2.10.4.1 semantics: writing GroupKeyMap REPLACES the
@@ -989,16 +984,16 @@ func (g *GroupKeyManagement) MatterWriteChanged(ctx context.Context, attrID data
 	// that omits the field (decoded as 0) or echoes a stale value gets
 	// its write applied, not refused.
 	if err := g.validateGroupKeyMap(list); err != nil {
-		return false, err
+		return nil, err
 	}
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()
 	existing, err := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err != nil {
-		return false, fmt.Errorf("core: GroupKeyMap write: list current bindings: %w", err)
+		return nil, fmt.Errorf("core: GroupKeyMap write: list current bindings: %w", err)
 	}
 	if sameGroupKeyMap(existing, list) {
-		return false, nil
+		return nil, nil
 	}
 	// The whole map in one write (store.GroupKeys ReplaceGroupKeyMappings):
 	// a refused write keeps the map held before it, under its DataVersion.
@@ -1007,7 +1002,7 @@ func (g *GroupKeyManagement) MatterWriteChanged(ctx context.Context, attrID data
 		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupID, GroupKeySetID: m.GroupKeySetID})
 	}
 	if err := g.store.ReplaceGroupKeyMappings(ctx, fabric, mappings); err != nil {
-		return false, fmt.Errorf("core: GroupKeyMap write: %w", err)
+		return nil, fmt.Errorf("core: GroupKeyMap write: %w", err)
 	}
 	g.markHeld(false, fabric, len(mappings) > 0)
 	// A GroupKeyMap that changed advances DataVersion so DataVersionFilter
@@ -1015,7 +1010,7 @@ func (g *GroupKeyManagement) MatterWriteChanged(ctx context.Context, attrID data
 	// returned above.
 	g.dataVersion.Bump()
 	g.syncGroups(ctx, fabric)
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // sameGroupKeyMap reports whether the written list is the held one entry

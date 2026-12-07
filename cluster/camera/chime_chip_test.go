@@ -146,7 +146,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			{chimedef.AttrEnabled, false, 2},
 		}
 		for i, s := range steps {
-			if err := c.MatterWrite(ctx, s.attr, s.value); err != nil {
+			if _, err := c.MatterWrite(ctx, s.attr, s.value); err != nil {
 				t.Fatalf("step %d: %v", i, err)
 			}
 			if *n != s.want {
@@ -193,21 +193,21 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		c := newChime(t, newMockChime())
 		ctx := context.Background()
 		for _, id := range []uint8{1, 2} {
-			if err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(id)); err != nil {
+			if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(id)); err != nil {
 				t.Fatal(err)
 			}
 			if got := readChime[uint8](t, c, chimedef.AttrSelectedChime); got != id {
 				t.Fatalf("SelectedChime %d, want %d", got, id)
 			}
 		}
-		if got := statusOf(c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(3))); got != im.StatusNotFound {
+		if got := statusOf(func() error { _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(3)); return err }()); got != im.StatusNotFound {
 			t.Fatalf("write of an unknown chime: %s", got)
 		}
 		if got := readChime[uint8](t, c, chimedef.AttrSelectedChime); got != 2 {
 			t.Fatalf("SelectedChime %d after the refused write", got)
 		}
 		for _, on := range []bool{false, true} {
-			if err := c.MatterWrite(ctx, chimedef.AttrEnabled, on); err != nil {
+			if _, err := c.MatterWrite(ctx, chimedef.AttrEnabled, on); err != nil {
 				t.Fatal(err)
 			}
 			if got := readChime[bool](t, c, chimedef.AttrEnabled); got != on {
@@ -225,10 +225,10 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			t.Fatal("Enabled false")
 		}
 		ctx := context.Background()
-		if err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2)); err != nil {
+		if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2)); err != nil {
 			t.Fatal(err)
 		}
-		if err := c.MatterWrite(ctx, chimedef.AttrEnabled, false); err != nil {
+		if _, err := c.MatterWrite(ctx, chimedef.AttrEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 		// The restart: the host persisted what the server reported and
@@ -248,7 +248,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		if err := playChime(c, nil); err != nil || len(m.played) != 1 {
 			t.Fatalf("PlayChimeSound %v, played %v", err, m.played)
 		}
-		if err := c.MatterWrite(context.Background(), chimedef.AttrEnabled, false); err != nil {
+		if _, err := c.MatterWrite(context.Background(), chimedef.AttrEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 		if err := playChime(c, nil); err != nil || len(m.played) != 1 {

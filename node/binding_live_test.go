@@ -458,7 +458,7 @@ func TestLiveBinding(t *testing.T) {
 		// written on the DUT as the bridge would hand them over — on the
 		// session's fabric (report AO, open question 1).
 		t.Logf("Binding write over the wire: %v %v; writing it locally", st, err)
-		if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, local); err != nil {
+		if _, err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, local); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -518,7 +518,7 @@ func TestLiveBinding(t *testing.T) {
 	// TH1 has written a key set and mapped the group, the manager asks for
 	// the group's sender and, finding none, drops the entry.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
-	if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, []mattercore.TargetStruct{
+	if _, err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, []mattercore.TargetStruct{
 		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoffdef.ClusterID}, {Group: group},
 	}); err != nil {
 		t.Fatal(err)

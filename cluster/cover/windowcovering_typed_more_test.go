@@ -94,7 +94,7 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 	srv := s.Underlying()
 	ctx := context.Background()
 
-	err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
+	_, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("CalibrationMode write: %v, want CONSTRAINT_ERROR", err)
@@ -112,7 +112,7 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})()
-	if err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
+	if _, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
 		t.Fatalf("Maintenance+Calibration write: %v", err)
 	}
 	if got := s.Get(); got.Mode != wcdef.ModeMaintenanceMode || got.ConfigStatus&wcdef.ConfigStatusOperational != 0 {

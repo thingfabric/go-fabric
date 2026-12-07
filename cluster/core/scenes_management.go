@@ -872,15 +872,9 @@ var scenesInst = mustInstance(scenesdef.Definition, specserver.Selection{
 })
 
 // MatterWrite implements [contract.ClusterServer]: nothing is writable.
-func (s *ScenesManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *ScenesManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := scenesInst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: ScenesManagement attribute 0x%04X is read-only", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *ScenesManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: ScenesManagement attribute 0x%04X is read-only", attrID), status: err}
 }
 
 // MatterReportable implements [contract.ClusterServer].

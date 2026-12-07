@@ -247,7 +247,7 @@ func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 // TestMatterWriteRefusesEveryAttribute pins the access column: the four
 // implemented attributes are "R V" and report UnsupportedWrite, while
 // the two writable ones this server does not implement report
-// UnsupportedAttribute — absent, not read-only. MatterWriteChanged answers
+// UnsupportedAttribute — absent, not read-only. MatterWrite answers
 // each with the same status, unchanged: the server stores no written value.
 func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
@@ -270,7 +270,7 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := srv.MatterWrite(context.Background(), tc.attrID, uint8(1))
+			_, err := srv.MatterWrite(context.Background(), tc.attrID, uint8(1))
 			var sc im.StatusCodeError
 			if !errors.As(err, &sc) {
 				t.Fatalf("err %v does not carry a Matter status code", err)
@@ -278,9 +278,10 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 			if got := sc.MatterStatusCode(); got != tc.want {
 				t.Errorf("MatterStatusCode() = %v, want %v", got, tc.want)
 			}
-			changed, err := srv.MatterWriteChanged(context.Background(), tc.attrID, uint8(1))
+			changedIDs, err := srv.MatterWrite(context.Background(), tc.attrID, uint8(1))
+			changed := len(changedIDs) > 0
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != tc.want || changed {
-				t.Errorf("MatterWriteChanged = %v, %v; want unchanged and %v", changed, err, tc.want)
+				t.Errorf("MatterWrite = %v, %v; want unchanged and %v", changed, err, tc.want)
 			}
 		})
 	}

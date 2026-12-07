@@ -441,7 +441,9 @@ func (s ownServer) MatterClusterID() datatype.ClusterID { return datatype.Cluste
 
 func (ownServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (ownServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (ownServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (ownServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 

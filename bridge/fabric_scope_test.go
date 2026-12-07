@@ -38,7 +38,11 @@ func (s hostListServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-func (hostListServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (hostListServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
 func (hostListServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }

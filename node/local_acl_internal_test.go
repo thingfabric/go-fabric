@@ -39,7 +39,7 @@ func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex datatype.Fabri
 				return acl, err
 			default:
 			}
-			if blockedIn("MatterWriteChanged") {
+			if blockedIn("(*AccessControl).MatterWrite") {
 				break
 			}
 		}
@@ -85,9 +85,12 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			admin := uint64(0x0000_0000_0000_1122)
 			written := make(chan error, 1)
 			go func() {
-				written <- n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
-					Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
-				}})
+				written <- func() error {
+					_, err := n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
+						Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
+					}})
+					return err
+				}()
 				close(port.release)
 			}()
 			<-done

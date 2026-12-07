@@ -111,7 +111,7 @@ func TestAccessControl_Extension_WriteAndReadBack(t *testing.T) {
 	entries := []core.AccessControlExtensionEntry{
 		{Data: data, FabricIndex: 1},
 	}
-	if err := ac.MatterWrite(ctx, 0x0001, entries); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, entries); err != nil {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 
@@ -143,7 +143,7 @@ func TestAccessControl_Extension_Write_InvalidTLV(t *testing.T) {
 	entries := []core.AccessControlExtensionEntry{
 		{Data: []byte{0x01, 0x02, 0x03}},
 	}
-	if err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite Extension with non-TLV Data: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 }
@@ -166,7 +166,7 @@ func TestAccessControl_Extension_Write_MoreThanOneEntryPerFabric(t *testing.T) {
 	}
 	// matter.js answers ConstraintError ("Extension list must contain a
 	// single entry", AccessControlServer.ts:356-357).
-	if err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite Extension with 2 entries: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 }
@@ -194,21 +194,21 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 	fab1 := im.WithFabricFilter(context.Background(), false, 1)
 
 	// First write: 0 -> 1 entry => Added.
-	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("first MatterWrite: unexpected error: %v", err)
 	}
 	// Rewriting the same list changes nothing and reports nothing — matter.js
 	// emits on extension$Changed only.
-	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("identical MatterWrite: unexpected error: %v", err)
 	}
 	// Second write: 1 -> 1 different entry => Changed.
 	other := []byte{0x17, 0x24, 0x01, 0x07, 0x18} // a list holding context tag 1 = 7
-	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: other}}); err != nil {
+	if _, err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: other}}); err != nil {
 		t.Fatalf("second MatterWrite: unexpected error: %v", err)
 	}
 	// Third write: 1 -> 0 entries => Removed.
-	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
+	if _, err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
 		t.Fatalf("third MatterWrite: unexpected error: %v", err)
 	}
 
@@ -265,7 +265,7 @@ func TestAccessControl_Extension_Write_TooLarge(t *testing.T) {
 	}
 	// Data is "max 128" in the model (access-control.element.ts:206), a
 	// constraint error.
-	if err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, entries); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite Extension with 129-byte Data: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 }
@@ -279,7 +279,7 @@ func TestAccessControl_RemoveFabricExtension_PurgesEntry(t *testing.T) {
 	ac := newAccessControl(t)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	data := encodeExtensionTLV(t)
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 	before := ac.MatterDataVersion()
@@ -314,7 +314,7 @@ func TestAccessControl_RemoveFabricExtension_ReusedFabricIndexDoesNotInheritStal
 
 	ac := newAccessControl(t)
 	ctxA := im.WithFabricFilter(context.Background(), true, 1)
-	if err := ac.MatterWrite(ctxA, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
+	if _, err := ac.MatterWrite(ctxA, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
 		t.Fatalf("controller A MatterWrite Extension: %v", err)
 	}
 
@@ -382,7 +382,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 2)
 	data := encodeExtensionTLV(t)
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 
@@ -413,11 +413,11 @@ func TestAccessControl_Extension_RejectsAnonymousListMembers(t *testing.T) {
 	ac := newAccessControl(t)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	badElem := []byte{0x17, 0x10, 0x02, 'h', 'i', 0x18}
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: badElem}}); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: badElem}}); statusOf(err) != im.StatusConstraintError {
 		t.Fatalf("an anonymous list member: %v (status %v), want CONSTRAINT_ERROR", err, statusOf(err))
 	}
 	okSingle := []byte{0x17, 0xD0, 0x00, 0x00, 0xF1, 0xFF, 0x01, 0x00, 0x02, 'h', 'i', 0x18}
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: okSingle}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: okSingle}}); err != nil {
 		t.Fatalf("a profile-tagged member was rejected: %v", err)
 	}
 }

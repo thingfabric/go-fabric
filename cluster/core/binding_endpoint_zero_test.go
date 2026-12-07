@@ -23,7 +23,7 @@ func TestBinding_EndpointAndClusterZeroArePresent(t *testing.T) {
 	b := sourcedBinding()
 	node, endpoint, cluster := datatype.NodeID(0x11), datatype.EndpointNumber(0), datatype.ClusterID(0)
 	write := []bindingdef.TargetStruct{{Node: &node, Endpoint: &endpoint, Cluster: &cluster, FabricIndex: 1}}
-	if err := b.MatterWrite(context.Background(), bindingdef.AttrBinding, write); err != nil {
+	if _, err := b.MatterWrite(context.Background(), bindingdef.AttrBinding, write); err != nil {
 		t.Fatal(err)
 	}
 	e := coreEntries(b)

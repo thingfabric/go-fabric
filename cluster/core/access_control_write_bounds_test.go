@@ -15,7 +15,7 @@ import (
 )
 
 // TestACLWriteRejectsInvalidTargetIDs is the boundary table of the ACL
-// write's target-id validation (AccessControl.MatterWriteChanged: the
+// write's target-id validation (AccessControl.MatterWrite: the
 // reserved endpoint 0xFFFF, aclIsValidClusterID, aclIsValidDeviceTypeID).
 // Each id sits on one side of one bound — the last accepted value and the
 // first refused one — so moving a bound by one, or dropping one clause of
@@ -85,7 +85,7 @@ func extensionList(t *testing.T, n int) []byte {
 }
 
 // TestACLExtensionDataBounds pins the Extension write's Data checks
-// (AccessControl.MatterWriteChanged's 128-byte limit and
+// (AccessControl.MatterWrite's 128-byte limit and
 // validateAccessControlExtensionData's shape). The size rows are valid
 // TLV lists, so only the length check can refuse the 129-byte one — the
 // existing TooLarge test sends 129 zero bytes, which the TLV check
@@ -112,7 +112,7 @@ func TestACLExtensionDataBounds(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
 			data := tc.data
-			err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, []core.AccessControlExtensionEntry{{Data: data}})
+			_, err := ac.MatterWrite(im.WithFabricFilter(context.Background(), true, 1), 0x0001, []core.AccessControlExtensionEntry{{Data: data}})
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("Data %s refused: %v", fmt.Sprintf("% X", data), err)

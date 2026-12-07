@@ -64,7 +64,7 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 		{fandef.AttrAirflowDirection, uint64(fandef.AirflowDirectionReverse)},
 	}
 	for _, w := range writes {
-		if err := srv.MatterWrite(ctx, w.attr, w.value); err != nil {
+		if _, err := srv.MatterWrite(ctx, w.attr, w.value); err != nil {
 			t.Fatalf("write 0x%04X: %v", w.attr, err)
 		}
 	}

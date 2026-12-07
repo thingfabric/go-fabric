@@ -324,20 +324,20 @@ func TestParityMatterJS_ColorControlStartUpColorTemperatureMireds(t *testing.T) 
 	if got := srv.MinWritePrivilege(attr); got != 4 {
 		t.Errorf("MinWritePrivilege = %d, want 4 (Manage, access RW VM)", got)
 	}
-	if err := srv.MatterWrite(context.Background(), attr, uint64(250)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), attr, uint64(250)); err != nil {
 		t.Fatalf("write 250: %v", err)
 	}
 	if v, _ := srv.MatterRead(attr); v != uint16(250) {
 		t.Errorf("after write 250 read %v", v)
 	}
 	for _, bad := range []any{uint64(0), uint64(65280)} {
-		err := srv.MatterWrite(context.Background(), attr, bad)
+		_, err := srv.MatterWrite(context.Background(), attr, bad)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("write %v = %v, want CONSTRAINT_ERROR", bad, err)
 		}
 	}
-	if err := srv.MatterWrite(context.Background(), attr, nil); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), attr, nil); err != nil {
 		t.Fatalf("write null: %v", err)
 	}
 	if v, _ := srv.MatterRead(attr); v != nil {

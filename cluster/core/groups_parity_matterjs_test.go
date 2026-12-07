@@ -78,7 +78,7 @@ func (f *groupsFixture) mapGroups(t *testing.T, first, last uint16) {
 	for gid := first; gid <= last; gid++ {
 		keyMap = append(keyMap, core.GroupKeyMapStruct{GroupID: datatype.GroupID(gid), GroupKeySetID: 0x10})
 	}
-	if err := f.gkm.MatterWrite(f.ctx, 0x0000, keyMap); err != nil {
+	if _, err := f.gkm.MatterWrite(f.ctx, 0x0000, keyMap); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -297,7 +297,7 @@ func TestGroupsRejectsWrongFieldsAndUnknownCommands(t *testing.T) {
 	if _, status := f.invoke(t, f.ep3, 0x09, nil); status != im.StatusUnsupportedCommand {
 		t.Errorf("unknown command: %v, want UnsupportedCommand", status)
 	}
-	if err := f.ep3.MatterWrite(f.ctx, 0x0000, uint8(0)); err == nil {
+	if _, err := f.ep3.MatterWrite(f.ctx, 0x0000, uint8(0)); err == nil {
 		t.Error("NameSupport accepted a write")
 	}
 	if _, err := core.NewGroups(3, nil, nil); err == nil {

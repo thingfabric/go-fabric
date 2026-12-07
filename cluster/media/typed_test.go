@@ -62,7 +62,7 @@ func invokeOK(cmdID datatype.CommandID, fields any) func(tb testing.TB, srv cont
 func refusedWrite(attrID datatype.AttributeID, value any) spectest.OriginCase {
 	return spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 		tb.Helper()
-		if err := srv.MatterWrite(context.Background(), attrID, value); err == nil {
+		if _, err := srv.MatterWrite(context.Background(), attrID, value); err == nil {
 			tb.Fatalf("a write of the read-only attribute 0x%04X succeeded", attrID)
 		}
 	}}

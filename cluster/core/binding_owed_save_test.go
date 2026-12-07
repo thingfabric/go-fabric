@@ -117,7 +117,7 @@ func (p owedFabrics) ListFabrics(context.Context) ([]store.FabricRecord, error) 
 // TestBindingUnchangedWritesSettleAnOwedSave (R4-store-4001) holds every
 // write route to the promise of the saveOwed field: a write that changes
 // nothing still stores the list when a drop's save is owed. A local
-// MatterWriteChanged and a controller's request write compare the held
+// MatterWrite and a controller's request write compare the held
 // entries before replace and returned there without the settle.
 func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	t.Parallel()
@@ -126,12 +126,12 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 		"SetAttributes": func(_ context.Context, b *Binding) error {
 			return b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{kept}})
 		},
-		"local MatterWriteChanged": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWriteChanged(ctx, bindingAttrBinding, []TargetStruct{kept})
+		"local MatterWrite": func(ctx context.Context, b *Binding) error {
+			_, err := b.MatterWrite(ctx, bindingAttrBinding, []TargetStruct{kept})
 			return err
 		},
 		"request write of the remaining fabric": func(ctx context.Context, b *Binding) error {
-			_, err := b.MatterWriteChanged(im.WithFabricFilter(ctx, true, 1), bindingAttrBinding, []TargetStruct{kept})
+			_, err := b.MatterWrite(im.WithFabricFilter(ctx, true, 1), bindingAttrBinding, []TargetStruct{kept})
 			return err
 		},
 	}
@@ -204,7 +204,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.MatterDropFabric(ctx, 3); err == nil {
 		t.Fatal("the install's drop answered nil")
 	}
-	if _, err := b.MatterWriteChanged(im.WithFabricFilter(ctx, true, 3), bindingAttrBinding, []TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(im.WithFabricFilter(ctx, true, 3), bindingAttrBinding, []TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 0 {

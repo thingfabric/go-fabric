@@ -216,7 +216,7 @@ func TestGencomm_ReadUnknownAttr(t *testing.T) {
 func TestGencomm_WriteBreadcrumbValid(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	if err := gc.MatterWrite(context.Background(), 0x0000, uint64(42)); err != nil {
+	if _, err := gc.MatterWrite(context.Background(), 0x0000, uint64(42)); err != nil {
 		t.Fatalf("MatterWrite Breadcrumb: %v", err)
 	}
 	v, ok := gc.MatterRead(0x0000)
@@ -233,7 +233,7 @@ func TestGencomm_WriteBreadcrumbWrongType(t *testing.T) {
 	gc := defaultGencomm(t)
 	// A written value of the wrong Go type answers INVALID_DATA_TYPE for
 	// the path (owner decision 234; review II, W6-test-17, R2-P6-err-3112).
-	err := gc.MatterWrite(context.Background(), 0x0000, "not-a-uint64")
+	_, err := gc.MatterWrite(context.Background(), 0x0000, "not-a-uint64")
 	if specserver.StatusOf(err) != im.StatusInvalidDataType {
 		t.Fatalf("Breadcrumb of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidDataType)
 	}
@@ -243,7 +243,7 @@ func TestGencomm_WriteReadOnlyAttr(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	// RegulatoryConfig (0x0002) is read-only via MatterWrite.
-	err := gc.MatterWrite(context.Background(), 0x0002, uint8(1))
+	_, err := gc.MatterWrite(context.Background(), 0x0002, uint8(1))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("write to read-only RegulatoryConfig: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -950,7 +950,7 @@ func TestGencomm_Concurrent_Race(t *testing.T) {
 				_, _ = gc.MatterRead(0x0000)
 				_, _ = gc.MatterRead(0x0002)
 			case 2:
-				_ = gc.MatterWrite(ctx, 0x0000, uint64(99))
+				_, _ = gc.MatterWrite(ctx, 0x0000, uint64(99))
 			}
 		}(i)
 	}
@@ -1005,7 +1005,7 @@ func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
 	gc := defaultGencomm(t)
 	ctx := context.Background()
 	defer func() { _ = gc.Close(ctx) }()
-	if err := gc.MatterWrite(ctx, 0x0000, uint64(5)); err != nil {
+	if _, err := gc.MatterWrite(ctx, 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	_ = gc.ArmOnPaseSession(ctx, 0)
@@ -1324,12 +1324,12 @@ func TestGeneralCommissioningReportsAWrittenBreadcrumb(t *testing.T) {
 	unsub := gc.OnAttributeChange(func(c contract.Change) { got = append(got, c.Attributes) })
 	ctx := context.Background()
 	for _, v := range []uint64{6, 6, 0} {
-		if err := gc.MatterWrite(ctx, 0x0000, v); err != nil {
+		if _, err := gc.MatterWrite(ctx, 0x0000, v); err != nil {
 			t.Fatal(err)
 		}
 	}
 	unsub()
-	if err := gc.MatterWrite(ctx, 0x0000, uint64(9)); err != nil {
+	if _, err := gc.MatterWrite(ctx, 0x0000, uint64(9)); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || !slices.Equal(got[0], []datatype.AttributeID{0x0000}) || !slices.Equal(got[1], []datatype.AttributeID{0x0000}) {
@@ -1399,14 +1399,14 @@ func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{})
 		ctx := context.Background()
 		v0 := gc.MatterDataVersion()
-		if err := gc.MatterWrite(ctx, 0x0000, uint64(6)); err != nil {
+		if _, err := gc.MatterWrite(ctx, 0x0000, uint64(6)); err != nil {
 			t.Fatal(err)
 		}
 		v1 := gc.MatterDataVersion()
 		if v1 == v0 {
 			t.Fatalf("DataVersion %d unchanged after the Breadcrumb moved 0 -> 6", v1)
 		}
-		if err := gc.MatterWrite(ctx, 0x0000, uint64(6)); err != nil {
+		if _, err := gc.MatterWrite(ctx, 0x0000, uint64(6)); err != nil {
 			t.Fatal(err)
 		}
 		if v2 := gc.MatterDataVersion(); v2 != v1 {

@@ -34,7 +34,7 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	if l, isList := got.(spec.List[fixedlabeldef.LabelStruct]); !ok || !isList || !slices.Equal(l, want) {
 		t.Errorf("LabelList %#v", got)
 	}
-	err = srv.MatterWrite(context.Background(), fixedlabeldef.AttrLabelList, spec.List[fixedlabeldef.LabelStruct]{})
+	_, err = srv.MatterWrite(context.Background(), fixedlabeldef.AttrLabelList, spec.List[fixedlabeldef.LabelStruct]{})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write LabelList: %v", err)

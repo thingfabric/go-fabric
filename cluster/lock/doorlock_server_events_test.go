@@ -302,7 +302,7 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 	} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 5)
-		if err := srv.MatterWrite(context.Background(), lockdef.AttrOperatingMode, uint8(3)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), lockdef.AttrOperatingMode, uint8(3)); err != nil {
 			t.Fatalf("write OperatingMode=3: %v", err)
 		}
 		_, err := srv.MatterInvoke(fabricCtx(), tc.cmdID, nil)

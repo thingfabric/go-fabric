@@ -15,8 +15,8 @@ import (
 // [ClusterDataVersion] contract. Every attribute write that changed a
 // value SHOULD call [DataVersionTracker.Bump] so subscribers see a fresh
 // version number in their cached state; a write that changed nothing
-// leaves it, and a server that says so implements
-// [ChangeReportingWriter].
+// leaves it, and the server's [ClusterServer.MatterWrite] answers it
+// with an empty changed.
 //
 // A cluster's data version is a Matter concept, so the counter lives
 // with the other Matter port contracts rather than in the host type

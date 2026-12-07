@@ -157,14 +157,14 @@ func TestColorControlNegativeWrites(t *testing.T) {
 		ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime, ccdef.AttrColorLoopStartEnhancedHue,
 		ccdef.AttrColorLoopStoredEnhancedHue, ccdef.AttrColorCapabilities, ccdef.AttrRemainingTime,
 	} {
-		if err := srv.MatterWrite(context.Background(), id, uint64(1)); !statusIs(err, im.StatusUnsupportedWrite) {
+		if _, err := srv.MatterWrite(context.Background(), id, uint64(1)); !statusIs(err, im.StatusUnsupportedWrite) {
 			t.Errorf("write 0x%04X: %v, want UNSUPPORTED_WRITE", id, err)
 		}
 	}
-	if err := srv.MatterWrite(context.Background(), ccdef.AttrDriftCompensation, uint64(1)); !statusIs(err, im.StatusUnsupportedAttribute) {
+	if _, err := srv.MatterWrite(context.Background(), ccdef.AttrDriftCompensation, uint64(1)); !statusIs(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("write DriftCompensation (not served): %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
-	if err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
+	if _, err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
 		t.Errorf("Options 0x02: %v, want CONSTRAINT_ERROR", err)
 	}
 	if got := srv.MinWritePrivilege(ccdef.AttrOptions); got != 3 {
@@ -174,7 +174,7 @@ func TestColorControlNegativeWrites(t *testing.T) {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
 	xyOnly := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy})
-	if err := xyOnly.MatterWrite(context.Background(), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, im.StatusUnsupportedAttribute) {
+	if _, err := xyOnly.MatterWrite(context.Background(), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("StartUpColorTemperatureMireds without CT: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 }

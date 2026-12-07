@@ -30,7 +30,9 @@ type rearmingServer struct {
 func (*rearmingServer) MatterClusterID() datatype.ClusterID         { return 0x0099 }
 func (*rearmingServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
 
-func (*rearmingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*rearmingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*rearmingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

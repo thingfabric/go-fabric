@@ -49,8 +49,8 @@ func (s *scriptedOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s *scriptedOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return errors.New("read-only")
+func (s *scriptedOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
 // busyError is a StatusResponseError(Busy) (im.StatusCodeError).

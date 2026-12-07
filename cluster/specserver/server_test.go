@@ -149,7 +149,7 @@ func TestServerWrite(t *testing.T) {
 	ctx := context.Background()
 
 	v0 := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 		t.Fatal(err)
 	}
 	v1 := srv.MatterDataVersion()
@@ -159,10 +159,10 @@ func TestServerWrite(t *testing.T) {
 	if len(seen) != 1 || !slices.Equal(seen[0], []datatype.AttributeID{hepa.AttrLastChangedTime}) {
 		t.Errorf("notified %v", seen)
 	}
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err != nil || srv.MatterDataVersion() != v1 || len(seen) != 1 {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err != nil || srv.MatterDataVersion() != v1 || len(seen) != 1 {
 		t.Errorf("an equal write changes nothing: %v, %d notifications", err, len(seen))
 	}
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, ok := srv.MatterRead(hepa.AttrLastChangedTime); !ok || got != nil {
@@ -173,7 +173,7 @@ func TestServerWrite(t *testing.T) {
 	}
 
 	sk.err = errors.New("flash")
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, sk.err) {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, sk.err) {
 		t.Errorf("sink refusal: %v", err)
 	}
 	if got, _ := srv.MatterRead(hepa.AttrLastChangedTime); got != nil {
@@ -189,7 +189,7 @@ func TestServerWrite(t *testing.T) {
 		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
 		{hepa.AttrInPlaceIndicator, true, im.StatusUnsupportedAttribute},
 	} {
-		if err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
+		if _, err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
 			t.Errorf("write 0x%04X = %v: %v", c.attr, c.value, err)
 		}
 	}

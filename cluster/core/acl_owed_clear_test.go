@@ -86,7 +86,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
 		ctx := im.WithFabricFilter(context.Background(), true, 2)
-		if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
+		if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
 			t.Fatal(err)
 		}
 		afterRestart(t, st)

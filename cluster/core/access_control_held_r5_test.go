@@ -67,7 +67,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Run("written", func(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
-		if err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
 			t.Fatal(err)
 		}
 		st.removeFabric(uint8(f))
@@ -77,15 +77,15 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Run("emptied, then written again", func(t *testing.T) {
 		t.Parallel()
 		a, st, heard := setup(t)
-		if err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.MatterWrite(wctx, accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+		if _, err := a.MatterWrite(wctx, accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.
 		dropReports(t, a, heard, nil)
-		if err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
+		if _, err := a.MatterWrite(wctx, accessControlAttrACL, rows); err != nil {
 			t.Fatal(err)
 		}
 		st.removeFabric(uint8(f))

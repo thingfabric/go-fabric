@@ -30,10 +30,10 @@ func TestPumpOrigins(t *testing.T) {
 	if err := pumpdef.Wrap(srv).Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMaximum {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMaximum {
 		t.Errorf("controller write: %v, the source holds mode %d, want Maximum", err, d.st.OperationMode)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); err == nil {
 		t.Error("a write of the read-only Capacity succeeded")
 	}
 }

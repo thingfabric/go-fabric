@@ -65,7 +65,9 @@ func (d *dial) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return d.value, attrID == 0
 }
 
-func (*dial) MatterWrite(context.Context, datatype.AttributeID, any) error       { return nil }
+func (*dial) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 func (*dial) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 func (*dial) MatterReportable() []datatype.AttributeID                           { return []datatype.AttributeID{0} }
 

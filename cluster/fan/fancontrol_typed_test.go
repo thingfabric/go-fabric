@@ -92,13 +92,13 @@ func TestTypedFanServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	applied = len(d.applied)
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(90)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(90)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 	if len(d.applied) != applied {
 		t.Error("a vetoed write reached the StateSource")
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
 		t.Errorf("an accepted write: %v, %d applied", err, len(d.applied)-applied)
 	}
 	if len(seen) != 2 || datatype.AttributeID(seen[0]) != fandef.AttrPercentSetting {

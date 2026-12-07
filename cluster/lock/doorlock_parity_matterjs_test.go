@@ -256,7 +256,7 @@ func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &stubSource{observed: true}})
 	ctx := context.Background()
 	for _, mode := range []uint8{0, 3} {
-		if err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode); err != nil {
+		if _, err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode); err != nil {
 			t.Fatalf("write OperatingMode=%d: %v", mode, err)
 		}
 		if v, _ := srv.MatterRead(lockdef.AttrOperatingMode); v != mode {
@@ -264,16 +264,16 @@ func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 		}
 	}
 	for _, mode := range []uint8{1, 2, 4, 5} {
-		err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode)
+		_, err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode)
 		var st interface{ MatterStatusCode() im.StatusCode }
 		if !errors.As(err, &st) || st.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("write OperatingMode=%d: %v, want ConstraintError", mode, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, lockdef.AttrLockState, uint8(1)); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, lockdef.AttrLockState, uint8(1)); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("LockState write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
-	if err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, "normal"); err == nil {
+	if _, err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, "normal"); err == nil {
 		t.Error("a non-numeric OperatingMode was accepted")
 	}
 }

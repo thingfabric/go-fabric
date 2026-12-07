@@ -133,7 +133,7 @@ func newUnoccupiedPreset() tdef.PresetStruct {
 
 func stage(t *testing.T, s *ThermostatServer, attr datatype.AttributeID, v any) {
 	t.Helper()
-	if err := s.MatterWrite(peerContext(), attr, v); err != nil {
+	if _, err := s.MatterWrite(peerContext(), attr, v); err != nil {
 		t.Fatalf("staging 0x%04X: %v", attr, err)
 	}
 }

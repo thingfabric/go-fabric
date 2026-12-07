@@ -120,13 +120,13 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if w.MinInvokePrivilege(netcommdef.CmdConnectNetwork) != 5 || w.MatterClusterID() != netcommClusterID || w.MatterDataVersion() == 0 || len(w.MatterAttributes()) == 0 || len(w.MatterReportable()) == 0 {
 		t.Fatal("privileges or identity")
 	}
-	if err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
+	if _, err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
 		t.Fatalf("InterfaceEnabled false without a switch: %v, want INVALID_ACTION", err)
 	}
-	if err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, 1); err == nil {
+	if _, err := w.MatterWrite(context.Background(), netcommAttrInterfaceEnabled, 1); err == nil {
 		t.Fatal("a non-bool write accepted")
 	}
-	if err := w.MatterWrite(context.Background(), netcommAttrMaxNetworks, uint8(2)); wifiStatusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := w.MatterWrite(context.Background(), netcommAttrMaxNetworks, uint8(2)); wifiStatusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Fatalf("MaxNetworks written: %v, want UNSUPPORTED_WRITE", err)
 	}
 	// A refusal the definition does not judge is still the server's
@@ -150,7 +150,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	t.Parallel()
 	w, _ := newSwitchingWiFiNC(t)
 	before := w.MatterDataVersion()
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: true}); err != nil {
@@ -159,7 +159,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	if got := w.MatterDataVersion(); got != before {
 		t.Errorf("an unchanged InterfaceEnabled moved the DataVersion %d -> %d", before, got)
 	}
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.MatterDataVersion(); got != before+1 {
@@ -223,10 +223,10 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 	var crumbs []uint64
 	w, _ := newWiFiNC(t, &armed, &crumbs)
 	before := w.MatterDataVersion()
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
 		t.Fatalf("InterfaceEnabled false: %v, want INVALID_ACTION", err)
 	}
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatalf("InterfaceEnabled true: %v", err)
 	}
 	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: false}); err == nil {
@@ -258,7 +258,7 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 		v, _ := w.MatterRead(netcommAttrInterfaceEnabled)
 		return v
 	}
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := d.switched(); len(got) != 0 {
@@ -266,11 +266,11 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	}
 
 	d.answer(errors.New("rfkill"))
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err == nil || errors.As(err, new(im.StatusCodeError)) {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err == nil || errors.As(err, new(im.StatusCodeError)) {
 		t.Fatalf("a switch the driver failed: %v, want FAILURE", err)
 	}
 	d.answer(fmt.Errorf("not now: %w", errors.ErrUnsupported))
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusInvalidAction {
 		t.Fatalf("a switch the driver cannot carry out: %v, want INVALID_ACTION", err)
 	}
 	if v := read(); v != true {
@@ -279,7 +279,7 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 
 	d.answer(nil)
 	before := w.MatterDataVersion()
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(); v != false || w.MatterDataVersion() != before+1 {

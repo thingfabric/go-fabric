@@ -840,33 +840,23 @@ func (w *WiFiNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any,
 }
 
 // MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136):
-// [WiFiNetworkCommissioning.switchInterface].
-func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+// [WiFiNetworkCommissioning.switchInterface], changed when it moved
+// InterfaceEnabled — the comparison that advances the server's own
+// version.
+func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := wifiNetcommInst.ValidateWrite(attrID, value, nil)
-		return refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return nil, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
 	}
-	_, err := w.switchInterface(ctx, v)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [WiFiNetworkCommissioning.MatterWrite], changed when it moved
-// InterfaceEnabled — the comparison that advances the server's own
-// version ([WiFiNetworkCommissioning.switchInterface]).
-func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	if attrID != netcommAttrInterfaceEnabled {
-		return false, w.MatterWrite(ctx, attrID, value)
+	changed, err := w.switchInterface(ctx, v)
+	if err != nil || !changed {
+		return nil, err
 	}
-	v, ok := value.(bool)
-	if !ok {
-		return false, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
-	}
-	return w.switchInterface(ctx, v)
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter] for InterfaceEnabled,

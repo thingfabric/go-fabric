@@ -40,7 +40,7 @@ func TestMicrowaveOvenControlOrigins(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), mwo.AttrCookTime, uint32(60)); err == nil {
+			if _, err := srv.MatterWrite(context.Background(), mwo.AttrCookTime, uint32(60)); err == nil {
 				tb.Fatal("a write of the read-only CookTime succeeded")
 			}
 		}},

@@ -552,30 +552,25 @@ func (e otaStatusError) MatterStatusCode() im.StatusCode { return e.code }
 // MatterWrite implements [contract.ClusterServer]. Only DefaultOTAProviders
 // is writable: a fabric-scoped list, so the written entries replace the
 // accessing fabric's, stamped with its FabricIndex.
-func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := r.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [OTASoftwareUpdateRequestor.MatterWrite], changed when it
+//
+// It names the written attribute when it
 // stored the entries — they differed from the accessing fabric's held
 // ones, wherever those sit in the list. Entries equal to the held ones
 // are not stored, advance no version and report nothing; the read, the
 // comparison and the store hold writeMu, and the entries replace the
 // fabric's own in the list as it is when the write commits.
-func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != otadef.AttrDefaultOtaProviders {
 		_, err := r.ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), status: err}
 	}
 	_, fabric := im.FabricFilterFromContext(ctx)
 	if fabric == 0 {
-		return false, otaStatusError{im.StatusUnsupportedAccess, "DefaultOTAProviders written without an accessing fabric"}
+		return nil, otaStatusError{im.StatusUnsupportedAccess, "DefaultOTAProviders written without an accessing fabric"}
 	}
 	written, ok := value.(spec.List[otadef.ProviderLocation])
 	if !ok {
-		return false, otaStatusError{im.StatusConstraintError, fmt.Sprintf("DefaultOTAProviders value %T", value)}
+		return nil, otaStatusError{im.StatusConstraintError, fmt.Sprintf("DefaultOTAProviders value %T", value)}
 	}
 	entries := make(spec.List[otadef.ProviderLocation], len(written))
 	for i, e := range written {
@@ -583,7 +578,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 		entries[i] = e
 	}
 	if _, err := r.ValidateWrite(attrID, entries, nil); err != nil {
-		return false, err
+		return nil, err
 	}
 
 	r.writeMu.Lock()
@@ -606,7 +601,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	// at db021da0, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
-		return false, nil
+		return nil, nil
 	}
 
 	// #assertDefaultOtaProviders (:339-349): one entry per FabricIndex.
@@ -614,7 +609,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	for _, p := range next {
 		if seen[p.FabricIndex] {
 			r.writeMu.Unlock()
-			return false, otaStatusError{im.StatusConstraintError, fmt.Sprintf("Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)}
+			return nil, otaStatusError{im.StatusConstraintError, fmt.Sprintf("Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)}
 		}
 		seen[p.FabricIndex] = true
 	}
@@ -626,7 +621,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 		}
 		if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), fabric, rows); err != nil {
 			r.writeMu.Unlock()
-			return false, otaStatusError{im.StatusFailure, err.Error()}
+			return nil, otaStatusError{im.StatusFailure, err.Error()}
 		}
 	}
 	// The entries replace the fabric's own in the list as it is now: a
@@ -641,7 +636,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	r.writeMu.Unlock()
 	r.NotifyFrom(contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
 	r.handleUpdatedDefaultOtaProviders(ctx, fabric, entries)
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // handleUpdatedDefaultOtaProviders mirrors #handleUpdatedDefaultOtaProviders

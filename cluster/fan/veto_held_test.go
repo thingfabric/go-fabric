@@ -37,7 +37,7 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 		default:
 			t.Fatalf("0x%04X reads %T", id, v)
 		}
-		if err := srv.MatterWrite(ctx, id, w); err != nil {
+		if _, err := srv.MatterWrite(ctx, id, w); err != nil {
 			t.Errorf("held 0x%04X: %v", id, err)
 		}
 	}
@@ -55,7 +55,7 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 		{uint32(fandef.AttrWindSetting), uint64(fandef.WindNaturalWind)},
 		{uint32(fandef.AttrAirflowDirection), 1},
 	} {
-		if err := srv.MatterWrite(ctx, datatype.AttributeID(c.id), c.v); !errors.Is(err, refusal) {
+		if _, err := srv.MatterWrite(ctx, datatype.AttributeID(c.id), c.v); !errors.Is(err, refusal) {
 			t.Errorf("change of 0x%04X: %v, want the veto", c.id, err)
 		}
 	}

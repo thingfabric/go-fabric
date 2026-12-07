@@ -88,7 +88,7 @@ func TestTimeSync_WriteReturnsError(t *testing.T) {
 	for attrID, want := range map[uint32]im.StatusCode{
 		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
 	} {
-		err := ts.MatterWrite(context.Background(), datatype.AttributeID(attrID), nil)
+		_, err := ts.MatterWrite(context.Background(), datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}

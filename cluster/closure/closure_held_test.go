@@ -72,7 +72,7 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 
 // TestClosureWritesAndTimedCommands: every attribute of both clusters is
 // read-only, so a write is refused and changes nothing, through
-// MatterWriteChanged too; MoveTo and Calibrate are timed, Stop is not.
+// MatterWrite too; MoveTo and Calibrate are timed, Stop is not.
 func TestClosureWritesAndTimedCommands(t *testing.T) {
 	t.Parallel()
 	ctrl, _, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
@@ -80,11 +80,12 @@ func TestClosureWritesAndTimedCommands(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		w    interface {
-			MatterWriteChanged(context.Context, datatype.AttributeID, any) (bool, error)
+			MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
 		}
 		attr datatype.AttributeID
 	}{{"ClosureControl", ctrl, closuredef.AttrMainState}, {"ClosureDimension", dim, cd.AttrCurrentState}} {
-		changed, err := tc.w.MatterWriteChanged(context.Background(), tc.attr, uint8(1))
+		changedIDs, err := tc.w.MatterWrite(context.Background(), tc.attr, uint8(1))
+		changed := len(changedIDs) > 0
 		var sc im.StatusCodeError
 		if changed || !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedWrite {
 			t.Errorf("%s: write of attribute 0x%04X: changed %t, %v; want UNSUPPORTED_WRITE", tc.name, tc.attr, changed, err)

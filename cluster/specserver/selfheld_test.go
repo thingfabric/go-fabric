@@ -190,7 +190,7 @@ func TestSelfHeld(t *testing.T) {
 
 	refusal := errors.New("locked")
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return refusal })
-	if err := s.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, refusal) {
+	if _, err := s.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 }

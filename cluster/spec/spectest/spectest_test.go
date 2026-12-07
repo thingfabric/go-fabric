@@ -128,12 +128,18 @@ func (f *fake) MatterRead(id datatype.AttributeID) (any, bool) {
 	return f.ReadGlobal(id)
 }
 
-func (f *fake) MatterWrite(_ context.Context, id datatype.AttributeID, v any) error {
+func (f *fake) MatterWrite(_ context.Context, id datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	if f.spoilWrites {
-		return f.writeErr
+		if err := f.writeErr; err != nil {
+			return nil, err
+		}
+		return []datatype.AttributeID{id}, nil
 	}
 	_, err := f.ValidateWrite(id, v, nil)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return []datatype.AttributeID{id}, nil
 }
 
 func (*fake) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }

@@ -69,7 +69,8 @@ func newAccessControl(t *testing.T) *core.AccessControl {
 
 // writeACL is a convenience wrapper for MatterWrite(ctx, 0x0000, entries).
 func writeACL(ac *core.AccessControl, entries []core.AccessControlEntryStruct) error {
-	return ac.MatterWrite(context.Background(), 0x0000, entries)
+	_, err := ac.MatterWrite(context.Background(), 0x0000, entries)
+	return err
 }
 
 // newAccessControlWithStore builds an AccessControl backed by the
@@ -293,7 +294,7 @@ func TestAccessControl_ACLWriteValidation(t *testing.T) {
 				ctx = im.WithFabricFilter(ctx, false, tc.fabricIndex)
 			}
 
-			err := ac.MatterWrite(ctx, 0x0000, tc.entries)
+			_, err := ac.MatterWrite(ctx, 0x0000, tc.entries)
 
 			if tc.wantErr {
 				if err == nil {
@@ -596,7 +597,7 @@ func TestAccessControl_ACLWriteEmitsEntryChanged(t *testing.T) {
 			if tc.pase {
 				ctx = im.WithAuthModePASE(ctx)
 			}
-			if err := ac.MatterWrite(ctx, 0x0000, newEntries); err != nil {
+			if _, err := ac.MatterWrite(ctx, 0x0000, newEntries); err != nil {
 				t.Fatalf("MatterWrite: %v", err)
 			}
 
@@ -743,7 +744,7 @@ func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 	}
 
 	ctx := im.WithFabricFilter(context.Background(), false, sessionFabric)
-	if err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
 		t.Fatalf("MatterWrite: unexpected error: %v", err)
 	}
 
@@ -781,7 +782,7 @@ func TestAccessControl_ACLWrite_CtxFabricBeatsCurrentFabric(t *testing.T) {
 		{Privilege: 5, AuthMode: 2, Subjects: []uint64{0xCAFE}, FabricIndex: 0},
 	}
 	ctx := im.WithFabricFilter(context.Background(), false, 4) // current CASE session
-	if err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0000, entries); err != nil {
 		t.Fatalf("MatterWrite: unexpected error: %v", err)
 	}
 
@@ -998,7 +999,7 @@ func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 		{"Extension", 0x0001, im.StatusInvalidDataType},
 		{"SubjectsPerAccessControlEntry", 0x0002, im.StatusUnsupportedWrite},
 	} {
-		err := ac.MatterWrite(context.Background(), tc.attr, "not a slice")
+		_, err := ac.MatterWrite(context.Background(), tc.attr, "not a slice")
 		if got := specserver.StatusOf(err); got != tc.want {
 			t.Errorf("MatterWrite(%s, wrong type): status %v (%v), want %v", tc.name, got, err, tc.want)
 		}
@@ -1071,12 +1072,12 @@ func TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess(t *testi
 		{},
 		{{Privilege: 5, AuthMode: 2, Subjects: []uint64{1}, FabricIndex: 2}},
 	} {
-		if err := ac.MatterWrite(noFabric, 0x0000, entries); statusOf(err) != im.StatusUnsupportedAccess {
+		if _, err := ac.MatterWrite(noFabric, 0x0000, entries); statusOf(err) != im.StatusUnsupportedAccess {
 			t.Errorf("ACL write %+v without accessing fabric = %v, want UnsupportedAccess", entries, err)
 		}
 	}
 	ext := []core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}, FabricIndex: 2}}
-	if err := ac.MatterWrite(noFabric, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
+	if _, err := ac.MatterWrite(noFabric, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Extension write without accessing fabric = %v, want UnsupportedAccess", err)
 	}
 	if st.replaced != 0 {
@@ -1111,7 +1112,7 @@ func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	err = ac.MatterWrite(context.Background(), 0xDEAD, "any")
+	_, err = ac.MatterWrite(context.Background(), 0xDEAD, "any")
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("MatterWrite(unknown attr): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -1308,7 +1309,7 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 	list := append([]core.AccessControlEntryStruct(nil), cur.([]core.AccessControlEntryStruct)...)
 	list = append(list, core.AccessControlEntryStruct{Privilege: 3, AuthMode: 3, FabricIndex: 1})
 	ctx := im.WithListAppendWrite(im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 112233, nil))
-	if err := ac.MatterWrite(ctx, 0x0000, list); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0000, list); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
 	emitter.mu.Lock()

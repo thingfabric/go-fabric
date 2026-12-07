@@ -94,7 +94,7 @@ func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 		calls++
 		return errors.New("vetoed")
 	})
-	if err := srv.MatterWrite(context.Background(), msdef.AttrCurrentMode, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(context.Background(), msdef.AttrCurrentMode, uint8(1)); err == nil {
 		t.Fatal("MatterWrite of a read-only attribute succeeded")
 	}
 	if calls != 0 {

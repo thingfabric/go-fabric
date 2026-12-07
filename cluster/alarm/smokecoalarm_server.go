@@ -561,13 +561,8 @@ func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 // (access "RW VM"). The definition checks the write — served, writable, a
 // SensitivityEnum member, as matter.js validates an enum write before any
 // behavior runs and answers ConstraintError otherwise.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it reached the host's
+//
+// It names the written attribute when it reached the host's
 // setter. The written level, checked, is compared with the one the host's
 // state holds before the host is called: the held level reaches no setter
 // and answers unchanged; another is applied and answers changed,
@@ -579,26 +574,26 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // db021da0, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
 // a write (packages/node/src/behaviors/smoke-co-alarm/
 // SmokeCoAlarmServer.ts:18-42).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	n, _ := v.(uint64)               // an enum8 per ValidateWrite
 	level := sdef.SensitivityEnum(n) //nolint:gosec // an enum8 per ValidateWrite
 	if s.state().SmokeSensitivityLevel == level {
-		return false, nil
+		return nil, nil
 	}
 	// The host's veto hears a change only ([specserver.WriteVeto.Check]).
 	if err := s.veto.Check(ctx, attrID, spec.Stored(sdef.Definition.Attribute(attrID).Type, v)); err != nil {
-		return false, err
+		return nil, err
 	}
 	setter, _ := s.src.(sdef.SensitivitySetter) // guaranteed by NewServer
 	if err := setter.SetSmokeSensitivityLevel(ctx, level); err != nil {
-		return false, fmt.Errorf("alarm: SmokeSensitivityLevel write: %w", err)
+		return nil, fmt.Errorf("alarm: SmokeSensitivityLevel write: %w", err)
 	}
 	s.tracker().Bump()
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:

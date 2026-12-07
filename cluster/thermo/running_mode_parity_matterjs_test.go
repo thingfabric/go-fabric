@@ -24,7 +24,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 		v, _ := srv.MatterRead(tdef.AttrThermostatRunningMode)
 		return v.(uint8)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
 		t.Fatal(err)
 	}
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeHeat) {
@@ -42,7 +42,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	}
 	wantIDs(t, rec.take(), uint32(tdef.EventSystemModeChange), uint32(tdef.EventRunningModeChange))
 
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
 		t.Fatal(err)
 	}
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeCool) {

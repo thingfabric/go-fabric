@@ -611,22 +611,9 @@ func nullableLevel(level uint8, known bool) (any, bool) {
 	return level, true
 }
 
-// MatterWrite applies the writable attributes: Options and OnLevel
-// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [Config.Lighting].
-// The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
-// otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
-// OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
-// nullable uint8 range of StartUpCurrentLevel; the Options bits the
-// FeatureMap does not make conformant are the server's to refuse.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it moved the attribute — the
+// writeChanged applies the write, changed when it moved the attribute — the
 // comparison that gives the commit its verdict and notifies.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, s.peer)
 	if err != nil {
 		return false, err
@@ -663,6 +650,23 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 		}
 		return changed, nil
 	}
+}
+
+// MatterWrite applies the writable attributes: Options and OnLevel
+// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [Config.Lighting].
+// The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
+// otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
+// OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
+// nullable uint8 range of StartUpCurrentLevel; the Options bits the
+// FeatureMap does not make conformant are the server's to refuse.
+//
+// It names the written attribute when [Server.writeChanged] reports a change.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // equalLevel reports whether two nullable levels are the same value.

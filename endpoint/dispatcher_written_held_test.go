@@ -36,9 +36,9 @@ func (s *heldStub) MatterRead(a datatype.AttributeID) (any, bool) {
 }
 func (s *heldStub) MatterReportable() []datatype.AttributeID { return s.attrs }
 func (s *heldStub) MatterAttributes() []datatype.AttributeID { return s.attrs }
-func (s *heldStub) MatterWrite(context.Context, datatype.AttributeID, any) error {
+func (s *heldStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	s.writes++
-	return nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

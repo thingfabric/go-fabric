@@ -113,7 +113,7 @@ func TestAmbientContextEvents(t *testing.T) {
 		t.Errorf("DetectEnded %d / %d", *end.EventStartTimePos, *end.EventStartTimeSys)
 	}
 
-	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig,
+	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig,
 		def.ObjectCountConfigStruct{CountingObject: ptr(oiChild), ObjectCountThreshold: ptr[uint16](3)}); err != nil {
 		t.Fatal(err)
 	}
@@ -302,14 +302,14 @@ func TestAmbientContextServerHeld(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, id := range []datatype.AttributeID{def.AttrSimultaneousDetectionLimit, def.AttrHumanActivityDetected, def.AttrHoldTimeLimits} {
-		if err := c.MatterWrite(ctx, id, uint64(1)); statusOf(err) != im.StatusUnsupportedWrite {
+		if _, err := c.MatterWrite(ctx, id, uint64(1)); statusOf(err) != im.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %v", id, err)
 		}
 	}
 	if _, err := c.MatterInvoke(ctx, 0x00, nil); statusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("a command: %v", err)
 	}
-	if err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(sensing.DefaultHoldTimeDefault)); err != nil { // :153
+	if _, err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(sensing.DefaultHoldTimeDefault)); err != nil { // :153
 		t.Errorf("the same HoldTime: %v", err)
 	}
 }

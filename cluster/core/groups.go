@@ -163,15 +163,9 @@ func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite implements [contract.ClusterServer]: Groups has no writable
 // attribute.
-func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := groupsInst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *Groups) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
 }
 
 // MatterReportable implements [contract.ClusterServer].

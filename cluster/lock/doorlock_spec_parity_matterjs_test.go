@@ -56,7 +56,7 @@ func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 		{lockdef.AttrDoorOpenEvents, uint32(0), im.StatusUnsupportedAttribute},
 		{lockdef.AttrOperatingMode, uint8(5), im.StatusConstraintError},
 	} {
-		err := srv.MatterWrite(context.Background(), c.attr, c.value)
+		_, err := srv.MatterWrite(context.Background(), c.attr, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("write 0x%04X = %v: %v, want status 0x%02X", c.attr, c.value, err, c.want)
 		}

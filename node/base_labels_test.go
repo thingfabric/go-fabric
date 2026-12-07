@@ -100,7 +100,7 @@ func TestBridgedUserLabelPersisted(t *testing.T) {
 	}
 	n, light := boot()
 	want := spec.List[userlabeldef.LabelStruct]{{Label: "owner", Value: "me"}}
-	if err := light.UserLabel().Underlying().MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
+	if _, err := light.UserLabel().Underlying().MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Stop(ctx); err != nil {

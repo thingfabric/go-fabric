@@ -85,7 +85,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		if level, _ := lamp.Level(); level != lvldef.LightingLevelMin {
 			t.Errorf("a gated Step moved the level to %d", level)
 		}
-		if err := lvl.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(100)); err != nil {
+		if _, err := lvl.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(100)); err != nil {
 			t.Fatal(err)
 		}
 		srv.Set(true) // the OnOff cluster switches on: OnLevel applies

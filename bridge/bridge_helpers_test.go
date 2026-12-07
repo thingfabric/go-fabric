@@ -642,8 +642,8 @@ func (n *noopCluster) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (n *noopCluster) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return nil
+func (n *noopCluster) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (n *noopCluster) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {

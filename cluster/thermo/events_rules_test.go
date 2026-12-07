@@ -31,7 +31,7 @@ func TestEventsNeedTEVT(t *testing.T) {
 	v := int16(2100)
 	srv.SetLocalTemperature(&v)
 	srv.SetSystemMode(uint8(tdef.SystemModeCool))
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeHeat)); !isStatus(err, im.StatusUnsupportedAttribute) {
@@ -69,7 +69,7 @@ func TestEventsOnlyForAChange(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
 	srv.SetSystemMode(uint8(tdef.SystemModeAuto)) // the default
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeOff)); err != nil {
@@ -95,7 +95,7 @@ func TestSetpointChangeEvents(t *testing.T) {
 	occ := false
 	srv, rec := tevtServer(t, featAutoTEVT|thermo.ThermostatFeatureOCC, func(c *thermo.ThermostatConfig) { c.Occupied = &occ })
 	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrUnoccupiedHeatingSetpoint, int16(1800)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrUnoccupiedHeatingSetpoint, int16(1800)); err != nil {
 		t.Fatal(err)
 	}
 	got := rec.take()
@@ -103,13 +103,13 @@ func TestSetpointChangeEvents(t *testing.T) {
 	if e := got[0].data.(tdef.SetpointChangeEvent); e.SystemMode != tdef.SystemModeHeat || e.Occupancy == nil || *e.Occupancy != 0 || *e.PreviousSetpoint != 2000 || e.CurrentSetpoint != 1800 {
 		t.Errorf("event %+v", e)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrMinHeatSetpointLimit, int16(800)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrMinHeatSetpointLimit, int16(800)); err != nil {
 		t.Fatal(err)
 	}
 	wantIDs(t, rec.take())
 	// The deadband (2.0 °C) pushes the occupied cooling setpoint up with
 	// the heating one.
-	if err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 		t.Fatal(err)
 	}
 	got = rec.take()
@@ -162,7 +162,7 @@ func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = rec.take()
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	got := rec.take()

@@ -49,8 +49,8 @@ func (s *recordingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s *recordingOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return errors.New("read-only")
+func (s *recordingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
 func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {

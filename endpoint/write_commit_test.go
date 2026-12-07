@@ -18,14 +18,14 @@ import (
 )
 
 // namingServer is a manufacturer cluster whose write answers the change
-// list it is given (contract.ChangeNamingWriter).
+// list it is given (contract.ClusterServer.MatterWrite).
 type namingServer struct {
 	gateServer
 	names []datatype.AttributeID
 	err   error
 }
 
-func (s *namingServer) MatterWriteCommit(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
+func (s *namingServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -36,7 +36,7 @@ func (s *namingServer) MatterWriteCommit(_ context.Context, a datatype.Attribute
 
 // TestWriteResultCarriesTheCommit: TopologyDispatcher gives every
 // successful write its verdict in the result (im.WriteResult.Commit): the
-// attributes a ChangeNamingWriter names, sorted and each once, an empty
+// attributes a server's MatterWrite names, sorted and each once, an empty
 // list for one that names none, and none for a refused write. The cluster's
 // DataVersion advances once for a commit that names an attribute and not
 // for an empty one — matter.js advances a datasource's version once per

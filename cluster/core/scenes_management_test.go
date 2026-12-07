@@ -28,8 +28,11 @@ func (s *sceneOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *sceneOnOff) MatterReportable() []datatype.AttributeID                     { return []datatype.AttributeID{0} }
+
+func (s *sceneOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+func (s *sceneOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
 func (s *sceneOnOff) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
 

@@ -41,7 +41,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	}
 	off := func() {
 		t.Helper()
-		if err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
+		if _, err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,7 +138,7 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	n := len(snapshot())

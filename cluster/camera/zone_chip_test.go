@@ -205,7 +205,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 				persisted, _ = z.MatterRead(zmdef.AttrSensitivity)
 			}
 		})
-		if err := z.MatterWrite(context.Background(), zmdef.AttrSensitivity, uint64(3)); err != nil {
+		if _, err := z.MatterWrite(context.Background(), zmdef.AttrSensitivity, uint64(3)); err != nil {
 			t.Fatal(err)
 		}
 		if z.Sensitivity() != 3 || persisted != uint8(3) {

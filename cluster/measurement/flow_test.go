@@ -102,7 +102,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 func TestFlowServerIsReadOnlyAndCommandless(t *testing.T) {
 	t.Parallel()
 	srv := NewFlowServer(flowSrc{})
-	if err := srv.MatterWrite(context.Background(), attrMeasuredValue, uint64(1)); !errors.Is(err, errReadOnly) {
+	if _, err := srv.MatterWrite(context.Background(), attrMeasuredValue, uint64(1)); !errors.Is(err, errReadOnly) {
 		t.Errorf("MatterWrite err = %v, want errReadOnly", err)
 	}
 	if _, err := srv.MatterInvoke(context.Background(), 0, nil); !errors.Is(err, errNoCommands) {

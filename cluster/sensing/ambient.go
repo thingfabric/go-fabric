@@ -911,14 +911,10 @@ func (c *AmbientContext) MatterRead(attrID datatype.AttributeID) (any, bool) {
 }
 
 // MatterWrite applies a write of ObjectCountConfig or HoldTime.
-func (c *AmbientContext) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (c *AmbientContext) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return c.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (c *AmbientContext) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return c.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers every command: the cluster has none.

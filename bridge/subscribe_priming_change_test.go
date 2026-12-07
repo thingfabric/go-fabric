@@ -38,7 +38,9 @@ func (c *changingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 func (*changingOnRead) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
-func (*changingOnRead) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*changingOnRead) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*changingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -131,7 +133,9 @@ func (p *panickingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 func (*panickingOnRead) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
-func (*panickingOnRead) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*panickingOnRead) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*panickingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

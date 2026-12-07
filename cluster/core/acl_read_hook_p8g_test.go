@@ -56,7 +56,7 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		werr = a.MatterWrite(wctx, accessControlAttrACL, rows)
+		_, werr = a.MatterWrite(wctx, accessControlAttrACL, rows)
 	}()
 	if WaitParkedOnMutexA1(t, done, "listACLMarking") {
 		t.Fatal("the hook's Acl read waits for writeMu, which the emitting write holds: the write never returns")

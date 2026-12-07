@@ -210,7 +210,6 @@ type Server struct {
 var (
 	_ contract.ClusterServer                  = (*Server)(nil)
 	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ChangeReportingWriter          = (*Server)(nil)
 	_ contract.ClusterAttributeLister         = (*Server)(nil)
 	_ contract.ClusterCommandLister           = (*Server)(nil)
 	_ contract.ClusterEventLister             = (*Server)(nil)
@@ -412,29 +411,14 @@ func (s *Server) peers(attrID datatype.AttributeID) (any, bool) { return s.Matte
 // veto ([Server.SetBeforeWrite]), when set, and to the Sink, each handed
 // the value in its stored form, and is stored, and a change bumps the
 // data version and is notified.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the write
-// of [Server.MatterWrite], and whether its store changed the value — the
-// comparison that bumps the data version, made under the lock that stores
-// it (matter.js Datasource.ts:1479 at db021da0: an equal value, a list
-// deep-equal to the one held included, is no change).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.MatterWriteCommit(ctx, attrID, value)
-	return len(changed) > 0, err
-}
-
-// MatterWriteCommit implements [contract.ChangeNamingWriter]: the write of
-// [Server.MatterWrite], and the attributes it changed — attrID when the
+//
+// It names the attributes it changed — attrID when the
 // stored value moved, and every attribute a [Server.Set] changed while the
 // write's veto and Sink ran (a sibling the Sink moves); none for a write
 // of the value the server holds (matter.js Datasource.ts:1476-1484 at
 // db021da0: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
-func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).

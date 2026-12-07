@@ -42,9 +42,9 @@ func (s *storingServer) MatterDataVersion() datatype.DataVersion {
 	return datatype.DataVersion(s.version)
 }
 
-func (s *storingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) error {
+func (s *storingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	s.written = append(s.written, uint32(attr))
-	return nil
+	return []datatype.AttributeID{attr}, nil
 }
 
 func (s *storingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

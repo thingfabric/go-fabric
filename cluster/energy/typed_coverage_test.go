@@ -328,7 +328,7 @@ func TestPreferenceDataVersionAndPriorityEncoding(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint8(2)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint8(2)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {

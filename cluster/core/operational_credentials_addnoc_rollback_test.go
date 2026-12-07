@@ -361,7 +361,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 			FabricIndex: e.FabricIndex,
 		})
 	}
-	if err := ac.MatterWrite(ctx, 0x0000, wire); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0000, wire); err != nil {
 		t.Fatalf("ACL write-back of the AddNOC default entry: %v", err)
 	}
 }

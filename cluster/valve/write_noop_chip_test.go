@@ -23,20 +23,20 @@ func TestDefaultOpenDurationUnchangedIsNoOp(t *testing.T) {
 	host := fullyObservedHost()
 	srv := valve.NewServer(valve.Config{Source: host})
 	version := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(300)); err != nil {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(300)); err != nil {
 		t.Fatal(err)
 	}
 	if len(host.defaultSets) != 0 || srv.MatterDataVersion() != version {
 		t.Fatalf("an unchanged write reached the host (%d) or moved the DataVersion", len(host.defaultSets))
 	}
 	host.defaultKnown = false
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(host.defaultSets) != 0 || srv.MatterDataVersion() != version {
 		t.Fatal("an unchanged null write reached the host or moved the DataVersion")
 	}
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(60)); err != nil {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(60)); err != nil {
 		t.Fatal(err)
 	}
 	if len(host.defaultSets) != 1 || srv.MatterDataVersion() == version {

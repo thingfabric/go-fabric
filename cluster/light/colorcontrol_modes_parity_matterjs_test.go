@@ -112,7 +112,7 @@ func colorLight(t *testing.T, features ccdef.Feature, managed bool) *light.Color
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(1)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	return srv

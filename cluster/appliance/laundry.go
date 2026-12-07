@@ -205,17 +205,12 @@ func (s *WasherServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 // MatterWrite applies a controller's SpinSpeedCurrent or NumberOfRinses
 // write: the definition's checks, then chip's, then the listener hears of
 // a change (LaundryWasherControlsCluster.cpp:49-67, :83-113).
-func (s *WasherServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [WasherServer.MatterWrite] with the generated server's verdict,
+//
+// It names the attributes the generated server's write changed,
 // which also decides whether the listener hears of it.
-func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
-	if err != nil || !changed || s.listener == nil {
+func (s *WasherServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
+	if err != nil || len(changed) == 0 || s.listener == nil {
 		return changed, err
 	}
 	switch attrID {
@@ -224,7 +219,7 @@ func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID datatype.A
 	case lwc.AttrNumberOfRinses:
 		s.listener.NumberOfRinsesChanged(s.NumberOfRinses())
 	}
-	return true, nil
+	return changed, nil
 }
 
 // MatterInvoke answers every command: the cluster has none.
@@ -336,17 +331,12 @@ func (s *DryerServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 // MatterWrite applies a controller's SelectedDrynessLevel write: the
 // definition's checks, then chip's, then the listener hears of a change
 // (LaundryDryerControlsCluster.cpp:115-128).
-func (s *DryerServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [DryerServer.MatterWrite] with the generated server's verdict,
+//
+// It names the attributes the generated server's write changed,
 // which also decides whether the listener hears of it.
-func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
-	if err == nil && changed && s.listener != nil {
+func (s *DryerServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
+	if err == nil && len(changed) > 0 && s.listener != nil {
 		s.listener.SelectedDrynessLevelChanged(s.SelectedDrynessLevel())
 	}
 	return changed, err

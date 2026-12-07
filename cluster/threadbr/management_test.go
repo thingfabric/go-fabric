@@ -239,7 +239,7 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
-	if err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("a controller's write = %v, want UNSUPPORTED_WRITE", err)
 	}
 }

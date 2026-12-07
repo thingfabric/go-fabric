@@ -386,15 +386,12 @@ func (a *AdministratorCommissioning) MatterRead(attrID datatype.AttributeID) (an
 // "R V", so a served one answers UNSUPPORTED_WRITE and any other
 // UNSUPPORTED_ATTRIBUTE, as the definition judges them (matter.js
 // AttributeWriteResponse).
-func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := a.instance().ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (a *AdministratorCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, a.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // assertNoCommissioningInProgress is Busy while the fail-safe is armed

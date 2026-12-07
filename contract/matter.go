@@ -91,8 +91,39 @@ type ClusterServer interface {
 	// MatterReadFiltered carries the request's context.
 	MatterRead(attrID datatype.AttributeID) (value any, ok bool)
 
-	// MatterWrite applies an attribute write. The bridge has already
-	// decoded the TLV; `value` carries the cluster-native type.
+	// MatterWrite applies an attribute write and names the attributes of
+	// the cluster it changed. The bridge has already decoded the TLV;
+	// `value` carries the cluster-native type.
+	//
+	// changed is the write's verdict, decided inside the write: the written
+	// attribute when its value moved, and any other attribute the write
+	// moves with it (FanMode moves PercentSetting). The order does not
+	// matter, and an id named twice counts once. An empty changed is a write
+	// that stored nothing: the written value, in its stored form, equalled
+	// the one the server holds, so the server kept what it held and the host
+	// heard nothing of it — no setter of a state the host holds and no write
+	// port (a Sink) the host is told writes through was called. Such a write
+	// advances no DataVersion and is reported to no subscriber, as matter.js
+	// advances a datasource's version only for a commit that changed a value
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
+	// db021da0), tells no one of a commit that changed none (postCommit,
+	// :1287-1289), holds an equal value as no change (:1479, oldval ===
+	// newval or isDeepEqual) and notes a property in a commit's change list
+	// only when its value differs (:1476-1484). A list written as the list
+	// the server holds is no change; an appended element always is.
+	//
+	// A write that stored, or one the server cannot tell, names the written
+	// attribute: an over-report costs a version and a report, a missed change
+	// a subscriber's view of the attribute. The verdict is the write's own:
+	// the read of the held value, the comparison and the store are one step
+	// under whatever serialises the server's writes, or the comparison comes
+	// first and an equal value is not stored, so a change another writer
+	// makes around the write — a host's Set, a second controller, a timer —
+	// is never undone by a write that answers unchanged, and a write that
+	// stored is never judged by what a host's state reads afterwards. A
+	// server with its own [ClusterDataVersion] advances that version exactly
+	// when changed is not empty. changed is ignored with a non-nil err: a
+	// refused write has changed nothing.
 	//
 	// A write of a fabric-scoped list — an attribute the schema or the
 	// server's [FabricScopeDeclarer] scopes — comes from a request with
@@ -112,7 +143,7 @@ type ClusterServer interface {
 	// a cluster server comes from a controller acting on a user's
 	// behalf, so implementations queue it at one fixed priority rather
 	// than negotiating one per call.
-	MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error
+	MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) (changed []datatype.AttributeID, err error)
 
 	// MatterInvoke dispatches a cluster command. `fields` is the
 	// cluster-native struct (or nil for parameterless commands) for
@@ -253,7 +284,7 @@ type ClusterCommandLister interface {
 // on every AttributeDataIB returned for that cluster. Without this
 // capability the endpoint keeps the cluster's version: every (endpoint,
 // cluster) has one, which the stack advances on every change it sees — a
-// write that changed a value ([ChangeReportingWriter]), a change the
+// write that changed a value ([ClusterServer.MatterWrite]), a change the
 // server reports, a command that moved an attribute.
 // A server of the root or the Aggregator that implements it advances its
 // own; a bridged endpoint's servers are versioned by the endpoint always.
@@ -266,52 +297,6 @@ type ClusterDataVersion interface {
 	// write's DataVersion are compared with it whatever it is (review II,
 	// decision 46). [DataVersionTracker] wraps past 0xFFFFFFFF to 0.
 	MatterDataVersion() datatype.DataVersion
-}
-
-// ChangeReportingWriter is the optional capability a [ClusterServer]
-// implements to say whether a controller's write changed anything. The
-// endpoint dispatcher calls MatterWriteChanged instead of MatterWrite
-// when a server implements it: a successful write that changed nothing
-// advances no DataVersion and is reported to no subscriber, as matter.js
-// advances a datasource's version only for a commit that changed a value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0), tells no one of a commit that changed none (postCommit,
-// :1287-1289) and holds an equal value as no change (:1479, oldval ===
-// newval or isDeepEqual). A server without it is taken to have changed
-// something with every successful write: its cluster's version advances
-// and the written attribute is reported.
-//
-// "Unchanged" means this write stored nothing: the written value, in its
-// stored form, equalled the one the server holds, so the server kept what
-// it held and the host heard nothing of it — no setter of a state the
-// host holds and no write port (a Sink) the host is told writes through
-// was called. A write that stored, or one the server cannot tell, answers
-// changed: an over-report costs a version and a report, a missed change a
-// subscriber's view of the attribute. The verdict is the write's own: the
-// read of the held value, the comparison and the store are one step under
-// whatever serialises the server's writes, or the comparison comes first
-// and an equal value is not stored, so a change another writer makes
-// around the write — a host's Set, a second controller, a timer — is
-// never undone by a write that answers unchanged, and a write that stored
-// is never judged by what a host's state reads afterwards. A server with
-// its own [ClusterDataVersion] advances that version exactly when it
-// answers changed.
-//
-// A type that embeds a server implementing this and declares its own
-// MatterWrite declares its own MatterWriteChanged as well: the promoted
-// method would apply the write without the type's MatterWrite.
-//
-// The verdict is one for the cluster and is recorded under the written
-// attribute; a server whose write moves another attribute names what it
-// changed with [ChangeNamingWriter], which the dispatcher prefers.
-type ChangeReportingWriter interface {
-	// MatterWriteChanged applies the write as MatterWrite does and
-	// reports whether it changed any attribute of the cluster — the
-	// written one or another the write moves with it (FanMode moves
-	// PercentSetting). A list written as the list the server holds is no
-	// change; an appended element always is. changed is ignored with a
-	// non-nil err: a refused write has changed nothing.
-	MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (changed bool, err error)
 }
 
 // ClusterEventLister is the optional capability a

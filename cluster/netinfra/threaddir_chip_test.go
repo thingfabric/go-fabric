@@ -132,24 +132,24 @@ func TestThreadNetworkDirectoryCluster_TestPreferredExtendedPanId(t *testing.T) 
 	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("initial PreferredExtendedPanID %v, want null", v)
 	}
-	if err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusConstraintError {
+	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("write of an unknown network: %v, want CONSTRAINT_ERROR", err)
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1))
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); return err }())
 	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
 		t.Errorf("PreferredExtendedPanID %X, want %X", v, exPanID1)
 	}
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, nil))
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, nil); return err }())
 	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the null write, want null", v)
 	}
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1))
-	mustT(t, s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{}))
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, exPanID1); return err }())
+	mustT(t, func() error { _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{}); return err }())
 	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("PreferredExtendedPanID %v after the empty write, want null", v)
 	}
-	if err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != im.StatusConstraintError {
+	if _, err := s.MatterWrite(ctx, tdir.AttrPreferredExtendedPanId, []byte{1, 2, 3}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("write of 3 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
 }
@@ -243,11 +243,14 @@ func TestThreadNetworkDirectoryCluster_TestRemoveNetworkCommand(t *testing.T) {
 	if st := remove(exPanID2); st != im.StatusNotFound {
 		t.Errorf("unknown network: %v, want NOT_FOUND", st)
 	}
-	mustT(t, s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1))
+	mustT(t, func() error {
+		_, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1)
+		return err
+	}())
 	if st := remove(exPanID1); st != im.StatusConstraintError {
 		t.Errorf("preferred network: %v, want CONSTRAINT_ERROR", st)
 	}
-	mustT(t, s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, nil))
+	mustT(t, func() error { _, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, nil); return err }())
 	if st := remove(exPanID1); st != im.StatusSuccess {
 		t.Errorf("remove: %v, want SUCCESS", st)
 	}

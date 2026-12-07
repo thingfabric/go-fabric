@@ -34,10 +34,10 @@ func TestValveOrigins(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{}); err != nil || len(host.openCalls) != 1 {
 		t.Errorf("command: %v, the source saw %d Open calls, want one", err, len(host.openCalls))
 	}
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil || len(host.defaultSets) != 1 {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil || len(host.defaultSets) != 1 {
 		t.Errorf("controller write: %v, the source saw %d DefaultOpenDuration sets, want one", err, len(host.defaultSets))
 	}
-	if err := srv.MatterWrite(ctx, valvedef.AttrCurrentState, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrCurrentState, uint8(1)); err == nil {
 		t.Error("a write of the read-only CurrentState succeeded")
 	}
 }

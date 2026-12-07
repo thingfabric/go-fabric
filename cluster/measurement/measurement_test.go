@@ -187,7 +187,7 @@ func TestTemperatureServerUnknownAttrReturnsFalse(t *testing.T) {
 func TestTemperatureServerWriteIsReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 21.5, obs: true})
-	err := s.MatterWrite(context.Background(), 0x0000, int16(100))
+	_, err := s.MatterWrite(context.Background(), 0x0000, int16(100))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -884,7 +884,7 @@ func TestAirQualityServerIsReadOnly(t *testing.T) {
 		contract.MeasurementCO2,
 		fakeFloat{class: contract.MeasurementCO2, val: 425, obs: true},
 	)
-	if err := s.MatterWrite(context.Background(), 0x0000, uint8(1)); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, uint8(1)); err == nil {
 		t.Error("MatterWrite: want error, got nil")
 	}
 	if _, err := s.MatterInvoke(context.Background(), 0x00, nil); err == nil {
@@ -975,7 +975,7 @@ func TestCO2ConcentrationServerUnknownAttr(t *testing.T) {
 func TestCO2ConcentrationServerWriteRejected(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 425.0, obs: true})
-	err := s.MatterWrite(context.Background(), 0x0000, float32(500.0))
+	_, err := s.MatterWrite(context.Background(), 0x0000, float32(500.0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -1237,7 +1237,7 @@ func TestPowerSourceServerUnknownAttr(t *testing.T) {
 func TestPowerSourceServerWriteRejected(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
-	err := s.MatterWrite(context.Background(), 0x0000, uint8(0))
+	_, err := s.MatterWrite(context.Background(), 0x0000, uint8(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -1566,7 +1566,7 @@ func TestElectricalPowerServerNullAttributes(t *testing.T) {
 func TestElectricalPowerServerWriteRejected(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
-	err := s.MatterWrite(context.Background(), 0x0008, int64(0))
+	_, err := s.MatterWrite(context.Background(), 0x0008, int64(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -1920,7 +1920,7 @@ func TestElectricalEnergyServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestHumidityServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }
@@ -1974,7 +1974,7 @@ func TestHumidityServer_MatterRead_UnknownAttr(t *testing.T) {
 func TestIlluminanceServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 500, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }
@@ -2028,7 +2028,7 @@ func TestIlluminanceServer_MatterRead_UnknownAttr(t *testing.T) {
 func TestPressureServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }
@@ -2064,7 +2064,7 @@ func TestPressureServer_MatterAttributes_NonEmpty(t *testing.T) {
 func TestBooleanStateServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: true, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }
@@ -2105,7 +2105,7 @@ func TestBooleanStateServer_MatterAttributes_NonEmpty(t *testing.T) {
 func TestElectricalPowerServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }
@@ -2140,7 +2140,7 @@ func TestElectricalPowerServer_MatterAttributes_NonEmpty(t *testing.T) {
 func TestElectricalEnergyServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 100, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }

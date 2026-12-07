@@ -62,7 +62,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 		// the restart (core.TargetStruct's presence flags).
 		{Node: 5, Endpoint: 0, EndpointPresent: true, Cluster: 0, ClusterPresent: true, FabricIndex: 2},
 	}
-	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
+	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Stop(ctx); err != nil {

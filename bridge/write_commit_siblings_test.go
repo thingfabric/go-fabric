@@ -47,7 +47,7 @@ func (w *clusterWatch) stepAll(what func(), attrs ...datatype.AttributeID) (adva
 }
 
 // TestWriteCommitSiblingsReportedOnceBesideAHostNotifier (F-db021da0-57):
-// a write whose MatterWriteCommit names siblings it moved — FanControl's
+// a write whose MatterWrite names siblings it moved — FanControl's
 // PercentSetting moving FanMode and SpeedSetting, WindowCovering's Mode
 // moving ConfigStatus — advances the cluster's DataVersion once and
 // reports the written attribute and each sibling once, while the host's

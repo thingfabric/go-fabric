@@ -191,7 +191,7 @@ func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	if len(got) != 2 {
 		t.Errorf("changed attributes = %v", got)
 	}
-	if err := e.MatterWrite(context.Background(), ecodef.AttrDeviceDirectory, nil); err == nil {
+	if _, err := e.MatterWrite(context.Background(), ecodef.AttrDeviceDirectory, nil); err == nil {
 		t.Error("write accepted")
 	}
 }

@@ -81,9 +81,9 @@ func (d *notifyingFanHost) ApplyFanSettings(ctx context.Context, p fandef.Patch)
 // write changed nothing, whatever the host's fan did.
 type unchangedVerdictFan struct{ *matterfan.Server }
 
-func (s unchangedVerdictFan) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	_, err := s.Server.MatterWriteChanged(ctx, attrID, value)
-	return false, err
+func (s unchangedVerdictFan) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	_, err := s.Server.MatterWrite(ctx, attrID, value)
+	return nil, err
 }
 
 func newNotifyingFan(t *testing.T, dev *notifyingFanHost) *matterfan.Server {
@@ -166,7 +166,9 @@ func (s *hostTemperature) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.value, true
 }
 
-func (*hostTemperature) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*hostTemperature) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*hostTemperature) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

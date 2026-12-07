@@ -437,14 +437,8 @@ func usedMcastAddrCount(ms []groups.GroupcastMembership) uint16 {
 
 // MatterWrite implements [contract.ClusterServer]: Groupcast has no
 // writable attribute.
-func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) error {
-	return spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (g *Groupcast) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, g.MatterWrite(ctx, attrID, value)
+func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
 }
 
 // MatterReportable implements [contract.ClusterServer].

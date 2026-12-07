@@ -101,7 +101,7 @@ func TestTypedOnOffServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := s.Get().OnTime
-	if err := srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(200)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(200)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 	if s.Get().OnTime != before {

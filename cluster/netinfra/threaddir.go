@@ -645,32 +645,26 @@ func (s *ThreadDirectoryServer) MatterRead(attrID datatype.AttributeID) (any, bo
 // attribute storage (:150) — a store's error answers FAILURE — then the
 // definition's checks and the host's veto, whose refusal puts the store
 // back; every other attribute is read-only (:97-106).
-func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [ThreadDirectoryServer.MatterWrite] with the generated server's
-// verdict on the value it stores.
-func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+//
+// It names the attributes the generated server's write changed on the value it stores.
+func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != tdir.AttrPreferredExtendedPanId {
-		return s.srv.MatterWriteChanged(ctx, attrID, value)
+		return s.srv.MatterWrite(ctx, attrID, value)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored, err := s.checkPreferredLocked(value)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	undo, err := s.savePreferredLocked(ctx, stored)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, stored)
+	changed, err := s.srv.MatterWrite(ctx, attrID, stored)
 	if err != nil {
 		undo()
-		return false, err
+		return nil, err
 	}
 	return changed, nil
 }

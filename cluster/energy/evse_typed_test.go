@@ -55,7 +55,7 @@ func TestTypedEvseServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, evsedef.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(context.Background(), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 }

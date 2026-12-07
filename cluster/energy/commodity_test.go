@@ -178,7 +178,10 @@ func TestCommodityPrice(t *testing.T) {
 	}
 	unsub := plain.OnAttributeChange(func(contract.Change) {})
 	unsub()
-	wantStatus(t, plain.MatterWrite(context.Background(), cp.AttrTariffUnit, uint64(1)), im.StatusUnsupportedWrite)
+	wantStatus(t, func() error {
+		_, err := plain.MatterWrite(context.Background(), cp.AttrTariffUnit, uint64(1))
+		return err
+	}(), im.StatusUnsupportedWrite)
 }
 
 func TestElectricalGridConditions(t *testing.T) {
@@ -196,7 +199,7 @@ func TestElectricalGridConditions(t *testing.T) {
 	if err := srv.SetLocalGenerationAvailable(nil); err != nil || read(t, srv, egc.AttrLocalGenerationAvailable) != nil {
 		t.Errorf("LocalGenerationAvailable null: %v", err)
 	}
-	if err := srv.MatterWrite(context.Background(), egc.AttrLocalGenerationAvailable, false); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), egc.AttrLocalGenerationAvailable, false); err != nil {
 		t.Errorf("write LocalGenerationAvailable: %v", err)
 	}
 	// The CurrentConditionsUpdate trigger's conditions
@@ -482,7 +485,10 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 		t.Errorf("SyncTime without a tariff: %v", err)
 	}
 	srv.OnAttributeChange(func(contract.Change) {})()
-	wantStatus(t, srv.MatterWrite(context.Background(), ct.AttrTariffUnit, uint64(0)), im.StatusUnsupportedWrite)
+	wantStatus(t, func() error {
+		_, err := srv.MatterWrite(context.Background(), ct.AttrTariffUnit, uint64(0))
+		return err
+	}(), im.StatusUnsupportedWrite)
 }
 
 // TestCommodityTariffDelayed holds an update whose StartDate lies ahead

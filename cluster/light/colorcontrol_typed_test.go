@@ -140,7 +140,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	if len(seen) != 1 || seen[0] != ccdef.OptionsExecuteIfOff || s.Get().Options != 0 {
@@ -148,13 +148,13 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	}
 	// A write of the held value (Options 0) calls no veto and changes
 	// nothing (R2-P5-apispec-02).
-	if changed, err := s.Underlying().(contract.ChangeReportingWriter).MatterWriteChanged(ctx, ccdef.AttrOptions, uint64(0)); err != nil || changed || len(seen) != 1 {
-		t.Errorf("held Options: changed %v err %v; the veto saw %v", changed, err, seen)
+	if changedIDs, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(0)); err != nil || (len(changedIDs) > 0) || len(seen) != 1 {
+		t.Errorf("held Options: changed %v err %v; the veto saw %v", (len(changedIDs) > 0), err, seen)
 	}
 	if err := s.OnWrite(nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); err != nil || s.Get().Options != ccdef.OptionsExecuteIfOff {
+	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); err != nil || s.Get().Options != ccdef.OptionsExecuteIfOff {
 		t.Errorf("without the veto: %v, Options %v", err, s.Get().Options)
 	}
 }

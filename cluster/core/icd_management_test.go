@@ -141,7 +141,7 @@ func TestICDManagementDefaults(t *testing.T) {
 	if _, ok := s.MatterRead(icddef.AttrOperatingMode); ok {
 		t.Error("OperatingMode served without LITS")
 	}
-	if err := s.MatterWrite(context.Background(), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
+	if _, err := s.MatterWrite(context.Background(), icddef.AttrIdleModeDuration, uint32(2)); err == nil {
 		t.Error("write accepted")
 	}
 	if _, err := s.MatterInvoke(context.Background(), 0xFF, nil); err == nil {

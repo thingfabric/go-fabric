@@ -77,7 +77,7 @@ func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 }
 
 // TestUnchangedWrittenAttributeIsNotReported: a write whose server says it
-// changed nothing (contract.ChangeReportingWriter) is not reported to a
+// changed nothing (contract.ClusterServer.MatterWrite) is not reported to a
 // subscriber; a write that changed the value is. matter.js broadcasts only
 // the properties a commit changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1319 at
@@ -232,7 +232,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 
 // siblingMovingOnOff is a hand-written OnOff server (Lighting) whose
 // OnTime write leaves OnTime as it holds it and moves OffWaitTime, and
-// names that change ([contract.ChangeNamingWriter]).
+// names that change ([contract.ClusterServer.MatterWrite]).
 type siblingMovingOnOff struct {
 	mu          sync.Mutex
 	offWaitTime uint16
@@ -258,12 +258,7 @@ func (s *siblingMovingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool)
 	return nil, false
 }
 
-func (s *siblingMovingOnOff) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteCommit(ctx, attrID, value)
-	return err
-}
-
-func (s *siblingMovingOnOff) MatterWriteCommit(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+func (s *siblingMovingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	if attrID != onoffdef.AttrOnTime {
 		return nil, nil
 	}
@@ -284,7 +279,7 @@ func (*siblingMovingOnOff) MatterReportable() []datatype.AttributeID {
 // TestWriteReportsTheAttributesItsCommitNames: a write that leaves the
 // written attribute as it was and moves a sibling advances the cluster's
 // DataVersion once and reports the sibling alone — the attributes its
-// server names (contract.ChangeNamingWriter, im.WriteResult.Commit), not
+// server names (contract.ClusterServer.MatterWrite, im.WriteResult.Commit), not
 // the written path. matter.js notes a name in a commit's change list only
 // when its value differs and hands the list on
 // (packages/node/src/behavior/state/managed/Datasource.ts:1476-1484 and
@@ -414,14 +409,14 @@ func (*rootNotifyingServer) MatterReportable() []datatype.AttributeID {
 	return []datatype.AttributeID{0, 1}
 }
 
-func (s *rootNotifyingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *rootNotifyingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, _ := value.(uint64)
 	s.mu.Lock()
 	s.vals[0] = uint16(v)
 	s.vals[1]++
 	s.mu.Unlock()
 	s.fire()
-	return nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (*rootNotifyingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

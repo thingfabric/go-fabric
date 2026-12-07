@@ -106,7 +106,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
 		t.Errorf("a RollbackWrite without a BeginWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
-	if err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
 		t.Error("a Presets write of a string accepted")
 	}
 	if _, err := thermo.DecodePresets([]byte{0xFF}); err == nil {
@@ -187,7 +187,7 @@ func TestSetActivePresetRequestGoesThroughTheSink(t *testing.T) {
 	if err := activate(t, srv, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
 	sink.err = errors.New("the device refuses")
@@ -230,14 +230,17 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(3)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(3)); err != nil {
 		t.Fatal(err)
 	}
 	if settings.values["ui.1"] != "3" {
 		t.Errorf("saved %q, want 3", settings.values["ui.1"])
 	}
 	settings.fail = errors.New("disk full")
-	wantStatusCode(t, srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(4)), im.StatusFailure, "")
+	wantStatusCode(t, func() error {
+		_, err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(4))
+		return err
+	}(), im.StatusFailure, "")
 	if err := srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout4); err == nil {
 		t.Error("a local change the settings refused reported no error")
 	}

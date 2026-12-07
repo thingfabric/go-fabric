@@ -40,9 +40,11 @@ type handFormServer struct{ id uint32 }
 
 func (s handFormServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 
-func (handFormServer) MatterRead(datatype.AttributeID) (any, bool)                  { return nil, false }
-func (handFormServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (handFormServer) MatterReportable() []datatype.AttributeID                     { return nil }
+func (handFormServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (handFormServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+func (handFormServer) MatterReportable() []datatype.AttributeID { return nil }
 func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }

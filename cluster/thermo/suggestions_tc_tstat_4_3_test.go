@@ -171,10 +171,10 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 
 	// 7a: hold on, a suggestion of another preset.
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
 		t.Fatal(err)
 	}
 	now = clk.epoch()
@@ -195,7 +195,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	}
 	// 7b: hold off; the thermostat follows.
 	clk.Advance(2 * time.Second)
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(tdef.TemperatureSetpointHoldSetpointHoldOff)); err != nil {
 		t.Fatal(err)
 	}
 	if r := readReason(t, srv); r != nil {

@@ -235,7 +235,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 		t.Fatalf("armed %v after the failed join at Start, want the next attempt", got)
 	}
 
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := clk.Armed(); len(got) != 0 {
@@ -249,7 +249,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	}
 
 	d.setReachable("home", true)
-	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)

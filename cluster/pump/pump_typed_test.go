@@ -69,13 +69,13 @@ func TestTypedPumpServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 	if d.st.OperationMode != pumpdef.OperationModeNormal {
 		t.Error("a vetoed write reached the setter")
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMinimum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMinimum {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMinimum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMinimum {
 		t.Errorf("an accepted write: %v, mode %d", err, d.st.OperationMode)
 	}
 	if len(seen) != 2 || seen[0].OperationMode != pumpdef.OperationModeMaximum {

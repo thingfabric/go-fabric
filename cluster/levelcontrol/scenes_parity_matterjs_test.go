@@ -214,7 +214,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	srv := engineServer(d, ct)
 	port := &scenesPort{}
 	srv.SetScenes(port)
-	if err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Fatal(err)
 	}
 	for _, values := range []map[datatype.AttributeID]uint64{

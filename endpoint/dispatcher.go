@@ -1453,42 +1453,22 @@ func writtenHeld(srv contract.ClusterServer, attrID datatype.AttributeID, value 
 // writeOne dispatches a single Write against srv. Errors are mapped
 // to spec-coded status values where the cluster surfaces them
 // distinctly; the catch-all is StatusFailure. A successful write carries
-// its verdict in Commit, the server's own when it gives one — decided
-// inside the write, so a change another writer makes around it never
-// stands in for it: the attributes a [contract.ChangeNamingWriter] names
-// (sorted, each once), the written attribute or none for a
-// [contract.ChangeReportingWriter]'s true or false, the written attribute
-// for a server that gives none. A refused write carries none.
+// its verdict in Commit, the server's own — decided inside the write, so a
+// change another writer makes around it never stands in for it: the
+// attributes [contract.ClusterServer.MatterWrite] names, sorted, each
+// once. A refused write carries none, whatever the server named.
 func writeOne(ctx context.Context, srv contract.ClusterServer, path im.ConcreteAttributePath, value im.AttributeValue) im.WriteResult {
 	v := value.Value
 	if value.IsNull {
 		v = nil
 	}
 	ctx = contract.WithOrigin(ctx, contract.OriginControllerWrite)
-	var (
-		changed []datatype.AttributeID
-		err     error
-	)
-	switch w := srv.(type) {
-	case contract.ChangeNamingWriter:
-		changed, err = w.MatterWriteCommit(ctx, path.Attribute, v)
-		if err == nil {
-			changed = slices.Compact(slices.Sorted(slices.Values(changed)))
-		}
-	case contract.ChangeReportingWriter:
-		var moved bool
-		moved, err = w.MatterWriteChanged(ctx, path.Attribute, v)
-		if moved {
-			changed = []datatype.AttributeID{path.Attribute}
-		}
-	default:
-		err = srv.MatterWrite(ctx, path.Attribute, v)
-		changed = []datatype.AttributeID{path.Attribute}
-	}
+	changed, err := srv.MatterWrite(ctx, path.Attribute, v)
 	if err != nil {
 		status, cs, hasCS := classifyError(err)
 		return im.WriteResult{Path: path, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
 	}
+	changed = slices.Compact(slices.Sorted(slices.Values(changed)))
 	if changed == nil {
 		changed = []datatype.AttributeID{}
 	}

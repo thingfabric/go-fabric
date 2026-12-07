@@ -66,7 +66,10 @@ func TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep(t *testing.T) {
 		<-settings.first
 		writeDone := make(chan error, 1)
 		go func() {
-			writeDone <- srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout2))
+			writeDone <- func() error {
+				_, err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout2))
+				return err
+			}()
 		}()
 		// Before the fix the controller's write saves (and stores) at once;
 		// after it, it waits for the host's call to finish.

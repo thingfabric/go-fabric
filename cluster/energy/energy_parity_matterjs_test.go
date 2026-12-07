@@ -133,12 +133,12 @@ func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 		{ep.AttrCurrentLowPowerModeSensitivity, len(cfg.LowPowerModeSensitivities)},
 	} {
 		for _, bad := range []uint64{uint64(c.n), uint64(c.n) + 1, 255} {
-			wantStatus(t, srv.MatterWrite(context.Background(), c.attr, bad), im.StatusConstraintError)
+			wantStatus(t, func() error { _, err := srv.MatterWrite(context.Background(), c.attr, bad); return err }(), im.StatusConstraintError)
 		}
 		if v, _ := srv.MatterRead(c.attr); v != uint8(0) {
 			t.Errorf("0x%04X after refused writes = %v, want 0", c.attr, v)
 		}
-		if err := srv.MatterWrite(context.Background(), c.attr, uint64(c.n-1)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), c.attr, uint64(c.n-1)); err != nil {
 			t.Errorf("0x%04X write of the last index: %v", c.attr, err)
 		}
 		if v, _ := srv.MatterRead(c.attr); v != uint8(c.n-1) { //nolint:gosec // a short test list

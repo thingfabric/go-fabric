@@ -294,7 +294,7 @@ func TestWindowCoveringServer_WriteReturnsError(t *testing.T) {
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
 	// Type (0x0000) is read-only; writes must be rejected.
-	err := srv.MatterWrite(context.Background(), wcdef.AttrType, uint8(0))
+	_, err := srv.MatterWrite(context.Background(), wcdef.AttrType, uint8(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite on read-only attribute Type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -308,7 +308,7 @@ func TestWindowCoveringServer_WriteModeAccepted(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
-	if err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(9)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(9)); err != nil {
 		t.Fatalf("MatterWrite(Mode, 9): unexpected error: %v", err)
 	}
 	v, ok := srv.MatterRead(wcdef.AttrMode)
@@ -329,7 +329,7 @@ func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 	t.Parallel()
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
-	err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(16))
+	_, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(16))
 	if err == nil {
 		t.Fatal("MatterWrite(Mode, 16) expected ConstraintError, got nil")
 	}
@@ -554,7 +554,7 @@ func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	}
 	write := func(mode uint8) {
 		t.Helper()
-		if err := srv.MatterWrite(ctx, wcdef.AttrMode, mode); err != nil {
+		if _, err := srv.MatterWrite(ctx, wcdef.AttrMode, mode); err != nil {
 			t.Fatalf("MatterWrite(Mode, %d): %v", mode, err)
 		}
 	}

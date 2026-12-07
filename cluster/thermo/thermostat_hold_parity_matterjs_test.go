@@ -100,7 +100,7 @@ func TestTemperatureSetpointHoldServedOnRequest(t *testing.T) {
 			t.Errorf("attribute 0x%04X readable without the configuration", id)
 		}
 	}
-	err := plain.MatterWrite(context.Background(), tdef.AttrTemperatureSetpointHold, uint8(1))
+	_, err := plain.MatterWrite(context.Background(), tdef.AttrTemperatureSetpointHold, uint8(1))
 	if got := sinkStatus(t, err); got != im.StatusUnsupportedAttribute {
 		t.Errorf("hold write without the hold: %s, want UNSUPPORTED_ATTRIBUTE", got)
 	}
@@ -157,10 +157,10 @@ func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {
 	rec := recordHoldChanges(t, srv)
 	ctx := context.Background()
 	on := uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, on); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, on); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, on); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, on); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := sink.recorded(), []sinkCall{{hold: true, holdValue: on}}; !reflect.DeepEqual(got, want) {
@@ -192,7 +192,7 @@ func TestTemperatureSetpointHoldRefusal(t *testing.T) {
 			sink := &recordingThermoSink{err: c.err}
 			srv := newHoldThermostat(t, sink)
 			rec := recordHoldChanges(t, srv)
-			err := srv.MatterWrite(context.Background(), tdef.AttrTemperatureSetpointHold, uint8(1))
+			_, err := srv.MatterWrite(context.Background(), tdef.AttrTemperatureSetpointHold, uint8(1))
 			if got := sinkStatus(t, err); got != c.want {
 				t.Errorf("status = %s, want %s", got, c.want)
 			}
@@ -215,10 +215,10 @@ func TestTemperatureSetpointHoldWriteChecks(t *testing.T) {
 	sink := &recordingThermoSink{}
 	srv := newHoldThermostat(t, sink)
 	ctx := context.Background()
-	if got := sinkStatus(t, srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(2))); got != im.StatusConstraintError {
+	if got := sinkStatus(t, func() error { _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(2)); return err }()); got != im.StatusConstraintError {
 		t.Errorf("hold 2: %s, want CONSTRAINT_ERROR", got)
 	}
-	if got := sinkStatus(t, srv.MatterWrite(ctx, tdef.AttrThermostatRunningState, uint16(1))); got != im.StatusUnsupportedWrite {
+	if got := sinkStatus(t, func() error { _, err := srv.MatterWrite(ctx, tdef.AttrThermostatRunningState, uint16(1)); return err }()); got != im.StatusUnsupportedWrite {
 		t.Errorf("running state write: %s, want UNSUPPORTED_WRITE", got)
 	}
 	if n := len(sink.recorded()); n != 0 {
@@ -226,7 +226,7 @@ func TestTemperatureSetpointHoldWriteChecks(t *testing.T) {
 	}
 
 	alone := newHoldThermostat(t, nil)
-	if err := alone.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
+	if _, err := alone.MatterWrite(ctx, tdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := alone.MatterRead(tdef.AttrTemperatureSetpointHold); v != uint8(1) {
@@ -243,19 +243,22 @@ func TestTemperatureSetpointHoldDurationIsPlainState(t *testing.T) {
 	sink := &recordingThermoSink{}
 	srv := newHoldThermostat(t, sink)
 	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, uint16(90)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, uint16(90)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(tdef.AttrTemperatureSetpointHoldDuration); v != uint16(90) {
 		t.Errorf("TemperatureSetpointHoldDuration = %v, want 90", v)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, nil); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := srv.MatterRead(tdef.AttrTemperatureSetpointHoldDuration); !ok || v != nil {
 		t.Errorf("TemperatureSetpointHoldDuration = %v, %v; want null", v, ok)
 	}
-	if got := sinkStatus(t, srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, uint16(1441))); got != im.StatusConstraintError {
+	if got := sinkStatus(t, func() error {
+		_, err := srv.MatterWrite(ctx, tdef.AttrTemperatureSetpointHoldDuration, uint16(1441))
+		return err
+	}()); got != im.StatusConstraintError {
 		t.Errorf("duration 1441: %s, want CONSTRAINT_ERROR", got)
 	}
 	if n := len(sink.recorded()); n != 0 {

@@ -44,14 +44,14 @@ func TestDefaultOpenLevelVetoHearsAChangeOnly(t *testing.T) {
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
 	held := uint64(host.DefaultOpenLevel())
-	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenLevel, held); err != nil || calls != 0 {
+	if _, err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenLevel, held); err != nil || calls != 0 {
 		t.Errorf("held level: %v, %d veto calls", err, calls)
 	}
 	next := uint64(50)
 	if next == held {
 		next = 60
 	}
-	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenLevel, next); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenLevel, next); !errors.Is(err, refusal) {
 		t.Errorf("a change: %v, want the veto", err)
 	}
 }

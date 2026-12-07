@@ -289,22 +289,23 @@ func TestKitWriteVerdictParity(t *testing.T) {
 	}
 }
 
-// The two reasons a type that declares MatterWriteChanged needs no verdict
+// The two reasons a type that declares MatterWrite needs no verdict
 // case. The guard below holds each exempt type's method body to its
 // reason.
 const (
-	// exemptDelegates: the body is `return <recv>.srv.MatterWriteChanged(…)`
+	// exemptDelegates: the body is `return <recv>.srv.MatterWrite(…)`
 	// — the verdict of the generated specserver.Server it wraps, which the table
 	// holds.
 	exemptDelegates = "delegates to its generated specserver.Server"
-	// exemptRefuses: the body is `return false, <recv>.MatterWrite(…)` —
-	// the server stores no write (its MatterWrite refuses every attribute,
-	// or accepts only the value it holds; review II fr-ver coverage (e)).
+	// exemptRefuses: every return of the body names no changed attribute
+	// (`return nil, …`) — the server stores no write (it refuses every
+	// attribute, or accepts only the value it holds; review II fr-ver
+	// coverage (e)).
 	exemptRefuses = "stores no write"
 )
 
 // verdictExempt are the types under cluster/ that declare
-// MatterWriteChanged and are in no verdict case, each with its reason.
+// MatterWrite and are in no verdict case, each with its reason.
 var verdictExempt = map[string]string{
 	"alarmbase.Server":                    exemptDelegates,
 	"appliance.MicrowaveServer":           exemptDelegates,
@@ -364,13 +365,15 @@ var verdictExempt = map[string]string{
 	"tls.CertificateManagement":           exemptDelegates,
 	"tls.ClientManagement":                exemptDelegates,
 	"core.AdministratorCommissioning":     exemptRefuses,
+	"core.OperationalCredentials":         exemptRefuses,
 }
 
 // TestEveryWriteVerdictIsInTheTable: every type under cluster/ that
-// declares MatterWriteChanged is a verdict case or is exempt with its
-// reason, and every exempt type still declares it — so a server whose
-// verdict no test checks cannot be added unnoticed. Types are keyed by
-// their directory, as cluster/write_changed_guard_test.go keys them.
+// declares MatterWrite is a verdict case or is exempt with its reason, and
+// every exempt type still declares it — so a server whose verdict no test
+// checks cannot be added unnoticed. Types are keyed by their directory: a
+// hand-written package and its generated definition under spec/ share a
+// name and must not stand in for each other.
 func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "cluster")
@@ -393,7 +396,7 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 		}
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 || fn.Name.Name != "MatterWriteChanged" {
+			if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 || fn.Name.Name != "MatterWrite" {
 				continue
 			}
 			typ := fn.Recv.List[0].Type
@@ -419,58 +422,64 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 		case cased[typ] && exempt:
 			t.Errorf("%s is a verdict case and exempt: remove it from verdictExempt", typ)
 		case !cased[typ] && !exempt:
-			t.Errorf("%s declares MatterWriteChanged and is in no verdict case and not exempt", typ)
+			t.Errorf("%s declares MatterWrite and is in no verdict case and not exempt", typ)
 		case exempt && shape != reason:
-			t.Errorf("%s is exempt because it %s, and its MatterWriteChanged does not read so (%q): give it a verdict case", typ, reason, shape)
+			t.Errorf("%s is exempt because it %s, and its MatterWrite does not read so (%q): give it a verdict case", typ, reason, shape)
 		}
 	}
 	for typ := range verdictExempt {
 		if _, ok := declared[typ]; !ok {
-			t.Errorf("%s is exempt and declares no MatterWriteChanged: remove the entry", typ)
+			t.Errorf("%s is exempt and declares no MatterWrite: remove the entry", typ)
 		}
 	}
 	for typ := range cased {
 		if _, ok := declared[typ]; !ok {
-			t.Errorf("%s is a verdict case and declares no MatterWriteChanged", typ)
+			t.Errorf("%s is a verdict case and declares no MatterWrite", typ)
 		}
 	}
 	if len(declared) < 80 {
-		t.Fatalf("found %d types declaring MatterWriteChanged under cluster/, expected the kit's servers", len(declared))
+		t.Fatalf("found %d types declaring MatterWrite under cluster/, expected the kit's servers", len(declared))
 	}
 }
 
-// bodyShape names a MatterWriteChanged body that is one of the two exempt
+// bodyShape names a MatterWrite body that is one of the two exempt
 // shapes, and "its own verdict" for any other.
 func bodyShape(body *ast.BlockStmt) string {
-	if body == nil || len(body.List) != 1 {
+	if body == nil {
 		return "its own verdict"
 	}
-	ret, ok := body.List[0].(*ast.ReturnStmt)
-	if !ok {
-		return "its own verdict"
+	if len(body.List) == 1 {
+		if ret, ok := body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 {
+			if call, ok := ret.Results[0].(*ast.CallExpr); ok {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "MatterWrite" {
+					if recv, ok := sel.X.(*ast.SelectorExpr); ok && recv.Sel.Name == "srv" {
+						return exemptDelegates
+					}
+				}
+			}
+		}
 	}
-	method := func(e ast.Expr) (recv ast.Expr, name string) {
-		call, ok := e.(*ast.CallExpr)
+	refuses, returns := true, 0
+	ast.Inspect(body, func(n ast.Node) bool {
+		if _, ok := n.(*ast.FuncLit); ok {
+			return false
+		}
+		ret, ok := n.(*ast.ReturnStmt)
 		if !ok {
-			return nil, ""
+			return true
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return nil, ""
+		returns++
+		if len(ret.Results) != 2 {
+			refuses = false
+			return false
 		}
-		return sel.X, sel.Sel.Name
-	}
-	switch len(ret.Results) {
-	case 1:
-		recv, name := method(ret.Results[0])
-		if sel, ok := recv.(*ast.SelectorExpr); ok && sel.Sel.Name == "srv" && name == "MatterWriteChanged" {
-			return exemptDelegates
+		if id, ok := ret.Results[0].(*ast.Ident); !ok || id.Name != "nil" {
+			refuses = false
 		}
-	case 2:
-		lit, ok := ret.Results[0].(*ast.Ident)
-		if _, name := method(ret.Results[1]); ok && lit.Name == "false" && name == "MatterWrite" {
-			return exemptRefuses
-		}
+		return false
+	})
+	if refuses && returns > 0 {
+		return exemptRefuses
 	}
 	return "its own verdict"
 }

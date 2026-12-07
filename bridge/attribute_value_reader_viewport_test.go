@@ -54,7 +54,7 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), csdef.AttrViewport, av.Value); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), csdef.AttrViewport, av.Value); err != nil {
 		t.Fatalf("the decoded Viewport %T was refused: %v", av.Value, err)
 	}
 }

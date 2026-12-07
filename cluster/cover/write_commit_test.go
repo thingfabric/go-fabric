@@ -34,7 +34,7 @@ func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 		{"the Mode in effect", wcdef.ModeMotorDirectionReversed, nil},
 		{"LedFeedback leaves ConfigStatus", wcdef.ModeMotorDirectionReversed | wcdef.ModeLedFeedback, []datatype.AttributeID{wcdef.AttrMode}},
 	} {
-		got, err := srv.MatterWriteCommit(ctx, wcdef.AttrMode, uint64(step.mode))
+		got, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(step.mode))
 		if err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}

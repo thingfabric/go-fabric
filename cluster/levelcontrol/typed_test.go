@@ -206,10 +206,10 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(150)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(150)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(60)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(60)); err != nil {
 		t.Errorf("an allowed write: %v", err)
 	}
 	if st := s.Get(); st.OnLevel == nil || *st.OnLevel != 60 {

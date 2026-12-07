@@ -66,7 +66,7 @@ func (cp *clientPair) storeFabricIndex(i uint8) {
 // {breadcrumb: 7}): the update refuses to arm.
 func (cp *clientPair) busyBreadcrumb(t *testing.T) {
 	t.Helper()
-	if err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(context.Background(), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
+	if _, err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(context.Background(), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
 		t.Fatal(err)
 	}
 }

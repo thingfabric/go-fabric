@@ -163,7 +163,7 @@ func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 		uint32(wcdef.AttrType):                          im.StatusUnsupportedWrite,
 		uint32(wcdef.AttrCurrentPositionTiltPercentage): im.StatusUnsupportedAttribute,
 	} {
-		err := srv.MatterWrite(context.Background(), datatype.AttributeID(attr), uint8(0))
+		_, err := srv.MatterWrite(context.Background(), datatype.AttributeID(attr), uint8(0))
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != want {
 			t.Errorf("write 0x%04X: %v, want status 0x%02X", attr, err, want)
 		}

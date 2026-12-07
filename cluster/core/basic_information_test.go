@@ -317,7 +317,7 @@ func TestBasicInfo_UniqueIDDiffersForDifferentSerial(t *testing.T) {
 func TestBasicInfo_WriteNodeLabelValid(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0005, "new-label")
+	_, err := b.MatterWrite(context.Background(), 0x0005, "new-label")
 	if err != nil {
 		t.Fatalf("MatterWrite NodeLabel valid: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	long := strings.Repeat("x", 33)
-	err := b.MatterWrite(context.Background(), 0x0005, long)
+	_, err := b.MatterWrite(context.Background(), 0x0005, long)
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -340,7 +340,7 @@ func TestBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 func TestBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0005, 42)
+	_, err := b.MatterWrite(context.Background(), 0x0005, 42)
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -349,7 +349,7 @@ func TestBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 func TestBasicInfo_WriteLocationValid(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0006, "DE")
+	_, err := b.MatterWrite(context.Background(), 0x0006, "DE")
 	if err != nil {
 		t.Fatalf("MatterWrite Location=DE: %v", err)
 	}
@@ -363,7 +363,7 @@ func TestBasicInfo_WriteLocationWrongLength(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	for _, s := range []string{"", "D", "DEU", "DEUU"} {
-		err := b.MatterWrite(context.Background(), 0x0006, s)
+		_, err := b.MatterWrite(context.Background(), 0x0006, s)
 		if specserver.StatusOf(err) != im.StatusConstraintError {
 			t.Errorf("Location=%q (len=%d): status %v (%v), want %v", s, len(s), specserver.StatusOf(err), err, im.StatusConstraintError)
 		}
@@ -375,7 +375,7 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 	b := newValidBasicInfo(t)
 	ctx := context.Background()
 	// VendorID (0x0002) is read-only.
-	err := b.MatterWrite(ctx, 0x0002, uint16(0x9999))
+	_, err := b.MatterWrite(ctx, 0x0002, uint16(0x9999))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -387,7 +387,7 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 func TestBasicInfo_WriteReadOnlyAttrSentinelViaIs(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	err := b.MatterWrite(context.Background(), 0x0004, uint16(1))
+	_, err := b.MatterWrite(context.Background(), 0x0004, uint16(1))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only ProductID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -832,7 +832,7 @@ func TestBasicInfo_PersistentWriteHook_FiresOnNodeLabelWrite(t *testing.T) {
 		return nil
 	})
 
-	if err := b.MatterWrite(context.Background(), 0x0005, "living-room"); err != nil {
+	if _, err := b.MatterWrite(context.Background(), 0x0005, "living-room"); err != nil {
 		t.Fatalf("MatterWrite NodeLabel: %v", err)
 	}
 	if calls != 1 {
@@ -861,7 +861,7 @@ func TestBasicInfo_PersistentWriteHook_FiresOnLocationWrite(t *testing.T) {
 		return nil
 	})
 
-	if err := b.MatterWrite(context.Background(), 0x0006, "DE"); err != nil {
+	if _, err := b.MatterWrite(context.Background(), 0x0006, "DE"); err != nil {
 		t.Fatalf("MatterWrite Location: %v", err)
 	}
 	if calls != 1 {
@@ -919,7 +919,7 @@ func TestBasicInfo_PersistentWriteHook_DetachedByNil(t *testing.T) {
 	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
 	b.SetOnPersistentWrite(nil)
 
-	if err := b.MatterWrite(context.Background(), 0x0005, "no-hook"); err != nil {
+	if _, err := b.MatterWrite(context.Background(), 0x0005, "no-hook"); err != nil {
 		t.Fatalf("MatterWrite NodeLabel with detached hook: %v", err)
 	}
 	if calls != 0 {
@@ -1077,7 +1077,7 @@ func TestBasicInfo_MatterWrite_LocationTypeMismatch(t *testing.T) {
 	t.Parallel()
 	bi := newValidBasicInfo(t)
 	const attrLocation = 0x0006
-	err := bi.MatterWrite(context.Background(), attrLocation, uint32(42))
+	_, err := bi.MatterWrite(context.Background(), attrLocation, uint32(42))
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("MatterWrite(Location, uint32): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -1267,7 +1267,7 @@ func TestBasicInfo_UniqueIDSurvivesNodeLabelWrite(t *testing.T) {
 	uidBefore, _ := b.MatterRead(0x0012)
 	serialBefore, _ := b.MatterRead(0x000F)
 
-	if err := b.MatterWrite(context.Background(), 0x0005, "Wohnzimmer"); err != nil {
+	if _, err := b.MatterWrite(context.Background(), 0x0005, "Wohnzimmer"); err != nil {
 		t.Fatalf("MatterWrite(NodeLabel): %v", err)
 	}
 
@@ -1416,7 +1416,7 @@ func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) 
 	var calls int
 	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
 	before := b.MatterDataVersion()
-	err = b.MatterWrite(context.Background(), 0x0010, true)
+	_, err = b.MatterWrite(context.Background(), 0x0010, true)
 	var sc interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Fatalf("LocalConfigDisabled write = %v, want UNSUPPORTED_ATTRIBUTE", err)

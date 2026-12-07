@@ -57,18 +57,18 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 		}
 		return l
 	}
-	if err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels)); err != nil {
+	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels)); err != nil {
 		t.Fatalf("255 labels: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels+1)); statusOf(err) != im.StatusResourceExhausted {
+	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(DefaultUserLabelMaxLabels+1)); statusOf(err) != im.StatusResourceExhausted {
 		t.Errorf("256 labels: %v, want RESOURCE_EXHAUSTED", err)
 	}
 	for _, l := range []userlabeldef.LabelStruct{{Label: "seventeen-chars-x"}, {Value: "seventeen-chars-x"}} {
-		if err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, spec.List[userlabeldef.LabelStruct]{l}); statusOf(err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, spec.List[userlabeldef.LabelStruct]{l}); statusOf(err) != im.StatusConstraintError {
 			t.Errorf("label %+v: %v, want CONSTRAINT_ERROR", l, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, []userlabeldef.LabelStruct{}); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, []userlabeldef.LabelStruct{}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("plain slice: %v, want CONSTRAINT_ERROR", err)
 	}
 	if len(persisted) != 1 || len(persisted[0]) != DefaultUserLabelMaxLabels {
@@ -85,10 +85,10 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(5)); statusOf(err) != im.StatusResourceExhausted {
+	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(5)); statusOf(err) != im.StatusResourceExhausted {
 		t.Errorf("5 of 4: %v", err)
 	}
-	if err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(4)); err == nil {
+	if _, err := small.MatterWrite(ctx, userlabeldef.AttrLabelList, labels(4)); err == nil {
 		t.Error("the host's refusal was not answered")
 	}
 	if v, _ := small.MatterRead(userlabeldef.AttrLabelList); len(v.(spec.List[userlabeldef.LabelStruct])) != 0 {

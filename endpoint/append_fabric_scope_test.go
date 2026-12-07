@@ -55,13 +55,13 @@ func (s *appendScopeServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return s.list, true
 }
 
-func (s *appendScopeServer) MatterWrite(_ context.Context, attr datatype.AttributeID, v any) error {
+func (s *appendScopeServer) MatterWrite(_ context.Context, attr datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	if attr == appendScopeAttr {
 		s.mu.Lock()
 		s.writes = append(s.writes, v)
 		s.mu.Unlock()
 	}
-	return nil
+	return []datatype.AttributeID{attr}, nil
 }
 
 func (*appendScopeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

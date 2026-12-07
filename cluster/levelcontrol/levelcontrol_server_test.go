@@ -547,7 +547,7 @@ func TestNoHostPortIsNotSuccess(t *testing.T) {
 	); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
-	if err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != im.StatusFailure {
+	if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("OnLevel write with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
@@ -779,10 +779,10 @@ func TestWritesReachThePort(t *testing.T) {
 		t.Parallel()
 		host := observedHost()
 		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		if err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, uint64(64)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, uint64(64)); err != nil {
 			t.Fatalf("MatterWrite(OnLevel): %v", err)
 		}
-		if err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, nil); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOnLevel, nil); err != nil {
 			t.Fatalf("MatterWrite(OnLevel, null): %v", err)
 		}
 		if len(host.onLevelSets) != 2 {
@@ -916,7 +916,7 @@ func TestWriteStatuses(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			wantStatus(t, srv.MatterWrite(context.Background(), tc.attrID, tc.value), tc.want)
+			wantStatus(t, func() error { _, err := srv.MatterWrite(context.Background(), tc.attrID, tc.value); return err }(), tc.want)
 			if len(host.optionSets) != 0 || len(host.onLevelSets) != 0 {
 				t.Error("a rejected write still reached the port")
 			}

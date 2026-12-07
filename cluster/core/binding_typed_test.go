@@ -86,14 +86,14 @@ func TestTypedBindingServer(t *testing.T) {
 	})
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	write := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(9)), Endpoint: new(datatype.EndpointNumber(2)), FabricIndex: 5}}
-	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); !errors.Is(err, refusal) {
+	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 	if got := coreEntries(b); !slices.Equal(got, set) {
 		t.Errorf("a vetoed write stored %+v", got)
 	}
 	write[0].Node = new(datatype.NodeID(8))
-	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); err != nil {
+	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, write); err != nil {
 		t.Fatal(err)
 	}
 	if len(seen) != 2 || seen[0][0].FabricIndex != 1 || seen[1][0].Node != 8 {

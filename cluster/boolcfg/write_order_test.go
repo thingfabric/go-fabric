@@ -22,37 +22,28 @@ import (
 // controller's.
 func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 	t.Parallel()
-	for _, write := range []string{"MatterWrite", "MatterWriteChanged"} {
-		t.Run(write, func(t *testing.T) {
-			t.Parallel()
-			s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4})
-			if err != nil {
-				t.Fatal(err)
-			}
-			entered, release := make(chan struct{}), make(chan struct{})
-			boolcfg.HoldAfterSensitivitySink(s, entered, release)
-			done := make(chan error, 1)
-			go func() {
-				if write == "MatterWrite" {
-					done <- s.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1))
-					return
-				}
-				_, err := s.MatterWriteChanged(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1))
-				done <- err
-			}()
-			<-entered
-			if err := s.SetCurrentSensitivityLevel(2); err != nil {
-				t.Fatal(err)
-			}
-			close(release)
-			if err := <-done; err != nil {
-				t.Fatal(err)
-			}
-			state := s.State().CurrentSensitivityLevel
-			served, _ := s.MatterRead(def.AttrCurrentSensitivityLevel)
-			if fmt.Sprintf("%d", served) != strconv.FormatUint(uint64(state), 10) {
-				t.Errorf("CurrentSensitivityLevel serves %v while the server's state is %d", served, state)
-			}
-		})
+	s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureSensitivityLevel, SupportedSensitivityLevels: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entered, release := make(chan struct{}), make(chan struct{})
+	boolcfg.HoldAfterSensitivitySink(s, entered, release)
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1))
+		done <- err
+	}()
+	<-entered
+	if err := s.SetCurrentSensitivityLevel(2); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	state := s.State().CurrentSensitivityLevel
+	served, _ := s.MatterRead(def.AttrCurrentSensitivityLevel)
+	if fmt.Sprintf("%d", served) != strconv.FormatUint(uint64(state), 10) {
+		t.Errorf("CurrentSensitivityLevel serves %v while the server's state is %d", served, state)
 	}
 }

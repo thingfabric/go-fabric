@@ -164,14 +164,8 @@ func (s *SoilMeasurementServer) withinLimits(v float64) (uint8, bool) {
 
 // MatterWrite refuses the write as the definition answers it (see
 // refuseWrite) — both attributes are access "R V".
-func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(soilInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *SoilMeasurementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(soilInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — SoilMeasurement has no commands.

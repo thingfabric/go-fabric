@@ -82,7 +82,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("accepts a controller write of a unit in SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.UnitLocalizationConfig{})
-		if err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of Fahrenheit: %v, want SUCCESS", err)
 		}
 		if got := unitOf(t, srv); got != unitdef.TempUnitFahrenheit {
@@ -131,7 +131,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 			stored = &u
 			return nil
 		}})
-		if err := first.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of Fahrenheit: %v, want SUCCESS", err)
 		}
 		if stored == nil {

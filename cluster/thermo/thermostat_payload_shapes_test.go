@@ -316,31 +316,31 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 
 	t.Run("cooling setpoint without COOL", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatOnly().MatterWrite(ctx, attrOccupiedCoolingSetpint, int16(2400)); err == nil {
+		if _, err := newHeatOnly().MatterWrite(ctx, attrOccupiedCoolingSetpint, int16(2400)); err == nil {
 			t.Fatal("OccupiedCoolingSetpoint accepted on a HEAT-only server")
 		}
 	})
 	t.Run("heating setpoint without HEAT", func(t *testing.T) {
 		t.Parallel()
-		if err := newCoolOnly().MatterWrite(ctx, attrOccupiedHeatingSetpint, int16(2100)); err == nil {
+		if _, err := newCoolOnly().MatterWrite(ctx, attrOccupiedHeatingSetpint, int16(2100)); err == nil {
 			t.Fatal("OccupiedHeatingSetpoint accepted on a COOL-only server")
 		}
 	})
 	t.Run("non-numeric heating setpoint", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatCool().MatterWrite(ctx, attrOccupiedHeatingSetpint, "warm"); err == nil {
+		if _, err := newHeatCool().MatterWrite(ctx, attrOccupiedHeatingSetpint, "warm"); err == nil {
 			t.Fatal("OccupiedHeatingSetpoint accepted a string")
 		}
 	})
 	t.Run("non-numeric cooling setpoint", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatCool().MatterWrite(ctx, attrOccupiedCoolingSetpint, "cold"); err == nil {
+		if _, err := newHeatCool().MatterWrite(ctx, attrOccupiedCoolingSetpint, "cold"); err == nil {
 			t.Fatal("OccupiedCoolingSetpoint accepted a string")
 		}
 	})
 	t.Run("non-numeric system mode", func(t *testing.T) {
 		t.Parallel()
-		if err := newHeatCool().MatterWrite(ctx, attrSystemMode, "auto"); err == nil {
+		if _, err := newHeatCool().MatterWrite(ctx, attrSystemMode, "auto"); err == nil {
 			t.Fatal("SystemMode accepted a string")
 		}
 	})
@@ -349,7 +349,7 @@ func TestThermostatWriteRejectsWhatItCannotStore(t *testing.T) {
 		srv := newHeatCool()
 		// matter.js accepts the write and reverts it
 		// (#ensureControlSequenceOfOperationNotWritable).
-		if err := srv.MatterWrite(ctx, 0x001B, uint8(2)); err != nil {
+		if _, err := srv.MatterWrite(ctx, 0x001B, uint8(2)); err != nil {
 			t.Fatalf("ControlSequenceOfOperation write refused: %v", err)
 		}
 		// The value a controller reads is still the derived one:
@@ -372,7 +372,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 	ctx := context.Background()
 	for _, mode := range []uint8{4, 5} {
 		srv := newCoolOnly()
-		err := srv.MatterWrite(ctx, attrSystemMode, mode)
+		_, err := srv.MatterWrite(ctx, attrSystemMode, mode)
 		var status im.StatusCodeError
 		if !errors.As(err, &status) {
 			t.Fatalf("SystemMode %d: err = %v (%T), want an im.StatusCodeError", mode, err, err)
@@ -383,7 +383,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 	}
 	// Cool (3) is exactly what a CoolingOnly sequence allows.
 	srv := newCoolOnly()
-	if err := srv.MatterWrite(ctx, attrSystemMode, uint8(3)); err != nil {
+	if _, err := srv.MatterWrite(ctx, attrSystemMode, uint8(3)); err != nil {
 		t.Fatalf("SystemMode Cool refused on a COOL-only server: %v", err)
 	}
 	raw, ok := srv.MatterRead(attrSystemMode)

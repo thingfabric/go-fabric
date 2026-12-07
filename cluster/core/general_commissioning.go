@@ -635,17 +635,9 @@ func (g *GeneralCommissioning) MatterRead(attrID datatype.AttributeID) (any, boo
 	return g.readTermsLocked(attrID)
 }
 
-// MatterWrite handles Breadcrumb writes (Matter §11.10.6.1). Other
-// attributes are read-only.
-func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := g.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [GeneralCommissioning.MatterWrite], changed when it moved
+// writeChanged applies the write, changed when it moved
 // Breadcrumb — the comparison that advances the server's own version.
-func (g *GeneralCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (g *GeneralCommissioning) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != gencommAttrBreadcrumb {
 		// UNSUPPORTED_WRITE for a served read-only attribute,
 		// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
@@ -670,6 +662,18 @@ func (g *GeneralCommissioning) MatterWriteChanged(ctx context.Context, attrID da
 		g.changes.NotifyFrom(contract.OriginFrom(ctx), gencommAttrBreadcrumb)
 	}
 	return changed, nil
+}
+
+// MatterWrite handles Breadcrumb writes (Matter §11.10.6.1). Other
+// attributes are read-only.
+//
+// It names the written attribute when [GeneralCommissioning.writeChanged] reports a change.
+func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := g.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a

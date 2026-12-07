@@ -338,18 +338,15 @@ func (s *ControlServer) MatterRead(attrID datatype.AttributeID) (value any, ok b
 // AttributeWriteResponse — a plain error read as FAILURE, which TC-ACE-2.2's
 // write-access checker refuses) and any other UNSUPPORTED_ATTRIBUTE. State
 // changes travel through MoveTo and Stop.
-func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *ControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // closureInvalidCommandErr is a typed [im.StatusCodeError] for a MoveTo

@@ -1101,20 +1101,6 @@ func (s *ThermostatServer) MatterReadFiltered(ctx context.Context, attrID dataty
 	return s.MatterRead(attrID)
 }
 
-// MatterWrite handles writable attributes (setpoints, setpoint limits,
-// LocalTemperatureCalibration, SystemMode, and the two optionally writable
-// ones it ignores). The definition checks every write first (matter.js
-// AttributeWriteResponse + ValueValidator): an attribute the selection does
-// not serve is UNSUPPORTED_ATTRIBUTE, a read-only one UNSUPPORTED_WRITE, a
-// value outside its type, its constraint or its enum's conformant values
-// CONSTRAINT_ERROR. The rules beyond it are the server's. With a
-// [Sink], a SystemMode or occupied-setpoint write reaches it after all of
-// that and before anything is stored ([Sink] has the answer to a refusal).
-func (s *ThermostatServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
 // answers reports whether the server reads stored — a written value in its
 // stored form — for attrID: the comparison in front of the host's veto.
 func (s *ThermostatServer) answers(attrID datatype.AttributeID, stored any) bool {
@@ -1126,11 +1112,10 @@ func (s *ThermostatServer) answers(attrID datatype.AttributeID, stored any) bool
 	return ok && reflect.DeepEqual(c.Interface(), stored)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [ThermostatServer.MatterWrite], changed when it moved an
+// writeChanged applies the write, changed when it moved an
 // attribute — the comparisons that decide the change report. A staged
 // Presets or Schedules write and an ignored write change nothing.
-func (s *ThermostatServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -1222,6 +1207,25 @@ func (s *ThermostatServer) MatterWriteChanged(ctx context.Context, attrID dataty
 		n, _ := v.(uint64)                      // an enum8 per ValidateWrite, its conformance checked
 		return s.writeSystemMode(ctx, uint8(n)) //nolint:gosec // an enum8 per ValidateWrite
 	}
+}
+
+// MatterWrite handles writable attributes (setpoints, setpoint limits,
+// LocalTemperatureCalibration, SystemMode, and the two optionally writable
+// ones it ignores). The definition checks every write first (matter.js
+// AttributeWriteResponse + ValueValidator): an attribute the selection does
+// not serve is UNSUPPORTED_ATTRIBUTE, a read-only one UNSUPPORTED_WRITE, a
+// value outside its type, its constraint or its enum's conformant values
+// CONSTRAINT_ERROR. The rules beyond it are the server's. With a
+// [Sink], a SystemMode or occupied-setpoint write reaches it after all of
+// that and before anything is stored ([Sink] has the answer to a refusal).
+//
+// It names the written attribute when [ThermostatServer.writeChanged] reports a change.
+func (s *ThermostatServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // writePresets is a controller's write of Presets: outside the local

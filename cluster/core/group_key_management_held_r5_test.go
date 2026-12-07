@@ -84,7 +84,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Parallel()
 		st := newStore(t)
 		g, heard := newServer(t, st)
-		if err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
 		remove(t, st)
@@ -95,15 +95,15 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Parallel()
 		st := newStore(t)
 		g, heard := newServer(t, st)
-		if err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
-		if err := g.MatterWrite(wctx, attrGKM, []GroupKeyMapStruct{}); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, []GroupKeyMapStruct{}); err != nil {
 			t.Fatal(err)
 		}
 		// The empty list cleared the mark: nothing shrinks at a drop.
 		dropReports(t, g, heard, nil)
-		if err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
+		if _, err := g.MatterWrite(wctx, attrGKM, rows); err != nil {
 			t.Fatal(err)
 		}
 		remove(t, st)

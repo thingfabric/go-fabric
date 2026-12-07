@@ -283,14 +283,10 @@ func (s *WiFiManagementServer) MatterRead(attrID datatype.AttributeID) (any, boo
 
 // MatterWrite implements [contract.ClusterServer]: both attributes are
 // read-only (:105-121 has no write), which the definition answers.
-func (s *WiFiManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *WiFiManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *WiFiManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler

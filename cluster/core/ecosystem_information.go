@@ -257,15 +257,12 @@ func validFabricIndex(f datatype.FabricIndex) bool {
 }
 
 // MatterWrite refuses: both attributes are read-only (access "R F M").
-func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := e.ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (e *EcosystemInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, e.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.

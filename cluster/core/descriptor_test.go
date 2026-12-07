@@ -168,7 +168,7 @@ func TestDescriptor_WriteReturnsError(t *testing.T) {
 		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0x0002: im.StatusUnsupportedWrite,
 		0x0003: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
 	} {
-		err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
+		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
@@ -253,7 +253,7 @@ func TestDescriptor_ReadReturnsDefensiveCopy(t *testing.T) {
 func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	err := d.MatterWrite(context.Background(), 0x0000, nil)
+	_, err := d.MatterWrite(context.Background(), 0x0000, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("DeviceTypeList write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}

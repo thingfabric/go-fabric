@@ -161,26 +161,26 @@ func TestSensitivityLevels(t *testing.T) {
 	d := &delegate{}
 	srv, _ = newServer(t, full(d))
 	ctx := context.Background()
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3))); got != im.StatusConstraintError {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3)); return err }()); got != im.StatusConstraintError {
 		t.Errorf("write 3 of 3 levels: %v, want CONSTRAINT_ERROR", got)
 	}
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(1))); got != im.StatusSuccess || len(d.calls) != 0 {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(1)); return err }()); got != im.StatusSuccess || len(d.calls) != 0 {
 		t.Errorf("unchanged write: %v, delegate %v; want success without a call", got, d.calls)
 	}
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))); got != im.StatusSuccess {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); return err }()); got != im.StatusSuccess {
 		t.Errorf("write 2: %v", got)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) || srv.State().CurrentSensitivityLevel != 2 {
 		t.Errorf("CurrentSensitivityLevel = %v", v)
 	}
 	d.refuse = true
-	if got := status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(0))); got != im.StatusFailure {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(0)); return err }()); got != im.StatusFailure {
 		t.Errorf("refused write: %v, want FAILURE", got)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) {
 		t.Errorf("refused write changed the level to %v", v)
 	}
-	if got := status(t, srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0))); got != im.StatusUnsupportedWrite {
+	if got := status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0)); return err }()); got != im.StatusUnsupportedWrite {
 		t.Errorf("AlarmsActive write: %v", got)
 	}
 
@@ -487,7 +487,7 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.err = contract.StatusError{Status: uint8(im.StatusBusy), Message: "calibrating"}
-	if err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); specserver.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("CurrentSensitivityLevel write refused with a host status answered %v, want BUSY", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual}); specserver.StatusOf(err) != im.StatusBusy {
@@ -498,7 +498,7 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 	}
 }
 
-// TestCurrentSensitivityLevelWriteVerdict: MatterWriteChanged answers a
+// TestCurrentSensitivityLevelWriteVerdict: MatterWrite answers a
 // new level changed — the delegate is told once and a read returns it —
 // the same level again unchanged without a delegate call, and a level the
 // definition refuses, a delegate's refusal and a read-only attribute with
@@ -508,31 +508,36 @@ func TestCurrentSensitivityLevelWriteVerdict(t *testing.T) {
 	ctx := context.Background()
 	d := &delegate{}
 	srv, _ := newServer(t, full(d))
-	changed, err := srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changedIDs, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changed := len(changedIDs) > 0
 	if !changed || err != nil || !slices.Equal(d.calls, []string{"level"}) {
 		t.Fatalf("write 2: changed %v, %v, delegate %v; want changed, one call", changed, err, d.calls)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) {
 		t.Errorf("CurrentSensitivityLevel = %v after the write, want 2", v)
 	}
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2))
+	changed = len(changedIDs) > 0
 	if changed || err != nil || len(d.calls) != 1 {
 		t.Errorf("write 2 again: changed %v, %v, delegate %v; want unchanged without a call", changed, err, d.calls)
 	}
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(3))
-	if changed || status(t, err) != im.StatusConstraintError || status(t, srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3))) != im.StatusConstraintError {
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3))
+	changed = len(changedIDs) > 0
+	if changed || status(t, err) != im.StatusConstraintError || status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(3)); return err }()) != im.StatusConstraintError {
 		t.Errorf("write 3 of 3 levels: changed %v, %v; want unchanged and CONSTRAINT_ERROR as MatterWrite", changed, err)
 	}
 	d.refuse = true
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrCurrentSensitivityLevel, uint64(0))
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(0))
+	changed = len(changedIDs) > 0
 	if changed || status(t, err) != im.StatusFailure {
 		t.Errorf("refused write: changed %v, %v; want unchanged and FAILURE", changed, err)
 	}
 	if v := read(t, srv, def.AttrCurrentSensitivityLevel); v != uint8(2) {
 		t.Errorf("a refused write changed the level to %v", v)
 	}
-	changed, err = srv.MatterWriteChanged(ctx, def.AttrAlarmsActive, uint64(0))
-	if changed || status(t, err) != im.StatusUnsupportedWrite || status(t, srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0))) != im.StatusUnsupportedWrite {
+	changedIDs, err = srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0))
+	changed = len(changedIDs) > 0
+	if changed || status(t, err) != im.StatusUnsupportedWrite || status(t, func() error { _, err := srv.MatterWrite(ctx, def.AttrAlarmsActive, uint64(0)); return err }()) != im.StatusUnsupportedWrite {
 		t.Errorf("AlarmsActive write: changed %v, %v; want unchanged and UNSUPPORTED_WRITE as MatterWrite", changed, err)
 	}
 }

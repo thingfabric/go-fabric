@@ -289,24 +289,24 @@ func TestLaundryWasherControls(t *testing.T) {
 	// An index past the list: CONSTRAINT_ERROR (:115-130); past "max 15"
 	// the definition answers the same.
 	for _, v := range []uint64{3, 16} {
-		if err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, v); status(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, v); status(t, err) != im.StatusConstraintError {
 			t.Errorf("SpinSpeedCurrent %d: %v", v, err)
 		}
 	}
 	// A defined but unsupported rinse count: INVALID_IN_STATE (:132-145).
-	if err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesMax)); status(t, err) != im.StatusInvalidInState {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesMax)); status(t, err) != im.StatusInvalidInState {
 		t.Errorf("NumberOfRinses Max: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, uint64(2)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, uint64(2)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesExtra)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesExtra)); err != nil {
 		t.Fatal(err)
 	}
 	if len(l.spins) != 2 || *l.spins[0] != 2 || l.spins[1] != nil || len(l.rinses) != 1 || l.rinses[0] != lwc.NumberOfRinsesExtra {
@@ -341,7 +341,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if err := spinOnly.SetNumberOfRinses(lwc.NumberOfRinsesNormal); status(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("rinses without RINSE: %v", err)
 	}
-	if err := spinOnly.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(1)); status(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := spinOnly.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(1)); status(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write rinses without RINSE: %v", err)
 	}
 	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}})
@@ -381,13 +381,13 @@ func TestLaundryDryerControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Unsupported level: CONSTRAINT_ERROR (:47-53).
-	if err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelMax)); status(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelMax)); status(t, err) != im.StatusConstraintError {
 		t.Errorf("Max: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelLow)); err != nil {
+	if _, err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelLow)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(l.levels) != 2 || *l.levels[0] != ldc.DrynessLevelLow || l.levels[1] != nil || srv.SelectedDrynessLevel() != nil {
@@ -455,7 +455,7 @@ func TestChangeReporting(t *testing.T) {
 		t.Errorf("washer invoke: %v", err)
 	}
 	// A write without a listener stores the value.
-	if err := washer.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, uint64(0)); err != nil || *washer.SpinSpeedCurrent() != 0 {
+	if _, err := washer.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, uint64(0)); err != nil || *washer.SpinSpeedCurrent() != 0 {
 		t.Errorf("write: %v", err)
 	}
 	if err := mw.SetPowerSetting(15); status(t, err) != im.StatusConstraintError {
@@ -513,10 +513,10 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(4)); status(t, err) != im.StatusInvalidInState {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(4)); status(t, err) != im.StatusInvalidInState {
 		t.Errorf("NumberOfRinses 4: %v, want INVALID_IN_STATE", err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(256)); status(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(256)); status(t, err) != im.StatusConstraintError {
 		t.Errorf("NumberOfRinses 256: %v, want CONSTRAINT_ERROR", err)
 	}
 	if got := srv.NumberOfRinses(); got != lwc.NumberOfRinsesNormal {
@@ -530,13 +530,13 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesExtra)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesExtra)); err != nil {
 		t.Errorf("NumberOfRinses Extra, supported: %v, want success", err)
 	}
 	if got := srv.NumberOfRinses(); got != lwc.NumberOfRinsesExtra {
 		t.Errorf("NumberOfRinses after a write of Extra = %d, want Extra", got)
 	}
-	if err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesNone)); status(t, err) != im.StatusInvalidInState {
+	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesNone)); status(t, err) != im.StatusInvalidInState {
 		t.Errorf("NumberOfRinses None, unsupported: %v, want INVALID_IN_STATE", err)
 	}
 	if got := srv.NumberOfRinses(); got != lwc.NumberOfRinsesExtra {

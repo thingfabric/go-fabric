@@ -131,7 +131,7 @@ func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	if len(seen) != 1 || seen[0] != wcdef.ModeMaintenanceMode || s.Get().Mode != 0 {

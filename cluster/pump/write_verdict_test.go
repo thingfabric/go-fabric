@@ -92,13 +92,13 @@ func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 				t.Fatal(err)
 			}
 			v0 := srv.MatterDataVersion()
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || srv.MatterDataVersion() != v0 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.held); err != nil || (len(changedIDs) > 0) || host.calls != 0 || srv.MatterDataVersion() != v0 {
 				t.Errorf("the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
-					tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.written); err != nil || !changed || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.written); err != nil || !(len(changedIDs) > 0) || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 				t.Errorf("%v over the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
-					tc.written, tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.written, tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
 		})
 	}

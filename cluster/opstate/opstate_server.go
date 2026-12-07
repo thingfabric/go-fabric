@@ -867,15 +867,12 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite refuses every write: each attribute is "R V"
 // (UNSUPPORTED_WRITE), and one not served is UNSUPPORTED_ATTRIBUTE.
-func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke answers Pause, Stop, Start, Resume and GoHome with an

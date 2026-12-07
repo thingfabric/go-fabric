@@ -351,16 +351,16 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
 	ctx := context.Background()
-	if err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
 		t.Errorf("write of the served value = %v", err)
 	}
-	if err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusFailure {
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusFailure {
 		t.Errorf("write of false = %v, want FAILURE", err)
 	}
-	if err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, "x"); err == nil {
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, "x"); err == nil {
 		t.Error("a non-bool write was accepted")
 	}
-	if err := n.MatterWrite(ctx, netcommAttrMaxNetworks, uint8(2)); err == nil {
+	if _, err := n.MatterWrite(ctx, netcommAttrMaxNetworks, uint8(2)); err == nil {
 		t.Error("a write of MaxNetworks was accepted")
 	}
 	v0 := n.MatterDataVersion()

@@ -101,7 +101,7 @@ func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	d := core.NewDiagnosticLogs()
 	ctx := context.Background()
 	for _, attrID := range []uint32{0x0000, 0xFFFD, 0xBEEF} {
-		err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
+		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 		}

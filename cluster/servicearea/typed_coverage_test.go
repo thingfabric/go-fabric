@@ -241,7 +241,7 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 		ran = true
 		return errors.New("vetoed")
 	})
-	err := srv.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7})
+	_, err := srv.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7})
 	if statusCodeOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWrite = %v, want UnsupportedWrite", err)
 	}

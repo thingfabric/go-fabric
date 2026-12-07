@@ -59,7 +59,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 // attribute the server serves is read-only.
 func TestTimeSynchronizationWriteIsUnsupported(t *testing.T) {
 	t.Parallel()
-	err := NewTimeSynchronization().MatterWrite(context.Background(), timeSyncAttrUTCTime, uint64(1))
+	_, err := NewTimeSynchronization().MatterWrite(context.Background(), timeSyncAttrUTCTime, uint64(1))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write: %v, want UNSUPPORTED_WRITE", err)
 	}

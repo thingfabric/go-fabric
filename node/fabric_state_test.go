@@ -135,7 +135,7 @@ func TestRemoveFabricDropsTheExtensionEntry(t *testing.T) {
 	fi := c.FabricIndex()
 	ac := n.Root().AccessControl
 	data := []byte{0x17, 0x18} // an anonymous list, then its end
-	if err := ac.MatterWrite(im.WithFabricFilter(ctx, true, fi), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if _, err := ac.MatterWrite(im.WithFabricFilter(ctx, true, fi), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("write Extension: %v", err)
 	}
 	if err := n.RemoveFabric(ctx, fi); err != nil {

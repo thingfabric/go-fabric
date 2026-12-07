@@ -56,7 +56,7 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 	if _, ok := (pscfgSource{p}).MatterAttribute(pscfgdef.AttrSources + 1); ok {
 		t.Error("the source answered an attribute other than Sources")
 	}
-	if err := p.MatterWrite(context.Background(), pscfgdef.AttrSources, []datatype.EndpointNumber{1}); err == nil {
+	if _, err := p.MatterWrite(context.Background(), pscfgdef.AttrSources, []datatype.EndpointNumber{1}); err == nil {
 		t.Error("Sources write accepted")
 	}
 }

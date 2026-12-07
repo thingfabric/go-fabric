@@ -258,7 +258,7 @@ func writeStream(a *camera.AvStream, attrID datatype.AttributeID, v any) im.Stat
 	if rv := reflect.ValueOf(v); rv.CanUint() {
 		v = rv.Uint()
 	}
-	return statusOf(a.MatterWrite(context.Background(), attrID, v))
+	return statusOf(func() error { _, err := a.MatterWrite(context.Background(), attrID, v); return err }())
 }
 
 func invokeStream(a *camera.AvStream, cmdID datatype.CommandID, req any) (any, im.StatusCode) {

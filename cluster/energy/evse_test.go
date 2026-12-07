@@ -151,7 +151,7 @@ func TestEvseChargingSession(t *testing.T) {
 		if evs = ev.take(); len(evs) != 1 || evs[0].data.(evse.EnergyTransferStartedEvent).MaximumCurrent != 12000 {
 			t.Fatalf("step 8: events %+v", evs)
 		}
-		if err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {
 			t.Fatal(err)
 		}
 		if srv.MaximumChargeCurrent() != 6000 {
@@ -268,7 +268,10 @@ func TestEvseCommandChecks(t *testing.T) {
 		demWantStatus(t, name, demInvoke(srv, evse.CmdEnableCharging, req), im.StatusConstraintError)
 	}
 	demWantStatus(t, "negative discharge", demInvoke(srv, evse.CmdEnableDischarging, evse.EnableDischargingRequest{DischargingEnabledUntil: null, MaximumDischargeCurrent: -1}), im.StatusConstraintError)
-	demWantStatus(t, "negative user max", srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(-1)), im.StatusConstraintError)
+	demWantStatus(t, "negative user max", func() error {
+		_, err := srv.MatterWrite(context.Background(), evse.AttrUserMaximumChargeCurrent, int64(-1))
+		return err
+	}(), im.StatusConstraintError)
 	demWantStatus(t, "malformed", demInvoke(srv, evse.CmdEnableCharging, 3), im.StatusInvalidCommand)
 	for name, err := range map[string]error{
 		"hw charge": srv.SetMaxHardwareChargeCurrent(-1), "hw discharge": srv.SetMaxHardwareDischargeCurrent(-1),

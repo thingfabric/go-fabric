@@ -218,7 +218,7 @@ func TestAdmComm_Write_ReturnsErrorForEveryAttr(t *testing.T) {
 	} {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			err := ac.MatterWrite(context.Background(), datatype.AttributeID(attrID), uint8(0))
+			_, err := ac.MatterWrite(context.Background(), datatype.AttributeID(attrID), uint8(0))
 			if specserver.StatusOf(err) != want {
 				t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 			}

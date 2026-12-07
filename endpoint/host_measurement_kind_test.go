@@ -89,7 +89,9 @@ func (s *hostFlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return uint16(v * 10), true //nolint:gosec // test fixture value range is controlled
 }
 
-func (s *hostFlowServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *hostFlowServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (s *hostFlowServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster

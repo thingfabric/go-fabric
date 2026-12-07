@@ -28,7 +28,7 @@ import (
 // db021da0) and holds an equal value — a list deep-equal to the one held
 // included — as no change (:1479). A list ADD always changes the list. A
 // host server that does not say whether a write changed anything
-// (contract.ChangeReportingWriter) advances the version with every
+// (contract.ClusterServer.MatterWrite) advances the version with every
 // successful write, as before.
 func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	t.Parallel()

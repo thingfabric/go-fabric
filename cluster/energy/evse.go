@@ -1423,14 +1423,10 @@ func (s *EvseServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite checks a write against the definition, then the cluster's
 // rules ([EvseServer.MatterWriteAttribute]).
-func (s *EvseServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *EvseServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *EvseServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands — to the host's handler when one

@@ -39,7 +39,7 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 		{int(1 << 20), im.StatusConstraintError},
 		{"bad", im.StatusInvalidAction},
 	} {
-		err := id.MatterWrite(ctx, 0x0000, c.value)
+		_, err := id.MatterWrite(ctx, 0x0000, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("IdentifyTime %T(%v): %v, want status 0x%02X", c.value, c.value, err, c.want)
 		}
@@ -47,7 +47,7 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 			t.Fatalf("IdentifyTime %v after the refused %v, want 0", v, c.value)
 		}
 	}
-	if err := id.MatterWrite(ctx, 0x0000, uint64(65535)); err != nil {
+	if _, err := id.MatterWrite(ctx, 0x0000, uint64(65535)); err != nil {
 		t.Fatalf("IdentifyTime 65535: %v", err)
 	}
 }

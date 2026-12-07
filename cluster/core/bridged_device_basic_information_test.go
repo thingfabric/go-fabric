@@ -151,7 +151,7 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 func TestBridgedBasicInfo_WriteNodeLabelValid(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	err := b.MatterWrite(context.Background(), 0x0005, "new-label")
+	_, err := b.MatterWrite(context.Background(), 0x0005, "new-label")
 	if err != nil {
 		t.Fatalf("MatterWrite NodeLabel: %v", err)
 	}
@@ -164,14 +164,14 @@ func TestBridgedBasicInfo_WriteNodeLabelValid(t *testing.T) {
 func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	err := b.MatterWrite(context.Background(), 0x0005, strings.Repeat("z", 33))
+	_, err := b.MatterWrite(context.Background(), 0x0005, strings.Repeat("z", 33))
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
 	// (constraint.ts:200-211 at db021da0) and the root cluster does
 	// (W3-clucore-01); it used to be FAILURE.
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
-	if err := b.MatterWrite(context.Background(), 0x0005, strings.Repeat("z", 32)); err != nil {
+	if _, err := b.MatterWrite(context.Background(), 0x0005, strings.Repeat("z", 32)); err != nil {
 		t.Fatalf("NodeLabel of 32 bytes: %v", err)
 	}
 }
@@ -179,7 +179,7 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	err := b.MatterWrite(context.Background(), 0x0005, 42)
+	_, err := b.MatterWrite(context.Background(), 0x0005, 42)
 	if specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
@@ -193,7 +193,7 @@ func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 		0x0001: im.StatusUnsupportedAttribute, 0x0002: im.StatusUnsupportedAttribute,
 		0x0011: im.StatusUnsupportedWrite, 0x0012: im.StatusUnsupportedWrite,
 	} {
-		err := b.MatterWrite(ctx, datatype.AttributeID(attrID), "x")
+		_, err := b.MatterWrite(ctx, datatype.AttributeID(attrID), "x")
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}

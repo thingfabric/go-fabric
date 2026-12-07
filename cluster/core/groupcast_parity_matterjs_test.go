@@ -485,7 +485,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}, {GroupID: 2, GroupKeySetID: 1}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
+		if _, err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 1}, {GroupID: 2, GroupKeySetID: 1}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
 			t.Fatal(err)
 		}
 		if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(core.AddGroupResponse).Status != im.StatusSuccess {
@@ -583,7 +583,7 @@ func TestGroupcastUpdateKeyAndAuxiliaryACLParityMatterJS(t *testing.T) {
 	if _, err := f.gkm.MatterInvoke(admin, 0x00, keySetWrite(core.GroupKeySetStruct{GroupKeySetID: 7, EpochKey0: testKey, EpochStartTime0: 5})); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
+	if _, err := f.gkm.MatterWrite(admin, 0, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}, {GroupID: 0x10, GroupKeySetID: 7}}); err != nil {
 		t.Fatal(err)
 	}
 	if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(core.AddGroupResponse).Status != im.StatusSuccess {
@@ -790,7 +790,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 
 	// A controller may not write an AuxiliaryType: Failure, as CHIP.
 	auxType := uint8(1)
-	err := f.acl.MatterWrite(admin, 0, []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{uint64(gcAdminNode)}, AuxiliaryType: &auxType}})
+	_, err := f.acl.MatterWrite(admin, 0, []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{uint64(gcAdminNode)}, AuxiliaryType: &auxType}})
 	if statusOf(err) != im.StatusFailure {
 		t.Errorf("ACL write with AuxiliaryType: %v, want Failure", err)
 	}
@@ -847,7 +847,7 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 			t.Errorf("command %d privilege %d, want %d", cmd, got, want)
 		}
 	}
-	if err := f.gc.MatterWrite(ctx, 0, nil); err == nil {
+	if _, err := f.gc.MatterWrite(ctx, 0, nil); err == nil {
 		t.Error("a write succeeded")
 	}
 	if _, st := f.invoke(as(1, 5), 0x09, nil); st != im.StatusUnsupportedCommand {
@@ -1096,7 +1096,7 @@ func (f *gcFixture) writeKeyMap(t *testing.T, fabric datatype.FabricIndex, list 
 	if list == nil {
 		list = []core.GroupKeyMapStruct{}
 	}
-	if err := f.gkm.MatterWrite(as(fabric, 5), 0x0000, list); err != nil {
+	if _, err := f.gkm.MatterWrite(as(fabric, 5), 0x0000, list); err != nil {
 		t.Fatalf("GroupKeyMap write: %v", err)
 	}
 }
@@ -1446,7 +1446,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		for i := range gkmCap + 1 {
 			tooMany = append(tooMany, core.GroupKeyMapStruct{GroupID: datatype.GroupID(i + 1), GroupKeySetID: 1, FabricIndex: 1}) //nolint:gosec // ≤ 23
 		}
-		refusal(t, f.gkm.MatterWrite(admin, 0x0000, tooMany), im.StatusResourceExhausted, "Too many groups per fabric")
+		refusal(t, func() error { _, err := f.gkm.MatterWrite(admin, 0x0000, tooMany); return err }(), im.StatusResourceExhausted, "Too many groups per fabric")
 	})
 }
 

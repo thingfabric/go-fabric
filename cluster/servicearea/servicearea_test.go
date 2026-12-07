@@ -315,11 +315,11 @@ func TestInvokeRefusals(t *testing.T) {
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("SkipArea with SelectAreas fields: %v", err)
 	}
-	if err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("a write to SelectedAreas: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
-	if changed, err := full.MatterWriteChanged(ctx, sa.AttrSelectedAreas, []uint32{}); changed || specserver.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWriteChanged of SelectedAreas: %v, %v; want unchanged and %v", changed, err, im.StatusUnsupportedWrite)
+	if changedIDs, err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); (len(changedIDs) > 0) || specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite of SelectedAreas: %v, %v; want unchanged and %v", (len(changedIDs) > 0), err, im.StatusUnsupportedWrite)
 	}
 }
 

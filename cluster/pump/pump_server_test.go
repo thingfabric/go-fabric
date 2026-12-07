@@ -250,35 +250,35 @@ func TestOperationAndControlModeWrites(t *testing.T) {
 	d := &device{}
 	srv := newFull(t, d) // PRSCONST, SPD, AUTO, LOCAL
 	for _, m := range []pumpdef.OperationModeEnum{pumpdef.OperationModeNormal, pumpdef.OperationModeMinimum, pumpdef.OperationModeMaximum, pumpdef.OperationModeLocal} {
-		if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); err != nil || d.st.OperationMode != m {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); err != nil || d.st.OperationMode != m {
 			t.Errorf("OperationMode %d: %v", m, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(4)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(4)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("OperationMode 4: %v", err)
 	}
 	for _, m := range []pumpdef.ControlModeEnum{pumpdef.ControlModeConstantSpeed, pumpdef.ControlModeConstantPressure, pumpdef.ControlModeAutomatic} {
-		if err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(m)); err != nil {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(m)); err != nil {
 			t.Errorf("ControlMode %d: %v", m, err)
 		}
 	}
 	for _, m := range []uint64{uint64(pumpdef.ControlModeProportionalPressure), uint64(pumpdef.ControlModeConstantFlow), uint64(pumpdef.ControlModeConstantTemperature), 4, 6} {
-		if err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, m); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, m); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("ControlMode %d without its feature: %v", m, err)
 		}
 	}
 	// Without SPD / LOCAL the mode is refused.
 	flow, _ := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
 	for _, m := range []pumpdef.OperationModeEnum{pumpdef.OperationModeMinimum, pumpdef.OperationModeMaximum, pumpdef.OperationModeLocal} {
-		if err := flow.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := flow.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("OperationMode %d on FLW-only: %v", m, err)
 		}
 	}
-	if err := flow.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantFlow)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := flow.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantFlow)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("ControlMode without the optional attribute: %v", err)
 	}
 	d.setErr = errors.New("bus")
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); !errors.Is(err, d.setErr) {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); !errors.Is(err, d.setErr) {
 		t.Errorf("host failure: %v", err)
 	}
 	if srv.MinWritePrivilege(pumpdef.AttrOperationMode) != 4 || srv.MinWritePrivilege(pumpdef.AttrControlMode) != 4 ||
@@ -293,25 +293,25 @@ func TestLifetimeCounterWrites(t *testing.T) {
 	ctx := context.Background()
 	d := &device{}
 	srv := newFull(t, d)
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil || *d.hours[0] != 0xFFFFFE {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil || *d.hours[0] != 0xFFFFFE {
 		t.Errorf("hours at the uint24 ceiling: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, nil); err != nil || d.hours[1] != nil {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, nil); err != nil || d.hours[1] != nil {
 		t.Errorf("hours null: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("hours = uint24 null sentinel: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0)); err != nil || *d.energy[0] != 0 {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0)); err != nil || *d.energy[0] != 0 {
 		t.Errorf("energy reset: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0xFFFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0xFFFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("energy = uint32 null sentinel: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("Capacity write: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("undefined attribute: %v", err)
 	}
 	tracked, _ := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
@@ -319,15 +319,15 @@ func TestLifetimeCounterWrites(t *testing.T) {
 	d.st.OperationMode = pumpdef.OperationModeLocal
 	d.mu.Unlock()
 	before := tracked.MatterDataVersion()
-	_ = tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0))
+	_, _ = tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0))
 	if tracked.MatterDataVersion() == before {
 		t.Error("the data version did not move")
 	}
 	// The mode the pump holds, written again, changes nothing and leaves
 	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
 	before = tracked.MatterDataVersion()
-	if changed, err := tracked.MatterWriteChanged(ctx, pumpdef.AttrOperationMode, uint64(0)); err != nil || changed || tracked.MatterDataVersion() != before {
-		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", changed, err, before, tracked.MatterDataVersion())
+	if changedIDs, err := tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); err != nil || (len(changedIDs) > 0) || tracked.MatterDataVersion() != before {
+		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, tracked.MatterDataVersion())
 	}
 }
 

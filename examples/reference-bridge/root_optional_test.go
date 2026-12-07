@@ -56,7 +56,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 	}
 	first := testNode(t, newFleet(), path)
 	want := spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "office"}}
-	if err := userLabel(first).MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
+	if _, err := userLabel(first).MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Stop(ctx); err != nil {

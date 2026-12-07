@@ -302,13 +302,8 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.
 
 // MatterWrite applies a CurrentSensitivityLevel write, the one writable
 // attribute; the definition answers every other write.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
+//
+// It names the attributes the generated server's write changed.
 //
 // A write's Sink sets the field and the generated server stores the
 // written level after it, so a host's SetCurrentSensitivityLevel between
@@ -316,8 +311,8 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // written one. After every accepted CurrentSensitivityLevel write, the
 // field is published again, so the store ends at the field as after every
 // publish (R3-conc-3203); the publish stores nothing when they agree.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
 	if err == nil && attrID == def.AttrCurrentSensitivityLevel {
 		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrCurrentSensitivityLevel: nil})
 	}

@@ -79,7 +79,10 @@ func createThermo(t *testing.T, cfg thermo.ThermostatConfig) *thermoNode {
 // limit.
 func (n *thermoNode) set(t *testing.T, attr datatype.AttributeID, v int16) error {
 	t.Helper()
-	return act(t, n.dev, func(ctx context.Context) error { return n.srv.MatterWrite(ctx, attr, v) })
+	return act(t, n.dev, func(ctx context.Context) error {
+		_, err := n.srv.MatterWrite(ctx, attr, v)
+		return err
+	})
 }
 
 // setAbs is device.set for an absolute limit.

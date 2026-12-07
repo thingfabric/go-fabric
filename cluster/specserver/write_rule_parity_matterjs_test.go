@@ -57,7 +57,8 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 	defer srv.OnAttributeChange(func(contract.Change) { notified++ })()
 	before := srv.MatterDataVersion()
 
-	changed, err := srv.MatterWriteChanged(ctx, identify.AttrIdentifyTime, uint64(5))
+	changedIDs, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(5))
+	changed := len(changedIDs) > 0
 	if err != nil || changed {
 		t.Fatalf("held value: changed %v err %v, want unchanged and accepted", changed, err)
 	}
@@ -68,7 +69,7 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 		t.Fatalf("held value: version %d → %d, %d notifications", before, v, notified)
 	}
 
-	if _, err := srv.MatterWriteChanged(ctx, identify.AttrIdentifyTime, uint64(6)); !errors.Is(err, refuse) {
+	if _, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(6)); !errors.Is(err, refuse) {
 		t.Fatalf("a change: %v, want the host veto's refusal", err)
 	}
 	if vetoCalls != 1 {
@@ -80,7 +81,7 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 		nil,
 	} {
 		srv.SetBeforeWrite(host)
-		if st := statusOf(srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(7))); st != im.StatusConstraintError {
+		if st := statusOf(func() error { _, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(7)); return err }()); st != im.StatusConstraintError {
 			t.Fatalf("rule after SetBeforeWrite(%v): status %v, want ConstraintError", host != nil, st)
 		}
 	}

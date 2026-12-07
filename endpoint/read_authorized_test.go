@@ -28,7 +28,9 @@ func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 
 func (*countingServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
 
-func (*countingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*countingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*countingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

@@ -644,7 +644,7 @@ func TestExecuteIfOff(t *testing.T) {
 		}
 		// The Options attribute's own ExecuteIfOff lets the plain command
 		// run.
-		if err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionExecuteIfOff); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionExecuteIfOff); err != nil {
 			t.Fatal(err)
 		}
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}); err != nil {
@@ -758,28 +758,28 @@ func TestLightingSurface(t *testing.T) {
 	if v, ok := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); !ok || v != nil {
 		t.Errorf("StartUpCurrentLevel = %v, %v; want null", v, ok)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(77)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(77)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); v != uint8(77) {
 		t.Errorf("StartUpCurrentLevel = %v, want 77", v)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(255)); err == nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(255)); err == nil {
 		t.Error("StartUpCurrentLevel 255 accepted")
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, nil); err != nil {
 		t.Error(err)
 	}
 	if srv.MinWritePrivilege(lvldef.AttrStartUpCurrentLevel) != 4 || srv.MinWritePrivilege(lvldef.AttrOnLevel) != 3 {
 		t.Error("StartUpCurrentLevel is RW VM, OnLevel RW VO")
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Errorf("CoupleColorTempToLevel refused under LT: %v", err)
 	}
 	if v, _ := srv.MatterRead(lvldef.AttrOptions); v != levelcontrol.OptionCoupleColorTempToLevel {
 		t.Errorf("Options = %v, want the coupling bit readable", v)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint8(0)); err == nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint8(0)); err == nil {
 		t.Error("OnLevel 0 accepted under LT (constraint minLevel to maxLevel)")
 	}
 	if len(srv.MatterSelfReportedAttributes()) != 0 || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
@@ -790,7 +790,7 @@ func TestLightingSurface(t *testing.T) {
 	if _, ok := plain.MatterRead(lvldef.AttrRemainingTime); ok {
 		t.Error("RemainingTime served without LT")
 	}
-	if err := plain.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(1)); err == nil {
+	if _, err := plain.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(1)); err == nil {
 		t.Error("StartUpCurrentLevel written without LT")
 	}
 

@@ -138,7 +138,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 	t.Run("mode above 15", func(t *testing.T) {
 		t.Parallel()
 		srv := newLiftServer()
-		err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(16))
+		_, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, uint8(16))
 		var status im.StatusCodeError
 		if !errors.As(err, &status) {
 			t.Fatalf("err = %v (%T), want an im.StatusCodeError", err, err)
@@ -165,7 +165,7 @@ func TestWindowCoveringConstraintErrorNamesTheLimit(t *testing.T) {
 func TestWindowCoveringModeWriteRejectsANonNumericValue(t *testing.T) {
 	t.Parallel()
 	srv := newLiftServer()
-	if err := srv.MatterWrite(context.Background(), wcdef.AttrMode, "reversed"); err == nil {
+	if _, err := srv.MatterWrite(context.Background(), wcdef.AttrMode, "reversed"); err == nil {
 		t.Fatal("Mode accepted a string")
 	}
 }

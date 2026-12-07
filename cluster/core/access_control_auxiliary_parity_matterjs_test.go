@@ -389,7 +389,8 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 
 		acl := append(realACL(t, p, fabric), viewEntry(fabric))
 		if err := p.Device.Act(func(n *node.Node) error {
-			return n.Root().AccessControl.MatterWrite(context.Background(), 0x0000, acl)
+			_, err := n.Root().AccessControl.MatterWrite(context.Background(), 0x0000, acl)
+			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -416,7 +417,8 @@ func TestAccessControlAuxiliaryLocalWrite(t *testing.T) {
 		entry := viewEntry(fabric)
 		entry.AuxiliaryType = u8p(core.AccessControlAuxiliaryTypeGroupcast)
 		err := p.Device.Act(func(n *node.Node) error {
-			return n.Root().AccessControl.MatterWrite(context.Background(), 0x0000, append(slices.Clone(before), entry))
+			_, err := n.Root().AccessControl.MatterWrite(context.Background(), 0x0000, append(slices.Clone(before), entry))
+			return err
 		})
 
 		if statusOf(err) != im.StatusFailure {

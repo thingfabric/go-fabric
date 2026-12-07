@@ -193,7 +193,7 @@ func TestParityMatterJS_TempServer_MaxMeasuredValue(t *testing.T) {
 func TestParityMatterJS_TempServer_WriteAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, int16(2000)); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, int16(2000)); err == nil {
 		t.Error("MatterWrite on read-only cluster: expected error, got nil")
 	}
 }

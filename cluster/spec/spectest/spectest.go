@@ -316,7 +316,7 @@ func CheckServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 // globalsListed admits the global attributes in the server's own
 // AttributeList (a hand-written server lists them itself, the generated
 // one leaves them to the dispatcher).
-func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, features uint32, write func(context.Context, datatype.AttributeID, any) error, globalsListed bool) {
+func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, features uint32, write func(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error), globalsListed bool) {
 	tb.Helper()
 	if srv.MatterClusterID() != def.ID {
 		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterClusterID(), def.ID)
@@ -425,7 +425,7 @@ func checkPresence(tb testing.TB, cluster, kind, name string, a spec.Applicabili
 	}
 }
 
-func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, attrs []datatype.AttributeID, write func(context.Context, datatype.AttributeID, any) error) {
+func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, attrs []datatype.AttributeID, write func(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)) {
 	tb.Helper()
 	wp, hasPriv := srv.(contract.ClusterAttributeWritePrivilege)
 	for _, id := range attrs {
@@ -439,7 +439,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 			}
 			continue
 		}
-		err := write(context.Background(), id, nil)
+		_, err := write(context.Background(), id, nil)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 			tb.Errorf("%s.%s: write to a read-only attribute answered %v, want UNSUPPORTED_WRITE", def.Name, a.Name, err)
@@ -468,9 +468,9 @@ func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec
 	if err := spec.CheckFeatures(def, features); err != nil {
 		tb.Errorf("%s: FeatureMap 0x%X: %v", def.Name, features, err)
 	}
-	checkServer(tb, srv, def, features, func(ctx context.Context, attrID datatype.AttributeID, value any) error {
+	checkServer(tb, srv, def, features, func(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 		if writable, known := schema.AttributeWritable(def.ID, attrID); known && !writable {
-			return unsupportedWrite{}
+			return nil, unsupportedWrite{}
 		}
 		return srv.MatterWrite(ctx, attrID, value)
 	}, true)

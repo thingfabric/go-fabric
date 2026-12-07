@@ -42,7 +42,9 @@ func (s *heldReadServer) MatterRead(datatype.AttributeID) (any, bool) {
 	return armed, true
 }
 
-func (*heldReadServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*heldReadServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*heldReadServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

@@ -75,7 +75,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 				}
 				calls := 0
 				setter.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return errors.New("veto") })
-				_ = srv.MatterWrite(context.Background(), id, w)
+				_, _ = srv.MatterWrite(context.Background(), id, w)
 				setter.SetBeforeWrite(nil)
 				checked++
 				if calls != 0 {

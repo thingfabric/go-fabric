@@ -169,7 +169,7 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 	srv, _ := phasedWasher(t)
 	ran := false
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { ran = true; return nil })
-	if err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
+	if _, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
 		t.Error("a write of the read-only OperationalState succeeded")
 	}
 	if ran {

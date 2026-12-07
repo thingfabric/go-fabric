@@ -118,12 +118,12 @@ func (s *storeServer) MatterRead(a datatype.AttributeID) (any, bool) {
 	return v, ok
 }
 
-func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) error {
+func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.write++
 	s.vals[a] = v
-	return nil
+	return []datatype.AttributeID{a}, nil
 }
 
 func (s *storeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
@@ -452,8 +452,8 @@ func (s *countingInvokeServer) MatterClusterID() datatype.ClusterID { return dat
 
 func (s *countingInvokeServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (s *countingInvokeServer) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return nil
+func (s *countingInvokeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *countingInvokeServer) MatterReportable() []datatype.AttributeID { return nil }

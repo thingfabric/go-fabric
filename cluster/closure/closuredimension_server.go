@@ -458,18 +458,15 @@ func stateValue(p *cd.DimensionStateStruct) any {
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *DimensionServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+func (s *DimensionServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(cd.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *DimensionServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(cd.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke carries out SetTarget and Step; both answer with a status

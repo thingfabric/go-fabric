@@ -307,7 +307,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	d := &device{}
 	srv := newFull(t, d)
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 		t.Fatalf("write Low: %v", err)
 	}
 	if !slices.Equal(d.written, []smokedef.SensitivityEnum{smokedef.SensitivityLow}) {
@@ -319,27 +319,27 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	// The level the alarm holds, written again, changes nothing and leaves
 	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
 	before = srv.MatterDataVersion()
-	if changed, err := srv.MatterWriteChanged(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || changed || srv.MatterDataVersion() != before {
-		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", changed, err, before, srv.MatterDataVersion())
+	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || (len(changedIDs) > 0) || srv.MatterDataVersion() != before {
+		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, srv.MatterDataVersion())
 	}
 	for _, bad := range []any{uint64(3), int64(-1), nil, "high"} {
-		if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("write %v: %v, want ConstraintError", bad, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write ExpressedState: %v, want UnsupportedWrite", err)
 	}
-	if err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write undefined: %v, want UnsupportedAttribute", err)
 	}
 	d.setErr = errors.New("radio down")
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); err == nil || !errors.Is(err, d.setErr) {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); err == nil || !errors.Is(err, d.setErr) {
 		t.Errorf("host failure surfaced as %v", err)
 	}
 	// Without the optional attribute the write path does not exist.
 	plain, _ := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
-	if err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
 	if srv.MinWritePrivilege(smokedef.AttrSmokeSensitivityLevel) != 4 || srv.MinWritePrivilege(smokedef.AttrExpressedState) != 3 {
@@ -509,7 +509,7 @@ func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {

@@ -144,7 +144,7 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
-	if err := a.MatterWrite(im.WithFabricFilter(ctx, true, f), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+	if _, err := a.MatterWrite(im.WithFabricFilter(ctx, true, f), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
 		t.Fatalf("empty Acl write: %v", err)
 	}
 	close(st.release)

@@ -361,28 +361,24 @@ var errThreadInterfaceEnabled = errors.New("core: the border router's Thread int
 // MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136): the
 // value the border router already has is accepted, another refused with
 // FAILURE ([errThreadInterfaceEnabled]).
-func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := threadNetcommInst.ValidateWrite(attrID, value, nil)
-		return refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return nil, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if v != n.enabled {
-		return netcommStatus(im.StatusFailure, "%v", errThreadInterfaceEnabled)
+		if err := netcommStatus(im.StatusFailure, "%v", errThreadInterfaceEnabled); err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
-	return nil
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the only
-// write accepted is the InterfaceEnabled value the border router already
-// has, so no write changes the server.
-func (n *ThreadNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, n.MatterWrite(ctx, attrID, value)
+	return nil, nil
 }
 
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,

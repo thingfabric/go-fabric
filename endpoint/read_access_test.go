@@ -29,7 +29,9 @@ func (s *fencedServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 
 func (*fencedServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
 
-func (*fencedServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*fencedServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*fencedServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

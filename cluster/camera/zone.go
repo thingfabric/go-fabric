@@ -728,14 +728,10 @@ func (z *Zones) OnAttributeChange(cb func(change contract.Change)) (unsubscribe 
 func (z *Zones) MatterRead(attrID datatype.AttributeID) (any, bool) { return z.srv.MatterRead(attrID) }
 
 // MatterWrite applies a write of Sensitivity.
-func (z *Zones) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (z *Zones) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return z.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (z *Zones) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return z.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in

@@ -46,7 +46,7 @@ func TestControlChangesOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), closuredef.AttrMainState, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(context.Background(), closuredef.AttrMainState, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only MainState succeeded")
 			}
 		}},
@@ -161,7 +161,7 @@ func TestDimensionChangesOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), cd.AttrResolution, uint16(1)); err == nil {
+			if _, err := srv.MatterWrite(context.Background(), cd.AttrResolution, uint16(1)); err == nil {
 				tb.Fatal("a write of the read-only Resolution succeeded")
 			}
 		}},

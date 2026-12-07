@@ -317,7 +317,7 @@ func TestAttachDetachClose(t *testing.T) {
 	b := sourcedBinding()
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
 	a := mattercore.TargetStruct{Node: 100, Endpoint: 2}
-	if err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
 		t.Fatal(err)
 	}
 	h.m.Attach(1, b)
@@ -327,7 +327,7 @@ func TestAttachDetachClose(t *testing.T) {
 		t.Fatalf("initial %+v", got)
 	}
 	c := mattercore.TargetStruct{Node: 100, Endpoint: 2, Cluster: 0x0006}
-	if err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{c}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{c}); err != nil {
 		t.Fatal(err)
 	}
 	h.flush()
@@ -338,7 +338,7 @@ func TestAttachDetachClose(t *testing.T) {
 		t.Fatalf("removed after the change %+v", got)
 	}
 	b3 := sourcedBinding()
-	if err := b3.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
+	if _, err := b3.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	h.m.Attach(3, b3)
@@ -355,7 +355,7 @@ func TestAttachDetachClose(t *testing.T) {
 		t.Fatalf("detach removed %+v", got)
 	}
 	// A detached server's writes reach nobody.
-	if err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []mattercore.TargetStruct{a}); err != nil {
 		t.Fatal(err)
 	}
 	h.flush()
@@ -383,7 +383,7 @@ func TestReplaceAttachedServer(t *testing.T) {
 	h.listen()
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
 	first, second := sourcedBinding(), sourcedBinding()
-	if err := first.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
+	if _, err := first.MatterWrite(ctx, 0, []mattercore.TargetStruct{{Node: 100, Endpoint: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	h.m.Attach(1, first)

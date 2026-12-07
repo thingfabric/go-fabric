@@ -70,7 +70,7 @@ func TestFurtherConcentrationServers(t *testing.T) {
 			if v, ok := s.MatterRead(attrClusterRevision); !ok || v != uint16(5) {
 				t.Errorf("ClusterRevision = %v (%v), want 5", v, ok)
 			}
-			if err := s.MatterWrite(context.Background(), 0x0000, float32(1)); err == nil {
+			if _, err := s.MatterWrite(context.Background(), 0x0000, float32(1)); err == nil {
 				t.Error("MatterWrite succeeded on a read-only cluster")
 			}
 			if _, err := s.MatterInvoke(context.Background(), 0x00, nil); err == nil {

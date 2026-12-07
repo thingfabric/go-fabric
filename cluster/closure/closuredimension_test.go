@@ -182,7 +182,7 @@ func TestDimensionReads(t *testing.T) {
 	if v, ok := srv.MatterRead(cd.AttrUnitRange); !ok || v != nil {
 		t.Errorf("a null UnitRange reads %v", v)
 	}
-	if err := srv.MatterWrite(context.Background(), cd.AttrLimitRange, cd.RangePercent100thsStruct{}); err == nil {
+	if _, err := srv.MatterWrite(context.Background(), cd.AttrLimitRange, cd.RangePercent100thsStruct{}); err == nil {
 		t.Error("a write to LimitRange was accepted")
 	}
 	tr := newDimension(t, closure.DimensionConfig{

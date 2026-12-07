@@ -60,7 +60,7 @@ func TestTypedFilterServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, hepa.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); !errors.Is(err, refusal) || len(h.written) != 0 {
+	if _, err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); !errors.Is(err, refusal) || len(h.written) != 0 {
 		t.Errorf("a vetoed write: %v, writer saw %v", err, h.written)
 	}
 }

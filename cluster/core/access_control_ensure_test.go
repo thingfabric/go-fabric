@@ -149,7 +149,7 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		var wg sync.WaitGroup
 		var werr, eerr error
 		wg.Go(func() {
-			werr = r.a.MatterWrite(im.WithFabricFilter(ctx, true, r.committed), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
+			_, werr = r.a.MatterWrite(im.WithFabricFilter(ctx, true, r.committed), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
 		})
 		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, node) })
 		wg.Wait()

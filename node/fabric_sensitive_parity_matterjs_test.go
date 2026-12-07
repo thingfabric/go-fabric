@@ -256,8 +256,9 @@ func invokeGenerated(ep datatype.EndpointNumber, srv contract.ClusterServer, def
 var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterServer) error{
 	// AccessControl Extension: fabric 1 writes one.
 	"0x001F/0x0001": func(_ datatype.EndpointNumber, srv contract.ClusterServer) error {
-		return srv.MatterWrite(im.WithFabricFilter(context.Background(), false, 1), 0x0001,
+		_, err := srv.MatterWrite(im.WithFabricFilter(context.Background(), false, 1), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}})
+		return err
 	},
 	// Groupcast Membership, and with it AccessControl's AuxiliaryAcl:
 	// fabric 1 joins a group with an auxiliary ACL.
@@ -337,7 +338,9 @@ func (s scopeStub) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (scopeStub) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (scopeStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (scopeStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 

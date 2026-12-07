@@ -24,8 +24,8 @@ func (bareGeneralCommissioning) MatterClusterID() datatype.ClusterID {
 
 func (bareGeneralCommissioning) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (bareGeneralCommissioning) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return nil
+func (bareGeneralCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (bareGeneralCommissioning) MatterReportable() []datatype.AttributeID { return nil }

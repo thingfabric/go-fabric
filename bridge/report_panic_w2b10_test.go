@@ -51,7 +51,9 @@ func (s *turningBadW2B10) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 func (*turningBadW2B10) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
-func (*turningBadW2B10) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*turningBadW2B10) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*turningBadW2B10) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

@@ -539,10 +539,10 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 1 } })
 	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider), Endpoint: 0, FabricIndex: 9}}
-	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, list); err != nil {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, list); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.MatterWrite(fabricCtx(2), otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: 0xBB}}); err != nil {
+	if _, err := h.r.MatterWrite(fabricCtx(2), otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: 0xBB}}); err != nil {
 		t.Fatal(err)
 	}
 	v, _ := h.r.MatterReadFiltered(fabricCtx(1), otadef.AttrDefaultOtaProviders)
@@ -567,16 +567,16 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 
 	two := spec.List[otadef.ProviderLocation]{{ProviderNodeId: 1}, {ProviderNodeId: 2}}
 	var se interface{ MatterStatusCode() im.StatusCode }
-	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, two); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, two); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("two entries: %v", err)
 	}
-	if err := h.r.MatterWrite(context.Background(), otadef.AttrDefaultOtaProviders, list); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if _, err := h.r.MatterWrite(context.Background(), otadef.AttrDefaultOtaProviders, list); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("no fabric: %v", err)
 	}
-	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, badOtaValue{}); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, badOtaValue{}); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("bad value: %v", err)
 	}
-	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrUpdateState, uint8(1)); err == nil {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrUpdateState, uint8(1)); err == nil {
 		t.Fatal("UpdateState written")
 	}
 	h.r.FabricRemoved(2)
@@ -767,7 +767,7 @@ func TestOTARequestor_NotAvailableAndBusy(t *testing.T) {
 func TestOTARequestor_DownloadProtocolNotSupported(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
-	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider)}}); err != nil {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider)}}); err != nil {
 		t.Fatal(err)
 	}
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) {
@@ -1297,14 +1297,14 @@ func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 	h.r.OnAttributeChange(func(c contract.Change) { changes = append(changes, c) })
 	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider)}}
 	ctx := contract.WithOrigin(fabricCtx(1), contract.OriginControllerWrite)
-	if err := h.r.MatterWrite(ctx, otadef.AttrDefaultOtaProviders, list); err != nil {
+	if _, err := h.r.MatterWrite(ctx, otadef.AttrDefaultOtaProviders, list); err != nil {
 		t.Fatal(err)
 	}
 	if len(changes) != 1 || changes[0].Origin != contract.OriginControllerWrite || !slices.Equal(changes[0].Attributes, []datatype.AttributeID{otadef.AttrDefaultOtaProviders}) {
 		t.Fatalf("changes %+v, want one DefaultOTAProviders from the controller's write", changes)
 	}
 	dv := h.r.MatterDataVersion()
-	if err := h.r.MatterWrite(ctx, otadef.AttrDefaultOtaProviders, list); err != nil {
+	if _, err := h.r.MatterWrite(ctx, otadef.AttrDefaultOtaProviders, list); err != nil {
 		t.Fatal(err)
 	}
 	if len(changes) != 1 || h.r.MatterDataVersion() != dv {

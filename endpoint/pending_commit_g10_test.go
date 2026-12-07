@@ -34,7 +34,9 @@ type g10Singleton struct{}
 func (g10Singleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
 func (g10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (g10Singleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (g10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (g10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

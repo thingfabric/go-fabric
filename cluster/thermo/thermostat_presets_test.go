@@ -104,7 +104,7 @@ func TestSetActivePresetRequest(t *testing.T) {
 		t.Error("SetpointRaiseLower ended the active preset")
 	}
 	// A direct write ends it.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {
@@ -162,15 +162,15 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 		t.Errorf("unoccupied setpoints %d / %d, want the preset's 1800 / 2900", h, c)
 	}
 	// A direct write of the occupied pair is not the one in effect.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(1900)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(1900)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.ActivePresetHandle() == nil {
 		t.Error("a write of the occupied pair ended the preset while unoccupied")
 	}
-	err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
+	_, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
 	wantStatusCode(t, err, im.StatusConstraintError, "HeatUnoccupiedSetpoint (500) must be greater than or equal to minHeatSetpointLimit (700)")
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {
@@ -231,7 +231,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	wantStatusCode(t, err, im.StatusInvalidInState, "do not match")
 
 	// The holding peer reads what it staged, another the stored value.
-	if err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
+	if _, err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterReadFiltered(peer, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 1 {
@@ -240,7 +240,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	if v, _ := srv.MatterReadFiltered(other, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 0 {
 		t.Errorf("another peer reads %v, want the stored presets", v)
 	}
-	if err := srv.MatterWrite(other, presetsAttribute, spec.List[tdef.PresetStruct]{}); err == nil {
+	if _, err := srv.MatterWrite(other, presetsAttribute, spec.List[tdef.PresetStruct]{}); err == nil {
 		t.Error("another peer's write accepted")
 	}
 
@@ -344,14 +344,14 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Above the setpoint in effect: the reconcile moves nothing.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2500)); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); !bytes.Equal(h, []byte{1}) {
 		t.Errorf("active handle %x after a limit write that moved no setpoint, want 01", h)
 	}
 	// Below it: OccupiedHeatingSetpoint follows the limit.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if got := readInt16(t, srv, tdef.AttrOccupiedHeatingSetpoint); got != 2100 {

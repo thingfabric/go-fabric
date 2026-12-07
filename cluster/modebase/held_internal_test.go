@@ -42,8 +42,8 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 	if _, ok := (modeSource{s}).MatterAttribute(0xFFF0); ok {
 		t.Error("the store's source answers an attribute the server does not serve")
 	}
-	if changed, err := s.MatterWriteChanged(context.Background(), rvcrunmode.AttrCurrentMode, uint8(0)); changed || err == nil {
-		t.Errorf("a write of CurrentMode: changed %v, err %v; want a refusal that changes nothing", changed, err)
+	if changedIDs, err := s.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint8(0)); (len(changedIDs) > 0) || err == nil {
+		t.Errorf("a write of CurrentMode: changed %v, err %v; want a refusal that changes nothing", (len(changedIDs) > 0), err)
 	}
 }
 
@@ -76,7 +76,7 @@ func TestHostHandlerAndEvents(t *testing.T) {
 	veto := errors.New("vetoed")
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return veto })
 	var sce im.StatusCodeError
-	if err := s.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("a write of the read-only CurrentMode: %v, want UNSUPPORTED_WRITE before the veto", err)
 	}
 	s.SetEndpoint(3)

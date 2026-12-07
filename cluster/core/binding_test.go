@@ -56,7 +56,7 @@ func TestBinding_WriteSetsList(t *testing.T) {
 		{Node: 1, Endpoint: 2, Cluster: 0x0006, FabricIndex: 1},
 		{Node: 3, Group: 4, FabricIndex: 1},
 	}
-	if err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
+	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
 	v, ok := b.MatterRead(0x0000)
@@ -75,7 +75,7 @@ func TestBinding_WriteSetsList(t *testing.T) {
 func TestBinding_WriteWrongType(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	err := b.MatterWrite(context.Background(), 0x0000, "not-a-slice")
+	_, err := b.MatterWrite(context.Background(), 0x0000, "not-a-slice")
 	if specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Fatalf("Binding of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
@@ -84,7 +84,7 @@ func TestBinding_WriteWrongType(t *testing.T) {
 func TestBinding_WriteUnknownAttribute(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	err := b.MatterWrite(context.Background(), 0xBEEF, []core.TargetStruct{})
+	_, err := b.MatterWrite(context.Background(), 0xBEEF, []core.TargetStruct{})
 	if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 		t.Fatalf("unknown attribute: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
@@ -95,7 +95,7 @@ func TestBinding_ReadReturnsDefensiveCopy(t *testing.T) {
 	b := sourcedBinding()
 	ctx := context.Background()
 	targets := []core.TargetStruct{{Node: 99, FabricIndex: 1}}
-	if err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
+	if _, err := b.MatterWrite(ctx, 0x0000, targets); err != nil {
 		t.Fatalf("MatterWrite: %v", err)
 	}
 	v1, _ := b.MatterRead(0x0000)
@@ -133,7 +133,7 @@ func TestBinding_ConcurrentReadWrite(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			targets := []core.TargetStruct{{Node: datatype.NodeID(i), FabricIndex: 1}} //nolint:gosec // G115: i is a small goroutine index bounded by test parallelism count
-			_ = b.MatterWrite(ctx, 0x0000, targets)
+			_, _ = b.MatterWrite(ctx, 0x0000, targets)
 		}(i)
 		go func() {
 			defer wg.Done()

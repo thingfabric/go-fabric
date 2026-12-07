@@ -1226,14 +1226,10 @@ func (s *CommodityTariffServer) MatterRead(attrID datatype.AttributeID) (any, bo
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *CommodityTariffServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *CommodityTariffServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *CommodityTariffServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches GetTariffComponent and GetDayEntry.

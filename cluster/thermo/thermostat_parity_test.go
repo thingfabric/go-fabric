@@ -120,7 +120,7 @@ func TestParityMatterJS_Thermostat_SetpointConstraintError(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := tc.srv.MatterWrite(ctx, tc.attrID, tc.value)
+			_, err := tc.srv.MatterWrite(ctx, tc.attrID, tc.value)
 			if err == nil {
 				t.Fatal("expected ConstraintError, got nil")
 			}
@@ -141,7 +141,7 @@ func TestParityMatterJS_Thermostat_SetpointWithinLimitsAccepted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	srv := newHeatOnly()
-	if err := srv.MatterWrite(ctx, 0x0012, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(ctx, 0x0012, int16(2500)); err != nil {
 		t.Fatalf("write within limits: %v", err)
 	}
 	v, _ := srv.MatterRead(0x0012)
@@ -173,7 +173,7 @@ func TestParityMatterJS_Thermostat_SystemModeConstraintError(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := tc.srv.MatterWrite(ctx, 0x001C, tc.mode)
+			_, err := tc.srv.MatterWrite(ctx, 0x001C, tc.mode)
 			if err == nil {
 				t.Fatal("expected ConstraintError, got nil")
 			}

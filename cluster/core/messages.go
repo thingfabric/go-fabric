@@ -268,15 +268,9 @@ func (m *Messages) MatterReadFiltered(ctx context.Context, attrID datatype.Attri
 
 // MatterWrite implements [contract.ClusterServer]: both attributes are
 // read-only, refused with the status the definition gives.
-func (m *Messages) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (m *Messages) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := m.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: Messages has no writable attribute 0x%04X", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (m *Messages) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, m.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: Messages has no writable attribute 0x%04X", attrID), status: err}
 }
 
 // MatterInvoke implements [contract.ClusterServer].

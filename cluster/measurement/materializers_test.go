@@ -114,7 +114,9 @@ func (s *recordingServer) MatterClusterID() datatype.ClusterID { return 0x0404 }
 
 func (s *recordingServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (s *recordingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *recordingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (s *recordingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster

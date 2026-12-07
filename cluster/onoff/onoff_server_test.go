@@ -300,7 +300,7 @@ func TestHeldTimers(t *testing.T) {
 	for _, v := range []uint64{0, 0xFFFF} {
 		f := newFixture(t, onoffdef.FeatureLighting, nil)
 		f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
-		if err := f.srv.MatterWrite(ctx, onoffdef.AttrOnTime, v); err != nil {
+		if _, err := f.srv.MatterWrite(ctx, onoffdef.AttrOnTime, v); err != nil {
 			t.Fatal(err)
 		}
 		if n := f.clock.Pending(); n != 0 {
@@ -309,7 +309,7 @@ func TestHeldTimers(t *testing.T) {
 
 		f = newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true, onoffdef.AttrOffWaitTime: uint16(30)})
 		f.mustInvoke(onoffdef.CmdOff, nil)
-		if err := f.srv.MatterWrite(ctx, onoffdef.AttrOffWaitTime, v); err != nil {
+		if _, err := f.srv.MatterWrite(ctx, onoffdef.AttrOffWaitTime, v); err != nil {
 			t.Fatal(err)
 		}
 		if n := f.clock.Pending(); n != 0 {
@@ -319,7 +319,7 @@ func TestHeldTimers(t *testing.T) {
 
 	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
-	if err := f.srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(5)); err != nil {
+	if _, err := f.srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	f.clock.Advance(100 * time.Millisecond)
@@ -328,10 +328,10 @@ func TestHeldTimers(t *testing.T) {
 	}
 
 	idle := newFixture(t, onoffdef.FeatureLighting, map[datatype.AttributeID]any{onoffdef.AttrOnOff: true})
-	if err := idle.srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(50)); err != nil {
+	if _, err := idle.srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(50)); err != nil {
 		t.Fatal(err)
 	}
-	if err := idle.srv.MatterWrite(ctx, onoffdef.AttrOffWaitTime, uint64(50)); err != nil {
+	if _, err := idle.srv.MatterWrite(ctx, onoffdef.AttrOffWaitTime, uint64(50)); err != nil {
 		t.Fatal(err)
 	}
 	if n := idle.clock.Pending(); n != 0 {

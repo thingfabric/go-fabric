@@ -52,7 +52,7 @@ func TestTheChangesOrigin(t *testing.T) {
 		}},
 		{"controller write", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
-			if err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(paused)); err == nil {
+			if _, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(paused)); err == nil {
 				t.Fatal("a write of the read-only OperationalState succeeded")
 			}
 		}, nil},

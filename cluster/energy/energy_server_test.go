@@ -334,18 +334,21 @@ func TestEnergyPreference(t *testing.T) {
 	if v, _ := srv.MatterRead(ep.AttrEnergyPriorities); v == nil {
 		t.Error("EnergyPriorities not served")
 	}
-	if err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint64(2)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint64(2)); err != nil {
 		t.Fatal(err)
 	}
 	if len(host.attr) != 1 || host.attr[0] != ep.AttrCurrentEnergyBalance || host.index[0] != 2 {
 		t.Errorf("host saw %v %v", host.attr, host.index)
 	}
 	host.err = refusal{}
-	wantStatus(t, srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint64(0)), im.StatusInvalidInState)
+	wantStatus(t, func() error {
+		_, err := srv.MatterWrite(context.Background(), ep.AttrCurrentEnergyBalance, uint64(0))
+		return err
+	}(), im.StatusInvalidInState)
 	if v, _ := srv.CurrentEnergyBalance(); v != 2 {
 		t.Errorf("a refused write changed the value to %d", v)
 	}
-	wantStatus(t, srv.MatterWrite(context.Background(), ep.AttrEnergyBalances, nil), im.StatusUnsupportedWrite)
+	wantStatus(t, func() error { _, err := srv.MatterWrite(context.Background(), ep.AttrEnergyBalances, nil); return err }(), im.StatusUnsupportedWrite)
 	if _, err := srv.MatterInvoke(context.Background(), 0, nil); err == nil {
 		t.Error("a command was accepted")
 	}

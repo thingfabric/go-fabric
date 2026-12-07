@@ -41,7 +41,7 @@ func Write(attrID datatype.AttributeID, value any) OriginCase {
 		Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginControllerWrite)
-			if err := srv.MatterWrite(ctx, attrID, value); err != nil {
+			if _, err := srv.MatterWrite(ctx, attrID, value); err != nil {
 				tb.Fatalf("write of 0x%04X = %v: %v", attrID, value, err)
 			}
 		},

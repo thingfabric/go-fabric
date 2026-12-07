@@ -40,7 +40,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 		if v, _ := bi.MatterRead(bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != strings.Repeat("日", 10) {
 			t.Fatalf("NodeLabel %v, want 10 × 日", v)
 		}
-		if err := bi.MatterWrite(contract.WithOrigin(context.WithoutCancel(ctx), contract.OriginHostSet), bidef.AttrLocation, "DE"); err != nil {
+		if _, err := bi.MatterWrite(contract.WithOrigin(context.WithoutCancel(ctx), contract.OriginHostSet), bidef.AttrLocation, "DE"); err != nil {
 			t.Fatalf("write Location: %v", err)
 		}
 		if v, _, err := st.GetSetting(ctx, "basic_information.node_label"); err != nil || v != strings.Repeat("日", 10) {

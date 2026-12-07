@@ -86,7 +86,7 @@ func TestSetterRefusalReachesTheController(t *testing.T) {
 		attr  datatype.AttributeID
 		value any
 	}{{fandef.AttrRockSetting, uint8(1)}, {fandef.AttrWindSetting, uint8(1)}, {fandef.AttrAirflowDirection, uint8(1)}} {
-		if err := srv.MatterWrite(context.Background(), w.attr, w.value); !errors.Is(err, errRefused) {
+		if _, err := srv.MatterWrite(context.Background(), w.attr, w.value); !errors.Is(err, errRefused) {
 			t.Errorf("attribute 0x%04X: %v, want the host's refusal", w.attr, err)
 		}
 	}

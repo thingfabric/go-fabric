@@ -39,7 +39,8 @@ func TestNodeLabelWriteBoundsTheLengthBeforeIS1(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}
-		return bi.MatterWrite(context.Background(), bidef.AttrNodeLabel, v.Value)
+		_, err = bi.MatterWrite(context.Background(), bidef.AttrNodeLabel, v.Value)
+		return err
 	}
 
 	err := write(append([]byte{0x0C, 0x28, 'A', 'B', 'C', 'D', 'E', 0x1F}, bytes.Repeat([]byte{'x'}, 34)...))

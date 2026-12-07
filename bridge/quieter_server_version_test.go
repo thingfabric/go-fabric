@@ -31,7 +31,9 @@ func (*colourServer) MatterClusterID() datatype.ClusterID { return ccdef.Cluster
 
 func (*colourServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
 
-func (*colourServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*colourServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*colourServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

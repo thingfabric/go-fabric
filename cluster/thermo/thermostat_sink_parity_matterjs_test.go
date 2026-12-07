@@ -87,7 +87,7 @@ func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
 	srv := newSinkHeatCool(sink)
-	err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500))
+	_, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500))
 	if err == nil {
 		t.Fatal("refused write answered success")
 	}
@@ -111,7 +111,7 @@ func TestSinkStatusErrorPassesThrough(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: spec.Errorf(im.StatusBusy, "device busy")}
 	srv := newSinkHeatCool(sink)
-	err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
+	_, err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat))
 	if got := sinkStatus(t, err); got != im.StatusBusy {
 		t.Errorf("status = %s, want BUSY", got)
 	}
@@ -131,13 +131,13 @@ func TestSinkSeesSystemModeAndTheCompanions(t *testing.T) {
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
 	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeCool)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeCool)); err != nil {
 		t.Fatalf("SystemMode: %v", err)
 	}
 	if v, _ := srv.MatterRead(tdef.AttrSystemMode); v != uint8(tdef.SystemModeCool) {
 		t.Errorf("SystemMode = %v, want Cool", v)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 		t.Fatalf("OccupiedHeatingSetpoint: %v", err)
 	}
 	want := []sinkCall{
@@ -163,10 +163,10 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
 	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrMaxHeatSetpointLimit, int16(2800)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrMaxHeatSetpointLimit, int16(2800)); err != nil {
 		t.Fatalf("MaxHeatSetpointLimit: %v", err)
 	}
-	err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2900))
+	_, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2900))
 	if got := sinkStatus(t, err); got != im.StatusConstraintError {
 		t.Errorf("setpoint above its limit: status %s, want CONSTRAINT_ERROR", got)
 	}
@@ -232,10 +232,10 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 	sink := &recordingThermoSink{err: errors.New("must not be called")}
 	srv := newSinkHeatCool(sink)
 	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Errorf("unchanged OccupiedHeatingSetpoint: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeAuto)); err != nil {
 		t.Errorf("unchanged SystemMode: %v", err)
 	}
 	invokeSetpointRaiseLower(t, srv, tdef.SetpointRaiseLowerModeBoth, 0)

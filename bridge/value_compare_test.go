@@ -38,7 +38,9 @@ func (s *freshStructServer) MatterRead(attrID datatype.AttributeID) (any, bool) 
 	return &closuredef.OverallCurrentStateStruct{Latch: &spec.Nullable[bool]{Value: latch}, SecureState: spec.ValueOf(secure)}, true
 }
 
-func (s *freshStructServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *freshStructServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	if cmdID == 1 {

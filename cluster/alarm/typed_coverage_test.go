@@ -158,10 +158,10 @@ func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	})
 	before := srv.MatterDataVersion()
 	// The level the device holds (High) reaches no veto (R2-P5-apispec-02).
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityHigh)); err != nil || seenAttr != 0 {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityHigh)); err != nil || seenAttr != 0 {
 		t.Fatalf("a write of the held level: %v, veto heard 0x%X", err, seenAttr)
 	}
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); !errors.Is(err, veto) {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
 	if datatype.AttributeID(seenAttr) != smokedef.AttrSmokeSensitivityLevel || len(d.written) != 0 || srv.MatterDataVersion() != before {
@@ -169,7 +169,7 @@ func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 			seenAttr, d.written, srv.MatterDataVersion() != before)
 	}
 	srv.SetBeforeWrite(nil)
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 		t.Errorf("MatterWrite after removing the veto = %v", err)
 	}
 }

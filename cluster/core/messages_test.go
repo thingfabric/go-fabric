@@ -276,7 +276,7 @@ func TestMessagesRefusals(t *testing.T) {
 	wantCoreStatus(t, err, im.StatusInvalidCommand)
 	_, err = m.MatterInvoke(ctx, 0x05, nil)
 	wantCoreStatus(t, err, im.StatusUnsupportedCommand)
-	wantCoreStatus(t, m.MatterWrite(ctx, messagesdef.AttrActiveMessageIds, [][]byte{}), im.StatusUnsupportedWrite)
+	wantCoreStatus(t, func() error { _, err := m.MatterWrite(ctx, messagesdef.AttrActiveMessageIds, [][]byte{}); return err }(), im.StatusUnsupportedWrite)
 	if _, err := mattercore.NewMessages(mattercore.MessagesConfig{}); !errors.Is(err, mattercore.ErrNilPresenter) {
 		t.Errorf("no presenter: %v", err)
 	}

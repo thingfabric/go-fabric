@@ -293,7 +293,9 @@ func (hostScopedReader) MatterReadFiltered(context.Context, datatype.AttributeID
 	return nil, false
 }
 
-func (hostScopedReader) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (hostScopedReader) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (hostScopedReader) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

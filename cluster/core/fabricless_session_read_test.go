@@ -63,7 +63,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.acl.MatterWrite(im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric)), 0x0001,
+		if _, err := f.acl.MatterWrite(im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric)), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}

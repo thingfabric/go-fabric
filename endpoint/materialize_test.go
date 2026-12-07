@@ -39,8 +39,8 @@ func (s fakeServer) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s fakeServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return errors.New("read-only")
+func (s fakeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
 func (s fakeServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {

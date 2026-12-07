@@ -289,7 +289,7 @@ func TestDiagnosticsStartsUnconfiguredAndReports(t *testing.T) {
 	if _, err := s.MatterInvoke(caseCtx(), tnd.CmdResetCounts, tnd.ResetCountsRequest{}); err == nil {
 		t.Error("ResetCounts, ErrorCounts' command, was accepted")
 	}
-	if err := s.MatterWrite(context.Background(), tnd.AttrChannel, uint16(1)); err == nil {
+	if _, err := s.MatterWrite(context.Background(), tnd.AttrChannel, uint16(1)); err == nil {
 		t.Error("a write was accepted")
 	}
 	if s.MatterDataVersion() == 0 {

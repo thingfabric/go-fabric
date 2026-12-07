@@ -157,7 +157,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 		value uint64
 		want  im.StatusCode
 	}{{0, im.StatusConstraintError}, {101, im.StatusConstraintError}, {30, im.StatusConstraintError}, {40, im.StatusSuccess}, {100, im.StatusSuccess}} {
-		if got := status(srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, c.value)); got != c.want {
+		if got := status(func() error { _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, c.value); return err }()); got != c.want {
 			t.Errorf("DefaultOpenLevel %d = %v, want %v", c.value, got, c.want)
 		}
 	}
@@ -165,7 +165,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 		t.Errorf("SetDefaultOpenLevel calls = %v, want [40 100]", h.levelSets)
 	}
 	// Unchanged: a no-op success, no call (chip :182).
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, uint64(100)); err != nil || len(h.levelSets) != 2 {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, uint64(100)); err != nil || len(h.levelSets) != 2 {
 		t.Errorf("unchanged write: %v, calls %v", err, h.levelSets)
 	}
 }

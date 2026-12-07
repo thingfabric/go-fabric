@@ -100,7 +100,9 @@ type healableSingleton struct{}
 func (healableSingleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
 func (healableSingleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (healableSingleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (healableSingleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (healableSingleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

@@ -63,7 +63,7 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		}
 		// The existing controller writes its Extension over its CASE session;
 		// that write is also what the old fall-back read answered with.
-		if err := acl.MatterWrite(im.WithFabricFilter(ctx, true, h.fabric), 0x0001,
+		if _, err := acl.MatterWrite(im.WithFabricFilter(ctx, true, h.fabric), 0x0001,
 			[]mattercore.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatal(err)
 		}

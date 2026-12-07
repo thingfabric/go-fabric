@@ -136,7 +136,7 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
 	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{}))
-	if err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 	before := s.MatterDataVersion()
@@ -174,7 +174,7 @@ func TestWiFiManagementPlumbing(t *testing.T) {
 	if s.MatterDataVersion() == before {
 		t.Error("the data version did not move")
 	}
-	if err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
+	if _, err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
 		t.Error("Ssid was written")
 	}
 	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: testSSID}); err != nil {

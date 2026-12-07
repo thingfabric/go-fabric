@@ -250,7 +250,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 		if _, err := srv.Underlying().MatterInvoke(ctx, onoffdef.CmdOn, nil); err != nil {
 			t.Fatalf("On: %v", err)
 		}
-		if err := srv.Underlying().MatterWrite(ctx, onoffdef.AttrOffWaitTime, uint16(2)); err != nil {
+		if _, err := srv.Underlying().MatterWrite(ctx, onoffdef.AttrOffWaitTime, uint16(2)); err != nil {
 			t.Fatalf("write OffWaitTime: %v", err)
 		}
 		var reportedMu sync.Mutex
@@ -326,7 +326,7 @@ func TestLightKeepsItsOnOffStateAcrossDispatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := dev.Spec().Source.MatterClusterServers()[0]
-	if err := first.MatterWrite(context.Background(), onoffdef.AttrOnTime, uint16(30)); err != nil {
+	if _, err := first.MatterWrite(context.Background(), onoffdef.AttrOnTime, uint16(30)); err != nil {
 		t.Fatalf("write OnTime: %v", err)
 	}
 	again := dev.Spec().Source.MatterClusterServers()[0]

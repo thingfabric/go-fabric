@@ -554,7 +554,7 @@ not in the context.
 | Before | Now |
 | --- | --- |
 | `endpoint.WithWriteChanges(ctx, changes)` around `im.HandleWriteRequest`, then `changes.Unchanged(path)`, `Changed`, `ChangedAttributes()` | `out := im.HandleWrite(ctx, d, req)`; `out.Response` is the WriteResponse, each of `out.Results` carries `Commit` (`im.WriteCommit`): the ids of the attributes the write changed, empty for none, nil when the dispatcher gave no verdict |
-| a server whose write moves another attribute answering `MatterWriteChanged` true for the cluster (the written attribute is reported too) | implement `contract.ChangeNamingWriter` (`MatterWriteCommit`) and name the attributes that changed; only those are reported. `spec.Server` names its own |
+| a server whose write moves another attribute answering `MatterWriteChanged` true for the cluster (the written attribute is reported too) | name the attributes that changed (`contract.ChangeNamingWriter`'s `MatterWriteCommit` then; since wave v0.36.0 `MatterWrite` returns them); only those are reported. `spec.Server` names its own |
 
 ## Changed in v0.23.0: fabric-scoped reads
 

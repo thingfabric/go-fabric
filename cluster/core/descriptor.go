@@ -326,15 +326,9 @@ func cloneTags(tags []descdef.Semtag) []descdef.Semtag {
 // served one answers UNSUPPORTED_WRITE and any other
 // UNSUPPORTED_ATTRIBUTE, as the definition judges them; the error still
 // matches errDescriptorReadOnly.
-func (d *Descriptor) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (d *Descriptor) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := d.def().ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (d *Descriptor) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, d.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), status: err}
 }
 
 // MatterInvoke always rejects — Descriptor has no commands.

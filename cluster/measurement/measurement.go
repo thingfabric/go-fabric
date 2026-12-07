@@ -322,14 +322,8 @@ func (s *TemperatureServer) MatterRead(attrID datatype.AttributeID) (any, bool) 
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Temperature Measurement cluster is read-only at the wire layer.
-func (s *TemperatureServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(tempInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *TemperatureServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *TemperatureServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(tempInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Temperature Measurement cluster has no commands.
@@ -408,14 +402,8 @@ func (s *HumidityServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Relative Humidity Measurement cluster is read-only at the wire layer.
-func (s *HumidityServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(humidityInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *HumidityServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *HumidityServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(humidityInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Relative Humidity Measurement cluster has no commands.
@@ -503,14 +491,8 @@ func (s *IlluminanceServer) MatterRead(attrID datatype.AttributeID) (any, bool) 
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Illuminance Measurement cluster is read-only at the wire layer.
-func (s *IlluminanceServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(illuminanceInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *IlluminanceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *IlluminanceServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(illuminanceInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Illuminance Measurement cluster has no commands.
@@ -615,14 +597,8 @@ func (s *PressureServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Pressure Measurement cluster is read-only at the wire layer.
-func (s *PressureServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(pressureInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *PressureServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *PressureServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(pressureInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Pressure Measurement cluster has no commands.
@@ -729,14 +705,8 @@ func (s *BooleanStateServer) ObservedStateValue() (value, observed bool) {
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Boolean State cluster is read-only at the wire layer.
-func (s *BooleanStateServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(booleanStateInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *BooleanStateServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *BooleanStateServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(booleanStateInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Boolean State cluster has no commands.
@@ -902,14 +872,8 @@ func (s *OccupancySensingServer) ObservedOccupancy() (bitmap uint8, observed boo
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Occupancy Sensing cluster is read-only at the wire layer.
-func (s *OccupancySensingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(s.inst(), attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *OccupancySensingServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *OccupancySensingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(s.inst(), attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Occupancy Sensing cluster has no commands.
@@ -1096,14 +1060,8 @@ func (s *ElectricalPowerServer) MatterRead(attrID datatype.AttributeID) (any, bo
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Electrical Power Measurement cluster is read-only at the wire layer.
-func (s *ElectricalPowerServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(s.inst(), attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *ElectricalPowerServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *ElectricalPowerServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(s.inst(), attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Electrical Power Measurement cluster has no commands.
@@ -1299,14 +1257,8 @@ func (s *ElectricalEnergyServer) MatterRead(attrID datatype.AttributeID) (any, b
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Electrical Energy Measurement cluster is read-only at the wire layer.
-func (s *ElectricalEnergyServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(electricalEnergyInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *ElectricalEnergyServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *ElectricalEnergyServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(electricalEnergyInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Electrical Energy Measurement cluster has no commands.
@@ -1440,14 +1392,8 @@ func (s *AirQualityServer) level() uint8 {
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite) — AirQuality carries a single "R V" attribute.
-func (s *AirQualityServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(s.inst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *AirQualityServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *AirQualityServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(s.inst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Air Quality cluster has no commands.
@@ -1567,14 +1513,8 @@ func (s *concentrationServer) readSelected(attrID datatype.AttributeID) (any, bo
 	return nil, false
 }
 
-func (s *concentrationServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(s.inst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *concentrationServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *concentrationServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(s.inst, attrID, value)
 }
 
 func (s *concentrationServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
@@ -1864,14 +1804,8 @@ func (s *PowerSourceServer) MatterRead(attrID datatype.AttributeID) (any, bool) 
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the Power Source cluster is read-only at the wire layer.
-func (s *PowerSourceServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(s.inst(), attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *PowerSourceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *PowerSourceServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(s.inst(), attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — the Matter Power Source cluster has no commands.
@@ -1983,14 +1917,8 @@ func (s *PowerTopologyServer) MatterRead(attrID datatype.AttributeID) (any, bool
 }
 
 // MatterWrite refuses the write as the definition answers it (see refuseWrite): the PowerTopology is read-only at the wire layer.
-func (s *PowerTopologyServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	return refuseWrite(powerTopologyInst, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *PowerTopologyServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+func (s *PowerTopologyServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return nil, refuseWrite(powerTopologyInst, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — PowerTopology has no commands.

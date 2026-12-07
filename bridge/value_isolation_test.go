@@ -97,7 +97,9 @@ func (*failingServerW625) MatterReportable() []datatype.AttributeID {
 	return []datatype.AttributeID{0, 1}
 }
 
-func (*failingServerW625) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*failingServerW625) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*failingServerW625) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

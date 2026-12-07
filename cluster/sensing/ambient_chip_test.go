@@ -229,14 +229,14 @@ func TestHoldTimeAttribute(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	if err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(180)); err != nil {
+	if _, err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(180)); err != nil {
 		t.Fatal(err)
 	}
 	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != 180 || c.HoldTime() != 180 {
 		t.Errorf("HoldTime %d / %d", got, c.HoldTime())
 	}
 	for _, h := range []uint64{5, 250} { // :474-479
-		if err := c.MatterWrite(ctx, def.AttrHoldTime, h); statusOf(err) != im.StatusConstraintError {
+		if _, err := c.MatterWrite(ctx, def.AttrHoldTime, h); statusOf(err) != im.StatusConstraintError {
 			t.Errorf("write HoldTime %d: %v", h, err)
 		}
 	}
@@ -288,7 +288,7 @@ func TestHoldTimePersistence(t *testing.T) {
 		t.Errorf("HoldTime %d, want the default 100", c.HoldTime())
 	}
 	c := build() // 2.
-	if err := c.MatterWrite(context.Background(), def.AttrHoldTime, uint64(150)); err != nil {
+	if _, err := c.MatterWrite(context.Background(), def.AttrHoldTime, uint64(150)); err != nil {
 		t.Fatal(err)
 	}
 	if c.HoldTime() != 150 {
@@ -388,7 +388,7 @@ func TestObjectCount(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
+	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
 	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))
@@ -439,7 +439,7 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 		t.Errorf("threshold %d, want the default", *got.ObjectCountThreshold)
 	}
 	cfg := def.ObjectCountConfigStruct{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
-	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
+	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
 	if got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
@@ -499,7 +499,7 @@ func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("0123456789abcdef", 4)
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
-	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
+	if _, err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
 	got := read[def.ObjectCountConfigStruct](t, c, uint32(def.AttrObjectCountConfig))

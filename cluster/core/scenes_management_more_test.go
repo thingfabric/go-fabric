@@ -45,8 +45,12 @@ func (s *sceneLevel) MatterRead(a datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneLevel) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *sceneLevel) MatterReportable() []datatype.AttributeID                     { return []datatype.AttributeID{0, 4} }
+
+func (s *sceneLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (s *sceneLevel) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 4} }
 
 func (s *sceneLevel) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 4} }
 
@@ -75,7 +79,11 @@ func (s *sceneColor) MatterRead(a datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneColor) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (s *sceneColor) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
 func (s *sceneColor) MatterReportable() []datatype.AttributeID {
 	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
 }
@@ -180,9 +188,13 @@ type commandLevel struct {
 
 func (s *commandLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
 
-func (s *commandLevel) MatterRead(a datatype.AttributeID) (any, bool)                { return s.level.MatterRead(a) }
-func (s *commandLevel) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *commandLevel) MatterReportable() []datatype.AttributeID                     { return s.level.MatterReportable() }
+func (s *commandLevel) MatterRead(a datatype.AttributeID) (any, bool) { return s.level.MatterRead(a) }
+
+func (s *commandLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+func (s *commandLevel) MatterReportable() []datatype.AttributeID { return s.level.MatterReportable() }
 
 func (s *commandLevel) MatterAttributes() []datatype.AttributeID { return s.level.MatterAttributes() }
 
@@ -320,7 +332,7 @@ func TestScenesCommandGates(t *testing.T) {
 	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{GroupId: 7}); scenesStatus(t, err) != im.StatusInvalidCommand {
 		t.Errorf("RecallScene in an unknown group: %v", err)
 	}
-	if err := s.MatterWrite(ctx, 0x0001, uint16(1)); err == nil {
+	if _, err := s.MatterWrite(ctx, 0x0001, uint16(1)); err == nil {
 		t.Error("SceneTableSize was writable")
 	}
 	if s.MatterClusterID() != 0x0062 || len(s.MatterAttributes()) == 0 || len(s.MatterReportable()) == 0 {

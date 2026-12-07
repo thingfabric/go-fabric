@@ -291,10 +291,10 @@ func TestWritesAreRefused(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
 	var sce im.StatusCodeError
-	if err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("OperationalState write: %v", err)
 	}
-	if err := srv.MatterWrite(context.Background(), opdef.AttrCountdownTime, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(context.Background(), opdef.AttrCountdownTime, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Errorf("CountdownTime write without the attribute: %v", err)
 	}
 }
@@ -609,13 +609,14 @@ func TestCountdownTimeLimits(t *testing.T) {
 	}
 }
 
-// TestMatterWriteChangedRefusesEveryWrite: the server stores no written
+// TestMatterWriteRefusesEveryWrite: the server stores no written
 // value, so a write reports no change and answers the definition's refusal.
-func TestMatterWriteChangedRefusesEveryWrite(t *testing.T) {
+func TestMatterWriteRefusesEveryWrite(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
-	changed, err := srv.MatterWriteChanged(context.Background(), opdef.AttrOperationalState, uint8(0))
+	changedIDs, err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(0))
+	changed := len(changedIDs) > 0
 	if changed || err == nil {
-		t.Errorf("MatterWriteChanged = %v, %v; want false and a refusal", changed, err)
+		t.Errorf("MatterWrite = %v, %v; want false and a refusal", changed, err)
 	}
 }

@@ -161,7 +161,7 @@ func TestThermostatUIWrites(t *testing.T) {
 	sink := &recordingSink{}
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{Sink: sink})
 	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout3)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout3)); err != nil {
 		t.Fatalf("KeypadLockout write: %v", err)
 	}
 	if v, _ := srv.MatterRead(tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutLockout3) {
@@ -170,12 +170,12 @@ func TestThermostatUIWrites(t *testing.T) {
 	if sink.writes[tsuic.AttrKeypadLockout] != uint8(tsuic.KeypadLockoutLockout3) {
 		t.Errorf("sink saw %v", sink.writes)
 	}
-	err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(2))
+	_, err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(2))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("TemperatureDisplayMode 2: %v, want CONSTRAINT_ERROR", err)
 	}
 	sink.err = errors.New("refused")
-	if err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(1)); err == nil {
 		t.Error("a sink error did not refuse the write")
 	}
 	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {

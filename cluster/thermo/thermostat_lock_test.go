@@ -84,7 +84,7 @@ func TestSinkSynchronousSetpointEcho(t *testing.T) {
 		}
 	}
 	within(t, "the setpoint write", func() {
-		if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 			t.Errorf("write: %v", err)
 		}
 	})
@@ -104,7 +104,7 @@ func TestSinkSynchronousSystemModeEcho(t *testing.T) {
 	srv := newSinkHeatCool(sink)
 	sink.mode = srv.SetSystemMode
 	within(t, "the SystemMode write", func() {
-		if err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
+		if _, err := srv.MatterWrite(context.Background(), tdef.AttrSystemMode, uint8(tdef.SystemModeHeat)); err != nil {
 			t.Errorf("write: %v", err)
 		}
 	})
@@ -181,7 +181,7 @@ func TestSinkCompanionsRecomputedOnTheReReadState(t *testing.T) {
 			var changed []datatype.AttributeID
 			srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 			within(t, "the setpoint write", func() {
-				if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+				if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 					t.Errorf("write: %v", err)
 				}
 			})
@@ -223,7 +223,7 @@ func TestSinkHearsTheValueTheServerStores(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}
 	srv := newSinkHeatCool(sink)
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedCoolingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedCoolingSetpoint, int16(2100)); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	calls := sink.recorded()

@@ -168,7 +168,7 @@ func TestGenDiag_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
 	ctx := context.Background()
-	err := g.MatterWrite(ctx, 0x0001, uint16(0))
+	_, err := g.MatterWrite(ctx, 0x0001, uint16(0))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("RebootCount write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}

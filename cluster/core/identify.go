@@ -386,25 +386,11 @@ func (i *Identify) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-// MatterWrite handles direct writes to IdentifyTime per Matter
-// §1.2.5.1. Spec wording: "The IdentifyTime attribute SHALL be in
-// units of seconds, and SHALL be writable." — clients drive Identify
-// either via the command or by setting the attribute directly, and the
-// host's handler sees both: matter.js reacts to identifyTime$Changed
-// whichever wrote it (IdentifyServer.ts:57-58 at db021da0), so the write
-// runs the handler as the Identify command does and a refusal refuses the
-// write with its status.
-func (i *Identify) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := i.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Identify.MatterWrite], changed when it moved IdentifyTime —
+// writeChanged applies the write, changed when it moved IdentifyTime —
 // the comparison, made where the value is stored, that advances the
 // server's own version (matter.js Datasource.ts:1456-1457, :1479 at
 // db021da0: an equal value is no change).
-func (i *Identify) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
 		// UNSUPPORTED_ATTRIBUTE, as the definition judges them.
@@ -429,6 +415,24 @@ func (i *Identify) MatterWriteChanged(ctx context.Context, attrID datatype.Attri
 		i.dataVersion.Bump()
 	}
 	return changed, nil
+}
+
+// MatterWrite handles direct writes to IdentifyTime per Matter
+// §1.2.5.1. Spec wording: "The IdentifyTime attribute SHALL be in
+// units of seconds, and SHALL be writable." — clients drive Identify
+// either via the command or by setting the attribute directly, and the
+// host's handler sees both: matter.js reacts to identifyTime$Changed
+// whichever wrote it (IdentifyServer.ts:57-58 at db021da0), so the write
+// runs the handler as the Identify command does and a refusal refuses the
+// write with its status.
+//
+// It names the written attribute when [Identify.writeChanged] reports a change.
+func (i *Identify) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := i.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // setIdentifyTime is a request's change of IdentifyTime: the host's

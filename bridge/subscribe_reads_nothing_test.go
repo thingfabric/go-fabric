@@ -45,7 +45,9 @@ func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 func (*countingOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
-func (*countingOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*countingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*countingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

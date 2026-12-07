@@ -72,10 +72,10 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewServer: %v", err)
 				}
-				if err := srv.MatterWrite(context.Background(), a.ID, fx.member); err != nil {
+				if _, err := srv.MatterWrite(context.Background(), a.ID, fx.member); err != nil {
 					t.Fatalf("write of a member %v: %v", fx.member, err)
 				}
-				err = srv.MatterWrite(context.Background(), a.ID, fx.outsider)
+				_, err = srv.MatterWrite(context.Background(), a.ID, fx.outsider)
 				var se *spec.StatusError
 				if !errors.As(err, &se) || se.Status != im.StatusConstraintError {
 					t.Fatalf("write of %v outside %s: %v, want CONSTRAINT_ERROR", fx.outsider, a.Constraint.In, err)

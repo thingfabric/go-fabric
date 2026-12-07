@@ -548,7 +548,7 @@ func TestOpcreds_RemoveFabric_NotExisting(t *testing.T) {
 func TestOpcreds_Write_ReadOnly(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	err := oc.MatterWrite(context.Background(), 0x0002, uint8(10))
+	_, err := oc.MatterWrite(context.Background(), 0x0002, uint8(10))
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("write to read-only attr: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}

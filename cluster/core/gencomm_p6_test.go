@@ -70,7 +70,7 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-	if err := gc.MatterWrite(context.Background(), 0x0000, uint64(5)); err != nil {
+	if _, err := gc.MatterWrite(context.Background(), 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	if err := gc.ArmFailSafeFor(context.Background(), 60, 0); err != nil {

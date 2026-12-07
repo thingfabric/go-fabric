@@ -158,7 +158,7 @@ func TestTypedBeforeWrite(t *testing.T) {
 	}
 
 	veto = refusal
-	err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
+	_, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
 	// The refusal comes back as given, without a status of its own: the
 	// dispatcher answers an untyped error with FAILURE (classifyError).
 	if !errors.Is(err, refusal) || statusOf(err) != im.StatusSuccess || err.Error() != refusal.Error() {
@@ -172,17 +172,17 @@ func TestTypedBeforeWrite(t *testing.T) {
 	}
 
 	veto = spec.Errorf(im.StatusConstraintError, "out of range")
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("a status refusal: %v", err)
 	}
 	// A refusal that checks before it vetoes: the definition's own check
 	// answers first, the veto never sees the write.
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "x"); statusOf(err) != im.StatusConstraintError || len(seen) != 2 {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "x"); statusOf(err) != im.StatusConstraintError || len(seen) != 2 {
 		t.Errorf("a write the definition refuses: %v, %d vetoes", err, len(seen))
 	}
 
 	veto = nil
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.Value(hepa.AttrLastChangedTime); v != uint32(5) || !slices.Equal(sk.writes, []any{uint32(5)}) {
@@ -193,14 +193,14 @@ func TestTypedBeforeWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	veto = refusal
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(6)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(6)); err != nil {
 		t.Errorf("a removed veto still refuses: %v", err)
 	}
 
 	// The veto set on the server directly.
 	direct := hepaServer(t, specserver.Config{})
 	direct.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return refusal })
-	if err := direct.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
+	if _, err := direct.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
 		t.Errorf("Server.SetBeforeWrite: %v", err)
 	}
 }
@@ -258,7 +258,9 @@ func (b bare) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return v, ok
 }
 
-func (bare) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (bare) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (bare) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 

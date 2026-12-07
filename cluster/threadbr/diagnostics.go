@@ -473,14 +473,10 @@ func (s *DiagnosticsServer) MatterRead(attrID datatype.AttributeID) (any, bool) 
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only, which the definition answers.
-func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *DiagnosticsServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: with the ErrorCounts

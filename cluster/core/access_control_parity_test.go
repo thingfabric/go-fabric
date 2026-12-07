@@ -229,7 +229,7 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	}}
 	// matter.js answers ConstraintError ("AuthMode for ACL must not be
 	// PASE", AccessControlServer.ts:200-201).
-	if err := ac.MatterWrite(context.Background(), 0x0000, paseEntry); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(context.Background(), 0x0000, paseEntry); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("MatterWrite with PASE AuthMode: %v (status %v), want CONSTRAINT_ERROR — PASE is forbidden per matter.js", err, statusOf(err))
 	}
 }
@@ -252,7 +252,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 	}}
 	// matter.js answers ConstraintError ("Group ACLs must not have
 	// Administer privilege", AccessControlServer.ts:221-226).
-	if err := ac.MatterWrite(context.Background(), 0x0000, badEntry); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(context.Background(), 0x0000, badEntry); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("MatterWrite Administer+Group: %v (status %v), want CONSTRAINT_ERROR — matter.js forbids this combination", err, statusOf(err))
 	}
 }

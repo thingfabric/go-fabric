@@ -259,15 +259,12 @@ var _ im.StatusCodeError = invalidCommandErr{}
 // ("RW VO"), belong to surfaces this server does not implement, so a write
 // to them is UNSUPPORTED_ATTRIBUTE — the attribute is absent, not
 // read-only. The definition answers both.
-func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := instance.ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke handles ChangeToMode.

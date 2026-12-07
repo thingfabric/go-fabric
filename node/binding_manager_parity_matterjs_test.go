@@ -254,7 +254,8 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruc
 		entries = []core.TargetStruct{}
 	}
 	if err := b.dev.Act(func(*node.Node) error {
-		return b.switches[i].Binding().Underlying().MatterWrite(im.WithFabricFilter(parityCtx(t), false, b.fabric), bindingdef.AttrBinding, entries)
+		_, err := b.switches[i].Binding().Underlying().MatterWrite(im.WithFabricFilter(parityCtx(t), false, b.fabric), bindingdef.AttrBinding, entries)
+		return err
 	}); err != nil {
 		t.Fatalf("Binding write: %v", err)
 	}
@@ -274,7 +275,8 @@ func (b *bqSwitch) provisionKey(t *testing.T, group datatype.GroupID, keySet uin
 		}}); err != nil {
 			return err
 		}
-		return gkm.MatterWrite(adminContext(b.fabric), 0x0000, slices.Clone(b.keyMap))
+		_, err := gkm.MatterWrite(adminContext(b.fabric), 0x0000, slices.Clone(b.keyMap))
+		return err
 	}); err != nil {
 		t.Fatalf("provisioning group %d: %v", group, err)
 	}

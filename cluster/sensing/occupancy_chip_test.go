@@ -87,7 +87,8 @@ func setHoldTime(o *sensing.Occupancy, h uint16) error {
 }
 
 func writeU16(o *sensing.Occupancy, id uint32, v uint16) error {
-	return o.MatterWrite(context.Background(), datatype.AttributeID(id), v)
+	_, err := o.MatterWrite(context.Background(), datatype.AttributeID(id), v)
+	return err
 }
 
 // occupancyEvents are the OccupancyChanged payloads emitted.

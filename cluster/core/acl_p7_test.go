@@ -147,7 +147,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 7)
-	err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
+	_, err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")
 	}
@@ -159,7 +159,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	}
 	// Control: the listing works again and holds fabric 7 — the write lands.
 	st.listErr = nil
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
 		t.Fatalf("write with a working listing: %v", err)
 	}
 }

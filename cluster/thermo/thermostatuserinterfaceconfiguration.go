@@ -218,7 +218,7 @@ func (s *ThermostatUIServer) SetAttributes(values map[datatype.AttributeID]any) 
 // the change listeners on the caller's goroutine, and a listener that sets
 // or writes KeypadLockout again takes the slot itself (R3-conc-3201).
 // After the store, the Settings are brought to the served value under the
-// slot, as [ThermostatUIServer.MatterWriteCommit] does after a
+// slot, as [ThermostatUIServer.MatterWrite] does after a
 // controller's store: a controller's write or another Set that saved and
 // stored between this call's save and its store leaves the Settings at
 // the value served last (R2-C2-store-1555). When the store refuses the
@@ -268,27 +268,13 @@ func (s *ThermostatUIServer) settleKeypad(ctx context.Context) error {
 // (ThermostatUIConfig carries none).
 func (*ThermostatUIServer) logger() *slog.Logger { return slog.Default() }
 
-// MatterWrite is [specserver.Server.MatterWrite] through
-// [ThermostatUIServer.MatterWriteCommit].
-func (s *ThermostatUIServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteCommit(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged is [specserver.Server.MatterWriteChanged] through
-// [ThermostatUIServer.MatterWriteCommit].
-func (s *ThermostatUIServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.MatterWriteCommit(ctx, attrID, value)
-	return len(changed) > 0, err
-}
-
-// MatterWriteCommit is [specserver.Server.MatterWriteCommit]; after a write
+// MatterWrite is [specserver.Server.MatterWrite]; after a write
 // changed KeypadLockout, the Settings are brought to
 // the served value when a host's Set saved and stored between the
 // write's save and its store (R2-C2-store-1555). A failed save there is
 // logged; the next save of the setting corrects it.
-func (s *ThermostatUIServer) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	changed, err := s.Server.MatterWriteCommit(ctx, attrID, value)
+func (s *ThermostatUIServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.Server.MatterWrite(ctx, attrID, value)
 	if err != nil || s.keypad == nil || !slices.Contains(changed, tsuic.AttrKeypadLockout) {
 		return changed, err
 	}

@@ -152,13 +152,13 @@ func TestWrite(t *testing.T) {
 	srv.OnAttributeChange(func(contract.Change) { changes++ })
 	ctx := context.Background()
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 		t.Fatal(err)
 	}
 	if st := srv.State(); st.LastChangedTime == nil || *st.LastChangedTime != 1000 || srv.MatterDataVersion() == before || changes != 1 {
 		t.Errorf("after write: %+v, version %d, %d changes", st, srv.MatterDataVersion(), changes)
 	}
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil || srv.State().LastChangedTime != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil || srv.State().LastChangedTime != nil {
 		t.Errorf("null write: %v", err)
 	}
 	if len(h.written) != 2 {
@@ -174,17 +174,17 @@ func TestWrite(t *testing.T) {
 		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
 		{0x30, uint8(1), im.StatusUnsupportedAttribute},
 	} {
-		if err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
+		if _, err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
 			t.Errorf("write 0x%04X = %v: %v", c.attr, c.value, err)
 		}
 	}
 	h.writeErr = errors.New("flash")
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, h.writeErr) || srv.State().LastChangedTime != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, h.writeErr) || srv.State().LastChangedTime != nil {
 		t.Errorf("a refused write: %v", err)
 	}
 }
 
-// TestWriteVerdict: MatterWriteChanged answers a new LastChangedTime
+// TestWriteVerdict: MatterWrite answers a new LastChangedTime
 // changed — the host's writer hears it, a read returns it, the version
 // advances — the same time again unchanged without the writer or a
 // version, and a refused write with MatterWrite's status, unchanged.
@@ -194,7 +194,8 @@ func TestWriteVerdict(t *testing.T) {
 	srv := full(t, h)
 	ctx := context.Background()
 	before := srv.MatterDataVersion()
-	changed, err := srv.MatterWriteChanged(ctx, hepa.AttrLastChangedTime, uint64(1000))
+	changedIDs, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
+	changed := len(changedIDs) > 0
 	if !changed || err != nil || len(h.written) != 1 || srv.MatterDataVersion() == before {
 		t.Fatalf("write 1000: changed %v, %v, writer heard %d, version moved %v; want changed, heard once, moved",
 			changed, err, len(h.written), srv.MatterDataVersion() != before)
@@ -203,7 +204,8 @@ func TestWriteVerdict(t *testing.T) {
 		t.Errorf("LastChangedTime %v after the write, want 1000", v)
 	}
 	before = srv.MatterDataVersion()
-	changed, err = srv.MatterWriteChanged(ctx, hepa.AttrLastChangedTime, uint64(1000))
+	changedIDs, err = srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
+	changed = len(changedIDs) > 0
 	if changed || err != nil || len(h.written) != 1 || srv.MatterDataVersion() != before {
 		t.Errorf("write 1000 again: changed %v, %v, writer heard %d, version moved %v; want unchanged, unheard",
 			changed, err, len(h.written), srv.MatterDataVersion() != before)
@@ -217,13 +219,15 @@ func TestWriteVerdict(t *testing.T) {
 		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
 		{0x30, uint8(1), im.StatusUnsupportedAttribute},
 	} {
-		changed, err := srv.MatterWriteChanged(ctx, c.attr, c.value)
-		if changed || statusOf(err) != c.status || statusOf(srv.MatterWrite(ctx, c.attr, c.value)) != c.status {
+		changedIDs, err := srv.MatterWrite(ctx, c.attr, c.value)
+		changed := len(changedIDs) > 0
+		if changed || statusOf(err) != c.status || statusOf(func() error { _, err := srv.MatterWrite(ctx, c.attr, c.value); return err }()) != c.status {
 			t.Errorf("write 0x%04X = %v: changed %v, %v; want unchanged and %v as MatterWrite", c.attr, c.value, changed, err, c.status)
 		}
 	}
 	h.writeErr = errors.New("flash")
-	changed, err = srv.MatterWriteChanged(ctx, hepa.AttrLastChangedTime, uint64(5))
+	changedIDs, err = srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5))
+	changed = len(changedIDs) > 0
 	if changed || !errors.Is(err, h.writeErr) {
 		t.Errorf("a write the host refuses: changed %v, %v; want unchanged and its error", changed, err)
 	}

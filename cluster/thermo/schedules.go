@@ -140,7 +140,7 @@ func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 // validateHostSchedules holds the host's schedules to the Schedules
 // attribute's schema — its literal bounds; "max numberOfSchedules" is the
 // write rules' count, which answers RESOURCE_EXHAUSTED after every
-// schedule's own rules, as on the wire (MatterWriteChanged) — and to the
+// schedule's own rules, as on the wire (MatterWrite) — and to the
 // content rules against stored, with the stored presets, and returns them
 // normalised. The caller holds s.mu or owns s.
 func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {

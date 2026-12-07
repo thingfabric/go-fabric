@@ -102,7 +102,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxPresets: %v", err)
 		}
-		if err := a.MatterWrite(context.Background(), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
+		if _, err := a.MatterWrite(context.Background(), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
 			t.Fatal("a write of PanMax succeeded")
 		}
 	})
@@ -164,7 +164,7 @@ func TestRequestorHostAPI(t *testing.T) {
 	if err := r.UpsertSession(makeSession(withFabric(0))); err == nil {
 		t.Fatal("a session of fabric 0 was stored")
 	}
-	if err := r.MatterWrite(context.Background(), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
+	if _, err := r.MatterWrite(context.Background(), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
 		t.Fatal("a write of CurrentSessions succeeded")
 	}
 	if _, err := r.MatterInvoke(context.Background(), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != im.StatusFailure {

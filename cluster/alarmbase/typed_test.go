@@ -83,7 +83,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, dwa.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint64(1)); err == nil {
+	if _, err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint64(1)); err == nil {
 		t.Error("a write of the read-only Mask succeeded")
 	}
 }

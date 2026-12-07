@@ -39,7 +39,9 @@ func (plainServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return uint8(1), attrID == 0
 }
 
-func (plainServerW2B2b) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (plainServerW2B2b) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (plainServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

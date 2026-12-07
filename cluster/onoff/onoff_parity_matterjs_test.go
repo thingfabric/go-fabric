@@ -90,13 +90,13 @@ func TestParityMatterJS_OnOffServerBehaviour(t *testing.T) {
 	f.want(lt{GSC: true})
 
 	// A plain Off with OffWaitTime enters the guard period (:131-137).
-	if err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
+	if _, err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
 	f.mustInvoke(onoffdef.CmdOn, nil)
 	// On with OnTime 0 clears OffWaitTime (:105-110).
 	f.want(lt{OnOff: true, GSC: true})
-	if err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
+	if _, err := f.srv.MatterWrite(context.Background(), onoffdef.AttrOffWaitTime, uint64(20)); err != nil {
 		t.Fatal(err)
 	}
 	f.mustInvoke(onoffdef.CmdOff, nil)

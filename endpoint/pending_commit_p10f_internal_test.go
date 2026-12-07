@@ -44,7 +44,7 @@ func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 		_, err := a.Assemble(ctx, withA) // keeps "a": this Assemble closes nothing
 		reassembled <- err
 	})
-	if err := identify.MatterWrite(ctx, 0x0000, uint16(1)); err != nil {
+	if _, err := identify.MatterWrite(ctx, 0x0000, uint16(1)); err != nil {
 		t.Fatal(err)
 	}
 	// The countdown's last tick notifies the listener, which then waits

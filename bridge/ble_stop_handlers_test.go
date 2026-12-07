@@ -24,7 +24,9 @@ type blockingOnOffServer struct {
 func (*blockingOnOffServer) MatterClusterID() datatype.ClusterID         { return 0x0006 }
 func (*blockingOnOffServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (*blockingOnOffServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*blockingOnOffServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*blockingOnOffServer) MatterReportable() []datatype.AttributeID { return nil }
 

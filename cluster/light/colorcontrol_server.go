@@ -674,28 +674,10 @@ func (s *ColorControlServer) readColorPoint(attrID datatype.AttributeID) (any, b
 	return v, ok
 }
 
-// MatterWrite accepts the writable attributes: Options ("RW VO") and, with
-// CT, StartUpColorTemperatureMireds ("RW VM", constraint "1 to 65279",
-// nullable — color-control.element.ts). The generated definition answers
-// every other write and every refused value with matter.js's status
-// (UNSUPPORTED_ATTRIBUTE, UNSUPPORTED_WRITE, CONSTRAINT_ERROR — an Options
-// value with an undefined bit included, TC-CC-6.5 step 0a).
-//
-// A written StartUpColorTemperatureMireds takes effect at the next
-// start-up, where [ColorControlServerConfig.StartUpColorTemperatureMireds]
-// carries it back — not on a Bridged endpoint, where matter.js does not
-// apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
-// `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
-func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [ColorControlServer.MatterWrite], changed when it moved the
+// writeChanged applies the write, changed when it moved the
 // attribute — the comparison, made under the server's lock, that decides
 // the change report.
-func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -754,6 +736,28 @@ func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID data
 		s.changes.NotifyFrom(contract.OriginFrom(ctx), attrID)
 	}
 	return changed, nil
+}
+
+// MatterWrite accepts the writable attributes: Options ("RW VO") and, with
+// CT, StartUpColorTemperatureMireds ("RW VM", constraint "1 to 65279",
+// nullable — color-control.element.ts). The generated definition answers
+// every other write and every refused value with matter.js's status
+// (UNSUPPORTED_ATTRIBUTE, UNSUPPORTED_WRITE, CONSTRAINT_ERROR — an Options
+// value with an undefined bit included, TC-CC-6.5 step 0a).
+//
+// A written StartUpColorTemperatureMireds takes effect at the next
+// start-up, where [ColorControlServerConfig.StartUpColorTemperatureMireds]
+// carries it back — not on a Bridged endpoint, where matter.js does not
+// apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
+// `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+//
+// It names the written attribute when [ColorControlServer.writeChanged] reports a change.
+func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:

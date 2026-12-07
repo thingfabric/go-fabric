@@ -161,10 +161,10 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 		{fandef.AttrPercentSetting, 100, 101},
 		{fandef.AttrSpeedSetting, 10, 11}, // SpeedMax 10
 	} {
-		if err := srv.MatterWrite(ctx, w.attr, w.ok); err != nil {
+		if _, err := srv.MatterWrite(ctx, w.attr, w.ok); err != nil {
 			t.Errorf("0x%04X = %d rejected: %v", w.attr, w.ok, err)
 		}
-		if err := srv.MatterWrite(ctx, w.attr, w.bad); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, w.attr, w.bad); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("0x%04X = %d: %v, want ConstraintError", w.attr, w.bad, err)
 		}
 	}

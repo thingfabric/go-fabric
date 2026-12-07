@@ -92,13 +92,13 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	srv := newHeatOnly()
-	if err := srv.MatterWrite(ctx, tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrLocalTemperatureCalibration, int8(-5)); err != nil {
 		t.Fatalf("LocalTemperatureCalibration: %v", err)
 	}
 	if v, _ := srv.MatterRead(tdef.AttrLocalTemperatureCalibration); v != int8(-5) {
 		t.Errorf("LocalTemperatureCalibration = %v, want -5", v)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeFanOnly)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrSystemMode, uint8(tdef.SystemModeFanOnly)); err != nil {
 		t.Errorf("SystemMode FanOnly: %v", err)
 	}
 	for _, c := range []struct {
@@ -111,7 +111,7 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 		{tdef.AttrAbsMinHeatSetpointLimit, int16(700), im.StatusUnsupportedWrite},
 		{tdef.AttrControlSequenceOfOperation, uint8(9), im.StatusConstraintError},
 	} {
-		err := srv.MatterWrite(ctx, c.attr, c.value)
+		_, err := srv.MatterWrite(ctx, c.attr, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("write 0x%04X = %v: %v, want status 0x%02X", c.attr, c.value, err, c.want)
 		}

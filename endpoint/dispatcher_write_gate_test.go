@@ -29,9 +29,9 @@ func (s *recordingServer) MatterRead(_ datatype.AttributeID) (any, bool) { retur
 func (s *recordingServer) MatterReportable() []datatype.AttributeID      { return s.attrs }
 func (s *recordingServer) MatterAttributes() []datatype.AttributeID      { return s.attrs }
 
-func (s *recordingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) error {
+func (s *recordingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	s.writeCalls = append(s.writeCalls, attr)
-	return nil
+	return []datatype.AttributeID{attr}, nil
 }
 
 func (s *recordingServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
@@ -232,11 +232,11 @@ func (s *listServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 }
 func (s *listServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 func (s *listServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
-func (s *listServer) MatterWrite(_ context.Context, _ datatype.AttributeID, v any) error {
+func (s *listServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	l, _ := v.([]uint16)
 	s.list = l
 	s.written = append(s.written, l)
-	return nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *listServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {

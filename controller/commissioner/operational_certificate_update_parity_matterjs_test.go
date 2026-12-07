@@ -277,7 +277,7 @@ func (p *ocuPair) breadcrumb() uint64 {
 
 func (p *ocuPair) setBreadcrumb(v uint64) {
 	p.t.Helper()
-	if err := p.gc().MatterWrite(context.Background(), gencomm.AttrBreadcrumb, v); err != nil {
+	if _, err := p.gc().MatterWrite(context.Background(), gencomm.AttrBreadcrumb, v); err != nil {
 		p.t.Fatal(err)
 	}
 }

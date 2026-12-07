@@ -633,15 +633,9 @@ func (g *GeneralDiagnostics) defLocked() *specserver.Elements {
 // MatterWrite always rejects — GeneralDiagnostics is read-only: a served
 // attribute answers UNSUPPORTED_WRITE and any other UNSUPPORTED_ATTRIBUTE,
 // as the definition judges them.
-func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := g.def().ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (g *GeneralDiagnostics) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, g.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), status: err}
 }
 
 // MatterInvoke handles GeneralDiagnostics commands per Matter §11.12.7.

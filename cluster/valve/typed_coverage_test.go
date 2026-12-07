@@ -151,14 +151,14 @@ func TestSetBeforeWriteVetoesTheDefaultOpenDurationWrite(t *testing.T) {
 		seen = uint32(attrID)
 		return veto
 	})
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); !errors.Is(err, veto) {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
 	if datatype.AttributeID(seen) != valvedef.AttrDefaultOpenDuration || len(host.defaultSets) != 0 {
 		t.Errorf("veto saw 0x%04X, port saw %d writes; want the veto only", seen, len(host.defaultSets))
 	}
 	srv.SetBeforeWrite(nil)
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); err != nil || len(host.defaultSets) != 1 {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); err != nil || len(host.defaultSets) != 1 {
 		t.Errorf("after removing the veto: err %v, port writes %d", err, len(host.defaultSets))
 	}
 }
@@ -171,13 +171,13 @@ func TestWriteNeedsAWorkingPort(t *testing.T) {
 	ctx := context.Background()
 	none := valve.NewServer(valve.Config{})
 	before := none.MatterDataVersion()
-	if err := none.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); err == nil || !strings.Contains(err.Error(), "no host port") {
+	if _, err := none.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); err == nil || !strings.Contains(err.Error(), "no host port") {
 		t.Errorf("write without a port = %v, want a missing-port error", err)
 	}
 	refused := errors.New("device offline")
 	srv := valve.NewServer(valve.Config{Source: &refusingDefaultHost{fakeHost: fullyObservedHost(), err: refused}})
 	srvBefore := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); !errors.Is(err, refused) {
+	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(90)); !errors.Is(err, refused) {
 		t.Errorf("write to a refusing port = %v, want the port's error", err)
 	}
 	if none.MatterDataVersion() != before || srv.MatterDataVersion() != srvBefore {

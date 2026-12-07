@@ -93,7 +93,10 @@ func (m *mockLight) onWithTimedOff(t *testing.T, onTime, offWaitTime uint16) {
 // write is the local state write of OnTime or OffWaitTime.
 func (m *mockLight) write(t *testing.T, attr datatype.AttributeID, v uint16) {
 	t.Helper()
-	m.act(t, func(ctx context.Context, srv *onoff.Server) error { return srv.MatterWrite(ctx, attr, uint64(v)) })
+	m.act(t, func(ctx context.Context, srv *onoff.Server) error {
+		_, err := srv.MatterWrite(ctx, attr, uint64(v))
+		return err
+	})
 }
 
 // advance is n × MockTime.advance(d).

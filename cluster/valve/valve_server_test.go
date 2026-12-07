@@ -355,11 +355,11 @@ func TestServer_WriteDefaultOpenDurationReachesPort(t *testing.T) {
 	srv := valve.NewServer(valve.Config{Source: host})
 
 	// Unsigned TLV writes arrive as uint64.
-	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil {
 		t.Fatalf("write DefaultOpenDuration: %v", err)
 	}
 	// A null write clears the default.
-	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, nil); err != nil {
+	if _, err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, nil); err != nil {
 		t.Fatalf("write null DefaultOpenDuration: %v", err)
 	}
 	if len(host.defaultSets) != 2 {
@@ -392,7 +392,7 @@ func TestServer_WriteStatuses(t *testing.T) {
 			t.Parallel()
 			host := fullyObservedHost()
 			srv := valve.NewServer(valve.Config{Source: host})
-			err := srv.MatterWrite(context.Background(), tc.attrID, tc.value)
+			_, err := srv.MatterWrite(context.Background(), tc.attrID, tc.value)
 			if err == nil {
 				t.Fatal("write was accepted")
 			}

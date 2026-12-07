@@ -130,7 +130,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 			if err := write(gkm, 2, 0); err != nil {
 				t.Fatal(err)
 			}
-			if got := gkmStatus(t, gkm.MatterWrite(ctx, 0x0000, tc.list)); got != tc.want {
+			if got := gkmStatus(t, func() error { _, err := gkm.MatterWrite(ctx, 0x0000, tc.list); return err }()); got != tc.want {
 				t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 			}
 		}
@@ -192,7 +192,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 			{{GroupID: 5, GroupKeySetID: 1}},
 			{{GroupID: 5, GroupKeySetID: 1, FabricIndex: 1}},
 		} {
-			if got := gkmStatus(t, gkm.MatterWrite(noFabric, 0x0000, list)); got != im.StatusUnsupportedAccess {
+			if got := gkmStatus(t, func() error { _, err := gkm.MatterWrite(noFabric, 0x0000, list); return err }()); got != im.StatusUnsupportedAccess {
 				t.Errorf("GroupKeyMap write %+v without accessing fabric: status %v, want UnsupportedAccess", list, got)
 			}
 		}
@@ -205,7 +205,10 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		t.Parallel()
 		fs := newFakeStore()
 		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
-		if got := gkmStatus(t, gkm.MatterWrite(context.Background(), 0x0000, []core.GroupKeyMapStruct{})); got != im.StatusUnsupportedAccess {
+		if got := gkmStatus(t, func() error {
+			_, err := gkm.MatterWrite(context.Background(), 0x0000, []core.GroupKeyMapStruct{})
+			return err
+		}()); got != im.StatusUnsupportedAccess {
 			t.Errorf("local GroupKeyMap write without a fabric: status %v, want UnsupportedAccess", got)
 		}
 		if n := mappings(t, fs); n != 0 {

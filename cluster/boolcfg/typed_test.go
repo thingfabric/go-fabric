@@ -77,7 +77,7 @@ func TestTypedBooleanStateConfiguration(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, def.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1)); !errors.Is(err, refusal) || s.Get().CurrentSensitivityLevel != 2 {
+	if _, err := srv.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1)); !errors.Is(err, refusal) || s.Get().CurrentSensitivityLevel != 2 {
 		t.Errorf("a vetoed write: %v, level %d", err, s.Get().CurrentSensitivityLevel)
 	}
 }

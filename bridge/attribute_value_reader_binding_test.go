@@ -52,7 +52,7 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	if !ok || reflect.TypeOf(current) != reflect.TypeOf(av.Value) {
 		t.Fatalf("the server's list is %T, the appended entry %T: the dispatcher cannot append it", current, av.Value)
 	}
-	if err := srv.MatterWrite(im.WithListAppendWrite(ctx), bindingdef.AttrBinding, got); err != nil {
+	if _, err := srv.MatterWrite(im.WithListAppendWrite(ctx), bindingdef.AttrBinding, got); err != nil {
 		t.Fatalf("the server refused the appended entry: %v", err)
 	}
 	if e := srv.Entries(); len(e) != 1 || e[0].FabricIndex != 1 || *e[0].Node != node {

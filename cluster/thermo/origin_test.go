@@ -37,7 +37,7 @@ func TestTemperatureControlOrigins(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), tc.AttrTemperatureSetpoint, int16(-1500)); err == nil {
+			if _, err := srv.MatterWrite(context.Background(), tc.AttrTemperatureSetpoint, int16(-1500)); err == nil {
 				tb.Fatal("a write of the read-only TemperatureSetpoint succeeded")
 			}
 		}},

@@ -328,7 +328,7 @@ func TestOccupancySensingServer_MatterRead_ClusterRevision(t *testing.T) {
 func TestOccupancySensingServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
-	if err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
+	if _, err := s.MatterWrite(context.Background(), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
 }

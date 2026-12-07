@@ -140,7 +140,7 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 					}
 					return nil
 				})
-				if err := srv.MatterWrite(context.Background(), id, sc.writes[id]); err != nil {
+				if _, err := srv.MatterWrite(context.Background(), id, sc.writes[id]); err != nil {
 					t.Errorf("attribute 0x%04X: write: %v", id, err)
 					continue
 				}

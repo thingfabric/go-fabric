@@ -76,7 +76,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	t.Run("accepts a controller write of a locale in SupportedLocales", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.LocalizationConfigurationConfig{ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"}})
-		if err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != im.StatusSuccess {
+		if _, err := srv.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of de-DE: %v, want SUCCESS", err)
 		}
 		check(t, srv, "de-DE", nil)
@@ -123,7 +123,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 			ActiveLocale: "en-US", SupportedLocales: []string{"en-US", "de-DE"},
 			OnWrite: func(_ context.Context, l string) error { stored = l; return nil },
 		})
-		if err := first.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != im.StatusSuccess {
+		if _, err := first.MatterWrite(ctx, lcfgdef.AttrActiveLocale, "de-DE"); statusOf(err) != im.StatusSuccess {
 			t.Fatalf("write of de-DE: %v, want SUCCESS", err)
 		}
 		second := build(t, core.LocalizationConfigurationConfig{ActiveLocale: stored, SupportedLocales: []string{"en-US", "de-DE"}})

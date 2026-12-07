@@ -334,24 +334,9 @@ func (s *Server) admitState(attrID datatype.AttributeID, last *atomic.Uint32, st
 	return uint8(prev - 1), true //nolint:gosec // a stored ValveStateEnum value
 }
 
-// MatterWrite applies the writable attributes: DefaultOpenDuration and,
-// where served, DefaultOpenLevel.
-//
-// Both carry access "RW VO"; the others are "R V" and are rejected as
-// UNSUPPORTED_WRITE rather than silently dropped, an id the cluster does
-// not serve as UNSUPPORTED_ATTRIBUTE. The definition checks the value: a
-// null DefaultOpenDuration clears the default (resource :50-52), any other
-// value must satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR
-// rather than a duration of no seconds; DefaultOpenLevel is 1 to 100.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], unchanged for the value in effect (chip's
+// writeChanged applies the write, unchanged for the value in effect (chip's
 // no-op) — the comparison that leaves the server's own version.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -387,6 +372,25 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 	}
 	s.tracker().Bump()
 	return true, nil
+}
+
+// MatterWrite applies the writable attributes: DefaultOpenDuration and,
+// where served, DefaultOpenLevel.
+//
+// Both carry access "RW VO"; the others are "R V" and are rejected as
+// UNSUPPORTED_WRITE rather than silently dropped, an id the cluster does
+// not serve as UNSUPPORTED_ATTRIBUTE. The definition checks the value: a
+// null DefaultOpenDuration clears the default (resource :50-52), any other
+// value must satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR
+// rather than a duration of no seconds; DefaultOpenLevel is 1 to 100.
+//
+// It names the written attribute when [Server.writeChanged] reports a change.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // writeDefaultOpenLevel applies a checked DefaultOpenLevel: a level that

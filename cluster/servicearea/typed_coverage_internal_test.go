@@ -45,7 +45,7 @@ func attrIn(attrs []spec.Attribute, id uint32) *spec.Attribute {
 // TestMatterWriteRunsTheVetoOnAWritableAttribute: a write that passed the
 // definition's checks reaches the host's veto. The shipped definition has
 // no writable attribute, so SelectedAreas is made one for the test.
-// MatterWriteChanged answers the veto's refusal unchanged, and a write the
+// MatterWrite answers the veto's refusal unchanged, and a write the
 // veto lets through unchanged too: the server stores no written value.
 func TestMatterWriteRunsTheVetoOnAWritableAttribute(t *testing.T) {
 	t.Parallel()
@@ -60,18 +60,18 @@ func TestMatterWriteRunsTheVetoOnAWritableAttribute(t *testing.T) {
 		seen = uint32(attrID)
 		return veto
 	})
-	if err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); !errors.Is(err, veto) {
+	if _, err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
 	if datatype.AttributeID(seen) != sa.AttrSelectedAreas {
 		t.Errorf("the veto saw attribute 0x%04X", seen)
 	}
-	if changed, err := s.MatterWriteChanged(context.Background(), sa.AttrSelectedAreas, []uint32{7}); changed || !errors.Is(err, veto) {
-		t.Errorf("MatterWriteChanged = %v, %v; want unchanged and the veto", changed, err)
+	if changedIDs, err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); (len(changedIDs) > 0) || !errors.Is(err, veto) {
+		t.Errorf("MatterWrite = %v, %v; want unchanged and the veto", (len(changedIDs) > 0), err)
 	}
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return nil })
-	if changed, err := s.MatterWriteChanged(context.Background(), sa.AttrSelectedAreas, []uint32{7}); changed || err != nil {
-		t.Errorf("MatterWriteChanged past the veto = %v, %v; want unchanged without an error", changed, err)
+	if changedIDs, err := s.MatterWrite(context.Background(), sa.AttrSelectedAreas, []uint32{7}); (len(changedIDs) > 0) || err != nil {
+		t.Errorf("MatterWrite past the veto = %v, %v; want unchanged without an error", (len(changedIDs) > 0), err)
 	}
 }
 
