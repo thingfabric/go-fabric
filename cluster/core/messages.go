@@ -248,7 +248,7 @@ func activeIDs(active [][]byte) [][]byte {
 // fabric-scoped attribute of the model.
 func (m *Messages) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
+	fabric, filtered, request := subject.FabricView()
 	if attrID != messagesdef.AttrMessages || !request {
 		return m.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}

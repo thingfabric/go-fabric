@@ -758,14 +758,14 @@ func (a *AccessControl) readScoped(ctx context.Context, attrID datatype.Attribut
 	a.settleOwedAuxiliary(ctx)
 	if attrID == accessControlAttrAuxiliaryACL {
 		subject := contract.SubjectOf(ctx)
-		filtered, fabricIndex := subject.FabricFiltered, subject.Fabric
+		fabricIndex, filtered, _ := subject.FabricView()
 		return a.auxiliaryACLRead(ctx, filtered, fabricIndex, false)
 	}
 	if attrID != accessControlAttrACL && attrID != accessControlAttrExtension {
 		return a.readSettled(attrID) //nolint:contextcheck // MatterRead's body: the unfiltered cluster-interface read takes no ctx by the Matter cluster-server contract
 	}
 	subject := contract.SubjectOf(ctx)
-	filtered, fabricIndex, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
+	fabricIndex, filtered, request := subject.FabricView()
 	if !request {
 		// No Interaction Model request behind the read: a local caller.
 		return a.localListRead(ctx, attrID)

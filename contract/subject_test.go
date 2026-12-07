@@ -62,3 +62,31 @@ func TestSubjectAuthModePredicates(t *testing.T) {
 		t.Fatal("an undefined auth mode has a name")
 	}
 }
+
+// TestFabricViewFailsClosedWithoutSubject: the node itself reads whole, a
+// peer as its flag says, and any other subject — the zero value with its
+// FabricFiltered field set or not — filtered to no fabric.
+func TestFabricViewFailsClosedWithoutSubject(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		s        contract.Subject
+		fabric   datatype.FabricIndex
+		filtered bool
+		request  bool
+	}{
+		{"internal", contract.InternalSubject(), 0, false, false},
+		{"case unfiltered", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}, 2, false, true},
+		{"case filtered", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}, 2, true, true},
+		{"pase without fabric", contract.Subject{AuthMode: contract.AuthModePASE}, 0, false, true},
+		{"group", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 3, FabricFiltered: true}, 3, true, true},
+		{"zero", contract.Subject{}, 0, true, true},
+		{"none with a fabric, unfiltered", contract.Subject{Fabric: 4}, 0, true, true},
+	}
+	for _, c := range cases {
+		fabric, filtered, request := c.s.FabricView()
+		if fabric != c.fabric || filtered != c.filtered || request != c.request {
+			t.Errorf("%s: FabricView = (%d, %v, %v), want (%d, %v, %v)", c.name, fabric, filtered, request, c.fabric, c.filtered, c.request)
+		}
+	}
+}

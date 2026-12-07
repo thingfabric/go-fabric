@@ -1149,7 +1149,7 @@ func TestAccessControl_MatterReadFiltered_ACL_FabricZero(t *testing.T) {
 		}
 		return entries
 	}
-	if entries := read(context.Background()); len(entries) != 1 || len(entries[0].Subjects) != 1 {
+	if entries := read(contract.WithSubject(context.Background(), contract.InternalSubject())); len(entries) != 1 || len(entries[0].Subjects) != 1 {
 		t.Errorf("local read: %+v, want the entry whole", entries)
 	}
 	if entries := read(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, FabricFiltered: true})); len(entries) != 0 {

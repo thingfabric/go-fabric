@@ -815,7 +815,7 @@ func (s *ScenesManagement) MatterHeldFabrics() []datatype.FabricIndex { return s
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (s *ScenesManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return s.readScoped(context.Background(), attrID)
+	return s.readScoped(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader:
@@ -849,7 +849,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 			return nil, false
 		}
 		subject := contract.SubjectOf(ctx)
-		filtered, fabric := subject.FabricFiltered, subject.Fabric
+		fabric, filtered, _ := subject.FabricView()
 		// Every fabric of the node has an entry, created on read
 		// (infoFor), also one that never stored a scene. matter.js holds
 		// one for each fabric known when the server initialises and adds

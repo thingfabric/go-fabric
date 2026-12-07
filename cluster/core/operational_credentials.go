@@ -1449,7 +1449,7 @@ func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bo
 // subject included, is read as a request.
 func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabricIndex, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
+	fabricIndex, filtered, request := subject.FabricView()
 	if !request {
 		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
 	}

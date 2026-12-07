@@ -81,7 +81,7 @@ type GroupSubject struct {
 // :189, largeMessage :200) and connectedhomeip's SubjectDescriptor
 // (src/access/SubjectDescriptor.h:30-49 at 6170af84: fabricIndex :33,
 // authMode :36, subject :41, cats :44); a group's subject is matter.js's
-// Subject.Group (Subject.ts:9).
+// Subject.Group (Subject.ts:40-45).
 //
 // The zero value is no subject ([AuthModeNone]) and fails closed at every
 // gate: a request whose subject was never stated is refused, not served as
@@ -149,6 +149,24 @@ func (s Subject) IsPeer() bool {
 	}
 }
 
+// FabricView reports how a server reads a fabric-scoped list for s, the
+// one reading every server applies: request is false for the node itself
+// ([AuthModeInternal]), which reads every fabric's entries whole; a peer
+// reads as a request, filtered to fabric when its FabricFiltered flag is
+// set. Any other subject — the zero value, a subject nobody stated — reads
+// as a request filtered to fabric 0, which owns no entry: it sees an empty
+// list, whatever its FabricFiltered field says.
+func (s Subject) FabricView() (fabric datatype.FabricIndex, filtered, request bool) {
+	switch {
+	case s.IsInternal():
+		return 0, false, false
+	case s.IsPeer():
+		return s.Fabric, s.FabricFiltered, true
+	default:
+		return 0, true, true
+	}
+}
+
 // subjectKey is the context key of [WithSubject].
 type subjectKey struct{}
 
@@ -166,8 +184,9 @@ func WithSubject(ctx context.Context, s Subject) context.Context {
 // SubjectOf returns the subject ctx carries ([WithSubject]). Without one it
 // returns the zero value — no subject — which fails closed: it has no
 // fabric, no node, no privilege, and it is not the node itself, so a server
-// that reads a fabric-scoped list for it shows no entry and withholds every
-// fabric-sensitive field. A caller that means the node itself says so with
+// reads a fabric-scoped list for it as a request filtered to no fabric
+// ([Subject.FabricView]) and shows no entry, and the access-checked writes
+// refuse it. A caller that means the node itself says so with
 // [InternalSubject].
 func SubjectOf(ctx context.Context) Subject {
 	s, _ := ctx.Value(subjectKey{}).(Subject)

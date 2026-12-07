@@ -362,7 +362,7 @@ func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
 // dispatcher withholds KeySetId (access "S") from the others'.
 func (g *Groupcast) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabric := subject.FabricFiltered, subject.Fabric
+	fabric, filtered, _ := subject.FabricView()
 	return g.read(ctx, attrID, filtered, fabric, false)
 }
 

@@ -500,7 +500,7 @@ func (r *OTASoftwareUpdateRequestor) readPlain(attrID datatype.AttributeID) (any
 // fabric-sensitive field).
 func (r *OTASoftwareUpdateRequestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
+	fabric, filtered, request := subject.FabricView()
 	if !request {
 		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}

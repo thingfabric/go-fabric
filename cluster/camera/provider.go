@@ -871,7 +871,7 @@ func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
 // requestor's).
 func (p *Provider) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	fabric, remote := subject.Fabric, !subject.IsInternal()
+	fabric, _, remote := subject.FabricView()
 	if attrID != wpdef.AttrCurrentSessions || !remote {
 		return p.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

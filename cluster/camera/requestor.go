@@ -407,7 +407,7 @@ func (r *Requestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 // remote actor).
 func (r *Requestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	fabric, request := subject.Fabric, !subject.IsInternal()
+	fabric, _, request := subject.FabricView()
 	if attrID != wrdef.AttrCurrentSessions || !request {
 		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

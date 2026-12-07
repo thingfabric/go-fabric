@@ -112,7 +112,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		t.Errorf("fabric-0 filtered read = %#v", devs)
 	}
 
-	local := ecoRead(t, e, context.Background(), ecodef.AttrLocationDirectory)
+	local := ecoRead(t, e, contract.WithSubject(context.Background(), contract.InternalSubject()), ecodef.AttrLocationDirectory)
 	if len(local) != 2 || local[0].(ecodef.EcosystemLocationStruct).UniqueLocationId != "hall" {
 		t.Errorf("local LocationDirectory = %#v, want both, ordered by UniqueLocationId", local)
 	}

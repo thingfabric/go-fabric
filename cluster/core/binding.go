@@ -297,7 +297,7 @@ func (b *Binding) readPlain(attrID datatype.AttributeID) (any, bool) {
 // fabric-filtered list view (ListManager.ts FabricFilteredListProxyHandler).
 func (b *Binding) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
+	fabric, filtered, request := subject.FabricView()
 	if attrID != bindingAttrBinding || !request || !filtered {
 		return b.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}

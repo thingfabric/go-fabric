@@ -941,7 +941,7 @@ func (s *ICDManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 // ([icdClient.wire]).
 func (s *ICDManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabric, request := subject.FabricFiltered, subject.Fabric, !subject.IsInternal()
+	fabric, filtered, request := subject.FabricView()
 	if attrID != icddef.AttrRegisteredClients || !request {
 		return s.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}

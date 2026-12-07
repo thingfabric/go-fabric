@@ -204,7 +204,7 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 	t.Parallel()
 	f := newFabriclessFixture(t)
-	local := context.Background()
+	local := contract.WithSubject(context.Background(), contract.InternalSubject())
 	direct := func(r interface {
 		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}, attr datatype.AttributeID,

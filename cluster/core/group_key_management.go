@@ -269,7 +269,7 @@ func NewGroupKeyManagement(s GroupStoreFacade, cfg GroupKeyMgmtConfig) (*GroupKe
 			g.markTableHeld(context.Background(), f)
 		})
 	}
-	g.dropMappingsToKeySet0(context.Background())
+	g.dropMappingsToKeySet0(contract.WithSubject(context.Background(), contract.InternalSubject()))
 	g.loadHeld(context.Background())
 	return g, nil
 }
@@ -730,7 +730,7 @@ const GroupKeyMulticastPolicyPerGroupID uint8 = 0
 //
 //nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
 func (g *GroupKeyManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return g.matterReadWithCtx(context.Background(), attrID)
+	return g.matterReadWithCtx(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // readScoped is the read path for the fabric-scoped GroupKeyMap
@@ -880,7 +880,7 @@ type fabricLister interface {
 // none.
 func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.FabricIndex, error) {
 	subject := contract.SubjectOf(ctx)
-	filtered, fabric := subject.FabricFiltered, subject.Fabric
+	fabric, filtered, _ := subject.FabricView()
 	if filtered {
 		if fabric == 0 {
 			return nil, nil
