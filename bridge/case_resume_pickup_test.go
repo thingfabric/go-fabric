@@ -32,7 +32,7 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 		return a
 	})
 	var evicted []HandshakeKey
-	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
+	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
 	a, ok := p.Resolve(k).(*CaseAdapter)
 	if !ok {

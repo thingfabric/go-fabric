@@ -246,9 +246,9 @@ func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	b.mu.Unlock()
 
 	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return &CaseAdapter{} })
-	provider.SetOnEvict(b.ForgetSigma1Replied)
+	provider.OnEvict(b.ForgetSigma1Replied)
 	// Allocate an entry for exchange 99, then Reset evicts every entry and
-	// fires the onEvict hook for each — exercising the same path the TTL
+	// fires the eviction observers for each — exercising the same path the TTL
 	// reaper drives.
 	_ = provider.Resolve(onExchange(99))
 	provider.Reset()

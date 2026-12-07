@@ -99,7 +99,7 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 					return a
 				}
 				if provided {
-					r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
+					r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter))
 				} else {
 					r.b.attachSharedCaseHandler(adapter())
 				}

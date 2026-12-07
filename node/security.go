@@ -710,9 +710,11 @@ func wireSecurity(
 		}
 		return adapter
 	})
-	caseProvider.SetOnEvict(br.ForgetSigma1Replied)
 	caseProvider.SetClock(br.Clock())
-	br.AttachCaseHandlerProvider(caseProvider.Resolve)
+	// The attach registers the bridge's eviction observer
+	// (bridge.ForgetSigma1Replied), so a reaped adapter's handshake state
+	// in the bridge goes with it.
+	br.AttachCaseHandlerProvider(caseProvider)
 
 	// Subscription persistence and re-establishment (docs/adr/0008). The
 	// store keeps each CASE subscription across a restart; after one, the

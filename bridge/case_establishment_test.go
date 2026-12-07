@@ -146,7 +146,7 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 	rr.r.b.mu.RLock()
 	provider := rr.r.b.caseProvider
 	rr.r.b.mu.RUnlock()
-	a, _ := provider(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
+	a, _ := provider.Resolve(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
 	if a == nil {
 		t.Fatal("no CASE adapter for the resumption")
 	}

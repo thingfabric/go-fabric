@@ -178,7 +178,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
 			return a
 		})
-		r.b.AttachCaseHandlerProvider(provider.Resolve)
+		r.b.AttachCaseHandlerProvider(provider)
 		const (
 			passcode   = uint32(20202021)
 			iterations = 1000

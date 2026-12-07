@@ -297,7 +297,7 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 			})
 			return a
 		})
-		b.AttachCaseHandlerProvider(provider.Resolve)
+		b.AttachCaseHandlerProvider(provider)
 	}
 }
 

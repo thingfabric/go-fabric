@@ -479,8 +479,8 @@ func newResumeRecordRig(t *testing.T, hooked bool) *resumeRecordRig {
 		return a
 	})
 	provider.SetClock(clk)
-	provider.SetOnEvict(r.b.ForgetSigma1Replied)
-	r.b.AttachCaseHandlerProvider(provider.Resolve)
+	provider.OnEvict(r.b.ForgetSigma1Replied)
+	r.b.AttachCaseHandlerProvider(provider)
 	rr := &resumeRecordRig{
 		resumeRig: &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, r.net, 0xD00D)},
 		provider:  provider, rec: rec, sigma1: sigma1,
@@ -881,7 +881,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			clk := newFakeClock()
 			c := beginCASEOn(t, clk)
 			var evictions atomic.Int32
-			c.provider.SetOnEvict(func(k HandshakeKey) {
+			c.provider.OnEvict(func(k HandshakeKey) {
 				evictions.Add(1)
 				c.r.b.ForgetSigma1Replied(k)
 			})

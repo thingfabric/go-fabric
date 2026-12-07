@@ -931,7 +931,7 @@ func (a *CaseAdapter) endHandshake(completed bool) {
 }
 
 // markLeft records that the adapter's provider let it go, before the
-// provider's eviction hook runs ([PerExchangeCaseProvider.SetOnEvict]).
+// provider's eviction hook runs ([PerExchangeCaseProvider.OnEvict]).
 func (a *CaseAdapter) markLeft() {
 	a.mu.Lock()
 	a.left = true

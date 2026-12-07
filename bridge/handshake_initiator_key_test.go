@@ -45,7 +45,7 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
 			return a
 		})
-		r.b.AttachCaseHandlerProvider(provider.Resolve)
+		r.b.AttachCaseHandlerProvider(provider)
 
 		controller := newPipelinePeer(t, r.b, r.net, 0xC0DE)
 		other := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0) // its own address, its own source node id

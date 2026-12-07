@@ -532,9 +532,14 @@ type Bridge struct {
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
 	paseProvider       PaseHandlerProvider // optional; without one every PASE opcode is refused
-	caseProvider       CaseHandlerProvider // optional; without one every CASE opcode is refused
-	ackHandler         AckHandler
-	ackTracker         *mrp.AckTracker // optional; when set the pump goroutine runs
+	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
+	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
+	// CASE provider's eviction observers; caseProviderGen counts the
+	// attaches (see registryCloseStop). Both guarded by mu.
+	caseEvictStop   func()
+	caseProviderGen uint64
+	ackHandler      AckHandler
+	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
 	// diagEvents records the moments that explain a failed pairing.
 	// Optional: a nil ring drops every record, which is what keeps the
 	// receive path safe when nothing wired one.
@@ -2571,6 +2576,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// sessions are torn down below: the shutdown's closes still reach
 	// [Bridge.SessionClosed], a close after Stop does not.
 	defer b.releaseRegistryCloseObserver()
+	defer b.releaseCaseEvictObserver()
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after

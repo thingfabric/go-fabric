@@ -91,7 +91,7 @@ func TestResolveCaseHandler_ProviderAnswers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		fromProvider := &recordingCaseHandler{}
-		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return fromProvider })
+		b.AttachCaseHandlerProvider(caseHandlerFunc(func(_ HandshakeKey) CaseHandler { return fromProvider }))
 		h := b.resolveCaseHandler(onExchange(1))
 		if h != fromProvider {
 			t.Errorf("expected provider result, got %T", h)
@@ -103,7 +103,7 @@ func TestResolveCaseHandler_ProviderReturningNilReturnsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return nil })
+		b.AttachCaseHandlerProvider(caseHandlerFunc(func(_ HandshakeKey) CaseHandler { return nil }))
 		if h := b.resolveCaseHandler(onExchange(1)); h != (noopCaseHandler{}) {
 			t.Errorf("nil provider result: expected the noop handler, got %T", h)
 		}
@@ -124,7 +124,7 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 		{"no provider", func(*Bridge) {}},
 		{"providers returning nil", func(b *Bridge) {
 			b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return nil })
-			b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { return nil })
+			b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { return nil }))
 		}},
 	} {
 		for _, tc := range []struct {
@@ -181,7 +181,7 @@ func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 		h := &recordingCaseHandler{}
 		var asked int
-		b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { asked++; return h })
+		b.AttachCaseHandlerProvider(caseHandlerFunc(func(HandshakeKey) CaseHandler { asked++; return h }))
 		const exchange = uint16(6)
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, datatype.ExchangeID(exchange), false, 0), []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("dispatch %v, want nil", err)
@@ -194,3 +194,12 @@ func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
 		}
 	})
 }
+
+// caseHandlerFunc is a [CaseHandlerProvider] from a bare resolve function
+// that never evicts: the tests' stand-in for a provider whose handlers
+// they own.
+type caseHandlerFunc func(key HandshakeKey) CaseHandler
+
+func (f caseHandlerFunc) Resolve(key HandshakeKey) CaseHandler { return f(key) }
+
+func (caseHandlerFunc) OnEvict(func(HandshakeKey)) func() { return func() {} }

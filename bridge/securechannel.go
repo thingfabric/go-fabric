@@ -214,30 +214,76 @@ func (b *Bridge) resolvePaseHandler(key HandshakeKey) PaseHandler {
 	return noopPaseHandler{}
 }
 
-// CaseHandlerProvider returns a [CaseHandler] scoped to a single
-// CASE handshake — one initiator's exchange ([HandshakeKey]). The
-// bridge's SecureChannel router calls the provider once per inbound
-// CASE opcode (Sigma1, Sigma3) and dispatches to the
-// returned handler. Returning a fresh handler per key is required
-// because Apple Home opens parallel CASE sessions from different IPs
-// (iPhone over IPv6, HomePod over IPv4) — a singleton CaseAdapter gets
-// stuck in `Finished` after the first successful Sigma3 and rejects
-// every subsequent Sigma1 with `ProcessSigma1 already called` — and a
-// message of another initiator on the same exchange id has another key
-// and must not reach it.
-//
-// Returning nil drops the datagram with a debug log — the
-// commissioner retries.
-type CaseHandlerProvider func(key HandshakeKey) CaseHandler
+// CaseHandlerProvider gives each CASE handshake — one initiator's
+// exchange ([HandshakeKey]) — its own [CaseHandler] and tells the bridge
+// when it lets one go. [PerExchangeCaseProvider] is the module's.
+type CaseHandlerProvider interface {
+	// Resolve returns the handler of key's handshake. The bridge's
+	// SecureChannel router calls it once per inbound CASE opcode (Sigma1,
+	// Sigma3) and dispatches to the returned handler. Returning a fresh
+	// handler per key is required because Apple Home opens parallel CASE
+	// sessions from different IPs (iPhone over IPv6, HomePod over IPv4) —
+	// a singleton CaseAdapter gets stuck in `Finished` after the first
+	// successful Sigma3 and rejects every subsequent Sigma1 with
+	// `ProcessSigma1 already called` — and a message of another initiator
+	// on the same exchange id has another key and must not reach it.
+	//
+	// Returning nil drops the datagram with a debug log — the
+	// commissioner retries.
+	Resolve(key HandshakeKey) CaseHandler
+	// OnEvict registers fn, called once for every handler the provider
+	// lets go by itself (reaped, bounded out, forgotten, reset), and
+	// returns the function that removes it.
+	// [Bridge.AttachCaseHandlerProvider] registers
+	// [Bridge.ForgetSigma1Replied] here, so the handshake's state in the
+	// bridge goes with its handler.
+	OnEvict(fn func(key HandshakeKey)) (stop func())
+}
 
-// AttachCaseHandlerProvider wires a per-exchange CASE provider. When
-// set, the provider answers every inbound CASE opcode. Pass nil to
-// clear: every CASE opcode then reaches the noop handler, which refuses
-// ([ErrCaseHandlerMissing]).
+// AttachCaseHandlerProvider wires a per-exchange CASE provider and
+// registers [Bridge.ForgetSigma1Replied] as its eviction observer
+// ([CaseHandlerProvider.OnEvict]). When set, the provider answers every
+// inbound CASE opcode. Pass nil to clear: every CASE opcode then reaches
+// the noop handler, which refuses ([ErrCaseHandlerMissing]). A detach, a
+// replacing attach and [Bridge.Stop] remove the bridge's observer from the
+// provider it was registered with.
 func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
+	prevStop := b.caseEvictStop
+	b.caseEvictStop = nil
+	b.caseProviderGen++
+	gen := b.caseProviderGen
 	b.caseProvider = p
+	b.mu.Unlock()
+	if prevStop != nil {
+		prevStop()
+	}
+	if p == nil {
+		return
+	}
+	stop := p.OnEvict(b.ForgetSigma1Replied)
+	b.mu.Lock()
+	current := b.caseProviderGen == gen
+	if current {
+		b.caseEvictStop = stop
+	}
+	b.mu.Unlock()
+	if !current {
+		stop()
+	}
+}
+
+// releaseCaseEvictObserver removes the bridge's eviction observer from the
+// attached CASE provider; the provider stays attached. [Bridge.Stop] calls
+// it.
+func (b *Bridge) releaseCaseEvictObserver() {
+	b.mu.Lock()
+	stop := b.caseEvictStop
+	b.caseEvictStop = nil
+	b.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 }
 
 // resolveCaseHandler picks the CaseHandler for an inbound handshake: the
@@ -248,7 +294,7 @@ func (b *Bridge) resolveCaseHandler(key HandshakeKey) CaseHandler {
 	provider := b.caseProvider
 	b.mu.RUnlock()
 	if provider != nil {
-		if h := provider(key); h != nil {
+		if h := provider.Resolve(key); h != nil {
 			return h
 		}
 	}
@@ -1684,7 +1730,7 @@ func (b *Bridge) awaitingResumeAdapter(key HandshakeKey) *CaseAdapter {
 	if provider == nil || !held {
 		return nil
 	}
-	a, _ := provider(key).(*CaseAdapter)
+	a, _ := provider.Resolve(key).(*CaseAdapter)
 	return a
 }
 
@@ -2702,7 +2748,7 @@ func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
 }
 
 // ForgetSigma1Replied is the exported entry point the daemon wires into
-// [PerExchangeCaseProvider.SetOnEvict]: when the provider lets a
+// [PerExchangeCaseProvider.OnEvict]: when the provider lets a
 // handshake's adapter go — its reaper, Forget, Reset, its bound — the
 // handshake's record ends with it, by key. The record ends by the
 // handshake's own events before that ([Bridge.endSigma1RecordIfOver],
