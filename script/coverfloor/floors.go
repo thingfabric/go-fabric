@@ -279,6 +279,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclguard", min: 0, unmeasurable: true, why: "a constant, a sentinel error and a config type: no statement a test could execute (dcl and controller/dcl import them)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",

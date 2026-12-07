@@ -796,14 +796,8 @@ func (o *OperationalCredentials) OnFabricUpdated(fn func(ctx context.Context, fa
 // OnFabricChanged registers fn to run after UpdateFabricLabel or
 // SetVIDVerificationStatement changed a fabric the node keeps under the
 // same operational identity, and returns the function that removes it.
-// Mirrors matter.js Fabric.setLabel and updateVendorVerificationData
-// persisting the fabric, at b25ed960
-// (packages/protocol/src/fabric/Fabric.ts:193-204, :210-246), whose
-// persist callback emits FabricManager's replaced event
-// (FabricManager.ts:265-275), which OperationalCredentialsServer hands to
-// CommissioningServer as an "updated" fabric change
-// (OperationalCredentialsServer.ts:580-583, :597;
-// CommissioningServer.ts:118-142).
+// The matter.js counterpart is cited on the field it registers on
+// (OperationalCredentials.fabricChanged).
 //
 // Delivery, panic policy and order are [OperationalCredentials.OnFabricRemoved]'s.
 // A nil fn registers nothing; stop is idempotent.

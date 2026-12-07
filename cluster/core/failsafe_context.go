@@ -68,8 +68,23 @@ type FailSafeControl struct {
 	// state is what OperationalCredentials reads and re-stamps: the server,
 	// or a fixed port a test stands in with.
 	state failSafeState
-	// g is the server; nil for a fixed port.
-	g *GeneralCommissioning
+	// g is the server's fail-safe operations; nil for a fixed port. An
+	// interface, not the server: the control is a handle on the server's
+	// fail-safe, never an owner of its watch timer, which the server's
+	// Close ends (script/quiescecheck).
+	g failSafeOperator
+}
+
+// failSafeOperator is what the control operates on: the fail-safe of a
+// [GeneralCommissioning] server.
+type failSafeOperator interface {
+	armFailSafeFor(ctx context.Context, seconds uint32, fabricIndex datatype.FabricIndex, forSession bool, paseSession datatype.SessionID) error
+	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
+	expireFailSafe(ctx context.Context)
+	expireFailSafeArmedOverPASE(ctx context.Context)
+	fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex)
+	lastFabricRemoved(ctx context.Context) error
+	restoreTermsAcceptance(ctx context.Context) error
 }
 
 // failSafeState is the fail-safe as OperationalCredentials reaches it.

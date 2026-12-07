@@ -9,7 +9,7 @@
     {"name": "endpoints", "packages": ["endpoint", "endpoint/...", "device", "device/...", "internal/deviceseam", "internal/fabrictestseam"]},
     {"name": "roles", "packages": ["bridge", "controller/...", "internal/bridgeseam", "internal/controllerseam", "internal/nodeseam"]},
     {"name": "facade", "packages": ["node", "node/metrics/..."]},
-    {"name": "support", "packages": [".", "conformance", "fabrictest", "cluster/spec/spectest", "bridge/bridgetest", "endpoint/endpointtest", "surface/surfacetest", "store/storetest", "controller/ble/bletest", "internal/paritytest", "internal/chiptool", "internal/chipdm", "examples/...", "script/...", "ble/...", "wifi/...", "thread/otbr/..."]}
+    {"name": "support", "packages": [".", "conformance", "fabrictest", "cluster/spec/spectest", "bridge/bridgetest", "endpoint/endpointtest", "surface/surfacetest", "store/storetest", "controller/ble/bletest", "internal/paritytest", "internal/failsafetest", "internal/chiptool", "internal/chipdm", "examples/...", "script/...", "ble/...", "wifi/...", "thread/otbr/..."]}
   ],
   "exceptions": [],
   "only": [

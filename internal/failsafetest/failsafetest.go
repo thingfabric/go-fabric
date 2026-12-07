@@ -18,15 +18,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Role is a [core.FailSafeContext] whose hooks are nil until a test sets
-// them: a nil starting hook removes nothing, a nil commit commits the
-// terms only, a nil expiry rolls nothing back.
+// Role is a [core.FailSafeContext] for tests outside cluster/core: its
+// start removes nothing, its commit commits the terms only, and its expiry
+// runs the hook a test sets ([Role.OnExpiry]) and nothing else.
 type Role struct {
-	mu       sync.Mutex
-	starting func(ctx context.Context) []datatype.FabricIndex
-	commit   func(ctx context.Context, complete func(commit func(ctx context.Context) error))
-	expiry   func(ctx context.Context, e core.FailSafeExpiry)
-	ctl      *core.FailSafeControl
+	mu     sync.Mutex
+	expiry func(ctx context.Context, e core.FailSafeExpiry)
+	ctl    *core.FailSafeControl
 }
 
 var _ core.FailSafeContext = (*Role)(nil)
@@ -45,20 +43,6 @@ func (r *Role) Control() *core.FailSafeControl {
 	return r.ctl
 }
 
-// OnStarting sets the hook [Role.FailSafeStarting] runs.
-func (r *Role) OnStarting(fn func(ctx context.Context) []datatype.FabricIndex) {
-	r.mu.Lock()
-	r.starting = fn
-	r.mu.Unlock()
-}
-
-// OnCommit sets the commit [Role.FailSafeCommit] runs.
-func (r *Role) OnCommit(fn func(ctx context.Context, complete func(commit func(ctx context.Context) error))) {
-	r.mu.Lock()
-	r.commit = fn
-	r.mu.Unlock()
-}
-
 // OnExpiry sets the hook [Role.FailSafeExpired] runs.
 func (r *Role) OnExpiry(fn func(ctx context.Context, e core.FailSafeExpiry)) {
 	r.mu.Lock()
@@ -67,26 +51,11 @@ func (r *Role) OnExpiry(fn func(ctx context.Context, e core.FailSafeExpiry)) {
 }
 
 // FailSafeStarting implements [core.FailSafeContext].
-func (r *Role) FailSafeStarting(ctx context.Context) []datatype.FabricIndex {
-	r.mu.Lock()
-	fn := r.starting
-	r.mu.Unlock()
-	if fn == nil {
-		return nil
-	}
-	return fn(ctx)
-}
+func (*Role) FailSafeStarting(context.Context) []datatype.FabricIndex { return nil }
 
 // FailSafeCommit implements [core.FailSafeContext].
-func (r *Role) FailSafeCommit(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
-	r.mu.Lock()
-	fn := r.commit
-	r.mu.Unlock()
-	if fn == nil {
-		complete(nil)
-		return
-	}
-	fn(ctx, complete)
+func (*Role) FailSafeCommit(_ context.Context, complete func(commit func(ctx context.Context) error)) {
+	complete(nil)
 }
 
 // FailSafeExpired implements [core.FailSafeContext].
@@ -101,13 +70,13 @@ func (r *Role) FailSafeExpired(ctx context.Context, e core.FailSafeExpiry) {
 
 // GeneralCommissioning builds a server with cfg and a new [Role], which it
 // returns with the server; cfg.FailSafeContext is replaced.
-func GeneralCommissioning(t testing.TB, cfg core.GeneralCommissioningConfig) (*core.GeneralCommissioning, *Role) {
-	t.Helper()
+func GeneralCommissioning(tb testing.TB, cfg core.GeneralCommissioningConfig) (*core.GeneralCommissioning, *Role) {
+	tb.Helper()
 	r := &Role{}
 	cfg.FailSafeContext = r
 	gc, err := core.NewGeneralCommissioning(cfg)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return gc, r
 }
@@ -116,8 +85,8 @@ func GeneralCommissioning(t testing.TB, cfg core.GeneralCommissioningConfig) (*c
 // reaches: an OperationalCredentials server built with it answers every
 // NOC command FailsafeRequired until the test arms it
 // ([core.FailSafeControl.ArmFailSafeFor]).
-func Control(t testing.TB) *core.FailSafeControl {
-	t.Helper()
-	_, r := GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+func Control(tb testing.TB) *core.FailSafeControl {
+	tb.Helper()
+	_, r := GeneralCommissioning(tb, core.GeneralCommissioningConfig{})
 	return r.Control()
 }
