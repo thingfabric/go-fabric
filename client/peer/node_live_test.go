@@ -13,10 +13,25 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
+// liveStagger is the stagger between two addresses of the live test,
+// short against its 20 s bound: an attempted address the cache withdraws
+// costs the test no more than it.
+const liveStagger = 500 * time.Millisecond
+
 // TestConnectLiveThroughMulticast: the node advertises its operational
 // record with the module's mDNS responder on the host's multicast; the
 // peer's process finds it through a real DNS-SD cache and establishes
 // CASE. Skipped where the host gives no multicast.
+//
+// A real multicast cache does not hold the node's address set still: the
+// host's records arrive per interface, and under load an address the
+// process is attempting was measured leaving the set and coming back
+// within a second (an attempt at fe80::…%llw0 aborted "because address is
+// expired"). The process then waits DelayBeforeNextAddress (matter.js's
+// 45 s, PeerConnection.ts:244-262 at db91886c) from that attempt before it
+// starts the next address, past the 20 s bound, so the test gives the
+// stagger liveStagger: it proves discovery and CASE over real multicast,
+// not the stagger, which the injected-record tests hold.
 func TestConnectLiveThroughMulticast(t *testing.T) {
 	if testing.Short() {
 		t.Skip("multicast; skipped under -short")
@@ -28,7 +43,9 @@ func TestConnectLiveThroughMulticast(t *testing.T) {
 	if err != nil {
 		t.Skipf("no multicast here: %v", err)
 	}
-	ls := newLiveSet(t, names, fabric, "[::]:0", nil)
+	ls := newLiveSet(t, names, fabric, "[::]:0", func(c *peer.Context) {
+		c.Timing = &peer.Timing{DelayBeforeNextAddress: liveStagger}
+	})
 	p, err := ls.set.For(testAddr)
 	if err != nil {
 		t.Fatal(err)
