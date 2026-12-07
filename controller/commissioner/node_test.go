@@ -306,12 +306,12 @@ func TestFinalizeCommissioning(t *testing.T) {
 	c := newController(t, discovery.NewNames(newFakeMDNS(), discard()), "127.0.0.1:0")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	var finalized handshake.PeerAddress
+	var finalized exchange.PeerAddress
 	var params *sessionparams.Parameters
 	res, err := c.com.Commission(ctx, Options{
 		Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr},
 		OnAttestationFailure: attestation.Accept(),
-		FinalizeCommissioning: func(_ context.Context, a handshake.PeerAddress, _ *discovery.Device, p *sessionparams.Parameters) error {
+		FinalizeCommissioning: func(_ context.Context, a exchange.PeerAddress, _ *discovery.Device, p *sessionparams.Parameters) error {
 			finalized, params = a, p
 			return nil
 		},
@@ -403,7 +403,7 @@ func TestAcceptedFailedAttestation(t *testing.T) {
 			seen = f
 			return true, "", nil
 		}},
-		FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+		FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 			return nil
 		},
 	})

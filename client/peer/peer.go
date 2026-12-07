@@ -29,7 +29,7 @@ import (
 // safe for concurrent use.
 type Peer struct {
 	set     *Set
-	address handshake.PeerAddress
+	address exchange.PeerAddress
 	service *discovery.Service
 	status  *discovery.Status
 	log     *slog.Logger
@@ -566,7 +566,7 @@ func (p *Peer) removeSession(s *exchange.Session) {
 func (p *Peer) Exchanges() *exchange.Manager { return p.set.ctx.Exchanges }
 
 // Address is the peer's address.
-func (p *Peer) Address() handshake.PeerAddress { return p.address }
+func (p *Peer) Address() exchange.PeerAddress { return p.address }
 
 // Descriptor returns a copy of the peer's descriptor.
 func (p *Peer) Descriptor() Descriptor {

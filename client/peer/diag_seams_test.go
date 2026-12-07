@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 )
 
 // TestContextPeerAdded: the set calls PeerAdded once for every peer that
@@ -21,8 +20,8 @@ import (
 func TestContextPeerAdded(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var added []handshake.PeerAddress
-	sessions := map[handshake.PeerAddress]int{}
+	var added []exchange.PeerAddress
+	sessions := map[exchange.PeerAddress]int{}
 	h := newHarness(t, nil)
 	h.set.OnPeerAdded(func(p *Peer) {
 		if !h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
@@ -45,7 +44,7 @@ func TestContextPeerAdded(t *testing.T) {
 	if again := h.set.Adopt(h.secureSession(t, 0x61, udpAddr(addr1))); again != p {
 		t.Fatal("a second session made another peer")
 	}
-	if _, err := h.set.For(handshake.PeerAddress{FabricIndex: 1, NodeID: testNode + 1}); err != nil {
+	if _, err := h.set.For(exchange.PeerAddress{FabricIndex: 1, NodeID: testNode + 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.set.For(p.Address()); err != nil {
@@ -174,7 +173,7 @@ func TestReachabilityVerifiedOncePerRun(t *testing.T) {
 func TestContextPeerRemoved(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var removed []handshake.PeerAddress
+	var removed []exchange.PeerAddress
 	h := newHarness(t, nil)
 	h.set.OnPeerRemoved(func(p *Peer) {
 		if h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it

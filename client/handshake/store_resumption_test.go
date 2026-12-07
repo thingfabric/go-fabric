@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -33,7 +34,7 @@ func TestStoreResumptionOneRecordForBothRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	rs := handshake.NewStoreResumption(st)
-	peer := handshake.PeerAddress{FabricIndex: fi, NodeID: 0xABCD}
+	peer := exchange.PeerAddress{FabricIndex: fi, NodeID: 0xABCD}
 	if _, ok := rs.FindResumptionRecord(peer); ok {
 		t.Fatal("a record before any was saved")
 	}
@@ -111,7 +112,7 @@ func (u *unopenedResumption) RemoveResumption(context.Context, datatype.FabricIn
 func TestStoreResumptionDeletesARecordThatDoesNotOpen(t *testing.T) {
 	t.Parallel()
 	st := &unopenedResumption{}
-	ok, err := handshake.NewStoreResumption(st).DeleteResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: 0xABCD})
+	ok, err := handshake.NewStoreResumption(st).DeleteResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: 0xABCD})
 	if err != nil || !ok {
 		t.Errorf("DeleteResumptionRecord = %v, %v; want true, nil", ok, err)
 	}

@@ -256,7 +256,7 @@ type harness struct {
 
 const testNode datatype.NodeID = 0x1234
 
-var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
+var testAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // harnessNetworks are the default profiles with "unknown" the fast one.
 func harnessNetworks(clk clock.Clock) *NetworkProfiles {
@@ -277,7 +277,7 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 	c := Context{
 		Exchanges:  mgr,
 		Names:      h.names,
-		Fabrics:    func(a handshake.PeerAddress) (handshake.Fabric, bool) { return h.fabric, a.FabricIndex == 1 },
+		Fabrics:    func(a exchange.PeerAddress) (handshake.Fabric, bool) { return h.fabric, a.FabricIndex == 1 },
 		Resumption: h.resume,
 		Store:      h.store,
 		Clock:      h.clock,

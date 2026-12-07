@@ -1617,8 +1617,10 @@ func (m *Manager) exchangePeerLost(x *Exchange, cause error) {
 
 // PeerAddress names a peer on one of our fabrics: our fabric index and
 // the peer's operational node id — matter.js PeerAddress
-// (packages/protocol/src/peer/PeerAddress.ts); handshake.PeerAddress and
-// the peer package use this type.
+// (packages/protocol/src/peer/PeerAddress.ts), the key of
+// SessionManager.findResumptionRecordByAddress (SessionManager.ts:888-894,
+// called at CaseClient.ts:128, at db021da0). The handshake and peer
+// packages use this type.
 type PeerAddress struct {
 	FabricIndex datatype.FabricIndex
 	NodeID      datatype.NodeID

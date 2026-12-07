@@ -16,7 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/device"
@@ -110,7 +110,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	if err != nil || len(bf) != 1 {
 		t.Fatalf("b's fabrics %v, %v", bf, err)
 	}
-	addr := handshake.PeerAddress{FabricIndex: af[0].FabricIndex, NodeID: bf[0].NodeID}
+	addr := exchange.PeerAddress{FabricIndex: af[0].FabricIndex, NodeID: bf[0].NodeID}
 	connect := func(ctx context.Context) error {
 		return site.Run(ctx, func(ctx context.Context) error {
 			pr, err := a.Node().Peers().For(addr)

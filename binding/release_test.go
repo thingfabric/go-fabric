@@ -105,7 +105,7 @@ func TestReleaseStopsConnectingOnly(t *testing.T) {
 	t.Cleanup(func() { _ = names.Close() })
 	set, err := peer.NewSet(peer.Context{
 		Exchanges: mgr, Names: names,
-		Fabrics: func(handshake.PeerAddress) (handshake.Fabric, bool) {
+		Fabrics: func(exchange.PeerAddress) (handshake.Fabric, bool) {
 			return handshake.Fabric{Identity: &sigma.Identity{}}, true
 		},
 		Logger: slog.New(slog.DiscardHandler),
@@ -243,7 +243,7 @@ func TestNextPeriodConnectsAfterTheRelease(t *testing.T) {
 // (review II, R2-P6-bound-2104, record lifetime and replaced peer).
 func TestRecordOfAClosedPeerIsDropped(t *testing.T) {
 	t.Parallel()
-	created := func(h *harness, addr handshake.PeerAddress) *createdPeer {
+	created := func(h *harness, addr exchange.PeerAddress) *createdPeer {
 		h.m.stateMu.Lock()
 		defer h.m.stateMu.Unlock()
 		return h.m.created[addr]

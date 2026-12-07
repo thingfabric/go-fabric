@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -192,7 +192,7 @@ func newProbeRig(t *testing.T, dev *probedDevice, concurrent bool) *probeRig {
 	r.f.data.supportsConcurrentConnection = &concurrent
 	// A failsafe long enough: the step arms nothing.
 	r.f.setFailSafeEnd(r.clock.Now().Add(time.Hour))
-	r.f.transition = func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) {
+	r.f.transition = func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) {
 		close(r.entered)
 		if err := <-r.release; err != nil {
 			return nil, err

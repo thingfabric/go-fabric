@@ -10,10 +10,10 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
@@ -105,7 +105,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 		t.Helper()
 		var status im.StatusCode
 		err := site.Run(ctx, func(ctx context.Context) error {
-			p, err := announcer.Node().Peers().For(handshake.PeerAddress{FabricIndex: 1, NodeID: pairT.Address.NodeID})
+			p, err := announcer.Node().Peers().For(exchange.PeerAddress{FabricIndex: 1, NodeID: pairT.Address.NodeID})
 			if err != nil {
 				return err
 			}

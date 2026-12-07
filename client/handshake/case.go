@@ -174,7 +174,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	address := PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
+	address := exchange.PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
 	var record *ResumptionRecord
 	if c.opts.Resumption != nil {
 		if rec, ok := c.opts.Resumption.FindResumptionRecord(address); ok {
@@ -350,7 +350,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	}
 	activateSecureSession(s)
 	return s, ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)},
+		Peer:                  exchange.PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)},
 		SharedSecret:          res.SharedSecret,
 		ResumptionID:          res.ResumptionID,
 		SessionParameters:     s.Parameters(),

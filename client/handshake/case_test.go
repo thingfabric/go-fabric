@@ -135,7 +135,7 @@ func TestCASEAndResumption(t *testing.T) {
 		t.Fatalf("Sigma2 session parameters not reported: %+v", r)
 	}
 	readNodeLabel(t, m, s)
-	record, ok := store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+	record, ok := store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
 	if !ok || len(record.ResumptionID) != 16 || len(record.SharedSecret) == 0 || record.SessionParameters.SessionIdleInterval == 0 {
 		t.Fatalf("resumption record %+v (%v)", record, ok)
 	}
@@ -149,7 +149,7 @@ func TestCASEAndResumption(t *testing.T) {
 		t.Fatalf("second CASE resumed=%v id %d (first %d)", resumed, s2.ID(), s.ID())
 	}
 	readNodeLabel(t, m, s2)
-	again, _ := store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+	again, _ := store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
 	if bytes.Equal(again.ResumptionID, record.ResumptionID) || !bytes.Equal(again.SharedSecret, record.SharedSecret) {
 		t.Fatal("the resumed handshake did not move the record to the new resumption id")
 	}
@@ -177,7 +177,7 @@ func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 			m, _ := newManager(t)
 			store := &handshake.MemoryResumptionStore{}
 			stale := handshake.ResumptionRecord{
-				Peer:                  handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID},
+				Peer:                  exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID},
 				SharedSecret:          make([]byte, 32),
 				ResumptionID:          make([]byte, 16),
 				CaseAuthenticatedTags: []uint32{0x0003_0001}, // STALE_CAT

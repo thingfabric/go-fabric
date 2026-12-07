@@ -22,7 +22,6 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -298,7 +297,7 @@ func TestLiveRegistry(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
-	addr := handshake.PeerAddress{FabricIndex: lr.fabric.FabricIndex, NodeID: liveNode}
+	addr := exchange.PeerAddress{FabricIndex: lr.fabric.FabricIndex, NodeID: liveNode}
 	rec := n.Record()
 	if rec.PeerAddress == nil || *rec.PeerAddress != addr || rec.CommissionedAt.IsZero() || rec.FabricIndexOnPeer == 0 || len(rec.Addresses) != 1 {
 		t.Fatalf("record after commissioning %+v", rec)

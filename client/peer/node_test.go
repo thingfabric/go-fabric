@@ -41,7 +41,7 @@ const (
 	testNode     datatype.NodeID   = 0x1234
 )
 
-var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
+var testAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // fakeMDNS is an mDNS socket that sends nowhere; announce injects responses.
 type fakeMDNS struct{ out chan mdns.QueryResponse }
@@ -186,7 +186,7 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 	c := peer.Context{
 		Exchanges:  mgr,
 		Names:      names,
-		Fabrics:    func(a handshake.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
+		Fabrics:    func(a exchange.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
 		Resumption: ls.resume,
 		Logger:     slog.New(slog.DiscardHandler),
 	}

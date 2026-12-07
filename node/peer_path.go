@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
@@ -63,14 +62,14 @@ func (p peerPath) ConnectPeer(_ context.Context, fabricIndex datatype.FabricInde
 }
 
 func (p peerPath) to(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *peerPathSession {
-	return &peerPathSession{n: p.n, addr: handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}}
+	return &peerPathSession{n: p.n, addr: exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}}
 }
 
 // peerPathSession is the peer a [peerPath] reaches; it implements
 // [mattercore.OtaProviderSession] and [camera.PeerSession].
 type peerPathSession struct {
 	n    *Node
-	addr handshake.PeerAddress
+	addr exchange.PeerAddress
 }
 
 // serverSession returns the bridge's live session with the peer that meets

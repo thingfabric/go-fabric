@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -83,17 +83,17 @@ type Resolution struct {
 // Peers is where the manager takes the peer of a node entry from —
 // matter.js `node.peers.forAddress` (BindingManager.ts:333);
 // client/peer.Set satisfies it. A Peers that also reports whether it holds
-// a peer (`Has(handshake.PeerAddress) bool`, as client/peer.Set does) lets
+// a peer (`Has(exchange.PeerAddress) bool`, as client/peer.Set does) lets
 // the manager release the peers it created once no entry names their node
 // any more; with any other Peers it releases none.
 type Peers interface {
-	For(addr handshake.PeerAddress) (*peer.Peer, error)
+	For(addr exchange.PeerAddress) (*peer.Peer, error)
 }
 
 // peerSet is the optional face of [Peers] that tells a peer the manager
 // creates from one the set already held.
 type peerSet interface {
-	Has(addr handshake.PeerAddress) bool
+	Has(addr exchange.PeerAddress) bool
 }
 
 // GroupTarget sends to one group — the IM face of a group peer, matter.js
@@ -312,7 +312,7 @@ type Manager struct {
 	// created are the peers the manager made for a client entry — the set
 	// held none for the node before (peerSet.Has) — by node address, with
 	// their binding periods (releaseUnbound).
-	created map[handshake.PeerAddress]*createdPeer
+	created map[exchange.PeerAddress]*createdPeer
 }
 
 // New returns a manager over cfg. Its worker starts with the first work
@@ -325,7 +325,7 @@ func New(cfg Config) (*Manager, error) {
 	m := &Manager{
 		cfg: cfg, log: cfg.Logger, link: realLink{},
 		wake: make(chan struct{}, 1), attached: map[datatype.EndpointNumber]attachment{}, rechecks: map[datatype.FabricIndex]bool{},
-		registered: map[regKey]*item{}, records: map[datatype.EndpointNumber]*record{}, created: map[handshake.PeerAddress]*createdPeer{},
+		registered: map[regKey]*item{}, records: map[datatype.EndpointNumber]*record{}, created: map[exchange.PeerAddress]*createdPeer{},
 	}
 	if m.log == nil {
 		m.log = slog.New(slog.DiscardHandler)

@@ -7,7 +7,7 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -66,7 +66,7 @@ func (n *Node) connectedPeer(ctx context.Context, fabricIndex datatype.FabricInd
 	if set == nil {
 		return nil, errNoClientStack
 	}
-	pr, err := set.For(handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}) //nolint:contextcheck // the peer runs on the peer set's context, not the caller's
+	pr, err := set.For(exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}) //nolint:contextcheck // the peer runs on the peer set's context, not the caller's
 	if err != nil {
 		return nil, fmt.Errorf("node: peer %d:%#x: %w", fabricIndex, nodeID, err)
 	}

@@ -17,7 +17,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -110,7 +109,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 func (cp *cameraPeers) requestorOpens(ctx context.Context, t *testing.T, tr route.Transport) {
 	t.Helper()
 	err := cp.site.Run(ctx, func(ctx context.Context) error {
-		pr, err := cp.ctl.Node().Peers().For(handshake.PeerAddress{FabricIndex: cp.ctlFabric.FabricIndex, NodeID: cp.camFabric.NodeID})
+		pr, err := cp.ctl.Node().Peers().For(exchange.PeerAddress{FabricIndex: cp.ctlFabric.FabricIndex, NodeID: cp.camFabric.NodeID})
 		if err != nil {
 			return err
 		}

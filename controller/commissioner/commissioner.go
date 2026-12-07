@@ -184,7 +184,7 @@ type Options struct {
 	// FinalizeCommissioning, when set, replaces the built-in operational
 	// CASE connection; the flow then stops before CommissioningComplete
 	// (:687-690, ControllerCommissioningFlow.ts:2035-2041).
-	FinalizeCommissioning func(ctx context.Context, addr handshake.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error
+	FinalizeCommissioning func(ctx context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error
 	// CASEConnectionTimeout bounds the operational CASE connection; 0 is
 	// [DefaultCASEConnectionTimeout]; it must be finite (:507-515).
 	CASEConnectionTimeout time.Duration
@@ -212,7 +212,7 @@ type Options struct {
 // (ControllerCommissioner.ts:740-746).
 type Result struct {
 	// Address is the node's peer address.
-	Address handshake.PeerAddress
+	Address exchange.PeerAddress
 	// FabricIndexOnPeer is the fabric index the node assigned us, 0 when
 	// unknown.
 	FabricIndexOnPeer datatype.FabricIndex
@@ -263,7 +263,7 @@ type Commissioner struct {
 	// concurrent commissionings never get one node id (review II,
 	// R2-P6-conc-1810).
 	claimMu sync.Mutex
-	claimed map[handshake.PeerAddress]bool
+	claimed map[exchange.PeerAddress]bool
 
 	// afterPASE, a test's, runs when PASE over a Channel returned and the
 	// watch during PASE ended, before the channel's close is checked
@@ -633,13 +633,13 @@ func txtParameters(t discovery.TXTData) *sessionparams.Parameters {
 
 // assertPeerAddress is #assertPeerAddress (:495-499); an address another
 // commissioning holds is a conflict as well (R2-P6-conc-1810).
-func (c *Commissioner) assertPeerAddress(a handshake.PeerAddress) error {
+func (c *Commissioner) assertPeerAddress(a exchange.PeerAddress) error {
 	c.claimMu.Lock()
 	defer c.claimMu.Unlock()
 	return c.assertPeerAddressLocked(a)
 }
 
-func (c *Commissioner) assertPeerAddressLocked(a handshake.PeerAddress) error {
+func (c *Commissioner) assertPeerAddressLocked(a exchange.PeerAddress) error {
 	if c.ctx.Peers.Has(a) {
 		return newError(ErrNodeIDConflict, fmt.Sprintf("Node ID %d is already commissioned and can not be reused", a.NodeID), nil)
 	}
@@ -651,21 +651,21 @@ func (c *Commissioner) assertPeerAddressLocked(a handshake.PeerAddress) error {
 
 // claimAddress holds a for one commissioning, in one step with the check,
 // unless it is a peer or held already.
-func (c *Commissioner) claimAddress(a handshake.PeerAddress) error {
+func (c *Commissioner) claimAddress(a exchange.PeerAddress) error {
 	c.claimMu.Lock()
 	defer c.claimMu.Unlock()
 	if err := c.assertPeerAddressLocked(a); err != nil {
 		return err
 	}
 	if c.claimed == nil {
-		c.claimed = map[handshake.PeerAddress]bool{}
+		c.claimed = map[exchange.PeerAddress]bool{}
 	}
 	c.claimed[a] = true
 	return nil
 }
 
 // releaseAddress ends a commissioning's hold of a.
-func (c *Commissioner) releaseAddress(a handshake.PeerAddress) {
+func (c *Commissioner) releaseAddress(a exchange.PeerAddress) {
 	c.claimMu.Lock()
 	delete(c.claimed, a)
 	c.claimMu.Unlock()
@@ -715,13 +715,13 @@ func addressesToCandidates(addrs []*net.UDPAddr, dd *discovery.Device) []*candid
 // the caller, who releases it ([Commissioner.releaseAddress]) when its
 // commissioning returns; a second claim is ErrNodeIDConflict
 // (R2-P6-conc-1810).
-func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (handshake.PeerAddress, error) {
+func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (exchange.PeerAddress, error) {
 	for {
 		id := nodeID
 		if id == 0 {
 			var b [8]byte
 			if _, err := io.ReadFull(c.ctx.Rand, b[:]); err != nil {
-				return handshake.PeerAddress{}, err
+				return exchange.PeerAddress{}, err
 			}
 			if id = datatype.NodeID(binary.BigEndian.Uint64(b[:])); !isOperationalNodeID(id) {
 				continue
@@ -730,7 +730,7 @@ func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (hand
 		addr := f.AddressOf(id)
 		if err := c.claimAddress(addr); err != nil {
 			if nodeID != 0 {
-				return handshake.PeerAddress{}, err
+				return exchange.PeerAddress{}, err
 			}
 			continue
 		}
@@ -766,7 +766,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 		mgr = opts.Channel.Exchanges()
 	}
 	f := newFlow(c, c.sessionInteraction(mgr, pase), opts, address, pase.AttestationChallenge(),
-		func(ctx context.Context, addr handshake.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
+		func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
 			return c.transitionToCase(ctx, pase, addr, concurrent, opts)
 		})
 	// The reconnect probe's addresses go to the peer's running connection
@@ -845,7 +845,7 @@ func (c *Commissioner) forgetIn(s CommissionedScanner, addresses []string, ident
 // a Go context is how a callback is told; one that ignores it completes
 // the commissioning despite a later cancel, as matter.js's does. The
 // operational connection waits on ctx (`peer.connect({ abort: options.abort })`, :753-754).
-func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Session, addr handshake.PeerAddress, concurrent bool, opts Options) (*interaction.Interaction, error) {
+func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Session, addr exchange.PeerAddress, concurrent bool, opts Options) (*interaction.Interaction, error) {
 	if !concurrent {
 		c.closePASE(pase, opts.Channel, &CommissioningTransitionError{Message: "Commissioning session closed because node has now joined fabric"})
 	}

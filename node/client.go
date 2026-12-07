@@ -388,7 +388,7 @@ func (n *Node) resolverCacheLocked() *discovery.Names {
 // clientFabric is our side of a peer's fabric: the node's CASE identity
 // on it, its root key and a verifier rooted there — matter.js
 // SessionManager.fabricFor (peer.Context.Fabrics).
-func (n *Node) clientFabric(addr handshake.PeerAddress) (handshake.Fabric, bool) {
+func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) {
 	f, ok := n.caseIDs.forFabric(addr.FabricIndex)
 	if !ok {
 		return handshake.Fabric{}, false

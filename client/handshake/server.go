@@ -578,7 +578,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 		return err
 	}
 	c.established(s, fabric, ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: fabric.Identity.FabricIndex, NodeID: peerNodeID},
+		Peer:                  exchange.PeerAddress{FabricIndex: fabric.Identity.FabricIndex, NodeID: peerNodeID},
 		SharedSecret:          responder.ECDHSharedSecret(),
 		ResumptionID:          responder.ResumptionID(),
 		SessionParameters:     s.Parameters(),

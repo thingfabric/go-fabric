@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -44,7 +45,7 @@ func NewStoreResumption(st store.Resumption) *StoreResumption { return &StoreRes
 var _ ResumptionStore = (*StoreResumption)(nil)
 
 // FindResumptionRecord implements [ResumptionStore].
-func (s *StoreResumption) FindResumptionRecord(peer PeerAddress) (ResumptionRecord, bool) {
+func (s *StoreResumption) FindResumptionRecord(peer exchange.PeerAddress) (ResumptionRecord, bool) {
 	rec, err := s.st.GetResumptionByPeer(context.Background(), peer.FabricIndex, peer.NodeID)
 	if err != nil {
 		return ResumptionRecord{}, false
@@ -78,7 +79,7 @@ func (s *StoreResumption) SaveResumptionRecord(rec ResumptionRecord) error {
 // record is none: a stored record that does not read — one a sealed store
 // cannot open ([store.ErrUnseal]), or any other read error — is removed
 // and reported as one.
-func (s *StoreResumption) DeleteResumptionRecord(peer PeerAddress) (bool, error) {
+func (s *StoreResumption) DeleteResumptionRecord(peer exchange.PeerAddress) (bool, error) {
 	ctx := context.Background()
 	if _, err := s.st.GetResumptionByPeer(ctx, peer.FabricIndex, peer.NodeID); errors.Is(err, store.ErrResumptionNotFound) {
 		return false, nil
@@ -96,7 +97,7 @@ func recordFromStore(rec store.ResumptionRecord) ResumptionRecord {
 		cats = append(cats, rec.CASEAuthTags...)
 	}
 	return ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: rec.FabricIndex, NodeID: rec.PeerNodeID},
+		Peer:                  exchange.PeerAddress{FabricIndex: rec.FabricIndex, NodeID: rec.PeerNodeID},
 		SharedSecret:          append([]byte(nil), rec.SharedSecret...),
 		ResumptionID:          append([]byte(nil), rec.ResumptionID...),
 		SessionParameters:     rec.SessionParameters,

@@ -12,7 +12,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -59,7 +59,7 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	if !ok {
 		t.Fatal("the light has no endpoint")
 	}
-	p, err := a.Node().Peers().For(handshake.PeerAddress{FabricIndex: fa.FabricIndex, NodeID: fb.NodeID})
+	p, err := a.Node().Peers().For(exchange.PeerAddress{FabricIndex: fa.FabricIndex, NodeID: fb.NodeID})
 	if err != nil {
 		t.Fatal(err)
 	}

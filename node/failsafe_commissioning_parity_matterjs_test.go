@@ -43,7 +43,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -153,7 +153,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		err := site.Run(ctx, func(ctx context.Context) error {
 			_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 				Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), Addresses: []*net.UDPAddr{u.Device.Addr()},
-				FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+				FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 					return nil
 				},
 			})

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
@@ -28,7 +28,7 @@ import (
 func TestPeersLoadFailureParity(t *testing.T) {
 	t.Parallel()
 	log := &msgLog{}
-	orphan := handshake.PeerAddress{FabricIndex: 9, NodeID: 0x3333}
+	orphan := exchange.PeerAddress{FabricIndex: 9, NodeID: 0x3333}
 	sr := newScriptedRegistry(t, func(st *client.MemoryStore) {
 		seedCommissioned(1)(st)
 		_ = client.SaveRecord(st, "peer2", client.Record{
@@ -84,7 +84,7 @@ func TestPeersLoadFailureParity(t *testing.T) {
 // not load, ClientNode.ts:388-421), and peer2 after it is found too.
 func TestPeersLoadFailureByAddressParity(t *testing.T) {
 	t.Parallel()
-	address1, address2 := scriptedAddr, handshake.PeerAddress{FabricIndex: scriptedAddr.FabricIndex, NodeID: 0x3333}
+	address1, address2 := scriptedAddr, exchange.PeerAddress{FabricIndex: scriptedAddr.FabricIndex, NodeID: 0x3333}
 	sr := newScriptedRegistry(t, func(st *client.MemoryStore) {
 		seedCommissioned(1)(st)
 		_ = client.SaveRecord(st, "peer2", client.Record{

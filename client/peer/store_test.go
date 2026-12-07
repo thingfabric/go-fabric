@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
@@ -17,12 +18,12 @@ func TestMemoryStore(t *testing.T) {
 	var s MemoryStore
 	sii := discovery.TXTData{}
 	d := Descriptor{
-		Address:                   handshake.PeerAddress{FabricIndex: 1, NodeID: 9},
+		Address:                   exchange.PeerAddress{FabricIndex: 1, NodeID: 9},
 		OperationalAddress:        &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540},
 		DiscoveryData:             &sii,
 		ReportedSessionParameters: &sessionparams.Parameters{SessionIdleInterval: 800},
 	}
-	for _, e := range []Descriptor{d, {Address: handshake.PeerAddress{FabricIndex: 1, NodeID: 3}}, {Address: handshake.PeerAddress{FabricIndex: 2, NodeID: 1}}} {
+	for _, e := range []Descriptor{d, {Address: exchange.PeerAddress{FabricIndex: 1, NodeID: 3}}, {Address: exchange.PeerAddress{FabricIndex: 2, NodeID: 1}}} {
 		if err := s.SavePeer(e); err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +44,7 @@ func TestMemoryStore(t *testing.T) {
 func TestMemoryResumptionStore(t *testing.T) {
 	t.Parallel()
 	var s MemoryResumptionStore
-	addr := handshake.PeerAddress{FabricIndex: 1, NodeID: 9}
+	addr := exchange.PeerAddress{FabricIndex: 1, NodeID: 9}
 	if ok, _ := s.DeleteResumptionRecord(addr); ok {
 		t.Fatal("deleted a record that does not exist")
 	}
@@ -74,7 +75,7 @@ func TestStoresImplementTheInterfaces(t *testing.T) {
 	if _, err := s.LoadPeers(1); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := r.DeleteResumptionRecord(handshake.PeerAddress{}); ok || err != nil {
+	if ok, err := r.DeleteResumptionRecord(exchange.PeerAddress{}); ok || err != nil {
 		t.Fatal("empty store deleted a record")
 	}
 }

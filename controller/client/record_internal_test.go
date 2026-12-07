@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
@@ -24,7 +24,7 @@ func fullRecord() Record {
 	at := time.UnixMilli(1_700_000_000_123)
 	yes := false
 	return Record{
-		PeerAddress: &handshake.PeerAddress{FabricIndex: 2, NodeID: 0x4323},
+		PeerAddress: &exchange.PeerAddress{FabricIndex: 2, NodeID: 0x4323},
 		Addresses: []NetworkAddress{
 			{IP: netip.MustParseAddr("fe80::1%eth0"), Port: 5540, TTL: 120 * time.Second, DiscoveredAt: at},
 			{IP: netip.MustParseAddr("192.0.2.7"), Port: 5541},
@@ -83,7 +83,7 @@ func TestRecordRoundTrip(t *testing.T) {
 	}
 	// A clone shares nothing.
 	c := in.clone()
-	*c.PeerAddress = handshake.PeerAddress{}
+	*c.PeerAddress = exchange.PeerAddress{}
 	c.Addresses[0].Port = 1
 	*c.AdvertisedIntervals.IdleInterval = 0
 	if in.PeerAddress.NodeID != 0x4323 || in.Addresses[0].Port != 5540 || *in.AdvertisedIntervals.IdleInterval != 500*time.Millisecond {

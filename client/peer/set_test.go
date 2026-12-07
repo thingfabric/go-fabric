@@ -65,10 +65,10 @@ func TestSetForGetAndUnknownFabric(t *testing.T) {
 		if p.Address() != testAddr || p.Service() == nil {
 			t.Fatal("accessors")
 		}
-		if _, err := h.set.For(handshake.PeerAddress{FabricIndex: 9, NodeID: 1}); err == nil {
+		if _, err := h.set.For(exchange.PeerAddress{FabricIndex: 9, NodeID: 1}); err == nil {
 			t.Fatal("For accepted an unknown fabric")
 		}
-		if h.set.Get(handshake.PeerAddress{FabricIndex: 1, NodeID: 2}) != nil {
+		if h.set.Get(exchange.PeerAddress{FabricIndex: 1, NodeID: 2}) != nil {
 			t.Fatal("Get found an unknown peer")
 		}
 	})

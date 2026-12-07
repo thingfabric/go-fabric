@@ -653,7 +653,7 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 // interaction.subscriptions.closeForPeer). It runs on the monitor's
 // goroutine, which Close does not wait for: it reads the registry from
 // live and does nothing once Close cleared it.
-func (c *Controller) sessionMigrated(addr handshake.PeerAddress) {
+func (c *Controller) sessionMigrated(addr exchange.PeerAddress) {
 	if subs := c.live.subs.Load(); subs != nil {
 		subs.CloseForPeer(addr)
 	}

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -160,7 +160,7 @@ func TestCameraSignalToASilentRequestorEndsItsSessions(t *testing.T) {
 	// The requestor's own TCP session to the camera, from its client stack.
 	tr := route.TransportTCP
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		pr, err := ctlDev.Node().Peers().For(handshake.PeerAddress{FabricIndex: ctlFabric.FabricIndex, NodeID: camFabric.NodeID})
+		pr, err := ctlDev.Node().Peers().For(exchange.PeerAddress{FabricIndex: ctlFabric.FabricIndex, NodeID: camFabric.NodeID})
 		if err != nil {
 			return err
 		}

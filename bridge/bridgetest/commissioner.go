@@ -520,7 +520,7 @@ func (r identityFabrics) FabricForDestination(destinationID [32]byte, initiatorR
 }
 
 func (r identityFabrics) FabricByIndex(fabricIndex datatype.FabricIndex) (handshake.Fabric, bool) {
-	return r.c.fabric.Lookup(handshake.PeerAddress{FabricIndex: fabricIndex})
+	return r.c.fabric.Lookup(exchange.PeerAddress{FabricIndex: fabricIndex})
 }
 
 // onSession takes a session the device opened to the commissioner. One

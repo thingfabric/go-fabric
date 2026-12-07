@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -147,7 +146,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	loc := DefaultRegulatoryLocation
 	f = newFlow(c, interaction.New(mgr, s, discard()), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
 		fabric.AddressOf(0x55), s.AttestationChallenge(),
-		func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) { return nil, nil })
+		func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) { return nil, nil })
 	return f, clock
 }
 
@@ -639,7 +638,7 @@ func TestFlowReconnectAbort(t *testing.T) {
 		f, _ := newTestFlow(t, handle)
 		logged := &syncBuffer{}
 		f.log = slog.New(slog.NewTextHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
-		f.transition = func(ctx context.Context, _ handshake.PeerAddress, _ bool) (*interaction.Interaction, error) {
+		f.transition = func(ctx context.Context, _ exchange.PeerAddress, _ bool) (*interaction.Interaction, error) {
 			return nil, transition(ctx, f)
 		}
 		f.steps = []step{
