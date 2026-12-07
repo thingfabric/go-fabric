@@ -48,7 +48,7 @@ func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 		t.Errorf("a null measurement reads %v, want null", got)
 	}
 
-	ltne, _ := tevtServer(t, featHeatTEVT|thermo.ThermostatFeatureLTNE)
+	ltne, _ := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
 	ltne.SetMeasuredTemperature(&m)
 	if got := read(ltne); got != nil {
 		t.Errorf("a measurement under LTNE reads %v, want null", got)

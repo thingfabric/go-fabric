@@ -78,7 +78,7 @@ func newSensitivityServer() *boolcfg.Server {
 
 func newHeatOnlyServer() *thermo.ThermostatServer {
 	return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT,
+		Features:                tdef.FeatureHeating,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
@@ -87,7 +87,7 @@ func newHeatOnlyServer() *thermo.ThermostatServer {
 
 func newCoolOnlyServer() *thermo.ThermostatServer {
 	return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureCOOL,
+		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,

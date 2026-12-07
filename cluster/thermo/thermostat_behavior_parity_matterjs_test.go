@@ -46,7 +46,7 @@ func i16(v int16) *int16 { return &v }
 func autoThermo(userLimits bool, overrides ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	deadband := int8(20)
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,
@@ -152,7 +152,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		})
 		t.Run("defaults to Off with AutoMode and Events", func(t *testing.T) {
 			cfg := thermo.DefaultThermostatConfig()
-			cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO | thermo.ThermostatFeatureTEVT
+			cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeatureEvents
 			srv := mustNew(t, cfg)
 			if v, held := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningMode); !held || v != uint8(tdef.ThermostatRunningModeOff) {
 				t.Errorf("ThermostatRunningMode %v (held %v), want Off", v, held)
@@ -217,7 +217,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	t.Run("startup limit validation", func(t *testing.T) {
 		t.Run("accepts absolute limits narrower than the defaults without user limits", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
-				Features:                thermo.ThermostatFeatureHEAT,
+				Features:                tdef.FeatureHeating,
 				AbsMinHeatSetpointLimit: 1000, AbsMaxHeatSetpointLimit: 2500,
 				InitialHeatingSetpoint: 2000,
 			})
@@ -245,7 +245,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		// (ThermostatServer.ts:810-822).
 		t.Run("orders unordered cool user limits on a heating and cooling thermostat", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
-				Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL,
+				Features:                tdef.FeatureHeating | tdef.FeatureCooling,
 				AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 				AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 				MinCoolSetpointLimit: i16(2500), MaxCoolSetpointLimit: i16(2000),
@@ -256,7 +256,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 
 		t.Run("orders unordered cool user limits on a cooling-only thermostat", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
-				Features:                thermo.ThermostatFeatureCOOL,
+				Features:                tdef.FeatureCooling,
 				AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 				MinCoolSetpointLimit: i16(2500), MaxCoolSetpointLimit: i16(2000),
 				InitialCoolingSetpoint: 2500,

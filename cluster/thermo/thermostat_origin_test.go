@@ -25,7 +25,7 @@ import (
 func TestThermostatOrigins(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features |= thermo.ThermostatFeatureOCC
+	cfg.Features |= tdef.FeatureOccupancy
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 		return mustServer(thermo.NewThermostat(cfg))

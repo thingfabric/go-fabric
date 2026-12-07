@@ -20,7 +20,7 @@ func newHeatCool() *thermo.ThermostatServer {
 
 func newHeatOnly() *thermo.ThermostatServer {
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT,
+		Features:                tdef.FeatureHeating,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
@@ -30,7 +30,7 @@ func newHeatOnly() *thermo.ThermostatServer {
 
 func newCoolOnly() *thermo.ThermostatServer {
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureCOOL,
+		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,
@@ -52,7 +52,7 @@ func TestThermostatServer_AUTO_ClearedWithoutHeatCool(t *testing.T) {
 	t.Parallel()
 	// Try to create AUTO with HEAT-only — AUTO must be stripped.
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
@@ -62,8 +62,8 @@ func TestThermostatServer_AUTO_ClearedWithoutHeatCool(t *testing.T) {
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
-	fm := raw.(uint32)
-	if fm&thermo.ThermostatFeatureAUTO != 0 {
+	fm := tdef.Feature(raw.(uint32))
+	if fm&tdef.FeatureAutoMode != 0 {
 		t.Errorf("FeatureMap has AUTO bit set (0x%08X) but COOL is absent — AUTO requires HEAT+COOL", fm)
 	}
 }
@@ -145,7 +145,7 @@ func TestThermostatServer_MinSetpointDeadBand_RequiresAUTO(t *testing.T) {
 func TestThermostatServer_LTNE_HidesLocalTemperatureCalibration(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureLTNE,
+		Features:                tdef.FeatureHeating | tdef.FeatureLocalTemperatureNotExposed,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		InitialHeatingSetpoint:  2000,
@@ -230,7 +230,7 @@ func TestSetpointRaiseLower_Both_NoClamp(t *testing.T) {
 func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 2100, // tight ceiling so heat overshoots
 		AbsMinCoolSetpointLimit: 1600,
@@ -280,7 +280,7 @@ func TestSetpointRaiseLower_Both_HeatingLimited(t *testing.T) {
 func TestSetpointRaiseLower_Both_CoolingLimited(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600,

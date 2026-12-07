@@ -31,7 +31,7 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) im.StatusCode {
 		t.Helper()
 		srv := mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
-			Features:                thermo.ThermostatFeatureCOOL,
+			Features:                tdef.FeatureCooling,
 			AbsMinCoolSetpointLimit: 1600,
 			AbsMaxCoolSetpointLimit: 3200,
 			InitialCoolingSetpoint:  2600,

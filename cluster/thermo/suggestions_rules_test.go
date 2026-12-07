@@ -200,7 +200,7 @@ func TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved(t *testing.T) {
 func TestSetpointOfTheOtherOccupancyIsNoOverride(t *testing.T) {
 	t.Parallel()
 	withOccupancy := func(cfg *thermo.ThermostatConfig) {
-		cfg.Features |= thermo.ThermostatFeatureOCC
+		cfg.Features |= tdef.FeatureOccupancy
 		heat, cool := int16(1800), int16(2800)
 		cfg.InitialUnoccupiedHeatingSetpoint, cfg.InitialUnoccupiedCoolingSetpoint = &heat, &cool
 		occupied := true
@@ -374,7 +374,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 	}
 
 	plainClk := newSuggestClock()
-	plain := newTSUGGEST(t, tsuggestConfig(plainClk, func(cfg *thermo.ThermostatConfig) { cfg.Features &^= thermo.ThermostatFeatureTSUGGEST }))
+	plain := newTSUGGEST(t, tsuggestConfig(plainClk, func(cfg *thermo.ThermostatConfig) { cfg.Features &^= tdef.FeatureThermostatSuggestions }))
 	if _, err := addSuggestion(plain, handleB, nil, 30); statusOfErr(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("without TSUGGEST: %v, want UNSUPPORTED_COMMAND", err)
 	}

@@ -177,7 +177,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 		// with one Heat schedule type of two schedules with setpoints.
 		p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig {
 			cfg := thermostatConfig(5, []tdef.PresetStruct{})
-			cfg.Features |= thermo.ThermostatFeatureMSCH
+			cfg.Features |= tdef.FeatureMatterScheduleConfiguration
 			cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 2, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
 			cfg.NumberOfSchedules, cfg.NumberOfScheduleTransitions = 2, 2
 			return cfg

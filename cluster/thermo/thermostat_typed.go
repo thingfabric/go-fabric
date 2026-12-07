@@ -180,7 +180,7 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 		if n, isInt := v.(int16); isInt {
 			t = &n
 		}
-		note(thermoAttrLocalTemperature, s.features&ThermostatFeatureLTNE == 0 && !equalTemperature(s.localTemp, t))
+		note(thermoAttrLocalTemperature, s.features&tdef.FeatureLocalTemperatureNotExposed == 0 && !equalTemperature(s.localTemp, t))
 		s.localTemp = t
 	}
 	if n, ok := checked[thermoAttrLocalTemperatureCalibration].(int8); ok {
@@ -203,7 +203,7 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 	s.setOptionalLocked(checked, note)
 	listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
 	a.reevaluate = s.setSuggestionReasonLocked(checked) || slices.Contains(a.changed, thermoAttrTemperatureSetpointHold) || listChanged
-	if a.reevaluate && s.features&ThermostatFeatureTSUGGEST != 0 && s.currentOccupancyWrittenLocked(a.direct) {
+	if a.reevaluate && s.features&tdef.FeatureThermostatSuggestions != 0 && s.currentOccupancyWrittenLocked(a.direct) {
 		// The re-evaluation this change schedules belongs to the same
 		// change as the setpoint written here (suggest.setpointWritten).
 		s.suggest.setpointWritten = true

@@ -126,7 +126,7 @@ func scTransitions(trs ...tdef.ScheduleTransitionStruct) func(*tdef.ScheduleStru
 // no per-day limit, no active schedule, and schedules configured.
 func schedulesConfig(numberOfSchedules uint8, schedules []tdef.ScheduleStruct) thermo.ThermostatConfig {
 	cfg := thermostatConfig(5, []tdef.PresetStruct{})
-	cfg.Features |= thermo.ThermostatFeatureMSCH
+	cfg.Features |= tdef.FeatureMatterScheduleConfiguration
 	cfg.NumberOfSchedules = numberOfSchedules
 	cfg.NumberOfScheduleTransitions = 10
 	cfg.NumberOfScheduleTransitionPerDay = nil
@@ -155,7 +155,7 @@ func autoType(n uint8, feats tdef.ScheduleTypeFeaturesBitmap) tdef.ScheduleTypeS
 // supporting setpoints, and presets as well when presets is given.
 func heatingOnlySchedulesConfig(presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	cfg := schedulesConfig(5, nil)
-	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureMSCH
+	cfg.Features = tdef.FeatureHeating | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration
 	cfg.MinSetpointDeadBand = nil
 	feats := tdef.ScheduleTypeFeaturesSupportsSetpoints
 	if presets != nil {

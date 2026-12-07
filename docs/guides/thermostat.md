@@ -215,8 +215,7 @@ return the refusal.
 
 *Source: `cluster/thermo/schedules.go`, `cluster/thermo/schedules_write.go`
 (MSCH), `cluster/thermo/atomic.go` (`commitWrite`, `precommitAtomic`);
-`cluster/thermo/thermostat_server.go` (the `ThermostatFeature…`
-constants, `ThermostatConfig`, `Sink`, `servedOptional`, the inbound
+`cluster/thermo/thermostat_server.go` (`ThermostatConfig`, `Sink`, `servedOptional`, the inbound
 `Set…` methods, `writeHold`); `cluster/thermo/thermostat_typed.go`
 (`SetAttributes`); `cluster/thermo/presets.go` (`SetPresets`,
 `SetActivePresetHandle`).*

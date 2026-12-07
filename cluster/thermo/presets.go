@@ -397,7 +397,7 @@ func (s *ThermostatServer) SetPresets(ctx context.Context, presets []tdef.Preset
 // setPresets is [ThermostatServer.SetPresets] as a part of the host set tx collects
 // (internal/changetx); nil outside one.
 func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, presets []tdef.PresetStruct) error {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Presets needs the Presets feature")
 	}
 	s.op.Lock()
@@ -434,7 +434,7 @@ func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []b
 // setActivePresetHandle is [ThermostatServer.SetActivePresetHandle] as a part of the host set tx collects
 // (internal/changetx); nil outside one.
 func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActivePresetHandle needs the Presets feature")
 	}
 	if handle != nil {
@@ -468,7 +468,7 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // #applyPresetSetpoints, :556-567); the preset staying active is the
 // method's documented contract (:505-521).
 func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) error {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(im.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")
 	}
 	handle = bytes.Clone(handle) // nil stays null, an empty handle empty
@@ -525,7 +525,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx
 // override (trackOverrideLocked): the caller re-evaluates the suggestions
 // then — at once when it holds s.op, else scheduled.
 func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, tx *changetx.Tx, unoccupied bool) (reevaluate bool) {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		return false
 	}
 	s.lockPersist()

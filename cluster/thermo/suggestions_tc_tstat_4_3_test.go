@@ -41,7 +41,7 @@ var (
 // the hold served (its steps 7a-7c), and the Matter time of clk.
 func tsuggestConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureTSUGGEST
+	cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions
 	cfg.NumberOfPresets = 5
 	cfg.PresetTypes = []tdef.PresetTypeStruct{
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1},
@@ -130,7 +130,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&thermo.ThermostatFeatureTSUGGEST == 0 { // 2a
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&uint32(tdef.FeatureThermostatSuggestions) == 0 { // 2a
 		t.Fatal("FeatureMap without ThermostatSuggestions")
 	}
 

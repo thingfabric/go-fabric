@@ -400,7 +400,7 @@ func TestThermostatCoolOnlySystemModeGuard(t *testing.T) {
 // does too. It used to start such a server in SystemMode Off.
 func TestThermostatWithoutHeatOrCoolIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, f := range []uint32{0, thermo.ThermostatFeatureLTNE, thermo.ThermostatFeatureAUTO} {
+	for _, f := range []tdef.Feature{0, tdef.FeatureLocalTemperatureNotExposed, tdef.FeatureAutoMode} {
 		if _, err := thermo.NewThermostat(thermo.ThermostatConfig{Features: f}); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("Features 0x%X: New error %v, want ErrFeatures", f, err)
 		}

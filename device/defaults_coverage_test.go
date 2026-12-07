@@ -28,7 +28,6 @@ import (
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -210,7 +209,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 
 	b := defaultBuild{
 		def: thermostatdef.Definition, sibling: noSiblings,
-		opts: specserver.Selection{Features: thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureOCC},
+		opts: specserver.Selection{Features: uint32(thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureOccupancy)},
 		ports: thermostatdef.Declare{
 			Sink: portSink{}, PresetStore: portPresets{},
 		},

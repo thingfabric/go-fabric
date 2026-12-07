@@ -32,27 +32,27 @@ func TestParity_Thermostat_SystemMode_ControlSequenceConsistency(t *testing.T) {
 		name        string
 		srv         *thermo.ThermostatServer
 		wantMode    uint8
-		wantFeature uint32
+		wantFeature tdef.Feature
 	}{
 		{
 			name:        "HEAT-only → SystemMode=4",
 			srv:         newHeatOnly(),
 			wantMode:    4,
-			wantFeature: thermo.ThermostatFeatureHEAT,
+			wantFeature: tdef.FeatureHeating,
 		},
 		{
 			name:        "COOL-only → SystemMode=3",
 			srv:         newCoolOnly(),
 			wantMode:    3,
-			wantFeature: thermo.ThermostatFeatureCOOL,
+			wantFeature: tdef.FeatureCooling,
 		},
 		{
 			name:     "HEAT+COOL+AUTO → SystemMode=1",
 			srv:      newHeatCool(),
 			wantMode: 1,
-			wantFeature: thermo.ThermostatFeatureHEAT |
-				thermo.ThermostatFeatureCOOL |
-				thermo.ThermostatFeatureAUTO,
+			wantFeature: tdef.FeatureHeating |
+				tdef.FeatureCooling |
+				tdef.FeatureAutoMode,
 		},
 	}
 
@@ -70,7 +70,7 @@ func TestParity_Thermostat_SystemMode_ControlSequenceConsistency(t *testing.T) {
 			if !ok {
 				t.Fatal("FeatureMap: ok=false")
 			}
-			if got := fv.(uint32); got != tc.wantFeature {
+			if got := tdef.Feature(fv.(uint32)); got != tc.wantFeature {
 				t.Errorf("FeatureMap = 0x%08X, want 0x%08X", got, tc.wantFeature)
 			}
 		})

@@ -209,7 +209,7 @@ func suggestionPresets() []tdef.PresetStruct {
 // the Unoccupied type, no active preset, presets A and B.
 func suggestionsConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermostatConfig(5, suggestionPresets())
-	cfg.Features |= thermo.ThermostatFeatureTSUGGEST
+	cfg.Features |= tdef.FeatureThermostatSuggestions
 	cfg.PresetTypes = []tdef.PresetTypeStruct{
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 		{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
@@ -1273,8 +1273,8 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			occupancyOnline := func(t *testing.T, occupied bool) *thermo.ThermostatServer {
 				t.Helper()
 				cfg := thermostatConfig(5, suggestionPresets())
-				cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO |
-					thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureOCC
+				cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode |
+					tdef.FeaturePresets | tdef.FeatureOccupancy
 				cfg.PresetTypes = []tdef.PresetTypeStruct{
 					{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 					{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
@@ -1427,7 +1427,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 	t.Run("ActivePresetChange", func(t *testing.T) {
 		t.Run("is generated when the thermostat follows a suggestion", func(t *testing.T) {
-			c := onlineSuggestions(t, func(cfg *thermo.ThermostatConfig) { cfg.Features |= thermo.ThermostatFeatureTEVT })
+			c := onlineSuggestions(t, func(cfg *thermo.ThermostatConfig) { cfg.Features |= tdef.FeatureEvents })
 			rec := &activePresetEvents{}
 			c.srv.SetMatterEventEmitter(rec)
 			c.mustAdd(presetB, c.at(60), 0)

@@ -112,7 +112,7 @@ matter.js released MatterScheduleConfiguration (#5044, pin `db91886c`), so
 the Thermostat's MSCH is no longer ahead of matter.js: the device layer
 composes it when the declaration sets
 `thermostatdef.FeatureMatterScheduleConfiguration` (or
-`ThermostatConfig.Features` has `thermo.ThermostatFeatureMSCH`), under any
+`ThermostatConfig.Features` has it), under any
 policies. From v0.29.0 to v0.35.0 the register ID was retired
 (`surface.RetiredExtensions`, `surface.ExtensionRetired`): still accepted,
 selecting nothing. v0.36.0 removes both functions and the ID with them:

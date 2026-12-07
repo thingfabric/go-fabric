@@ -85,7 +85,7 @@ func (r *payloadRecorder) of(id uint32) []any {
 	return out
 }
 
-func tevtServer(t *testing.T, features uint32, edit ...func(*thermo.ThermostatConfig)) (*thermo.ThermostatServer, *payloadRecorder) {
+func tevtServer(t *testing.T, features tdef.Feature, edit ...func(*thermo.ThermostatConfig)) (*thermo.ThermostatServer, *payloadRecorder) {
 	t.Helper()
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Features = features
@@ -112,9 +112,9 @@ func wantIDs(t *testing.T, got []emitted, want ...uint32) {
 }
 
 const (
-	featHeatTEVT     = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureTEVT
-	featHeatCoolTEVT = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureTEVT
-	featAutoTEVT     = featHeatCoolTEVT | thermo.ThermostatFeatureAUTO
+	featHeatTEVT     = tdef.FeatureHeating | tdef.FeatureEvents
+	featHeatCoolTEVT = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureEvents
+	featAutoTEVT     = featHeatCoolTEVT | tdef.FeatureAutoMode
 )
 
 func isStatus(err error, code im.StatusCode) bool {
@@ -201,7 +201,7 @@ func temps(vs []*int16) string {
 // configBase is CONFIG (ThermostatEventsTest.ts:87-93):
 // CoolingAndHeating and Auto (the features' here), the occupied setpoints
 // 2000 and 2600, the deadband 25.
-func configBase(features uint32, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
+func configBase(features tdef.Feature, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	deadband := int8(25)
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.Features = features
@@ -222,7 +222,7 @@ func basicConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig
 // Cooling, Occupancy, AutoMode, Presets, MatterScheduleConfiguration and
 // Events — with PRESETS_CONFIG (:95-116).
 func fullConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
-	return configBase(featAutoTEVT|thermo.ThermostatFeatureOCC|thermo.ThermostatFeaturePRES|thermo.ThermostatFeatureMSCH, func(cfg *thermo.ThermostatConfig) {
+	return configBase(featAutoTEVT|tdef.FeatureOccupancy|tdef.FeaturePresets|tdef.FeatureMatterScheduleConfiguration, func(cfg *thermo.ThermostatConfig) {
 		cfg.NumberOfPresets = 5
 		cfg.PresetTypes = []tdef.PresetTypeStruct{
 			{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
@@ -506,7 +506,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		heatingOnly := func(cfg *thermo.ThermostatConfig) { cfg.InitialHeatingSetpoint = 2000 }
 		t.Run("generates events on a Heating-only server", func(t *testing.T) {
 			t.Parallel()
-			c := onlineEvents(t, configBase(thermo.ThermostatFeatureHEAT|thermo.ThermostatFeatureTEVT, heatingOnly))
+			c := onlineEvents(t, configBase(tdef.FeatureHeating|tdef.FeatureEvents, heatingOnly))
 			c.record()
 			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2100)}); err != nil {
 				t.Fatal(err)
@@ -522,7 +522,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 
 		t.Run("generates events on a Cooling-only server", func(t *testing.T) {
 			t.Parallel()
-			c := onlineEvents(t, configBase(thermo.ThermostatFeatureCOOL|thermo.ThermostatFeatureTEVT, func(cfg *thermo.ThermostatConfig) { cfg.InitialCoolingSetpoint = 2600 }))
+			c := onlineEvents(t, configBase(tdef.FeatureCooling|tdef.FeatureEvents, func(cfg *thermo.ThermostatConfig) { cfg.InitialCoolingSetpoint = 2600 }))
 			c.record()
 			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupiedCoolingSetpoint: int16(2500)}); err != nil {
 				t.Fatal(err)
@@ -991,7 +991,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 
 		t.Run("has no LocalTemperatureChange with LocalTemperatureNotExposed", func(t *testing.T) {
 			t.Parallel()
-			c := onlineEvents(t, configBase(featAutoTEVT|thermo.ThermostatFeatureLTNE))
+			c := onlineEvents(t, configBase(featAutoTEVT|tdef.FeatureLocalTemperatureNotExposed))
 			events := c.srv.MatterDescribe().Events
 			if !slices.Contains(events, tdef.EventSystemModeChange) || slices.Contains(events, tdef.EventLocalTemperatureChange) {
 				t.Errorf("EventList %v, want SystemModeChange without LocalTemperatureChange", events)
@@ -1001,7 +1001,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		t.Run("generates nothing and does not fail without the Events feature", func(t *testing.T) {
 			t.Parallel()
 			log := &warnLog{}
-			c := onlineEvents(t, configBase(thermo.ThermostatFeatureHEAT|thermo.ThermostatFeatureCOOL|thermo.ThermostatFeatureAUTO, func(cfg *thermo.ThermostatConfig) {
+			c := onlineEvents(t, configBase(tdef.FeatureHeating|tdef.FeatureCooling|tdef.FeatureAutoMode, func(cfg *thermo.ThermostatConfig) {
 				cfg.Logger = slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelWarn}))
 			}))
 			c.record()

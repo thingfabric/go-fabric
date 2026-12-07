@@ -173,7 +173,7 @@ func TestThermostatSetAttributesOccupancyAndUnoccupiedSetpoints(t *testing.T) {
 	t.Parallel()
 
 	srv := thermostatServer(t, func(cfg *thermo.ThermostatConfig) {
-		cfg.Features |= thermo.ThermostatFeatureOCC
+		cfg.Features |= tdef.FeatureOccupancy
 		cfg.InitialUnoccupiedHeatingSetpoint = ptr(int16(1600))
 		cfg.InitialUnoccupiedCoolingSetpoint = ptr(int16(2800))
 	})

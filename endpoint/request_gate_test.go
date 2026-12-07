@@ -82,7 +82,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return srv
 	}
 	thermostat := func() contract.ClusterServer {
-		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT}))
+		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: tstatdef.FeatureHeating}))
 	}
 	covering := func() contract.ClusterServer {
 		return newOr(cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift}))

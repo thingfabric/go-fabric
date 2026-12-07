@@ -168,7 +168,7 @@ func verdictCases() []verdictCase {
 		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {
 			return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
-				Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
+				Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
 			}))
 		}, tdef.AttrOccupiedHeatingSetpoint, int16(2100)},
 		{"thermo.ThermostatUIServer", false, func(t *testing.T) contract.ClusterServer {

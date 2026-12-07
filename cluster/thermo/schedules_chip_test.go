@@ -47,7 +47,7 @@ import (
 // module's default limits.
 func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureMSCH
+	cfg.Features = tdef.FeatureHeating | tdef.FeatureMatterScheduleConfiguration
 	perDay := uint8(2)
 	cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{
 		SystemMode: tdef.SystemModeHeat, NumberOfSchedules: 2,

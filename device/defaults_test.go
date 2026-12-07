@@ -35,6 +35,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
@@ -74,7 +75,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			return newWith(WindowCoveringType(), testOptions("wc"), withFeatures(0x0102, uint32(cover.ServedFeatures)))
 		}, (*cover.WindowCoveringServer)(nil)},
 		{0x0201, func() (*Device, error) {
-			return newWith(ThermostatType(), testOptions("th"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT))
+			return newWith(ThermostatType(), testOptions("th"), withFeatures(0x0201, uint32(tdef.FeatureHeating)))
 		}, (*thermo.ThermostatServer)(nil)},
 		{0x0053, func() (*Device, error) {
 			return newWith(LaundryWasherType(), testOptions("lw"), withOptional(0x0053), withFeatures(0x0053, uint32(lwcdef.FeatureSpin)))
@@ -88,7 +89,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 		{0x0099, func() (*Device, error) { return newWith(EnergyEvseType(), testOptions("evse")) }, (*energy.EvseServer)(nil)},
 		{0x00A0, optIn(ElectricalEnergyTariffType(), 0x00A0), (*energy.GridConditionsServer)(nil)},
 		{0x0204, func() (*Device, error) {
-			return newWith(ThermostatType(), testOptions("tui"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT), withOptional(0x0204))
+			return newWith(ThermostatType(), testOptions("tui"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), withOptional(0x0204))
 		}, (*thermo.ThermostatUIServer)(nil)},
 		{0x0B07, func() (*Device, error) {
 			return newWith(ElectricalMeterType(), testOptions("meter"), withOptional(0x0B07), withFeatures(0x0090, uint32(epmdef.FeatureAlternatingCurrent)),

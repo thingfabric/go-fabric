@@ -69,17 +69,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Feature bits (thermostat-cluster.element.ts).
-const (
-	ThermostatFeatureHEAT = uint32(tdef.FeatureHeating)                     // bit 0 — Heating
-	ThermostatFeatureCOOL = uint32(tdef.FeatureCooling)                     // bit 1 — Cooling
-	ThermostatFeatureAUTO = uint32(tdef.FeatureAutoMode)                    // bit 5 — AutoMode (requires HEAT+COOL)
-	ThermostatFeatureLTNE = uint32(tdef.FeatureLocalTemperatureNotExposed)  // bit 6 — LocalTemperatureNotExposed
-	ThermostatFeatureOCC  = uint32(tdef.FeatureOccupancy)                   // bit 2 — Occupancy
-	ThermostatFeaturePRES = uint32(tdef.FeaturePresets)                     // bit 8 — Presets
-	ThermostatFeatureMSCH = uint32(tdef.FeatureMatterScheduleConfiguration) // bit 7 — MatterScheduleConfiguration
-)
-
 // servedFeatures are the features whose elements the server serves.
 // MatterScheduleConfiguration is selected by its feature bit, as matter.js
 // serves it released (no forward gate in ThermostatServer.ts's initialize,
@@ -91,8 +80,8 @@ const (
 // (#setupSuggestions, :2253, called at :367; suggestions.go).
 // ScheduleConfiguration (removed from the specification, refused,
 // :256-260) and Setback (deprecated, refused, :261-263) are not.
-const servedFeatures = ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO | ThermostatFeatureLTNE |
-	ThermostatFeatureOCC | ThermostatFeaturePRES | ThermostatFeatureMSCH | ThermostatFeatureTEVT | ThermostatFeatureTSUGGEST
+const servedFeatures = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeatureLocalTemperatureNotExposed |
+	tdef.FeatureOccupancy | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration | tdef.FeatureEvents | tdef.FeatureThermostatSuggestions
 
 // ErrFeatures reports a ThermostatConfig.Features the server refuses.
 var ErrFeatures = errors.New("thermo: feature selection not served")
@@ -138,13 +127,13 @@ const defaultMinSetpointDeadBand = 20
 // cluster server instance. All temperature values are in units of
 // 0.01°C (Matter signed int16), e.g. 2000 = 20.00°C.
 type ThermostatConfig struct {
-	// Features selects the active feature set. Use the
-	// ThermostatFeature* constants: HEAT, COOL or both (matter.js's
+	// Features selects the active feature set, from the generated
+	// [tdef.Feature] bits: HEAT, COOL or both (matter.js's
 	// "AUTO, O.a+" — at least one), optionally AUTO (cleared without
 	// HEAT+COOL), LTNE, OCC, PRES, MSCH, TEVT and TSUGGEST (TSUGGEST with
 	// PRES). [NewThermostat] refuses any other selection — Setback and
 	// ScheduleConfiguration — with [ErrFeatures].
-	Features uint32
+	Features tdef.Feature
 	// AbsMinHeatSetpointLimit is the absolute minimum heating setpoint
 	// (conformance [HEAT]). Default: 700 (7.00°C).
 	AbsMinHeatSetpointLimit int16
@@ -351,7 +340,7 @@ type Sink interface {
 // sensible European defaults.
 func DefaultThermostatConfig() ThermostatConfig {
 	return ThermostatConfig{
-		Features:                ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600,
@@ -393,7 +382,7 @@ type ThermostatServer struct {
 	// clears it; a direct change that ends nothing saves the pair again
 	// while it is set (R3-store-3253).
 	presetsBehind bool
-	features      uint32
+	features      tdef.Feature
 	// matterTime is the Matter time TSUGGEST reads
 	// ([ThermostatServer.AttachMatterTime]); nil without one.
 	matterTime atomic.Pointer[clock.MatterTime]
@@ -485,10 +474,10 @@ type ThermostatServer struct {
 // resolveFeatures is the served selection of a requested FeatureMap: AUTO
 // requires HEAT and COOL and is cleared without them; a bit the server
 // does not serve is ErrFeatures.
-func resolveFeatures(features uint32) (uint32, error) {
-	if features&ThermostatFeatureAUTO != 0 {
-		if features&ThermostatFeatureHEAT == 0 || features&ThermostatFeatureCOOL == 0 {
-			features &^= ThermostatFeatureAUTO
+func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
+	if features&tdef.FeatureAutoMode != 0 {
+		if features&tdef.FeatureHeating == 0 || features&tdef.FeatureCooling == 0 {
+			features &^= tdef.FeatureAutoMode
 		}
 	}
 	if features&^servedFeatures != 0 {
@@ -525,7 +514,7 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	if err != nil {
 		return nil, err
 	}
-	inst, err := specserver.NewElements(tdef.Definition, specserver.Selection{Features: features, Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
+	inst, err := specserver.NewElements(tdef.Definition, specserver.Selection{Features: uint32(features), Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFeatures, err)
 	}
@@ -559,23 +548,23 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 		return def
 	}
 
-	if features&ThermostatFeatureHEAT != 0 {
+	if features&tdef.FeatureHeating != 0 {
 		s.absMinHeat = cfg.AbsMinHeatSetpointLimit
 		s.absMaxHeat = cfg.AbsMaxHeatSetpointLimit
 		s.occupHeat = cfg.InitialHeatingSetpoint
 		s.minHeat = or(cfg.MinHeatSetpointLimit, cfg.AbsMinHeatSetpointLimit)
 		s.maxHeat = or(cfg.MaxHeatSetpointLimit, cfg.AbsMaxHeatSetpointLimit)
-		if features&ThermostatFeatureOCC != 0 {
+		if features&tdef.FeatureOccupancy != 0 {
 			s.unoccHeat = or(cfg.InitialUnoccupiedHeatingSetpoint, 2000)
 		}
 	}
-	if features&ThermostatFeatureCOOL != 0 {
+	if features&tdef.FeatureCooling != 0 {
 		s.absMinCool = cfg.AbsMinCoolSetpointLimit
 		s.absMaxCool = cfg.AbsMaxCoolSetpointLimit
 		s.occupCool = cfg.InitialCoolingSetpoint
 		s.minCool = or(cfg.MinCoolSetpointLimit, cfg.AbsMinCoolSetpointLimit)
 		s.maxCool = or(cfg.MaxCoolSetpointLimit, cfg.AbsMaxCoolSetpointLimit)
-		if features&ThermostatFeatureOCC != 0 {
+		if features&tdef.FeatureOccupancy != 0 {
 			s.unoccCool = or(cfg.InitialUnoccupiedCoolingSetpoint, 2600)
 		}
 	}
@@ -596,7 +585,7 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 			slog.String("violation", violation),
 			slog.String("adjusted", adjustedText(adjusted)))
 	}
-	if features&ThermostatFeaturePRES != 0 {
+	if features&tdef.FeaturePresets != 0 {
 		if err := s.seedPresets(cfg); err != nil {
 			return nil, err
 		}
@@ -605,12 +594,12 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 		}
 	}
 
-	if features&ThermostatFeatureMSCH != 0 {
+	if features&tdef.FeatureMatterScheduleConfiguration != 0 {
 		if err := s.seedSchedules(cfg); err != nil {
 			return nil, err
 		}
 	}
-	if features&ThermostatFeatureTSUGGEST != 0 {
+	if features&tdef.FeatureThermostatSuggestions != 0 {
 		if err := s.seedSuggestions(cfg); err != nil {
 			return nil, err
 		}
@@ -650,11 +639,11 @@ func (s *ThermostatServer) clearPresetMovedByReconcile(before, st setpointState)
 
 // defaultSystemMode is SystemMode's default: Auto with the AUTO feature,
 // Heat with HEAT, Cool when COOL-only.
-func defaultSystemMode(features uint32) uint8 {
+func defaultSystemMode(features tdef.Feature) uint8 {
 	switch {
-	case features&ThermostatFeatureAUTO != 0:
+	case features&tdef.FeatureAutoMode != 0:
 		return uint8(tdef.SystemModeAuto)
-	case features&ThermostatFeatureHEAT != 0:
+	case features&tdef.FeatureHeating != 0:
 		return uint8(tdef.SystemModeHeat)
 	default: // COOL-only; New refused a selection with neither
 		return uint8(tdef.SystemModeCool)
@@ -664,7 +653,7 @@ func defaultSystemMode(features uint32) uint8 {
 // servedOptionalFor is [servedOptional] with the optional attributes the
 // configuration asks for: TemperatureSetpointHold with its duration, and
 // ThermostatRunningState.
-func servedOptionalFor(cfg ThermostatConfig, features uint32) []datatype.AttributeID {
+func servedOptionalFor(cfg ThermostatConfig, features tdef.Feature) []datatype.AttributeID {
 	optional := servedOptional(features)
 	if cfg.TemperatureSetpointHold != nil {
 		optional = append(optional, thermoAttrTemperatureSetpointHold, thermoAttrTemperatureSetpointHoldDur)
@@ -679,7 +668,7 @@ func servedOptionalFor(cfg ThermostatConfig, features uint32) []datatype.Attribu
 // (ThermostatServer.ts:559-570 at db021da0) for a thermostat without an
 // OccupancySensing endpoint: externallyMeasuredOccupancy, else occupied.
 func (s *ThermostatServer) initOccupancy(occupied *bool) {
-	if s.features&ThermostatFeatureOCC == 0 {
+	if s.features&tdef.FeatureOccupancy == 0 {
 		return
 	}
 	if occupied == nil {
@@ -718,17 +707,17 @@ func (s *ThermostatServer) initOptional(cfg ThermostatConfig) error {
 // selection: the absolute and user setpoint limits of each of HEAT and
 // COOL ("[HEAT]" / "[COOL]"), LocalTemperatureCalibration without LTNE
 // ("[!LTNE]").
-func servedOptional(features uint32) []datatype.AttributeID {
+func servedOptional(features tdef.Feature) []datatype.AttributeID {
 	var out []datatype.AttributeID
-	if features&ThermostatFeatureHEAT != 0 {
+	if features&tdef.FeatureHeating != 0 {
 		out = append(out, thermoAttrAbsMinHeatSetpointLimit, thermoAttrAbsMaxHeatSetpointLimit,
 			thermoAttrMinHeatSetpointLimit, thermoAttrMaxHeatSetpointLimit)
 	}
-	if features&ThermostatFeatureCOOL != 0 {
+	if features&tdef.FeatureCooling != 0 {
 		out = append(out, thermoAttrAbsMinCoolSetpointLimit, thermoAttrAbsMaxCoolSetpointLimit,
 			thermoAttrMinCoolSetpointLimit, thermoAttrMaxCoolSetpointLimit)
 	}
-	if features&ThermostatFeatureLTNE == 0 {
+	if features&tdef.FeatureLocalTemperatureNotExposed == 0 {
 		out = append(out, thermoAttrLocalTemperatureCalibration)
 	}
 	return out
@@ -880,9 +869,9 @@ func (s *ThermostatServer) SetOccupiedHeatingSetpoint(v int16) { s.setInboundSet
 func (s *ThermostatServer) SetOccupiedCoolingSetpoint(v int16) { s.setInboundSetpoint(false, v) }
 
 func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
-	key, feature, name := spOccupiedCooling, ThermostatFeatureCOOL, "occupied_cooling_setpoint"
+	key, feature, name := spOccupiedCooling, tdef.FeatureCooling, "occupied_cooling_setpoint"
 	if heat {
-		key, feature, name = spOccupiedHeating, ThermostatFeatureHEAT, "occupied_heating_setpoint"
+		key, feature, name = spOccupiedHeating, tdef.FeatureHeating, "occupied_heating_setpoint"
 	}
 	if s.features&feature == 0 {
 		s.logger().Warn("matter.thermostat.inbound_setpoint_ignored",
@@ -959,7 +948,7 @@ func (s *ThermostatServer) readLocked(attrID datatype.AttributeID) (any, bool) {
 	}
 	switch attrID {
 	case thermoAttrLocalTemperature:
-		if s.localTemp == nil || s.features&ThermostatFeatureLTNE != 0 {
+		if s.localTemp == nil || s.features&tdef.FeatureLocalTemperatureNotExposed != 0 {
 			// nullable quality X: null value, attribute present. With
 			// LTNE the attribute stays null whatever the host reports.
 			// Mirrors matter.js
@@ -1565,11 +1554,11 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	// matter.js ThermostatServer.ts:189-198: reject Heat/Cool modes when feature absent.
 	switch mode {
 	case tdef.SetpointRaiseLowerModeHeat:
-		if s.features&ThermostatFeatureHEAT == 0 {
+		if s.features&tdef.FeatureHeating == 0 {
 			return thermoInvalidCommandErr{"thermo: SetpointRaiseLower mode=Heat requires HEAT feature"}
 		}
 	case tdef.SetpointRaiseLowerModeCool:
-		if s.features&ThermostatFeatureCOOL == 0 {
+		if s.features&tdef.FeatureCooling == 0 {
 			return thermoInvalidCommandErr{"thermo: SetpointRaiseLower mode=Cool requires COOL feature"}
 		}
 	case tdef.SetpointRaiseLowerModeBoth:
@@ -1591,7 +1580,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	minHeat, maxHeat, minCool, maxCool := s.minHeat, s.maxHeat, s.minCool, s.maxCool
 	deadband := int(s.minSetpointDeadBand) * 10 // matter.js setpointDeadBand, 0.01 °C
 	s.mu.RUnlock()
-	auto := s.features&ThermostatFeatureAUTO != 0
+	auto := s.features&tdef.FeatureAutoMode != 0
 	prevHeat, prevCool := occupHeat, occupCool
 
 	// amount is in 0.1°C steps in the command; setpoints are in 0.01°C units.
@@ -1623,8 +1612,8 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 
 	switch mode {
 	case tdef.SetpointRaiseLowerModeBoth:
-		heat := s.features&ThermostatFeatureHEAT != 0
-		cool := s.features&ThermostatFeatureCOOL != 0
+		heat := s.features&tdef.FeatureHeating != 0
+		cool := s.features&tdef.FeatureCooling != 0
 		switch {
 		case heat && cool:
 			// Coordinated clamp that preserves the deadband: compute each
@@ -1821,7 +1810,7 @@ func setpointOrder(attrID datatype.AttributeID) int {
 // db021da0): the occupancy with OCC, occupied otherwise. The caller holds
 // s.mu.
 func (s *ThermostatServer) occupiedLocked() bool {
-	return s.features&ThermostatFeatureOCC == 0 || s.occupied
+	return s.features&tdef.FeatureOccupancy == 0 || s.occupied
 }
 
 // SetOccupied records the occupancy the host measured — matter.js's
@@ -1832,7 +1821,7 @@ func (s *ThermostatServer) occupiedLocked() bool {
 // occupied or the unoccupied pair. With TEVT a change emits
 // OccupancyChange (events.go). Without OCC it is logged and ignored.
 func (s *ThermostatServer) SetOccupied(occupied bool) {
-	if s.features&ThermostatFeatureOCC == 0 {
+	if s.features&tdef.FeatureOccupancy == 0 {
 		s.logger().Warn("matter.thermostat.inbound_occupancy_ignored", slog.String("reason", "feature not served"))
 		return
 	}
@@ -1914,9 +1903,9 @@ func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, erro
 
 // controlSequenceOfOperation derives the ControlSequenceOfOperationEnum
 // from the advertised feature set.
-func controlSequenceOfOperation(features uint32) uint8 {
-	hasHeat := features&ThermostatFeatureHEAT != 0
-	hasCool := features&ThermostatFeatureCOOL != 0
+func controlSequenceOfOperation(features tdef.Feature) uint8 {
+	hasHeat := features&tdef.FeatureHeating != 0
+	hasCool := features&tdef.FeatureCooling != 0
 	switch {
 	case hasHeat && hasCool:
 		return uint8(tdef.ControlSequenceOfOperationCoolingAndHeating)

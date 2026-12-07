@@ -178,7 +178,7 @@ func (s *ThermostatServer) SetSchedules(schedules []tdef.ScheduleStruct) error {
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
 // set ctx carries (internal/changetx); none outside one.
 func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []tdef.ScheduleStruct) error {
-	if s.features&ThermostatFeatureMSCH == 0 {
+	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
 	}
 	if schedules == nil {
@@ -224,7 +224,7 @@ func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
 // a part of the host set ctx carries (internal/changetx); none outside
 // one.
 func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
-	if s.features&ThermostatFeatureMSCH == 0 {
+	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
 	}
 	s.mu.Lock()

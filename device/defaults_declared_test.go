@@ -31,6 +31,7 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	tadef "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -203,7 +204,7 @@ func declaredCases() []struct {
 		}, (*measurement.HeldBooleanState)(nil)},
 		{epdef.ClusterID, func() (*Device, error) {
 			zero := uint8(0)
-			return New(context.Background(), ThermostatType(), testOptions("ep"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT), epdef.Declare{
+			return New(context.Background(), ThermostatType(), testOptions("ep"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), epdef.Declare{
 				Features: epdef.FeatureEnergyBalance,
 				Initial:  epdef.Patch{EnergyBalances: &balances, EnergyPriorities: &priorities, CurrentEnergyBalance: &zero},
 			})

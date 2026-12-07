@@ -136,7 +136,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	t.Parallel()
 	unoccupied := false
 	cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 1800, 2900)})
-	cfg.Features |= thermo.ThermostatFeatureOCC
+	cfg.Features |= tdef.FeatureOccupancy
 	cfg.Occupied = &unoccupied
 	srv := mustNew(t, cfg)
 	changes := recordThermostatChanges(srv)

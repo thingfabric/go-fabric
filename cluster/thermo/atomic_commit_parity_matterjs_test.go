@@ -47,7 +47,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 	deadband := int8(25)
 	cool, heat := int16(2600), int16(2000)
 	cfg := ThermostatConfig{
-		Features:                ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO | ThermostatFeaturePRES | ThermostatFeatureMSCH,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,

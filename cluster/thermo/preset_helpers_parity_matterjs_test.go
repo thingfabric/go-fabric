@@ -82,7 +82,7 @@ func filled(n int, b byte) []byte {
 func thermostatConfig(numberOfPresets uint8, presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	deadband := int8(25)
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO | thermo.ThermostatFeaturePRES,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeaturePresets,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,

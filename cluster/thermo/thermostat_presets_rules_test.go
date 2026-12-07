@@ -141,7 +141,7 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	}
 	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(tdef.AttrAbsMaxHeatSetpointLimit, 2000), im.StatusConstraintError,
 		"maxHeatSetpointLimit (3000) must be less than or equal to absMaxHeatSetpointLimit (2000)")
-	heat := mustNew(t, thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
+	heat := mustNew(t, thermo.ThermostatConfig{Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
 	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinCoolSetpointLimit, 1600), im.StatusUnsupportedAttribute, "")
 	// min > max of the user limits cannot arise from an absolute limit
 	// change alone; an absolute minimum above the maximum is refused by the

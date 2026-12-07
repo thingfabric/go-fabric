@@ -25,27 +25,27 @@ import (
 // TEVT as well).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for _, base := range []uint32{
-		thermo.ThermostatFeatureHEAT,
-		thermo.ThermostatFeatureCOOL,
-		thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL,
-		thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+	for _, base := range []tdef.Feature{
+		tdef.FeatureHeating,
+		tdef.FeatureCooling,
+		tdef.FeatureHeating | tdef.FeatureCooling,
+		tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 	} {
-		for _, f := range []uint32{
-			base, base | thermo.ThermostatFeatureLTNE, base | thermo.ThermostatFeatureOCC,
-			base | thermo.ThermostatFeaturePRES, base | thermo.ThermostatFeatureOCC | thermo.ThermostatFeaturePRES,
-			base | thermo.ThermostatFeatureMSCH, base | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureMSCH,
-			base | thermo.ThermostatFeatureTEVT,
-			base | thermo.ThermostatFeatureTEVT | thermo.ThermostatFeatureOCC | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureMSCH,
-			base | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureTSUGGEST,
-			base | thermo.ThermostatFeatureTEVT | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureTSUGGEST,
+		for _, f := range []tdef.Feature{
+			base, base | tdef.FeatureLocalTemperatureNotExposed, base | tdef.FeatureOccupancy,
+			base | tdef.FeaturePresets, base | tdef.FeatureOccupancy | tdef.FeaturePresets,
+			base | tdef.FeatureMatterScheduleConfiguration, base | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration,
+			base | tdef.FeatureEvents,
+			base | tdef.FeatureEvents | tdef.FeatureOccupancy | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration,
+			base | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions,
+			base | tdef.FeatureEvents | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions,
 		} {
 			cfg := thermo.DefaultThermostatConfig()
 			cfg.Features = f
 			cfg.NumberOfPresets = 1
 			cfg.PresetTypes = []tdef.PresetTypeStruct{{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1}}
 			mode := tdef.SystemModeHeat
-			if f&thermo.ThermostatFeatureHEAT == 0 {
+			if f&tdef.FeatureHeating == 0 {
 				mode = tdef.SystemModeCool
 			}
 			cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{SystemMode: mode, NumberOfSchedules: 1, ScheduleTypeFeatures: tdef.ScheduleTypeFeaturesSupportsSetpoints}}
@@ -54,7 +54,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			if err != nil {
 				t.Fatalf("features 0x%X: %v", f, err)
 			}
-			spectest.CheckServer(t, srv, tdef.Definition, f)
+			spectest.CheckServer(t, srv, tdef.Definition, uint32(f))
 		}
 	}
 }
@@ -71,7 +71,7 @@ func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tdef.Feature{tdef.FeatureSetback, tdef.FeatureThermostatSuggestions} {
 		cfg := thermo.DefaultThermostatConfig()
-		cfg.Features |= uint32(f)
+		cfg.Features |= f
 		if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("feature 0x%X: New error %v, want ErrFeatures", uint32(f), err)
 		}

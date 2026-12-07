@@ -21,7 +21,7 @@ import (
 // :516-519 at db021da0 (W3-clua1-03).
 func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	t.Parallel()
-	srv, rec := tevtServer(t, featHeatTEVT|thermo.ThermostatFeatureLTNE)
+	srv, rec := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
 	v := int16(2150)
 	srv.SetLocalTemperature(&v)
 	if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); !ok || got != nil {

@@ -27,7 +27,7 @@ import (
 
 func TestEventsNeedTEVT(t *testing.T) {
 	t.Parallel()
-	srv, rec := tevtServer(t, thermo.ThermostatFeatureHEAT|thermo.ThermostatFeatureCOOL|thermo.ThermostatFeatureAUTO)
+	srv, rec := tevtServer(t, tdef.FeatureHeating|tdef.FeatureCooling|tdef.FeatureAutoMode)
 	if got := srv.MatterDescribe().Events; len(got) != 0 {
 		t.Fatalf("EventList %v without TEVT", got)
 	}
@@ -46,12 +46,12 @@ func TestEventsNeedTEVT(t *testing.T) {
 func TestEventListFollowsTheSelection(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		features uint32
+		features tdef.Feature
 		want     []datatype.EventID
 	}{
 		"heat": {featHeatTEVT, []datatype.EventID{tdef.EventSystemModeChange, tdef.EventLocalTemperatureChange, tdef.EventSetpointChange, tdef.EventRunningStateChange}},
-		"ltne": {featHeatTEVT | thermo.ThermostatFeatureLTNE, []datatype.EventID{tdef.EventSystemModeChange, tdef.EventSetpointChange, tdef.EventRunningStateChange}},
-		"auto+occ": {featAutoTEVT | thermo.ThermostatFeatureOCC, []datatype.EventID{
+		"ltne": {featHeatTEVT | tdef.FeatureLocalTemperatureNotExposed, []datatype.EventID{tdef.EventSystemModeChange, tdef.EventSetpointChange, tdef.EventRunningStateChange}},
+		"auto+occ": {featAutoTEVT | tdef.FeatureOccupancy, []datatype.EventID{
 			tdef.EventSystemModeChange, tdef.EventLocalTemperatureChange, tdef.EventOccupancyChange,
 			tdef.EventSetpointChange, tdef.EventRunningStateChange, tdef.EventRunningModeChange,
 		}},
@@ -96,7 +96,7 @@ func TestEventsOnlyForAChange(t *testing.T) {
 func TestSetpointChangeEvents(t *testing.T) {
 	t.Parallel()
 	occ := false
-	srv, rec := tevtServer(t, featAutoTEVT|thermo.ThermostatFeatureOCC, func(c *thermo.ThermostatConfig) { c.Occupied = &occ })
+	srv, rec := tevtServer(t, featAutoTEVT|tdef.FeatureOccupancy, func(c *thermo.ThermostatConfig) { c.Occupied = &occ })
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tdef.AttrUnoccupiedHeatingSetpoint, int16(1800)); err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 	t.Parallel()
 	cfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle([]byte{0x01}))})
-	cfg.Features |= thermo.ThermostatFeatureTEVT
+	cfg.Features |= tdef.FeatureEvents
 	srv := mustNew(t, cfg)
 	rec := &payloadRecorder{}
 	srv.SetMatterEventEmitter(rec)
@@ -208,7 +208,7 @@ func TestStartupEventsWaitForTheEndpoint(t *testing.T) {
 
 	presetHandle := []byte{0x01}
 	pcfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle(presetHandle))})
-	pcfg.Features |= thermo.ThermostatFeatureTEVT
+	pcfg.Features |= tdef.FeatureEvents
 	pcfg.ActivePresetHandle = presetHandle
 	pcfg.InitialHeatingSetpoint = 3100
 	psrv := mustNew(t, pcfg)
@@ -268,7 +268,7 @@ func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 func TestLocalTemperatureChangeThresholdWithoutTheEvent(t *testing.T) {
 	t.Parallel()
 	zero := int16(0)
-	srv := mustNew(t, configBase(featAutoTEVT|thermo.ThermostatFeatureLTNE, func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &zero }))
+	srv := mustNew(t, configBase(featAutoTEVT|tdef.FeatureLocalTemperatureNotExposed, func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &zero }))
 	if err := srv.SetLocalTemperatureChangeThreshold(-5); err != nil {
 		t.Errorf("SetLocalTemperatureChangeThreshold under LTNE: %v, want accepted", err)
 	}

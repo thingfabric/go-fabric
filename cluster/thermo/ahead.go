@@ -3,7 +3,10 @@
 
 package thermo
 
-import "thingfabric.dev/go-fabric/surface"
+import (
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/surface"
+)
 
 // Ahead declares the Thermostat server's elements that implement rows of
 // the "Ahead of matter.js" register (notes/parity/by_design.md): a host
@@ -12,16 +15,16 @@ import "thingfabric.dev/go-fabric/surface"
 // (surface.ErrExtensionNotEnabled, ADR 0030 decision 3).
 //
 //   - BD-chip-Thermostat-Events: the Events feature
-//     ([ThermostatFeatureTEVT]). The register's matter.js marker:
+//     ([tdef.FeatureEvents]). The register's matter.js marker:
 //     "`ThermostatServer.ts:264` at `db91886c`: implemented in matter.js
 //     behind a forward gate, not released" (the `thermostat-events` gate
 //     line; owner decision 291).
 //
-// ThermostatSuggestions ([ThermostatFeatureTSUGGEST]) is no row: matter.js
+// ThermostatSuggestions ([tdef.FeatureThermostatSuggestions]) is no row: matter.js
 // serves it (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2253-2285
 // at db91886c, #setupSuggestions), and its row
 // BD-chip-Thermostat-Suggestions closed caught up (owner decision 336).
-// MatterScheduleConfiguration ([ThermostatFeatureMSCH]) is no row either:
+// MatterScheduleConfiguration ([tdef.FeatureMatterScheduleConfiguration]) is no row either:
 // matter.js released it (#5044; no forward gate in ThermostatServer.ts's
 // initialize at db91886c), and its row BD-chip-Thermostat-Schedules closed
 // caught up; the ID is no extension any more.
@@ -29,5 +32,5 @@ import "thingfabric.dev/go-fabric/surface"
 // The features' attributes, commands and events follow from the feature
 // bits; the rows add no further optional element.
 var Ahead = surface.AheadSet{
-	"BD-chip-Thermostat-Events": {Features: ThermostatFeatureTEVT},
+	"BD-chip-Thermostat-Events": {Features: uint32(tdef.FeatureEvents)},
 }

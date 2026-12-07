@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
@@ -210,7 +211,7 @@ func TestParityMatterJS_Thermostat_ReconcileSequences(t *testing.T) {
 func TestThermostat_SetpointWriteRefusals(t *testing.T) {
 	t.Parallel()
 	heatOnly := thermo.DefaultThermostatConfig()
-	heatOnly.Features = thermo.ThermostatFeatureHEAT
+	heatOnly.Features = tdef.FeatureHeating
 	s := mustServer(thermo.NewThermostat(heatOnly))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinCoolLimit, int16(1700)); err == nil {
 		t.Error("a cool limit was written on a heat-only thermostat")
@@ -255,7 +256,7 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 		}
 	}
 	heatOnly := thermo.DefaultThermostatConfig()
-	heatOnly.Features = thermo.ThermostatFeatureHEAT
+	heatOnly.Features = tdef.FeatureHeating
 	if _, err := mustServer(thermo.NewThermostat(heatOnly)).MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
 		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
@@ -337,7 +338,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	t.Run("a heating-only setpoint above its limit is cropped", func(t *testing.T) {
 		t.Parallel()
 		s, err := thermo.NewThermostat(thermo.ThermostatConfig{
-			Features:                thermo.ThermostatFeatureHEAT,
+			Features:                tdef.FeatureHeating,
 			AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 			InitialHeatingSetpoint: 3500,
 		})

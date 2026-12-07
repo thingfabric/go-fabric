@@ -494,7 +494,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// packages/model/src/standard/elements/thermostat-cluster.element.ts:
 	// 44-72) — thermo.DefaultThermostatConfig's.
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features, cfg.Clock = b.opts.Features, b.clock
+	cfg.Features, cfg.Clock = thermostatdef.Feature(b.opts.Features), b.clock
 	if d, ok := b.ports.(thermostatdef.Declare); ok {
 		if d.Sink != nil {
 			cfg.Sink = d.Sink

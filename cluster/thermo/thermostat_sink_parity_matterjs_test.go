@@ -245,7 +245,7 @@ func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 
 	coolSink := &recordingThermoSink{}
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureCOOL,
+		Features:                tdef.FeatureCooling,
 		AbsMinCoolSetpointLimit: 1600,
 		AbsMaxCoolSetpointLimit: 3200,
 		InitialCoolingSetpoint:  2600,
