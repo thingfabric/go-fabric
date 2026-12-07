@@ -1851,6 +1851,18 @@ implementation wave.
 
 ---
 
+### BD-Matter-MissingSubjectIsNoOne — a request without a stated subject is no one, and the node itself names itself
+
+**Go path:** `contract/subject.go` — `Subject` (`AuthModeNone`, `AuthModeInternal`), `InternalSubject`, `SubjectOf`, `Subject.FabricView`; `im/fabric_context.go` — `checkSubjectACL`; `endpoint/dispatcher.go` — `refusesSubject`; `bridge/subject.go` — `sessionSubject`.
+
+**matter.js:** a missing subject is the local actor: `hasLocalActor` is `session?.subject === undefined`, a missing session included (`packages/protocol/src/action/server/AccessControl.ts:38-42` at db91886c), and `LocalActorSession` has no fabric and no subject — "A local actor session has no authenticated subject and access controls are bypassed" (`:203-209`).
+
+**Go:** a missing subject is the zero `contract.Subject`, `AuthModeNone`, and no one: every im gate, the endpoint dispatcher and the bridge's report gates refuse it, and a server reads a fabric-scoped list for it filtered to no fabric (`Subject.FabricView`) — no entry. The node itself names itself with `contract.InternalSubject()` (`AuthModeInternal`), which reads every fabric's entries whole and which the im gates refuse as no peer. This follows connectedhomeip, whose `SubjectDescriptor` defaults its `authMode` to `kNone`, "kNone if no access" (`src/access/SubjectDescriptor.h:35-36` at 6170af84), and names internal access as an auth mode of its own, `kInternalDeviceAccess` (`src/access/AuthMode.h:31`). What the local actor may do is mirrored; the divergence is the form only.
+
+**Rationale:** in Go the missing stamp is the zero value of every forgotten argument and every unstamped context; read as the local actor it would bypass access control wherever a caller forgot it — fail-open — so the bypass has to be asked for by name.
+
+---
+
 ### BD-Matter-ChunkedWriteAuthorizedOnce — a chunked list write is authorized once, against the ACL it began with
 
 **Go path:** `im/write.go` — `HandleWriteRequest` (`lastWritten`, `WriteTransaction`); `bridge/exchange_routing.go` — `writeTransaction`.
