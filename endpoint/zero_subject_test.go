@@ -13,7 +13,8 @@ import (
 )
 
 // TestZeroSubjectIsRefusedByTheDispatcher: the zero contract.Subject is no
-// one (B7, owner decision B-O4). Every entry of the dispatcher refuses it
+// one (B7, owner decision B-O4), and neither is a subject whose AuthMode
+// the contract does not name. Every entry of the dispatcher refuses it
 // before a server is reached — a concrete path answers UnsupportedAccess,
 // a wildcard selects nothing — and the access check grants it nothing,
 // even with an entry that grants every CASE subject of the fabric.
@@ -26,39 +27,48 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 	})
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
 	ctx := context.Background()
-	var zero contract.Subject
-	attr := concreteAttrPath(0, 0x0006, 0x0000)
-	cmd := concreteCmdPath(0, 0x0006, 0x02)
+	// The zero subject, and a subject whose AuthMode is none the contract
+	// names (A-5 of the PR 2 review: before, only AuthModeNone was refused).
+	for name, zero := range map[string]contract.Subject{
+		"zero":                   {},
+		"out-of-range auth mode": {AuthMode: contract.AuthMode(9), Fabric: 1, NodeID: 0x1234},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			attr := concreteAttrPath(0, 0x0006, 0x0000)
+			cmd := concreteCmdPath(0, 0x0006, 0x02)
 
-	if res := d.Read(ctx, zero, attr); len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
-		t.Errorf("Read = %+v, want UnsupportedAccess", res)
-	}
-	if res := d.Read(ctx, zero, im.ConcreteAttributePath{Cluster: 0x0006, HasCluster: true}); len(res) != 0 {
-		t.Errorf("wildcard Read = %+v, want nothing", res)
-	}
-	if got := d.AttributePathStatus(ctx, zero, attr); got != im.StatusUnsupportedAccess {
-		t.Errorf("AttributePathStatus = %v, want UnsupportedAccess", got)
-	}
-	if res := d.ReadAtEndpoint(ctx, zero, im.ConcreteAttributePath{Cluster: 0x0006, HasCluster: true}, 0); len(res) != 0 {
-		t.Errorf("ReadAtEndpoint = %+v, want nothing", res)
-	}
-	if res := d.Write(ctx, zero, concreteAttrPath(0, 0x0006, 0x4001), im.AttributeValue{Value: uint16(1)}); len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
-		t.Errorf("Write = %+v, want UnsupportedAccess", res)
-	}
-	if res := d.WriteAuthorized(ctx, zero, concreteAttrPath(0, 0x0006, 0x4001), im.AttributeValue{Value: uint16(1)}, nil); len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
-		t.Errorf("WriteAuthorized = %+v, want UnsupportedAccess", res)
-	}
-	if res := d.Invoke(ctx, zero, cmd, nil); res.Status != im.StatusUnsupportedAccess {
-		t.Errorf("Invoke = %+v, want UnsupportedAccess", res)
-	}
-	wildcard := im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x02, HasCluster: true, HasCommand: true}
-	for _, res := range d.InvokeAuthorized(ctx, zero, wildcard, nil, nil) {
-		if res.Status != im.StatusUnsupportedAccess {
-			t.Errorf("InvokeAuthorized = %+v, want UnsupportedAccess or nothing", res)
-		}
-	}
-	if got := d.CheckACL(ctx, zero, 0, 0x0006, 1); got != im.StatusUnsupportedAccess {
-		t.Errorf("CheckACL(zero subject) = %v, want UnsupportedAccess", got)
+			if res := d.Read(ctx, zero, attr); len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
+				t.Errorf("Read = %+v, want UnsupportedAccess", res)
+			}
+			if res := d.Read(ctx, zero, im.ConcreteAttributePath{Cluster: 0x0006, HasCluster: true}); len(res) != 0 {
+				t.Errorf("wildcard Read = %+v, want nothing", res)
+			}
+			if got := d.AttributePathStatus(ctx, zero, attr); got != im.StatusUnsupportedAccess {
+				t.Errorf("AttributePathStatus = %v, want UnsupportedAccess", got)
+			}
+			if res := d.ReadAtEndpoint(ctx, zero, im.ConcreteAttributePath{Cluster: 0x0006, HasCluster: true}, 0); len(res) != 0 {
+				t.Errorf("ReadAtEndpoint = %+v, want nothing", res)
+			}
+			if res := d.Write(ctx, zero, concreteAttrPath(0, 0x0006, 0x4001), im.AttributeValue{Value: uint16(1)}); len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
+				t.Errorf("Write = %+v, want UnsupportedAccess", res)
+			}
+			if res := d.WriteAuthorized(ctx, zero, concreteAttrPath(0, 0x0006, 0x4001), im.AttributeValue{Value: uint16(1)}, nil); len(res) != 1 || res[0].Status != im.StatusUnsupportedAccess {
+				t.Errorf("WriteAuthorized = %+v, want UnsupportedAccess", res)
+			}
+			if res := d.Invoke(ctx, zero, cmd, nil); res.Status != im.StatusUnsupportedAccess {
+				t.Errorf("Invoke = %+v, want UnsupportedAccess", res)
+			}
+			wildcard := im.ConcreteCommandPath{Cluster: 0x0006, Command: 0x02, HasCluster: true, HasCommand: true}
+			for _, res := range d.InvokeAuthorized(ctx, zero, wildcard, nil, nil) {
+				if res.Status != im.StatusUnsupportedAccess {
+					t.Errorf("InvokeAuthorized = %+v, want UnsupportedAccess or nothing", res)
+				}
+			}
+			if got := d.CheckACL(ctx, zero, 0, 0x0006, 1); got != im.StatusUnsupportedAccess {
+				t.Errorf("CheckACL(zero subject) = %v, want UnsupportedAccess", got)
+			}
+		})
 	}
 	fabricOnly := contract.Subject{Fabric: 1, NodeID: 0x1234}
 	if got := d.CheckACL(ctx, fabricOnly, 0, 0x0006, 1); got != im.StatusUnsupportedAccess {

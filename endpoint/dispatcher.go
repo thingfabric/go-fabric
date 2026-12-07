@@ -318,10 +318,11 @@ func (d *TopologyDispatcher) Read(ctx context.Context, subject contract.Subject,
 }
 
 // refusesSubject reports whether the dispatcher serves nothing to subject:
-// the zero value, a subject nobody stated, fails closed at every entry of
-// the dispatcher ([im.Dispatcher]). A peer and the node itself are served.
+// the zero value, a subject nobody stated, and a subject whose AuthMode is
+// none the contract names fail closed at every entry of the dispatcher
+// ([im.Dispatcher]). A peer and the node itself are served.
 func refusesSubject(subject contract.Subject) bool {
-	return subject.AuthMode == contract.AuthModeNone
+	return !subject.IsPeer() && !subject.IsInternal()
 }
 
 // AttributePathStatus implements [im.AttributePathChecker]: the status

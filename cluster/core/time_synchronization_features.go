@@ -712,11 +712,19 @@ func (t *TimeSynchronization) runLocked(ctx context.Context, p *pending) {
 // MatterClose implements [contract.Lifecycle]: the transition timer is
 // stopped, and a firing that already began finds the server closed. The
 // next MatterStart sets it again; the loaded state stays.
+//
+// The server's context ends in the same hold of t.mu that marks the server
+// closed: a command between the two would find it closed, start it again on
+// the context about to end (runLocked's life.Start is a no-op while it is
+// armed) and leave a started server whose context Close then ends (A-2 of
+// the PR 2 review). Holding t.mu over life.Close is safe: this server
+// starts no goroutine under its Life (no life.Go), so the close waits for
+// none, and runLocked takes the two locks in the same order, t.mu first.
 func (t *TimeSynchronization) MatterClose(ctx context.Context) error {
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.started = false
 	t.armTransitionLocked()
-	t.mu.Unlock()
 	return t.life.Close(ctx)
 }
 

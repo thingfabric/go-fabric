@@ -78,9 +78,9 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 }
 
 // startFailSafeLocked runs the role's FailSafeStarting when an arm finds the
-// fail-safe disarmed, before the arm is judged and recorded (an arm
-// refused afterwards, as a CASE arm while a window is open is, has run it
-// too), counted as a rollback in flight — an arm on
+// fail-safe disarmed, after the wire arm is judged ([GeneralCommissioning.judgeArmLocked]:
+// an arm refused BusyWithOtherAdmin runs none) and before it is recorded,
+// counted as a rollback in flight — an arm on
 // another goroutine waits for it in settleExpiryLocked, so nothing is armed
 // while it runs — and adds the fabrics it removed to
 // rollbackFabricRemovals. Before, the new context's rollback ran after the
@@ -196,12 +196,12 @@ var errGencommArmedForAnotherFabric = errors.New("core: GeneralCommissioning: th
 // settleArmLocked is settleExpiryLocked for an arm from sessFabric's
 // session: errGencommArmRolledBack when a rollback it settled ended that
 // session — one it ran itself over a due window, or one in flight on
-// another goroutine that it waited for (review II, R2-P1-rw-05) — or, on
-// a disarmed fail-safe, the start of the new context (startFailSafeLocked)
-// removed sessFabric. A
+// another goroutine that it waited for (review II, R2-P1-rw-05). A
 // rollback that finishes while the arm waits ran its PASE close or its
-// fabric removal after the arm's session existed. Caller holds g.mu, as
-// for settleExpiryLocked.
+// fabric removal after the arm's session existed. It starts no new
+// fail-safe context: the caller judges the arm first and then runs
+// startFailSafeLocked, which refuses an arm whose fabric that start
+// removed. Caller holds g.mu, as for settleExpiryLocked.
 //
 // paseSession names the arming PASE session (ArmOnPaseSession; 0 unnamed):
 // a named session is refused by the session closer's close only when that
@@ -243,7 +243,7 @@ func (g *GeneralCommissioning) settleArmLocked(ctx context.Context, sessFabric d
 	case (sessFabric == 0 && g.rollbackPaseCloses != paseCloses) || (sessFabric != 0 && g.rollbackFabricRemovals[sessFabric] != removals):
 		return errGencommArmRolledBack
 	}
-	return g.startFailSafeLocked(ctx, sessFabric, true)
+	return nil
 }
 
 // settleExpiryLocked returns once no fail-safe expiry is left half done: a

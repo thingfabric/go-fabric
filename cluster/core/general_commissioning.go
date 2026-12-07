@@ -674,38 +674,16 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		}
 	}
 
-	// (a) A session that is not PASE may not arm the fail-safe while a
-	// commissioning window is open and the fail-safe is not yet armed: the
-	// short window is reserved for the PASE commissioner. Mirrors matter.js
-	// GeneralCommissioningServer.ts:82-86 at db91886c (`!isFailsafeArmed &&
-	// windowStatus !== WindowNotOpen && !session.isPase` → BusyWithOtherAdmin;
-	// the PASE test is :85) and chip GeneralCommissioningCluster.cpp:424-425
-	// at 6170af84. PASE is the subject's AuthMode, so a PASE session AddNOC
-	// adopted (it carries fabric X) is still PASE here, as matter.js's
-	// `session.isPase`. A subject that holds no fail-safe was refused above
-	// (failSafeHolder). The window hook is only consulted when wired; test
-	// paths without it fall through (no window means no reservation to
-	// protect).
-	if !g.failSafeArmed && !subject.IsPASE() && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
-		return ArmFailSafeResponse{
-			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
-			DebugText: "cannot arm fail-safe over CASE while a commissioning window is open",
-		}, nil
-	}
-
-	// (b)+(c) Ownership: once the fail-safe is armed by a fabric, only that
-	// same fabric may re-arm OR disarm it — regardless of window state. A
-	// different fabric attempting either leaves the fail-safe unchanged and
-	// is rejected with BusyWithOtherAdmin. This stops fabric B from
-	// disarming fabric A's fail-safe mid-commissioning (which would roll
-	// back A's pending NOC) or hijacking A's arm. Mirrors matter.js
-	// FailsafeTimer.reArm (FailsafeTimer.ts:53-57): a fabricIndex mismatch
-	// throws, which GeneralCommissioningServer maps to BusyWithOtherAdmin.
-	if g.failSafeArmed && g.failSafeFabricIndex != sessFabric {
-		return ArmFailSafeResponse{
-			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
-			DebugText: fmt.Sprintf("fail-safe owned by fabric %d; requesting fabric %d rejected", g.failSafeFabricIndex, sessFabric),
-		}, nil
+	// The arm is judged before a new fail-safe context starts, as matter.js
+	// judges it (GeneralCommissioningServer.ts:82-88 at db91886c) before it
+	// builds the new context (:101-107): an arm refused BusyWithOtherAdmin
+	// runs no FailSafeStarting, so it rolls back no row an earlier rollback
+	// left pending, and an arm from that row's own fabric while a window is
+	// open is answered BusyWithOtherAdmin, not FAILURE
+	// (notes/review/fact-w10.md M1). The start releases
+	// g.mu, so the arm is judged again in the hold that records it.
+	if resp, done, err := g.judgeAndStartLocked(ctx, subject, sessFabric, req.ExpiryLengthSeconds != 0); done {
+		return resp, err
 	}
 
 	if req.ExpiryLengthSeconds == 0 {
@@ -829,14 +807,78 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	g.dataVersion.Bump()
 
 	g.startFailSafeWatchLocked(ctx, g.failSafeFabricIndex, g.failSafeExpiresAt)
-	// A new fail-safe context started before the arm was recorded
-	// (startFailSafeLocked, the role's FailSafeStarting), as matter.js
-	// GeneralCommissioningServer.ts:90-116 at db91886c extends the one in
-	// force (:90-95) and otherwise creates a new ServerNodeFailsafeContext
-	// (:101-107) and begins the timed commissioning (:113).
+	// A new fail-safe context started after the arm was judged and before
+	// it was recorded (startFailSafeLocked, the role's FailSafeStarting), as
+	// matter.js GeneralCommissioningServer.ts:90-116 at db91886c extends the
+	// one in force (:90-95) and otherwise creates a new
+	// ServerNodeFailsafeContext (:101-107) and begins the timed
+	// commissioning (:113).
 	g.mu.Unlock()
 	unlocked = true
 	return ArmFailSafeResponse{ErrorCode: CommissioningErrorOK}, nil
+}
+
+// judgeAndStartLocked judges the arm (judgeArmLocked) and, for an arm
+// (arming) the judgement lets through, starts a new fail-safe context on a
+// disarmed fail-safe (startFailSafeLocked) and judges again in the hold
+// that records it, since the start released g.mu. done is true with the
+// answer — a refusal or the start's error — when ArmFailSafe ends here.
+// Caller holds g.mu.
+func (g *GeneralCommissioning) judgeAndStartLocked(ctx context.Context, subject contract.Subject, sessFabric datatype.FabricIndex, arming bool) (resp any, done bool, err error) {
+	if r, refused := g.judgeArmLocked(subject, sessFabric); refused {
+		return r, true, nil
+	}
+	if !arming {
+		return nil, false, nil
+	}
+	if err := g.startFailSafeLocked(ctx, sessFabric, true); err != nil {
+		return nil, true, err
+	}
+	if r, refused := g.judgeArmLocked(subject, sessFabric); refused {
+		return r, true, nil
+	}
+	return nil, false, nil
+}
+
+// judgeArmLocked is ArmFailSafe's judgement of subject, holding a
+// fail-safe from sessFabric ([failSafeHolder]): the BusyWithOtherAdmin
+// answer and true when the arm or disarm is refused, else false. Caller
+// holds g.mu.
+func (g *GeneralCommissioning) judgeArmLocked(subject contract.Subject, sessFabric datatype.FabricIndex) (ArmFailSafeResponse, bool) {
+	// (a) A session that is not PASE may not arm the fail-safe while a
+	// commissioning window is open and the fail-safe is not yet armed: the
+	// short window is reserved for the PASE commissioner. Mirrors matter.js
+	// GeneralCommissioningServer.ts:82-86 at db91886c (`!isFailsafeArmed &&
+	// windowStatus !== WindowNotOpen && !session.isPase` → BusyWithOtherAdmin;
+	// the PASE test is :85) and chip GeneralCommissioningCluster.cpp:424-425
+	// at 6170af84. PASE is the subject's AuthMode, so a PASE session AddNOC
+	// adopted (it carries fabric X) is still PASE here, as matter.js's
+	// `session.isPase`. A subject that holds no fail-safe was refused above
+	// (failSafeHolder). The window hook is only consulted when wired; test
+	// paths without it fall through (no window means no reservation to
+	// protect).
+	if !g.failSafeArmed && !subject.IsPASE() && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
+		return ArmFailSafeResponse{
+			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
+			DebugText: "cannot arm fail-safe over CASE while a commissioning window is open",
+		}, true
+	}
+
+	// (b)+(c) Ownership: once the fail-safe is armed by a fabric, only that
+	// same fabric may re-arm OR disarm it — regardless of window state. A
+	// different fabric attempting either leaves the fail-safe unchanged and
+	// is rejected with BusyWithOtherAdmin. This stops fabric B from
+	// disarming fabric A's fail-safe mid-commissioning (which would roll
+	// back A's pending NOC) or hijacking A's arm. Mirrors matter.js
+	// FailsafeTimer.reArm (FailsafeTimer.ts:53-57): a fabricIndex mismatch
+	// throws, which GeneralCommissioningServer maps to BusyWithOtherAdmin.
+	if g.failSafeArmed && g.failSafeFabricIndex != sessFabric {
+		return ArmFailSafeResponse{
+			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
+			DebugText: fmt.Sprintf("fail-safe owned by fabric %d; requesting fabric %d rejected", g.failSafeFabricIndex, sessFabric),
+		}, true
+	}
+	return ArmFailSafeResponse{}, false
 }
 
 // failSafeWatch is one expiry watcher: its timer and the channel that
@@ -1106,14 +1148,18 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// PASE session (or unsecured channel) — Apple Home, Google Home,
 	// and chip-tool always send CommissioningComplete over CASE, so
 	// the PASE branch is purely a defence-in-depth.
-	// A subject that is not a peer reads fabric 0
-	// ([contract.Subject.AccessingFabric]) and is refused with it.
+	// Only a CASE subject with a fabric passes: a PASE session adopted onto
+	// the fabric AddNOC installed has a fabric and is still PASE
+	// (TC-CGEN-2.4 step kSendNOC), a group subject has a fabric and is no
+	// session at all, and a subject that is not a peer reads fabric 0
+	// ([contract.Subject.AccessingFabric]). On the wire the IM gate keeps a
+	// group from it already (CommissioningComplete needs Administer, which
+	// a group entry never grants); the check here holds for a host that
+	// calls the server directly (A-4 of the PR 2 review).
 	subject := contract.SubjectOf(ctx)
 	sessFabric, _ := subject.AccessingFabric()
 	g.mu.Lock()
-	// A PASE session adopted onto the fabric AddNOC installed has a
-	// fabric and is still PASE (TC-CGEN-2.4 step kSendNOC).
-	if sessFabric == 0 || subject.IsPASE() {
+	if sessFabric == 0 || subject.AuthMode != contract.AuthModeCASE {
 		g.mu.Unlock()
 		return CommissioningCompleteResponse{
 			ErrorCode: CommissioningErrorInvalidAuthentication,
@@ -1290,7 +1336,9 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	// item 1b). So a window armed now is not due, and fresh is "disarmed".
 	var err error
 	if forSession {
-		err = g.settleArmLocked(ctx, fabricIndex, paseSession)
+		if err = g.settleArmLocked(ctx, fabricIndex, paseSession); err == nil {
+			err = g.startFailSafeLocked(ctx, fabricIndex, true)
+		}
 	} else if _, err = g.settleExpiryLocked(ctx); err == nil {
 		err = g.startFailSafeLocked(ctx, fabricIndex, false)
 	}
@@ -1504,18 +1552,24 @@ func FailSafeArmedFor(failSafe func() (datatype.FabricIndex, bool), s contract.S
 // for: its accessing fabric ([contract.Subject.AccessingFabric]). Fabric 0
 // is a PASE session before AddNOC, the one subject that arms, owns and
 // matches a fail-safe without a fabric; ok is false for a subject that
-// can hold none — one that is not a peer, or a peer without a fabric that
-// is not PASE — so neither the node itself nor a subject nobody stated
-// counts as a PASE session (Fable W7 C6 A60-R). On the wire every subject
+// can hold none — one that is not a PASE or CASE session (a group, the
+// node itself, a subject nobody stated), or a CASE session without a
+// fabric — so neither the node itself nor a subject nobody stated counts
+// as a PASE session (Fable W7 C6 A60-R), and a group holds no fail-safe
+// (A-4 of the PR 2 review). On the wire every subject
 // with fabric 0 is PASE (bridge sessionSubject refuses any other without
 // a fabric, the dispatcher's CheckACL a CASE or group one): the answers
 // a peer gets are those of the fabric comparison before.
 func failSafeHolder(s contract.Subject) (datatype.FabricIndex, bool) {
-	fabric, peer := s.AccessingFabric()
-	if !peer || (fabric == 0 && !s.IsPASE()) {
+	fabric, _ := s.AccessingFabric()
+	switch s.AuthMode {
+	case contract.AuthModePASE:
+		return fabric, true
+	case contract.AuthModeCASE:
+		return fabric, fabric != 0
+	default:
 		return 0, false
 	}
-	return fabric, true
 }
 
 // PaseSessionAutoArmSeconds is the default fail-safe window duration

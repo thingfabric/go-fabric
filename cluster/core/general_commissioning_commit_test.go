@@ -220,3 +220,42 @@ func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	}
 	_ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
 }
+
+// TestGencomm_AGroupSubjectHoldsNoFailSafe pins A-4 of the PR 2 review: a
+// group subject on the fail-safe's fabric neither commits the
+// commissioning — CommissioningComplete answers InvalidAuthentication and
+// the row stays pending — nor arms, disarms or matches the fail-safe. The
+// IM gate keeps a group from these commands on the wire (they need
+// Administer); this holds for a host that calls the server directly.
+func TestGencomm_AGroupSubjectHoldsNoFailSafe(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	st := newRowStore(memstore.New())
+	r := newRowRig(t, st, nil)
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, r.oc)
+	group := contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: idx}
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x04, nil)
+	if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorInvalidAuthentication {
+		t.Fatalf("CommissioningComplete from a group = %+v, %v; want InvalidAuthentication", resp, err)
+	}
+	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 || fabrics[0].Pending == mstore.FabricCommitted {
+		t.Fatalf("fabrics = %+v after a group's CommissioningComplete, want fabric %d pending", fabrics, idx)
+	}
+	for _, seconds := range []uint16{0, 60} {
+		if resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds}); err == nil {
+			t.Fatalf("ArmFailSafe(%d) from a group = %+v, want an error", seconds, resp)
+		}
+	}
+	if fabric, armed := r.gc.FailSafeFabric(); !armed || fabric != idx {
+		t.Fatalf("FailSafeFabric = %d, %v after the group's arms; want armed for %d", fabric, armed, idx)
+	}
+	if core.FailSafeArmedFor(r.gc.FailSafeFabric, group) {
+		t.Fatal("FailSafeArmedFor answered true for a group subject")
+	}
+	if !r.commissioningComplete(ctx, t, idx) {
+		t.Fatalf("CommissioningComplete over CASE of fabric %d failed", idx)
+	}
+}

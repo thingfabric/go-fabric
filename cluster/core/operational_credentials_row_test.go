@@ -657,6 +657,78 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	r.armOver(ctx, t, idx+1, 0)
 }
 
+// TestRow_RefusedArmLeavesThePendingRow is fact-w10 M1 (fix round of
+// PR 2): an ArmFailSafe is judged before a new fail-safe context starts,
+// as matter.js judges it before it builds the context. An AddNOC's fabric
+// whose rollback failed stays pending; while a commissioning window is
+// open, a CASE arm — from another fabric's session or from that fabric's
+// own — is answered BusyWithOtherAdmin and runs no FailSafeStarting: the
+// row stays pending and no fabric removal is reported. Once the window is
+// closed, the arm from the fabric's own session rolls the row back and
+// arms nothing (R2-P2-dr-noc-04, unchanged).
+func TestRow_RefusedArmLeavesThePendingRow(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	st := newRowStore(memstore.New())
+	r := newRowRig(t, st, nil)
+	var windowOpen atomic.Bool
+	r.gc.SetIsCommissioningWindowOpenForTest(windowOpen.Load)
+	var starts atomic.Int32
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, r.oc)
+	st.setFault(failOn("RemoveFabric", "RollbackFabric"))
+	r.armOver(ctx, t, idx, 0) // the fail-safe ends; its rollback fails
+	st.setFault(nil)
+	pending := func(when string) {
+		t.Helper()
+		fabrics, _ := st.ListFabrics(ctx)
+		if len(fabrics) != 1 || fabrics[0].Pending == mstore.FabricCommitted {
+			t.Fatalf("%s: fabrics = %+v, want fabric %d still pending", when, fabrics, idx)
+		}
+		if n := r.removed.Load(); n != 0 {
+			t.Fatalf("%s: the fabric-removed hook fired %d time(s)", when, n)
+		}
+	}
+	pending("after the failed rollback")
+	windowOpen.Store(true)
+	r.gc.SetOnFailSafeStartingForTest(func(ctx context.Context) []datatype.FabricIndex {
+		starts.Add(1)
+		return r.oc.PrepareFreshFailSafe(ctx)
+	})
+	for _, c := range []struct {
+		name   string
+		fabric datatype.FabricIndex
+	}{
+		{"another fabric's session", idx + 1},
+		{"the pending fabric's own session", idx},
+	} {
+		resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: c.fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {
+			t.Fatalf("%s: ArmFailSafe while a window is open = %+v, %v; want BusyWithOtherAdmin", c.name, resp, err)
+		}
+		pending(c.name)
+		if n := starts.Load(); n != 0 {
+			t.Fatalf("%s: the refused arm ran FailSafeStarting %d time(s)", c.name, n)
+		}
+		if fabric, armed := r.gc.FailSafeFabric(); armed {
+			t.Fatalf("%s: fail-safe armed for fabric %d after a refused arm", c.name, fabric)
+		}
+	}
+	windowOpen.Store(false)
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+	if err == nil && resp.(core.ArmFailSafeResponse).ErrorCode == core.CommissioningErrorOK {
+		t.Errorf("ArmFailSafe over fabric %d answered OK although its start removed that fabric", idx)
+	}
+	if n := starts.Load(); n != 1 {
+		t.Errorf("the arm with no window open ran FailSafeStarting %d time(s), want once", n)
+	}
+	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
+		t.Fatalf("%d fabrics after the arm with no window open, want the pending one rolled back", len(fabrics))
+	}
+}
+
 // TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle is
 // R2-P2-rr-dev-01: an AddNOC's fabric whose rollback failed at the
 // fail-safe's end, and fails again at the fresh start, keeps its row
