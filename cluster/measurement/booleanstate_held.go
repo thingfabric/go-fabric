@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // HeldBooleanStateConfig carries the construction parameters of a
@@ -59,23 +60,24 @@ func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) 
 
 // Set is [specserver.Server.Set], serialised with the StateChange it emits.
 func (s *HeldBooleanState) Set(attrID datatype.AttributeID, value any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value})
+	return s.SetAttributesFrom(contract.OriginHostSet, specbase.Values{attrID: value})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]
 // ([specserver.Server.SetAttributes]), serialised with the StateChange it emits.
-func (s *HeldBooleanState) SetAttributes(values map[datatype.AttributeID]any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, values)
+func (s *HeldBooleanState) SetAttributes(patch specserver.Patch) error {
+	return s.SetAttributesFrom(contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [specserver.Server.SetAttributesFrom]; with ChangeEvent a
 // change of StateValue then emits StateChange with the value this set
 // stored.
-func (s *HeldBooleanState) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
+func (s *HeldBooleanState) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	s.setMu.Lock()
 	defer s.setMu.Unlock()
 	before, _ := s.Value(bsdef.AttrStateValue)
-	if err := s.Server.SetAttributesFrom(origin, values); err != nil {
+	if err := s.Server.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
 		return err
 	}
 	if !s.emits {

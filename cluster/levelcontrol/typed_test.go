@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // typedOnOff is the endpoint's On/Off state a held server couples to: it
@@ -306,7 +307,7 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 				mu.Lock()
 				reported, reports = nil, 0
 				mu.Unlock()
-				if err := srv.SetAttributes(c.set); err != nil {
+				if err := srv.SetAttributes(specbase.Values(c.set)); err != nil {
 					t.Fatalf("%s: %v", c.name, err)
 				}
 				for id, v := range c.set {

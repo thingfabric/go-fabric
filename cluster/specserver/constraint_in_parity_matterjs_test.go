@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfg "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
@@ -156,7 +157,7 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 			if v, _ := srv.Value(c.active); v == nil {
 				t.Errorf("refused Set cleared the value")
 			}
-			if err := srv.SetAttributes(map[datatype.AttributeID]any{c.active: c.outsider, c.list: []any{c.outsider}}); err != nil {
+			if err := srv.SetAttributes(specbase.Values{c.active: c.outsider, c.list: []any{c.outsider}}); err != nil {
 				t.Errorf("SetAttributes of an outsider with a list holding it: %v", err)
 			}
 		})

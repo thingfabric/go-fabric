@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
@@ -209,7 +210,7 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	a.dptzStreams = slices.Clone(cfg.DptzStreams)
 	a.skipTakenPresetID()
 	a.movement = avdef.PhysicalMovementIdle // :68
-	if err := srv.SetAttributes(a.served(a.snapshot())); err != nil {
+	if err := srv.SetAttributes(specbase.Values(a.served(a.snapshot()))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvSettingsConfig, err)
 	}
 	return a, nil
@@ -312,7 +313,7 @@ func (a *AvSettings) change(origin contract.Origin, edit func() []datatype.Attri
 	for _, id := range ids {
 		values[id] = all[id]
 	}
-	if err := a.srv.SetAttributesFrom(origin, a.served(values)); err != nil {
+	if err := a.srv.SetAttributesFrom(origin, specbase.Values(a.served(values))); err != nil {
 		return fmt.Errorf("camera: CameraAvSettingsUserLevelManagement: %w", err)
 	}
 	a.mu.Lock()
@@ -854,7 +855,8 @@ func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, err
 // holds at most MaxPresets presets ([specserver.ErrInvalidValue]). All or
 // nothing: a value the store refuses leaves every attribute and the
 // server's state as they were.
-func (a *AvSettings) SetAttributes(values map[datatype.AttributeID]any) error {
+func (a *AvSettings) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {

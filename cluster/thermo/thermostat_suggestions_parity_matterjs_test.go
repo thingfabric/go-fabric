@@ -47,6 +47,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/tlv"
@@ -277,7 +278,7 @@ func (c *suggestCase) activate(handle []byte) {
 // set is ctx.set: the application's change, its re-evaluation settled.
 func (c *suggestCase) set(values map[datatype.AttributeID]any) {
 	c.t.Helper()
-	if err := c.srv.SetAttributes(values); err != nil {
+	if err := c.srv.SetAttributes(specbase.Values(values)); err != nil {
 		c.t.Fatalf("SetAttributes %v: %v", values, err)
 	}
 	c.settle()
@@ -1293,13 +1294,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				}
 				t.Run("keeps the preset on a write of "+inactiveName+" and leaves it on a write of "+activeName, func(t *testing.T) {
 					srv := occupancyOnline(t, occupied)
-					if err := srv.SetAttributes(map[datatype.AttributeID]any{inactive: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(specbase.Values{inactive: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); !bytes.Equal(h, presetA) {
 						t.Errorf("ActivePresetHandle %x after a write of %s, want %x", h, inactiveName, presetA)
 					}
-					if err := srv.SetAttributes(map[datatype.AttributeID]any{active: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(specbase.Values{active: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); h != nil {

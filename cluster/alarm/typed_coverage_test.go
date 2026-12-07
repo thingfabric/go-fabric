@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -41,10 +42,10 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
 	srv := newFull(t, &device{})
-	if err := srv.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v, want nil", err)
+	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[datatype.AttributeID]any{smokedef.AttrDeviceMuted: uint8(1)})
+	err := srv.SetAttributes(specbase.Values{smokedef.AttrDeviceMuted: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}

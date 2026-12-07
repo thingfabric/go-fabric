@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 type sink struct {
@@ -213,7 +214,7 @@ func TestServerSet(t *testing.T) {
 	if err := srv.Set(hepa.AttrCondition, uint8(30)); err != nil || srv.MatterDataVersion() != v1 {
 		t.Errorf("an equal value changes nothing: %v", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		hepa.AttrChangeIndication: hepa.ChangeIndicationOk,
 		hepa.AttrCondition:        uint8(100),
 		hepa.AttrLastChangedTime:  uint32(3),
@@ -245,7 +246,7 @@ func TestServerSet(t *testing.T) {
 		}
 	}
 	// A refused value in a batch stores none of the batch.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("batch: %v", err)
 	}
 	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); got != uint8(100) || len(seen) != 2 {

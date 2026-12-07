@@ -11,6 +11,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // TestTypedSetRules: every rule of the host's Set — the served attributes,
@@ -21,7 +22,7 @@ func TestTypedSetRules(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
 	s := def.Wrap(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(3))}); !errors.Is(err, boolcfg.ErrInvalidConfig) {

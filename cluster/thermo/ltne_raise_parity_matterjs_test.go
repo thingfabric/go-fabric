@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_LocalTemperatureNotExposed: with LTNE the
@@ -30,7 +30,7 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	if got := rec.take(); len(got) != 0 {
 		t.Fatalf("events %+v under LTNE, want none", got)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); got != nil {

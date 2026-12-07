@@ -13,7 +13,7 @@ import (
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -33,7 +33,8 @@ var (
 // [specserver.ErrInvalidValue]), stored and reported; no LastChangedTimeWriter is
 // called. DegradationDirection and ReplacementProductList are the
 // configuration's: a different value is refused ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -50,7 +51,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 			}
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // productsOf is a ReplacementProductList as a host gives it — either

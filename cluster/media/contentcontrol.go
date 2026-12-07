@@ -140,7 +140,8 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ContentControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ContentControlServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	return s.setAttributes(values)
 }
 

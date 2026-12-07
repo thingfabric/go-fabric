@@ -34,7 +34,8 @@ var (
 // — before any is applied, and reported as one change; EstimatedEndTime
 // follows [Server.SetEstimatedEndTime] (its quiet reporting), and a null
 // CurrentArea makes it null too.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var (
 		areas    []sa.AreaStruct
 		mapList  []sa.MapStruct

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 func hepaInstance(t *testing.T) *specserver.Elements {
@@ -144,7 +145,7 @@ func TestSelfHeld(t *testing.T) {
 	var _ specserver.BeforeWriteSetter = &s.SelfHeld
 	var _ contract.EventReceiver = &s.SelfHeld
 
-	if err := s.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(10)}); err != nil {
+	if err := s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(10) {
@@ -158,7 +159,7 @@ func TestSelfHeld(t *testing.T) {
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(100) {
 		t.Errorf("Condition %v after the server's ResetCondition", v)
 	}
-	_ = s.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(10)})
+	_ = s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)})
 	called := false
 	if err := s.Handle(hepa.CmdResetCondition, func(context.Context, any) (any, error) { called = true; return nil, nil }); err != nil {
 		t.Fatal(err)

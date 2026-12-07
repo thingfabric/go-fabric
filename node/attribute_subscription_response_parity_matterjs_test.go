@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -109,7 +110,7 @@ func TestAttributeSubscriptionResponseParity(t *testing.T) {
 			levelcontrol.AttrOnLevel: uint64(100), levelcontrol.AttrStartUpCurrentLevel: uint64(7),
 		}
 		if err := s.m.pair.Device.Act(func(*node.Node) error {
-			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(five)
+			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(specbase.Values(five))
 		}); err != nil {
 			t.Fatal(err)
 		}

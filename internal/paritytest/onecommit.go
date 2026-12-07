@@ -13,8 +13,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // OneCommitSetter is a cluster server a host sets attributes of
@@ -22,7 +24,7 @@ import (
 // them ([contract.AttributeChangeNotifier]).
 type OneCommitSetter interface {
 	MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
-	SetAttributes(values map[datatype.AttributeID]any) error
+	SetAttributes(patch specserver.Patch) error
 	OnAttributeChange(cb func(change contract.Change)) (unsubscribe func())
 }
 
@@ -91,7 +93,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 			mu.Unlock()
 		})
 	}
-	err := srv.SetAttributes(values)
+	err := srv.SetAttributes(specbase.Values(values))
 	unsubscribe()
 	unreport()
 	mu.Lock()

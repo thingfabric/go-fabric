@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -42,7 +43,7 @@ func ojcw() jfadef.OpenJointCommissioningWindowRequest {
 
 func setAdminIndex(t *testing.T, a *Administrator, idx datatype.FabricIndex) {
 	t.Helper()
-	if err := a.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
+	if err := a.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
 		t.Fatal(err)
 	}
 }

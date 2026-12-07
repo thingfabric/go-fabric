@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -42,7 +43,7 @@ func TestTypedBindingServer(t *testing.T) {
 	// The host's own change: stored and told, every fabric's entries as
 	// given.
 	set := []core.TargetStruct{{Node: 7, Endpoint: 1, FabricIndex: 1}, {Group: 3, FabricIndex: 2}}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: set}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: set}); err != nil {
 		t.Fatal(err)
 	}
 	if got := coreEntries(b); !slices.Equal(got, set) {
@@ -54,7 +55,7 @@ func TestTypedBindingServer(t *testing.T) {
 	// The generated form is checked against the definition: a group 0 is
 	// refused and nothing changes.
 	bad := []bindingdef.TargetStruct{{Group: new(datatype.GroupID(0)), FabricIndex: 1}}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an invalid list: %v", err)
 	}
 	if got := coreEntries(b); len(got) != 2 {
@@ -63,7 +64,7 @@ func TestTypedBindingServer(t *testing.T) {
 	if err := s.Set(bindingdef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := b.SetAttributes(specbase.Values{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("FeatureMap: %v, want ErrNotServed", err)
 	}
 

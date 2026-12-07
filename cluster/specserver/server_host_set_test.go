@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	eem "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
@@ -39,7 +40,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 
 	// A coherent new state the stored range would refuse.
 	s := newSrv(t)
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(150)}); err != nil {
+	if err := s.SetAttributes(specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(150)}); err != nil {
 		t.Errorf("SetAttributes{min 100, max 200, measured 150} over {0, 50, 20}: %v, want nil", err)
 	}
 	if v, _ := s.Value(tm.AttrMeasuredValue); v != int16(150) {
@@ -49,7 +50,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	// An incoherent new state the stored range would admit: judged as
 	// New judges it, against the patch's own siblings.
 	s = newSrv(t)
-	err := s.SetAttributes(map[datatype.AttributeID]any{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20)})
+	err := s.SetAttributes(specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes{min 100, max 200, measured 20}: %v, want ErrInvalidValue", err)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -236,7 +237,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	if s.Serves(evse.AttrUserMaximumChargeCurrent) {
 		values[evse.AttrUserMaximumChargeCurrent] = int64(0)
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
 	return s, nil

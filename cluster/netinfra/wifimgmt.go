@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // WiFiNetworkManagement (0x0451) after connectedhomeip
@@ -166,7 +167,7 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ssid, passphrase []byte) er
 	}
 	// The values are inside the definition's constraints (checked above),
 	// which is all SetAttributes checks: it refuses none of them.
-	return s.srv.SetAttributes(changes)
+	return s.srv.SetAttributes(specbase.Values(changes))
 }
 
 // ClearNetworkCredentials drops the credentials (:62-72): Ssid and
@@ -186,7 +187,7 @@ func (s *WiFiManagementServer) ClearNetworkCredentials() error {
 	s.mu.Unlock()
 	// Null is inside the definition of both attributes, which is all
 	// SetAttributes checks.
-	return s.srv.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
+	return s.srv.SetAttributes(specbase.Values{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
 }
 
 // HasNetworkCredentials reports whether credentials are set
@@ -236,7 +237,8 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // PassphraseSurrogate are the credentials' ([specserver.ErrNotHeld] for a value
 // other than the one served), set through
 // [WiFiManagementServer.SetNetworkCredentials].
-func (s *WiFiManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *WiFiManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {

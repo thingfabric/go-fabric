@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
@@ -26,7 +27,7 @@ func TestTypedSetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(specbase.Values{0x7F: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := dwa.Wrap(srv)

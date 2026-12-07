@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -135,7 +136,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 	if got[0].endpoint != 7 || got[0].data.(tdef.SetpointChangeEvent).CurrentSetpoint != 2100 {
 		t.Errorf("command event %+v", got[0])
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrLocalTemperature: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrLocalTemperature: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	got = rec.take()
@@ -278,7 +279,7 @@ func TestOccupancyChangeFromSetAttributes(t *testing.T) {
 	t.Parallel()
 	c := onlineEvents(t, fullConfig())
 	c.record()
-	if err := c.srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrOccupancy: uint8(0)}); err != nil {
+	if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupancy: uint8(0)}); err != nil {
 		t.Fatal(err)
 	}
 	got := c.rec.take()

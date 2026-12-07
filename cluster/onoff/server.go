@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
@@ -228,7 +229,7 @@ func New(cfg Config) (*Server, error) {
 	for id, v := range cfg.Initial {
 		initial[id] = v
 	}
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	// OnOffServer.ts:34-38: lighting, not after a software update, not
@@ -319,7 +320,7 @@ func (s *Server) store(st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
-	_ = s.srv.SetAttributesFrom(contract.OriginCommand, values) // every value is one the model admits
+	_ = s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
 }
 
 // command wraps one command's logic in the queue and the
@@ -796,7 +797,7 @@ func (*Server) MatterStart(context.Context) error { return nil }
 // it: the command wins its own attribute, and the host's echo of the very
 // change carries the same value.
 func (s *Server) Set(on bool) {
-	_ = s.SetAttributes(map[datatype.AttributeID]any{onoffdef.AttrOnOff: on})
+	_ = s.SetAttributes(specbase.Values{onoffdef.AttrOnOff: on})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -805,8 +806,8 @@ func (s *Server) Set(on bool) {
 // attributes. A change of OnOff drops a pending scene apply (:62,
 // onOff$Changed); no timer moves and the [Sink] is not called. It takes
 // the state lock only, as Set does.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, values)
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	return s.SetAttributesFrom(contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [Server.SetAttributes] reported with origin: the
@@ -815,11 +816,12 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 // `onOff.state.onOff = …` in the command's transaction
 // (LevelControlServer.ts:597-617) — is reported as
 // [contract.OriginCommand], not as the host's Set (issue #658).
-func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := s.srv.SetAttributesFrom(origin, values); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
 		return err
 	}
 	if s.OnOff() != before {

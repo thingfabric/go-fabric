@@ -45,7 +45,8 @@ var (
 // nothing —, StartUpCurrentLevel is the server's, and MinLevel and
 // MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make([]attrSet, 0, len(ids))
 	for _, id := range ids {

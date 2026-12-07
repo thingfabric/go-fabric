@@ -54,6 +54,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // FeatureReset is the Reset feature (RESET), bit 0 in every derivation.
@@ -281,7 +282,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)

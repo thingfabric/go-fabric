@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -366,7 +367,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 		{Latch: &spec.Nullable[bool]{Value: true}},
 		{Speed: ptr(closuredef.ThreeLevelAutoLow)},
 	} {
-		if err := ps.SetAttributes(map[datatype.AttributeID]any{closuredef.AttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := ps.SetAttributes(specbase.Values{closuredef.AttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("PS-only report %+v: %v, want ErrInvalidValue", st, err)
 		}
 	}
@@ -375,7 +376,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(true), nil)); got != im.StatusSuccess {
 		t.Fatalf("MoveTo latch = %v", got)
 	}
-	err := s.SetAttributes(map[datatype.AttributeID]any{closuredef.AttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
+	err := s.SetAttributes(specbase.Values{closuredef.AttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
 		Position: &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closuredef.CurrentPositionFullyClosed},
 		Latch:    &spec.Nullable[bool]{Value: true},
 		Speed:    ptr(closuredef.ThreeLevelAutoHigh),

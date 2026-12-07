@@ -148,7 +148,8 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *PlaybackServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *PlaybackServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	return s.setAttributes(values)
 }
 

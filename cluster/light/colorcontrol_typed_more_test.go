@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // fullColorControl is a ColorControl server with every feature, under
@@ -39,7 +40,7 @@ func TestColorControlSetStartUpMireds(t *testing.T) {
 	defer s.OnChanged(func(_ ccdef.State, change contract.Change) { ids := change.Attributes; changes = append(changes, ids) })()
 
 	set := func(v any) error {
-		return srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrStartUpColorTemperatureMireds: v})
+		return srv.SetAttributes(specbase.Values{ccdef.AttrStartUpColorTemperatureMireds: v})
 	}
 	if err := set(uint16(300)); err != nil {
 		t.Fatal(err)
@@ -68,7 +69,7 @@ func TestColorControlSetStartUpMireds(t *testing.T) {
 func TestColorControlSetColourModes(t *testing.T) {
 	t.Parallel()
 	s, srv := fullColorControl(t)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		ccdef.AttrEnhancedColorMode:  uint8(light.ColorModeEnhancedHueSaturation),
 		ccdef.AttrEnhancedCurrentHue: uint16(40000),
 	}); err != nil {
@@ -79,7 +80,7 @@ func TestColorControlSetColourModes(t *testing.T) {
 		st.ColorMode != ccdef.ColorModeCurrentHueAndCurrentSaturation || st.EnhancedCurrentHue != 40000 {
 		t.Errorf("after EnhancedColorMode alone: %+v", st)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		ccdef.AttrColorMode:         uint8(light.ColorModeXY),
 		ccdef.AttrEnhancedColorMode: uint8(light.ColorModeXY),
 		ccdef.AttrCurrentX:          uint16(20000),
@@ -100,7 +101,7 @@ func TestColorControlSetRefusesAModeWithoutItsFeature(t *testing.T) {
 	t.Parallel()
 	s := typedColorControl(t) // HS and CT only
 	before := s.Get()
-	err := s.Underlying().(*light.ColorControlServer).SetAttributes(map[datatype.AttributeID]any{ccdef.AttrColorMode: uint8(light.ColorModeXY)})
+	err := s.Underlying().(*light.ColorControlServer).SetAttributes(specbase.Values{ccdef.AttrColorMode: uint8(light.ColorModeXY)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("ColorMode XY without XY: %v, want ErrInvalidValue", err)
 	}

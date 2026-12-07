@@ -268,7 +268,8 @@ func (*Server) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) 
 // OperationMode, ControlMode) are the [pumpdef.StateSource]'s — the host reports
 // a change through it — and the limits are fixed by [Config.Limits].
 // Each refuses with [specserver.ErrNotHeld]; an empty map changes nothing.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := s.inst.CheckSet(id, values[id], nil); err != nil {

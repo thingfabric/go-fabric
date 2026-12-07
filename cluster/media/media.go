@@ -59,6 +59,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // Construction errors; each error a constructor returns wraps one of these
@@ -344,7 +345,7 @@ func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[data
 	if err != nil {
 		return err
 	}
-	if err := srv.SetAttributes(vals); err != nil {
+	if err := srv.SetAttributes(specbase.Values(vals)); err != nil {
 		return err
 	}
 	s.state = clone(st)
@@ -383,7 +384,7 @@ func (s *stateful[S]) SetState(st S) error {
 func (s *stateful[S]) setAttributes(values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
 		return err
 	}
 	s.state = s.clone(s.read(s.srv))
@@ -396,7 +397,7 @@ func (s *stateful[S]) commitLocked(origin contract.Origin, st S) error {
 	if err != nil {
 		return err
 	}
-	if err := s.srv.SetAttributesFrom(origin, vals); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values(vals)); err != nil {
 		return err
 	}
 	s.state = s.clone(st)

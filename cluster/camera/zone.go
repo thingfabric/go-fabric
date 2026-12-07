@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
@@ -185,7 +186,7 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 			served[id] = v
 		}
 	}
-	if err := srv.SetAttributes(served); err != nil {
+	if err := srv.SetAttributes(specbase.Values(served)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrZonesConfig, err)
 	}
 	return z, nil
@@ -329,13 +330,14 @@ func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 // SetSensitivity is chip's SetSensitivity (:207-224): the host's change,
 // 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise).
 func (z *Zones) SetSensitivity(v uint8) error {
-	return z.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrSensitivity: v})
+	return z.SetAttributes(specbase.Values{zmdef.AttrSensitivity: v})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of Sensitivity (1 to SensitivityMax); the limits are the
 // configuration's and Zones and Triggers the server's ([specserver.ErrNotHeld]).
-func (z *Zones) SetAttributes(values map[datatype.AttributeID]any) error {
+func (z *Zones) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != zmdef.AttrSensitivity {
 			return fmt.Errorf("%w: camera: ZoneManagement attribute 0x%04X is the server's", specserver.ErrNotHeld, id)
@@ -356,7 +358,7 @@ func (z *Zones) SetAttributes(values map[datatype.AttributeID]any) error {
 	z.mu.Lock()
 	z.sensitivity = s
 	z.mu.Unlock()
-	return z.srv.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrSensitivity: s})
+	return z.srv.SetAttributes(specbase.Values{zmdef.AttrSensitivity: s})
 }
 
 // zoneTables is the state a command changes: Zones, Triggers and the
@@ -387,7 +389,7 @@ func (z *Zones) change(attrID datatype.AttributeID, edit func(*zoneTables)) erro
 	if attrID == zmdef.AttrTriggers {
 		v = spec.List[zmdef.ZoneTriggerControlStruct](nonNil(t.triggers))
 	}
-	if err := z.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{attrID: v}); err != nil {
+	if err := z.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{attrID: v}); err != nil {
 		return commitError(fmt.Errorf("camera: ZoneManagement: %w", err))
 	}
 	z.mu.Lock()

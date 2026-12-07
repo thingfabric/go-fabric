@@ -258,7 +258,8 @@ func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // (node/nonvolatile.go:583) — not a runtime set. Every other attribute is
 // the interface's ([specserver.ErrNotHeld]); nothing is set unless every
 // value is accepted.
-func (n *NetworkCommissioning) SetAttributes(values map[datatype.AttributeID]any) error {
+func (n *NetworkCommissioning) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	enabled, set, err := netcommInterfaceEnabledOf(netcommInst, values)
 	if err != nil || !set {
 		return err

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -362,7 +363,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after a limit write that moved the setpoint in effect, want 01", h)
 	}
 	// The application's limit change moves it again and keeps the preset.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readInt16(t, srv, tdef.AttrOccupiedHeatingSetpoint); got != 2050 {
@@ -372,7 +373,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after the application's limit change moved the setpoint, want 01", h)
 	}
 	// Its direct write of the setpoint ends the preset.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {

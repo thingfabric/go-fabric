@@ -42,6 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // State is the cluster's changing state.
@@ -293,7 +294,7 @@ func (s *Server) setState(origin contract.Origin, st State, extra map[datatype.A
 	s.mu.Lock()
 	s.last = st
 	s.mu.Unlock()
-	return s.srv.SetAttributesFrom(origin, values)
+	return s.srv.SetAttributesFrom(origin, specbase.Values(values))
 }
 
 // MatterRead resolves an attribute.

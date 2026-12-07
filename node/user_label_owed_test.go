@@ -10,10 +10,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -47,7 +47,7 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 		t.Fatal("no UserLabel server")
 	}
 	st.refuse.Store(true)
-	if err := setter.SetAttributes(map[datatype.AttributeID]any{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}); err != nil {
+	if err := setter.SetAttributes(specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}); err != nil {
 		t.Fatal(err)
 	}
 	served := dispatchRead(t, n, attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList))

@@ -298,7 +298,8 @@ func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID datatype.Co
 // read from the host's [EcosystemDirectory], which tells a change with
 // [EcosystemInformation.DirectoryChanged]. Each refuses with
 // [specserver.ErrNotHeld]; an empty map changes nothing.
-func (e *EcosystemInformation) SetAttributes(values map[datatype.AttributeID]any) error {
+func (e *EcosystemInformation) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := e.CheckSet(id, values[id], nil); err != nil {

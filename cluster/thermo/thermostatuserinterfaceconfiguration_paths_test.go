@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // keypadStorePaths is every way a host or a controller stores
@@ -27,10 +27,10 @@ var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.K
 		return srv.Set(tsuic.AttrKeypadLockout, v)
 	},
 	"SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.SetAttributes(map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: v})
+		return srv.SetAttributes(specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	"SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: v})
+		return srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	"MatterWrite": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint64(v))

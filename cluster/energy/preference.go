@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
@@ -117,7 +118,8 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 // nothing — an index into its list, CONSTRAINT_ERROR otherwise, as a
 // controller's write ([ErrIndex]). The lists are the configuration's
 // ([specserver.ErrNotHeld]). No PreferenceChanger is asked.
-func (s *PreferenceServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *PreferenceServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for id, v := range values {
 		n, ok := s.lengths[id]
 		if !ok {
@@ -131,7 +133,7 @@ func (s *PreferenceServer) SetAttributes(values map[datatype.AttributeID]any) er
 			return fmt.Errorf("%w: attribute 0x%04X index %d, list of %d", ErrIndex, id, index, n)
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // preferenceSink applies the index rule to a controller's write and tells

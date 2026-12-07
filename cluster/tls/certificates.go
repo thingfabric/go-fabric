@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The spec's bounds (connectedhomeip TLSCertificateManagementCluster.cpp
@@ -171,7 +172,7 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 	values := c.listValues()
 	values[tcmdef.AttrMaxRootCertificates] = cfg.MaxRootCertificates
 	values[tcmdef.AttrMaxClientCertificates] = cfg.MaxClientCertificates
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCertificateConfig, err)
 	}
 	return c, nil
@@ -267,7 +268,7 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 func (c *CertificateManagement) publish() {
 	var values map[datatype.AttributeID]any
 	c.locked(func() { values = c.listValues() })
-	_ = c.srv.SetAttributesFrom(contract.OriginCommand, values)
+	_ = c.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values))
 }
 
 func cloneRecord(r certificateRecord) certificateRecord {

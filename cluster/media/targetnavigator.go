@@ -65,7 +65,8 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *TargetsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *TargetsServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	return s.setAttributes(values)
 }
 

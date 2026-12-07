@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // LaundryWasherControls features.
@@ -131,7 +132,7 @@ func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 		values[lwc.AttrSupportedRinses] = uintList[lwc.NumberOfRinsesEnum](slices.Clone(s.rinses))
 		values[lwc.AttrNumberOfRinses] = cfg.NumberOfRinses
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
 	}
 	if s.HasFeature("SPIN") {
@@ -279,7 +280,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 	if cfg.SelectedDrynessLevel != nil {
 		level = *cfg.SelectedDrynessLevel
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		ldc.AttrSupportedDrynessLevels: uintList[ldc.DrynessLevelEnum](slices.Clone(s.levels)),
 		ldc.AttrSelectedDrynessLevel:   level,
 	}); err != nil {

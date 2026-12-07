@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -267,7 +268,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
 		t.Errorf("no border router = %v", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set = %v, want ErrNotHeld", err)
 	}
 }

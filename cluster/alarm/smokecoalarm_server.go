@@ -319,7 +319,8 @@ func New(cfg Config) (*Server, error) {
 // SetAttributes implements specserver.AttributeSetter: every attribute is the
 // StateSource's — the host changes the alarm there and notifies through
 // the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (*Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: alarm: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
 	}

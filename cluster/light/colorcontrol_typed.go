@@ -49,7 +49,8 @@ var (
 // CoupleColorTempToLevelMinMireds and the colour points are the
 // configuration's: a value other than the one they read is refused with
 // [specserver.ErrNotHeld].
-func (s *ColorControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ColorControlServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked, err := s.checkSet(values)
 	if err != nil || len(checked) == 0 {
 		return err

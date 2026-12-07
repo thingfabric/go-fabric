@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -160,7 +161,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cfg.WattRating != nil {
 		values[mwo.AttrWattRating] = *cfg.WattRating
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrMicrowaveValue, err)
 	}
 	if s.HasFeature("PWRNUM") {
@@ -366,7 +367,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 		return nil, hostError("SetCookingParameters", err)
 	}
 	// On success CookTime becomes the requested one (:312-315).
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, values)
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values))
 }
 
 // addMoreTime is chip's HandleAddMoreTime
@@ -391,7 +392,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if err := s.oven.ModifyCookTime(ctx, final); err != nil {
 		return nil, hostError("AddMoreTime", err)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{mwo.AttrCookTime: final})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{mwo.AttrCookTime: final})
 }
 
 // hostError is the answer to the host's refusal of cmd: the status a

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 func TestAvStreamConfigRules(t *testing.T) {
@@ -197,7 +198,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		wantCode(t, "allocate", st, im.StatusSuccess)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
 		wantCode(t, "modify", st, im.StatusInvalidInState)
-		if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrSnapshotCapabilities: spec.List[csdef.SnapshotCapabilitiesStruct]{}}); err != nil {
+		if err := a.SetAttributes(specbase.Values{csdef.AttrSnapshotCapabilities: spec.List[csdef.SnapshotCapabilitiesStruct]{}}); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
@@ -207,7 +208,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		a, m := newChipAvStream(t, func(cfg *camera.AvStreamConfig) { cfg.MaxSnapshotSize = 4 })
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "allocate", st, im.StatusSuccess)
-		if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
+		if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
 		}
 		req := csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)}
@@ -224,22 +225,22 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 
 func TestAvStreamHostRules(t *testing.T) {
 	a, _ := newChipAvStream(t)
-	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrAllocatedVideoStreams: spec.List[csdef.VideoStreamStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := a.SetAttributes(specbase.Values{csdef.AttrAllocatedVideoStreams: spec.List[csdef.VideoStreamStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
 	// The aspect ratio (:1150-1167): 1280x960 is 4:3 on a 16:9 sensor.
 	wantCode(t, "4:3", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X2: 1280, Y2: 960}), im.StatusConstraintError)
-	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := a.SetAttributes(specbase.Values{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("host 4:3: %v", err)
 	}
 	// A new sensor in the same change is the one the rule reads.
-	if err := a.SetAttributes(map[datatype.AttributeID]any{
+	if err := a.SetAttributes(specbase.Values{
 		csdef.AttrVideoSensorParams: csdef.VideoSensorParamsStruct{SensorWidth: 1280, SensorHeight: 960, MaxFps: 30, MaxHdrfps: ptr(uint16(30))}, // MaxHDRFPS is "HDR" (R2-P6-par-1304)
 		csdef.AttrViewport:          csdef.ViewportStruct{X2: 1280, Y2: 960},
 	}); err != nil {
 		t.Fatalf("4:3 sensor: %v", err)
 	}
-	if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageRecording}}); err != nil {
+	if err := a.SetAttributes(specbase.Values{csdef.AttrStreamUsagePriorities: []csdef.StreamUsageEnum{csdef.StreamUsageRecording}}); err != nil {
 		t.Fatal(err)
 	}
 	if p := a.StreamUsagePriorities(); len(p) != 1 || p[0] != csdef.StreamUsageRecording {

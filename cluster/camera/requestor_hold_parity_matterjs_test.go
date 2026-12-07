@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // holdFixture is the "holdUnknownSignals" fixture (:712-822): a requestor
@@ -471,7 +472,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		// One change registers 8 and removes 7, as the other transaction
 		// of :1258-1260 does.
 		go func() {
-			_ = r.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
+			_ = r.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()
 		wait(t, entered)
 		ended := goEnd(r, 7)

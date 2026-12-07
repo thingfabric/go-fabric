@@ -102,7 +102,8 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // 271-272 and the struct's :674-679, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
-func (s *ThermostatServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ThermostatServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked, presets, err := s.checkSet(values)
 	if err != nil {
 		return err

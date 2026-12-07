@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -167,7 +168,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
 			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
 		}},
@@ -252,7 +253,7 @@ func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) (
 	if !changed {
 		return nil
 	}
-	if err := p.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
+	if err := p.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
 	p.mu.Lock()

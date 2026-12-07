@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/serverlife"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -263,7 +264,7 @@ func activeTimestamp(ds []byte) (uint64, bool) {
 // its own changes through AttributeChangeCallback, Delegate.h:48-55).
 func (s *ManagementServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx, false)
-	if setErr := s.srv.SetAttributes(values); setErr != nil {
+	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
@@ -488,7 +489,8 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [ManagementServer.Refresh] reads them again.
-func (s *ManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {

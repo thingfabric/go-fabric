@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The origin audits of the LevelControl server (gate-2 consumer, defects 1
@@ -144,7 +145,7 @@ func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 		})
 		onWire := listen(t, srv)
 		for _, l := range []uint8{20, 30, 40} {
-			if err := srv.SetAttributes(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: l}); err != nil {
+			if err := srv.SetAttributes(specbase.Values{lvldef.AttrCurrentLevel: l}); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -94,10 +95,10 @@ func TestColorControlPrimaries(t *testing.T) {
 		}
 	}
 
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
 		t.Errorf("setting Primary1X to its value: %v", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(specbase.Values{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 

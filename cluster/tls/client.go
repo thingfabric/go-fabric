@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The spec's bounds (connectedhomeip TLSClientManagementCluster.cpp:43-45,
@@ -144,7 +145,7 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 		return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
 	}
 	m.srv, m.Elements, m.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tcldef.AttrMaxProvisioned:       cfg.MaxProvisioned,
 		tcldef.AttrProvisionedEndpoints: m.listValue(),
 	}); err != nil {
@@ -200,7 +201,7 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 func (m *ClientManagement) publish() {
 	var v spec.List[tcldef.TLSEndpointStruct]
 	m.locked(func() { v = m.listValue() })
-	_ = m.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tcldef.AttrProvisionedEndpoints: v})
+	_ = m.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})
 }
 
 func cloneEndpoints(r endpointRecord) endpointRecord {

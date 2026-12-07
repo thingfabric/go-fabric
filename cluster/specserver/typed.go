@@ -33,9 +33,10 @@ import (
 // through. [*Server] implements all four.
 type (
 	// AttributeSetter is a server the host sets attributes of, all or
-	// nothing ([Server.SetAttributes]).
+	// nothing ([Server.SetAttributes]): the attributes a [Patch] — the
+	// cluster's generated Patch — sets, the form a [Tx] takes too.
 	AttributeSetter interface {
-		SetAttributes(values map[datatype.AttributeID]any) error
+		SetAttributes(patch Patch) error
 	}
 	// CommandRegistrar is a server that takes command handlers. The
 	// host's handler is the whole command method: once registered, the
@@ -95,7 +96,7 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
 	}
-	return setter.SetAttributes(patch.AttributeValues())
+	return setter.SetAttributes(patch)
 }
 
 // StateOf returns the generated State S of srv: each field the value srv

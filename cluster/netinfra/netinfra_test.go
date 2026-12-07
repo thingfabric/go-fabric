@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -125,19 +126,19 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	if err := s.SetPreferredExtendedPanID(exPanID3); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("unknown preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
+	if err := s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("non-octet preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
+	if err := s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("TableSize: %v, want ErrNotHeld", err)
 	}
 	cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks)
-	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: cur}))
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworks: cur}))
+	if err := s.SetAttributes(specbase.Values{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
-	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{}))
+	mustT(t, s.SetAttributes(specbase.Values{}))
 	if _, err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -179,10 +180,10 @@ func TestWiFiManagementPlumbing(t *testing.T) {
 	if _, err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
 		t.Error("Ssid was written")
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: testSSID}); err != nil {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: testSSID}); err != nil {
 		t.Errorf("the served Ssid again: %v", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("PassphraseSurrogate as bytes: %v, want ErrNotHeld", err)
 	}
 }

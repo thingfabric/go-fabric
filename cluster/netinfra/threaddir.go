@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -341,7 +342,7 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.srv.SetAttributes(changes)
+	return s.srv.SetAttributes(specbase.Values(changes))
 }
 
 // sameNetworks compares a stored ThreadNetworks value with a new list.
@@ -481,7 +482,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	if !exists {
 		s.order = append(s.order, id)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -512,7 +513,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -567,14 +568,15 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 // SetPreferredExtendedPanID sets the preferred network from the host,
 // nil for none, under the write's rule; the store saves it.
 func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(extendedPanID []byte) error {
-	return s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
+	return s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: extendedPanID})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: PreferredExtendedPanID
 // under the write's rule, saved through the store; ThreadNetworks and
 // ThreadNetworkTableSize are the store's ([specserver.ErrNotHeld] for a value
 // other than the one served).
-func (s *ThreadDirectoryServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ThreadDirectoryServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	set := map[datatype.AttributeID]any{}
@@ -612,7 +614,7 @@ func (s *ThreadDirectoryServer) SetAttributes(values map[datatype.AttributeID]an
 	if len(set) == 0 {
 		return nil
 	}
-	if err := s.srv.SetAttributes(set); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(set)); err != nil {
 		undo()
 		return err
 	}

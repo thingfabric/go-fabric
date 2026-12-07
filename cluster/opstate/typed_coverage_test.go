@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -73,7 +74,7 @@ func TestSetAttributesRefusesWhatTheDefinitionOrTheRulesRefuse(t *testing.T) {
 			t.Parallel()
 			srv, rec := phasedWasher(t)
 			before := srv.MatterDataVersion()
-			err := srv.SetAttributes(c.values)
+			err := srv.SetAttributes(specbase.Values(c.values))
 			switch {
 			case err == nil:
 				t.Fatal("SetAttributes succeeded")
@@ -93,12 +94,12 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	err := plain.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []string{"a"}})
+	err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"a"}})
 	if !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("a phase list without a current phase: %v, want ErrCurrentPhase", err)
 	}
 	// Both together are accepted; an any-typed list is a list of strings.
-	if err := plain.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
+	if err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
 		t.Errorf("SetAttributes(any list) = %v", err)
 	}
 	if v, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
@@ -118,11 +119,11 @@ func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
 	if !errors.Is(err, opstate.ErrPhaseNotAllowed) {
 		t.Errorf("a phase outside the cluster's: %v, want ErrPhaseNotAllowed", err)
 	}
-	err = srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
 	if err != nil {
 		t.Errorf("the cluster's own phases: %v", err)
 	}

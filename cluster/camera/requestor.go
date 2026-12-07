@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -150,7 +151,7 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	r.srv, r.Elements, r.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{}}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return r, nil
@@ -354,7 +355,8 @@ func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessi
 
 // SetAttributes implements [specserver.AttributeSetter]: CurrentSessions
 // replaces the table, each session as [Requestor.UpsertSession] stores it.
-func (r *Requestor) SetAttributes(values map[datatype.AttributeID]any) error {
+func (r *Requestor) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != wrdef.AttrCurrentSessions {
 			return fmt.Errorf("%w: camera: WebRtcTransportRequestor attribute 0x%04X", specserver.ErrNotHeld, id)

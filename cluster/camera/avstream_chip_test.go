@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -832,7 +833,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		id := resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		privacy := func(on bool) {
 			t.Helper()
-			if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrSoftLivestreamPrivacyModeEnabled: on, csdef.AttrHardPrivacyModeOn: on}); err != nil {
+			if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: on, csdef.AttrHardPrivacyModeOn: on}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -853,7 +854,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	})
 	t.Run("TestCaptureSnapshotCommand_NoStreamAllocated", func(t *testing.T) { // :1581-1598
 		a, _ := newChipAvStream(t)
-		if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
+		if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
 		}
 		_, st := invokeStream(a, csdef.CmdCaptureSnapshot, csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)})

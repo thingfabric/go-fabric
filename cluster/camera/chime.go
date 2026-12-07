@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // ErrNoChimePort reports a Chime built without its port.
@@ -83,7 +84,7 @@ func NewChime(cfg ChimeConfig) (*Chime, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return c, nil
@@ -174,7 +175,8 @@ func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SelectedChime (an installed sound, as a write requires) or Enabled;
 // InstalledChimeSounds is the port's ([specserver.ErrNotHeld]). All or nothing.
-func (c *Chime) SetAttributes(values map[datatype.AttributeID]any) error {
+func (c *Chime) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
@@ -200,7 +202,7 @@ func (c *Chime) SetAttributes(values map[datatype.AttributeID]any) error {
 		c.enabled, _ = v.(bool)
 	}
 	c.mu.Unlock()
-	return c.srv.SetAttributes(checked)
+	return c.srv.SetAttributes(specbase.Values(checked))
 }
 
 // playChimeSound carries out PlayChimeSound: nothing plays while the chime

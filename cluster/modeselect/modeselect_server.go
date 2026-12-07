@@ -123,7 +123,8 @@ func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // ModeSource's — the host changes the mode there and tells the bridge
 // through the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (*Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: modeselect: attribute 0x%04X is the ModeSource's", specserver.ErrNotHeld, id)
 	}

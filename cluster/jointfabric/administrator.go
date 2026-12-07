@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -201,7 +202,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 		// The anchor is held against the table — its index and identity;
 		// a stale anchor of a reused index is wiped there (checkAnchor).
 		if anchor := d.checkAnchor(ctx, fabrics); anchor != 0 {
-			_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: anchor})
+			_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: anchor})
 			return
 		}
 		if d.AnchorFabricIndex() != 0 {
@@ -217,7 +218,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 			return
 		}
 	}
-	_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
+	_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
 }
 
 // anchorFabric is the first fabric whose NOC carries the administrator
@@ -338,7 +339,7 @@ func (a *Administrator) OnFabricRemoved(ctx context.Context, fabricIndex datatyp
 	}
 	a.mu.Unlock()
 	if fabricIndex != invalidFabricByte && a.administratorFabricIndex() == fabricIndex {
-		_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: nil})
+		_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: nil})
 	}
 	if a.datastore != nil {
 		a.datastore.OnFabricRemoved(ctx, fabricIndex)
@@ -641,8 +642,8 @@ func (a *Administrator) transferAnchorComplete(context.Context, any) (any, error
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's
 // AdministratorFabricIndex.
-func (a *Administrator) SetAttributes(values map[datatype.AttributeID]any) error {
-	return a.srv.SetAttributes(values)
+func (a *Administrator) SetAttributes(patch specserver.Patch) error {
+	return a.srv.SetAttributes(patch)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].

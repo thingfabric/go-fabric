@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -179,11 +180,11 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
 	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(a.served(chipDefaults())); err != nil {
+	if err := srv.SetAttributes(specbase.Values(a.served(chipDefaults()))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
 	if len(cfg.Initial) > 0 {
-		if err := a.SetAttributes(cfg.Initial); err != nil {
+		if err := a.SetAttributes(specbase.Values(cfg.Initial)); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 		}
 	}
@@ -206,7 +207,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	a.mu.Lock()
 	values := a.held()
 	a.mu.Unlock()
-	if err := srv.SetAttributes(a.served(values)); err != nil {
+	if err := srv.SetAttributes(specbase.Values(a.served(values))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
 	return a, nil
@@ -434,7 +435,7 @@ func (a *AvStream) change(origin contract.Origin, edit func() []datatype.Attribu
 			return fmt.Errorf("camera: CameraAvStreamManagement: %w", err)
 		}
 	}
-	if err := a.srv.SetAttributesFrom(origin, a.served(values)); err != nil {
+	if err := a.srv.SetAttributesFrom(origin, specbase.Values(a.served(values))); err != nil {
 		return fmt.Errorf("camera: CameraAvStreamManagement: %w", err)
 	}
 	a.mu.Lock()
@@ -533,7 +534,8 @@ func aspectRatio(w, h uint16) float32 {
 // ranked list (chip SetStreamUsagePriorities, :271-279). The allocated
 // streams are the server's ([specserver.ErrNotHeld]): the persisted ones arrive
 // through [AvStreamConfig]. All or nothing.
-func (a *AvStream) SetAttributes(values map[datatype.AttributeID]any) error {
+func (a *AvStream) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	rest := make(map[datatype.AttributeID]any, len(values))
 	var priorities []csdef.StreamUsageEnum
@@ -570,7 +572,7 @@ func (a *AvStream) SetAttributes(values map[datatype.AttributeID]any) error {
 	}
 	a.pub.Lock()
 	defer a.pub.Unlock()
-	if err := a.srv.SetAttributes(rest); err != nil {
+	if err := a.srv.SetAttributes(specbase.Values(rest)); err != nil {
 		return err
 	}
 	if setPriorities {

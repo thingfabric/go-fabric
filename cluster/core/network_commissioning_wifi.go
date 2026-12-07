@@ -830,7 +830,8 @@ func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datat
 // carry out — one an earlier version took without switching anything —
 // leaves InterfaceEnabled true, the interface's state, and is returned as
 // the error.
-func (w *WiFiNetworkCommissioning) SetAttributes(values map[datatype.AttributeID]any) error {
+func (w *WiFiNetworkCommissioning) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	enabled, set, err := netcommInterfaceEnabledOf(wifiNetcommInst, values)
 	if err != nil || !set {
 		return err

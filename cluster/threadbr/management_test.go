@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -230,16 +231,16 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if v, _ := bc.get(); v != 3 {
 		t.Errorf("breadcrumb %d", v)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
 		t.Errorf("Set of the served name = %v", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another name = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another agent id = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {

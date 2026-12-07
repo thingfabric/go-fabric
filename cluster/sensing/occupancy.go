@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // OccupancyConfig carries the construction parameters of an [Occupancy].
@@ -236,7 +237,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		initial[occdef.AttrHoldTimeLimits] = o.limitsValue()
 		initial[occdef.AttrHoldTime] = o.holdTime
 	}
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("sensing: OccupancySensing: %w", err)
 	}
 	if o.event {
@@ -472,7 +473,8 @@ func (o *Occupancy) publish() {
 // again. A set that finds another goroutine storing — the listener's own
 // among them — leaves its store to that goroutine and returns before it
 // is made.
-func (o *Occupancy) SetAttributes(values map[datatype.AttributeID]any) error {
+func (o *Occupancy) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	rest := maps.Clone(values)
 	var occ *bool
 	if v, ok := rest[occdef.AttrOccupancy]; ok {

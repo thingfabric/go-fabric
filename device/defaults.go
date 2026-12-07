@@ -56,6 +56,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // defaultBuild is what a cluster's default server is built from: the
@@ -591,7 +592,7 @@ func (p onOffPort) OnOff() bool {
 // originSetter is an OnOff server that reports a set with the origin it
 // is given ([onoff.Server], a held spec server).
 type originSetter interface {
-	SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error
+	SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error
 }
 
 // SetOnOff implements [levelcontrol.OnOff]. It is called only from a
@@ -601,7 +602,7 @@ type originSetter interface {
 // (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
 // cannot take an origin is set as the host's Set.
 func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
-	values := map[datatype.AttributeID]any{onoffdef.AttrOnOff: on}
+	values := specbase.Values{onoffdef.AttrOnOff: on}
 	if setter, ok := p.srv.(originSetter); ok {
 		return setter.SetAttributesFrom(contract.OriginCommand, values)
 	}
@@ -634,7 +635,7 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.
 	if !ok {
 		return fmt.Errorf("%s: %w: %T", name, specserver.ErrNotSettable, srv)
 	}
-	if err := setter.SetAttributes(initial); err != nil {
+	if err := setter.SetAttributes(specbase.Values(initial)); err != nil {
 		return fmt.Errorf("%s: initial values: %w", name, err)
 	}
 	return nil

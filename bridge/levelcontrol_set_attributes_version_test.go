@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // TestLevelControlSetAttributesAdvancesOnce: one host SetAttributes that
@@ -73,7 +74,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				}
 				set := func(values map[datatype.AttributeID]any) {
 					t.Helper()
-					if err := srv.SetAttributes(values); err != nil {
+					if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 						t.Fatal(err)
 					}
 				}

@@ -30,7 +30,8 @@ var (
 // Every one of them null is [CommodityTariffServer.ClearTariff]. The
 // current and next day, day entry and tariff components are derived from
 // the tariff and the clock ([specserver.ErrNotHeld]).
-func (s *CommodityTariffServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *CommodityTariffServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var t Tariff
 	null := 0
 	for id, raw := range values {

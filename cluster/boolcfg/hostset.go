@@ -15,7 +15,7 @@ import (
 // is told at once.
 func setIn(srv *specserver.Server, tx *specserver.Tx, origin contract.Origin, patch specserver.Patch) error {
 	if tx == nil {
-		return srv.SetAttributesFrom(origin, patch.AttributeValues())
+		return srv.SetAttributesFrom(origin, patch)
 	}
 	return tx.SetAttributes(origin, patch)
 }

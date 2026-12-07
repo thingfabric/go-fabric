@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -244,7 +245,7 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 		}
 		c.st.occ = cfg.ObjectCountConfig.Clone() // the server's own copy, not the host's pointees
 	}
-	if err := srv.SetAttributes(c.storedValues(c.st)); err != nil {
+	if err := srv.SetAttributes(specbase.Values(c.storedValues(c.st))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
 	}
 	return c, nil
@@ -769,7 +770,8 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 // (:468-478). The detections and the attributes derived from them are the
 // server's ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
 // All or nothing, in that order.
-func (c *AmbientContext) SetAttributes(values map[datatype.AttributeID]any) error {
+func (c *AmbientContext) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if !c.Serves(id) {
 			return fmt.Errorf("%w: AmbientContextSensing 0x%04X", specserver.ErrNotServed, id)

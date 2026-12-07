@@ -154,7 +154,7 @@ func TestCheckSelection(t *testing.T) {
 // refusingSetter refuses every value.
 type refusingSetter struct{ bareServer }
 
-func (refusingSetter) SetAttributes(map[datatype.AttributeID]any) error {
+func (refusingSetter) SetAttributes(specserver.Patch) error {
 	return specserver.ErrInvalidValue
 }
 

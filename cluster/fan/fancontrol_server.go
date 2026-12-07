@@ -804,7 +804,8 @@ func stepRequestFrom(fields any) (stepRequest, error) {
 // through it — and FanModeSequence, SpeedMax, RockSupport and WindSupport
 // are fixed by the [Config]. Each refuses with [specserver.ErrNotHeld]; an
 // empty map changes nothing.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := s.inst.CheckSet(id, values[id], s.peer); err != nil {

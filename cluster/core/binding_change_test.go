@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // bindingChange is one OnChange call.
@@ -284,7 +285,7 @@ func TestBindingOrigins(t *testing.T) {
 		t.Errorf("the same list again: %+v", c)
 	}
 	e2 := core.TargetStruct{Node: 3, Endpoint: 2, Cluster: 6, FabricIndex: 2}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
 		t.Fatal(err)
 	}
 	want("host set", contract.OriginHostSet)

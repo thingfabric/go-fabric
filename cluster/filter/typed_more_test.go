@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTypedSetRefusalsAndFixedValues: an attribute the server does not
@@ -24,7 +24,7 @@ import (
 func TestTypedSetRefusalsAndFixedValues(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := hepa.Wrap(srv)
@@ -61,10 +61,10 @@ func TestTypedReplacementProductList(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
 	stored, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrReplacementProductList)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrReplacementProductList: stored}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{hepa.AttrReplacementProductList: stored}); err != nil {
 		t.Errorf("the stored list: %v", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrReplacementProductList: slices.Clone(products)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{hepa.AttrReplacementProductList: slices.Clone(products)}); err != nil {
 		t.Errorf("the stored list as a plain slice: %v", err)
 	}
 	other := []hepa.ReplacementProductStruct{{ProductIdentifierType: hepa.ProductIdentifierTypeUpc, ProductIdentifierValue: "000000000000"}}
@@ -87,7 +87,7 @@ func TestTypedReplacementProductList(t *testing.T) {
 		t.Errorf("ActivatedCarbon's own list: %v", err)
 	}
 	// The plain slice a host's untyped Set hands over is the same list.
-	if err := carbonSrv.SetAttributes(map[datatype.AttributeID]any{carbon.AttrReplacementProductList: same}); err != nil {
+	if err := carbonSrv.SetAttributes(specbase.Values{carbon.AttrReplacementProductList: same}); err != nil {
 		t.Errorf("ActivatedCarbon's own list as a plain slice: %v", err)
 	}
 }
@@ -99,7 +99,7 @@ func TestTypedReplacementProductListOfAnotherForm(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
 	untyped := []any{products[0], products[1]}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrReplacementProductList: untyped}); err == nil {
+	if err := srv.SetAttributes(specbase.Values{hepa.AttrReplacementProductList: untyped}); err == nil {
 		t.Error("an untyped list was taken as the configured one")
 	}
 }

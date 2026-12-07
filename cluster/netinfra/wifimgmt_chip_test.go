@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/netinfra"
@@ -256,8 +257,8 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess(t *testing
 func TestWiFiManagementCredentialsAreNotHeldAttributes(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: []byte("x")}); err == nil {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: []byte("x")}); err == nil {
 		t.Error("SetAttributes moved Ssid")
 	}
-	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: nil}))
+	mustT(t, s.SetAttributes(specbase.Values{wdef.AttrSsid: nil}))
 }

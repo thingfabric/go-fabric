@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -231,7 +232,7 @@ func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	}
 	settings.fail = false
 	// A call the store refuses for another value puts the saved one back.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
+	if err := srv.SetAttributes(specbase.Values{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
 		t.Fatal("an undefined TemperatureDisplayMode was accepted")
 	}
 	if got := settings.values[thermo.DefaultKeypadLockoutSetting]; got != "0" {

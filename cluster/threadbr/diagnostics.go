@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -151,7 +152,7 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 // to the provider, DTNDP :735-738): OverrunCount reads 0 again, which it
 // always does here.
 func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
-	return nil, s.srv.SetAttributes(map[datatype.AttributeID]any{tnd.AttrOverrunCount: uint64(0)})
+	return nil, s.srv.SetAttributes(specbase.Values{tnd.AttrOverrunCount: uint64(0)})
 }
 
 // Refresh reads the border router again and reports what moved; a border
@@ -159,7 +160,7 @@ func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
 // is returned.
 func (s *DiagnosticsServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx)
-	if setErr := s.srv.SetAttributes(values); setErr != nil {
+	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
@@ -443,7 +444,8 @@ func extAddress(b []byte) any {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [DiagnosticsServer.Refresh] reads them again.
-func (s *DiagnosticsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *DiagnosticsServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {

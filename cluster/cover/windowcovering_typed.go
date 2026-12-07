@@ -44,7 +44,8 @@ var (
 // ConfigStatus and the deprecated CurrentPosition…Percentage are derived,
 // and Type, EndProductType and SafetyStatus are the configuration's: a
 // value other than the one they read is refused with [specserver.ErrNotHeld].
-func (s *WindowCoveringServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *WindowCoveringServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], nil)

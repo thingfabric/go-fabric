@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
@@ -70,7 +71,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 		for id, v := range other {
 			values[id] = v
 		}
-		if err := again.SetAttributes(values); err == nil {
+		if err := again.SetAttributes(specbase.Values(values)); err == nil {
 			t.Errorf("SetAttributes %v passed", values)
 		}
 		if id, _, _ := store.LoadPreferred(ctx); !bytes.Equal(id, exPanID2) {

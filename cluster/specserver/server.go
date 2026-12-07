@@ -615,15 +615,17 @@ func (s *Server) holds(attrID datatype.AttributeID, v any) bool {
 // reports a value no read shows — report such an attribute with
 // [Server.MarkChanged] instead.
 func (s *Server) Set(attrID datatype.AttributeID, value any) error {
-	return s.SetAttributes(map[datatype.AttributeID]any{attrID: value})
+	return s.setAttributesStored(nil, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value}, nil)
 }
 
 // SetAttributes is [Server.Set] for several attributes at once: every
 // value is checked before any is stored, and the changes are reported
 // with one data-version bump and one notification, in id order, as the
-// host's ([contract.OriginHostSet]).
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, values)
+// host's ([contract.OriginHostSet]). The attributes are the ones patch
+// sets ([Patch.AttributeValues]): a cluster's generated Patch, as a
+// [Tx] takes it.
+func (s *Server) SetAttributes(patch Patch) error {
+	return s.SetAttributesFrom(contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [Server.SetAttributes] with the change's origin: a
@@ -633,7 +635,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 //
 // Every value is judged against the state the whole patch makes: a bound
 // or an "in" constraint that names a sibling reads the sibling's value in
-// values when the patch sets it, the stored one otherwise. A coherent new
+// the patch when the patch sets it, the stored one otherwise. A coherent new
 // range set in one call is therefore accepted, and an incoherent one
 // refused, whatever the order of the ids — as [New] judges its
 // initial values (review II, R2-P6-fsm-1303).
@@ -645,8 +647,8 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 // sibling stored meanwhile can refuse the patch (review II,
 // R2-C2-conc-1302). A sibling the [Source] answers is read as the Source
 // answers it; a change of it is the host's and not tracked here.
-func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
-	return s.setAttributesStored(nil, origin, values, nil)
+func (s *Server) SetAttributesFrom(origin contract.Origin, patch Patch) error {
+	return s.setAttributesStored(nil, origin, patch.AttributeValues(), nil)
 }
 
 // setAttributesStored is [Server.SetAttributesFrom] with stored, when not

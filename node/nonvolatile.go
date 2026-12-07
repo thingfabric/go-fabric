@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -589,7 +590,7 @@ func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[datatype.
 		return
 	}
 	for _, id := range slices.Sorted(maps.Keys(restored)) {
-		if err := setter.SetAttributes(map[datatype.AttributeID]any{id: restored[id]}); err != nil {
+		if err := setter.SetAttributes(specbase.Values{id: restored[id]}); err != nil {
 			v.n.logger.Warn("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
 		}
 	}

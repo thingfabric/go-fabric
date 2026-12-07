@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The values of a generated default server that neither the device type,
@@ -111,7 +112,7 @@ func fillSelectDefaults(ctx context.Context, def *spec.Cluster, srv contract.Clu
 		if !ok {
 			continue
 		}
-		_ = setter.SetAttributes(map[datatype.AttributeID]any{id: v})
+		_ = setter.SetAttributes(specbase.Values{id: v})
 	}
 }
 

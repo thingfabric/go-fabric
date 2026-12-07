@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // allKnownAlarmModes is every AlarmModeBitmap member (chip
@@ -207,7 +208,7 @@ func New(cfg Config) (*Server, error) {
 		def.AttrAlarmsSupported:            s.alarmsSup,
 		def.AttrSensorFault:                def.SensorFaultBitmap(0),
 	})
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	return s, nil

@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // DeviceEnergyManagement (0x0098). Two chip sources carry its rules, cited
@@ -224,7 +225,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	if s.Serves(dem.AttrOptOutState) {
 		values[dem.AttrOptOutState] = dem.OptOutStateNoOptOut
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
 	return s, nil
@@ -1210,7 +1211,8 @@ func (s *DeviceEnergyManagementServer) command(fn specserver.CommandHandler) spe
 // OptOutState ([DeviceEnergyManagementServer.SetOptOutState], which
 // cancels what it opts out of). EsaType and EsaCanGenerate are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *DeviceEnergyManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *DeviceEnergyManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var apply []func(*specserver.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)

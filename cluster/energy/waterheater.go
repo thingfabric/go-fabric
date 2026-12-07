@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // WaterHeaterState is the state the device reports.
@@ -131,7 +132,7 @@ func (s *WaterHeaterManagementServer) set(values map[datatype.AttributeID]any) e
 			return fmt.Errorf("%w: HeatDemand 0x%02X outside HeaterTypes 0x%02X", ErrInvalidValue, demand, types)
 		}
 	}
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidValue, err)
 	}
 	return nil
@@ -211,7 +212,7 @@ func (s *WaterHeaterManagementServer) endBoost(origin contract.Origin) error {
 
 // transitionLocked stores state and emits the event that goes with it.
 func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
-	if err := s.srv.SetAttributesFrom(origin, map[datatype.AttributeID]any{whm.AttrBoostState: state}); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
@@ -349,7 +350,8 @@ func (s *WaterHeaterManagementServer) MatterInvoke(ctx context.Context, cmdID da
 // Inactive ends a running boost ([WaterHeaterManagementServer.EndBoost],
 // the BoostEnded event); a boost starts only with the Boost command, and
 // HeaterTypes is the configuration's ([specserver.ErrNotHeld]).
-func (s *WaterHeaterManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *WaterHeaterManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	state := map[datatype.AttributeID]any{}
 	end := false
 	for id, v := range values {

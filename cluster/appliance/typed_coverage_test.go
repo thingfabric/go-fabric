@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule: CookTime,
@@ -26,16 +27,16 @@ func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 
 	t.Run("accepted", func(t *testing.T) {
 		t.Parallel()
-		if err := number.SetAttributes(nil); err != nil {
+		if err := number.SetAttributes(specbase.Values(nil)); err != nil {
 			t.Fatalf("empty call = %v", err)
 		}
-		if err := number.SetAttributes(map[datatype.AttributeID]any{mwo.AttrCookTime: uint32(300), mwo.AttrPowerSetting: uint8(40)}); err != nil {
+		if err := number.SetAttributes(specbase.Values{mwo.AttrCookTime: uint32(300), mwo.AttrPowerSetting: uint8(40)}); err != nil {
 			t.Fatalf("CookTime and PowerSetting = %v", err)
 		}
 		if got := number.CookTime(); got != 300 {
 			t.Errorf("CookTime = %d, want 300", got)
 		}
-		if err := watts.SetAttributes(map[datatype.AttributeID]any{mwo.AttrSelectedWattIndex: uint8(1)}); err != nil {
+		if err := watts.SetAttributes(specbase.Values{mwo.AttrSelectedWattIndex: uint8(1)}); err != nil {
 			t.Fatalf("SelectedWattIndex = %v", err)
 		}
 	})
@@ -60,7 +61,7 @@ func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := tt.srv.SetAttributes(tt.values)
+			err := tt.srv.SetAttributes(specbase.Values(tt.values))
 			if err == nil {
 				t.Fatal("SetAttributes accepted the value")
 			}
@@ -78,7 +79,7 @@ func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 		srv := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber|appliance.MicrowaveFeaturePowerNumberLimits)
 		before := srv.CookTime()
 		// Ids are checked in order: CookTime (valid) then PowerSetting (not).
-		err := srv.SetAttributes(map[datatype.AttributeID]any{mwo.AttrCookTime: uint32(250), mwo.AttrPowerSetting: uint8(30)})
+		err := srv.SetAttributes(specbase.Values{mwo.AttrCookTime: uint32(250), mwo.AttrPowerSetting: uint8(30)})
 		if err == nil {
 			t.Fatal("a refused PowerSetting was accepted")
 		}

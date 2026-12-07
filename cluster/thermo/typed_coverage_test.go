@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // TestTemperatureControlSetAttributesApplies: the device's own setpoint
@@ -26,16 +27,16 @@ func TestTemperatureControlSetAttributesApplies(t *testing.T) {
 	t.Parallel()
 
 	number := newTC(t, numberConfig(&setter{}))
-	if err := number.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v", err)
+	if err := number.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v", err)
 	}
-	if err := number.SetAttributes(map[datatype.AttributeID]any{tc.AttrTemperatureSetpoint: int16(-1700)}); err != nil {
+	if err := number.SetAttributes(specbase.Values{tc.AttrTemperatureSetpoint: int16(-1700)}); err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
 	if v, _ := number.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1700) {
 		t.Errorf("TemperatureSetpoint %v", v)
 	}
-	if err := number.SetAttributes(map[datatype.AttributeID]any{tc.AttrTemperatureSetpoint: int16(-1750)}); !errors.Is(err, thermo.ErrTemperatureControlValue) {
+	if err := number.SetAttributes(specbase.Values{tc.AttrTemperatureSetpoint: int16(-1750)}); !errors.Is(err, thermo.ErrTemperatureControlValue) {
 		t.Errorf("an off-step setpoint: %v, want ErrTemperatureControlValue", err)
 	}
 	if v, _ := number.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrTemperatureSetpoint); v != int16(-1700) {
@@ -43,13 +44,13 @@ func TestTemperatureControlSetAttributesApplies(t *testing.T) {
 	}
 
 	level := newTC(t, levelConfig(&setter{}))
-	if err := level.SetAttributes(map[datatype.AttributeID]any{tc.AttrSelectedTemperatureLevel: uint8(2)}); err != nil {
+	if err := level.SetAttributes(specbase.Values{tc.AttrSelectedTemperatureLevel: uint8(2)}); err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
 	if v, _ := level.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.AttrSelectedTemperatureLevel); v != uint8(2) {
 		t.Errorf("SelectedTemperatureLevel %v", v)
 	}
-	if err := level.SetAttributes(map[datatype.AttributeID]any{tc.AttrSelectedTemperatureLevel: uint8(9)}); !errors.Is(err, thermo.ErrTemperatureControlValue) {
+	if err := level.SetAttributes(specbase.Values{tc.AttrSelectedTemperatureLevel: uint8(9)}); !errors.Is(err, thermo.ErrTemperatureControlValue) {
 		t.Errorf("a level beyond the list: %v, want ErrTemperatureControlValue", err)
 	}
 }
@@ -61,13 +62,13 @@ func TestTemperatureControlSetAttributesRefusals(t *testing.T) {
 	t.Parallel()
 
 	number := newTC(t, numberConfig(&setter{}))
-	if err := number.SetAttributes(map[datatype.AttributeID]any{tc.AttrSelectedTemperatureLevel: uint8(0)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := number.SetAttributes(specbase.Values{tc.AttrSelectedTemperatureLevel: uint8(0)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("a level on a number server: %v, want ErrNotServed", err)
 	}
-	if err := number.SetAttributes(map[datatype.AttributeID]any{tc.AttrTemperatureSetpoint: "cold"}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := number.SetAttributes(specbase.Values{tc.AttrTemperatureSetpoint: "cold"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a setpoint of a string: %v, want ErrInvalidValue", err)
 	}
-	if err := number.SetAttributes(map[datatype.AttributeID]any{tc.AttrMinTemperature: int16(-1000)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := number.SetAttributes(specbase.Values{tc.AttrMinTemperature: int16(-1000)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("MinTemperature: %v, want ErrNotHeld", err)
 	}
 }
@@ -140,7 +141,7 @@ func TestThermostatSetAttributesStoresTheRemainingAttributes(t *testing.T) {
 	srv := thermostatServer(t, nil)
 	s := tdef.Wrap(srv)
 	cur, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrControlSequenceOfOperation)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tdef.AttrLocalTemperatureCalibration: int8(-5),
 		tdef.AttrLocalTemperature:            int16(2100),
 		tdef.AttrControlSequenceOfOperation:  cur,
@@ -154,13 +155,13 @@ func TestThermostatSetAttributesStoresTheRemainingAttributes(t *testing.T) {
 		t.Errorf("LocalTemperatureCalibration %v", v)
 	}
 	// Setting the same temperature again changes nothing.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrLocalTemperature: int16(2100)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrLocalTemperature: int16(2100)}); err != nil {
 		t.Errorf("SetAttributes(same) = %v", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrOccupancy: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrOccupancy: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("Occupancy without OCC: %v, want ErrNotServed", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrPresets: "none"}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrPresets: "none"}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("Presets without PRES: %v, want %v", err, specserver.ErrNotServed)
 	}
 }
@@ -176,7 +177,7 @@ func TestThermostatSetAttributesOccupancyAndUnoccupiedSetpoints(t *testing.T) {
 		cfg.InitialUnoccupiedHeatingSetpoint = ptr(int16(1600))
 		cfg.InitialUnoccupiedCoolingSetpoint = ptr(int16(2800))
 	})
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tdef.AttrOccupancy:                   uint8(1),
 		tdef.AttrUnoccupiedHeatingSetpoint:   int16(1500),
 		tdef.AttrUnoccupiedCoolingSetpoint:   int16(2900),
@@ -218,7 +219,7 @@ func TestThermostatSetAttributesHoldsTheLimits(t *testing.T) {
 			t.Parallel()
 			srv := thermostatServer(t, nil)
 			before := tdef.Wrap(srv).Get()
-			err := srv.SetAttributes(c.values)
+			err := srv.SetAttributes(specbase.Values(c.values))
 			if specserver.StatusOf(err) != im.StatusConstraintError {
 				t.Fatalf("SetAttributes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 			}
@@ -243,7 +244,7 @@ func TestThermostatSetAttributesMovesTheAbsoluteLimits(t *testing.T) {
 	srv := thermostatServer(t, nil)
 	var got []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { got = append(got, c.Attributes...) })
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tdef.AttrAbsMinHeatSetpointLimit: int16(500), tdef.AttrAbsMaxHeatSetpointLimit: int16(3100),
 		tdef.AttrAbsMinCoolSetpointLimit: int16(1500), tdef.AttrAbsMaxCoolSetpointLimit: int16(3300),
 	}); err != nil {

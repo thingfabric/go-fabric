@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // ThermostatUserInterfaceConfiguration (0x0204) is built on its generated
@@ -199,13 +200,13 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 // Set records a change the device made to attrID, as [specserver.Server.Set]
 // does; a KeypadLockout it changes is saved to the Settings.
 func (s *ThermostatUIServer) Set(attrID datatype.AttributeID, value any) error {
-	return s.SetAttributes(map[datatype.AttributeID]any{attrID: value})
+	return s.SetAttributes(specbase.Values{attrID: value})
 }
 
 // SetAttributes is [ThermostatUIServer.SetAttributesFrom] as the host's
 // ([contract.OriginHostSet]).
-func (s *ThermostatUIServer) SetAttributes(values map[datatype.AttributeID]any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, values)
+func (s *ThermostatUIServer) SetAttributes(patch specserver.Patch) error {
+	return s.SetAttributesFrom(contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [specserver.Server.SetAttributesFrom]; a KeypadLockout
@@ -224,10 +225,11 @@ func (s *ThermostatUIServer) SetAttributes(values map[datatype.AttributeID]any) 
 // the value served last (R2-C2-store-1555). When the store refuses the
 // call, the same step puts the served KeypadLockout back into the
 // Settings.
-func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
+func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	given, ok := values[tsuic.AttrKeypadLockout]
 	if !ok || s.keypad == nil {
-		return s.Server.SetAttributesFrom(origin, values)
+		return s.Server.SetAttributesFrom(origin, specbase.Values(values))
 	}
 	v, err := s.CheckSet(tsuic.AttrKeypadLockout, given, specserver.LocalRead(s))
 	if err != nil {
@@ -240,7 +242,7 @@ func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, values ma
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
-	if err := s.Server.SetAttributesFrom(origin, values); err != nil {
+	if err := s.Server.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
 		if rerr := s.settleKeypad(ctx); rerr != nil {
 			return errors.Join(err, fmt.Errorf("thermostatuserinterfaceconfiguration: restore KeypadLockout: %w", rerr))
 		}

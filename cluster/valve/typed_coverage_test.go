@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // eventLog is an EventEmitter that keeps every event it is handed.
@@ -59,10 +60,10 @@ func TestSetAttributesRefusesEveryValue(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
-	if err := srv.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v, want nil", err)
+	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[datatype.AttributeID]any{valvedef.AttrCurrentState: uint8(valvedef.ValveStateOpen)})
+	err := srv.SetAttributes(specbase.Values{valvedef.AttrCurrentState: uint8(valvedef.ValveStateOpen)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}

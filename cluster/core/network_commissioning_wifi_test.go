@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -153,7 +154,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: true}); err != nil {
+	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.MatterDataVersion(); got != before {
@@ -229,7 +230,7 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatalf("InterfaceEnabled true: %v", err)
 	}
-	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: false}); err == nil {
+	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: false}); err == nil {
 		t.Error("a restored false was taken without a switch")
 	}
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled); v != true {
@@ -285,10 +286,10 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	if v := read(); v != false || w.MatterDataVersion() != before+1 {
 		t.Fatalf("InterfaceEnabled %v, DataVersion %d -> %d after the switch off, want false and +1", v, before, w.MatterDataVersion())
 	}
-	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: false}); err != nil {
+	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: false}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: true}); err != nil {
+	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(); v != true {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -56,7 +57,7 @@ func TestBindingDropOwesAFailedSave(t *testing.T) {
 	ctx := context.Background()
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
@@ -91,12 +92,12 @@ func TestBindingWriteSettlesAnOwedSave(t *testing.T) {
 	s := &owedBindingStore{}
 	b := persistedBinding(t, s)
 	kept := TargetStruct{Node: 0x55, Endpoint: 1, FabricIndex: 1}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.failNext = true
 	_ = b.MatterDropFabric(ctx, 3)
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{kept}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept}}); err != nil {
 		t.Fatal(err)
 	}
 	if held := persistedBinding(t, s).MatterHeldFabrics(); len(held) != 1 || held[0] != 1 {
@@ -125,7 +126,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 	kept := TargetStruct{Node: 0x55, Endpoint: 1, FabricIndex: 1}
 	routes := map[string]func(ctx context.Context, b *Binding) error{
 		"SetAttributes": func(_ context.Context, b *Binding) error {
-			return b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{kept}})
+			return b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept}})
 		},
 		"local MatterWrite": func(ctx context.Context, b *Binding) error {
 			_, err := b.MatterWrite(ctx, bindingAttrBinding, []TargetStruct{kept})
@@ -147,7 +148,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			if err := b.Persist(cfg); err != nil {
 				t.Fatal(err)
 			}
-			if err := b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+			if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{kept, {Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 				t.Fatal(err)
 			}
 			s.failNext = true
@@ -195,7 +196,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 	if err := b.Persist(cfg); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingAttrBinding: []TargetStruct{{Node: 0x1234, Endpoint: 1, FabricIndex: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	fail = 2

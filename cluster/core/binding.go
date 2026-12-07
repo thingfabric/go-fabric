@@ -582,7 +582,8 @@ func (b *Binding) replace(origin contract.Origin, build func(before []TargetStru
 // to the [Binding.OnChange] observers like a write; there is no write
 // veto. Any other attribute is refused ([specserver.ErrNotServed] or the
 // definition's refusal).
-func (b *Binding) SetAttributes(values map[datatype.AttributeID]any) error {
+func (b *Binding) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var list []TargetStruct
 	set := false
 	for _, id := range slices.Sorted(maps.Keys(values)) {

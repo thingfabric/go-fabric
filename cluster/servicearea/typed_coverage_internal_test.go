@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
@@ -86,7 +87,7 @@ func TestSetAttributesRefusesAListOfAnotherType(t *testing.T) {
 		a := attrIn(attrs, uint32(sa.AttrSelectedAreas))
 		a.Type = spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	})
-	err := s.SetAttributes(map[datatype.AttributeID]any{sa.AttrSelectedAreas: uint8(3)})
+	err := s.SetAttributes(specbase.Values{sa.AttrSelectedAreas: uint8(3)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes = %v, want ErrInvalidValue", err)
 	}

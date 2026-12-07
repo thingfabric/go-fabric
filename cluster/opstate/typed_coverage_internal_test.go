@@ -12,6 +12,7 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // afterEmit is an event emitter that runs fn when an event reaches it.
@@ -57,7 +58,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 			told = append(told, c.Attributes)
 			srv.v.errors = &spec.Enum{}
 		})
-		err := srv.SetAttributes(map[datatype.AttributeID]any{
+		err := srv.SetAttributes(specbase.Values{
 			opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(0), opdef.AttrOperationalError: failure,
 		})
 		if err != nil {
@@ -85,7 +86,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 			t.Parallel()
 			srv := opServer(t)
 			srv.checkedForTests = func() { srv.mu.Lock(); c.move(srv); srv.mu.Unlock() }
-			if err := srv.SetAttributes(c.set); !errors.Is(err, c.want) {
+			if err := srv.SetAttributes(specbase.Values(c.set)); !errors.Is(err, c.want) {
 				t.Errorf("SetAttributes = %v, want %v", err, c.want)
 			}
 		})
@@ -99,7 +100,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		// (An error beside a state other than Error is refused up front,
 		// R2-P6-fsm-1568, so the state given is Error.)
 		srv.SetMatterEventEmitter(afterEmit(func() { srv.states = []StateEntry{{ID: StateRunning}} }))
-		err := srv.SetAttributes(map[datatype.AttributeID]any{
+		err := srv.SetAttributes(specbase.Values{
 			opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError),
 		})
 		if !errors.Is(err, ErrStateNotListed) {

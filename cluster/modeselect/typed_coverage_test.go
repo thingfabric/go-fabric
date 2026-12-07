@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 
@@ -26,10 +27,10 @@ func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
-	if err := srv.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v, want nil", err)
+	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[datatype.AttributeID]any{msdef.AttrCurrentMode: uint8(1)})
+	err := srv.SetAttributes(specbase.Values{msdef.AttrCurrentMode: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes(CurrentMode) = %v, want ErrNotHeld", err)
 	}
