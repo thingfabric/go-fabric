@@ -415,3 +415,26 @@ func TestTemperatureThresholdsAllInOneSet(t *testing.T) {
 		t.Errorf("%d changes, want 1", changes)
 	}
 }
+
+// TestConfigRefusedByTheDefinition: a command id the cluster does not
+// define fails the constructor with the definition's error, and a built
+// server forwards its lifecycle.
+func TestConfigRefusedByTheDefinition(t *testing.T) {
+	t.Parallel()
+	if _, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Commands: []datatype.CommandID{0x7F}}); err == nil {
+		t.Error("DishwasherAlarm with an undefined command: built")
+	}
+	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Commands: []datatype.CommandID{0x7F}}); err == nil {
+		t.Error("TemperatureAlarm with an undefined command: built")
+	}
+	srv, err := alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.MatterStart(context.Background()); err != nil {
+		t.Fatalf("MatterStart: %v", err)
+	}
+	if err := srv.MatterClose(context.Background()); err != nil {
+		t.Fatalf("MatterClose: %v", err)
+	}
+}

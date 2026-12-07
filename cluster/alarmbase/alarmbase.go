@@ -196,14 +196,9 @@ var (
 		notify: func(a, i, s, m uint32) any {
 			return rfa.NotifyEvent{Active: rfa.AlarmBitmap(a), Inactive: rfa.AlarmBitmap(i), State: rfa.AlarmBitmap(s), Mask: rfa.AlarmBitmap(m)}
 		},
-		resetOf: func(f any) (uint32, bool) {
-			r, ok := specserver.RequestOf[rfa.ResetRequest](f)
-			return uint32(r.Alarms), ok
-		},
-		maskOf: func(f any) (uint32, bool) {
-			r, ok := specserver.RequestOf[rfa.ModifyEnabledAlarmsRequest](f)
-			return uint32(r.Mask), ok
-		},
+		// No resetOf or maskOf: RefrigeratorAlarm disallows Reset and
+		// ModifyEnabledAlarms ("X"), and RefrigeratorAlarmConfig cannot
+		// select either, so no request reaches a handler.
 	}
 	temperature = variant{
 		def: tma.Definition,
