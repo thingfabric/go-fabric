@@ -20,10 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Entry is one Binding entry: the Binding cluster's TargetStruct as the
-// server keeps it.
-type Entry = mattercore.TargetStruct
-
 // Kind is what a binding entry resolved to — matter.js BindingResolution's
 // `kind` (BindingManager.ts:25-28).
 type Kind uint8
@@ -59,7 +55,7 @@ func (k Kind) String() string {
 type Resolution struct {
 	Kind Kind
 	// Entry is the binding entry.
-	Entry Entry
+	Entry mattercore.TargetStruct
 	// SourceEndpoint is the endpoint whose Binding server holds the entry.
 	SourceEndpoint datatype.EndpointNumber
 	// Peer is the bound node's peer (KindClient).
@@ -164,7 +160,7 @@ var ErrNoTopology = errors.New("binding: a Manager needs a Topology")
 // (#isRegisteredGroup compares items, :543-548); seq orders a wake.
 type item struct {
 	source datatype.EndpointNumber
-	entry  Entry
+	entry  mattercore.TargetStruct
 	key    string
 	seq    uint64
 }
@@ -466,7 +462,7 @@ func (m *Manager) Attached() []datatype.EndpointNumber {
 // 119-129), which records a group entry as registered at once and
 // resolves it later. An entry already registered under its key is left
 // alone.
-func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry Entry) {
+func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry mattercore.TargetStruct) {
 	m.mu.Lock()
 	m.seq++
 	it := &item{source: sourceEndpoint, entry: entry, key: entry.Key(), seq: m.seq}
@@ -513,7 +509,7 @@ func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
 // background, emitting removed when it was established — matter.js
 // BindingManager.unregister (BindingManager.ts:147-157).
-func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry Entry) {
+func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry mattercore.TargetStruct) {
 	key := entry.Key()
 	// The group entry is no longer registered from now on, also for a
 	// resolution under way (BindingManager.ts:131-136).

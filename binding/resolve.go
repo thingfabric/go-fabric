@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -169,7 +170,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 // of the cluster the entry names, or all without one, split into the
 // bindable ones and those left out as not bindable — matter.js
 // #selectClientClusters (BindingManager.ts:556-577).
-func selectClientClusters(declared []datatype.ClusterID, e Entry) (clients, unbindable []datatype.ClusterID) {
+func selectClientClusters(declared []datatype.ClusterID, e core.TargetStruct) (clients, unbindable []datatype.ClusterID) {
 	for _, c := range declared {
 		if e.HasCluster() && c != e.Cluster {
 			continue
