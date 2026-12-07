@@ -24,7 +24,7 @@ func TestLocalTimeReadAnswersWhatSettlingLeaves(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	base := uint64(start.UnixMicro() - matterEpochOffsetSec*1_000_000) //nolint:gosec // after 2000
 	h := uint64(time.Hour / time.Microsecond)
-	until := func(at uint64) spec.Nullable[uint64] { return spec.ValueOf(at) }
+	until := spec.ValueOf[uint64]
 	never := spec.NullOf[uint64]()
 	zones := map[string][]tsdef.TimeZoneStruct{
 		"one":      {{Offset: 3600}},
@@ -42,7 +42,7 @@ func TestLocalTimeReadAnswersWhatSettlingLeaves(t *testing.T) {
 	}
 	for zn, tz := range zones {
 		for dn, dst := range offsets {
-			for step := uint64(0); step <= 10; step++ {
+			for step := range uint64(11) {
 				name := fmt.Sprintf("%s/%s/+%dm", zn, dn, step*30)
 				clk := clocktest.New(start.Add(time.Duration(step) * 30 * time.Minute)) //nolint:gosec // small
 				srv := &TimeSynchronization{}

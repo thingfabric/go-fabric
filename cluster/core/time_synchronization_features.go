@@ -644,7 +644,7 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 	t.started = true
 	t.life.Start()
 	t.lifeCtx, _ = t.life.Detach(ctx) // life.Close ends it
-	t.settleLocked(t.lifeCtx, &p)
+	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
 	t.mu.Unlock()
 	t.flush(contract.OriginHostSet, &p)
