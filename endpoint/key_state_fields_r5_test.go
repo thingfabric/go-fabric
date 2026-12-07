@@ -24,6 +24,7 @@ func TestKeyStateFieldsAreClassified(t *testing.T) {
 	fields := map[string]uint32{
 		"mu":              none,
 		"identify":        uint32(identifyClusterID),
+		"identifyType":    uint32(identifyClusterID),
 		"clock":           none,
 		"nodeLabel":       uint32(mattercore.BridgedDeviceBasicInformationClusterID),
 		"hostName":        uint32(mattercore.BridgedDeviceBasicInformationClusterID),

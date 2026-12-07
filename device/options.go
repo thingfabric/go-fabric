@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -176,6 +177,9 @@ type settings struct {
 	// identify are the hooks of an identifydef.Declare, installed on the
 	// device's Identify handlers ([Device.Identify]).
 	identify []func(contract.ClusterServer) error
+	// identifyType is what an identifydef Declare's Initial states of
+	// IdentifyType (declareIdentify); None when not stated.
+	identifyType identifydef.IdentifyTypeEnum
 	// measured are the clusters a measurement source projects, which the
 	// assembler builds; cut is what the surface policies removed
 	// (compose).

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -49,9 +50,11 @@ type Device struct {
 	// bridgedInfo is what the host declared of the device's
 	// BridgedDeviceBasicInformation ([endpoint.Spec.BridgedBasicInformation]).
 	bridgedInfo bdbidef.Patch
-	typ         *Type
-	opts        Options
-	servers     []contract.ClusterServer
+	// identifyType is the declared IdentifyType ([endpoint.Spec.IdentifyType]).
+	identifyType identifydef.IdentifyTypeEnum
+	typ          *Type
+	opts         Options
+	servers      []contract.ClusterServer
 	// source is what Spec hands the assembler: the device itself, or the
 	// device with the host's change notifier ([WithChangeNotifier]).
 	source contract.EndpointSource
@@ -238,6 +241,7 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	if s.bridgedInfo != nil {
 		d.bridgedInfo = *s.bridgedInfo
 	}
+	d.identifyType = s.identifyType
 	d.reachable.Store(true)
 	for id := range optInMounted {
 		if s.optional[id] {
@@ -1047,6 +1051,7 @@ func (d *Device) Spec() endpoint.Spec {
 	}
 	s := endpoint.Spec{
 		BridgedBasicInformation: copyPatch(d.bridgedInfo),
+		IdentifyType:            d.identifyType,
 		StableKey:               d.opts.StableKey,
 		DeviceAddress:           deviceAddress,
 		DeviceType:              d.typ.ID,

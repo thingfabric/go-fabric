@@ -17,28 +17,38 @@ import (
 // keeps its IdentifyTime countdown; the device carries the host's handlers
 // of its two commands and hands them to the assembler's server
 // ([contract.IdentifyHandler]). An identifydef.Declare on a device states
-// those handlers only — HandleIdentify and HandleTriggerEffect — and
-// [Device.Identify] registers or replaces them at run time.
+// those handlers — HandleIdentify and HandleTriggerEffect — and how the
+// device identifies itself, Initial.IdentifyType, which the assembler's
+// server serves ([endpoint.Spec.IdentifyType]; None when not stated);
+// [Device.Identify] registers or replaces the handlers at run time.
 //
 // matter.js's application overrides IdentifyServer's identify and
 // triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139
-// at db91886c).
+// at db91886c) and states identifyType in the behavior's initial state,
+// which initialize keeps (:37-40).
 
 var _ contract.IdentifyHandler = (*Device)(nil)
 
-// declareIdentify takes an identifydef.Declare: its command handlers, and
-// nothing the assembler's server could not honour.
+// declareIdentify takes an identifydef.Declare: its command handlers and
+// its Initial.IdentifyType, and nothing the assembler's server could not
+// honour — IdentifyTime is the server's countdown, never a declaration's.
 func (s *settings) declareIdentify(d Declaration, decl specserver.ClusterDeclaration) error {
-	var onWrite bool
-	switch o := d.(type) {
+	var o identifydef.Declare
+	switch v := d.(type) {
 	case identifydef.Declare:
-		onWrite = o.OnWrite != nil
+		o = v
 	case *identifydef.Declare:
-		onWrite = o.OnWrite != nil // a typed nil is refused before (declare)
+		o = *v // a typed nil is refused before (declare)
 	}
-	if onWrite || decl.Server != nil || decl.HasFeatures || len(decl.Initial) > 0 || hasPorts(decl.Ports) ||
+	if o.OnWrite != nil || decl.Server != nil || decl.HasFeatures || o.Initial.IdentifyTime != nil || hasPorts(decl.Ports) ||
 		len(decl.Elements.Attributes)+len(decl.Elements.Events) > 0 {
-		return fmt.Errorf("%w: the endpoint assembler mounts Identify (0x0003) itself; its declaration takes HandleIdentify and HandleTriggerEffect only", ErrConfiguration)
+		return fmt.Errorf("%w: the endpoint assembler mounts Identify (0x0003) itself; its declaration takes HandleIdentify, HandleTriggerEffect and Initial.IdentifyType only", ErrConfiguration)
+	}
+	if t := o.Initial.IdentifyType; t != nil {
+		if *t > identifydef.IdentifyTypeActuator {
+			return fmt.Errorf("%w: Identify IdentifyType %d is not an IdentifyTypeEnum value", ErrConfiguration, *t)
+		}
+		s.identifyType = *t
 	}
 	for _, c := range decl.Elements.Commands {
 		if c != identifydef.CmdIdentify && c != identifydef.CmdTriggerEffect {

@@ -18,6 +18,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -177,6 +178,14 @@ type Config struct {
 	// Identify, Descriptor, FixedLabel and UserLabel — an Actions server,
 	// say (the daemon's buildAggregatorClusters extra, wiring.go:330-345 at b4ea1f96^).
 	AggregatorServers []contract.ClusterServer
+	// AggregatorIdentify is how the Aggregator endpoint identifies the
+	// node: the IdentifyType its Identify server serves and the host's
+	// handler of the Identify command, the TriggerEffect command and an
+	// IdentifyTime write ([contract.IdentifyHandler]), as a bridged
+	// device states both (device.New, endpoint.Spec.IdentifyType). The
+	// zero value serves None and runs no handler, matter.js's default
+	// (IdentifyServer.ts:37-40 at db91886c).
+	AggregatorIdentify AggregatorIdentify
 	// RootServers are mounted on the root endpoint after the root's own
 	// servers — a PowerSource on a battery node's root, say: matter.js's
 	// ServerNode.RootEndpoint.with(...) (ClientNodeTest.ts:3192-3205 at
@@ -1073,6 +1082,18 @@ func checkPBKDF(iterations int64, saltLen int) []error {
 	return errs
 }
 
+// AggregatorIdentify is [Config].AggregatorIdentify: the Aggregator
+// endpoint's IdentifyType and the host's handler of its Identify server.
+type AggregatorIdentify struct {
+	// Type is the IdentifyType the Aggregator's Identify server serves; the
+	// zero value is None. A value outside IdentifyTypeEnum fails
+	// [Config.Validate].
+	Type identifydef.IdentifyTypeEnum
+	// Handler is the host's handler of the Aggregator's Identify and
+	// TriggerEffect commands and its IdentifyTime writes; nil runs none.
+	Handler contract.IdentifyHandler
+}
+
 // Validate holds the checks the daemon applies to its flags
 // (main.go:113-131 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
 // and the trivially-guessable list, the PBKDF iteration range and salt
@@ -1087,6 +1108,9 @@ func checkPBKDF(iterations int64, saltLen int) []error {
 // ProductName ([BasicInformation.defaultNodeLabel]).
 func (c *Config) Validate() error {
 	var errs []error
+	if t := c.AggregatorIdentify.Type; t > identifydef.IdentifyTypeActuator {
+		errs = append(errs, fmt.Errorf("node: AggregatorIdentify.Type %d is not an IdentifyTypeEnum value", t))
+	}
 	cm := c.Commissioning
 	if err := checkDiscriminator(cm.Discriminator); err != nil {
 		errs = append(errs, err)

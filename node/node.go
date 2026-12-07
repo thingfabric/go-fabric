@@ -487,7 +487,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	if n.commissionerControl != nil {
 		aggExtra = append(slices.Clone(aggExtra), n.commissionerControl)
 	}
-	aggregatorServers, err := buildAggregatorClusters(ctx, n.st, n.logger, aggExtra, n.cfg.Clock)
+	aggregatorServers, err := buildAggregatorClusters(ctx, n.st, n.logger, aggExtra, cfg.AggregatorIdentify, n.cfg.Clock)
 	if err != nil {
 		return nil, fmt.Errorf("node: %w", err)
 	}

@@ -559,7 +559,7 @@ func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, ke
 // Descriptor, FixedLabel ("role" "aggregator"), UserLabel and the host's
 // extra servers (wiring.go:332-345 at b4ea1f96^). Identify counts down on clk, the
 // node's clock.
-func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slog.Logger, extra []contract.ClusterServer, clk clock.Clock) ([]contract.ClusterServer, error) {
+func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk clock.Clock) ([]contract.ClusterServer, error) {
 	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}}})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator descriptor: %w", err)
@@ -570,7 +570,7 @@ func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slo
 	if err != nil {
 		return nil, fmt.Errorf("aggregator labels: %w", err)
 	}
-	identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Clock: clk})
+	identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: ident.Type, Handler: ident.Handler, Clock: clk})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator identify: %w", err)
 	}

@@ -308,8 +308,12 @@ layer never does. To make the device blink, declare
 `identifydef.Declare{HandleIdentify: …, HandleTriggerEffect: …}` — the
 assembler's Identify server runs your handler before it counts
 IdentifyTime, and an error refuses the command — or install them at run
-time with `light.Identify().HandleIdentify(fn)`. An Identify declaration
-takes these two handlers only; the assembler keeps IdentifyTime. The
+time with `light.Identify().HandleIdentify(fn)`. How the device
+identifies itself is the declaration's `Initial.IdentifyType`
+(`identifydef.Patch{IdentifyType: …}`, None when not stated), which the
+assembler's server serves; a node's Aggregator states its own through
+`node.Config.AggregatorIdentify`. An Identify declaration takes these two
+handlers and the IdentifyType only; the assembler keeps IdentifyTime. The
 Identify handler runs while the server holds its IdentifyTime queue, so it
 must not set IdentifyTime on the same endpoint from inside the call — that
 request would wait for the handler's own return — and it should return

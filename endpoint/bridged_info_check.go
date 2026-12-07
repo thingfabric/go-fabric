@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
@@ -70,4 +71,19 @@ func checkBridgeVendorName(name string) error {
 // without any of them).
 func servesBridgedInfo(s *Spec, part bool) bool {
 	return !part && (s.Source != nil || s.Measurement != nil || s.PowerSource != nil)
+}
+
+// checkIdentifyType refuses a [Spec.IdentifyType] outside
+// IdentifyTypeEnum, naming the endpoint: the Identify server would not
+// serve it (cluster/core NewIdentify). device.New refuses the same value
+// earlier.
+func checkIdentifyType(s *Spec) error {
+	if s.IdentifyType <= identifydef.IdentifyTypeActuator {
+		return nil
+	}
+	key := "<no key>"
+	if s.StableKey != nil {
+		key = s.StableKey.String()
+	}
+	return fmt.Errorf("endpoint: %s: IdentifyType %d is not an IdentifyTypeEnum value", key, s.IdentifyType)
 }

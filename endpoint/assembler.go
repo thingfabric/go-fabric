@@ -384,6 +384,9 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if err := checkBridgedInfo(spec, part); err != nil {
 		return nil, err
 	}
+	if err := checkIdentifyType(spec); err != nil {
+		return nil, err
+	}
 	if spec.Instance != nil {
 		instance = spec.Instance
 	}
@@ -455,6 +458,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		// What the host states of the bridged device's basic information
 		// (R2-P5-apidev-02).
 		BridgedBasicInformation: spec.BridgedBasicInformation,
+		IdentifyType:            spec.IdentifyType,
 		// Reuse the state bound to this stable source key so the
 		// endpoint's per-cluster version and Identify server survive
 		// reassembly.
@@ -514,8 +518,11 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any) *e
 	if install != nil {
 		run.restores = append(run.restores, install)
 	}
-	label, version := spec.NodeLabel, spec.ConfigurationVersion
+	label, version, identifyType := spec.NodeLabel, spec.ConfigurationVersion, spec.IdentifyType
 	restore := func() {
+		// The IdentifyType the Spec states, from the commit on: a new
+		// instance stating another type gets an Identify server of it.
+		st.setIdentifyType(identifyType)
 		// The host's name is the Spec's again: a name set live
 		// (Endpoint.SetHostName) is what the Spec carries by now, and a
 		// stale one must not outlive the device that set it.

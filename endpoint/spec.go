@@ -9,6 +9,7 @@ import (
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -161,6 +162,15 @@ type Spec struct {
 	// DataVersions across every assembly, as before. node's Aggregator
 	// sets it for every endpoint it holds.
 	Instance any
+	// IdentifyType is the IdentifyType the endpoint's Identify server
+	// serves: how the device identifies itself when a controller asks it
+	// to (the typed declaration's Initial, device.New). The zero value is
+	// None, matter.js's default (IdentifyServer.ts:37-40 at db91886c); a
+	// value outside IdentifyTypeEnum refuses the assembly. The type is the
+	// host's knowledge, never the module's. An assembly that states
+	// another type for the key is served, once committed, by a new
+	// Identify server, which ends a running countdown.
+	IdentifyType identifydef.IdentifyTypeEnum
 }
 
 // ComposeNodeLabel appends the parameter suffix to the base label and
