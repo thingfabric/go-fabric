@@ -9,7 +9,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
@@ -276,18 +275,11 @@ func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 			}
 		}
 	})
-	done := make(chan error, 1)
-	go func() {
-		on := true
-		done <- typed.Set(bsdef.Patch{StateValue: &on})
-	}()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("deadlock: the listener's Set waits for the outer store")
+	// A lock held across the store hangs here until the test binary's
+	// timeout, whose goroutine dump shows the listener's Set waiting.
+	on := true
+	if err := typed.Set(bsdef.Patch{StateValue: &on}); err != nil {
+		t.Fatal(err)
 	}
 	ev.mu.Lock()
 	defer ev.mu.Unlock()
