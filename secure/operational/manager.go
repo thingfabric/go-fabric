@@ -353,9 +353,16 @@ func (m *Manager) fireReannounceIfPeerGone(victims []*Entry, cause PeerGoneCause
 // Every observer sees every close, in the order the observers were
 // registered; for a session established via PASE they all run before the
 // [Manager.SetOnPaseSessionClose] hook. They run outside the manager's
-// locks, so an observer may call back into the manager. An observer that
-// panics is logged and contained: the session is already closed, and the
-// observers after it, and the closes after it, still run. A nil fn
+// session-table lock, so an observer may call back into the manager —
+// with one exception: when an established install replaces a live
+// session that still holds its id (an install without a stake, which only
+// internal/sessionseam.OpenAt makes), the occupant's observers run inside
+// the establishment order (establishMu), before the new session's
+// supersession, so an observer of that close must not establish a CASE
+// session on this manager (OpenFromSigma, CompleteEstablishment). An
+// observer that panics is logged and contained: the session is already
+// closed, and the observers after it, and the closes after it, still run.
+// A nil fn
 // registers nothing; calling stop more than once is safe.
 func (m *Manager) OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func()) {
 	return m.closeObservers.Add(fn)
