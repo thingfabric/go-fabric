@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
@@ -107,7 +106,7 @@ func TestEnergyMarketDevices(t *testing.T) {
 		t.Fatalf("tariff endpoint %+v", tariff)
 	}
 	for cl, want := range map[uint32]uint32{uint32(cp.ClusterID): 1, uint32(egc.ClusterID): 1, uint32(ct.ClusterID): 63} {
-		if fm := readMounted(t, tariff, datatype.ClusterID(cl), cluster.AttrGlobalFeatureMap); fm != want {
+		if fm := readMounted(t, tariff, datatype.ClusterID(cl), spec.AttrFeatureMap); fm != want {
 			t.Errorf("cluster 0x%04X FeatureMap = %v, want %d", cl, fm, want)
 		}
 	}
@@ -123,7 +122,7 @@ func TestEnergyMarketDevices(t *testing.T) {
 	}
 	readMounted(t, meter, commtr.ClusterID, commtr.AttrMeteredQuantity)
 	for _, cl := range []uint32{0x0090, 0x0091} {
-		readMounted(t, meter, datatype.ClusterID(cl), cluster.AttrGlobalFeatureMap)
+		readMounted(t, meter, datatype.ClusterID(cl), spec.AttrFeatureMap)
 	}
 	if len(meter.PartIDs) != 1 || br.Topology().FindByID(meter.PartIDs[0]).DeviceType != datatype.DeviceTypeID(deviceTypeElectricalSensor) {
 		t.Errorf("meter parts %v", meter.PartIDs)

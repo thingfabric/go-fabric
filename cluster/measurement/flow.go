@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"math"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -99,7 +99,7 @@ func (s *FlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		// Optional, default 0 (flow-measurement.element.ts:28-31) —
 		// published like the neighbouring measurement servers do.
 		return uint16(0), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return flowInst.ReadGlobal(attrID)
 	}
 	return nil, false

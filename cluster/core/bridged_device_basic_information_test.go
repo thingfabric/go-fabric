@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -83,7 +82,7 @@ func TestBridgedBasicInfo_ClusterID(t *testing.T) {
 func TestBridgedBasicInfo_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -136,8 +135,8 @@ func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0011, // Reachable
 		0x0012, // UniqueID
 		0x0014, // ProductAppearance
-		uint32(cluster.AttrGlobalFeatureMap),
-		uint32(cluster.AttrGlobalClusterRevision),
+		uint32(spec.AttrFeatureMap),
+		uint32(spec.AttrClusterRevision),
 	}
 	for _, id := range attrIDs {
 		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))

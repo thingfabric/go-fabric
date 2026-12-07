@@ -13,8 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -31,7 +31,7 @@ func TestDiagLogs_ClusterID(t *testing.T) {
 func TestDiagLogs_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -43,7 +43,7 @@ func TestDiagLogs_ClusterRevision(t *testing.T) {
 func TestDiagLogs_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}

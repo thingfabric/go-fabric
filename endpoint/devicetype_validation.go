@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -284,8 +284,8 @@ func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (Clu
 	}
 	sh := ClusterShape{
 		FeaturesKnown: true, AttributesKnown: true, CommandsKnown: true, EventsKnown: true,
-		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, cluster.AttrGlobalAttributeList)),
-		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
+		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
+		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
 	}
 	sh.FeatureMap = featureMapOf(srv)
 	sh.Events = srv.MatterDescribe().Events
@@ -304,7 +304,7 @@ func (s *assembledSubject) PartNumbers() []datatype.EndpointNumber { return s.pa
 //
 //nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func featureMapOf(srv contract.ClusterServer) uint32 {
-	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		return 0
 	}

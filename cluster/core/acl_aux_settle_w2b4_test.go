@@ -8,9 +8,9 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -28,8 +28,8 @@ func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 	src.failing.Store(true)
 	rctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, attr := range []uint32{
-		uint32(cluster.AttrGlobalClusterRevision),
-		uint32(cluster.AttrGlobalFeatureMap),
+		uint32(spec.AttrClusterRevision),
+		uint32(spec.AttrFeatureMap),
 		uint32(accessControlAttrSubjectsPerAccessControl),
 	} {
 		src.reads.Store(0)
@@ -56,7 +56,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	src.failing.Store(true)
 	a.syncAuxiliary(ctx, true) // a change whose synchronisation fails
 	for range 5 {
-		for _, attr := range []uint32{uint32(accessControlAttrACL), uint32(cluster.AttrGlobalClusterRevision), uint32(accessControlAttrAuxiliaryACL)} {
+		for _, attr := range []uint32{uint32(accessControlAttrACL), uint32(spec.AttrClusterRevision), uint32(accessControlAttrAuxiliaryACL)} {
 			a.MatterRead(rctx, datatype.AttributeID(attr))
 		}
 	}
@@ -68,7 +68,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	}
 
 	src.failing.Store(false)
-	a.MatterRead(rctx, cluster.AttrGlobalClusterRevision) // settles
+	a.MatterRead(rctx, spec.AttrClusterRevision) // settles
 	a.mu.RLock()
 	owed := a.auxOwed
 	a.mu.RUnlock()
@@ -77,7 +77,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	}
 	src.failing.Store(true)
 	a.syncAuxiliary(ctx, true)
-	a.MatterRead(rctx, cluster.AttrGlobalClusterRevision)
+	a.MatterRead(rctx, spec.AttrClusterRevision)
 	if n := h.count(slog.LevelWarn); n != 2 {
 		t.Errorf("a new debt after recovery: %d Warns in all, want 2", n)
 	}

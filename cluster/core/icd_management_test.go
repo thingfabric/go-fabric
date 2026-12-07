@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
@@ -134,7 +133,7 @@ func TestICDManagementDefaults(t *testing.T) {
 		icddef.AttrClientsSupportedPerFabric: uint16(1),
 		icddef.AttrMaximumCheckInBackoff:     uint32(1),
 		icddef.AttrIcdCounter:                uint32(0),
-		cluster.AttrGlobalFeatureMap:         uint32(icddef.FeatureCheckInProtocolSupport),
+		spec.AttrFeatureMap:                  uint32(icddef.FeatureCheckInProtocolSupport),
 	} {
 		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, v, ok, want)

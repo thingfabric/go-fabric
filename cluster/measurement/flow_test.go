@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -73,11 +73,11 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
 	want := map[datatype.AttributeID]any{
-		attrMinMeasuredValue:              uint16(0),
-		attrMaxMeasuredValue:              uint16(65534),
-		attrTolerance:                     uint16(0),
-		cluster.AttrGlobalFeatureMap:      uint32(0),
-		cluster.AttrGlobalClusterRevision: FlowRevision(),
+		attrMinMeasuredValue:     uint16(0),
+		attrMaxMeasuredValue:     uint16(65534),
+		attrTolerance:            uint16(0),
+		spec.AttrFeatureMap:      uint32(0),
+		spec.AttrClusterRevision: FlowRevision(),
 	}
 	for id, w := range want {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)

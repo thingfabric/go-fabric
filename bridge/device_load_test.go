@@ -7,9 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -76,7 +76,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		if m[0] != uint64(1) || m[2] != uint64(2) || m[3] != uint64(3) || m[4] != uint64(5) {
 			t.Errorf("wire struct %v", m)
 		}
-		if fm, _ := gd.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm == nil {
+		if fm, _ := gd.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm == nil {
 			t.Error("FeatureMap missing")
 		}
 	})

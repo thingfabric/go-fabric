@@ -1780,7 +1780,7 @@ func TestElectricalEnergyServerOnMatterValueChangedNoNotifierFallback(t *testing
 func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery, val: false, obs: true}}}))
-	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // AttrGlobalFeatureMap
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // spec.AttrFeatureMap
 	if !ok {
 		t.Fatal("MatterRead(0xFFFC FeatureMap) ok = false")
 	}

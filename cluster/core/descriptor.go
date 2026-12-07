@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -268,7 +267,7 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		// aborts with HAPErrorDomain Code=14. matter.js / chip-tool
 		// tolerate the absence; re-enable when we surface tags.
 		return nil, false
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return d.def().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -390,7 +389,7 @@ func (d *Descriptor) describeReportable() []datatype.AttributeID {
 func (d *Descriptor) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{
 		ID:         descriptorClusterID,
-		Attributes: append(d.def().MatterDescribe().Attributes, cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision),
+		Attributes: append(d.def().MatterDescribe().Attributes, spec.AttrFeatureMap, spec.AttrClusterRevision),
 		Reportable: d.describeReportable(),
 	}
 }

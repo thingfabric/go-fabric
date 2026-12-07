@@ -3,31 +3,6 @@
 
 package cluster
 
-import "thingfabric.dev/go-fabric/datatype"
-
-// Global cluster attribute IDs per Matter Core Spec §7.13. Every
-// cluster server must expose these in addition to its own attributes.
-const (
-	// AttrGlobalClusterRevision is the revision attribute every
-	// cluster server returns. The value is cluster-specific.
-	AttrGlobalClusterRevision datatype.AttributeID = 0xFFFD
-	// AttrGlobalFeatureMap is the bitmask of optional features the
-	// cluster server reports as enabled.
-	AttrGlobalFeatureMap datatype.AttributeID = 0xFFFC
-	// AttrGlobalAttributeList is the list of attribute IDs the
-	// cluster server implements.
-	AttrGlobalAttributeList datatype.AttributeID = 0xFFFB
-	// AttrGlobalAcceptedCommandList is the list of cluster-command
-	// IDs the server accepts on Invoke.
-	AttrGlobalAcceptedCommandList datatype.AttributeID = 0xFFF9
-	// AttrGlobalGeneratedCommandList is the list of cluster-command
-	// IDs the server may emit in InvokeResponse.
-	AttrGlobalGeneratedCommandList datatype.AttributeID = 0xFFF8
-	// AttrGlobalEventList is the list of event IDs the server
-	// emits. Required since Matter 1.0.
-	AttrGlobalEventList datatype.AttributeID = 0xFFFA
-)
-
 // SpecificationVersion is the Matter Specification Version advertised
 // in BasicInformation.SpecificationVersion (Matter §11.1.5.16). The
 // value encodes major / minor / patch / reserved as four bytes:

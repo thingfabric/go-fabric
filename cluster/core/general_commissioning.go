@@ -469,7 +469,7 @@ func (g *GeneralCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 		return g.locationCapability, true
 	case gencommAttrSupportsConcurrentConnection:
 		return g.supportsConcurrentConnection, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return g.inst.ReadGlobal(attrID)
 	}
 	return g.readTermsLocked(attrID)

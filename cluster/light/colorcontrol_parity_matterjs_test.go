@@ -190,7 +190,7 @@ func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(light.New(light.DefaultConfig()))
-	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // AttrGlobalFeatureMap
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // spec.AttrFeatureMap
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap 0xFFFC) returned ok=false")
 	}

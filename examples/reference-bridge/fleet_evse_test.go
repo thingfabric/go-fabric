@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
@@ -64,11 +63,11 @@ func TestEvseHasItsParts(t *testing.T) {
 	if demPart == nil || !slices.Equal(demPart.DeviceConditions, []string{conditionControllableEsa}) {
 		t.Fatalf("DeviceEnergyManagement part %+v", demPart)
 	}
-	if fm := readMounted(t, demPart, demdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x7B) {
+	if fm := readMounted(t, demPart, demdef.ClusterID, spec.AttrFeatureMap); fm != uint32(0x7B) {
 		t.Errorf("DeviceEnergyManagement FeatureMap = %v, want 0x7B", fm)
 	}
 	readMounted(t, demPart, deviceenergymanagementmode.ClusterID, rvcrunmode.AttrCurrentMode)
-	if fm := readMounted(t, charger, evsedef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x1F) {
+	if fm := readMounted(t, charger, evsedef.ClusterID, spec.AttrFeatureMap); fm != uint32(0x1F) {
 		t.Errorf("EnergyEvse FeatureMap = %v, want PREF|SOC|PNC|RFID|V2X", fm)
 	}
 	readMounted(t, charger, energyevsemode.ClusterID, rvcrunmode.AttrCurrentMode)
@@ -76,7 +75,7 @@ func TestEvseHasItsParts(t *testing.T) {
 	if power == nil {
 		t.Fatal("no PowerSource part")
 	}
-	if fm := readMounted(t, power, psdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(psdef.FeatureWired) {
+	if fm := readMounted(t, power, psdef.ClusterID, spec.AttrFeatureMap); fm != uint32(psdef.FeatureWired) {
 		t.Errorf("PowerSource FeatureMap = %v, want WIRED", fm)
 	}
 	if v := readMounted(t, power, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{power.ID}) {

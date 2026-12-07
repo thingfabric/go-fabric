@@ -25,10 +25,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -56,7 +56,7 @@ func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 func TestParityMatterJS_BridgedServer_ClusterRevision6(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}

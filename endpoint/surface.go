@@ -8,7 +8,7 @@ import (
 	"context"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -42,11 +42,11 @@ func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint3
 	}
 	switch l := v.(type) {
 	case []datatype.AttributeID:
-		if attrID == cluster.AttrGlobalAttributeList {
+		if attrID == spec.AttrAttributeList {
 			return plainIDs(l)
 		}
 	case []datatype.CommandID:
-		if attrID != cluster.AttrGlobalAttributeList {
+		if attrID != spec.AttrAttributeList {
 			return plainIDs(l)
 		}
 	}
@@ -87,12 +87,12 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
 		ID:         uint32(srv.MatterDescribe().ID),
 		FeatureMap: featureMapOf(srv),
-		Attributes: sortedIDs(GlobalList(srv, cluster.AttrGlobalAttributeList)),
-		Accepted:   sortedIDs(GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
-		Generated:  sortedIDs(GlobalList(srv, cluster.AttrGlobalGeneratedCommandList)),
+		Attributes: sortedIDs(GlobalList(srv, spec.AttrAttributeList)),
+		Accepted:   sortedIDs(GlobalList(srv, spec.AttrAcceptedCommandList)),
+		Generated:  sortedIDs(GlobalList(srv, spec.AttrGeneratedCommandList)),
 		Events:     []uint32{},
 	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); ok {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
 	if events := srv.MatterDescribe().Events; len(events) > 0 {

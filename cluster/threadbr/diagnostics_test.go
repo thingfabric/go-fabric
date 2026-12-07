@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -226,7 +225,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	br := newFake()
 	br.active, br.diag = chipDataset, meshDiagnostics()
 	s := newDiagnostics(t, br, threadbr.DiagnosticsFeatures)
-	if fm := read(t, s, uint32(cluster.AttrGlobalFeatureMap)); fm != uint32(threadbr.DiagnosticsFeatures) {
+	if fm := read(t, s, uint32(spec.AttrFeatureMap)); fm != uint32(threadbr.DiagnosticsFeatures) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
 	for id, want := range map[datatype.AttributeID]any{

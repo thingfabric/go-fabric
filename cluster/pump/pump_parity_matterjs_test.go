@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -151,7 +151,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 					t.Errorf("features 0x%02X opt 0x%X: %s (%q) served but not allowed", f, opt, a.Name, a.Conformance)
 				}
 			}
-			if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+			if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 				t.Errorf("FeatureMap = %v, want 0x%02X", fm, f)
 			}
 		}

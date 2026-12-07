@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -172,7 +172,7 @@ func commissioningComplete(ctx context.Context, t *testing.T, gc *core.GeneralCo
 func TestGencommTerms_OffWithoutRequirement(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	if fm, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm.(uint32) != 0 {
+	if fm, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm.(uint32) != 0 {
 		t.Fatalf("FeatureMap = %v, want 0", fm)
 	}
 	if _, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcAcceptedVersion); ok {
@@ -196,7 +196,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	t.Parallel()
 	deadline := uint32(1_700_000_000)
 	gc := newTermsGencomm(t, newSettingsFake(), &deadline)
-	if fm, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
+	if fm, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
 		t.Fatalf("FeatureMap = %v, want the TC bit", fm)
 	}
 	for _, attr := range []datatype.AttributeID{

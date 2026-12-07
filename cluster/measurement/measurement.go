@@ -23,7 +23,6 @@ import (
 	"math"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
@@ -317,7 +316,7 @@ func (s *TemperatureServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		return int16(32766), true
 	case attrTolerance:
 		return uint16(0), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return tempInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -399,7 +398,7 @@ func (s *HumidityServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 		return uint16(10000), true
 	case attrTolerance:
 		return uint16(0), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return humidityInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -488,7 +487,7 @@ func (s *IlluminanceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		return uint16(0xFFFE), true
 	case attrTolerance:
 		return uint16(0), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return illuminanceInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -596,7 +595,7 @@ func (s *PressureServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 		return int16(32766), true
 	case attrTolerance:
 		return uint16(0), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return pressureInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -696,7 +695,7 @@ func (s *BooleanStateServer) MatterRead(ctx context.Context, attrID datatype.Att
 		// by OnOffServer for non-nullable bool attributes.
 		v, _ := s.ObservedStateValue()
 		return v, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return booleanStateInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -867,7 +866,7 @@ func (s *OccupancySensingServer) MatterRead(ctx context.Context, attrID datatype
 	case attrOccupancySensorBmp:
 		_, bitmap, _, _ := sensing.OccupancySensorTypeFor(occdef.Feature(s.features()))
 		return uint8(bitmap), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -1063,7 +1062,7 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 			return nil, false
 		}
 		return s.scaled(func() (float64, bool) { return s.readings.Frequency() }, 1000, 0, elPwrFrequencyMax), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -1249,7 +1248,7 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 		// rejects a plain int64 here with "Wrong TLV type" (the report
 		// path's generic logger masked that for a while).
 		return eemdef.EnergyMeasurementStruct{Energy: whToMilliWattHours(v)}, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return electricalEnergyInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -1368,7 +1367,7 @@ func (s *AirQualityServer) MatterRead(ctx context.Context, attrID datatype.Attri
 		// nullable — the enum carries its own Unknown member, so a
 		// source without a reading yet reports Unknown rather than nil.
 		return s.level(), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -1490,7 +1489,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 		return s.unit, true
 	case attrConcMeasurementMedium:
 		return concMediumAir, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst.ReadGlobal(attrID)
 	}
 	return s.readSelected(attrID)
@@ -1855,7 +1854,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 			return []datatype.EndpointNumber{}, true
 		}
 		return []datatype.EndpointNumber{s.endpoint}, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -1957,7 +1956,7 @@ func (s *PowerTopologyServer) MatterDataVersion() datatype.DataVersion { return 
 // conformant attributes.
 func (s *PowerTopologyServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return powerTopologyInst.ReadGlobal(attrID)
 	}
 	return nil, false

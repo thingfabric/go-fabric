@@ -17,7 +17,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
@@ -150,7 +149,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 		netcommAttrInterfaceEnabled:            true,
 		netcommdef.AttrSupportedThreadFeatures: threadCapabilities,
 		netcommdef.AttrThreadVersion:           uint16(5),
-		cluster.AttrGlobalFeatureMap:           NetworkCommFeatureThread,
+		spec.AttrFeatureMap:                    NetworkCommFeatureThread,
 	} {
 		if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, v, v, want)

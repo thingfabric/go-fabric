@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -88,11 +88,11 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 		id := s.srv.MatterDescribe().ID
 		clusters[uint32(id)] = true
 		js := paritytest.ClusterSnapshot(t, id)
-		rev, ok := readUint(s.srv, cluster.AttrGlobalClusterRevision)
+		rev, ok := readUint(s.srv, spec.AttrClusterRevision)
 		if !ok || rev != uint64(js.Revision) {
 			t.Errorf("%s: %s (0x%04X) answers ClusterRevision %v (%v), matter.js %d", s.where, js.Name, id, rev, ok, js.Revision)
 		}
-		fm, ok := readUint(s.srv, cluster.AttrGlobalFeatureMap)
+		fm, ok := readUint(s.srv, spec.AttrFeatureMap)
 		if !ok {
 			t.Errorf("%s: %s (0x%04X) answers no FeatureMap", s.where, js.Name, id)
 			continue
@@ -116,7 +116,7 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 			// (synthesizeGlobalRead); FeatureMap, ClusterRevision and a
 			// manufacturer-specific attribute it reads from the server.
 			switch attr {
-			case cluster.AttrGlobalAttributeList, cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList:
+			case spec.AttrAttributeList, spec.AttrAcceptedCommandList, spec.AttrGeneratedCommandList:
 				continue
 			}
 			if !answersRead(s.srv, attr) {

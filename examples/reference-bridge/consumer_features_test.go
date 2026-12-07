@@ -6,7 +6,7 @@ package main
 import (
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -22,7 +22,7 @@ import (
 func TestGarageServesTagList(t *testing.T) {
 	_, br := startFleetBridge(t)
 	garage := mountedEndpoint(t, br, "demo-garage-1")
-	if fm := readMounted(t, garage, descdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(descdef.FeatureTagList) {
+	if fm := readMounted(t, garage, descdef.ClusterID, spec.AttrFeatureMap); fm != uint32(descdef.FeatureTagList) {
 		t.Errorf("Descriptor FeatureMap = %v, want TAGLIST", fm)
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {
@@ -38,7 +38,7 @@ func TestGarageServesTagList(t *testing.T) {
 func TestAirQualitySensorServesEveryConcentrationFeature(t *testing.T) {
 	_, br := startFleetBridge(t)
 	ep := mountedEndpoint(t, br, "demo-airquality-1")
-	if fm := readMounted(t, ep, co2def.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x3F) {
+	if fm := readMounted(t, ep, co2def.ClusterID, spec.AttrFeatureMap); fm != uint32(0x3F) {
 		t.Errorf("CO2 FeatureMap = %v, want MEA|LEV|MED|CRI|PEA|AVG", fm)
 	}
 	for id, want := range map[datatype.AttributeID]any{
@@ -49,7 +49,7 @@ func TestAirQualitySensorServesEveryConcentrationFeature(t *testing.T) {
 			t.Errorf("CO2 attribute 0x%04X = %v (%T), want %v", id, v, v, want)
 		}
 	}
-	if fm := readMounted(t, ep, aqdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x0F) {
+	if fm := readMounted(t, ep, aqdef.ClusterID, spec.AttrFeatureMap); fm != uint32(0x0F) {
 		t.Errorf("AirQuality FeatureMap = %v, want FAIR|MOD|VPOOR|XPOOR", fm)
 	}
 }

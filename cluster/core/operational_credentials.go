@@ -1331,9 +1331,9 @@ func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bo
 		current := o.currentFabric
 		o.mu.RUnlock()
 		return current, true
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return uint32(0), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		return opcredsClusterRevision, true
 	// Global attributes 0xFFF8, 0xFFF9, 0xFFFB: Apple Home caches
 	// GeneratedCommandList / AcceptedCommandList / AttributeList during
@@ -1342,7 +1342,7 @@ func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bo
 	// cases mirrors matter.js ClusterServer auto-populated globalAttributes
 	// (packages/node/src/behavior/cluster/ClusterBehavior.ts) and chip
 	// endpoint_config.h cluster metadata tables.
-	case cluster.AttrGlobalGeneratedCommandList:
+	case spec.AttrGeneratedCommandList:
 		// OpCreds generated commands: AttestationResponse (0x01),
 		// CertificateChainResponse (0x03), CSRResponse (0x05),
 		// NOCResponse (0x08), SignVidVerificationResponse (0x0E).
@@ -1353,7 +1353,7 @@ func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bo
 			opcredsCmdNOCResponse,                 // 0x08
 			opcredsCmdSignVidVerificationResponse, // 0x0E
 		}, true
-	case cluster.AttrGlobalAcceptedCommandList:
+	case spec.AttrAcceptedCommandList:
 		// OpCreds accepted commands per Matter §11.18.
 		// SetVidVerificationStatement (0x0C) and SignVidVerificationRequest
 		// (0x0D) are mandatory in the current cluster revision.
@@ -1369,20 +1369,20 @@ func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bo
 			opcredsCmdSetVidVerificationStatement, // 0x0C
 			opcredsCmdSignVidVerificationRequest,  // 0x0D
 		}, true
-	case cluster.AttrGlobalAttributeList:
+	case spec.AttrAttributeList:
 		// Full attribute list per Matter §11.18.4 + global attrs.
 		return []datatype.AttributeID{
-			opcredsAttrNOCs,                        // 0x0000
-			opcredsAttrFabrics,                     // 0x0001
-			opcredsAttrSupportedFabrics,            // 0x0002
-			opcredsAttrCommissionedFabrics,         // 0x0003
-			opcredsAttrTrustedRootCertificates,     // 0x0004
-			opcredsAttrCurrentFabricIndex,          // 0x0005
-			cluster.AttrGlobalFeatureMap,           // 0xFFFC
-			cluster.AttrGlobalClusterRevision,      // 0xFFFD
-			cluster.AttrGlobalGeneratedCommandList, // 0xFFF8
-			cluster.AttrGlobalAcceptedCommandList,  // 0xFFF9
-			cluster.AttrGlobalAttributeList,        // 0xFFFB
+			opcredsAttrNOCs,                    // 0x0000
+			opcredsAttrFabrics,                 // 0x0001
+			opcredsAttrSupportedFabrics,        // 0x0002
+			opcredsAttrCommissionedFabrics,     // 0x0003
+			opcredsAttrTrustedRootCertificates, // 0x0004
+			opcredsAttrCurrentFabricIndex,      // 0x0005
+			spec.AttrFeatureMap,                // 0xFFFC
+			spec.AttrClusterRevision,           // 0xFFFD
+			spec.AttrGeneratedCommandList,      // 0xFFF8
+			spec.AttrAcceptedCommandList,       // 0xFFF9
+			spec.AttrAttributeList,             // 0xFFFB
 		}, true
 	}
 	return nil, false
@@ -1753,11 +1753,11 @@ var opcredsDescription = contract.ClusterDescription{
 		opcredsAttrCommissionedFabrics,
 		opcredsAttrTrustedRootCertificates,
 		opcredsAttrCurrentFabricIndex,
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
-		cluster.AttrGlobalGeneratedCommandList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalAttributeList,
+		spec.AttrFeatureMap,
+		spec.AttrClusterRevision,
+		spec.AttrGeneratedCommandList,
+		spec.AttrAcceptedCommandList,
+		spec.AttrAttributeList,
 	},
 	AcceptedCommands: []datatype.CommandID{
 		opcredsCmdAttestationRequest,          // 0x00

@@ -15,7 +15,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -93,15 +92,15 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 			return out
 		}
 		switch r.Path.Attribute {
-		case cluster.AttrGlobalAttributeList:
+		case spec.AttrAttributeList:
 			c.Attributes = ids()
-		case cluster.AttrGlobalAcceptedCommandList:
+		case spec.AttrAcceptedCommandList:
 			c.Accepted = ids()
-		case cluster.AttrGlobalGeneratedCommandList:
+		case spec.AttrGeneratedCommandList:
 			c.Generated = ids()
-		case cluster.AttrGlobalFeatureMap:
+		case spec.AttrFeatureMap:
 			c.FeatureMap = wireUint(t, r.Value.Value)
-		case cluster.AttrGlobalClusterRevision:
+		case spec.AttrClusterRevision:
 			c.Revision = uint16(wireUint(t, r.Value.Value)) //nolint:gosec // a ClusterRevision is a uint16
 		}
 		out[uint32(r.Path.Cluster)] = c
@@ -342,7 +341,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	if slices.Contains(clusterOf(d.Surface(), uint32(cid)).Attributes, uint32(attr)) {
 		t.Fatalf("removed attribute 0x%04X still served", attr)
 	}
-	if slices.Contains(endpoint.GlobalList(d.Server(cid), cluster.AttrGlobalAttributeList), uint32(attr)) {
+	if slices.Contains(endpoint.GlobalList(d.Server(cid), spec.AttrAttributeList), uint32(attr)) {
 		t.Fatal("the server still lists the removed attribute")
 	}
 
@@ -452,7 +451,7 @@ func TestSurfaceNumberOnceAssembled(t *testing.T) {
 
 func featureMapOf(t *testing.T, d *Device) uint32 {
 	t.Helper()
-	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("no FeatureMap")
 	}
@@ -561,7 +560,7 @@ func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	lists := 0
 	for _, ep := range topo.Bridged() {
 		for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) {
-			if r.Status != im.StatusSuccess || (r.Path.Attribute != cluster.AttrGlobalAcceptedCommandList && r.Path.Attribute != cluster.AttrGlobalGeneratedCommandList) {
+			if r.Status != im.StatusSuccess || (r.Path.Attribute != spec.AttrAcceptedCommandList && r.Path.Attribute != spec.AttrGeneratedCommandList) {
 				continue
 			}
 			ids, ok := idvalue.Plain(r.Value.Value).([]uint32)

@@ -24,8 +24,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -96,7 +96,7 @@ func TestStartChecksDataModelTest(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Start: %v", err)
 		}
-		if v, _ := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(0) {
+		if v, _ := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(0) {
 			t.Errorf("GeneralDiagnostics FeatureMap = %v, want 0", v)
 		}
 		if v, _ := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrMaxPathsPerInvoke); v != uint16(1) {

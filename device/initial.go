@@ -11,7 +11,6 @@ import (
 	"strings"
 	"unicode"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -215,7 +214,7 @@ func (d *Device) missingInitial(ctx context.Context) []InitialRequirement {
 		}
 		def := spec.Lookup(id)
 		for _, attr := range srv.MatterDescribe().Attributes {
-			if attr >= cluster.AttrGlobalGeneratedCommandList || answersRead(ctx, srv, def, attr) {
+			if attr >= spec.AttrGeneratedCommandList || answersRead(ctx, srv, def, attr) {
 				continue
 			}
 			out = append(out, initialRequirement(def, id, attr))

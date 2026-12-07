@@ -408,7 +408,7 @@ func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 		return uint16(i.identifyTime.Load() & 0xFFFF), true // value capped at uint16 by every writer
 	case identifyAttrType:
 		return uint8(i.identifyType), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return identifyInst.ReadGlobal(attrID)
 	}
 	return nil, false

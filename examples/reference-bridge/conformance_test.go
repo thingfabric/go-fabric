@@ -14,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	valveconfigurationandcontrol "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 
 	"thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
@@ -22,7 +23,6 @@ import (
 
 	"thingfabric.dev/go-fabric/device"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	eprefdef "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	mtriddef "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
@@ -106,7 +106,7 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		if srv.MatterDescribe().ID != onoffdef.ClusterID {
 			continue
 		}
-		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		fm, isU32 := raw.(uint32)
 		if !ok || !isU32 || fm&uint32(onoffdef.FeatureLighting) == 0 {
 			t.Errorf("%s (endpoint %d): OnOff FeatureMap = %v, want the LT bit (%#x) set — the device type mandates the LIGHTING feature",
@@ -414,7 +414,7 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 			t.Errorf("device type violation: %s", v)
 		}
 	}
-	if fm := readMounted(t, cabinet, tcdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber|tcdef.FeatureTemperatureStep) {
+	if fm := readMounted(t, cabinet, tcdef.ClusterID, spec.AttrFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber|tcdef.FeatureTemperatureStep) {
 		t.Errorf("cabinet TemperatureControl FeatureMap = %v, want TN | STEP", fm)
 	}
 	readMounted(t, cabinet, refrigeratorandtemperaturecontrolledcabinetmode.ClusterID, rvcrunmode.AttrCurrentMode)
@@ -464,15 +464,15 @@ func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
 	if heater.DeviceType != datatype.DeviceTypeID(deviceTypeWaterHeater) {
 		t.Fatalf("water heater advertises 0x%04X", heater.DeviceType)
 	}
-	if fm := readMounted(t, heater, whmdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(whmdef.FeatureEnergyManagement|whmdef.FeatureTankPercent) {
+	if fm := readMounted(t, heater, whmdef.ClusterID, spec.AttrFeatureMap); fm != uint32(whmdef.FeatureEnergyManagement|whmdef.FeatureTankPercent) {
 		t.Errorf("WaterHeaterManagement FeatureMap = %v, want EM | TP", fm)
 	}
-	if fm := readMounted(t, heater, thermostatdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(thermostatdef.FeatureHeating) {
+	if fm := readMounted(t, heater, thermostatdef.ClusterID, spec.AttrFeatureMap); fm != uint32(thermostatdef.FeatureHeating) {
 		t.Errorf("water heater Thermostat FeatureMap = %v, want HEAT", fm)
 	}
 	readMounted(t, heater, waterheatermode.ClusterID, rvcrunmode.AttrCurrentMode)
 
-	if fm := readMounted(t, thermostat, eprefdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(eprefdef.FeatureEnergyBalance) {
+	if fm := readMounted(t, thermostat, eprefdef.ClusterID, spec.AttrFeatureMap); fm != uint32(eprefdef.FeatureEnergyBalance) {
 		t.Errorf("thermostat EnergyPreference FeatureMap = %v, want BALA", fm)
 	}
 	if v := readMounted(t, thermostat, eprefdef.ClusterID, eprefdef.AttrCurrentEnergyBalance); v != uint8(1) {

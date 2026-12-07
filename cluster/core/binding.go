@@ -296,7 +296,7 @@ func (b *Binding) readPlain(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case bindingAttrBinding:
 		return b.entries(), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return bindingInst.ReadGlobal(attrID)
 	}
 	return nil, false

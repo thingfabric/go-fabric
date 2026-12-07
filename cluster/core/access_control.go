@@ -703,7 +703,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 		return a.targetsPerEntry(), true
 	case accessControlAttrAccessControlEntriesPerFabric:
 		return a.entriesPerFabric(), true
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		// FeatureMap = EXTS (Extension, bit 0). chip's MTRBaseClusters.h
 		// declares MTRAccessControlFeatureExtension = 0x1 (iOS 18.4)
 		// and matter.js's `AccessControlServer.with("Extension")` sets
@@ -715,7 +715,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 		// not feature-flagged) and drop the entire AccessControl
 		// schema validation, so the cluster advertises EXTS.
 		return a.featureMap(), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		return accessControlClusterRevision, true
 	case accessControlAttrAuxiliaryACL:
 		// A read without an IM request behind it is a local one and

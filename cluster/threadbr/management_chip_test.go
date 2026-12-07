@@ -12,7 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/datatype"
@@ -83,7 +83,7 @@ func awaitStarted(t *testing.T, br *fakeBorderRouter) []byte {
 func TestThreadBorderRouterManagementCluster_TestReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); v != tbrm.Revision {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); v != tbrm.Revision {
 		t.Errorf("ClusterRevision = %v, want %d", v, tbrm.Revision)
 	}
 }
@@ -159,7 +159,7 @@ func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_ValidLength(t
 func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(tbrm.FeaturePanChange) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(tbrm.FeaturePanChange) {
 		t.Errorf("FeatureMap = %v", v)
 	}
 }
@@ -168,7 +168,7 @@ func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeSupported(t
 func TestThreadBorderRouterManagementCluster_TestFeatureMap_PanChangeNotSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(0) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(0) {
 		t.Errorf("FeatureMap = %v", v)
 	}
 }

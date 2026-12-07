@@ -23,11 +23,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -717,7 +717,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	ctx := context.Background()
 
 	// Listener requires the Auxiliary feature, which NewGroupcast turned on.
-	if v, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(0x5) {
+	if v, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(0x5) {
 		t.Errorf("AccessControl FeatureMap = %v, want Extension|Auxiliary", v)
 	}
 	if !slices.Contains(f.acl.MatterDescribe().Attributes, 0x0007) || !slices.Contains(f.acl.MatterDescribe().Events, 0x0003) {
@@ -826,7 +826,7 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 	// Listener, Sender and PerGroup.
 	for attr, want := range map[datatype.AttributeID]any{
 		0x0001: uint16(44), 0x0002: uint16(44), 0x0003: uint16(1),
-		cluster.AttrGlobalFeatureMap: uint32(0x7), cluster.AttrGlobalClusterRevision: uint16(1),
+		spec.AttrFeatureMap: uint32(0x7), spec.AttrClusterRevision: uint16(1),
 	} {
 		if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); v != want {
 			t.Errorf("attribute 0x%04X = %v, want %v", attr, v, want)
@@ -979,7 +979,7 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 	t.Parallel()
 	f := newGCFixture(t, 1)
 	gc := surfaceFromSchema(t, 0x0065, "LN", "SD", "PGA")
-	fm, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	fm, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !slices.Equal(f.gc.MatterDescribe().Attributes, gc.attrs) || !slices.Equal(f.gc.MatterDescribe().AcceptedCommands, gc.accepted) ||
 		!slices.Equal(f.gc.MatterDescribe().GeneratedCommands, gc.generated) || !slices.Equal(f.gc.MatterDescribe().Events, gc.events) || fm != gc.featureMap {
 		t.Errorf("Groupcast surface (%v %v %v %v %#x) != schema (%v %v %v %v %#x)",
@@ -987,7 +987,7 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 			gc.attrs, gc.accepted, gc.generated, gc.events, gc.featureMap)
 	}
 	ac := surfaceFromSchema(t, 0x001F, "EXTS", "AUX")
-	afm, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	afm, _ := f.acl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !slices.Equal(f.acl.MatterDescribe().Attributes, ac.attrs) || !slices.Equal(f.acl.MatterDescribe().Events, ac.events) || afm != ac.featureMap {
 		t.Errorf("AccessControl surface (%v %v %#x) != schema (%v %v %#x)",
 			f.acl.MatterDescribe().Attributes, f.acl.MatterDescribe().Events, afm, ac.attrs, ac.events, ac.featureMap)
@@ -998,7 +998,7 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	ext := surfaceFromSchema(t, 0x001F, "EXTS")
-	pfm, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	pfm, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !slices.Equal(plain.MatterDescribe().Attributes, ext.attrs) || !slices.Equal(plain.MatterDescribe().Events, ext.events) || pfm != ext.featureMap {
 		t.Errorf("AccessControl without AUX: (%v %v %#x) != schema (%v %v %#x)", plain.MatterDescribe().Attributes, plain.MatterDescribe().Events, pfm, ext.attrs, ext.events, ext.featureMap)
 	}

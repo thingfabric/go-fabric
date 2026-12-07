@@ -126,7 +126,7 @@ func TestBasicInfo_ClusterID(t *testing.T) {
 func TestBasicInfo_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -174,8 +174,8 @@ func TestBasicInfo_ReadAllAttributes(t *testing.T) {
 		0x0013, // CapabilityMinima
 		0x0015, // SpecificationVersion
 		0x0016, // MaxPathsPerInvoke
-		uint32(cluster.AttrGlobalFeatureMap),
-		uint32(cluster.AttrGlobalClusterRevision),
+		uint32(spec.AttrFeatureMap),
+		uint32(spec.AttrClusterRevision),
 	}
 	for _, id := range mandatoryIDs {
 		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))

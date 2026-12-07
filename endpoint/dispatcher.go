@@ -10,7 +10,6 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -352,7 +351,7 @@ func (d *TopologyDispatcher) AttributePathStatus(ctx context.Context, subject co
 	}
 	srv := servers[0]
 	switch path.Attribute {
-	case cluster.AttrGlobalAttributeList, cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList:
+	case spec.AttrAttributeList, spec.AttrAcceptedCommandList, spec.AttrGeneratedCommandList:
 		return im.StatusSuccess
 	}
 	// matter.js answers the existence statuses before the attribute's
@@ -1040,11 +1039,11 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	// from wildcard expansion (chip-tool / matter.js controllers do
 	// not require it). Re-enable when Apple advances to Matter 1.4.
 	out := []datatype.AttributeID{
-		cluster.AttrGlobalGeneratedCommandList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalAttributeList,
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
+		spec.AttrGeneratedCommandList,
+		spec.AttrAcceptedCommandList,
+		spec.AttrAttributeList,
+		spec.AttrFeatureMap,
+		spec.AttrClusterRevision,
 	}
 	extra := srv.MatterDescribe().Attributes
 	seen := make(map[datatype.AttributeID]struct{}, len(out)+len(extra))
@@ -1224,25 +1223,25 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 // attributes").
 func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case cluster.AttrGlobalAttributeList:
+	case spec.AttrAttributeList:
 		// EventList (0xFFFA) intentionally omitted — see the EventList
 		// arm below and [TopologyDispatcher.attributesFor], which leaves
 		// it out of a wildcard read's expansion. Apple's iOS Matter SDK rejects the
 		// whole ReportData stream when AttributeList advertises
 		// EventList but the SDK lacks the Matter 1.4 schema for it.
 		seen := map[datatype.AttributeID]struct{}{
-			cluster.AttrGlobalGeneratedCommandList: {},
-			cluster.AttrGlobalAcceptedCommandList:  {},
-			cluster.AttrGlobalAttributeList:        {},
-			cluster.AttrGlobalFeatureMap:           {},
-			cluster.AttrGlobalClusterRevision:      {},
+			spec.AttrGeneratedCommandList: {},
+			spec.AttrAcceptedCommandList:  {},
+			spec.AttrAttributeList:        {},
+			spec.AttrFeatureMap:           {},
+			spec.AttrClusterRevision:      {},
 		}
 		out := []datatype.AttributeID{
-			cluster.AttrGlobalGeneratedCommandList,
-			cluster.AttrGlobalAcceptedCommandList,
-			cluster.AttrGlobalAttributeList,
-			cluster.AttrGlobalFeatureMap,
-			cluster.AttrGlobalClusterRevision,
+			spec.AttrGeneratedCommandList,
+			spec.AttrAcceptedCommandList,
+			spec.AttrAttributeList,
+			spec.AttrFeatureMap,
+			spec.AttrClusterRevision,
 		}
 		for _, id := range srv.MatterDescribe().Attributes {
 			if _, dup := seen[id]; dup {
@@ -1257,11 +1256,11 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	// server lists them in; the server's own slice stays as it is. Mirrors
 	// matter.js packages/node/src/behavior/internal/ServerBehaviorBacking.ts:135-136
 	// at db021da0 (acceptedIds.sort, [...generatedIds].sort, ascending).
-	case cluster.AttrGlobalAcceptedCommandList:
+	case spec.AttrAcceptedCommandList:
 		return ascending(srv.MatterDescribe().AcceptedCommands), true
-	case cluster.AttrGlobalGeneratedCommandList:
+	case spec.AttrGeneratedCommandList:
 		return ascending(srv.MatterDescribe().GeneratedCommands), true
-	case cluster.AttrGlobalEventList:
+	case spec.AttrEventList:
 		// Apple's iOS 26 Matter SDK does not yet ship a schema for
 		// the Matter 1.4 EventList attribute. Returning [] (or any
 		// other value) makes Apple drop the whole ReportData stream

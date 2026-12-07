@@ -11,9 +11,9 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -126,7 +126,7 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 		}
 		check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterDescribe().Attributes))
 		check("command", js.Commands, paritytest.Uint32s(srv.MatterDescribe().AcceptedCommands))
-		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap = %v, want 0x%02X", fm, f)
 		}
 	}

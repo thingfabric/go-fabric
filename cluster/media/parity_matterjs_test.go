@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/media"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
@@ -112,7 +111,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 			if c.srv.MatterDescribe().ID != datatype.ClusterID(c.id) {
 				t.Errorf("server cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
-			if v, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); !ok || v != c.revision {
+			if v, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != c.revision {
 				t.Errorf("ClusterRevision %v", v)
 			}
 			spectest.CheckServer(t, c.srv, c.def, c.features)

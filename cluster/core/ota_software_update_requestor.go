@@ -550,7 +550,7 @@ func (r *OTASoftwareUpdateRequestor) read(attrID datatype.AttributeID, filtered 
 			return nil, true
 		}
 		return *r.progress, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return r.ReadGlobal(attrID)
 	}
 	return nil, false

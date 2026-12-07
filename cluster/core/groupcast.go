@@ -415,9 +415,9 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 		g.mu.RLock()
 		defer g.mu.RUnlock()
 		return g.fabricUnderTest, true
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return g.featureMap(), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		rev, _ := schema.ClusterRevision(GroupcastClusterID)
 		return rev, true
 	}

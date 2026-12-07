@@ -30,7 +30,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -79,7 +79,7 @@ func identifyCtx(t *testing.T) context.Context {
 func (n *identifyNode) acceptedCommands(t *testing.T) []uint64 {
 	t.Helper()
 	got, err := fabrictest.Read(identifyCtx(t), n.pair, im.ConcreteAttributePath{
-		Endpoint: n.ep, Cluster: identifydef.ClusterID, Attribute: cluster.AttrGlobalAcceptedCommandList,
+		Endpoint: n.ep, Cluster: identifydef.ClusterID, Attribute: spec.AttrAcceptedCommandList,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
 	if err != nil {

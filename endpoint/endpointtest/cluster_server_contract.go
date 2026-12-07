@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -43,12 +43,12 @@ func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tole
 			tb.Errorf("cluster 0x%04X reports attribute 0x%04X itself, which its description does not list", id, attr)
 		}
 	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); ok {
 		if _, isUint32 := v.(uint32); !isUint32 {
 			tb.Errorf("cluster 0x%04X answers FeatureMap as %T, want uint32", id, v)
 		}
 	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); ok {
 		if _, isUint16 := v.(uint16); !isUint16 {
 			tb.Errorf("cluster 0x%04X answers ClusterRevision as %T, want uint16", id, v)
 		}
@@ -84,7 +84,7 @@ func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
 // list and the two command lists, built from the server's listers.
 func dispatcherAnswered(attr datatype.AttributeID) bool {
 	switch attr {
-	case cluster.AttrGlobalAttributeList, cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList:
+	case spec.AttrAttributeList, spec.AttrAcceptedCommandList, spec.AttrGeneratedCommandList:
 		return true
 	}
 	return false

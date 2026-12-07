@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -65,7 +65,7 @@ func TestParityMatterJS_FlowMeasurementSurface(t *testing.T) {
 	js := loadFlowSnapshot(t)
 	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
 
-	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != js.FeatureMap {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != js.FeatureMap {
 		t.Errorf("FeatureMap = %v, want %d", fm, js.FeatureMap)
 	}
 

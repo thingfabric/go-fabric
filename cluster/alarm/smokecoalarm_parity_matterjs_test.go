@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -134,7 +134,7 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 			}
 			built++
 			names := featureNames(features)
-			if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(features) {
+			if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(features) {
 				t.Fatalf("FeatureMap = %v, want %d", fm, features)
 			}
 			check := func(kind string, elems []snapElement, served []uint32) {

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -47,7 +47,7 @@ func TestPowerTopologyServesTheNodeSurface(t *testing.T) {
 	}
 	ctx := context.Background()
 	_ = s.MatterDataVersion()
-	if _, ok := s.MatterRead(ctx, cluster.AttrGlobalFeatureMap); !ok {
+	if _, ok := s.MatterRead(ctx, spec.AttrFeatureMap); !ok {
 		t.Error("FeatureMap not served")
 	}
 	if _, ok := s.MatterRead(ctx, 0x0000); ok {

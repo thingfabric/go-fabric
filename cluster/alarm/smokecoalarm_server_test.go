@@ -10,10 +10,10 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -205,8 +205,8 @@ func TestReadsProjectTheHostState(t *testing.T) {
 		smokedef.AttrSmokeSensitivityLevel:  uint8(2),
 		smokedef.AttrExpiryDate:             uint32(123456),
 		smokedef.AttrUnmounted:              true,
-		cluster.AttrGlobalFeatureMap:        uint32(3),
-		cluster.AttrGlobalClusterRevision:   alarm.Revision(),
+		spec.AttrFeatureMap:                 uint32(3),
+		spec.AttrClusterRevision:            alarm.Revision(),
 	}
 	for id, w := range want {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)

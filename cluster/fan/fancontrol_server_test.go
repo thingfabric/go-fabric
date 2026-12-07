@@ -12,8 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -253,20 +253,20 @@ func TestReadsProjectAndClampTheHostState(t *testing.T) {
 	}}
 	srv := newFull(t, d)
 	want := map[datatype.AttributeID]any{
-		fandef.AttrFanMode:                uint8(fandef.FanModeMedium),
-		fandef.AttrFanModeSequence:        uint8(fandef.FanModeSequenceOffLowMedHighAuto),
-		fandef.AttrPercentSetting:         uint8(100),
-		fandef.AttrPercentCurrent:         uint8(100),
-		fandef.AttrSpeedMax:               uint8(10),
-		fandef.AttrSpeedSetting:           uint8(10),
-		fandef.AttrSpeedCurrent:           uint8(7),
-		fandef.AttrRockSupport:            uint8(fandef.RockRockLeftRight | fandef.RockRockUpDown),
-		fandef.AttrRockSetting:            uint8(fandef.RockRockLeftRight),
-		fandef.AttrWindSupport:            uint8(fandef.WindNaturalWind),
-		fandef.AttrWindSetting:            uint8(fandef.WindNaturalWind),
-		fandef.AttrAirflowDirection:       uint8(fandef.AirflowDirectionReverse),
-		cluster.AttrGlobalFeatureMap:      uint32(allFeatures),
-		cluster.AttrGlobalClusterRevision: fan.Revision(),
+		fandef.AttrFanMode:          uint8(fandef.FanModeMedium),
+		fandef.AttrFanModeSequence:  uint8(fandef.FanModeSequenceOffLowMedHighAuto),
+		fandef.AttrPercentSetting:   uint8(100),
+		fandef.AttrPercentCurrent:   uint8(100),
+		fandef.AttrSpeedMax:         uint8(10),
+		fandef.AttrSpeedSetting:     uint8(10),
+		fandef.AttrSpeedCurrent:     uint8(7),
+		fandef.AttrRockSupport:      uint8(fandef.RockRockLeftRight | fandef.RockRockUpDown),
+		fandef.AttrRockSetting:      uint8(fandef.RockRockLeftRight),
+		fandef.AttrWindSupport:      uint8(fandef.WindNaturalWind),
+		fandef.AttrWindSetting:      uint8(fandef.WindNaturalWind),
+		fandef.AttrAirflowDirection: uint8(fandef.AirflowDirectionReverse),
+		spec.AttrFeatureMap:         uint32(allFeatures),
+		spec.AttrClusterRevision:    fan.Revision(),
 	}
 	for id, w := range want {
 		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {

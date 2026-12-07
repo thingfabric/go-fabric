@@ -12,7 +12,6 @@ import (
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -100,14 +99,14 @@ func TestServer_ClusterIdentity(t *testing.T) {
 	if got := srv.MatterDescribe().ID; got != 0x0081 {
 		t.Fatalf("description ID = 0x%04X, want 0x0081", got)
 	}
-	rev, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	rev, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
 	if rev != valve.Revision() {
 		t.Fatalf("ClusterRevision = %v, want %v", rev, valve.Revision())
 	}
-	fm, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	fm, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}

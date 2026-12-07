@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
@@ -127,7 +127,7 @@ func TestTemperatureControlReadsAndLists(t *testing.T) {
 	}
 	for attr, want := range map[datatype.AttributeID]any{
 		tc.AttrTemperatureSetpoint: int16(-1800), tc.AttrMinTemperature: int16(-2000), tc.AttrMaxTemperature: int16(500), tc.AttrStep: int16(100),
-		cluster.AttrGlobalFeatureMap: uint32(tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep),
+		spec.AttrFeatureMap: uint32(tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep),
 	} {
 		if v, ok := num.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {
 			t.Errorf("read 0x%04X = %v, want %v", attr, v, want)

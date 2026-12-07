@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/bdx"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -34,7 +33,7 @@ func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 	if f.p.MatterDescribe().ID != 0x0029 || provdef.Revision != 1 {
 		t.Fatalf("cluster 0x%04X revision %d", f.p.MatterDescribe().ID, provdef.Revision)
 	}
-	if v, ok := f.p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); !ok || v != uint16(1) {
+	if v, ok := f.p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != uint16(1) {
 		t.Fatalf("ClusterRevision %v %v", v, ok)
 	}
 	if got := f.p.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0x00, 0x02, 0x04}) {

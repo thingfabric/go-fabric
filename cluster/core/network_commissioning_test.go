@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -41,7 +41,7 @@ func TestNetcomm_ClusterID(t *testing.T) {
 func TestNetcomm_ClusterRevision(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -193,7 +193,7 @@ func TestNetcomm_ReadLastConnectErrorValue_NilInitially(t *testing.T) {
 func TestNetcomm_ReadFeatureMap_Ethernet(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
-	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	v, ok := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -355,7 +355,7 @@ func TestNetcomm_Concurrent_Race(t *testing.T) {
 			case 1:
 				_, _ = nc.MatterWrite(ctx, 0x0004, i%2 == 0)
 			case 2:
-				_, _ = nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+				_, _ = nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			}
 		}(i)
 	}

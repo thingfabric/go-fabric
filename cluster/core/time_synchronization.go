@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -209,7 +210,7 @@ func (t *TimeSynchronization) MatterRead(ctx context.Context, attrID datatype.At
 			return nil, false
 		}
 		return uint8(t.quality().source), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return t.instance().ReadGlobal(attrID)
 	}
 	if !t.instance().Serves(attrID) {

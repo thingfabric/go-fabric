@@ -796,7 +796,7 @@ func (w *WiFiNetworkCommissioning) MatterRead(ctx context.Context, attrID dataty
 		return *w.lastConnectErr, true
 	case netcommdef.AttrSupportedWiFiBands:
 		return wifiBands{netcommdef.WiFiBandV2G4}, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return wifiNetcommInst.ReadGlobal(attrID)
 	}
 	return nil, false

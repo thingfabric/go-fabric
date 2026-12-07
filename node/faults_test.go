@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -54,7 +54,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 	if _, ok := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.AttrActiveHardwareFaults); !ok {
 		t.Fatal("ActiveHardwareFaults not served")
 	}
-	if fm, _ := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm == nil {
+	if fm, _ := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm == nil {
 		t.Fatal("no FeatureMap")
 	}
 }

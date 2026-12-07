@@ -8,7 +8,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -269,7 +268,7 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	if _, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005); ok {
 		t.Error("unknown attribute read succeeded")
 	}
-	if v, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); !ok || v != ecodef.Revision {
+	if v, ok := e.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != ecodef.Revision {
 		t.Errorf("ClusterRevision = %v", v)
 	}
 }

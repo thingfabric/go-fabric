@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
@@ -87,7 +86,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if _, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{}); err == nil {
 		t.Fatal("no driver accepted")
 	}
-	if fm, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != NetworkCommFeatureWiFi {
+	if fm, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != NetworkCommFeatureWiFi {
 		t.Fatalf("FeatureMap %v", fm)
 	}
 	for attr, want := range map[datatype.AttributeID]any{

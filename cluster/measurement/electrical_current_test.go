@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -43,7 +43,7 @@ func TestElectricalPowerCurrentKind(t *testing.T) {
 		{"DC", dcReadings{}, epmdef.FeatureDirectCurrent, 1, false},
 	} {
 		for _, s := range []*ElectricalPowerServer{mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src, Readings: c.src})), mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src}))} {
-			if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(c.feature) {
+			if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(c.feature) {
 				t.Errorf("%s: FeatureMap %v, want %d", c.name, fm, c.feature)
 			}
 			if m, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrPowerMode); m != c.mode {

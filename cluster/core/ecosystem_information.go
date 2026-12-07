@@ -201,7 +201,7 @@ func (e *EcosystemInformation) read(ctx context.Context, attrID datatype.Attribu
 			}
 		}
 		return out, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return e.ReadGlobal(attrID)
 	}
 	return nil, false

@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -41,7 +41,7 @@ func TestOccupancySelectionIsResolvedAtConstruction(t *testing.T) {
 	src.detectors.Store(uint32(occdef.FeatureVision))
 	want := uint32(occdef.FeatureRadar | occdef.FeatureOccupancyEvent)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if v, _ := srv.MatterRead(ctx, cluster.AttrGlobalFeatureMap); v != want {
+	if v, _ := srv.MatterRead(ctx, spec.AttrFeatureMap); v != want {
 		t.Errorf("FeatureMap %v after the source changed its selection, want 0x%X", v, want)
 	}
 }

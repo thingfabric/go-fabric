@@ -815,22 +815,22 @@ func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datat
 		v := g.maxGroupKeysPerFabric
 		g.mu.RUnlock()
 		return v, true
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return uint32(0), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		return groupKeyMgmtClusterRevision, true
 	// Global attributes 0xFFF8–0xFFFB: mirrors matter.js ClusterServer
 	// auto-populated globalAttributes
 	// (packages/node/src/behavior/cluster/ClusterBehavior.ts) and chip
 	// endpoint_config.h cluster metadata tables.
-	case cluster.AttrGlobalGeneratedCommandList:
+	case spec.AttrGeneratedCommandList:
 		// GKM generated commands: KeySetReadResponse (0x02),
 		// KeySetReadAllIndicesResp (0x05).
 		return []datatype.CommandID{
 			groupKeyMgmtCmdKeySetReadResponse,       // 0x02
 			groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
 		}, true
-	case cluster.AttrGlobalAcceptedCommandList:
+	case spec.AttrAcceptedCommandList:
 		// GKM accepted commands per Matter §11.2.10.
 		return []datatype.CommandID{
 			groupKeyMgmtCmdKeySetWrite,          // 0x00
@@ -838,18 +838,18 @@ func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datat
 			groupKeyMgmtCmdKeySetRemove,         // 0x03
 			groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
 		}, true
-	case cluster.AttrGlobalAttributeList:
+	case spec.AttrAttributeList:
 		// Full attribute list per Matter §11.2.10 + global attrs.
 		return []datatype.AttributeID{
-			groupKeyMgmtAttrGroupKeyMap,            // 0x0000
-			groupKeyMgmtAttrGroupTable,             // 0x0001
-			groupKeyMgmtAttrMaxGroupsPerFabric,     // 0x0002
-			groupKeyMgmtAttrMaxGroupKeysPerFabric,  // 0x0003
-			cluster.AttrGlobalFeatureMap,           // 0xFFFC
-			cluster.AttrGlobalClusterRevision,      // 0xFFFD
-			cluster.AttrGlobalGeneratedCommandList, // 0xFFF8
-			cluster.AttrGlobalAcceptedCommandList,  // 0xFFF9
-			cluster.AttrGlobalAttributeList,        // 0xFFFB
+			groupKeyMgmtAttrGroupKeyMap,           // 0x0000
+			groupKeyMgmtAttrGroupTable,            // 0x0001
+			groupKeyMgmtAttrMaxGroupsPerFabric,    // 0x0002
+			groupKeyMgmtAttrMaxGroupKeysPerFabric, // 0x0003
+			spec.AttrFeatureMap,                   // 0xFFFC
+			spec.AttrClusterRevision,              // 0xFFFD
+			spec.AttrGeneratedCommandList,         // 0xFFF8
+			spec.AttrAcceptedCommandList,          // 0xFFF9
+			spec.AttrAttributeList,                // 0xFFFB
 		}, true
 	}
 	return nil, false
@@ -1289,11 +1289,11 @@ var groupKeyMgmtDescription = contract.ClusterDescription{
 		groupKeyMgmtAttrGroupTable,
 		groupKeyMgmtAttrMaxGroupsPerFabric,
 		groupKeyMgmtAttrMaxGroupKeysPerFabric,
-		cluster.AttrGlobalFeatureMap,
-		cluster.AttrGlobalClusterRevision,
-		cluster.AttrGlobalGeneratedCommandList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalAttributeList,
+		spec.AttrFeatureMap,
+		spec.AttrClusterRevision,
+		spec.AttrGeneratedCommandList,
+		spec.AttrAcceptedCommandList,
+		spec.AttrAttributeList,
 	},
 	AcceptedCommands: []datatype.CommandID{
 		groupKeyMgmtCmdKeySetWrite,          // 0x00

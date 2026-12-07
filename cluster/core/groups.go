@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -146,20 +145,20 @@ func (s *Groups) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 		// GroupsServer.initialize: nameSupport.groupNames follows the
 		// GroupNames feature, which the default server enables.
 		return groupsNameSupportGroupNames, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return groupsInst.ReadGlobal(attrID)
-	case cluster.AttrGlobalAcceptedCommandList:
+	case spec.AttrAcceptedCommandList:
 		return s.MatterDescribe().AcceptedCommands, true
-	case cluster.AttrGlobalGeneratedCommandList:
+	case spec.AttrGeneratedCommandList:
 		return s.MatterDescribe().GeneratedCommands, true
-	case cluster.AttrGlobalAttributeList:
+	case spec.AttrAttributeList:
 		return append(
 			groupsInst.MatterDescribe().Attributes,
-			cluster.AttrGlobalGeneratedCommandList,
-			cluster.AttrGlobalAcceptedCommandList,
-			cluster.AttrGlobalAttributeList,
-			cluster.AttrGlobalFeatureMap,
-			cluster.AttrGlobalClusterRevision,
+			spec.AttrGeneratedCommandList,
+			spec.AttrAcceptedCommandList,
+			spec.AttrAttributeList,
+			spec.AttrFeatureMap,
+			spec.AttrClusterRevision,
 		), true
 	}
 	return nil, false

@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -207,7 +206,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tsdef.Feature{0, tsdef.FeatureTimeSyncClient, tsdef.FeatureNtpClient, tsdef.FeatureNtpServer, tsdef.FeatureTimeZone} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: f})
-		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 			t.Errorf("features 0x%X: FeatureMap %v", uint32(f), fm)
 		}
 		for _, id := range srv.MatterDescribe().Attributes {

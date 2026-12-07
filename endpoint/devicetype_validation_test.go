@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -437,7 +437,7 @@ type dtServer struct {
 }
 
 func (s dtServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if attrID == cluster.AttrGlobalFeatureMap && s.features != nil {
+	if attrID == spec.AttrFeatureMap && s.features != nil {
 		return s.features, true
 	}
 	return nil, false
@@ -466,7 +466,7 @@ func (s dtServer) MatterDescribe() contract.ClusterDescription {
 type listedServer struct{ dtServer }
 
 func (s listedServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if attrID == cluster.AttrGlobalAttributeList {
+	if attrID == spec.AttrAttributeList {
 		return "not a list", true
 	}
 	return s.dtServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
@@ -543,7 +543,7 @@ func TestTopologyFacts(t *testing.T) {
 			t.Errorf("features of 0x%04X = %v, want %v", cl, got, want)
 		}
 	}
-	if !f.supports(0, clOnOff, schema.RequirementAttribute, 0x4000) || !f.supports(0, clOnOff, schema.RequirementAttribute, uint32(cluster.AttrGlobalFeatureMap)) ||
+	if !f.supports(0, clOnOff, schema.RequirementAttribute, 0x4000) || !f.supports(0, clOnOff, schema.RequirementAttribute, uint32(spec.AttrFeatureMap)) ||
 		!f.supports(0, clOnOff, schema.RequirementCommand, 0x40) || !f.supports(0, clOnOff, schema.RequirementEvent, 1) ||
 		f.supports(0, clOnOff, schema.RequirementFeature, 0) || f.supports(0, 0x9999, schema.RequirementAttribute, 0) ||
 		f.supports(0, clIdentify, schema.RequirementAttribute, 0) {

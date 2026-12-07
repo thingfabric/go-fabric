@@ -11,7 +11,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -208,12 +207,12 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 		{name: "OnLevel is the port's on-level", attrID: lvldef.AttrOnLevel, want: uint8(200)},
 		{
 			name:   "FeatureMap advertises OO alone",
-			attrID: cluster.AttrGlobalFeatureMap,
+			attrID: spec.AttrFeatureMap,
 			want:   uint32(lvldef.FeatureOnOff),
 		},
 		{
 			name:   "ClusterRevision comes from the generated snapshot",
-			attrID: cluster.AttrGlobalClusterRevision,
+			attrID: spec.AttrClusterRevision,
 			want:   schema.ClusterRevisions[lvldef.ClusterID],
 		},
 	}

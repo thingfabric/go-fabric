@@ -9,8 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -55,7 +55,7 @@ func TestTimeSync_ReadGranularity(t *testing.T) {
 func TestTimeSync_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
 	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
-	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -67,7 +67,7 @@ func TestTimeSync_ReadFeatureMapZero(t *testing.T) {
 func TestTimeSync_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
-	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}

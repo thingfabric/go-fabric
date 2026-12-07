@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
@@ -228,10 +227,10 @@ func TestReadsAndLists(t *testing.T) {
 		if srv.MatterDescribe().ID != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
 			t.Errorf("0x%04X: id / revision", tc.id)
 		}
-		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
+		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != srv.Revision() {
 			t.Errorf("0x%04X ClusterRevision %v", tc.id, rev)
 		}
-		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 			t.Errorf("0x%04X FeatureMap %v", tc.id, fm)
 		}
 		if current(srv) != tc.modes[1].Mode {
@@ -256,7 +255,7 @@ func TestReadsAndLists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(1<<20) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(1<<20) {
 		t.Errorf("FeatureMap with DIRECTMODECH = %v", fm)
 	}
 }

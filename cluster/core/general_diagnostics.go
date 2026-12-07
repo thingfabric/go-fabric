@@ -600,7 +600,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 		// §11.12.6.9).
 		return g.testEnableKey != nil, true
 
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return g.defLocked().ReadGlobal(attrID)
 	}
 	return nil, false

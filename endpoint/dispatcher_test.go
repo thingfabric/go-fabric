@@ -96,9 +96,9 @@ type globalAttrServer struct{ id uint32 }
 
 func (s *globalAttrServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch attr {
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return uint32(0x42), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		return uint16(7), true
 	}
 	return nil, false
@@ -388,20 +388,20 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	for _, r := range results {
 		byAttr[uint32(r.Path.Attribute)] = r
 	}
-	if r, ok := byAttr[uint32(cluster.AttrGlobalFeatureMap)]; !ok {
+	if r, ok := byAttr[uint32(spec.AttrFeatureMap)]; !ok {
 		t.Error("missing FeatureMap result")
 	} else if r.Value.Value != uint32(0x42) {
 		t.Errorf("FeatureMap value = %v, want uint32(0x42)", r.Value.Value)
 	}
-	if r, ok := byAttr[uint32(cluster.AttrGlobalClusterRevision)]; !ok {
+	if r, ok := byAttr[uint32(spec.AttrClusterRevision)]; !ok {
 		t.Error("missing ClusterRevision result")
 	} else if r.Value.Value != uint16(7) {
 		t.Errorf("ClusterRevision value = %v, want uint16(7)", r.Value.Value)
 	}
 	for _, id := range []datatype.AttributeID{
-		cluster.AttrGlobalAttributeList,
-		cluster.AttrGlobalAcceptedCommandList,
-		cluster.AttrGlobalGeneratedCommandList,
+		spec.AttrAttributeList,
+		spec.AttrAcceptedCommandList,
+		spec.AttrGeneratedCommandList,
 	} {
 		if r, ok := byAttr[uint32(id)]; !ok {
 			t.Errorf("missing global 0x%04X", id)
@@ -411,7 +411,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	}
 	// EventList (0xFFFA) MUST NOT appear in the wildcard expansion —
 	// it triggers Apple's iOS Matter SDK schema-mismatch reject.
-	if _, present := byAttr[uint32(cluster.AttrGlobalEventList)]; present {
+	if _, present := byAttr[uint32(spec.AttrEventList)]; present {
 		t.Error("EventList (0xFFFA) should be omitted from wildcard expansion to keep Apple Home pair viable")
 	}
 }
@@ -428,11 +428,11 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	t.Parallel()
 	want := []uint32{
-		uint32(cluster.AttrGlobalClusterRevision),
-		uint32(cluster.AttrGlobalFeatureMap),
-		uint32(cluster.AttrGlobalAttributeList),
-		uint32(cluster.AttrGlobalAcceptedCommandList),
-		uint32(cluster.AttrGlobalGeneratedCommandList),
+		uint32(spec.AttrClusterRevision),
+		uint32(spec.AttrFeatureMap),
+		uint32(spec.AttrAttributeList),
+		uint32(spec.AttrAcceptedCommandList),
+		uint32(spec.AttrGeneratedCommandList),
 	}
 	for _, clusterID := range []uint32{0x0032, 0x0006} {
 		ep := &Endpoint{ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
@@ -526,7 +526,7 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 	}
 	// Dispatcher MUST synthesise FeatureMap + ClusterRevision even
 	// though the lister omits them.
-	for _, want := range []datatype.AttributeID{cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision} {
+	for _, want := range []datatype.AttributeID{spec.AttrFeatureMap, spec.AttrClusterRevision} {
 		if !byAttr[uint32(want)] {
 			t.Errorf("dispatcher must seed global 0x%04X regardless of lister contents", want)
 		}
@@ -539,7 +539,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		id: 0x0006,
 		// Include 0xFFFC (FeatureMap) on purpose — the dispatcher must
 		// dedupe globals so we don't get two FeatureMap results.
-		attrs: []datatype.AttributeID{0x4001, 0x0000, cluster.AttrGlobalFeatureMap},
+		attrs: []datatype.AttributeID{0x4001, 0x0000, spec.AttrFeatureMap},
 	}
 	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
@@ -565,12 +565,12 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 	// cluster's own attributes, then the global lists — the order a
 	// matter.js node at db021da0 serves a wildcard read of OnOff in.
 	want := []uint32{
-		uint32(cluster.AttrGlobalClusterRevision),
-		uint32(cluster.AttrGlobalFeatureMap),
+		uint32(spec.AttrClusterRevision),
+		uint32(spec.AttrFeatureMap),
 		0x0000, 0x4001,
-		uint32(cluster.AttrGlobalAttributeList),
-		uint32(cluster.AttrGlobalAcceptedCommandList),
-		uint32(cluster.AttrGlobalGeneratedCommandList),
+		uint32(spec.AttrAttributeList),
+		uint32(spec.AttrAcceptedCommandList),
+		uint32(spec.AttrGeneratedCommandList),
 	}
 	for i, r := range results {
 		if r.Path.Attribute != datatype.AttributeID(want[i]) {
@@ -1040,7 +1040,7 @@ func (s *commandListerServer) MatterDescribe() contract.ClusterDescription {
 
 // TestSynthesizeGlobalRead_AcceptedCommandList_WithLister verifies that a
 // server implementing MatterClusterCommandLister returns its accepted-commands
-// list (non-empty) for AttrGlobalAcceptedCommandList.
+// list (non-empty) for spec.AttrAcceptedCommandList.
 func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 	t.Parallel()
 	srv := &commandListerServer{
@@ -1048,7 +1048,7 @@ func TestSynthesizeGlobalRead_AcceptedCommandList_WithLister(t *testing.T) {
 		accepted:  []datatype.CommandID{0x00, 0x01, 0x02},
 		generated: []datatype.CommandID{0x03},
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalAcceptedCommandList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1070,7 +1070,7 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 		accepted:  []datatype.CommandID{0x00},
 		generated: []datatype.CommandID{0x10, 0x11},
 	}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalGeneratedCommandList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrGeneratedCommandList))
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess", r.Status)
 	}
@@ -1084,11 +1084,11 @@ func TestSynthesizeGlobalRead_GeneratedCommandList_WithLister(t *testing.T) {
 }
 
 // TestSynthesizeGlobalRead_EventList_ReturnsUnsupported verifies that
-// AttrGlobalEventList returns StatusUnsupportedAttribute (Apple interop fix).
+// spec.AttrEventList returns StatusUnsupportedAttribute (Apple interop fix).
 func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalEventList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrEventList))
 	if r.Status != im.StatusUnsupportedAttribute {
 		t.Errorf("status = %v, want StatusUnsupportedAttribute for EventList", r.Status)
 	}
@@ -1111,12 +1111,12 @@ func TestReadOneListedWithoutValueFails(t *testing.T) {
 	}
 }
 
-// TestReadOne_SynthesizeGlobal verifies that cluster.AttrGlobalAcceptedCommandList
+// TestReadOne_SynthesizeGlobal verifies that spec.AttrAcceptedCommandList
 // is synthesised when MatterRead returns (nil, false).
 func TestReadOne_SynthesizeGlobal(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readOK: false}
-	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, cluster.AttrGlobalAcceptedCommandList))
+	r := readOne(context.Background(), nil, srv, makeConcretePath(2, 0x0006, spec.AttrAcceptedCommandList))
 	if r.Status != im.StatusSuccess {
 		t.Errorf("status = %v, want StatusSuccess for synthetic global", r.Status)
 	}
@@ -1655,8 +1655,8 @@ func TestCommandListsReadAscending(t *testing.T) {
 	own := []datatype.CommandID{0x40, 0x00, 0x02}
 	srv := unsortedCommands{dtServer{id: 0x0008, cmds: own}}
 	for attr, want := range map[datatype.AttributeID][]datatype.CommandID{
-		cluster.AttrGlobalAcceptedCommandList:  {0x00, 0x02, 0x40},
-		cluster.AttrGlobalGeneratedCommandList: {0x01, 0x05, 0x0B},
+		spec.AttrAcceptedCommandList:  {0x00, 0x02, 0x40},
+		spec.AttrGeneratedCommandList: {0x01, 0x05, 0x0B},
 	} {
 		// The synthesized list is typed (A6), one form per attribute.
 		got, ok := synthesizeGlobalRead(srv, attr)

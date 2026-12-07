@@ -678,7 +678,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 		return b.maxPathsPerInvoke, true
 	case basicInfoAttrConfigurationVersion:
 		return b.configurationVersion, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return b.inst().ReadGlobal(attrID)
 	}
 	return nil, false

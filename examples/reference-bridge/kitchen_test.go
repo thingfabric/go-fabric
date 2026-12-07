@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	dishwasheralarm "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	laundrydryercontrols "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	laundrywashercontrols "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
@@ -21,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/ovenmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
@@ -56,7 +56,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 		}
 	}
 	readMounted(t, oven, 0x0039, 0x0001) // BridgedDeviceBasicInformation VendorName
-	if fm := readMounted(t, cavity, tcdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber) {
+	if fm := readMounted(t, cavity, tcdef.ClusterID, spec.AttrFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber) {
 		t.Errorf("cavity TemperatureControl FeatureMap = %v, want TN", fm)
 	}
 	readMounted(t, cavity, ovenmode.ClusterID, rvcrunmode.AttrCurrentMode)

@@ -14,7 +14,6 @@ import (
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -58,7 +57,7 @@ func TestDescriptor_ClusterID(t *testing.T) {
 func TestDescriptor_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -70,7 +69,7 @@ func TestDescriptor_ReadClusterRevision(t *testing.T) {
 func TestDescriptor_ReadFeatureMap(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}

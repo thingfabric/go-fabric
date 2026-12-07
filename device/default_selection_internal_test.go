@@ -9,7 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	generaldiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -55,7 +55,7 @@ func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 			if !ok || r.Definition == nil || d.hosted[id] {
 				continue
 			}
-			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
 				t.Errorf("%s: cluster 0x%04X answers FeatureMap %v (%v)", ty.Name, id, v, ok)

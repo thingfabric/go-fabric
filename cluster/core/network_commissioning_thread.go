@@ -307,7 +307,7 @@ func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID data
 		return threadCapabilities, true
 	case netcommdef.AttrThreadVersion:
 		return n.threadVersion, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return threadNetcommInst.ReadGlobal(attrID)
 	}
 	return nil, false

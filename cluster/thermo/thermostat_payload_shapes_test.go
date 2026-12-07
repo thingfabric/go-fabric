@@ -10,7 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
@@ -273,10 +273,10 @@ func TestThermostatReadsEveryAdvertisedAttribute(t *testing.T) {
 			}
 			// The two universal globals are answered by the server
 			// itself; nothing upstream fills them in.
-			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); !ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok {
 				t.Error("FeatureMap: ok = false")
 			}
-			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); !ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok {
 				t.Error("ClusterRevision: ok = false")
 			}
 			// ThermostatRunningMode (0x001E) needs the AUTO feature and

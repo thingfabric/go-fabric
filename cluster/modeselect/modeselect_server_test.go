@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
@@ -105,12 +104,12 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 		},
 		{
 			name:   "FeatureMap advertises nothing, so OnMode stays absent",
-			attrID: cluster.AttrGlobalFeatureMap,
+			attrID: spec.AttrFeatureMap,
 			want:   uint32(0),
 		},
 		{
 			name:   "ClusterRevision comes from the generated snapshot",
-			attrID: cluster.AttrGlobalClusterRevision,
+			attrID: spec.AttrClusterRevision,
 			want:   schema.ClusterRevisions[msdef.ClusterID],
 		},
 	}

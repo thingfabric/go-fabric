@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -479,7 +478,7 @@ func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID d
 		// changes (endpoint.Endpoint.IncreaseConfigurationVersion), as
 		// matter.js's increaseConfigurationVersion does.
 		return b.configVersion, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return b.inst().ReadGlobal(attrID)
 	}
 	return nil, false

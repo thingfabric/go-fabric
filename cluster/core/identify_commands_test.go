@@ -11,8 +11,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -93,8 +93,8 @@ func TestIdentify_ReadAllAttributes(t *testing.T) {
 	}{
 		{0x0000, "IdentifyTime"},
 		{0x0001, "IdentifyType"},
-		{cluster.AttrGlobalFeatureMap, "FeatureMap"},
-		{cluster.AttrGlobalClusterRevision, "ClusterRevision"},
+		{spec.AttrFeatureMap, "FeatureMap"},
+		{spec.AttrClusterRevision, "ClusterRevision"},
 	}
 	for _, tc := range cases {
 		v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID)

@@ -34,7 +34,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
@@ -71,7 +70,7 @@ func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 	}
 	t.Run("rejects the provisional Groupcast feature", func(t *testing.T) {
 		t.Parallel()
-		if v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); !ok || v.(uint32)&0x2 != 0 {
+		if v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok || v.(uint32)&0x2 != 0 {
 			t.Errorf("FeatureMap = %v, %v; want no Groupcast (GCAST, bit 1)", v, ok)
 		}
 	})
@@ -80,7 +79,7 @@ func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 		if v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); ok {
 			t.Errorf("GroupcastAdoption served: %v", v)
 		}
-		list, _ := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalAttributeList)
+		list, _ := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrAttributeList)
 		if slices.Contains(list.([]datatype.AttributeID), 0x0004) || slices.Contains(gkm.MatterDescribe().Attributes, 0x0004) {
 			t.Error("GroupcastAdoption listed")
 		}

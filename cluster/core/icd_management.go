@@ -974,7 +974,7 @@ func (c icdClient) wire() icddef.MonitoringRegistrationStruct {
 
 func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) bool) (any, bool) {
 	switch attrID {
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst.ReadGlobal(attrID)
 	}
 	if !s.inst.Serves(attrID) {

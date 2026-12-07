@@ -10,7 +10,7 @@ import (
 	"math"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -123,7 +123,7 @@ func (s *SoilMeasurementServer) MatterRead(ctx context.Context, attrID datatype.
 			return *v, true
 		}
 		return nil, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return soilInst.ReadGlobal(attrID)
 	}
 	return nil, false

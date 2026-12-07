@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -231,10 +230,10 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if got := srv.MatterDescribe().Reportable; slices.Contains(got, opdef.AttrCountdownTime) {
 		t.Errorf("CountdownTime is reportable: %v", got)
 	}
-	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
-	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); ok || v != nil {
@@ -379,7 +378,7 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 	if srv.MatterDescribe().ID != rvcdef.ClusterID {
 		t.Error("RVC cluster id")
 	}
-	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != opstate.RvcRevision() {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != opstate.RvcRevision() {
 		t.Errorf("RVC revision %v", rev)
 	}
 }

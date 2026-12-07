@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	codef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
@@ -24,7 +25,6 @@ import (
 	radondef "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -254,7 +254,7 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 			if !ok {
 				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
-			raw, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
+			raw, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			if !ok {
 				t.Fatal("MatterRead(FeatureMap) ok = false")
 			}

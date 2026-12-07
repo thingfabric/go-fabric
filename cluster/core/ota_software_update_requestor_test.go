@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -1148,7 +1147,7 @@ func TestOTARequestor_Persistence(t *testing.T) {
 func TestOTARequestor_ReadsAndGlobals(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
-	if v, ok := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); !ok || v != uint16(1) {
+	if v, ok := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != uint16(1) {
 		t.Fatalf("%v", v)
 	}
 	if _, ok := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x99); ok {

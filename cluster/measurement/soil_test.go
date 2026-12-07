@@ -9,7 +9,7 @@ import (
 	"math"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -61,7 +61,7 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	if srv.MatterDescribe().ID != 0x0430 {
 		t.Errorf("cluster id = 0x%04X", srv.MatterDescribe().ID)
 	}
-	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); rev != soildef.Revision {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != soildef.Revision {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
 	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {

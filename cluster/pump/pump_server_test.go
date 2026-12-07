@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -224,8 +224,8 @@ func TestReadsProjectLimitsAndState(t *testing.T) {
 		pumpdef.AttrLifetimeEnergyConsumed: uint32(0xFFFFFFFE),
 		pumpdef.AttrOperationMode:          uint8(0),
 		pumpdef.AttrControlMode:            uint8(7),
-		cluster.AttrGlobalFeatureMap:       uint32(pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation),
-		cluster.AttrGlobalClusterRevision:  pump.Revision(),
+		spec.AttrFeatureMap:                uint32(pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation),
+		spec.AttrClusterRevision:           pump.Revision(),
 	}
 	for id, w := range want {
 		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {

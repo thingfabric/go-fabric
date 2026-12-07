@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -37,17 +37,17 @@ func TestCoreServersDoNotServeEventList(t *testing.T) {
 	for name, srv := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalEventList); ok {
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrEventList); ok {
 				t.Errorf("MatterRead(EventList) = %v, true; want unsupported", v)
 			}
-			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalAttributeList)
+			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrAttributeList)
 			if !ok {
 				t.Fatal("AttributeList not served")
 			}
-			if ids, _ := list.([]datatype.AttributeID); slices.Contains(ids, cluster.AttrGlobalEventList) {
+			if ids, _ := list.([]datatype.AttributeID); slices.Contains(ids, spec.AttrEventList) {
 				t.Errorf("AttributeList %v names EventList", ids)
 			}
-			if slices.Contains(srv.MatterDescribe().Attributes, cluster.AttrGlobalEventList) {
+			if slices.Contains(srv.MatterDescribe().Attributes, spec.AttrEventList) {
 				t.Errorf("the description's Attributes %v name EventList", srv.MatterDescribe().Attributes)
 			}
 		})

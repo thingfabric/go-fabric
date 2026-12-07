@@ -900,7 +900,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 			out = append(out, *st.infoFor(f))
 		}
 		return out, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return scenesInst.ReadGlobal(attrID)
 	}
 	return nil, false

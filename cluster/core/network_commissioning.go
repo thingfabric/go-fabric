@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -205,7 +206,7 @@ func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 			return nil, true
 		}
 		return *n.lastConnectErrorVal, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return netcommInst.ReadGlobal(attrID)
 	}
 	return nil, false

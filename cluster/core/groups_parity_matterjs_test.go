@@ -15,10 +15,10 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -119,10 +119,10 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint8(0x80) {
 			t.Errorf("NameSupport = %v, want 0x80", v)
 		}
-		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); v != uint32(1) {
+		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(1) {
 			t.Errorf("FeatureMap = %v, want 1", v)
 		}
-		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalClusterRevision); v != uint16(4) {
+		if v, _ := f.ep3.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); v != uint16(4) {
 			t.Errorf("ClusterRevision = %v, want 4 (groups.element.ts)", v)
 		}
 	})
@@ -324,7 +324,7 @@ func TestGroupsServerSurface(t *testing.T) {
 	if !slices.Equal(s.MatterDescribe().Reportable, []datatype.AttributeID{0}) || !slices.Equal(s.MatterDescribe().Attributes, []datatype.AttributeID{0}) {
 		t.Fatal("attribute lists")
 	}
-	for _, attr := range []datatype.AttributeID{cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList, cluster.AttrGlobalAttributeList} {
+	for _, attr := range []datatype.AttributeID{spec.AttrAcceptedCommandList, spec.AttrGeneratedCommandList, spec.AttrAttributeList} {
 		if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok {
 			t.Errorf("global 0x%04X not served", attr)
 		}
