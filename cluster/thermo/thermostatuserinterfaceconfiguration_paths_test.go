@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"testing/synctest"
 
@@ -20,46 +19,80 @@ import (
 )
 
 // keypadStorePaths is every way a host or a controller stores
-// KeypadLockout on a ThermostatUIServer, by the specserver.Server method name it
-// goes through.
+// KeypadLockout on a ThermostatUIServer, keyed by the exported method it
+// goes through: "ThermostatUIServer.<name>" or "Tx.<name>" for a
+// [specserver.Tx] the server's Begin opens. "Server.Set" reaches past the
+// wrapper through its embedded field: the save is the specserver.Server's
+// reaction ([specserver.Config.AroundStore]), not a method of the wrapper.
 var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error{
-	"Set": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+	"ThermostatUIServer.Set": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.Set(tsuic.AttrKeypadLockout, v)
 	},
-	"SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+	"ThermostatUIServer.SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributes(specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
-	"SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+	"ThermostatUIServer.SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
-	"SetAttributesKept": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+	"ThermostatUIServer.SetAttributesKept": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributesKept(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v}, func() {})
 	},
-	"MatterWrite": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+	"ThermostatUIServer.MatterWrite": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint64(v))
 		return err
 	},
+	"Tx.SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+		tx := srv.Begin()
+		defer tx.Commit()
+		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v})
+	},
+	"Tx.SetAttributesKept": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+		tx := srv.Begin()
+		defer tx.Commit()
+		return tx.SetAttributesKept(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v}, func() {})
+	},
+	"Server.Set": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+		return srv.Server.Set(tsuic.AttrKeypadLockout, v) //nolint:staticcheck // QF1008: the embedded field is the path under test
+	},
 }
 
-// notStoring are the specserver.Server methods named like a store that store no
-// attribute value.
-var notStoring = []string{"SetBeforeWrite", "SetEndpoint", "SetMatterEventEmitter"}
+// notStoring are the exported methods of *ThermostatUIServer and
+// *specserver.Tx that store no attribute value themselves: reads, checks,
+// registrations, the lifecycle, a change mark without a value, Begin (its
+// Tx's methods are classified on their own) and MatterInvoke (a handler
+// stores through a Set, which is classified).
+var notStoring = []string{
+	"ThermostatUIServer.Accepts", "ThermostatUIServer.Begin", "ThermostatUIServer.CheckConformance",
+	"ThermostatUIServer.CheckRequest", "ThermostatUIServer.CheckSet", "ThermostatUIServer.CheckValue",
+	"ThermostatUIServer.Context", "ThermostatUIServer.Definition", "ThermostatUIServer.EmitEvent",
+	"ThermostatUIServer.Emits", "ThermostatUIServer.EnumSupported", "ThermostatUIServer.EventPriority",
+	"ThermostatUIServer.FeatureMap", "ThermostatUIServer.Handle", "ThermostatUIServer.Handles",
+	"ThermostatUIServer.HasFeature", "ThermostatUIServer.IsTimed", "ThermostatUIServer.MarkChanged",
+	"ThermostatUIServer.MarkQuietChanged", "ThermostatUIServer.MatterClose", "ThermostatUIServer.MatterDataVersion",
+	"ThermostatUIServer.MatterDescribe", "ThermostatUIServer.MatterInvoke", "ThermostatUIServer.MatterRead",
+	"ThermostatUIServer.MatterStart", "ThermostatUIServer.OnAttributeChange", "ThermostatUIServer.OnAttributeReport",
+	"ThermostatUIServer.PatchDefaults", "ThermostatUIServer.ReadGlobal", "ThermostatUIServer.Revision",
+	"ThermostatUIServer.Serves", "ThermostatUIServer.SetBeforeWrite", "ThermostatUIServer.SetEndpoint",
+	"ThermostatUIServer.SetMatterEventEmitter", "ThermostatUIServer.UnimplementedMandatoryCommands",
+	"ThermostatUIServer.ValidateWrite", "ThermostatUIServer.Value",
+	"Tx.Commit", "Tx.MarkChanged", "Tx.MarkQuietChanged",
+}
 
-// TestThermostatUIEveryStorePathSavesKeypadLockout (R3-store-3202) is the
-// standing guard of the class: every specserver.Server method that stores an
-// attribute (a Set… or MatterWrite… name) is in keypadStorePaths, and
-// each of them leaves the Settings at the served KeypadLockout. Before the
-// fix the promoted SetAttributesFrom stored without the save.
+// TestThermostatUIEveryStorePathSavesKeypadLockout (R3-store-3202, A78) is
+// the standing guard of the class: every exported method of
+// *ThermostatUIServer and of the *specserver.Tx its Begin opens is
+// classified — a new one fails here until it is — and every one that
+// stores leaves the Settings at the served KeypadLockout; a device-side
+// store whose save fails is refused and stores nothing. Before A78 the
+// promoted Begin's Tx stored without the save.
 func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 	t.Parallel()
-	typ := reflect.TypeFor[*specserver.Server]()
-	for i := range typ.NumMethod() {
-		name := typ.Method(i).Name
-		if !strings.HasPrefix(name, "Set") && !strings.HasPrefix(name, "MatterWrite") || slices.Contains(notStoring, name) {
-			continue
-		}
-		if _, ok := keypadStorePaths[name]; !ok {
-			t.Errorf("specserver.Server.%s stores attributes but is not in keypadStorePaths: does ThermostatUIServer save KeypadLockout through it?", name)
+	for _, typ := range []reflect.Type{reflect.TypeFor[*thermo.ThermostatUIServer](), reflect.TypeFor[*specserver.Tx]()} {
+		for i := range typ.NumMethod() {
+			name := typ.Elem().Name() + "." + typ.Method(i).Name
+			if _, ok := keypadStorePaths[name]; !ok && !slices.Contains(notStoring, name) {
+				t.Errorf("%s is not classified: does it store KeypadLockout, and with the save?", name)
+			}
 		}
 	}
 	for name, store := range keypadStorePaths {
@@ -74,6 +107,15 @@ func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 			if got, want := settings.values[thermo.DefaultKeypadLockoutSetting], fmt.Sprintf("%d", v); got != want {
 				t.Errorf("served KeypadLockout %s, Settings hold %q", want, got)
 			}
+			// A failed save refuses the store: the device's own (here) and
+			// a controller's write (persistingSink) alike.
+			settings.fail = true
+			if err := store(srv, tsuic.KeypadLockoutLockout2); err == nil {
+				t.Error("a store whose save failed succeeded")
+			}
+			if after, _ := srv.Value(tsuic.AttrKeypadLockout); after != v {
+				t.Errorf("KeypadLockout %v after a failed save, want the saved %v", after, v)
+			}
 		})
 	}
 }
@@ -83,10 +125,10 @@ func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 // goroutine, sets KeypadLockout again returns, and the Settings end at
 // the served value. Before the fix the host's Set held the save slot
 // while the store told its listeners, so the listener's Set waited for
-// the slot its own caller held.
+// the slot its own caller held. Every store path is the outer call (A78).
 func TestThermostatUIKeypadListenerSetsAgain(t *testing.T) {
 	t.Parallel()
-	for _, outer := range []string{"Set", "SetAttributesFrom", "MatterWrite"} {
+	for outer := range keypadStorePaths {
 		t.Run(outer, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {

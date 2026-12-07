@@ -121,7 +121,38 @@ type Config struct {
 	// (ValidatedElements.ts:106-108, :341-343, :361-368 at db021da0). The
 	// device layer's generated default server is such a stub.
 	Unimplemented bool
+	// AroundStore, optional, is the server's own reaction to its stores:
+	// every path that stores attribute values runs through it
+	// ([AroundStore]). Set once at construction, never replaced.
+	AroundStore AroundStore
 }
+
+// AroundStore is a server's own reaction around a store of attribute
+// values — a save that must succeed first, an event the change emits, a
+// mutex that serialises the store with what follows it. A server that
+// wraps a [Server] sets it in [Config.AroundStore] instead of shadowing
+// the store methods, so no store path can pass the reaction by: it runs
+// for [Server.Set], [Server.SetAttributes], [Server.SetAttributesFrom],
+// [Server.SetAttributesKept], [Tx.SetAttributes], [Tx.SetAttributesKept]
+// and [Server.MatterWrite], each call once — one host set's Set, one
+// controller write — whichever type the method is reached through.
+//
+// values are the attributes the call stores, as given: a Set's patch
+// ([Patch.AttributeValues]) before its checks, a controller write's
+// attribute and value as [Server.MatterWrite] received them; origin is
+// the store's ([contract.OriginControllerWrite] for a write); ctx is the
+// write's, [context.Background] for a Set. values is the reaction's to
+// read, not to change.
+//
+// store carries the call out — the checks, the store, the notification,
+// in a [Tx] the collection for its Commit — and returns its error; the
+// reaction calls it at most once (a second call returns an error and
+// stores nothing) and returns what the call returns. A reaction that
+// returns without calling store stores nothing: it refuses the call, and
+// says why with its error. The reaction runs outside the server's lock and
+// may call the server, as a change listener may: a Set or write it makes
+// on the same server is a call of its own and runs the reaction again.
+type AroundStore func(ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, store func() error) error
 
 // Server is a complete [contract.ClusterServer] for a cluster whose
 // server matter.js derives from the model alone — the case of
@@ -156,6 +187,9 @@ type Server struct {
 	// rule is the cluster author's write rule ([Config.WriteRule]);
 	// set once at construction, never replaced.
 	rule func(ctx context.Context, attrID datatype.AttributeID, value any) error
+	// aroundStore is the server's reaction to its stores
+	// ([Config.AroundStore]); set once at construction, never replaced.
+	aroundStore AroundStore
 
 	// mu guards beforeWrite, emitter, endpoint, mounted, handlers and
 	// values.
@@ -241,7 +275,8 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 		values:   map[datatype.AttributeID]any{},
 		handlers: map[datatype.CommandID]CommandHandler{},
 
-		rule: cfg.WriteRule,
+		rule:        cfg.WriteRule,
+		aroundStore: cfg.AroundStore,
 	}
 	s.initQuiet(cfg.Clock)
 	// A command the conformance requires is fatal at construction when it
@@ -415,7 +450,28 @@ func (s *Server) peers(attrID datatype.AttributeID) (any, bool) {
 // of the value the server holds (matter.js Datasource.ts:1476-1484 at
 // db021da0: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
+//
+// The write runs through the server's [Config.AroundStore], when set;
+// one the reaction refuses without an error changes nothing.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	if s.aroundStore == nil {
+		return s.matterWrite(ctx, attrID, value)
+	}
+	changed := []datatype.AttributeID{}
+	err := s.around(ctx, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func() error {
+		var err error
+		changed, err = s.matterWrite(ctx, attrID, value)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return changed, nil
+}
+
+// matterWrite is [Server.MatterWrite] inside the server's
+// [Config.AroundStore].
+func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
@@ -692,7 +748,36 @@ func (s *Server) SetAttributesKept(origin contract.Origin, patch Patch, keep fun
 // tx, when it collects for this server, is the host set ([Tx]) the Set
 // belongs to: the change is stored now and told — and the data version
 // advanced — when the set commits tx ([Server.storeWith]).
+//
+//nolint:contextcheck // a Set carries no request: its reaction gets the background context ([AroundStore])
 func (s *Server) setAttributesKept(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
+	return s.around(context.Background(), origin, values, func() error {
+		return s.storeSet(tx, origin, values, keep)
+	})
+}
+
+// errStoredTwice is store's answer to a second call ([AroundStore]).
+var errStoredTwice = errors.New("specserver: AroundStore called store twice")
+
+// around runs fn through the server's [AroundStore], when it has one.
+func (s *Server) around(ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, fn func() error) error {
+	if s.aroundStore == nil {
+		return fn()
+	}
+	called := false
+	return s.aroundStore(ctx, origin, maps.Clone(values), func() error {
+		if called {
+			return errStoredTwice
+		}
+		called = true
+		return fn()
+	})
+}
+
+// storeSet is [Server.setAttributesKept] inside the server's
+// [Config.AroundStore]: the checks, the judgement against the state, the
+// store.
+func (s *Server) storeSet(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
