@@ -35,7 +35,7 @@ const Scope = "node"
 // otherwise later is not found under it. Its parts may change; a batch
 // judges them as they are at its end ([Batch]).
 type Endpoint interface {
-	Spec() endpoint.Spec
+	Spec() EndpointSpec
 }
 
 // Aggregator errors.
@@ -247,7 +247,7 @@ type Partition struct {
 	scope string
 }
 
-func keyOf(spec endpoint.Spec) (string, error) {
+func keyOf(spec EndpointSpec) (string, error) {
 	if spec.StableKey == nil {
 		return "", ErrNoStableKey
 	}
@@ -1822,7 +1822,7 @@ func (a *Aggregator) snapshot(ctx context.Context) (*endpoint.Topology, error) {
 	}
 	snaps := make([]endpoint.Snapshot, 0, len(parts))
 	for i, p := range parts {
-		specs := make([]endpoint.Spec, 0, len(p.eps)+1)
+		specs := make([]EndpointSpec, 0, len(p.eps)+1)
 		for _, ep := range p.eps {
 			spec := ep.Spec()
 			// The instance behind the key: a new one gets new

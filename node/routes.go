@@ -38,10 +38,10 @@ type OTABlob = bdx.Blob
 // The consent states an [OTAConsent] answers (matter.js
 // OtaSoftwareUpdateConsentState).
 const (
-	OTAConsentGranted   = mattercore.OTAConsentGranted
-	OTAConsentDenied    = mattercore.OTAConsentDenied
-	OTAConsentObtaining = mattercore.OTAConsentObtaining
-	OTAConsentUnknown   = mattercore.OTAConsentUnknown
+	OTAConsentGranted   OTAConsentState = mattercore.OTAConsentGranted
+	OTAConsentDenied    OTAConsentState = mattercore.OTAConsentDenied
+	OTAConsentObtaining OTAConsentState = mattercore.OTAConsentObtaining
+	OTAConsentUnknown   OTAConsentState = mattercore.OTAConsentUnknown
 )
 
 // OTAImageHeader is the header of a Matter OTA image file — vendor and

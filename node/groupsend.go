@@ -14,7 +14,7 @@ import (
 )
 
 // *udp.Listener is the transport group messages leave through.
-var _ groups.MulticastTransport = (*udp.Listener)(nil)
+var _ groups.MulticastTransport = (*UDPListener)(nil)
 
 // groupSendAddr is the bind address of the socket group messages are sent
 // from: any IPv6 address, an ephemeral port. Group messages are IPv6

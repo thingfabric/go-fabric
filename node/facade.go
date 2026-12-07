@@ -111,7 +111,7 @@ var (
 // store.NewAESGCMSealer, for a host that imports the facade only
 // (decision 551). The key is the host's: generated once (crypto/rand) and
 // kept outside the database (docs/security.md, "Sealing at rest").
-func NewAESGCMSealer(key []byte) (*store.AESGCMSealer, error) {
+func NewAESGCMSealer(key []byte) (*AESGCMSealer, error) {
 	return store.NewAESGCMSealer(key)
 }
 

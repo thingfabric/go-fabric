@@ -13,7 +13,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // Endpoint-number reservation per stable key (brief CK §2).
@@ -39,10 +38,10 @@ const endpointReservedKeyRoot = "endpoint_number_reserved."
 
 // reservationTree is the stable keys of spec and its parts, depth first;
 // a part without a key has no number to keep and is skipped.
-func reservationTree(spec endpoint.Spec) []string {
+func reservationTree(spec EndpointSpec) []string {
 	var out []string
-	var walk func(s *endpoint.Spec)
-	walk = func(s *endpoint.Spec) {
+	var walk func(s *EndpointSpec)
+	walk = func(s *EndpointSpec) {
 		if k, ok := keyString(s.StableKey); ok {
 			out = append(out, k)
 		}

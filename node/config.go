@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
@@ -29,9 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/setup"
-	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/surface"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // Advertiser is the type of [MDNSAdvertiser].Advertiser: what publishes the node
@@ -207,7 +203,7 @@ type Config struct {
 	// policies it was built with (device.Options.Surface), and
 	// [Aggregator.Add] refuses one whose digest is not this one's
 	// ([ErrPolicyMismatch]). The zero value is no policy.
-	Surface surface.Policies
+	Surface SurfacePolicies
 	// TimeSynchronization is the root TimeSynchronization cluster
 	// (0x0038), mounted by default ([TimeSynchronization]);
 	// [TimeSynchronizationOff] leaves it off the root.
@@ -284,7 +280,7 @@ type Config struct {
 	// clock ([mdns.Responder]), the group sender, the root's cluster
 	// servers, OTA, the store's persist loop and the reopen poll. A test
 	// passes a [thingfabric.dev/go-fabric/clock/clocktest.Fake].
-	Clock clock.Clock
+	Clock Clock
 }
 
 // Network is matter.js `network` for the keys the daemon uses
@@ -300,7 +296,7 @@ type Network struct {
 	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it
 	// once; [Node.Stop] closes what it returned. It carries UDP only:
 	// with TCP.Incoming [New] fails (bridge.ErrOpenListenerWithTCP).
-	OpenListener func() (*udp.Listener, error)
+	OpenListener func() (*UDPListener, error)
 	// TCP selects the Matter TCP transport; the zero value is TCP off. A
 	// TCP role is also what the node's PASE and CASE responders advertise
 	// in their session parameters (SupportedTransports: tcpServer for
@@ -578,7 +574,7 @@ type Commissioning struct {
 	// ([mdns.PairingHintsDefault]). A commissioner built on
 	// connectedhomeip reads a hint with any of bits 16 to 22 set as no
 	// hint at all (see [mdns.PairingHints]).
-	PairingHints mdns.PairingHints
+	PairingHints PairingHints
 	// PairingInstruction is the record's `PI` key, the number or text a
 	// hint that needs one refers to. A hint and an instruction that do
 	// not belong together fail [Config.Validate] with
@@ -806,10 +802,10 @@ type StorePath struct {
 	Sealer Sealer
 	// Credentials overrides the credential store built on the file
 	// ([StoreDB].Credentials); it excludes Sealer.
-	Credentials store.Port
+	Credentials StorePort
 	// Endpoints overrides the endpoint-number store built on the file
 	// ([StoreDB].Endpoints).
-	Endpoints endpoint.Store
+	Endpoints EndpointStore
 }
 
 // StoreDB is a SQLite database the host opened and keeps. The node
@@ -841,13 +837,13 @@ type StoreDB struct {
 	// Credentials overrides the credential store built on the database.
 	// [Node.FactoryReset] erases it through [store.Eraser]; the erase of a
 	// SQLite store (store.New) scrubs the file it is on.
-	Credentials store.Port
+	Credentials StorePort
 	// Endpoints overrides the endpoint-number store built on the
 	// database. [Node.FactoryReset] erases its records row by row and does
 	// not scrub the file they live in: on the host's own database the
 	// deleted bytes may stay in it until the host runs [store.Scrub] on
 	// that file.
-	Endpoints endpoint.Store
+	Endpoints EndpointStore
 }
 
 // StorePorts is the host's own two stores, with no database of the
@@ -855,9 +851,9 @@ type StoreDB struct {
 // [store.Eraser] and the endpoint records row by row.
 type StorePorts struct {
 	// Credentials is the credential store; required.
-	Credentials store.Port
+	Credentials StorePort
 	// Endpoints is the endpoint-number store; required.
-	Endpoints endpoint.Store
+	Endpoints EndpointStore
 }
 
 func (s StorePath) spec() storeSpec {
@@ -879,8 +875,8 @@ type storeSpec struct {
 	Path        string
 	DB          *sql.DB
 	Sealer      Sealer
-	Credentials store.Port
-	Endpoints   endpoint.Store
+	Credentials StorePort
+	Endpoints   EndpointStore
 }
 
 // storeErrors checks what the variants' types do not express: a variant

@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
-	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock"
@@ -38,7 +37,6 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // ErrStopped is returned by [Node.Start] after [Node.Stop]: a node is not
@@ -87,7 +85,7 @@ const stopTimeout = 5 * time.Second
 type Node struct {
 	cfg    Config
 	logger *slog.Logger
-	st     store.Port
+	st     StorePort
 	// store is Config.Store resolved; openStores fills its DB, Credentials
 	// and Endpoints.
 	store storeSpec
@@ -105,7 +103,7 @@ type Node struct {
 
 	groups    *groups.Manager
 	assembler *endpoint.Assembler
-	br        *bridge.Bridge
+	br        *Bridge
 	root      *RootClusters
 	agg       *Aggregator
 	// aggServers are the Aggregator endpoint's servers ([Node.Surface]);
@@ -119,19 +117,19 @@ type Node struct {
 	// withheld are the endpoints the level withheld at Add or Replace,
 	// by rendered key ([Node.Surface]).
 	withheldMu sync.Mutex
-	withheld   map[string]surface.Report
+	withheld   map[string]SurfaceReport
 	// announceMu serialises the surface announcement (announceSurface);
 	// changed are the changes it announced, the last maxChanged, under
 	// changedMu ([Node.Surface]).
 	announceMu sync.Mutex
 	changedMu  sync.Mutex
-	changed    []surface.SurfaceChange
+	changed    []SurfaceChange
 	// deliverQ holds the announced changes deliverSurfaceChanges has not
 	// yet handed to the OnSurfaceChanged observers; delivering is set
 	// while one goroutine delivers. Both under deliverMu, which no
 	// observer runs under (decision 768).
 	deliverMu  sync.Mutex
-	deliverQ   []surface.SurfaceChange
+	deliverQ   []SurfaceChange
 	delivering bool
 	caseIDs    *caseIdentities
 	sec        *security
@@ -188,7 +186,7 @@ type Node struct {
 	// and Aggregator use: Config.EndpointState, else persisted.
 	endpoints EndpointState
 	// groupTx is the socket group messages leave through (groupsend.go).
-	groupTx *udp.Listener
+	groupTx *UDPListener
 	// groupSendAddr overrides the group send socket's bind address
 	// (groupSendAddr) in a test; empty binds the default.
 	groupSendAddr string
@@ -200,7 +198,7 @@ type Node struct {
 	// operational resolver when no client stack brought one
 	// (attachOperationalResolver); closed at Stop.
 	resolverNames *discovery.Names
-	bindings      *binding.Manager
+	bindings      *BindingManager
 	bindSync      bindingSync
 	// failSafe holds the topology's fail-safe participants (failsafe.go).
 	failSafe failSafeSync
@@ -774,7 +772,7 @@ const (
 // module's rule, the counter advanced and persisted before the window's
 // record is published, as connectedhomeip advances before it advertises.
 type rotatingDeviceID struct {
-	st     store.Settings
+	st     Settings
 	logger *slog.Logger
 	// mu serialises next: two windows advertised at once take two
 	// counter values.
@@ -1821,7 +1819,7 @@ type countedWork struct {
 }
 
 // countWork counts one unit of name on the group clk carries.
-func countWork(clk clock.Clock, name string) *countedWork {
+func countWork(clk Clock, name string) *countedWork {
 	w := &countedWork{g: inflight.Of(clk), name: name}
 	w.resume()
 	return w
@@ -1847,7 +1845,7 @@ func (w *countedWork) resume() {
 // counts as work of the in-flight group clk carries until it returned
 // (internal/inflight DeviceCallbacks). Its warnings (a dropped callback,
 // the end of an overflow) go to the host's logger (R2-P6-bound-0209).
-func newCallbackQueue(clk clock.Clock, log *slog.Logger) *serialqueue.Queue {
+func newCallbackQueue(clk Clock, log *slog.Logger) *serialqueue.Queue {
 	q := serialqueue.New()
 	q.SetLogger(log)
 	g := inflight.Of(clk)
@@ -1884,7 +1882,7 @@ func (n *Node) boundedStop(ctx context.Context) error {
 // from [Node.Start] on: an Attach… of a required port answers
 // bridge.ErrRequiredPortFixed, and the root's GeneralCommissioning keeps
 // the bridge's CommissioningSessions port for its lifetime.
-func (n *Node) Bridge() *bridge.Bridge { return n.br }
+func (n *Node) Bridge() *Bridge { return n.br }
 
 // LocalAddr returns the bound `host:port` of the node's operational UDP
 // listener — empty before [Node.Start] and after [Node.Stop]
@@ -2010,7 +2008,7 @@ func (n *Node) setNetworkInterfaceRules() {
 func (n *Node) BootReason() uint8 { return n.bootReason }
 
 // Store returns the credential store the node runs on.
-func (n *Node) Store() store.Port { return n.st }
+func (n *Node) Store() StorePort { return n.st }
 
 // EndpointState is the endpoint-level state (scene tables, bridged
 // NodeLabels) the facade's assembler uses: [Config].EndpointState when

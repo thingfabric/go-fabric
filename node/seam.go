@@ -6,8 +6,6 @@ package node
 import (
 	"context"
 
-	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
@@ -17,15 +15,15 @@ import (
 // V), asserted once here: node imports cluster/core, so its init has run.
 //
 //nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
-var setSpecificationVersion = coreseam.SetSpecificationVersion.(func(*core.BasicInformation, uint32))
+var setSpecificationVersion = coreseam.SetSpecificationVersion.(func(*BasicInformationServer, uint32))
 
 // The facade's setters of cluster/core and bridge (internal/facadeseam,
 // form V), asserted once here: node imports both, so their inits have run.
 //
 //nolint:errcheck,forcetypeassert // a setter of the wrong type is a build defect: it panics at initialisation, by design
 var (
-	setOwedFabricEvent = facadeseam.SetOwedFabricEvent.(func(*core.OperationalCredentials, func(ctx context.Context, hooks, ack func(context.Context))))
-	ownFabricState     = facadeseam.OwnFabricState.(func(*bridge.Bridge))
+	setOwedFabricEvent = facadeseam.SetOwedFabricEvent.(func(*OperationalCredentialsServer, func(ctx context.Context, hooks, ack func(context.Context))))
+	ownFabricState     = facadeseam.OwnFabricState.(func(*Bridge))
 )
 
 func init() {

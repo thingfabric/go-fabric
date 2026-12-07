@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -44,8 +43,8 @@ type TLSConfig struct {
 	MaxProvisioned uint8
 	// CertificateStore and EndpointStore persist the tables; nil is the
 	// node's store.
-	CertificateStore tls.Store
-	EndpointStore    tls.Store
+	CertificateStore TLSCertificateStore
+	EndpointStore    TLSCertificateStore
 }
 
 // The capacities the cluster/tls servers take, each tlsMinCapacity to
@@ -88,7 +87,7 @@ func orFive(v uint8) uint8 {
 }
 
 // buildTLS builds the root's two TLS servers of cfg.TLS.
-func buildTLS(ctx context.Context, cfg *TLSConfig, st store.Port) (*tls.CertificateManagement, *tls.ClientManagement, error) {
+func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (*TLSCertificateManagementServer, *TLSClientManagementServer, error) {
 	if cfg.CertificatePort == nil {
 		return nil, nil, errNoCertificatePort
 	}

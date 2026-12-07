@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/surface"
 )
 
 // Observers are the host's callbacks on the node's fabric and
@@ -117,7 +116,7 @@ type Observers struct {
 	// observer it is in returned. Such a change's observers may therefore
 	// run after the call that caused it returned; with no delivery
 	// running, they run before it returns.
-	OnSurfaceChanged func(surface.SurfaceChange)
+	OnSurfaceChanged func(SurfaceChange)
 	// OnSessionOpened runs after a CASE session was established — by a
 	// controller (the node as responder) or by the node re-establishing a
 	// controller's subscription — with the session as [Node.SessionDiagnostics]

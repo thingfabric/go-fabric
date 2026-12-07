@@ -76,7 +76,7 @@ func keyedSettingKeys(endpointKeys []string) []string {
 // an [endpoint.StringKey] under the string itself, so a database the
 // daemon wrote reads back; a host's own key type under what it prints.
 type persisted struct {
-	st     store.Settings
+	st     Settings
 	logger *slog.Logger
 	// salt is the UniqueID rotation salt uniqueID consults; nil is
 	// bootid.Salt (a test pins its own).
@@ -94,7 +94,7 @@ type persisted struct {
 // host restores a label by setting its endpoint.Spec's NodeLabel from
 // LoadNodeLabel before assembling, as the facade's [Aggregator] does.
 type EndpointState interface {
-	endpoint.Persistence
+	EndpointPersistence
 	// LoadNodeLabel returns the label stored for key, "" for none.
 	LoadNodeLabel(ctx context.Context, key device.SourceKey) (string, error)
 }
@@ -104,7 +104,7 @@ type EndpointState interface {
 // the assembler its [Config].Snapshotter runs) over a store the node later opens. st
 // must hold the store schema (store.Apply); a nil logger is
 // slog.Default(). A refused save is logged and returned.
-func NewEndpointState(st store.Settings, logger *slog.Logger) EndpointState {
+func NewEndpointState(st Settings, logger *slog.Logger) EndpointState {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -222,7 +222,7 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 // in the stored value's place would be stored over it at the next write
 // — one write stores both labels — and a version read as 0 would go down
 // (review II, R2-P6-store-2403).
-func (p persisted) restoreRoot(ctx context.Context, b *mattercore.BasicInformation) error {
+func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) error {
 	v, ok, err := p.st.GetSetting(ctx, rootNodeLabelKey)
 	if err != nil {
 		return fmt.Errorf("node: load %s: %w", rootNodeLabelKey, err)
@@ -328,7 +328,7 @@ func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, 
 // first boot of a database, one more on every boot after — matter.js
 // GeneralDiagnosticsServer.ts initialize(), as the daemon's countBoot
 // (wiring.go:951-971 at b4ea1f96^).
-func countBoot(ctx context.Context, st store.Settings) (uint16, error) {
+func countBoot(ctx context.Context, st Settings) (uint16, error) {
 	raw, ok, err := st.GetSetting(ctx, rebootCountSetting)
 	if err != nil {
 		return 0, err
@@ -350,7 +350,7 @@ func countBoot(ctx context.Context, st store.Settings) (uint16, error) {
 // loadOperationalTime is the operational time earlier boots accumulated,
 // in milliseconds, or in whole hours under the legacy key
 // (wiring.go:984-1010 at b4ea1f96^).
-func loadOperationalTime(ctx context.Context, st store.Settings) (time.Duration, error) {
+func loadOperationalTime(ctx context.Context, st Settings) (time.Duration, error) {
 	raw, ok, err := st.GetSetting(ctx, operationalTimeSetting)
 	if err != nil {
 		return 0, err
@@ -374,14 +374,14 @@ func loadOperationalTime(ctx context.Context, st store.Settings) (time.Duration,
 }
 
 // storeOperationalTime persists the operational time in milliseconds.
-func storeOperationalTime(ctx context.Context, st store.Settings, g *mattercore.GeneralDiagnostics) error {
+func storeOperationalTime(ctx context.Context, st Settings, g *GeneralDiagnosticsServer) error {
 	ms := g.TotalOperationalTime().Milliseconds()
 	return st.SetSetting(ctx, operationalTimeSetting, strconv.FormatInt(ms, 10))
 }
 
 // keepOperationalTime persists the operational time every interval until
 // ctx ends (wiring.go:1019-1036 at b4ea1f96^); Stop stores it once more.
-func keepOperationalTime(ctx context.Context, clk clock.Clock, st store.Settings, g *mattercore.GeneralDiagnostics, interval time.Duration, logger *slog.Logger) {
+func keepOperationalTime(ctx context.Context, clk Clock, st Settings, g *GeneralDiagnosticsServer, interval time.Duration, logger *slog.Logger) {
 	tick := clock.Or(clk).NewTicker(interval)
 	defer tick.Stop()
 	for {

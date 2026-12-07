@@ -274,7 +274,7 @@ func (n *Node) levelRootClusters() error {
 // it has one.
 type surfaceEntry struct {
 	key      string
-	spec     endpoint.Spec
+	spec     EndpointSpec
 	reporter surface.Reporter
 }
 
@@ -289,8 +289,8 @@ func surfaceEntries(ep Endpoint) []surfaceEntry {
 		top.reporter = r
 	}
 	out := []surfaceEntry{top}
-	var parts func([]endpoint.Spec)
-	parts = func(specs []endpoint.Spec) {
+	var parts func([]EndpointSpec)
+	parts = func(specs []EndpointSpec) {
 		for i := range specs {
 			p := &specs[i]
 			e := surfaceEntry{key: endpoint.RenderSourceKey(p.StableKey), spec: *p}
@@ -403,7 +403,7 @@ func (n *Node) recordWithheld(ctx context.Context, entries []surfaceEntry, held 
 			continue
 		}
 		if n.withheld == nil {
-			n.withheld = map[string]surface.Report{}
+			n.withheld = map[string]SurfaceReport{}
 		}
 		n.withheld[e.key] = r
 		// A withheld endpoint serves nothing: no surface is persisted for
@@ -459,7 +459,7 @@ func (n *Node) dropWithheld(key string) bool {
 // (surface.Policies.ServerInternal); and an endpoint the level withheld at
 // Add or Replace appears with its decisions and withheld elements, not in
 // the effective surface.
-func (n *Node) Surface() surface.Report {
+func (n *Node) Surface() SurfaceReport {
 	policies := n.cfg.Surface
 	rep := policies.Report()
 	rep.Policies, rep.Decisions, rep.Changed = n.surfaceDigest, slices.Clone(n.rootDecisions), n.announcedChanges()
@@ -534,10 +534,10 @@ func (n *Node) Surface() surface.Report {
 // of the clusters the endpoint assembler mounts, BridgedDeviceBasicInformation's
 // ConfigurationVersion with the D.9 reason. The endpoints the level
 // withheld follow as in the device-level view.
-func (n *Node) assembledReport(rep surface.Report, topo *endpoint.Topology) surface.Report {
+func (n *Node) assembledReport(rep SurfaceReport, topo *endpoint.Topology) SurfaceReport {
 	policies := n.cfg.Surface
 	rep.Assembled = true
-	own := map[string]surface.Report{}
+	own := map[string]SurfaceReport{}
 	if n.agg != nil {
 		for _, ep := range n.agg.all() {
 			entries := surfaceEntries(ep)
@@ -596,7 +596,7 @@ func (n *Node) assembledReport(rep surface.Report, topo *endpoint.Topology) surf
 
 // plainSurface is the surface of an endpoint that does not report its
 // own: its source's servers and its device type.
-func plainSurface(key string, spec endpoint.Spec) surface.Endpoint {
+func plainSurface(key string, spec EndpointSpec) surface.Endpoint {
 	var servers []contract.ClusterServer
 	if spec.Source != nil {
 		servers = spec.Source.MatterClusterServers()

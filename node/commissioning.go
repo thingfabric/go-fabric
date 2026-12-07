@@ -42,7 +42,7 @@ import (
 // commissioningHost is what the window needs from the node. Each field is
 // set once during wiring.
 type commissioningHost struct {
-	br       *bridge.Bridge
+	br       *Bridge
 	sessions *operational.Manager
 	root     *RootClusters
 	logger   *slog.Logger
@@ -93,7 +93,7 @@ type commissioningHost struct {
 	// (set by wireCommissioningWindow): fabrics.count, the cached count
 	// it shares with the bridge and the window.
 	ble         bool
-	clk         clock.Clock
+	clk         Clock
 	fabricCount func(context.Context) (int, error)
 	fabrics     *fabricCountCache
 

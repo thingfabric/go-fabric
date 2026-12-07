@@ -22,13 +22,11 @@ import (
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
-	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/attestation"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // Device types of the two system endpoints.
@@ -60,37 +58,37 @@ func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
 // callback to ([Node.Root]).
 // [RootClusters.Servers] is the mounted set in mount order.
 type RootClusters struct {
-	BasicInformation           *mattercore.BasicInformation
-	AccessControl              *mattercore.AccessControl
-	GeneralCommissioning       *mattercore.GeneralCommissioning
-	AdministratorCommissioning *mattercore.AdministratorCommissioning
+	BasicInformation           *BasicInformationServer
+	AccessControl              *AccessControlServer
+	GeneralCommissioning       *GeneralCommissioningServer
+	AdministratorCommissioning *AdministratorCommissioningServer
 	// NetworkCommissioning is the Ethernet server; nil when
 	// [Network].WiFi has a Driver.
-	NetworkCommissioning *mattercore.NetworkCommissioning
+	NetworkCommissioning *NetworkCommissioningServer
 	// WiFiNetworkCommissioning is the Wi-Fi server, nil unless
 	// [Network].WiFi has a Driver.
-	WiFiNetworkCommissioning *mattercore.WiFiNetworkCommissioning
-	GeneralDiagnostics       *mattercore.GeneralDiagnostics
-	DiagnosticLogs           *mattercore.DiagnosticLogs
+	WiFiNetworkCommissioning *WiFiNetworkCommissioningServer
+	GeneralDiagnostics       *GeneralDiagnosticsServer
+	DiagnosticLogs           *DiagnosticLogsServer
 	// TimeSynchronization is nil with [TimeSynchronizationOff].
-	TimeSynchronization    *mattercore.TimeSynchronization
-	OperationalCredentials *mattercore.OperationalCredentials
-	GroupKeyManagement     *mattercore.GroupKeyManagement
-	Groupcast              *mattercore.Groupcast
-	Descriptor             *mattercore.Descriptor
+	TimeSynchronization    *TimeSynchronizationServer
+	OperationalCredentials *OperationalCredentialsServer
+	GroupKeyManagement     *GroupKeyManagementServer
+	Groupcast              *GroupcastServer
+	Descriptor             *DescriptorServer
 	// OTARequestor is nil unless [Config].OTA is set.
-	OTARequestor *mattercore.OTASoftwareUpdateRequestor
+	OTARequestor *OTARequestorServer
 	// WiFiNetworkDiagnostics is nil unless [Network].WiFi has a Reporter.
-	WiFiNetworkDiagnostics *mattercore.WiFiNetworkDiagnostics
+	WiFiNetworkDiagnostics *WiFiNetworkDiagnosticsServer
 	// PowerSourceConfiguration lists the node's PowerSource endpoints;
 	// it starts empty, for the host to fill once the topology exists.
-	PowerSourceConfiguration *mattercore.PowerSourceConfiguration
+	PowerSourceConfiguration *PowerSourceConfigurationServer
 	// ICDManagement is nil unless [Config].ICD is set.
-	ICDManagement *mattercore.ICDManagement
+	ICDManagement *ICDManagementServer
 	// TLSCertificateManagement and TLSClientManagement are nil unless
 	// [Config].TLS is set.
-	TLSCertificateManagement *tls.CertificateManagement
-	TLSClientManagement      *tls.ClientManagement
+	TLSCertificateManagement *TLSCertificateManagementServer
+	TLSClientManagement      *TLSClientManagementServer
 
 	servers []contract.ClusterServer
 	// failSafe is the control of GeneralCommissioning's fail-safe, which
@@ -116,7 +114,7 @@ type RootClusters struct {
 // (OtaSoftwareUpdateRequestorServer.ts:153-155 at db91886c); the node has
 // the record and states it. A record that cannot be read is logged and
 // leaves the configured value.
-func startBootReason(ctx context.Context, d rootDeps, basicInfo *mattercore.BasicInformation) uint8 {
+func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer) uint8 {
 	if d.cfg.OTA == nil || d.st == nil {
 		return d.bootReason
 	}
@@ -139,7 +137,7 @@ type rootDeps struct {
 	cfg        *Config
 	logger     *slog.Logger
 	bootReason uint8
-	st         store.Port
+	st         StorePort
 	groups     *groups.Manager
 	connector  mattercore.OtaProviderConnector
 	// wifiDriver is [Network].WiFi's Driver as the node hands it to the
@@ -472,8 +470,8 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 // and Gregorian), UnitLocalization,
 // SoftwareDiagnostics (the Go heap), the host's WiFiNetworkDiagnostics when
 // it has one, and EthernetNetworkDiagnostics (every value null).
-func buildRootOptional(ctx context.Context, st store.Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
-	timeFormatCfg *TimeFormatConfig, wifi *mattercore.WiFiNetworkDiagnostics,
+func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
+	timeFormatCfg *TimeFormatConfig, wifi *WiFiNetworkDiagnosticsServer,
 ) ([]contract.ClusterServer, error) {
 	fixedLabel, userLabel, err := buildLabels(ctx, st, logger, rootUserLabelsKey, fixed)
 	if err != nil {
@@ -517,7 +515,7 @@ func buildRootOptional(ctx context.Context, st store.Settings, logger *slog.Logg
 
 // buildLabels constructs one endpoint's FixedLabel and UserLabel, the
 // latter restored from and persisted under key (root_optional.go:93-127 at b4ea1f96^).
-func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
+func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
 	fixedLabel, err = mattercore.NewFixedLabel(mattercore.FixedLabelConfig{Labels: fixed})
 	if err != nil {
 		return nil, nil, err
@@ -559,7 +557,7 @@ func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, ke
 // Descriptor, FixedLabel ("role" "aggregator"), UserLabel and the host's
 // extra servers (wiring.go:332-345 at b4ea1f96^). Identify counts down on clk, the
 // node's clock.
-func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk clock.Clock) ([]contract.ClusterServer, error) {
+func buildAggregatorClusters(ctx context.Context, st Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk Clock) ([]contract.ClusterServer, error) {
 	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}}})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator descriptor: %w", err)
@@ -720,7 +718,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 // generalDiagnostics builds the root GeneralDiagnostics. RebootCount and
 // the operational time carry over from the previous boots
 // (wiring.go:118-128 at b4ea1f96^).
-func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8) (*mattercore.GeneralDiagnostics, error) {
+func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8) (*GeneralDiagnosticsServer, error) {
 	gd, err := mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
 		BootReason: bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
 	})
@@ -746,7 +744,7 @@ func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReaso
 // features, or with [TimeSynchronizationFeatures]' on the node's store;
 // nil with [TimeSynchronizationOff].
 // GeneralDiagnostics takes its UTC clock.
-func (d rootDeps) timeSynchronization(cfg *Config, gd *mattercore.GeneralDiagnostics) (*mattercore.TimeSynchronization, error) {
+func (d rootDeps) timeSynchronization(cfg *Config, gd *GeneralDiagnosticsServer) (*TimeSynchronizationServer, error) {
 	off, tc := timeSynchronizationOf(cfg.TimeSynchronization)
 	if off {
 		return nil, nil
@@ -775,7 +773,7 @@ func (r *RootClusters) wireLogsUTC() {
 
 // buildWiFiDiagnostics is the root's WiFiNetworkDiagnostics server of
 // [Network].WiFi; nil without one.
-func buildWiFiDiagnostics(wifi *WiFi) (*mattercore.WiFiNetworkDiagnostics, error) {
+func buildWiFiDiagnostics(wifi *WiFi) (*WiFiNetworkDiagnosticsServer, error) {
 	if wifi == nil || wifi.Reporter == nil {
 		return nil, nil //nolint:nilnil // no Wi-Fi interface, no server
 	}
@@ -791,7 +789,7 @@ func buildWiFiDiagnostics(wifi *WiFi) (*mattercore.WiFiNetworkDiagnostics, error
 // newGeneralCommissioning builds the root's GeneralCommissioning server
 // and restores the committed terms-and-conditions acceptance from the
 // node's store ([Commissioning].TermsAndConditions).
-func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole) (*mattercore.GeneralCommissioning, error) {
+func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole) (*GeneralCommissioningServer, error) {
 	cfg := d.cfg
 	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{
 		Logger:                       d.logger,
@@ -832,7 +830,7 @@ type failSafeRole struct {
 	// ctl is the fail-safe's control, bound by NewGeneralCommissioning.
 	ctl *mattercore.FailSafeControl
 	// wifi is the root's Wi-Fi NetworkCommissioning; nil without Wi-Fi.
-	wifi *mattercore.WiFiNetworkCommissioning
+	wifi *WiFiNetworkCommissioningServer
 	// participants are the topology's fail-safe participants (failsafe.go).
 	participants func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// without leaves the named paths out, TESTING ONLY
@@ -920,7 +918,7 @@ func (h failSafeHooks) has(hook failSafeHooks) bool { return h&hook != 0 }
 // node: the network list is stored, then the fabric row committed; a
 // fabric commit that fails writes the committed list back (review II,
 // R2-P2-store-01).
-func wifiFailSafeCommit(ctl *mattercore.FailSafeControl, wifiNC *mattercore.WiFiNetworkCommissioning) func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+func wifiFailSafeCommit(ctl *mattercore.FailSafeControl, wifiNC *WiFiNetworkCommissioningServer) func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	return func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 		ctl.CommitCredentials(ctx, func(commitFabric func(ctx context.Context) error) {
 			complete(func(ctx context.Context) error {

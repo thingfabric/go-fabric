@@ -156,4 +156,4 @@ func ageAt(now, t time.Time) time.Duration {
 // when it was nil. Every interval the node keeps runs on it — session
 // activity, the commissioning window's deadline, subscriptions — so a
 // host computes ages against it rather than wall time.
-func (n *Node) Clock() clock.Clock { return clock.Or(n.cfg.Clock) }
+func (n *Node) Clock() Clock { return clock.Or(n.cfg.Clock) }

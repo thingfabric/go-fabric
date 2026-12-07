@@ -10,7 +10,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
@@ -36,7 +35,7 @@ type nodeHost struct{ n *Node }
 var _ deviceseam.Host = nodeHost{}
 
 // Clock implements [deviceseam.Host].
-func (h nodeHost) Clock() clock.Clock { return h.n.cfg.Clock }
+func (h nodeHost) Clock() Clock { return h.n.cfg.Clock }
 
 // Running implements [deviceseam.Host]: the node serves its devices —
 // from before the bridge's start takes its snapshot until a failed start
@@ -66,12 +65,12 @@ func (n *Node) markDevicesLive(live bool) {
 // of it is (decisions 580, 599), and so is a key checked twice in one
 // move — the parts tree it adds holds the key twice, as an Add of such a
 // tree is refused (review II, R4-api-4790, decision 617).
-func (h nodeHost) AdmitParts(move func(check func(key endpoint.SourceKey) error) error) error {
+func (h nodeHost) AdmitParts(move func(check func(key device.SourceKey) error) error) error {
 	a := h.n.agg
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	checked := map[string]bool{}
-	return move(func(key endpoint.SourceKey) error {
+	return move(func(key device.SourceKey) error {
 		k, ok := keyString(key)
 		if !ok {
 			return nil
@@ -94,7 +93,7 @@ func (h nodeHost) AdmitParts(move func(check func(key endpoint.SourceKey) error)
 func (h nodeHost) StructureMoved() { h.n.agg.structure.Add(1) }
 
 // EndpointNumber implements [deviceseam.Host].
-func (h nodeHost) EndpointNumber(key endpoint.SourceKey) (datatype.EndpointNumber, bool) {
+func (h nodeHost) EndpointNumber(key device.SourceKey) (datatype.EndpointNumber, bool) {
 	if ep := h.n.assembled(key); ep != nil {
 		return ep.ID, true
 	}
@@ -102,7 +101,7 @@ func (h nodeHost) EndpointNumber(key endpoint.SourceKey) (datatype.EndpointNumbe
 }
 
 // NotifyReachable implements [deviceseam.Host].
-func (h nodeHost) NotifyReachable(_ context.Context, key endpoint.SourceKey, reachable bool) {
+func (h nodeHost) NotifyReachable(_ context.Context, key device.SourceKey, reachable bool) {
 	if ep := h.n.assembled(key); ep != nil {
 		h.n.br.NotifyEndpointReachable(ep.ID, reachable)
 	}
@@ -118,7 +117,7 @@ func (h nodeHost) NotifyReachable(_ context.Context, key endpoint.SourceKey, rea
 // is only stored, and the assembly restores it (Aggregator.snapshot); an
 // assembly that lands between that store and the second look serves it
 // through the bridge as well.
-func (h nodeHost) Rename(ctx context.Context, key endpoint.SourceKey, name string) error {
+func (h nodeHost) Rename(ctx context.Context, key device.SourceKey, name string) error {
 	if ep := h.n.assembled(key); ep != nil {
 		return h.renameAssembled(ctx, key, ep.ID, name)
 	}
@@ -135,7 +134,7 @@ func (h nodeHost) Rename(ctx context.Context, key endpoint.SourceKey, name strin
 // the bridge no longer serves (a reassembly dropped it between the look
 // and the call) has its label stored directly, so the next assembly
 // restores it.
-func (h nodeHost) renameAssembled(ctx context.Context, key endpoint.SourceKey, id datatype.EndpointNumber, name string) error {
+func (h nodeHost) renameAssembled(ctx context.Context, key device.SourceKey, id datatype.EndpointNumber, name string) error {
 	found, err := h.n.br.NotifyEndpointNodeLabel(id, name) //nolint:contextcheck // the host's rename outlives the call; the endpoint's save is not bound by it
 	if err != nil || found {
 		return err
@@ -147,7 +146,7 @@ func (h nodeHost) renameAssembled(ctx context.Context, key endpoint.SourceKey, i
 // assembled endpoint (bridge.Bridge.NotifyEndpointHostName), persisted
 // nowhere; before the node assembled it the assembly reads the name from
 // the device's Spec.
-func (h nodeHost) HostName(_ context.Context, key endpoint.SourceKey, name string) {
+func (h nodeHost) HostName(_ context.Context, key device.SourceKey, name string) {
 	if ep := h.n.assembled(key); ep != nil {
 		h.n.br.NotifyEndpointHostName(ep.ID, name)
 	}
@@ -155,7 +154,7 @@ func (h nodeHost) HostName(_ context.Context, key endpoint.SourceKey, name strin
 
 // assembled returns the endpoint of the running topology with key — a
 // bridged endpoint or a part — or nil.
-func (n *Node) assembled(key endpoint.SourceKey) *endpoint.Endpoint {
+func (n *Node) assembled(key device.SourceKey) *endpoint.Endpoint {
 	if key == nil {
 		return nil
 	}

@@ -92,8 +92,8 @@ func (e otaProviderEndpoint) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{e.p}
 }
 
-func (e otaProviderEndpoint) spec() endpoint.Spec {
-	return endpoint.Spec{StableKey: otaProviderKey, DeviceType: device.OtaProviderID, Source: e}
+func (e otaProviderEndpoint) spec() EndpointSpec {
+	return EndpointSpec{StableKey: otaProviderKey, DeviceType: device.OtaProviderID, Source: e}
 }
 
 // buildOTAProvider builds the provider and the BDX responder it serves its

@@ -11,7 +11,6 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/bootid"
-	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -152,7 +151,7 @@ func (n *Node) eraseStores(ctx context.Context) error {
 // createUniqueId :161-170 at db021da0), so its reset node serves a new
 // UniqueID (testing/node-helpers.ts:164-165). With UniqueID rotation on the
 // pin is never read, and none is written.
-func (n *Node) pinFreshUniqueID(ctx context.Context, st store.Settings) error {
+func (n *Node) pinFreshUniqueID(ctx context.Context, st Settings) error {
 	salt := n.persisted.salt
 	if salt == nil {
 		salt = bootid.Salt
@@ -173,7 +172,7 @@ func (n *Node) pinFreshUniqueID(ctx context.Context, st store.Settings) error {
 // packages/node/src/storage/server/ServerNodeStore.ts erase (:137-142),
 // which erases the endpoint stores, and ServerEndpointStores.ts erase
 // (:63-80 at db91886c): storage.clearAll(), a fresh holder map, #nextNumber = 1.
-func eraseEndpointRecords(ctx context.Context, s endpoint.Store) error {
+func eraseEndpointRecords(ctx context.Context, s EndpointStore) error {
 	if err := s.EraseEndpoints(ctx); err != nil {
 		return fmt.Errorf("node: factory reset: erase endpoints: %w", err)
 	}

@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -27,7 +26,7 @@ import (
 // [Config].Client is on, as it mounts its [commissionerReach].
 type timePeerReader struct{ n *Node }
 
-var _ mattercore.TimePeerReader = timePeerReader{}
+var _ TimePeerReader = timePeerReader{}
 
 // ReadPeerAttributes reads paths of the node nodeID of fabric fabricIndex
 // in one Read; a path answered with a status is absent from the result.

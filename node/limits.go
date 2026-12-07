@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -118,7 +117,7 @@ func (l Limits) validate() []error {
 }
 
 // subscriptionConfig is the subscription engine's configuration under l.
-func (l Limits) subscriptionConfig(c clock.Clock) subscription.Config {
+func (l Limits) subscriptionConfig(c Clock) subscription.Config {
 	return subscription.Config{
 		MaxIntervalCeilingSeconds: uint16(l.SubscriptionMaxInterval / time.Second), //nolint:gosec // validate bounds it to one hour
 		Clock:                     c,

@@ -55,16 +55,16 @@ type ClientConfig struct {
 	// in-memory network's (udp.NewFromConn). It is called once, when the
 	// stack is built; the stack closes what it returned when the node
 	// stops.
-	OpenListener func() (*udp.Listener, error)
+	OpenListener func() (*UDPListener, error)
 }
 
 // clientStack is the running client stack.
 type clientStack struct {
-	listener  *udp.Listener
+	listener  *UDPListener
 	exchanges *exchange.Manager
 	names     *discovery.Names
 	ownNames  bool
-	peers     *peer.Set
+	peers     *PeerSet
 	// resumption is the store's one resumption record per peer, which the
 	// CASE responder keeps too (handshake.StoreResumption).
 	resumption handshake.ResumptionStore
@@ -95,7 +95,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 			listen = "0.0.0.0:0"
 		}
 	}
-	var l *udp.Listener
+	var l *UDPListener
 	var err error
 	if cfg.OpenListener != nil {
 		l, err = cfg.OpenListener()
@@ -490,7 +490,7 @@ func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex dataty
 
 // Peers returns the client stack's peer set — the nodes of our fabrics
 // the node talks to as a client — or nil when [Config].Client is off.
-func (n *Node) Peers() *peer.Set {
+func (n *Node) Peers() *PeerSet {
 	if n.client == nil {
 		return nil
 	}
@@ -501,10 +501,10 @@ func (n *Node) Peers() *peer.Set {
 // node's Binding servers into the peers they direct (package binding).
 // Without the client stack, a node entry is dropped ("client stack
 // disabled"); group and self-bindings resolve as ever.
-func (n *Node) Bindings() *binding.Manager { return n.bindings }
+func (n *Node) Bindings() *BindingManager { return n.bindings }
 
 // newBindings builds the binding manager over the node.
-func (n *Node) newBindings() (*binding.Manager, error) {
+func (n *Node) newBindings() (*BindingManager, error) {
 	cfg := binding.Config{Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
 	// A group entry resolves through the node's group sender (brief AN):
 	// the target invokes without an endpoint, suppressResponse forced.
