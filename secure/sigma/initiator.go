@@ -333,8 +333,8 @@ func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, er
 		// The responder's CATs, lifted from its now-authenticated NOC, are
 		// the subject CATs of requests it sends over this session
 		// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
-		// the same way). See notes/parity/by_design.md
-		// BD-Matter-CaseInitiatorPeerCATs for matter.js's narrower source.
+		// the same way, and matter.js does since #4884:
+		// packages/protocol/src/session/case/CaseClient.ts:285, :355 at db91886c).
 		if len(peer.CATs) > 0 {
 			peerCATs = append([]uint32(nil), peer.CATs...)
 		}

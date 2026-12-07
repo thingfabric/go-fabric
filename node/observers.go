@@ -382,8 +382,7 @@ func (n *Node) eventEmitted(rec im.EventRecord) {
 // matter.js's node events are Observables a handler attaches to and
 // detaches from at any time (packages/general/src/util/Observable.ts:55
 // `on`, :70 `off` at db91886c — the FabricManager events of
-// packages/protocol/src/fabric/FabricManager.ts:41-48 at db021da0 among
-// them);
+// packages/protocol/src/fabric/FabricManager.ts:61-68 among them);
 // Config.Observers is the attach at construction, Observe the attach later.
 func (n *Node) Observe(o Observers) (unsubscribe func()) {
 	entry := &o

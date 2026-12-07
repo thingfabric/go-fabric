@@ -96,7 +96,7 @@ type ClusterDescription struct {
 	// table (schema.IsTimedInvoke), which applies to every server: a list
 	// can add a command, never drop one the model marks. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295
-	// at db021da0 (`limits.timed && !this.session.timed`), which reads the
+	// at db91886c (`limits.timed && !this.session.timed`), which reads the
 	// flag from the command's model for every cluster.
 	TimedCommands []datatype.CommandID
 
