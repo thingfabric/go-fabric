@@ -873,7 +873,7 @@ type OTAConfig struct {
 	// consent is asked for. False, the default, ignores such an update and
 	// marks the provider as having none. Mirrors matter.js's canConsent,
 	// false by default (OtaSoftwareUpdateRequestorServer.ts:1376-1381;
-	// :739-742 ignores the update, :855 sends requestorCanConsent only
+	// :739-745 ignores the update, :855 sends requestorCanConsent only
 	// with it).
 	CanConsent bool
 	// AnnouncedUpdateQueryDelay, when set, replaces the random 1-600 s wait
