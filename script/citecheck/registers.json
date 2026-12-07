@@ -73,13 +73,13 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 2978,
+    "line": 3009,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 4714,
+    "line": 4788,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
@@ -100,7 +100,7 @@
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 525,
+    "line": 506,
     "citation": "ValueValidatorTest.ts:478-480",
     "error": "ambiguous"
   }
