@@ -114,9 +114,9 @@ func TestJointFabricStep(t *testing.T) {
 		dev := &jfbDevice{f: f, noAdmin: c.noAdmin}
 		fl, _ := newTestFlow(t, dev.handle)
 		dev.challenge = func() []byte { return fl.challenge }
-		var asked TrustInfo
+		var asked jcm.Info
 		consented := false
-		fl.opts.JointFabric = &JointFabricOptions{TrustAnchors: c.anchors, Consent: func(_ context.Context, info TrustInfo) (bool, error) {
+		fl.opts.JointFabric = &JointFabricOptions{TrustAnchors: c.anchors, Consent: func(_ context.Context, info jcm.Info) (bool, error) {
 			asked, consented = info, true
 			return c.consent, nil
 		}}

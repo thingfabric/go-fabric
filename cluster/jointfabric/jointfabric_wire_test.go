@@ -147,9 +147,9 @@ func TestJointCommissioningOverTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := site.AddController(fabrictest.ControllerOptions{FabricID: 0x0C})
-	var refused commissioner.TrustInfo
+	var refused jcm.Info
 	_, err = c.Commission(ctx, dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-		o.JointFabric = &commissioner.JointFabricOptions{TrustAnchors: jcm.SelfAnchored, Consent: func(_ context.Context, info commissioner.TrustInfo) (bool, error) { refused = info; return false, nil }}
+		o.JointFabric = &commissioner.JointFabricOptions{TrustAnchors: jcm.SelfAnchored, Consent: func(_ context.Context, info jcm.Info) (bool, error) { refused = info; return false, nil }}
 	}})
 	if !errors.Is(err, commissioner.ErrJointFabric) {
 		t.Fatalf("refused consent: %v, want ErrJointFabric", err)
@@ -174,7 +174,7 @@ func TestJointCommissioningOverTheWire(t *testing.T) {
 		// administrator's vendor id at its own root (jcm.SelfAnchored).
 		o.JointFabric = &commissioner.JointFabricOptions{
 			TrustAnchors: jcm.SelfAnchored,
-			Consent:      func(context.Context, commissioner.TrustInfo) (bool, error) { asked = true; return true, nil },
+			Consent:      func(context.Context, jcm.Info) (bool, error) { asked = true; return true, nil },
 			Progress:     func(s jcm.Stage, _ jcm.Result) { stages = append(stages, s) },
 		}
 	}})

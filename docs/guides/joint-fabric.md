@@ -144,7 +144,7 @@ res, err := com.Commission(ctx, commissioner.Options{
 	CATs: []uint32{0xFFFF_0001}, // the administrator CAT for the joining administrator
 	JointFabric: &commissioner.JointFabricOptions{
 		TrustAnchors: dclTrustAnchors, // the vendor's root from the DCL
-		Consent: func(ctx context.Context, info commissioner.TrustInfo) (bool, error) {
+		Consent: func(ctx context.Context, info jcm.Info) (bool, error) {
 			return askTheUser(ctx, info)
 		},
 	},
