@@ -112,7 +112,7 @@ func (r *recordRig) full(t *testing.T) (uint16, *caseEstablishment) {
 	if _, err := a.ProcessSigma3(sigma3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
-	return uint16(bridgeseam.CaseResponder(a).SessionID()), est
+	return uint16(bridgeseam.AdapterOf(a).Responder().SessionID()), est
 }
 
 // resume presents rec in a Sigma1 on a new adapter. It returns the reply's
@@ -143,7 +143,7 @@ func (r *recordRig) resume(t *testing.T, rec store.ResumptionRecord) (op uint8, 
 	if mrp.SCOpcode(op) != mrp.SCOpcodeSigma2Resume {
 		return op, 0, est
 	}
-	return op, uint16(bridgeseam.CaseResponder(a).SessionID()), est
+	return op, uint16(bridgeseam.AdapterOf(a).Responder().SessionID()), est
 }
 
 // record is the peer's stored resumption record; ok false without one.

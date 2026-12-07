@@ -39,10 +39,7 @@ func ServeConn(b *bridge.Bridge, conn transport.Conn) (*ConnServer, error) {
 	if conn == nil {
 		return nil, ErrNoConn
 	}
-	deliver, closeConn, wait, ok := bridgeseam.ServeConn(b, conn)
-	if !ok {
-		return nil, ErrNoBridge
-	}
+	deliver, closeConn, wait := bridgeseam.Of(b).ServeConn(conn)
 	return &ConnServer{fns: &connFns{deliver: deliver, close: closeConn, wait: wait}}, nil
 }
 
