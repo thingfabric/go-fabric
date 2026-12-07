@@ -964,16 +964,19 @@ it, and a refused write keeps the previous values.
 
 The FQ feature (CurrentFrequency, MinFrequency, MaxFrequency,
 MoveToClosestFrequency) is provisional in the model
-(`level-control.element.ts:26` at `862ad75f`, conformance `P`), and
+(`level-control.element.ts:26` at `db91886c`, conformance `P`), and
 matter.js's server excludes it (`LevelControlServer.ts:51`
 `LevelControlBehavior.with(LevelControl.Feature.OnOff, LevelControl.Feature.Lighting)`).
 connectedhomeip's server has no logic for it either: its frequency handling
 is commented out pending the feature leaving provisional status
 (`level-control/codegen/level-control.cpp:207-232` at `6170af84`), and no
 server under `src/app/clusters` handles MoveToClosestFrequency.
-`levelcontrol.New` therefore refuses the feature (`cluster/levelcontrol/held.go`
-`ErrFeatures`), and the device kit keeps the generated server for a
-LevelControl with FQ (`ErrSelectionNotServed`). Retire this entry when
+`levelcontrol.New` therefore refuses the feature in either variant, a
+`HeldConfig` or a `PortConfig` (`cluster/levelcontrol/held.go` `ErrFeatures`).
+The device kit answers a LevelControl the host declared with FQ — with or
+without a `LevelSource` — with `ErrSelectionNotServed` wrapping it, and the
+device is not built; only for the device type's default selection would the
+kit keep the generated server (`device/defaults.go:100-106`). Retire this entry when
 either reference implements the feature or the conformance leaves `P`
 (owner decision 2026-11-06, phase 38).
 
