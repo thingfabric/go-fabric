@@ -113,13 +113,7 @@ func (f *otaFixture) attempts() int {
 
 // otaCtx is an invoke from the test requestor on sessionID.
 func otaCtx(sessionID datatype.SessionID) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(otaTestFabric)})
-	ctx = contract.WithSubject(ctx, func() contract.Subject {
-		s := contract.SubjectOf(ctx)
-		s.NodeID = datatype.NodeID(otaTestPeerNode)
-		s.CATs = nil
-		return s
-	}())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)})
 	return WithInvokeSessionID(ctx, sessionID)
 }
 

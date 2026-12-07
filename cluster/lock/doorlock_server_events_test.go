@@ -78,8 +78,7 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	src := &eventTestSource{observed: true}
 	srv, emitter := newWiredServer(t, src, 7)
 
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
-	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0xAABB; s.CATs = nil; return s }())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
 
 	if _, err := srv.MatterInvoke(ctx, lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke(LockDoor): %v", err)

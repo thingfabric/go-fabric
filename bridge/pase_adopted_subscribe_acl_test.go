@@ -27,9 +27,7 @@ func TestReadAuthorizedResults_AdoptedPASEKeepsAdminister(t *testing.T) {
 		}}
 		b := newACLTestBridge(t, fake)
 
-		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
-		ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0; s.CATs = nil; return s }())
-		ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2, FabricFiltered: true})
 
 		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
 		if len(got) != 1 {
@@ -38,7 +36,6 @@ func TestReadAuthorizedResults_AdoptedPASEKeepsAdminister(t *testing.T) {
 
 		// Negative control: the same fabric and node-id 0 over CASE stays denied.
 		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
-		caseCtx = contract.WithSubject(caseCtx, func() contract.Subject { s := contract.SubjectOf(caseCtx); s.NodeID = 0; s.CATs = nil; return s }())
 		if got := b.readAuthorizedResults(caseCtx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
 			t.Fatalf("CASE node-id 0 subscribe read: want 0 results, got %d: %+v", len(got), got)
 		}

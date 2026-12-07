@@ -426,7 +426,6 @@ type aclDispatcher struct {
 
 func (d *aclDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) StatusCode {
 	fabricIndex := subject.Fabric
-	_ = fabricIndex
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}

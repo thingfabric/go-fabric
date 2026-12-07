@@ -32,8 +32,7 @@ import (
 // remoteCtx is a controller's request: node on fabric, granted every
 // privilege, on endpoint 1.
 func remoteCtx(fabric datatype.FabricIndex, node datatype.NodeID) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
-	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = node; s.CATs = nil; return s }())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: node, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }

@@ -91,9 +91,6 @@ func (d *groupFakeDispatcher) WriteAuthorized(ctx context.Context, subject contr
 
 func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
 	fabric, node, cats := subject.Fabric, subject.NodeID, subject.CATs
-	_ = fabric
-	_ = node
-	_ = cats
 	d.mu.Lock()
 	d.acl = append(d.acl, privilege)
 	d.mu.Unlock()

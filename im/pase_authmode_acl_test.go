@@ -23,7 +23,6 @@ type paseAdoptedACLDispatcher struct {
 
 func (d *paseAdoptedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
 	fabricIndex := subject.Fabric
-	_ = fabricIndex
 	if fabricIndex == 0 {
 		return StatusSuccess
 	}
@@ -46,7 +45,6 @@ const (
 // subject is still node-id 0 — but the session's auth mode is PASE.
 func paseAdoptedCtx(fabricIndex datatype.FabricIndex) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
-	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0; s.CATs = nil; return s }())
 	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
 }
 

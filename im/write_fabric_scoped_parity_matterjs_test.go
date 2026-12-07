@@ -116,7 +116,6 @@ func fabricScopedWritableOfSnapshot(t *testing.T) []ConcreteAttributePath {
 
 func fabricScopedCtx(fabricIndex datatype.FabricIndex, pase bool) context.Context {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex})
-	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0; s.CATs = nil; return s }())
 	if pase {
 		ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.AuthMode = contract.AuthModePASE; return s }())
 	}

@@ -71,8 +71,7 @@ func gateDispatcher(t *testing.T, priv store.Privilege, srvs ...contract.Cluster
 
 // caseCtx is a CASE request on fabric 1, timed or not.
 func caseCtx(timed bool) context.Context {
-	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
-	ctx = contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.NodeID = 0x1111; s.CATs = nil; return s }())
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111})
 	return contract.WithSubject(ctx, func() contract.Subject { s := contract.SubjectOf(ctx); s.Timed = timed; return s }())
 }
 

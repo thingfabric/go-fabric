@@ -69,7 +69,6 @@ func (d *grantingDispatcher) WriteAuthorized(ctx context.Context, subject contra
 
 func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
 	fabric := subject.Fabric
-	_ = fabric
 	d.checked = append(d.checked, uint8(fabric))
 	return StatusSuccess
 }

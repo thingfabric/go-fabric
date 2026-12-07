@@ -54,7 +54,6 @@ func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, subject contract
 
 func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
 	fabricIndex := subject.Fabric
-	_ = fabricIndex
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}

@@ -23,7 +23,6 @@ type fakeEventACL struct {
 
 func (f fakeEventACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, requiredPriv uint8) StatusCode {
 	fabricIndex := subject.Fabric
-	_ = fabricIndex
 	if fabricIndex == 0 {
 		return StatusSuccess
 	}

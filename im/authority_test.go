@@ -39,8 +39,6 @@ type authorityProbeACL struct {
 
 func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) StatusCode {
 	fabric, node := subject.Fabric, subject.NodeID
-	_ = fabric
-	_ = node
 	if fabric != 3 || node != 0x77 || endpoint != 0 || cluster != 0x0065 || !d.granted[privilege] {
 		return StatusUnsupportedAccess
 	}
