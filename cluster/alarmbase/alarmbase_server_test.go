@@ -57,7 +57,7 @@ const (
 	door   = uint32(dwa.AlarmDoorError)
 )
 
-func newDishwasher(t *testing.T, cfg alarmbase.Config) (*alarmbase.Server, *emitter) {
+func newDishwasher(t *testing.T, cfg alarmbase.DishwasherAlarmConfig) (*alarmbase.Server, *emitter) {
 	t.Helper()
 	srv, err := alarmbase.NewDishwasherAlarm(cfg)
 	if err != nil {
@@ -80,7 +80,7 @@ func status(t *testing.T, err error) im.StatusCode {
 
 func TestInitialValues(t *testing.T) {
 	t.Parallel()
-	srv, _ := newDishwasher(t, alarmbase.Config{Features: alarmbase.FeatureReset, Supported: inflow | drain | door, Latch: drain, Mask: inflow | drain, State: drain})
+	srv, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Features: dwa.FeatureReset, Supported: inflow | drain | door, Latch: drain, Mask: inflow | drain, State: drain})
 	for id, want := range map[datatype.AttributeID]uint32{
 		dwa.AttrSupported: inflow | drain | door,
 		dwa.AttrLatch:     drain,
@@ -92,7 +92,7 @@ func TestInitialValues(t *testing.T) {
 		}
 	}
 	// Latch is served with Reset only.
-	plain, _ := newDishwasher(t, alarmbase.Config{Supported: inflow, Latch: inflow})
+	plain, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Supported: inflow, Latch: inflow})
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.AttrLatch); ok {
 		t.Error("Latch served without Reset")
 	}
@@ -100,28 +100,23 @@ func TestInitialValues(t *testing.T) {
 
 func TestConfigRefused(t *testing.T) {
 	t.Parallel()
-	for name, cfg := range map[string]alarmbase.Config{
-		"mask outside supported":  {Supported: inflow, Mask: drain},
-		"state outside mask":      {Supported: inflow | drain, Mask: inflow, State: drain},
-		"undefined alarm bit":     {Supported: 1 << 9},
-		"temperature no thresh":   {},
-		"temperature adjustable":  {Features: uint32(tma.FeatureUnderTemperature | tma.FeatureUnderCriticalAdjustable)},
-		"refrigerator with reset": {Features: alarmbase.FeatureReset},
+	for name, cfg := range map[string]alarmbase.DishwasherAlarmConfig{
+		"mask outside supported": {Supported: inflow, Mask: drain},
+		"state outside mask":     {Supported: inflow | drain, Mask: inflow, State: drain},
+		"undefined alarm bit":    {Supported: 1 << 9},
 	} {
-		var err error
-		switch name {
-		case "temperature no thresh":
-			_, err = alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: uint32(tma.FeatureOverTemperature)})
-		case "temperature adjustable":
-			_, err = alarmbase.NewTemperatureAlarm(cfg)
-		case "refrigerator with reset":
-			_, err = alarmbase.NewRefrigeratorAlarm(cfg)
-		default:
-			_, err = alarmbase.NewDishwasherAlarm(cfg)
-		}
-		if err == nil {
+		if _, err := alarmbase.NewDishwasherAlarm(cfg); err == nil {
 			t.Errorf("%s: built", name)
 		}
+	}
+	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.FeatureOverTemperature}); err == nil {
+		t.Error("temperature without thresholds: built")
+	}
+	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.FeatureUnderTemperature | tma.FeatureUnderCriticalAdjustable}); err == nil {
+		t.Error("temperature adjustable: built")
+	}
+	if _, err := alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: 1, Mask: 2}); err == nil {
+		t.Error("refrigerator mask outside supported: built")
 	}
 }
 
@@ -130,7 +125,7 @@ func TestConfigRefused(t *testing.T) {
 // State emits nothing (AlarmBaseCluster.cpp:73-80).
 func TestSetStateNotify(t *testing.T) {
 	t.Parallel()
-	srv, em := newDishwasher(t, alarmbase.Config{Supported: inflow | drain | door, Mask: inflow | drain | door})
+	srv, em := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Supported: inflow | drain | door, Mask: inflow | drain | door})
 	if err := srv.SetState(inflow | door); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +154,7 @@ func TestSetStateNotify(t *testing.T) {
 
 func TestSetStateRefused(t *testing.T) {
 	t.Parallel()
-	srv, em := newDishwasher(t, alarmbase.Config{Supported: inflow | drain, Mask: inflow})
+	srv, em := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Supported: inflow | drain, Mask: inflow})
 	for _, st := range []uint32{door, drain} { // outside Supported; outside Mask
 		if err := srv.SetState(st); !errors.Is(err, alarmbase.ErrNotSupported) {
 			t.Errorf("SetState(0x%X) = %v", st, err)
@@ -175,7 +170,7 @@ func TestSetStateRefused(t *testing.T) {
 func TestLatch(t *testing.T) {
 	t.Parallel()
 	d := &delegate{}
-	srv, em := newDishwasher(t, alarmbase.Config{Features: alarmbase.FeatureReset, Supported: inflow | drain, Latch: drain, Mask: inflow | drain, Delegate: d})
+	srv, em := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Features: dwa.FeatureReset, Supported: inflow | drain, Latch: drain, Mask: inflow | drain, Delegate: d})
 	if err := srv.SetState(inflow | drain); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +194,7 @@ func TestLatch(t *testing.T) {
 func TestResetStatuses(t *testing.T) {
 	t.Parallel()
 	d := &delegate{}
-	srv, _ := newDishwasher(t, alarmbase.Config{Features: alarmbase.FeatureReset, Supported: inflow, Latch: inflow, Mask: inflow, State: inflow, Delegate: d})
+	srv, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Features: dwa.FeatureReset, Supported: inflow, Latch: inflow, Mask: inflow, State: inflow, Delegate: d})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// Outside Supported: INVALID_COMMAND, the delegate is not asked.
 	if _, err := srv.MatterInvoke(ctx, dwa.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); status(t, err) != im.StatusInvalidCommand {
@@ -214,7 +209,7 @@ func TestResetStatuses(t *testing.T) {
 		t.Errorf("state 0x%X, resets %v", srv.State(), d.resets)
 	}
 	// Without Reset the command is not accepted.
-	plain, _ := newDishwasher(t, alarmbase.Config{Supported: inflow})
+	plain, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Supported: inflow})
 	if _, err := plain.MatterInvoke(ctx, dwa.CmdReset, dwa.ResetRequest{}); status(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("Reset without the feature: %v", err)
 	}
@@ -225,8 +220,8 @@ func TestResetStatuses(t *testing.T) {
 func TestModifyEnabledAlarms(t *testing.T) {
 	t.Parallel()
 	d := &delegate{}
-	srv, em := newDishwasher(t, alarmbase.Config{
-		Features: alarmbase.FeatureReset, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d,
+	srv, em := newDishwasher(t, alarmbase.DishwasherAlarmConfig{
+		Features: dwa.FeatureReset, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d,
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -256,7 +251,7 @@ func TestModifyEnabledAlarms(t *testing.T) {
 
 func TestNilDelegateAccepts(t *testing.T) {
 	t.Parallel()
-	srv, _ := newDishwasher(t, alarmbase.Config{Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Supported: inflow | drain, Mask: inflow})
+	srv, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Supported: inflow | drain, Mask: inflow})
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(drain)}); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +266,7 @@ func TestNilDelegateAccepts(t *testing.T) {
 func TestRefrigeratorNotify(t *testing.T) {
 	t.Parallel()
 	open := uint32(rfa.AlarmDoorOpen)
-	srv, err := alarmbase.NewRefrigeratorAlarm(alarmbase.Config{Supported: open, Mask: open})
+	srv, err := alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: open, Mask: open})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,8 +286,8 @@ func TestRefrigeratorNotify(t *testing.T) {
 
 func TestTemperatureThresholds(t *testing.T) {
 	t.Parallel()
-	f := uint32(tma.FeatureOverTemperature | tma.FeatureMajorThreshold)
-	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: f, Thresholds: allThresholds})
+	f := tma.FeatureOverTemperature | tma.FeatureMajorThreshold
+	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: f, Thresholds: allThresholds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +311,7 @@ func TestTemperatureThresholds(t *testing.T) {
 
 func TestReadOnly(t *testing.T) {
 	t.Parallel()
-	srv, _ := newDishwasher(t, alarmbase.Config{Supported: inflow})
+	srv, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Supported: inflow})
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.AttrMask, uint32(0)); status(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write Mask: %v", err)
 	}
@@ -334,7 +329,7 @@ func TestReadOnly(t *testing.T) {
 
 func TestResetLatchedAlarms(t *testing.T) {
 	t.Parallel()
-	srv, em := newDishwasher(t, alarmbase.Config{Features: alarmbase.FeatureReset, Supported: inflow | drain, Latch: inflow | drain, Mask: inflow | drain, State: inflow | drain})
+	srv, em := newDishwasher(t, alarmbase.DishwasherAlarmConfig{Features: dwa.FeatureReset, Supported: inflow | drain, Latch: inflow | drain, Mask: inflow | drain, State: inflow | drain})
 	if err := srv.ResetLatchedAlarms(door); !errors.Is(err, alarmbase.ErrNotSupported) {
 		t.Errorf("reset outside Supported: %v", err)
 	}
@@ -359,7 +354,7 @@ func TestResetLatchedAlarms(t *testing.T) {
 
 func TestTemperatureThresholdSet(t *testing.T) {
 	t.Parallel()
-	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: uint32(tma.FeatureUnderTemperature), Thresholds: allThresholds})
+	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.FeatureUnderTemperature, Thresholds: allThresholds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,8 +373,8 @@ func TestTemperatureThresholdSet(t *testing.T) {
 func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	d := &delegate{err: contract.StatusError{Status: uint8(im.StatusBusy), Message: "cycle running"}}
-	srv, _ := newDishwasher(t, alarmbase.Config{
-		Features: alarmbase.FeatureReset, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d,
+	srv, _ := newDishwasher(t, alarmbase.DishwasherAlarmConfig{
+		Features: dwa.FeatureReset, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d,
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -399,8 +394,8 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 // set stores — and is one change.
 func TestTemperatureThresholdsAllInOneSet(t *testing.T) {
 	t.Parallel()
-	f := uint32(tma.FeatureOverTemperature | tma.FeatureUnderTemperature | tma.FeatureMajorThreshold | tma.FeatureMinorThreshold)
-	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: f, Thresholds: allThresholds})
+	f := tma.FeatureOverTemperature | tma.FeatureUnderTemperature | tma.FeatureMajorThreshold | tma.FeatureMinorThreshold
+	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: f, Thresholds: allThresholds})
 	if err != nil {
 		t.Fatal(err)
 	}

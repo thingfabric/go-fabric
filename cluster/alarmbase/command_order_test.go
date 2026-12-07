@@ -42,7 +42,7 @@ func (*gatedDelegate) ResetAlarms(context.Context, uint32) error { return nil }
 func newGated(t *testing.T) (*alarmbase.Server, *gatedDelegate) {
 	t.Helper()
 	d := &gatedDelegate{entered: make(chan struct{}), release: make(chan struct{})}
-	s, err := alarmbase.NewDishwasherAlarm(alarmbase.Config{Supported: 0x3, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d})
+	s, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Supported: 0x3, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d})
 	if err != nil {
 		t.Fatal(err)
 	}

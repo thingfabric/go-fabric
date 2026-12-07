@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/filter"
@@ -170,9 +169,9 @@ var selfHeldDefaults = map[datatype.ClusterID]serverFactory{
 	// The appliance, sensor-configuration and energy servers
 	// (defaults_appliance.go).
 	washerdef.ClusterID:   newLaundryWasherControlsServer,                          // LaundryWasherControls: cluster/appliance.
-	rfadef.ClusterID:      alarmServer(alarmbase.NewRefrigeratorAlarm),             // RefrigeratorAlarm: cluster/alarmbase.
-	dwadef.ClusterID:      alarmServer(alarmbase.NewDishwasherAlarm),               // DishwasherAlarm: cluster/alarmbase.
-	tadef.ClusterID:       alarmServer(alarmbase.NewTemperatureAlarm),              // TemperatureAlarm: cluster/alarmbase.
+	rfadef.ClusterID:      alarmServer,                                             // RefrigeratorAlarm: cluster/alarmbase.
+	dwadef.ClusterID:      alarmServer,                                             // DishwasherAlarm: cluster/alarmbase.
+	tadef.ClusterID:       alarmServer,                                             // TemperatureAlarm: cluster/alarmbase.
 	hepadef.ClusterID:     filterServer(filter.NewHepaFilterMonitoring),            // HepaFilterMonitoring: cluster/filter.
 	acfdef.ClusterID:      filterServer(filter.NewActivatedCarbonFilterMonitoring), // ActivatedCarbonFilterMonitoring: cluster/filter.
 	boolcfgdef.ClusterID:  newBooleanStateConfigurationServer,                      // BooleanStateConfiguration: cluster/boolcfg.

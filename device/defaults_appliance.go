@@ -42,21 +42,31 @@ import (
 // the declaration's Initial, ModifyEnabledAlarms accepted where the
 // selection mandates it. A TemperatureAlarm without the thresholds its
 // features serve keeps the generated server.
-func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) serverFactory {
-	return func(b defaultBuild) (contract.ClusterServer, error) {
-		cfg := alarmbase.Config{
-			Features: b.opts.Features,
-			Commands: slices.Clone(b.opts.Commands),
-			Delegate: alarmDelegateOf(b.ports),
+func alarmServer(b defaultBuild) (contract.ClusterServer, error) {
+	var in alarmInitial
+	configFrom(&in, b.def, b.initial)
+	commands, delegate := slices.Clone(b.opts.Commands), alarmDelegateOf(b.ports)
+	var (
+		srv *alarmbase.Server
+		err error
+	)
+	switch b.def.ID {
+	case dwadef.ClusterID:
+		srv, err = alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{
+			Features: dwadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
+			Commands: commands, Delegate: delegate,
+		})
+	case rfadef.ClusterID:
+		srv, err = alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: in.Supported, Mask: in.Mask, State: in.State})
+	default:
+		cfg := alarmbase.TemperatureAlarmConfig{
+			Features: tadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
+			Commands: commands, Delegate: delegate,
 		}
-		configFrom(&cfg, b.def, b.initial)
 		for _, id := range []datatype.AttributeID{
 			tadef.AttrCriticalOverTemperatureThreshold, tadef.AttrMajorOverTemperatureThreshold, tadef.AttrMinorOverTemperatureThreshold,
 			tadef.AttrMinorUnderTemperatureThreshold, tadef.AttrMajorUnderTemperatureThreshold, tadef.AttrCriticalUnderTemperatureThreshold,
 		} {
-			if b.def.ID != tadef.ClusterID {
-				break
-			}
 			if v, ok := b.initial[id].(int16); ok {
 				if cfg.Thresholds == nil {
 					cfg.Thresholds = map[datatype.AttributeID]int16{}
@@ -65,13 +75,17 @@ func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) server
 				delete(b.initial, id)
 			}
 		}
-		srv, err := build(cfg)
-		if errors.Is(err, alarmbase.ErrThresholds) || errors.Is(err, alarmbase.ErrAdjustableThresholds) {
-			return nil, notServed(err)
-		}
-		return srv, err
+		srv, err = alarmbase.NewTemperatureAlarm(cfg)
 	}
+	if errors.Is(err, alarmbase.ErrThresholds) || errors.Is(err, alarmbase.ErrAdjustableThresholds) {
+		return nil, notServed(err)
+	}
+	return srv, err
 }
+
+// alarmInitial are the alarm bitmaps of an AlarmBase derivation's
+// Initial, by attribute name (configFrom).
+type alarmInitial struct{ Supported, Latch, Mask, State uint32 }
 
 // alarmDelegateOf is the Delegate an AlarmBase derivation's declaration
 // carries, nil without one.

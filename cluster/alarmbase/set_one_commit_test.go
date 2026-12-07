@@ -16,7 +16,7 @@ import (
 // commit (F-db91886c-10).
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.Config{Supported: 0x3, Latch: 0x1})
+	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Supported: 0x3, Latch: 0x1})
 	if err != nil {
 		t.Fatal(err)
 	}
