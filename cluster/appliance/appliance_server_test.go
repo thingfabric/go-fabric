@@ -66,10 +66,10 @@ func status(t *testing.T, err error) im.StatusCode {
 
 func ptr[T any](v T) *T { return &v }
 
-func newMicrowave(t *testing.T, o *oven, f uint32) *appliance.MicrowaveServer {
+func newMicrowave(t *testing.T, o *oven, f mwo.Feature) *appliance.MicrowaveServer {
 	t.Helper()
 	srv, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
-		Features: f, Oven: o, AddMoreTime: true, MaxCookTime: 600,
+		Features: f, Oven: o, Commands: []datatype.CommandID{mwo.CmdAddMoreTime}, MaxCookTime: 600,
 		PowerSetting: 80, MinPower: 20, MaxPower: 80, PowerStep: 20,
 		SupportedWatts: []uint16{300, 600, 900}, SelectedWattIndex: 2,
 	})
@@ -81,26 +81,26 @@ func newMicrowave(t *testing.T, o *oven, f uint32) *appliance.MicrowaveServer {
 
 func TestMicrowaveDefaults(t *testing.T) {
 	t.Parallel()
-	srv := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber)
+	srv := newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber)
 	if srv.CookTime() != appliance.DefaultCookTime {
 		t.Errorf("CookTime %d", srv.CookTime())
 	}
 	// PowerSetting 100 is out of the PWRLMTS range 20..80 but within the
 	// default 10..100 of a server without PWRLMTS.
 	if _, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
-		Features: appliance.MicrowaveFeaturePowerAsNumber | appliance.MicrowaveFeaturePowerNumberLimits, Oven: &oven{},
+		Features: mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits, Oven: &oven{},
 		MaxCookTime: 600, PowerSetting: 100, MinPower: 20, MaxPower: 80, PowerStep: 20,
 	}); !errors.Is(err, appliance.ErrMicrowaveValue) {
 		t.Errorf("PowerSetting outside the limits: %v", err)
 	}
 	for name, cfg := range map[string]appliance.MicrowaveConfig{
-		"no oven":         {Features: appliance.MicrowaveFeaturePowerAsNumber, MaxCookTime: 60, PowerSetting: 100},
-		"no max":          {Features: appliance.MicrowaveFeaturePowerAsNumber, Oven: &oven{}, PowerSetting: 100},
-		"cook above max":  {Features: appliance.MicrowaveFeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, CookTime: 61, PowerSetting: 100},
-		"no watts":        {Features: appliance.MicrowaveFeaturePowerInWatts, Oven: &oven{}, MaxCookTime: 60},
+		"no oven":         {Features: mwo.FeaturePowerAsNumber, MaxCookTime: 60, PowerSetting: 100},
+		"no max":          {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, PowerSetting: 100},
+		"cook above max":  {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, CookTime: 61, PowerSetting: 100},
+		"no watts":        {Features: mwo.FeaturePowerInWatts, Oven: &oven{}, MaxCookTime: 60},
 		"no feature":      {Oven: &oven{}, MaxCookTime: 60},
-		"power off-step":  {Features: appliance.MicrowaveFeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, PowerSetting: 15},
-		"max above 86400": {Features: appliance.MicrowaveFeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 86401, PowerSetting: 100},
+		"power off-step":  {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, PowerSetting: 15},
+		"max above 86400": {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 86401, PowerSetting: 100},
 	} {
 		if _, err := appliance.NewMicrowaveOvenControl(cfg); err == nil {
 			t.Errorf("%s: built", name)
@@ -113,7 +113,7 @@ func TestMicrowaveDefaults(t *testing.T) {
 func TestSetCookingParameters(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	f := appliance.MicrowaveFeaturePowerAsNumber | appliance.MicrowaveFeaturePowerNumberLimits
+	f := mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits
 	for _, c := range []struct {
 		name string
 		o    *oven
@@ -169,7 +169,7 @@ func TestSetCookingParametersWatts(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	o := &oven{}
-	srv := newMicrowave(t, o, appliance.MicrowaveFeaturePowerInWatts)
+	srv := newMicrowave(t, o, mwo.FeaturePowerInWatts)
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{PowerSetting: ptr(uint8(50))}); status(t, err) != im.StatusInvalidCommand {
 		t.Errorf("PowerSetting with WATTS: %v", err)
 	}
@@ -219,7 +219,7 @@ func TestAddMoreTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	o := &oven{state: 1} // running is fine
-	srv := newMicrowave(t, o, appliance.MicrowaveFeaturePowerAsNumber)
+	srv := newMicrowave(t, o, mwo.FeaturePowerAsNumber)
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 60}); err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	l := &washerListener{}
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features: appliance.WasherFeatureSpin | appliance.WasherFeatureRinse, Listener: l,
+		Features: lwc.FeatureSpin | lwc.FeatureRinse, Listener: l,
 		SpinSpeeds: []string{"Off", "800", "1200"}, SpinSpeedCurrent: ptr(uint8(1)),
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
@@ -334,7 +334,7 @@ func TestLaundryWasherControls(t *testing.T) {
 		t.Errorf("SpinSpeeds %v", v)
 	}
 
-	spinOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureSpin, SpinSpeeds: []string{"Off"}})
+	spinOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if _, err := spinOnly.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(1)); status(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write rinses without RINSE: %v", err)
 	}
-	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}})
+	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,9 +352,9 @@ func TestLaundryWasherControls(t *testing.T) {
 		t.Errorf("spin without SPIN: %v", err)
 	}
 	for name, cfg := range map[string]appliance.WasherConfig{
-		"spin index past list": {Features: appliance.WasherFeatureSpin, SpinSpeeds: []string{"Off"}, SpinSpeedCurrent: ptr(uint8(1))},
-		"rinses not supported": {Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}, NumberOfRinses: 1},
-		"five rinses":          {Features: appliance.WasherFeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0, 1, 2, 3, 0}},
+		"spin index past list": {Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}, SpinSpeedCurrent: ptr(uint8(1))},
+		"rinses not supported": {Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}, NumberOfRinses: 1},
+		"five rinses":          {Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0, 1, 2, 3, 0}},
 		"no feature":           {},
 	} {
 		if _, err := appliance.NewLaundryWasherControls(cfg); err == nil {
@@ -422,8 +422,8 @@ func TestChangeReporting(t *testing.T) {
 		MatterDataVersion() datatype.DataVersion
 		OnAttributeChange(func(contract.Change)) func()
 	}
-	mw := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber)
-	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureSpin, SpinSpeeds: []string{"Off", "800"}})
+	mw := newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber)
+	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off", "800"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +461,7 @@ func TestChangeReporting(t *testing.T) {
 	if err := mw.SetPowerSetting(15); status(t, err) != im.StatusConstraintError {
 		t.Errorf("SetPowerSetting off step: %v", err)
 	}
-	watts := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerInWatts)
+	watts := newMicrowave(t, &oven{}, mwo.FeaturePowerInWatts)
 	if err := watts.SetSelectedWattIndex(1); err != nil {
 		t.Error(err)
 	}
@@ -479,7 +479,7 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	busy := contract.StatusError{Status: uint8(im.StatusBusy), Message: "door open"}
 	for name, refusal := range map[string]error{"value": busy, "pointer": &busy} {
-		srv := newMicrowave(t, &oven{refuse: refusal}, appliance.MicrowaveFeaturePowerAsNumber)
+		srv := newMicrowave(t, &oven{refuse: refusal}, mwo.FeaturePowerAsNumber)
 		if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); specserver.StatusOf(err) != im.StatusBusy {
 			t.Errorf("%s: SetCookingParameters refused with a host status answered %v, want BUSY", name, err)
 		}
@@ -488,7 +488,7 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 		}
 	}
 	// Any other host error stays FAILURE.
-	srv := newMicrowave(t, &oven{refuse: errors.New("door open")}, appliance.MicrowaveFeaturePowerAsNumber)
+	srv := newMicrowave(t, &oven{refuse: errors.New("door open")}, mwo.FeaturePowerAsNumber)
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 10}); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("AddMoreTime refused without a status answered %v, want FAILURE", err)
 	}
@@ -507,7 +507,7 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:        appliance.WasherFeatureRinse,
+		Features:        lwc.FeatureRinse,
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {
@@ -524,7 +524,7 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	}
 
 	srv, err = appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:        appliance.WasherFeatureRinse,
+		Features:        lwc.FeatureRinse,
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
 	if err != nil {

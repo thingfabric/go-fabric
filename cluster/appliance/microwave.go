@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -37,13 +38,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
-)
-
-// MicrowaveOvenControl features.
-const (
-	MicrowaveFeaturePowerAsNumber     = uint32(mwo.FeaturePowerAsNumber)     // PWRNUM
-	MicrowaveFeaturePowerInWatts      = uint32(mwo.FeaturePowerInWatts)      // WATTS
-	MicrowaveFeaturePowerNumberLimits = uint32(mwo.FeaturePowerNumberLimits) // PWRLMTS, with PWRNUM
 )
 
 // chip's defaults (MicrowaveOvenControlCluster.cpp:37-41): the CookTime a
@@ -60,13 +54,14 @@ const (
 
 // MicrowaveConfig carries the construction parameters.
 type MicrowaveConfig struct {
-	// Features: MicrowaveFeaturePowerAsNumber (optionally with
-	// MicrowaveFeaturePowerNumberLimits) or MicrowaveFeaturePowerInWatts.
-	Features uint32
+	// Features: [mwo.FeaturePowerAsNumber] (optionally with
+	// [mwo.FeaturePowerNumberLimits]) or [mwo.FeaturePowerInWatts].
+	Features mwo.Feature
 	// Oven is the host port; required.
 	Oven mwo.Oven
-	// AddMoreTime accepts the optional AddMoreTime command.
-	AddMoreTime bool
+	// Commands lists the optional commands the server accepts:
+	// AddMoreTime. A command the cluster does not define is refused.
+	Commands []datatype.CommandID
 
 	// MaxCookTime (fixed) bounds CookTime, 1 to 86400 s.
 	MaxCookTime uint32
@@ -115,14 +110,11 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cfg.Oven == nil {
 		return nil, ErrNoOven
 	}
-	opts := specserver.Selection{Features: cfg.Features}
-	if cfg.AddMoreTime {
-		opts.Commands = []datatype.CommandID{mwo.CmdAddMoreTime}
-	}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Commands: slices.Clone(cfg.Commands)}
 	if cfg.WattRating != nil {
 		opts.Attributes = []datatype.AttributeID{mwo.AttrWattRating}
 	}
-	if cfg.Features&MicrowaveFeaturePowerInWatts != 0 {
+	if cfg.Features&mwo.FeaturePowerInWatts != 0 {
 		// SupportedWatts and SelectedWattIndex are "P, WATTS": provisional,
 		// so optional to the conformance even with WATTS; chip serves both
 		// with the feature (MicrowaveOvenControlCluster.cpp:153-154).

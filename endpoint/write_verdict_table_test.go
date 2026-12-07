@@ -192,7 +192,7 @@ func verdictCases() []verdictCase {
 		{"appliance.WasherServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-				Features:        uint32(lwc.FeatureRinse),
+				Features:        lwc.FeatureRinse,
 				SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 				NumberOfRinses:  lwc.NumberOfRinsesNormal,
 			})

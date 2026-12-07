@@ -20,7 +20,7 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
+		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
 		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
@@ -31,7 +31,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		lwc.AttrSpinSpeedCurrent: uint8(1), lwc.AttrNumberOfRinses: uint8(lwc.NumberOfRinsesExtra),
 	})
 	microwave, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
-		Features: appliance.MicrowaveFeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 600,
+		Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 600,
 		PowerSetting: 80, MinPower: 20, MaxPower: 80, PowerStep: 20,
 	})
 	if err != nil {

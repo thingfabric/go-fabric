@@ -22,6 +22,7 @@ import (
 	dwadef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	washerdef "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	rfadef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	tadef "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -171,7 +172,7 @@ func filterPortsOf(ports any) (filter.Resetter, filter.LastChangedTimeWriter) {
 // valid NumberOfRinses): without them that selection keeps the generated
 // server.
 func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := appliance.WasherConfig{Features: b.opts.Features}
+	cfg := appliance.WasherConfig{Features: washerdef.Feature(b.opts.Features)}
 	configFrom(&cfg, b.def, b.initial)
 	srv, err := appliance.NewLaundryWasherControls(cfg)
 	if errors.Is(err, appliance.ErrLaundryValue) {

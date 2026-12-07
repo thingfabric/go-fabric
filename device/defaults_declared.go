@@ -246,8 +246,8 @@ func newMicrowaveControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("microwaveovencontrol: %w", errNoPort))
 	}
 	cfg := appliance.MicrowaveConfig{
-		Features: b.opts.Features, Oven: d.Oven,
-		AddMoreTime: slices.Contains(b.opts.Commands, mwocdef.CmdAddMoreTime),
+		Features: mwocdef.Feature(b.opts.Features), Oven: d.Oven,
+		Commands: slices.Clone(b.opts.Commands),
 	}
 	configFrom(&cfg, b.def, b.initial)
 	return appliance.NewMicrowaveOvenControl(cfg)

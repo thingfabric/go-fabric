@@ -8,6 +8,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
+	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -19,11 +21,11 @@ func TestWrappersForwardTheLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: appliance.WasherFeatureSpin, SpinSpeeds: []string{"Off"}})
+	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, srv := range map[string]contract.Lifecycle{"dryer": dryer, "washer": washer, "microwave": newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber)} {
+	for name, srv := range map[string]contract.Lifecycle{"dryer": dryer, "washer": washer, "microwave": newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber)} {
 		if err := srv.MatterStart(t.Context()); err != nil {
 			t.Errorf("%s: MatterStart: %v", name, err)
 		}

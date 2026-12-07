@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/appliance"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -23,7 +22,7 @@ func TestMicrowaveOvenControlOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 
-		return newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber|appliance.MicrowaveFeaturePowerNumberLimits)
+		return newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber|mwo.FeaturePowerNumberLimits)
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()

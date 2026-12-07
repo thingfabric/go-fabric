@@ -23,9 +23,9 @@ func TestZeroPowerSettingStartsAtTheMaximum(t *testing.T) {
 		cfg  appliance.MicrowaveConfig
 		want uint8
 	}{
-		{"PWRNUM", appliance.MicrowaveConfig{Features: appliance.MicrowaveFeaturePowerAsNumber}, appliance.DefaultMaxPower},
+		{"PWRNUM", appliance.MicrowaveConfig{Features: mwo.FeaturePowerAsNumber}, appliance.DefaultMaxPower},
 		{"PWRNUM and PWRLMTS", appliance.MicrowaveConfig{
-			Features: appliance.MicrowaveFeaturePowerAsNumber | appliance.MicrowaveFeaturePowerNumberLimits,
+			Features: mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits,
 			MinPower: 20, MaxPower: 80, PowerStep: 20,
 		}, 80},
 	} {

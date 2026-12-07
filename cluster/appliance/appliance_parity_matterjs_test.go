@@ -23,33 +23,33 @@ import (
 func TestParityMatterJS_ApplianceServers(t *testing.T) {
 	t.Parallel()
 	rating := uint16(1000)
-	for _, f := range []uint32{
-		appliance.MicrowaveFeaturePowerAsNumber,
-		appliance.MicrowaveFeaturePowerAsNumber | appliance.MicrowaveFeaturePowerNumberLimits,
-		appliance.MicrowaveFeaturePowerInWatts,
+	for _, f := range []mwo.Feature{
+		mwo.FeaturePowerAsNumber,
+		mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits,
+		mwo.FeaturePowerInWatts,
 	} {
-		for _, more := range []bool{false, true} {
+		for _, more := range [][]datatype.CommandID{nil, {mwo.CmdAddMoreTime}} {
 			for _, wr := range []*uint16{nil, &rating} {
 				srv, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
-					Features: f, Oven: &oven{}, AddMoreTime: more, WattRating: wr,
+					Features: f, Oven: &oven{}, Commands: more, WattRating: wr,
 					MaxCookTime: 3600, PowerSetting: 100, MinPower: 10, MaxPower: 100, PowerStep: 10,
 					SupportedWatts: []uint16{600, 800}, SelectedWattIndex: 1,
 				})
 				if err != nil {
 					t.Fatalf("0x%X: %v", f, err)
 				}
-				spectest.CheckServer(t, srv, mwo.Definition, f)
+				spectest.CheckServer(t, srv, mwo.Definition, uint32(f))
 			}
 		}
 	}
-	for _, f := range []uint32{appliance.WasherFeatureSpin, appliance.WasherFeatureRinse, appliance.WasherFeatureSpin | appliance.WasherFeatureRinse} {
+	for _, f := range []lwc.Feature{lwc.FeatureSpin, lwc.FeatureRinse, lwc.FeatureSpin | lwc.FeatureRinse} {
 		srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
 			Features: f, SpinSpeeds: []string{"Off", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 		})
 		if err != nil {
 			t.Fatalf("0x%X: %v", f, err)
 		}
-		spectest.CheckServer(t, srv, lwc.Definition, f)
+		spectest.CheckServer(t, srv, lwc.Definition, uint32(f))
 	}
 	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelNormal}})
 	if err != nil {

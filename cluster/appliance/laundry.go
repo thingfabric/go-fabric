@@ -19,12 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// LaundryWasherControls features.
-const (
-	WasherFeatureSpin  = uint32(lwc.FeatureSpin)  // SPIN
-	WasherFeatureRinse = uint32(lwc.FeatureRinse) // RINSE
-)
-
 // ErrLaundryValue reports a configured or device-set value outside the cluster's
 // model.
 var ErrLaundryValue = errors.New("appliance: laundry value outside the cluster's model")
@@ -41,8 +35,8 @@ type WasherListener interface {
 
 // WasherConfig carries the construction parameters.
 type WasherConfig struct {
-	// Features: WasherFeatureSpin, WasherFeatureRinse, or both.
-	Features uint32
+	// Features: [lwc.FeatureSpin], [lwc.FeatureRinse], or both.
+	Features lwc.Feature
 	// SpinSpeeds (SPIN) names the spin speeds: at most 16, each at most
 	// 64 characters.
 	SpinSpeeds []string
@@ -117,7 +111,7 @@ var (
 // NewLaundryWasherControls builds a LaundryWasherControls server.
 func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 	s := &WasherServer{speeds: slices.Clone(cfg.SpinSpeeds), rinses: slices.Clone(cfg.SupportedRinses), listener: cfg.Listener}
-	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: cfg.Features},
+	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Sink: washerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrywashercontrols: %w", err)

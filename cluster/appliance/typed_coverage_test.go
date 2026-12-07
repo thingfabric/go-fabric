@@ -22,8 +22,8 @@ import (
 func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 	t.Parallel()
 
-	number := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber|appliance.MicrowaveFeaturePowerNumberLimits)
-	watts := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerInWatts)
+	number := newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber|mwo.FeaturePowerNumberLimits)
+	watts := newMicrowave(t, &oven{}, mwo.FeaturePowerInWatts)
 
 	t.Run("accepted", func(t *testing.T) {
 		t.Parallel()
@@ -76,7 +76,7 @@ func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 
 	t.Run("all or nothing", func(t *testing.T) {
 		t.Parallel()
-		srv := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber|appliance.MicrowaveFeaturePowerNumberLimits)
+		srv := newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber|mwo.FeaturePowerNumberLimits)
 		before := srv.CookTime()
 		// Ids are checked in order: CookTime (valid) then PowerSetting (not).
 		err := srv.SetAttributes(specbase.Values{mwo.AttrCookTime: uint32(250), mwo.AttrPowerSetting: uint8(30)})

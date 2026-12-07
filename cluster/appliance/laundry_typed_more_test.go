@@ -24,7 +24,7 @@ import (
 func TestTypedLaundrySetRefusals(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features: uint32(lwc.FeatureSpin), SpinSpeeds: []string{"400", "800"},
+		Features: lwc.FeatureSpin, SpinSpeeds: []string{"400", "800"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 func TestTypedWasherConfiguredLists(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
+		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
 		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
