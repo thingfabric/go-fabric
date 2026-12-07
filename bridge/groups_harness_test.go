@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -142,7 +143,7 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		gh.groups = mgr
 		cfg := endpointtest.AssemblerConfig()
 		cfg.Groups = mgr
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+		asm, err := endpoint.New(memstore.New(), cfg, nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
 		}

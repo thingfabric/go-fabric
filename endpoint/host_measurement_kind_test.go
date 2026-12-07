@@ -19,7 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/eligibility"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 // The host's own Matter projection: Flow Sensor (device type 0x0306)
@@ -131,7 +131,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	}
 
 	// Half two: the endpoint the verdict promises.
-	assembler, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{
+	assembler, err := endpoint.New(memstore.New(), endpoint.Config{
 		VendorID:  0xFFF1,
 		ProductID: 0x8001,
 	}, nil)
@@ -195,7 +195,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 func TestHostRegisteredMeasurementKindReceivesTheEndpointID(t *testing.T) {
 	t.Parallel()
 
-	assembler, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{
+	assembler, err := endpoint.New(memstore.New(), endpoint.Config{
 		VendorID:  0xFFF1,
 		ProductID: 0x8001,
 	}, nil)

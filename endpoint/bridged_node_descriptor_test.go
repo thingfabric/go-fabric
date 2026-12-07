@@ -10,7 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,7 +25,7 @@ import (
 // returned the inner clusters only, with no Descriptor (S4 report, observed).
 func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 	t.Parallel()
-	store := endpointtest.NewFakeStore()
+	store := memstore.New()
 	a, err := endpoint.New(store, endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 	if err != nil {
 		t.Fatal(err)

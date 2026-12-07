@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -117,7 +118,7 @@ func (unknownMeasurementW2B2b) MatterMeasurementClass() contract.MeasurementClas
 // assembleW2B2b assembles one bridged endpoint per source.
 func assembleW2B2b(t *testing.T, sources ...contract.EndpointSource) *endpoint.Topology {
 	t.Helper()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatalf("endpoint.New: %v", err)
 	}

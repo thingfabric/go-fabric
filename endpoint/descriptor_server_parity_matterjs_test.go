@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -67,7 +68,7 @@ func (s dsSource) MatterClusterServers() []contract.ClusterServer { return nil }
 // dsTree is a fabrictest device serving the specs the test assembles.
 type dsTree struct {
 	t     *testing.T
-	store *endpointtest.FakeStore
+	store *memstore.Store
 	a     *endpoint.Assembler
 	dev   *fabrictest.Device
 
@@ -77,7 +78,7 @@ type dsTree struct {
 
 func newDSTree(t *testing.T) *dsTree {
 	t.Helper()
-	st := endpointtest.NewFakeStore()
+	st := memstore.New()
 	a, err := endpoint.New(st, endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)

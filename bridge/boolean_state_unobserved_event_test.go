@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -64,7 +65,7 @@ func TestBooleanStateChangeEventFollowsObservedReadings(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &observedContact{}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

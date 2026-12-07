@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -28,7 +29,7 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 		src:      &fakeMeter{},
 		reported: make(chan []im.ConcreteAttributePath, 16),
 	}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
@@ -432,7 +433,7 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &rootNotifyingServer{}
 		sh := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
-			asm, err := endpointpkg.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+			asm, err := endpointpkg.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)
 			}
@@ -490,7 +491,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 		}
 		sink.srv = srv
 		sh := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
-			asm, err := endpointpkg.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+			asm, err := endpointpkg.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)
 			}

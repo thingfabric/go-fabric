@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 // validEndpointConfig is the minimal config [endpoint.New] accepts.
@@ -70,7 +70,7 @@ func TestConfigValidate_VendorNameBeyondItsConstraint(t *testing.T) {
 			if err != nil && !strings.Contains(err.Error(), "VendorName") {
 				t.Errorf("the refusal names no attribute: %v", err)
 			}
-			if _, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil); (err == nil) != tc.ok {
+			if _, err := endpoint.New(memstore.New(), cfg, nil); (err == nil) != tc.ok {
 				t.Errorf("endpoint.New(%q) = %v, want ok=%v", tc.vendor, err, tc.ok)
 			}
 		})

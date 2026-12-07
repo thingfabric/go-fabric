@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -63,7 +64,7 @@ func TestSwitchPositionsReachTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		src := &positionSource{}
 		h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
-			asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+			asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)
 			}

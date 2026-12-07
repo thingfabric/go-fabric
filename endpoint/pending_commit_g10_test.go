@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -70,7 +71,7 @@ func g10EndpointA(t *testing.T, topo *endpoint.Topology) *endpoint.Endpoint {
 // serves the same DataVersion — not a fresh state.
 func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	t.Parallel()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

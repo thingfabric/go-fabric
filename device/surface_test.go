@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/idvalue"
@@ -39,7 +40,7 @@ func assembleAll(devices []*Device) (*endpoint.Topology, error) {
 	}
 	cfg := endpointtest.AssemblerConfig()
 	cfg.Groups = mgr
-	a, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+	a, err := endpoint.New(memstore.New(), cfg, nil)
 	if err != nil {
 		return nil, err
 	}

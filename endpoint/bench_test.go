@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 // benchFleetSize is the number of bridged endpoints the assembly benchmarks
@@ -79,7 +80,7 @@ func benchSpecs(n int) []endpoint.Spec {
 // region.
 func benchAssembler(tb testing.TB) *endpoint.Assembler {
 	tb.Helper()
-	a, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), slog.New(slog.DiscardHandler))
+	a, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		tb.Fatalf("endpoint.New: %v", err)
 	}

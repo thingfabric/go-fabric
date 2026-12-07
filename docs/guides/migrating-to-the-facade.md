@@ -712,8 +712,8 @@ listing and removing the records, so the node that comes back on the erased
 store numbers its endpoints from 2 as a fresh install, as matter.js's erase
 restarts its counter. A host that implements the port adds the method; a
 SQL store deletes its rows and sets its counter back in one transaction
-rather than dropping the counter's row. `endpoint/sqlitestore`,
-`endpoint/memstore` and `endpoint/endpointtest.FakeStore` implement it.
+rather than dropping the counter's row. `endpoint/sqlitestore` and
+`endpoint/memstore` implement it (`endpoint/endpointtest.FakeStore`, the wrapper over the latter, is gone since v0.36.0).
 `RemoveEndpoint` keeps the never-reissue rule.
 
 ## Changed after v0.18.0: the BasicInformation restores

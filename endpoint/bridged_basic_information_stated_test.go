@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -36,7 +36,7 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 			bdbidef.AttrVendorId: datatype.VendorID(0x1234), bdbidef.AttrPartNumber: "P-1",
 		}},
 	} {
-		a, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+		a, err := endpoint.New(memstore.New(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

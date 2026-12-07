@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 func p10fSnapshot(label string, version uint32) []endpoint.Snapshot {
@@ -20,7 +21,7 @@ func p10fSnapshot(label string, version uint32) []endpoint.Snapshot {
 
 func p10fAssembler(t *testing.T) *endpoint.Assembler {
 	t.Helper()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
