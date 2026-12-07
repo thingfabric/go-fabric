@@ -194,7 +194,7 @@ func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, 
 
 // run is one verification (PeerAddressMonitor.ts:129-267). The
 // subscription close after a migration (:244-246) is the set's
-// SessionMigrated hook.
+// [Set.OnSessionMigrated] event.
 func (m *monitor) run(reason ReachabilityReason) bool {
 	p := m.p
 	ctx := p.ctx
