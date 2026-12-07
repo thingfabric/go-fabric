@@ -254,7 +254,7 @@
   },
   {
     "file": "bridge/fabric_session_close_test.go",
-    "line": 177,
+    "line": 176,
     "citation": "Fabric.ts:432-439",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -263,7 +263,7 @@
   },
   {
     "file": "bridge/fabric_session_close_test.go",
-    "line": 177,
+    "line": 176,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -272,7 +272,7 @@
   },
   {
     "file": "bridge/fabric_session_close_test.go",
-    "line": 219,
+    "line": 218,
     "citation": "CaseServer.ts:175-176",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "identifier": "CloseSession",
@@ -667,7 +667,7 @@
   },
   {
     "file": "client/handshake/case.go",
-    "line": 70,
+    "line": 69,
     "citation": "PeerConnection.ts:829-860",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "CaseClient",
@@ -1169,7 +1169,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 407,
+    "line": 406,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -3073,7 +3073,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1989,
+    "line": 1988,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
