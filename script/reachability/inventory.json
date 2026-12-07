@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11217,
+  "entry_points": 11224,
   "initializers": 386,
   "entry_packages": [
     ".",
@@ -310,9 +310,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27506,
-    "reachable": 21283,
-    "whitelisted": 6203,
+    "total_exported": 27510,
+    "reachable": 21284,
+    "whitelisted": 6206,
     "unreachable": 20
   },
   "by_package": [
@@ -8088,6 +8088,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestSessionSubjectNamesCASEOnlyWithAFabricAndANode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/zero_subject_test.go",
+      "line": 74
+    },
+    {
+      "package": "bridge",
       "identifier": "TestSessionSupersededGuards",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/supersession_guard_test.go",
@@ -8620,6 +8627,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestSubjectReadsNothingCountsNoPathOfAnotherNode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/subscribe_reads_nothing_test.go",
+      "line": 183
+    },
+    {
+      "package": "bridge",
       "identifier": "TestSubjectReadsNothingCountsNoPathThatIsGone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_reads_nothing_test.go",
@@ -8630,21 +8644,21 @@
       "identifier": "TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_reads_nothing_test.go",
-      "line": 247
+      "line": 286
     },
     {
       "package": "bridge",
       "identifier": "TestSubjectReadsNothingIsNotDecidedOnAFailedACLRead",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_reads_nothing_test.go",
-      "line": 182
+      "line": 221
     },
     {
       "package": "bridge",
       "identifier": "TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_reads_nothing_test.go",
-      "line": 312
+      "line": 351
     },
     {
       "package": "bridge",
@@ -8658,7 +8672,7 @@
       "identifier": "TestSubjectReadsNothingWalksOnlyAfterAChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_reads_nothing_test.go",
-      "line": 200
+      "line": 239
     },
     {
       "package": "bridge",
@@ -9547,7 +9561,7 @@
       "identifier": "TestZeroSubjectIsRefusedByTheBridgeGates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/zero_subject_test.go",
-      "line": 20
+      "line": 22
     },
     {
       "package": "bridge/bridgetest",
@@ -29294,7 +29308,14 @@
       "identifier": "TestListAppendHandsTheServerTheWritersEntries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/append_fabric_scope_test.go",
-      "line": 117
+      "line": 118
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestLocalListAppendKeepsEveryFabricsEntries",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/append_fabric_scope_test.go",
+      "line": 202
     },
     {
       "package": "endpoint",
@@ -33116,7 +33137,7 @@
       "identifier": "TestGroupSubjectReachesTheAccessCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 113
+      "line": 134
     },
     {
       "package": "im",
@@ -33697,7 +33718,7 @@
       "identifier": "TestPASEGrantFollowsTheAuthModeOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 95
+      "line": 116
     },
     {
       "package": "im",
@@ -34516,42 +34537,42 @@
       "identifier": "TestZeroSubjectIsRefusedAtTheGroupGates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 57
+      "line": 74
     },
     {
       "package": "im",
       "identifier": "TestZeroSubjectIsRefusedAtTheInvokeGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 44
+      "line": 59
     },
     {
       "package": "im",
       "identifier": "TestZeroSubjectIsRefusedAtTheReadGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 18
+      "line": 29
     },
     {
       "package": "im",
       "identifier": "TestZeroSubjectIsRefusedAtTheWriteGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 31
+      "line": 44
     },
     {
       "package": "im",
       "identifier": "TestZeroSubjectIsRefusedByTheSubjectCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 71
+      "line": 90
     },
     {
       "package": "im",
       "identifier": "TestZeroSubjectReadsNoEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/zero_subject_test.go",
-      "line": 84
+      "line": 103
     },
     {
       "package": "im/subscription",
