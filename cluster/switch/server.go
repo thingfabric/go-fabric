@@ -39,6 +39,7 @@
 package switchserver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -237,7 +238,7 @@ func (e statusError) MatterStatusCode() im.StatusCode { return e.code }
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer      = (*Server)(nil)
-	_ contract.ClusterQuiescer    = (*Server)(nil)
+	_ contract.Lifecycle          = (*Server)(nil)
 	_ contract.EventReceiver      = (*Server)(nil)
 	_ contract.SwitchEventEmitter = (*Server)(nil)
 	_ contract.SwitchPositionSink = (*Server)(nil)
@@ -729,20 +730,25 @@ func (s *Server) resetLocked() {
 	s.setRawPositionLocked(s.currentPosition)
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it stops the debounce,
 // long-press and multi-press timers, so none fires an event or a position
 // write after the bridge let the server go. The server stays usable; the
 // next input arms them again. Mirrors matter.js
 // packages/node/src/behaviors/switch/SwitchServer.ts:379-384 at db91886c
 // ([Symbol.asyncDispose] stops the three timers and nothing else).
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.debounceTimer.stop()
 	s.longPressTimer.stop()
 	s.multiPressTimer.stop()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
 // hold takes matter.js's switch state lock for another transaction: until
 // [Server.release], queued results wait and ResetState waits. It is the

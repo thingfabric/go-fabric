@@ -4,6 +4,7 @@
 package energy
 
 import (
+	"context"
 	"fmt"
 
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
@@ -20,7 +21,7 @@ var (
 	_ specserver.CommandRegistrar  = (*CommodityTariffServer)(nil)
 	_ specserver.EventEmitting     = (*CommodityTariffServer)(nil)
 	_ specserver.BeforeWriteSetter = (*CommodityTariffServer)(nil)
-	_ contract.ClusterQuiescer     = (*CommodityTariffServer)(nil)
+	_ contract.Lifecycle           = (*CommodityTariffServer)(nil)
 )
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's tariff, as
@@ -126,11 +127,11 @@ func (s *CommodityTariffServer) syncTick() {
 	}
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the time sync
+// MatterClose implements [contract.Lifecycle]: the time sync
 // stops. The next tariff update starts it again, and so does the
 // [CommodityTariffServer.SetEndpoint] of a reassembly that puts the server
 // back.
-func (s *CommodityTariffServer) MatterQuiesce() {
+func (s *CommodityTariffServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.syncTimer != nil {
@@ -138,11 +139,16 @@ func (s *CommodityTariffServer) MatterQuiesce() {
 		s.syncTimer = nil
 		s.quiesced = true
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: CommodityTariffServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*CommodityTariffServer) MatterStart(context.Context) error { return nil }
 
 // SetEndpoint implements [contract.EndpointReceiver]; the bridge calls it
 // at reassembly, for every server of the new topology. A server
-// [CommodityTariffServer.MatterQuiesce] stopped comes back here: it runs
+// [CommodityTariffServer.MatterClose] stopped comes back here: it runs
 // one [CommodityTariffServer.SyncTime] at once — a delayed tariff whose
 // StartDate passed while it was out activates, the current day and day
 // entry are derived for now — and arms the sync again, as EvseServer

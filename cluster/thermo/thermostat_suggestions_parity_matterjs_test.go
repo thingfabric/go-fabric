@@ -616,15 +616,15 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		})
 
 		t.Run("stops when the node closes", func(t *testing.T) {
-			// A node closing quiesces its servers (MatterQuiesce).
+			// A node closing quiesces its servers (MatterClose).
 			c := onlineSuggestions(t)
 			c.mustAdd(presetA, nil, 0)
 			if n := c.clk.Pending(); n != 1 {
 				t.Fatalf("%d timers armed, want 1", n)
 			}
-			c.srv.MatterQuiesce()
+			_ = c.srv.MatterClose(context.Background())
 			if n := c.clk.Pending(); n != 0 {
-				t.Errorf("%d timers armed after MatterQuiesce, want none", n)
+				t.Errorf("%d timers armed after MatterClose, want none", n)
 			}
 		})
 
@@ -963,7 +963,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c.activate(presetA)
 			c.settle()
 			r.wantOverride(&followed)
-			c.srv.MatterQuiesce()
+			_ = c.srv.MatterClose(context.Background())
 			return followed
 		}
 
@@ -999,7 +999,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			id := first.mustAdd(presetB, nil, 0)
 			first.activate(presetA)
 			first.settle()
-			first.srv.MatterQuiesce()
+			_ = first.srv.MatterClose(context.Background())
 
 			r.clk.setSynced(false)
 			c := r.online(r.stores)

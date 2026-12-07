@@ -98,12 +98,11 @@ func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHand
 			if err != nil {
 				return err
 			}
-			bg := context.WithoutCancel(rctx)
-			d.pushes.Add(1)
-			go func() {
-				defer d.pushes.Done()
+			bg, cancel := d.life.Detach(rctx)
+			d.life.Go(func() {
+				defer cancel()
 				_ = d.runRefresh(bg, r.NodeId)
-			}()
+			})
 			return nil
 		}),
 		dsdef.CmdUpdateNode: handler("UpdateNode", func(ctx context.Context, r dsdef.UpdateNodeRequest) error { // :564-584

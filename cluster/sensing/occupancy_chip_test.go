@@ -371,7 +371,7 @@ func TestOccupancyShutdownCancelsTimer(t *testing.T) {
 	if clk.Pending() != 1 {
 		t.Fatalf("timers %d, want 1", clk.Pending())
 	}
-	o.MatterQuiesce()
+	_ = o.MatterClose(context.Background())
 	if clk.Pending() != 0 {
 		t.Fatalf("timers %d after quiesce, want 0", clk.Pending())
 	}

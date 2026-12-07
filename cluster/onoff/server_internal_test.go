@@ -4,6 +4,7 @@
 package onoff
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func TestStaleTickDoesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	stale := rc.f
-	s.MatterQuiesce()
+	_ = s.MatterClose(context.Background())
 	stale()
 	if v, _ := s.MatterRead(onoffdef.AttrOnTime); v != uint16(50) {
 		t.Errorf("OnTime %v after a stale tick", v)

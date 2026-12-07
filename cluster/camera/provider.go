@@ -205,9 +205,27 @@ var (
 	_ contract.ClusterDataVersion      = (*Provider)(nil)
 	_ contract.AttributeChangeNotifier = (*Provider)(nil)
 	_ contract.FabricScopedReader      = (*Provider)(nil)
+	_ contract.Lifecycle               = (*Provider)(nil)
 	_ specserver.CommandRegistrar      = (*Provider)(nil)
 	_ wpdef.Host                       = (*Provider)(nil)
 )
+
+// MatterStart implements [contract.Lifecycle]: it arms the provider's own
+// context, which the End of a refused SolicitOffer or an evicted session
+// is sent under after the request that caused it is answered.
+func (p *Provider) MatterStart(context.Context) error {
+	p.ends.life.Start()
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: it cancels the Ends still
+// queued or in flight — each is sent with a cancelled context then, and
+// its reservation released — and waits for the sender until ctx is done;
+// the store's quieter attributes drop a held report
+// ([specserver.Server.MatterClose]).
+func (p *Provider) MatterClose(ctx context.Context) error {
+	return errors.Join(p.ends.life.Close(ctx), p.srv.MatterClose(ctx))
+}
 
 // NewProvider builds a WebRtcTransportProvider server with no session
 // (chip's constructor takes no configuration, :216-219).

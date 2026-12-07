@@ -35,8 +35,12 @@ func (a *closeCountingAdvertiser) Close() error {
 	return a.Noop.Close()
 }
 
-// quiesceCounter is a root cluster server that counts its quiesces.
-type quiesceCounter struct{ quiesced atomic.Int32 }
+// quiesceCounter is a root cluster server that counts its closes and
+// starts; closeErr is what its MatterClose returns.
+type quiesceCounter struct {
+	quiesced, started atomic.Int32
+	closeErr          error
+}
 
 func (*quiesceCounter) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
@@ -54,7 +58,15 @@ func (q *quiesceCounter) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (q *quiesceCounter) MatterQuiesce() { q.quiesced.Add(1) }
+func (q *quiesceCounter) MatterClose(context.Context) error {
+	q.quiesced.Add(1)
+	return q.closeErr
+}
+
+func (q *quiesceCounter) MatterStart(context.Context) error {
+	q.started.Add(1)
+	return nil
+}
 
 // doneWatchingContext closes asked the first time its Done channel is
 // asked for: a wait on the context has begun.
@@ -493,4 +505,34 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 // tie to that bubble (net/dnsclient_unix.go, resolverConfig.init).
 func refusedListener() (*udp.Listener, error) {
 	return nil, errors.New("listen: address not available")
+}
+
+// TestStopReportsAServerCloseError (B6, E3): Start starts a served
+// server's [contract.Lifecycle]; Stop closes it, and an error of its
+// MatterClose makes Stop return ErrStopIncomplete joined with it, after
+// the teardown ran.
+func TestStopReportsAServerCloseError(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	serveInMemory(t, b)
+	stuck := errors.New("background work still running")
+	q := &quiesceCounter{closeErr: stuck}
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
+	skipRequiredPortCheck(b)
+	if err := b.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if q.started.Load() == 0 {
+		t.Error("Start did not start the served server")
+	}
+	err = b.Stop(context.Background())
+	if !errors.Is(err, ErrStopIncomplete) || !errors.Is(err, stuck) {
+		t.Fatalf("Stop with a server whose close failed = %v, want ErrStopIncomplete joined with it", err)
+	}
+	if q.quiesced.Load() == 0 {
+		t.Error("Stop did not close the server")
+	}
 }

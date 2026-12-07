@@ -111,11 +111,11 @@ type Identify struct {
 	// timerMu guards run and closed, and puts the stores of IdentifyTime
 	// that must not interleave with a run's end one after the other: a
 	// request's store, a tick's decrement (checked against its run) and
-	// MatterQuiesce's zero. It is never held across a call to the host.
+	// MatterClose's zero. It is never held across a call to the host.
 	timerMu sync.Mutex
 	closed  bool
 	// run is the countdown running, nil while none does. [Identify.Close]
-	// and [Identify.MatterQuiesce] end it at once — closing its stop and
+	// and [Identify.MatterClose] end it at once — closing its stop and
 	// waiting for its goroutine — so an instance whose endpoint
 	// disappeared, or whose bridge stopped, cannot keep a ticker alive for
 	// up to 65535 s. One per run, not one per server: a quiesced server
@@ -238,20 +238,20 @@ func (i *Identify) Close() {
 	}()
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a running
-// countdown ends at once — MatterQuiesce returns after its goroutine did —
+// MatterClose implements [contract.Lifecycle]: a running
+// countdown ends at once — MatterClose returns after its goroutine did —
 // and the server stays usable: a later Identify command or IdentifyTime
 // write starts a new countdown. Idempotent, safe in either order with
 // [Identify.Close], and safe for concurrent use with a request.
 //
-// A countdown MatterQuiesce ends before it reached zero leaves IdentifyTime
+// A countdown MatterClose ends before it reached zero leaves IdentifyTime
 // at 0, unreported (the DataVersion advances; no change is notified): a
 // value left standing would claim an identify that no timer counts down,
 // on a server the bridge may mount again. The host is told to stop as
 // [Identify.Close] tells it — the [contract.IdentifyHandler] called once
 // with 0, on a goroutine of its own, after any request's call in flight,
 // and not waited for — unless a request set a new IdentifyTime before
-// that call, which then stands. With no countdown running MatterQuiesce
+// that call, which then stands. With no countdown running MatterClose
 // changes and calls nothing.
 //
 // The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
@@ -265,7 +265,7 @@ func (i *Identify) Close() {
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:101-107,
 // :117-120). matter.js leaves identifyTime at its last value there, its
 // state being destroyed; this server outlives the quiesce, hence the 0.
-func (i *Identify) MatterQuiesce() {
+func (i *Identify) MatterClose(ctx context.Context) error {
 	// The run ends and IdentifyTime goes to 0 in one step under timerMu,
 	// the lock a request's store takes ([Identify.setIdentifyTime]) and a
 	// tick's decrement checks its run under ([Identify.tick]): a request
@@ -278,7 +278,7 @@ func (i *Identify) MatterQuiesce() {
 	r := i.run
 	if r == nil {
 		i.timerMu.Unlock()
-		return
+		return nil
 	}
 	i.run = nil
 	close(r.stop)
@@ -288,15 +288,15 @@ func (i *Identify) MatterQuiesce() {
 	// A tick that took IdentifyTime to zero has already told the host to
 	// stop.
 	if was == 0 {
-		return
+		return nil
 	}
 	i.dataVersion.Bump()
 	h := i.hostHandler()
 	if h == nil {
-		return
+		return nil
 	}
 	op := i.opQueue()
-	// Not waited for: MatterQuiesce does not wait for the host. A request
+	// Not waited for: MatterClose does not wait for the host. A request
 	// that took the queue first and set a new IdentifyTime has told the
 	// host that time, and it stands.
 	go func() {
@@ -307,12 +307,17 @@ func (i *Identify) MatterQuiesce() {
 		}
 		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the countdown has ended
 	}()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Identify arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Identify) MatterStart(context.Context) error { return nil }
 
 // endRun closes the server for good and ends the countdown running, if
 // one is, and returns once its goroutine has; ended reports that one was
 // running. On a server already closed it does nothing. It is
-// [Identify.Close]'s; [Identify.MatterQuiesce] ends a run with the zero
+// [Identify.Close]'s; [Identify.MatterClose] ends a run with the zero
 // of IdentifyTime in the same step instead.
 func (i *Identify) endRun() (ended bool) {
 	i.timerMu.Lock()
@@ -338,7 +343,7 @@ func (i *Identify) endRun() (ended bool) {
 var (
 	_ contract.ClusterServer      = (*Identify)(nil)
 	_ contract.ClusterDataVersion = (*Identify)(nil)
-	_ contract.ClusterQuiescer    = (*Identify)(nil)
+	_ contract.Lifecycle          = (*Identify)(nil)
 
 	_ contract.AttributeChangeNotifier = (*Identify)(nil)
 )
@@ -523,7 +528,7 @@ func (i *Identify) MatterDescribe() contract.ClusterDescription {
 // already running. Concurrent callers are serialised by timerMu so
 // only one goroutine is ever active at a time; the goroutine returns
 // when the countdown reaches zero or [Identify.Close] or
-// [Identify.MatterQuiesce] ends it.
+// [Identify.MatterClose] ends it.
 func (i *Identify) maybeStartCountdown() {
 	i.timerMu.Lock()
 	if i.closed || i.run != nil || i.identifyTime.Load() == 0 {
@@ -575,7 +580,7 @@ func (i *Identify) opQueue() chan struct{} {
 // after the stop.
 //
 // The tick runs on the goroutine [Identify.Close] and
-// [Identify.MatterQuiesce] wait for, so it does not wait for the host.
+// [Identify.MatterClose] wait for, so it does not wait for the host.
 // Behind a request whose handler is in flight it waits for the slot only
 // until the run's stop closes, and then leaves without
 // having counted. And the stop at zero is called from a goroutine of its
@@ -599,8 +604,8 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		return true, false
 	}
 	// The decrement belongs to the run: one ended by Close or
-	// MatterQuiesce while this tick waited for the slot counts no more —
-	// MatterQuiesce has set the value it leaves.
+	// MatterClose while this tick waited for the slot counts no more —
+	// MatterClose has set the value it leaves.
 	i.timerMu.Lock()
 	if i.run != r {
 		i.timerMu.Unlock()

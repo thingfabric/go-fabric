@@ -23,7 +23,8 @@ gate for these paths.
 | DNS-SD broadcast schedule | the first `Publish` of the node's `mdns.Responder` (timers, no goroutine; the two receive loops start with the sockets) | 1 s doubling to 90 s, until a CASE connection or two days | `Node.Stop` (the advertiser's `Close`) |
 | Session-triggered re-announce | a session teardown or a terminated subscription | once, bounded by the advertise timeout | `bridge.Stop` (cancelled and waited for) |
 | BDX transfer | a peer's BDX init on a secure session | one per exchange | `bridge.Stop` (cancelled and waited for, bounded by its context) |
-| BDX log transfer | a RetrieveLogsRequest answered over BDX | one at a time | `bridge.Stop` (DiagnosticLogs' `MatterQuiesce` cancels it and waits) |
+| BDX log transfer | a RetrieveLogsRequest answered over BDX | one at a time | `bridge.Stop` (DiagnosticLogs' `MatterClose` cancels it and waits) |
+| A server's work after its answer | a ThreadBorderRouterManagement activation, a JointFabricDatastore command's pushes and refreshes, a WebRTC provider's End of a refused offer | per request | the server's `MatterClose` (the bridge's `Stop` or a reassembly that drops the server: cancelled and waited for, bounded by its context) |
 | Binding manager | the first binding work (`Node.Start` registers the entries) | on change | `Node.Stop` |
 | Client stack socket | `node.New` with a non-nil `Config.Client` | per datagram, in arrival order per secure session (below) | `Node.Stop` |
 

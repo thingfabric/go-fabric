@@ -75,7 +75,7 @@ type GroupKeyManagement struct {
 	clk         clock.Clock
 	// retrySeq names the armed retry: a callback whose number is not the
 	// armed one (stopped or superseded) does nothing. quiesceEpoch counts
-	// MatterQuiesce calls: a retry that was running when the server was
+	// MatterClose calls: a retry that was running when the server was
 	// quiesced arms no next one (review II, R2-P6-err-1701 R3-a).
 	retrySeq     uint64
 	quiesceEpoch uint64
@@ -605,19 +605,24 @@ func (g *GroupKeyManagement) retryStale(seq uint64) {
 	g.reloadStale(context.WithValue(context.Background(), retryEpochKey{}, epoch))
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the retry of a
+// MatterClose implements [contract.Lifecycle]: the retry of a
 // stale group state is disarmed, and a retry already running when it is
 // called arms no next one. The stale marks stay; the server's next command
 // or write reloads them and arms the retry again when that fails.
-func (g *GroupKeyManagement) MatterQuiesce() {
+func (g *GroupKeyManagement) MatterClose(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.quiesceEpoch++
 	g.stopRetryLocked()
+	return nil
 }
 
+// MatterStart implements [contract.Lifecycle]: GroupKeyManagement arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*GroupKeyManagement) MatterStart(context.Context) error { return nil }
+
 // markStaleLocked marks fabric stale and arms the retry — unless ctx is a
-// retry's that MatterQuiesce overtook. g.mu is held.
+// retry's that MatterClose overtook. g.mu is held.
 func (g *GroupKeyManagement) markStaleLocked(ctx context.Context, fabric datatype.FabricIndex) {
 	if g.staleGroups == nil {
 		g.staleGroups = map[datatype.FabricIndex]bool{}
@@ -649,7 +654,7 @@ func (g *GroupKeyManagement) reloadStale(ctx context.Context) {
 var (
 	_ contract.ClusterServer           = (*GroupKeyManagement)(nil)
 	_ contract.ClusterDataVersion      = (*GroupKeyManagement)(nil)
-	_ contract.ClusterQuiescer         = (*GroupKeyManagement)(nil)
+	_ contract.Lifecycle               = (*GroupKeyManagement)(nil)
 	_ contract.FabricScopedState       = (*GroupKeyManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*GroupKeyManagement)(nil)
 )

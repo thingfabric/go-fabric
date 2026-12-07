@@ -293,7 +293,7 @@ type DoorLockServer struct {
 	expiryTimers   map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
-	// MatterQuiesce waits for.
+	// MatterClose waits for.
 	actions int
 	idle    sync.Cond
 }
@@ -325,7 +325,7 @@ func (t *serverTimer) stop() {
 
 // goTimerAction runs fn, the action of t, on a goroutine the server owns
 // — fn takes op, which a lock operation may hold, so the clock's callback
-// does not wait for it — unless t was stopped meanwhile. MatterQuiesce
+// does not wait for it — unless t was stopped meanwhile. MatterClose
 // waits for the running actions.
 func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func()) {
 	s.mu.Lock()
@@ -353,7 +353,7 @@ var (
 	_ contract.ClusterServer      = (*DoorLockServer)(nil)
 	_ contract.ClusterDataVersion = (*DoorLockServer)(nil)
 	_ contract.EventReceiver      = (*DoorLockServer)(nil)
-	_ contract.ClusterQuiescer    = (*DoorLockServer)(nil)
+	_ contract.Lifecycle          = (*DoorLockServer)(nil)
 )
 
 // NewDoorLockServer is [New] for a configuration it cannot refuse — the
@@ -711,16 +711,16 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.Server.SetEndpoint(endpoint) // the store's EmitEvent, the typed Record<Event>
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the auto-relock
+// MatterClose implements [contract.Lifecycle]: the auto-relock
 // and expiry timers stop, as matter.js stops them on dispose
 // (DoorLockServer.ts:182-189). A later lock command arms auto-relock
 // again; an ExpiringUser's deadline stays stored and is checked on its
 // next use. A timer action already running (an auto-relock moving the
-// hardware) finishes first: MatterQuiesce returns once the cancelled timer
+// hardware) finishes first: MatterClose returns once the cancelled timer
 // action has returned. The wait has no bound of its own — the interface
 // carries no context — and is bounded by the action, whose hardware call
 // the host keeps short.
-func (s *DoorLockServer) MatterQuiesce() {
+func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopAutoRelockLocked()
@@ -731,7 +731,12 @@ func (s *DoorLockServer) MatterQuiesce() {
 	for s.actions > 0 {
 		s.idle.Wait() // releases mu: the action takes op, then mu
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: DoorLockServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*DoorLockServer) MatterStart(context.Context) error { return nil }
 
 // Users returns a copy of the user database, matter.js state.users.
 func (s *DoorLockServer) Users() []store.DoorLockUser {

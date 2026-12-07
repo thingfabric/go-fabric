@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -103,6 +104,10 @@ type ManagementServer struct {
 	// running cancels the port's SetActiveDataset of the latest
 	// activation; the fail-safe's expiry ends it.
 	running context.CancelFunc
+
+	// life owns the activations' goroutines: MatterClose cancels the
+	// port's SetActiveDataset and waits for it (review #14).
+	life serverlife.Life
 }
 
 // Compile-time assertions.
@@ -110,7 +115,25 @@ var (
 	_ contract.ClusterServer           = (*ManagementServer)(nil)
 	_ contract.ClusterDataVersion      = (*ManagementServer)(nil)
 	_ contract.AttributeChangeNotifier = (*ManagementServer)(nil)
+	_ contract.Lifecycle               = (*ManagementServer)(nil)
 )
+
+// MatterStart implements [contract.Lifecycle]: it arms the server's own
+// context, which an activation's SetActiveDataset runs under once the
+// request that started it is answered.
+func (s *ManagementServer) MatterStart(context.Context) error {
+	s.life.Start()
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: it cancels the port's
+// SetActiveDataset of a running activation — its completion then answers
+// as the port's error does — and waits for it until ctx is done, and the
+// store's quieter attributes drop a held report
+// ([specserver.Server.MatterClose]).
+func (s *ManagementServer) MatterClose(ctx context.Context) error {
+	return errors.Join(s.life.Close(ctx), s.srv.MatterClose(ctx))
+}
 
 // NewManagement builds the ThreadBorderRouterManagement server over
 // cfg.BorderRouter and reads the border router once: its name, a border
@@ -340,17 +363,17 @@ func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (an
 	s.seq++
 	a := &activation{seq: s.seq, breadcrumb: req.Breadcrumb, result: make(chan im.StatusCode, 1)}
 	s.pending = a
-	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	run, cancel := s.life.Detach(ctx)
 	if s.running != nil {
 		s.running()
 	}
 	s.running = cancel
 	s.mu.Unlock()
 	dataset := slices.Clone(req.ActiveDataset)
-	go func() {
+	s.life.Go(func() {
 		defer cancel()
 		s.complete(a.seq, s.br.SetActiveDataset(run, dataset))
-	}()
+	})
 	select {
 	case status := <-a.result:
 		s.refreshAfter(ctx)

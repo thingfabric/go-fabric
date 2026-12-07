@@ -131,7 +131,7 @@ var (
 	_ contract.ClusterDataVersion      = (*Requestor)(nil)
 	_ contract.AttributeChangeNotifier = (*Requestor)(nil)
 	_ contract.FabricScopedReader      = (*Requestor)(nil)
-	_ contract.ClusterQuiescer         = (*Requestor)(nil)
+	_ contract.Lifecycle               = (*Requestor)(nil)
 	_ specserver.AttributeSetter       = (*Requestor)(nil)
 	_ specserver.CommandRegistrar      = (*Requestor)(nil)
 )
@@ -232,7 +232,7 @@ func removeKey(sessions []wrdef.WebRTCSessionStruct, key wrdef.SessionKey) ([]wr
 // registration was tried and before any cleanup that ends the session at
 // the provider, so a held signal for a failed session is refused at once.
 // Each call is its own hold; release is idempotent, and only its first
-// call can end a wait. [Requestor.MatterQuiesce] ends every hold taken
+// call can end a wait. [Requestor.MatterClose] ends every hold taken
 // before it; a hold taken afterwards holds again.
 //
 // Mirrors matter.js WebRtcTransportRequestorServer.ts:102-116
@@ -255,7 +255,7 @@ func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNod
 	}
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. Every hold ends and every
 // held signal whose session is still not tracked is refused, with the
 // [wrdef.RequestorRefusals] report; the server stays usable, and a hold taken
@@ -263,12 +263,17 @@ func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNod
 // WebRtcTransportRequestorServer.ts:138-141 (#endHolds), which runs when
 // the node goes offline (:124) and when the behavior is disposed
 // (:131-135).
-func (r *Requestor) MatterQuiesce() {
+func (r *Requestor) MatterClose(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	clear(r.holds)
 	r.recheckLocked()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Requestor arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Requestor) MatterStart(context.Context) error { return nil }
 
 // recheckLocked wakes the held signals to look again (matter.js
 // recheck.emit()). The caller holds mu.

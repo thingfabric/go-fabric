@@ -125,7 +125,7 @@ seams through which the facade, the test-support packages, the reference
 programs and the module's own tests reach package internals (`bridgeseam`,
 `controllerseam`, `coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
 `nodeseam`, `sealseam`, `sessionseam`, `specseam`, `surfaceseam`, `vocabseam`, `inflight`, `clockvar`); shared
-internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `specbase`);
+internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `specbase`, `serverlife`);
 and test support (`paritytest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
 the controller's update manager and the seam to the value package it

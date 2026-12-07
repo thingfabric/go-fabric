@@ -214,7 +214,7 @@ var (
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ contract.EndpointReceiver        = (*Server)(nil)
 	_ contract.AttributeReportNotifier = (*Server)(nil)
-	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
 )
 
 // New binds def to opts as [NewElements] does and returns a server holding

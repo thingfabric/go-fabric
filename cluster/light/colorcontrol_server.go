@@ -348,7 +348,7 @@ var (
 	_ contract.ClusterServer           = (*ColorControlServer)(nil)
 	_ contract.AttributeChangeNotifier = (*ColorControlServer)(nil)
 	_ contract.AttributeReportNotifier = (*ColorControlServer)(nil)
-	_ contract.ClusterQuiescer         = (*ColorControlServer)(nil)
+	_ contract.Lifecycle               = (*ColorControlServer)(nil)
 )
 
 // ErrColorFeatures reports a feature selection the ColorControl

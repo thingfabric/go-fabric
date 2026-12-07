@@ -55,7 +55,7 @@ func (o *lcOnOff) SetOnOff(_ context.Context, on bool) error {
 
 // TestNativeSourceQuiesceDropsTheOwedSwitchOff holds R2-P6-fsm-1406: on
 // the hand-off path, a "with On/Off" ramp to the minimum arms a deadline
-// that switches the device off; MatterQuiesce drops it, so no timer of the
+// that switches the device off; MatterClose drops it, so no timer of the
 // server outlives it, and releases the device's notifier the source
 // subscribed to. A later ramp subscribes again: the server stays usable.
 func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
@@ -75,16 +75,16 @@ func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	if fc.Pending() == 0 {
 		t.Fatal("no switch-off deadline armed; the test proves nothing")
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	fc.Advance(2 * time.Second)
 	if n := oo.offs.Load(); n != 0 {
-		t.Errorf("the owed switch-off ran %d time(s) after MatterQuiesce, want 0", n)
+		t.Errorf("the owed switch-off ran %d time(s) after MatterClose, want 0", n)
 	}
 	if n := fc.Pending(); n != 0 {
-		t.Errorf("%d timer(s) armed after MatterQuiesce, want 0", n)
+		t.Errorf("%d timer(s) armed after MatterClose, want 0", n)
 	}
 	if s, u := dev.subs.Load(), dev.unsubs.Load(); s != u {
-		t.Errorf("after MatterQuiesce %d subscription(s), %d released; the source keeps the device's notifier", s, u)
+		t.Errorf("after MatterClose %d subscription(s), %d released; the source keeps the device's notifier", s, u)
 	}
 	ramp()
 	fc.Advance(2 * time.Second)

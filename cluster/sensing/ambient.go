@@ -174,7 +174,7 @@ type AmbientContext struct {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer           = (*AmbientContext)(nil)
-	_ contract.ClusterQuiescer         = (*AmbientContext)(nil)
+	_ contract.Lifecycle               = (*AmbientContext)(nil)
 	_ contract.ClusterDataVersion      = (*AmbientContext)(nil)
 	_ contract.AttributeChangeNotifier = (*AmbientContext)(nil)
 	_ contract.EventReceiver           = (*AmbientContext)(nil)
@@ -934,17 +934,17 @@ func (c *AmbientContext) SetEndpoint(endpoint datatype.EndpointNumber) {
 }
 
 // Close stops the hold-time timer (chip Shutdown, .cpp:90-98); it is
-// [AmbientContext.MatterQuiesce].
-func (c *AmbientContext) Close() { c.MatterQuiesce() }
+// [AmbientContext.MatterClose].
+func (c *AmbientContext) Close() { _ = c.MatterClose(context.Background()) }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it cancels the
 // hold-time timer, so no AmbientContextDetectEnded is emitted after the
 // bridge let the server go. Mirrors connectedhomeip
 // src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:90-98
 // at 6170af84 (Shutdown: mHoldTimeDelegate.CancelTimer); it used to have
 // no caller (W3-club2-02).
-func (c *AmbientContext) MatterQuiesce() {
+func (c *AmbientContext) MatterClose(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.gen++
@@ -952,4 +952,9 @@ func (c *AmbientContext) MatterQuiesce() {
 		c.timer.Stop()
 		c.timer = nil
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: AmbientContext arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*AmbientContext) MatterStart(context.Context) error { return nil }

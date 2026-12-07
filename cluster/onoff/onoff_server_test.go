@@ -421,12 +421,12 @@ func TestQuiesce(t *testing.T) {
 	f := newFixture(t, onoffdef.FeatureLighting, nil)
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
 	v := f.srv.MatterDataVersion()
-	f.srv.MatterQuiesce()
+	_ = f.srv.MatterClose(context.Background())
 	f.clock.Advance(time.Second)
 	if f.srv.MatterDataVersion() != v || f.state().OnTime != 50 {
 		t.Error("a quiesced timer still ticked")
 	}
-	f.srv.MatterQuiesce() // idempotent
+	_ = f.srv.MatterClose(context.Background()) // idempotent
 	f.mustInvoke(onoffdef.CmdOnWithTimedOff, timedOff(0, 50, 0))
 	f.clock.Advance(100 * time.Millisecond)
 	if got := f.state().OnTime; got != 49 {

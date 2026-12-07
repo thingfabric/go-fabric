@@ -4,6 +4,7 @@
 package energy_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -14,13 +15,13 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 )
 
-// TestDEMQuiesceStopsItsTimers holds contract.ClusterQuiescer for
-// DeviceEnergyManagement: after MatterQuiesce neither the power-adjustment
+// TestDEMQuiesceStopsItsTimers holds contract.Lifecycle for
+// DeviceEnergyManagement: after MatterClose neither the power-adjustment
 // nor the pause timer is armed, and advancing the clock past both ends
 // changes no attribute, emits no event and tells the host nothing. The
 // SetEndpoint of a reassembly that puts the server back arms both again
 // for the time left to their deadlines, as EvseServer re-arms its own.
-// Before, MatterQuiesce left both armed and only the uncalled Close
+// Before, MatterClose left both armed and only the uncalled Close
 // stopped them (review II, R2-P6-conc-1605, N-clumisc-4).
 func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	t.Parallel()
@@ -55,9 +56,9 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	clk.Advance(5 * time.Second)
 	ev.take()
 
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	if n := clk.Pending(); n != 0 {
-		t.Fatalf("%d timers armed after MatterQuiesce", n)
+		t.Fatalf("%d timers armed after MatterClose", n)
 	}
 	clk.Advance(5 * time.Second)
 	if ids := ev.ids(); len(ids) != 0 || srv.EsaState() != dem.ESAStatePaused {
@@ -97,7 +98,7 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	if err := srv.UpdateTariff(delayed); err != nil {
 		t.Fatal(err)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	clk.Advance(2 * interval)
 	if v := read(t, srv, ct.AttrStartDate); v != nil {
 		t.Fatalf("StartDate = %v while quiesced, want the update pending", v)
@@ -116,7 +117,7 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 }
 
 // TestDEMCommandAfterQuiesceArmsNoTimer (R2-P6-conc-1606 follow-on): a
-// command in flight across MatterQuiesce — here one that arms after it —
+// command in flight across MatterClose — here one that arms after it —
 // keeps its deadline but arms no timer; the SetEndpoint of a reassembly
 // arms it for the time left. Before, the PowerAdjustRequest and
 // PauseRequest armed their timers on the quiesced server.
@@ -140,7 +141,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	if err := srv.SetForecast(triggerForecast(demEpoch(clk.Now()))); err != nil {
 		t.Fatal(err)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
 		t.Fatal(err)
 	}

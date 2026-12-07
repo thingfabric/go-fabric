@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -72,10 +73,11 @@ func TestReconciledLeavesOutAValueThatCannotBeCompared(t *testing.T) {
 }
 
 // quiescingServer is a [contract.ClusterServer] (whose methods are not
-// called here) and [contract.ClusterQuiescer] around an ifaceNotifier.
+// called here) and [contract.Lifecycle] around an ifaceNotifier.
 type quiescingServer struct {
 	contract.ClusterServer
 	ifaceNotifier
 }
 
-func (quiescingServer) MatterQuiesce() {}
+func (quiescingServer) MatterStart(context.Context) error { return nil }
+func (quiescingServer) MatterClose(context.Context) error { return nil }

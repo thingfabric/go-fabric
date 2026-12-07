@@ -239,7 +239,7 @@ func TestRemainingTimeOnStops(t *testing.T) {
 				if got := r.values(ccdef.AttrRemainingTime); !slices.Equal(got, tc.want) {
 					t.Errorf("RemainingTime reports %v, want %v", got, tc.want)
 				}
-				srv.MatterQuiesce()
+				_ = srv.MatterClose(context.Background())
 			})
 		})
 	}
@@ -271,7 +271,7 @@ func TestStopMoveStepLeavesTheColorLoop(t *testing.T) {
 		if read(t, srv, ccdef.AttrEnhancedCurrentHue) == before {
 			t.Error("the enhanced hue stopped looping")
 		}
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 	})
 }
 

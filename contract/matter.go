@@ -889,29 +889,42 @@ type AttributeReportNotifier interface {
 	OnAttributeReport(cb func(change Change)) (unsubscribe func())
 }
 
-// ClusterQuiescer is the optional capability of a [ClusterServer] that
-// runs timers of its own, such as an attribute transition. The bridge
-// calls MatterQuiesce when the server leaves the topology — a reassembly
-// that drops its endpoint or replaces the server — and when it stops, so
-// no timer outlives the bridge's use of the server. MatterQuiesce ends
-// that activity without reporting it; the server stays usable, and a
-// later command starts it again.
+// Lifecycle is the optional capability of a [ClusterServer] that owns
+// work beyond a request: a timer, such as an attribute transition, or a
+// goroutine that outlives the command that started it. The bridge calls
+// MatterStart when the server enters the topology it serves — its Start, a
+// reassembly that adds the server's endpoint or the server — and
+// MatterClose when the server leaves it: a reassembly that drops the
+// endpoint or replaces the server, and the bridge's Stop. A closed server
+// may be mounted again, and the bridge then calls MatterStart again: Close
+// and Start repeat, and both are idempotent — the bridge calls them for
+// every server of a topology it reconciles, not only for the ones that
+// moved.
 //
-// A quiesced server may be mounted again, and nothing tells it: what
-// MatterQuiesce ended stays ended — an activity stops where it is, a
-// value a cancelled timer was to store is not stored — until a later
-// command, or a report of the server's source, moves it again. Identify's
-// IdentifyTime is the exception: a quiesce that ends its countdown sets it
-// to 0, unreported, since a non-zero IdentifyTime states that the endpoint
-// is identifying, and no timer would end that.
+// MatterStart arms what the server owns: a context of the server's own
+// that the work it starts later runs under, with no deadline and no
+// cancellation of ctx's. A server is usable before MatterStart — a host or
+// a test may call it without a bridge — and arms itself on first use then.
+// An error is logged by the bridge; the server stays mounted.
+//
+// MatterClose ends that work without reporting it: a timer stops where it
+// is, a value a cancelled timer was to store is not stored, the server's
+// context is cancelled; and it waits for the goroutines started under it
+// until ctx is done. It returns an error when the wait did not finish —
+// the bridge's Stop reports it with ErrStopIncomplete. The server stays
+// usable: a later command, or a report of the server's source, starts its
+// work again. Identify's IdentifyTime is the exception: a close that ends
+// its countdown sets it to 0, unreported, since a non-zero IdentifyTime
+// states that the endpoint is identifying, and no timer would end that.
 //
 // A server whose value cannot be compared — an uncomparable type, or a
 // comparable one holding a slice in an interface field — is left out:
 // the bridge cannot tell it from another server, so it never calls its
-// MatterQuiesce, and the server's timers end only when it ends them
-// (review II, R4-api-4753).
-type ClusterQuiescer interface {
-	MatterQuiesce()
+// Lifecycle, and the server's work ends only when it ends it (review II,
+// R4-api-4753).
+type Lifecycle interface {
+	MatterStart(ctx context.Context) error
+	MatterClose(ctx context.Context) error
 }
 
 // EventPriority mirrors the Matter §10.6.6.1 priority enum.

@@ -558,8 +558,8 @@ func (windowCoveringConstraintErr) MatterStatusCode() im.StatusCode { return im.
 
 // Compile-time assertion.
 var (
-	_ im.StatusCodeError       = windowCoveringConstraintErr{}
-	_ contract.ClusterQuiescer = (*WindowCoveringServer)(nil)
+	_ im.StatusCodeError = windowCoveringConstraintErr{}
+	_ contract.Lifecycle = (*WindowCoveringServer)(nil)
 )
 
 // MatterWrite accepts Mode (0x0017), the one writable attribute ("RW VM");
@@ -973,11 +973,11 @@ func (s *WindowCoveringServer) moveToLocked(a *axis, target uint16) {
 	a.move = m
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a travel in
+// MatterClose implements [contract.Lifecycle]: a travel in
 // progress stops where it is — its step timer stopped, nothing reported,
 // the position and OperationalStatus as the last step left them — and
 // the next movement command starts again (R2-P6-conc-1507).
-func (s *WindowCoveringServer) MatterQuiesce() {
+func (s *WindowCoveringServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, a := range []*axis{s.lift, s.tilt} {
@@ -985,7 +985,12 @@ func (s *WindowCoveringServer) MatterQuiesce() {
 			s.stopLocked(a)
 		}
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: WindowCoveringServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*WindowCoveringServer) MatterStart(context.Context) error { return nil }
 
 // stopLocked ends a running movement of the axis. Caller holds s.mu.
 func (s *WindowCoveringServer) stopLocked(a *axis) {

@@ -4,6 +4,7 @@
 package camera_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -12,16 +13,16 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-var _ contract.ClusterQuiescer = (*camera.PushTransport)(nil)
+var _ contract.Lifecycle = (*camera.PushTransport)(nil)
 
 // TestPushTransportQuiesceStopsTheExpiry holds the contract of
-// contract.ClusterQuiescer for the PushTransport: after MatterQuiesce no
+// contract.Lifecycle for the PushTransport: after MatterClose no
 // expiry timer is armed, and the connection's expiry neither reaches the
 // port nor changes CurrentConnections. A reassembly that puts the same
 // server back (SetEndpoint) arms the expiry again for the time left to its
 // deadline, as EvseServer re-arms its own; one that passed while the
 // server was out fires at once. Before, the package had no
-// MatterQuiesce and the timer deallocated through the port after the
+// MatterClose and the timer deallocated through the port after the
 // server was gone (review II, R2-P6-conc-1606, N-clumisc-4).
 func TestPushTransportQuiesceStopsTheExpiry(t *testing.T) {
 	t.Parallel()
@@ -33,13 +34,13 @@ func TestPushTransportQuiesceStopsTheExpiry(t *testing.T) {
 	allocatePush(t, p, o)
 	clk.Advance(10 * time.Second)
 
-	p.MatterQuiesce()
+	_ = p.MatterClose(context.Background())
 	if n := clk.Pending(); n != 0 {
-		t.Fatalf("%d timers armed after MatterQuiesce", n)
+		t.Fatalf("%d timers armed after MatterClose", n)
 	}
 	clk.Advance(5 * time.Second)
 	if len(m.deallocated) != 0 || len(p.Connections()) != 1 {
-		t.Fatalf("after MatterQuiesce: deallocated %v, connections %d", m.deallocated, len(p.Connections()))
+		t.Fatalf("after MatterClose: deallocated %v, connections %d", m.deallocated, len(p.Connections()))
 	}
 
 	// Put back: the deadline stands, 15 s are left.
@@ -64,7 +65,7 @@ func TestPushTransportRemountAfterTheDeadlineExpiresAtOnce(t *testing.T) {
 	expiry := uint32(30)
 	o.ExpiryTime = &expiry
 	allocatePush(t, p, o)
-	p.MatterQuiesce()
+	_ = p.MatterClose(context.Background())
 	clk.Advance(time.Minute)
 	if len(m.deallocated) != 0 {
 		t.Fatal("expired while quiesced")
@@ -77,7 +78,7 @@ func TestPushTransportRemountAfterTheDeadlineExpiresAtOnce(t *testing.T) {
 }
 
 // TestPushAllocateAfterQuiesceArmsNoTimer (R2-P6-conc-1606 follow-on): an
-// allocation in flight across MatterQuiesce — here one that commits after
+// allocation in flight across MatterClose — here one that commits after
 // it — keeps its expiry deadline but arms no timer; SetEndpoint arms it
 // for the time left. Before, commitAllocation armed the expiry on the
 // quiesced server.
@@ -85,7 +86,7 @@ func TestPushAllocateAfterQuiesceArmsNoTimer(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_000_000, 0))
 	p, m := newPush(t, func(c *camera.PushTransportConfig) { c.Clock = clk })
-	p.MatterQuiesce()
+	_ = p.MatterClose(context.Background())
 	o := motionOptions()
 	expiry := uint32(30)
 	o.ExpiryTime = &expiry

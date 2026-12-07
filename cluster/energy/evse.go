@@ -158,7 +158,7 @@ type EvseServer struct {
 	importedAtTransfer int64
 	exportedAtTransfer int64
 	enabledTimer       clock.Timer
-	quiesced           bool // MatterQuiesce stopped the timer; SetEndpoint arms it again
+	quiesced           bool // MatterClose stopped the timer; SetEndpoint arms it again
 	targets            []evse.ChargingTargetScheduleStruct
 	vehicleID          *string
 }
@@ -1099,7 +1099,7 @@ func (s *EvseServer) enabledTimerExpired() {
 	s.lock()
 	defer s.unlock()
 	if s.enabledTimer == nil {
-		// Stopped after it fired, before it got the lock (MatterQuiesce,
+		// Stopped after it fired, before it got the lock (MatterClose,
 		// Close): it neither checks nor arms again.
 		return
 	}
@@ -1351,7 +1351,7 @@ func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID datatype.Att
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
-// [EvseServer.MatterQuiesce] stopped comes back here — a reassembly that
+// [EvseServer.MatterClose] stopped comes back here — a reassembly that
 // puts the same object back — and the enabled-until check runs again from
 // the state: a deadline still ahead re-arms the timer, one that passed
 // while the server was out disables at once (review II,
@@ -1377,7 +1377,7 @@ func (s *EvseServer) Close() {
 	s.quiesced = true
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. It stops the enabled-until
 // timer — the deadline and the 30-s re-check of a node without a time —
 // so the server neither disables the supply nor tells its host or emits
@@ -1385,11 +1385,15 @@ func (s *EvseServer) Close() {
 // EnableDischarging arms the timer again, and so does the
 // [EvseServer.SetEndpoint] of a reassembly that puts the server back. The
 // store's quieter attributes drop a held report as well
-// ([specserver.Server.MatterQuiesce]).
-func (s *EvseServer) MatterQuiesce() {
+// ([specserver.Server.MatterClose]).
+func (s *EvseServer) MatterClose(ctx context.Context) error {
 	s.Close()
-	s.srv.MatterQuiesce()
+	return s.srv.MatterClose(ctx)
 }
+
+// MatterStart implements [contract.Lifecycle]: EvseServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*EvseServer) MatterStart(context.Context) error { return nil }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *EvseServer) SetMatterEventEmitter(emitter contract.EventEmitter) {

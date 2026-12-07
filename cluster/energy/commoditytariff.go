@@ -173,7 +173,7 @@ type CommodityTariffConfig struct {
 	// SyncInterval is the time sync's period: every interval the server
 	// runs [CommodityTariffServer.SyncTime] itself — chip's energy-gateway
 	// app polls every 30 s (CommodityTariffInstance.h:27
-	// kTimerPollIntervalInSec) — from construction until MatterQuiesce,
+	// kTimerPollIntervalInSec) — from construction until MatterClose,
 	// and again from the next tariff update. Zero leaves SyncTime to the
 	// host.
 	SyncInterval time.Duration
@@ -201,7 +201,7 @@ type CommodityTariffServer struct {
 	// mu guards active, assigned, pending, syncTimer and quiesced.
 	mu        sync.Mutex
 	syncTimer clock.Timer
-	// quiesced is set by a MatterQuiesce that stopped the sync;
+	// quiesced is set by a MatterClose that stopped the sync;
 	// SetEndpoint starts it again.
 	quiesced bool
 	// active is a tariff the current attributes are derived from —

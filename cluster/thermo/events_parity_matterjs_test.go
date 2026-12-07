@@ -17,7 +17,7 @@ package thermo_test
 // command context (node.online({command: true})) is a command path on the
 // context, the node starting is the bridge's SetEndpoint (the state a
 // test sets before it is the configuration), MockTime is the server's
-// clock port (clocktest.Fake) and node.close is MatterQuiesce.
+// clock port (clocktest.Fake) and node.close is MatterClose.
 
 import (
 	"bytes"
@@ -148,7 +148,7 @@ func onlineEventsOn(t *testing.T, cfg thermo.ThermostatConfig, clk clock.Clock, 
 	rec := &payloadRecorder{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(1)
-	t.Cleanup(srv.MatterQuiesce)
+	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
 	return &eventsCase{srv: srv, rec: rec, clk: fake}
 }
 
@@ -961,7 +961,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			if n := c.clk.Pending(); n == 0 {
 				t.Fatal("no report timer pending")
 			}
-			c.srv.MatterQuiesce()
+			_ = c.srv.MatterClose(context.Background())
 			if n := c.clk.Pending(); n != 0 {
 				t.Fatalf("%d timers running after the close, want none", n)
 			}

@@ -46,17 +46,17 @@ func TestTravelStaysInsideTheRangeAfterAHostPosition(t *testing.T) {
 	})
 }
 
-// TestMatterQuiesceEndsATravel (R2-P6-conc-1507): MatterQuiesce stops a
+// TestMatterCloseEndsATravel (R2-P6-conc-1507): MatterClose stops a
 // travel in progress where it is; no step runs and nothing is reported
 // after it, and a later command moves the covering again.
-func TestMatterQuiesceEndsATravel(t *testing.T) {
+func TestMatterCloseEndsATravel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = time.Second
 		s := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
-		q, ok := any(s).(contract.ClusterQuiescer)
+		q, ok := any(s).(contract.Lifecycle)
 		if !ok {
-			t.Fatal("WindowCoveringServer has no MatterQuiesce: its step timer outlives the bridge's use of it")
+			t.Fatal("WindowCoveringServer has no MatterClose: its step timer outlives the bridge's use of it")
 		}
 		var reports atomic.Int32
 		s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
@@ -66,15 +66,15 @@ func TestMatterQuiesceEndsATravel(t *testing.T) {
 		time.Sleep(step)
 		synctest.Wait()
 		before, _ := s.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths)
-		q.MatterQuiesce()
+		_ = q.MatterClose(context.Background())
 		n := reports.Load()
 		time.Sleep(10 * step)
 		synctest.Wait()
 		if got := reports.Load(); got != n {
-			t.Errorf("%d reports after MatterQuiesce, want none", got-n)
+			t.Errorf("%d reports after MatterClose, want none", got-n)
 		}
 		if after, _ := s.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); after != before {
-			t.Errorf("the position moved from %v to %v after MatterQuiesce", before, after)
+			t.Errorf("the position moved from %v to %v after MatterClose", before, after)
 		}
 		if _, err := s.MatterInvoke(context.Background(), wcdef.CmdDownOrClose, nil); err != nil {
 			t.Fatal(err)
@@ -82,7 +82,7 @@ func TestMatterQuiesceEndsATravel(t *testing.T) {
 		time.Sleep(6 * step)
 		synctest.Wait()
 		if cur, _ := s.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); cur != uint16(10000) {
-			t.Errorf("a command after MatterQuiesce left the position at %v, want 10000", cur)
+			t.Errorf("a command after MatterClose left the position at %v, want 10000", cur)
 		}
 	})
 }

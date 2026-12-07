@@ -382,7 +382,7 @@ func TestSyncColorTemperatureWithLevel(t *testing.T) {
 }
 
 // TestColorTransitionWriterAndQuiesce: a managed transition pushes every
-// step to the writer; a refused step ends it; MatterQuiesce stops it
+// step to the writer; a refused step ends it; MatterClose stops it
 // without a report.
 func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -397,11 +397,11 @@ func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 		if steps < 5 {
 			t.Errorf("the writer saw %d steps in a second, want one per 100 ms", steps)
 		}
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 		at := currentMireds(t, srv)
 		ctSleep(time.Minute)
 		if currentMireds(t, srv) != at || remainingCT(t, srv) != 0 {
-			t.Error("the transition ran on after MatterQuiesce")
+			t.Error("the transition ran on after MatterClose")
 		}
 		if _, times := r.snapshot(); !slices.Equal(times, []uint16{100}) {
 			t.Errorf("RemainingTime reports %v, want [100]", times)

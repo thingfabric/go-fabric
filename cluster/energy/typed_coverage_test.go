@@ -88,7 +88,7 @@ func TestTariffSetAttributes(t *testing.T) {
 
 // TestTariffTimeSyncRunsOnTheClock: with a SyncInterval the server syncs
 // itself on the clock — a delayed update activates when its StartDate
-// comes — until MatterQuiesce, and the next update starts it again.
+// comes — until MatterClose, and the next update starts it again.
 func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 	t.Parallel()
 
@@ -130,11 +130,11 @@ func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 		t.Errorf("StartDate = %v after 60 s, want %d", v, start)
 	}
 
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	if clock.Pending() != 0 {
-		t.Errorf("armed timers = %d after MatterQuiesce, want none", clock.Pending())
+		t.Errorf("armed timers = %d after MatterClose, want none", clock.Pending())
 	}
-	srv.MatterQuiesce() // a second one has nothing to stop
+	_ = srv.MatterClose(context.Background()) // a second one has nothing to stop
 	clock.Advance(10 * interval)
 
 	if err := srv.UpdateTariff(sample2()); err != nil {

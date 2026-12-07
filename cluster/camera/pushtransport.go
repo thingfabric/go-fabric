@@ -116,7 +116,7 @@ type PushTransport struct {
 	endpoint datatype.EndpointNumber
 	conns    []padef.TransportConfigurationStruct
 	timers   map[uint16]*expiry
-	// quiesced is set by MatterQuiesce, which stopped the expiries;
+	// quiesced is set by MatterClose, which stopped the expiries;
 	// SetEndpoint arms them again for the time left.
 	quiesced bool
 	lastID   uint16
@@ -211,7 +211,7 @@ type expiry struct {
 }
 
 // Close stops the expiry timers (chip's Shutdown, :105-112) as
-// [PushTransport.MatterQuiesce] does.
+// [PushTransport.MatterClose] does.
 func (p *PushTransport) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -224,17 +224,21 @@ func (p *PushTransport) Close() {
 	p.quiesced = true
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. Every connection's expiry
 // timer stops, so none reaches the port or changes CurrentConnections
 // afterwards; the deadlines are kept, and the [PushTransport.SetEndpoint]
 // of a reassembly that puts the same server back arms each again for the
 // time left — at once for one that passed meanwhile — as EvseServer does
 // (review II, R2-P6-conc-1606).
-func (p *PushTransport) MatterQuiesce() {
+func (p *PushTransport) MatterClose(ctx context.Context) error {
 	p.Close()
-	p.srv.MatterQuiesce()
+	return p.srv.MatterClose(ctx)
 }
+
+// MatterStart implements [contract.Lifecycle]: PushTransport arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*PushTransport) MatterStart(context.Context) error { return nil }
 
 // change applies edit to a copy of the connection table and, when edit
 // reports a change, publishes the result (a command's change, as each one
@@ -775,7 +779,7 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 	e := &expiry{at: p.clock.Now().Add(after), ctx: context.WithoutCancel(ctx)}
 	p.timers[id] = e
 	if p.quiesced {
-		// A command in flight across MatterQuiesce: the deadline is kept,
+		// A command in flight across MatterClose: the deadline is kept,
 		// and SetEndpoint arms it for the time left (R2-P6-conc-1606
 		// follow-on).
 		return
@@ -1121,7 +1125,7 @@ func (p *PushTransport) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
-// [PushTransport.MatterQuiesce] stopped comes back here, and each kept
+// [PushTransport.MatterClose] stopped comes back here, and each kept
 // expiry is armed again for the time left (review II, R2-P6-conc-1606).
 func (p *PushTransport) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: an expiry re-armed below that fires at

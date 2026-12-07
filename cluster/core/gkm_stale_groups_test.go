@@ -313,7 +313,7 @@ func (s *countingReloadStore) ListGroupKeySets(ctx context.Context, fabricIndex 
 // A stale group state is reloaded on the clock, not only by the next
 // GroupKeyManagement command: after 1 s, then with the wait doubled per
 // failed retry; the reload that succeeds unmarks the fabric and the group
-// state serves the stored keys; MatterQuiesce disarms the retry (review
+// state serves the stored keys; MatterClose disarms the retry (review
 // II, R2-P6-err-1701 R2-1).
 func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 	t.Parallel()
@@ -375,11 +375,11 @@ func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, validKeySet(8)); err != nil {
 		t.Fatal(err)
 	}
-	gkm.MatterQuiesce()
+	_ = gkm.MatterClose(context.Background())
 	attempts = mgrStore.failed.Load()
 	clk.Advance(time.Hour)
 	if got := mgrStore.failed.Load(); got != attempts {
-		t.Errorf("%d reloads after MatterQuiesce, want none", got-attempts)
+		t.Errorf("%d reloads after MatterClose, want none", got-attempts)
 	}
 }
 
@@ -436,7 +436,7 @@ func newGatedGKM(t *testing.T, clk *clocktest.Fake) (*core.GroupKeyManagement, *
 	return gkm, st, mgr
 }
 
-// MatterQuiesce while a retry's reload runs: the failing reload arms no
+// MatterClose while a retry's reload runs: the failing reload arms no
 // next retry (review II, R2-P6-err-1701 R3-a).
 func TestGKMRetryRunningAtQuiesceArmsNoNext(t *testing.T) {
 	t.Parallel()
@@ -453,13 +453,13 @@ func TestGKMRetryRunningAtQuiesceArmsNoNext(t *testing.T) {
 		clk.Advance(time.Second)
 	}()
 	<-st.entered
-	gkm.MatterQuiesce()
+	_ = gkm.MatterClose(context.Background())
 	close(st.release)
 	<-advanced
 	before := st.failed.Load()
 	clk.Advance(time.Hour)
 	if got := st.failed.Load(); got != before {
-		t.Errorf("%d reloads after MatterQuiesce, want none: the running retry armed another", got-before)
+		t.Errorf("%d reloads after MatterClose, want none: the running retry armed another", got-before)
 	}
 	if len(gkm.StaleGroupFabrics()) != 1 {
 		t.Errorf("stale fabrics = %v, want fabric 1 still marked", gkm.StaleGroupFabrics())

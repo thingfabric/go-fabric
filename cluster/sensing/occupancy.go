@@ -142,7 +142,7 @@ var errHoldTimeKept = errors.New("sensing: OccupancySensing: HoldTime unchanged"
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer           = (*Occupancy)(nil)
-	_ contract.ClusterQuiescer         = (*Occupancy)(nil)
+	_ contract.Lifecycle               = (*Occupancy)(nil)
 	_ contract.ClusterDataVersion      = (*Occupancy)(nil)
 	_ contract.AttributeChangeNotifier = (*Occupancy)(nil)
 	_ contract.EventReceiver           = (*Occupancy)(nil)
@@ -614,17 +614,22 @@ func (o *Occupancy) SetEndpoint(endpoint datatype.EndpointNumber) {
 	o.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 }
 
-// Close stops the hold timer; it is [Occupancy.MatterQuiesce].
-func (o *Occupancy) Close() { o.MatterQuiesce() }
+// Close stops the hold timer; it is [Occupancy.MatterClose].
+func (o *Occupancy) Close() { _ = o.MatterClose(context.Background()) }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it cancels the hold
 // timer, so Occupancy does not change after the bridge let the server go.
 // Mirrors connectedhomeip
 // src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp:127-134
 // at 6170af84 (Shutdown: CancelTimer).
-func (o *Occupancy) MatterQuiesce() {
+func (o *Occupancy) MatterClose(ctx context.Context) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.stopLocked()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Occupancy arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Occupancy) MatterStart(context.Context) error { return nil }

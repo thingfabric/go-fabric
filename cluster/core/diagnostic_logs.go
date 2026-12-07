@@ -52,8 +52,8 @@ type DiagnosticLogs struct {
 	busy bool
 	// stopTransfer cancels the running transfer's context, set in the
 	// hold that sets busy; idle, on mu, signals busy fell, which
-	// MatterQuiesce waits for. quiescing answers a request Busy while
-	// MatterQuiesce waits, so no new transfer starts behind its cancel
+	// MatterClose waits for. quiescing answers a request Busy while
+	// MatterClose waits, so no new transfer starts behind its cancel
 	// (review II, R4-conc-4155).
 	stopTransfer context.CancelFunc
 	idle         sync.Cond
@@ -379,8 +379,8 @@ func (s *sliceSession) EndLogCollection(error) {}
 // Compile-time assertions: DiagnosticLogs satisfies MatterClusterServer,
 // the attribute-lister capability, and the command-lister capability.
 var (
-	_ contract.ClusterServer   = (*DiagnosticLogs)(nil)
-	_ contract.ClusterQuiescer = (*DiagnosticLogs)(nil)
+	_ contract.ClusterServer = (*DiagnosticLogs)(nil)
+	_ contract.Lifecycle     = (*DiagnosticLogs)(nil)
 )
 
 // MatterRead implements [contract.ClusterServer]. The cluster
@@ -520,7 +520,7 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	}
 	d.busy = true
 	// The transfer outlives the command; it is bounded by its own idle
-	// timeout (kBdxTimeout, :36-37) and ended early by MatterQuiesce
+	// timeout (kBdxTimeout, :36-37) and ended early by MatterClose
 	// (done cancels it). Its cancel is in place from the claim on, so a
 	// quiesce at any point after it reaches the collector's start
 	// (review II, R4-conc-4155).
@@ -547,15 +547,15 @@ func (d *DiagnosticLogs) done() {
 	d.mu.Unlock()
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a BDX log transfer
+// MatterClose implements [contract.Lifecycle]: a BDX log transfer
 // still running is cancelled — its blocks go to a peer the node no longer
-// serves — and MatterQuiesce returns once the cancelled transfer has
+// serves — and MatterClose returns once the cancelled transfer has
 // returned, so no transfer goroutine or collector call outlives the
 // bridge's Stop. The wait has no bound of its own — the interface carries
 // no context — and is bounded by the transfer, whose context is cancelled
 // and whose collector the host keeps responsive to it. A later
 // RetrieveLogsRequest starts a new transfer.
-func (d *DiagnosticLogs) MatterQuiesce() {
+func (d *DiagnosticLogs) MatterClose(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.stopTransfer != nil {
@@ -569,7 +569,12 @@ func (d *DiagnosticLogs) MatterQuiesce() {
 		d.idle.Wait() // releases mu: the transfer's end takes it in done
 	}
 	d.quiescing = false
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: DiagnosticLogs arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*DiagnosticLogs) MatterStart(context.Context) error { return nil }
 
 // initializeTransfer is BDXDiagnosticLogsProvider::InitializeTransfer
 // (BDLP:41-100) through the SendAccept (:167-174): the log collection
@@ -579,7 +584,7 @@ func (d *DiagnosticLogs) MatterQuiesce() {
 // receiver accepted; the blocks follow once that answer is out. Any
 // failure before the SendAccept — the receiver's StatusReport, a timeout —
 // is reported false, answered Denied (:219-241). The collector's start and
-// the exchange run on tctx, the transfer's context, which MatterQuiesce
+// the exchange run on tctx, the transfer's context, which MatterClose
 // cancels.
 func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogCollector, opener BDXExchangeOpener, intent uint8, designator string, logger *slog.Logger) (RetrieveLogsResponse, bool) {
 	sessionID := InvokeSessionIDFromContext(ctx)
@@ -610,7 +615,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 		logger.Info("diaglogs.bdx.not_accepted", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
-	// The transfer's goroutine ends in done, which MatterQuiesce waits
+	// The transfer's goroutine ends in done, which MatterClose waits
 	// for (busy).
 	run := func() {
 		go func() {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -241,5 +242,37 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	}
 	if _, err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("a controller's write = %v, want UNSUPPORTED_WRITE", err)
+	}
+}
+
+// TestManagementCloseEndsARunningActivation (review #14): an activation
+// whose request was abandoned runs on under the server's own context;
+// MatterClose cancels the port's SetActiveDataset, waits for it, and the
+// server takes the next activation afterwards.
+func TestManagementCloseEndsARunningActivation(t *testing.T) {
+	t.Parallel()
+	br := newFake()
+	br.notFound, br.deferActivation = true, true
+	s := newManagement(t, br, 0, true, &breadcrumbs{})
+	if err := s.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(caseCtx())
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.MatterInvoke(ctx, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
+		done <- err
+	}()
+	awaitStarted(t, br)
+	cancel()
+	<-done
+	closeCtx, cancelClose := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelClose()
+	if err := s.MatterClose(closeCtx); err != nil {
+		t.Fatalf("MatterClose: %v, want the activation ended and waited for", err)
+	}
+	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusSuccess {
+		t.Errorf("next request after MatterClose = %v, want accepted", st)
 	}
 }

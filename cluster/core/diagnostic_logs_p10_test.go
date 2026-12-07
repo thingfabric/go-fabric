@@ -38,7 +38,7 @@ func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID)
 }
 
 // TestDiagLogsRequestWhileQuiescingIsBusy (review II, P10-test-6802): a
-// RetrieveLogsRequest for BDX that arrives while MatterQuiesce waits — the
+// RetrieveLogsRequest for BDX that arrives while MatterClose waits — the
 // transfer it cancelled has ended (busy fell) but the quiesce has not
 // returned — answers Busy and starts no transfer behind the quiesce's
 // cancel (R4-conc-4155). The transfer's end is set without its signal, so
@@ -55,9 +55,9 @@ func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	quiesced := make(chan struct{})
 	go func() {
 		defer close(quiesced)
-		d.MatterQuiesce()
+		_ = d.MatterClose(context.Background())
 	}()
-	// quiescing is set under mu, which MatterQuiesce holds until idle.Wait
+	// quiescing is set under mu, which MatterClose holds until idle.Wait
 	// releases it: seen true, the quiesce waits.
 	for {
 		d.mu.Lock()

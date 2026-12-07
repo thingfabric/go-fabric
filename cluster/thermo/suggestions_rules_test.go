@@ -598,7 +598,7 @@ func TestSuggestionsSurviveARestart(t *testing.T) {
 	if st.saves != saves {
 		t.Errorf("a re-evaluation that changed nothing saved")
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 
 	again := newTSUGGEST(t, cfg)
 	clk.Advance(0)

@@ -299,17 +299,22 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 	return out
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a transition stops
+// MatterClose implements [contract.Lifecycle]: a transition stops
 // where it is, without a report (matter.js ColorControlServer
 // [Symbol.asyncDispose]), and a report a quieter holds back is dropped
 // with its timer, so no timer of the server outlives it, as LevelControl's
-// MatterQuiesce drops its own (R2-P6-fsm-1403). The quieters stay usable.
-func (s *ColorControlServer) MatterQuiesce() {
+// MatterClose drops its own (R2-P6-fsm-1403). The quieters stay usable.
+func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	s.engine.StopAll()
 	for _, q := range s.quiet {
 		q.Stop()
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: ColorControlServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*ColorControlServer) MatterStart(context.Context) error { return nil }
 
 // executes is matter.js #optionsAllowExecution.
 func (s *ColorControlServer) executes(mask, override uint8) bool {

@@ -291,7 +291,7 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 	return []datatype.AttributeID{lvldef.AttrCurrentLevel}
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a transition stops
+// MatterClose implements [contract.Lifecycle]: a transition stops
 // where it is, and a CurrentLevel report the quieter holds back is dropped
 // with its timer, both without a report, so no timer of the server
 // outlives it. Mirrors matter.js
@@ -301,14 +301,14 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // the behavior's events disposes each QuietObservable, which stops its
 // "delayed emit" timer, #stop :1309-1314). The quieter stays usable: a
 // later command reports by its rules again.
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	// On the hand-off path the module's own NativeSource owes a switch-off
 	// with a deadline of its own; it is dropped as well (R2-P6-fsm-1406).
 	if q, ok := s.src.(interface{ quiesce() }); ok {
 		q.quiesce()
 	}
 	if s.engine == nil {
-		return
+		return nil
 	}
 	s.engine.StopAll()
 	// EmitNow clears the pending report and stops its timer; the report
@@ -316,7 +316,12 @@ func (s *Server) MatterQuiesce() {
 	s.quiescing.Store(true)
 	s.quiet.EmitNow()
 	s.quiescing.Store(false)
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
 // effectiveOptions is matter.js #calculateEffectiveOptions: per bit, a set
 // OptionsMask bit takes OptionsOverride's, a clear one the Options

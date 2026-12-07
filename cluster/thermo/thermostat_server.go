@@ -1940,7 +1940,7 @@ func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. It stops the
 // ThermostatSuggestions timer and drops a scheduled re-evaluation, so no
 // suggestion activates a preset on the host's Sink or reports a change
@@ -1955,7 +1955,7 @@ func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 // command or MatterTimeChanged arms the suggestion timer again, and so
 // does the [ThermostatServer.SetEndpoint] of a reassembly that puts the
 // server back.
-func (s *ThermostatServer) MatterQuiesce() {
+func (s *ThermostatServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	if s.suggest.timer != nil {
 		s.suggest.timer.Stop()
@@ -1966,7 +1966,12 @@ func (s *ThermostatServer) MatterQuiesce() {
 	s.stopLocalTemperatureTimerLocked()
 	s.mu.Unlock()
 	s.atomic.closeAll()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: ThermostatServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*ThermostatServer) MatterStart(context.Context) error { return nil }
 
 // thermoConstraintErr is a typed [im.StatusCodeError] returned when a
 // setpoint or SystemMode write violates limit constraints.

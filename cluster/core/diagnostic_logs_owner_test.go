@@ -4,13 +4,14 @@
 package core_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
 
 // TestDiagLogsBDX_QuiesceEndsTheTransfer pins DiagnosticLogs as the owner
-// of its transfer goroutine (G1-14, ADR 0026 P5): MatterQuiesce cancels a
+// of its transfer goroutine (G1-14, ADR 0026 P5): MatterClose cancels a
 // transfer still streaming and returns after it ended — the collection
 // is ended by then — and the next request is not Busy.
 func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
@@ -32,14 +33,14 @@ func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	<-answered
 	after.Run() // the transfer starts and waits in CollectLog
 
-	d.MatterQuiesce()
+	_ = d.MatterClose(context.Background())
 	select {
 	case err := <-c.ended:
 		if err == nil {
 			t.Fatal("EndLogCollection(nil) for a cancelled transfer")
 		}
 	default:
-		t.Fatal("MatterQuiesce returned before the transfer ended its collection")
+		t.Fatal("MatterClose returned before the transfer ended its collection")
 	}
 	// The next request starts a transfer (the receiver refuses it, so it
 	// is Denied) instead of finding the server Busy.

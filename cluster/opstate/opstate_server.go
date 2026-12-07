@@ -555,14 +555,21 @@ var (
 	_ contract.ClusterDataVersion      = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
-	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
 )
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: it disarms the
+// MatterClose implements [contract.Lifecycle]: it disarms the
 // CountdownTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go (R2-P6-conc-1506).
-func (s *Server) MatterQuiesce() { s.quiet.Stop() }
+func (s *Server) MatterClose(ctx context.Context) error {
+	s.quiet.Stop()
+	return nil
+}
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
 // NewServer builds an OperationalState (0x0060) server.
 func NewServer(cfg Config) (*Server, error) { return newServer(baseVariant, cfg) }

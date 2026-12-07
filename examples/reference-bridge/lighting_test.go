@@ -65,8 +65,8 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		if v, _ := cc.MatterRead(ccdef.AttrColorTemperatureMireds); v.(uint16) <= 370 || v.(uint16) >= 500 {
 			t.Errorf("after 1 s the colour temperature is %v, want on its way from 370 to 500", v)
 		}
-		cc.MatterQuiesce()
-		lvl.MatterQuiesce()
+		_ = cc.MatterClose(context.Background())
+		_ = lvl.MatterClose(context.Background())
 	})
 }
 

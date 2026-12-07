@@ -25,7 +25,7 @@ var quieterExceptions = map[string]string{}
 // cluster's definition and is a contract.AttributeChangeNotifier is also a
 // contract.AttributeReportNotifier — so the bridge reports the attribute
 // through its throttle, not at every change — and a
-// contract.ClusterQuiescer, so the throttle's deferred report ends with
+// contract.Lifecycle, so the throttle's deferred report ends with
 // the server. Each type is built with the values New requires of it
 // (device.InitialFor, decision 17); the walk moved here from
 // script/quiescecheck for them.
@@ -58,7 +58,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 				continue
 			}
 			_, reports := srv.(contract.AttributeReportNotifier)
-			_, quiesces := srv.(contract.ClusterQuiescer)
+			_, quiesces := srv.(contract.Lifecycle)
 			if reports && quiesces {
 				continue
 			}
@@ -76,7 +76,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	sort.Strings(names)
 	for _, typ := range names {
 		if _, ok := quieterExceptions[typ]; !ok {
-			t.Errorf("%s: %s — implement contract.AttributeReportNotifier and contract.ClusterQuiescer (forward them from the specserver.Server it keeps)", typ, seen[typ])
+			t.Errorf("%s: %s — implement contract.AttributeReportNotifier and contract.Lifecycle (forward them from the specserver.Server it keeps)", typ, seen[typ])
 		}
 	}
 	for typ := range quieterExceptions {

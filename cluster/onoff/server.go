@@ -192,7 +192,7 @@ var (
 	_ contract.ClusterServer           = (*Server)(nil)
 	_ contract.ClusterDataVersion      = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
-	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ specserver.AttributeSetter       = (*Server)(nil)
 	_ specserver.CommandRegistrar      = (*Server)(nil)
@@ -759,13 +759,13 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 	s.srv.SetBeforeWrite(fn)
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: both countdown
+// MatterClose implements [contract.Lifecycle]: both countdown
 // timers stop without a report, as OnOffServer.ts's asyncDispose stops
 // them (:90-95). A later command starts them again. A pending
 // transition-delayed scene apply is dropped as well, which matter.js's
 // asyncDispose does not name: a quiesced server changes nothing on its
 // own.
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.setTimer(&s.timedOn, false, nil)
@@ -773,7 +773,12 @@ func (s *Server) MatterQuiesce() {
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
 // Set records an OnOff change the device made itself: the value is
 // stored and reported, the sink is not called and no timer moves — a

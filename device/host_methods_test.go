@@ -306,7 +306,7 @@ var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.ChangeNotifier](),
 	reflect.TypeFor[contract.AttributeChangeNotifier](),
 	reflect.TypeFor[contract.AttributeReportNotifier](),
-	reflect.TypeFor[contract.ClusterQuiescer](),
+	reflect.TypeFor[contract.Lifecycle](),
 	reflect.TypeFor[contract.EventEmitter](),
 	reflect.TypeFor[contract.EventReceiver](),
 	reflect.TypeFor[contract.EligibilitySource](),

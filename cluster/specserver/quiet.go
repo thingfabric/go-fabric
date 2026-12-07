@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -116,11 +117,16 @@ func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) 
 	return nil
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: every quieter
+// MatterClose implements [contract.Lifecycle]: every quieter
 // attribute's deferred report is disarmed and dropped, unreported. The
 // server stays usable; the next change reports as before.
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	for _, qa := range s.quiet {
 		qa.q.Stop()
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }

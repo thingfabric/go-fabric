@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// rearmingServer is an EVSE-shaped server: MatterQuiesce stops its timer,
+// rearmingServer is an EVSE-shaped server: MatterClose stops its timer,
 // and the SetEndpoint of a reassembly that puts it back re-arms it
 // (cluster/energy EvseServer.SetEndpoint, cluster/thermo
 // ThermostatServer.SetEndpoint). afterSetEndpoint, when set, runs after
@@ -57,11 +57,16 @@ func (s *rearmingServer) state() (quiesced, armed bool) {
 	return s.quiesced, s.armed
 }
 
-func (s *rearmingServer) MatterQuiesce() {
+func (s *rearmingServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	s.quiesced, s.armed = true, false
 	s.mu.Unlock()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: rearmingServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*rearmingServer) MatterStart(context.Context) error { return nil }
 
 func (s *rearmingServer) SetEndpoint(datatype.EndpointNumber) {
 	s.mu.Lock()
@@ -215,8 +220,8 @@ func TestConcurrentReassemblesLeaveTheLiveServerRunning(t *testing.T) {
 }
 
 // topologyCarries reports whether srv serves on one of topo's endpoints.
-func topologyCarries(topo *endpointpkg.Topology, srv contract.ClusterQuiescer) bool {
-	for _, q := range quiescers(topo) {
+func topologyCarries(topo *endpointpkg.Topology, srv contract.Lifecycle) bool {
+	for _, q := range lifecycles(topo) {
 		if q == srv {
 			return true
 		}

@@ -5,7 +5,10 @@
 // arms its own timer, does not.
 package twotypes
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // First quiesces.
 type First struct{ t *time.Timer }
@@ -13,8 +16,8 @@ type First struct{ t *time.Timer }
 // Arm arms.
 func (f *First) Arm() { f.t = time.AfterFunc(time.Second, func() {}) }
 
-// MatterQuiesce stops.
-func (f *First) MatterQuiesce() { f.t.Stop() }
+// MatterClose stops.
+func (f *First) MatterClose(context.Context) error { f.t.Stop(); return nil }
 
 // Second does not.
 type Second struct{ t *time.Timer }

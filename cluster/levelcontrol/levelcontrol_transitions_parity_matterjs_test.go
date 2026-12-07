@@ -821,7 +821,7 @@ func TestHostChangeIsReported(t *testing.T) {
 	})
 }
 
-// TestQuiesceAndRefusal: MatterQuiesce stops a transition where it is,
+// TestQuiesceAndRefusal: MatterClose stops a transition where it is,
 // silently; a host that refuses a step ends the transition; a null
 // CurrentLevel cannot be stepped from (Status.Failure, matter.js
 // currentLevel getter).
@@ -832,11 +832,11 @@ func TestQuiesceAndRefusal(t *testing.T) {
 		r := listen(t, srv)
 		_ = invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(100))})
 		sleep(2 * time.Second)
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 		at := level(t, srv)
 		sleep(time.Minute)
 		if level(t, srv) != at || remaining(t, srv) != 0 {
-			t.Error("the transition ran on after MatterQuiesce")
+			t.Error("the transition ran on after MatterClose")
 		}
 		if _, times := r.snapshot(); !slices.Equal(times, []uint16{100}) {
 			t.Errorf("RemainingTime reports %v, want [100]: quiescing reports nothing", times)
@@ -895,7 +895,7 @@ func TestRatedMoveAtANullLevel(t *testing.T) {
 		if got, _ := srv.MatterRead(lvldef.AttrCurrentLevel); got != tc.want {
 			t.Errorf("managed=%v mode %d: CurrentLevel = %v, want %v", tc.managed, tc.mode, got, tc.want)
 		}
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 	}
 	srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting})
 	if err != nil {

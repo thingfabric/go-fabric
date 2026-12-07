@@ -393,7 +393,7 @@ func TestDoorStateAndAlarms(t *testing.T) {
 	if len(ids) != len(want) || datatype.EventID(ids[0]) != want[0] || datatype.EventID(ids[2]) != want[2] || em.calls[0].endpoint != 3 {
 		t.Errorf("events %v on %d, want %v on 3", ids, em.calls[0].endpoint, want)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 }
 
 func TestLockCommandFields(t *testing.T) {
@@ -453,5 +453,5 @@ func TestDoorStateUnchangedIsNoChange(t *testing.T) {
 	if v, ok := srv.MatterRead(lockdef.AttrDoorOpenEvents); ok && v != uint32(1) {
 		t.Errorf("DoorOpenEvents %v, want 1", v)
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 }

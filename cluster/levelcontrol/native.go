@@ -126,8 +126,8 @@ func (n *NativeSource) subscribe() {
 	}
 }
 
-// quiesce is the source's part of the server's MatterQuiesce
-// ([contract.ClusterQuiescer]): an owed switch-off is dropped with its
+// quiesce is the source's part of the server's MatterClose
+// ([contract.Lifecycle]): an owed switch-off is dropped with its
 // deadline, and the subscription to the device's notifier is released,
 // so neither outlives the server and a rebuilt source does not add to
 // the device's subscriptions (R2-P6-fsm-1406). A later ramp subscribes

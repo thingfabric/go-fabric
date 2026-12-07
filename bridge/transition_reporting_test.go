@@ -19,7 +19,7 @@ import (
 
 // transitioningServer is a LevelControl-shaped server that reports
 // CurrentLevel itself (contract.ClusterDescription) and runs a
-// timer of its own (contract.ClusterQuiescer).
+// timer of its own (contract.Lifecycle).
 type transitioningServer struct {
 	mu       sync.Mutex
 	quiesced int
@@ -42,11 +42,16 @@ func (t *transitioningServer) MatterDescribe() contract.ClusterDescription {
 	return d
 }
 
-func (s *transitioningServer) MatterQuiesce() {
+func (s *transitioningServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	s.quiesced++
 	s.mu.Unlock()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: transitioningServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*transitioningServer) MatterStart(context.Context) error { return nil }
 
 func (s *transitioningServer) quiesceCount() int {
 	s.mu.Lock()

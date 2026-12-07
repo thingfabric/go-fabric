@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
@@ -35,7 +36,9 @@ func statusOf(err error) im.StatusCode {
 func invoke(t *testing.T, d *Datastore, cmd datatype.CommandID, fields any) im.StatusCode {
 	t.Helper()
 	_, err := d.MatterInvoke(t.Context(), cmd, fields)
-	d.Wait()
+	if err := d.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	return statusOf(err)
 }
 
@@ -485,5 +488,42 @@ func TestDatastoreSaveFailureRestores(t *testing.T) {
 	}
 	if got := invoke(t, d, dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 5, FriendlyName: "n"}); got != im.StatusFailure {
 		t.Fatalf("command: %#x", got)
+	}
+}
+
+// blockingACLSync holds an ACL push until its context ends.
+type blockingACLSync struct {
+	*trackingSync
+	pushing chan struct{}
+}
+
+func (s *blockingACLSync) SyncACL(ctx context.Context, _ datatype.NodeID, _ dsdef.DatastoreACLEntryStruct) error {
+	close(s.pushing)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// TestDatastoreCloseEndsTheCommandsPushes (review #14): a command's push
+// runs on after its answer under the server's own context; MatterClose
+// cancels it and returns once it ended, where Wait alone would wait on.
+func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
+	t.Parallel()
+	port := &blockingACLSync{trackingSync: newTrackingSync(), pushing: make(chan struct{})}
+	d := newStore(t, port)
+	mustOK(t, d.MatterStart(t.Context()))
+	mustOK(t, d.AddPendingNode(t.Context(), 1, "n"))
+	if _, err := d.MatterInvoke(t.Context(), dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 1, AclEntry: viewCASE}); err != nil {
+		t.Fatalf("AddACLToNode: %v", err)
+	}
+	<-port.pushing
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := d.Wait(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Wait: %v, want the push still running", err)
+	}
+	closeCtx, cancelClose := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelClose()
+	if err := d.MatterClose(closeCtx); err != nil {
+		t.Fatalf("MatterClose: %v, want the push ended and waited for", err)
 	}
 }

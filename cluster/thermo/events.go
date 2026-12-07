@@ -273,7 +273,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 
 // SetEndpoint stamps the endpoint the events of a host change are
 // addressed to; the bridge calls it at reassembly, for every server of the
-// new topology. A server [ThermostatServer.MatterQuiesce] stopped comes
+// new topology. A server [ThermostatServer.MatterClose] stopped comes
 // back here — a reassembly that puts the same object back — and its
 // suggestions are re-evaluated and the timer armed from the state, as a
 // moved Matter time does (review II, R2-P1-dr-rest-03).

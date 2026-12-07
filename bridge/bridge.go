@@ -1299,7 +1299,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 			// not detach them. Nor does it leave what the assembly
 			// installed (review II, R2-P6-api-0606).
 			b.detachHostListeners()
-			b.clearFailedAssembly()
+			b.clearFailedAssembly(ctx)
 			b.startClaim.Store(false)
 		}
 	}()
@@ -1464,7 +1464,7 @@ func (b *Bridge) Reassemble(ctx context.Context) error {
 // a topology that was never served — the next Start judges its own as the
 // first and reports every violation it finds. Called with the lifecycle
 // slot held, so no Reassemble or Stop runs beside it.
-func (b *Bridge) clearFailedAssembly() {
+func (b *Bridge) clearFailedAssembly(ctx context.Context) {
 	b.mu.Lock()
 	assembled := b.topology
 	b.topology = nil
@@ -1475,7 +1475,16 @@ func (b *Bridge) clearFailedAssembly() {
 		b.deviceTypes = endpoint.NewDeviceTypeValidator(v.Mode())
 	}
 	b.mu.Unlock()
-	b.reconcileQuiescers(assembled)
+	b.logLifecycle(b.reconcileQuiescers(ctx, assembled))
+}
+
+// logLifecycle logs what a reconcile outside Stop could not start or
+// close: the topology it served stands, and the server's work ends or
+// starts with its next use.
+func (b *Bridge) logLifecycle(err error) {
+	if err != nil {
+		b.logger.Warn("matter.bridge.server_lifecycle_failed", slog.Any("err", err))
+	}
 }
 
 // claimStart takes the start claim — [ErrAlreadyStarted] when a run or
@@ -1752,7 +1761,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 		// (review II, R2-P1-rw-04).
 		b.mu.Unlock()
 		runUnsubscribers(switchUnsubs)
-		b.reconcileQuiescers(topology)
+		b.logLifecycle(b.reconcileQuiescers(ctx, topology))
 		return ErrNotStarted
 	}
 	prevTopology := b.topology
@@ -1812,7 +1821,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// behaviors. Judged against the topology served when it runs, not this
 	// one: a concurrent Reassemble may have swapped in after this one
 	// (review II, R2-P1-rw-04).
-	b.reconcileQuiescers(prevTopology, topology)
+	b.logLifecycle(b.reconcileQuiescers(ctx, prevTopology, topology))
 
 	// A removed endpoint ends no subscription: the paths that name it
 	// select nothing from then on, and the subscription's other paths go
@@ -2830,7 +2839,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// [Symbol.asyncDispose] (LevelControlServer.ts:765-770,
 	// ColorControlServer.ts:1918-1923, IdentifyServer.ts:117-120) — not
 	// Node.stop (:193-196), which takes the node offline and disposes none.
-	b.reconcileQuiescers(b.Topology())
+	if err := b.reconcileQuiescers(ctx, b.Topology()); err != nil {
+		b.logger.Warn("matter.bridge.stop.server_close_incomplete", slog.Any("err", err))
+		incomplete = append(incomplete, err)
+	}
 
 	// A CASE handshake answered in the run is over with it: its record's
 	// deadline does not outlive Stop ([Bridge.endSigma1RecordsForStop]).
@@ -2977,16 +2989,18 @@ func closedBefore(ctx context.Context, ch <-chan struct{}) bool {
 	}
 }
 
-// reconcileQuiescers brings the quiescing and the event-emitting servers
-// of the topologies in touched in line with the topology the bridge
-// serves now — none once Stop ended the run. A server it does not carry
-// is quiesced ([contract.ClusterQuiescer]) and loses its event emitter
+// reconcileQuiescers brings the servers with a [contract.Lifecycle] and
+// the event-emitting ones of the topologies in touched in line with the
+// topology the bridge serves now — none once Stop ended the run. A server
+// it does not carry is closed (MatterClose) and loses its event emitter
 // (SetMatterEventEmitter(nil), [contract.EventReceiver]), so an event it
-// emits afterwards reaches no event log. One it carries that takes events
-// gets the emitter back, and a quiescing one its endpoint again
-// (SetEndpoint), which re-arms a server a quiesce stopped (cluster/energy
-// EvseServer, cluster/thermo ThermostatServer) and stamps the number it
-// serves at.
+// emits afterwards reaches no event log. One it carries is started
+// (MatterStart; idempotent, so a server already running is not disturbed);
+// one that takes events gets the emitter back, and one with a lifecycle
+// its endpoint again (SetEndpoint), which re-arms a server a close stopped
+// (cluster/energy EvseServer, cluster/thermo ThermostatServer) and stamps
+// the number it serves at. Both calls take ctx; it returns their errors
+// joined, each naming its cluster and endpoint.
 //
 // Reassembles are not serialised and each SetEndpoints the servers of its
 // topology before it swaps it in, so a quiesce or a re-arm decided from
@@ -2996,7 +3010,8 @@ func closedBefore(ctx context.Context, ch <-chan struct{}) bool {
 // may call back into the bridge — and decides again when the served
 // topology changed while it acted: whichever swap or Stop changed it last
 // leaves each server it touched as that topology serves it.
-func (b *Bridge) reconcileQuiescers(touched ...*endpoint.Topology) {
+func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
+	var errs []error
 	for {
 		b.mu.RLock()
 		served, gen := b.servedTopology, b.servedGen
@@ -3015,21 +3030,28 @@ func (b *Bridge) reconcileQuiescers(touched ...*endpoint.Topology) {
 				done[srv] = true
 				id, serves := at[srv]
 				recv, receives := srv.(contract.EventReceiver)
-				q, quiesces := srv.(contract.ClusterQuiescer)
+				life, lives := srv.(contract.Lifecycle)
 				if !serves {
-					if quiesces {
-						q.MatterQuiesce()
+					if lives {
+						if err := life.MatterClose(ctx); err != nil {
+							errs = append(errs, fmt.Errorf("bridge: close the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
+						}
 					}
 					if receives {
 						recv.SetMatterEventEmitter(nil)
 					}
 					continue
 				}
+				if lives {
+					if err := life.MatterStart(ctx); err != nil {
+						errs = append(errs, fmt.Errorf("bridge: start the cluster 0x%04X server of endpoint %d: %w", uint32(srv.MatterDescribe().ID), r.endpoint, err))
+					}
+				}
 				if !receives {
 					continue
 				}
 				recv.SetMatterEventEmitter(b)
-				if !quiesces {
+				if !lives {
 					continue
 				}
 				if r, ok := srv.(matterEndpointReceiver); ok {
@@ -3041,7 +3063,7 @@ func (b *Bridge) reconcileQuiescers(touched ...*endpoint.Topology) {
 		moved := b.servedGen != gen
 		b.mu.RUnlock()
 		if !moved {
-			return
+			return errors.Join(errs...)
 		}
 	}
 }
@@ -3054,7 +3076,7 @@ type reconciledServer struct {
 }
 
 // reconciled lists the servers of topo that implement
-// [contract.ClusterQuiescer] or [contract.EventReceiver] and can be told
+// [contract.Lifecycle] or [contract.EventReceiver] and can be told
 // apart: a value that can be compared — every pointer server. It judges
 // the value, not its type: a server of a comparable type whose interface
 // field holds a slice panics as a map key (review II, R4-api-4753,
@@ -3069,9 +3091,9 @@ func reconciled(topo *endpoint.Topology) []reconciledServer {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			_, quiesces := srv.(contract.ClusterQuiescer)
+			_, lives := srv.(contract.Lifecycle)
 			_, receives := srv.(contract.EventReceiver)
-			if (quiesces || receives) && comparableValue(srv) {
+			if (lives || receives) && comparableValue(srv) {
 				out = append(out, reconciledServer{srv, ep.ID})
 			}
 		}
@@ -3079,12 +3101,12 @@ func reconciled(topo *endpoint.Topology) []reconciledServer {
 	return out
 }
 
-// quiescers lists the servers of topo that implement
-// [contract.ClusterQuiescer] and can be told apart ([reconciled]).
-func quiescers(topo *endpoint.Topology) []contract.ClusterQuiescer {
-	var out []contract.ClusterQuiescer
+// lifecycles lists the servers of topo that implement
+// [contract.Lifecycle] and can be told apart ([reconciled]).
+func lifecycles(topo *endpoint.Topology) []contract.Lifecycle {
+	var out []contract.Lifecycle
 	for _, r := range reconciled(topo) {
-		if q, ok := r.server.(contract.ClusterQuiescer); ok {
+		if q, ok := r.server.(contract.Lifecycle); ok {
 			out = append(out, q)
 		}
 	}

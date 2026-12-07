@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -225,8 +226,10 @@ type Datastore struct {
 	refreshing datatype.NodeID // 0: no refresh (kUndefinedNodeId)
 	inRefresh  bool
 
-	// pushes are the pushes the commands started.
-	pushes sync.WaitGroup
+	// life owns the pushes and the refreshes the commands started: they
+	// run under the server's own context, which MatterClose cancels before
+	// it waits for them (review #14).
+	life serverlife.Life
 
 	// bindingMu guards bindingLocks: one lock per node, so the
 	// read-merge-write of one of its endpoints' binding lists
@@ -298,6 +301,7 @@ var (
 	_ contract.AttributeChangeNotifier = (*Datastore)(nil)
 	_ contract.FabricScopedState       = (*Datastore)(nil)
 	_ contract.FabricScopedReader      = (*Datastore)(nil)
+	_ contract.Lifecycle               = (*Datastore)(nil)
 	_ specserver.CommandRegistrar      = (*Datastore)(nil)
 )
 
@@ -488,12 +492,11 @@ func (d *Datastore) doAsync(ctx context.Context, fn func(pushes *[]pushFn) error
 		return err
 	}
 	if len(pushes) > 0 {
-		bg := context.WithoutCancel(pctx)
-		d.pushes.Add(1)
-		go func() {
-			defer d.pushes.Done()
+		bg, cancel := d.life.Detach(pctx)
+		d.life.Go(func() {
+			defer cancel()
 			_ = runPushes(bg, pushes)
-		}()
+		})
 	}
 	return nil
 }
@@ -513,8 +516,26 @@ func (d *Datastore) commit(ctx context.Context, fn func()) error {
 	})
 }
 
-// Wait waits for the pushes and the refresh the commands started.
-func (d *Datastore) Wait() { d.pushes.Wait() }
+// Wait waits for the pushes and the refreshes the commands started, until
+// ctx is done; it returns ctx's error then. It ends none of them
+// ([Datastore.MatterClose] does).
+func (d *Datastore) Wait(ctx context.Context) error { return d.life.Wait(ctx) }
+
+// MatterStart implements [contract.Lifecycle]: it arms the server's own
+// context, which a command's pushes and refreshes run under once the
+// command is answered.
+func (d *Datastore) MatterStart(context.Context) error {
+	d.life.Start()
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: it cancels the context the
+// pushes and the refreshes the commands started run under, and waits for
+// them until ctx is done; the store's quieter attributes drop a held
+// report ([specserver.Server.MatterClose]).
+func (d *Datastore) MatterClose(ctx context.Context) error {
+	return errors.Join(d.life.Close(ctx), d.srv.MatterClose(ctx))
+}
 
 // markCommitted marks the first entry pred matches Committed. Mirrors
 // connectedhomeip detail::MarkEntryCommittedIfFound

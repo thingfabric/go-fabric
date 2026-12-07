@@ -313,7 +313,7 @@ func TestSetFromInsideTheWriter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer srv.MatterQuiesce()
+		defer func() { _ = srv.MatterClose(context.Background()) }()
 		returned := make(chan struct{})
 		var once sync.Once
 		w := &hookWriter{}

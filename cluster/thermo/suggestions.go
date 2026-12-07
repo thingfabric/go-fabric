@@ -116,7 +116,7 @@ type suggestions struct {
 	// time before it was scheduled, so it leaves the scheduled timer armed
 	// instead of replacing it (armSuggestionTimerLocked).
 	pending bool
-	// quiesced marks the timer MatterQuiesce stopped: the SetEndpoint of
+	// quiesced marks the timer MatterClose stopped: the SetEndpoint of
 	// a reassembly that puts the server back re-evaluates and arms it.
 	quiesced bool
 	// lastID is the UniqueID issued last (matter.js
@@ -827,7 +827,7 @@ func (s *ThermostatServer) suggestionTimerFired() {
 	stopped := s.suggest.timer == nil && !s.suggest.pending
 	s.mu.Unlock()
 	if stopped {
-		// Stopped after it fired, before it got the queue: MatterQuiesce, or
+		// Stopped after it fired, before it got the queue: MatterClose, or
 		// a re-evaluation that found nothing due.
 		return
 	}

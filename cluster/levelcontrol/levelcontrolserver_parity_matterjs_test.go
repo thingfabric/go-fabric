@@ -17,7 +17,7 @@
 // The cases run on a MockServerNode in matter.js; the port runs them on a
 // fabrictest device (parity_matterjs_helpers_test.go). node.close is the
 // device's Stop, which quiesces every cluster server (bridge Stop,
-// contract.ClusterQuiescer). MockTime.timerCountFor counts the timers of
+// contract.Lifecycle). MockTime.timerCountFor counts the timers of
 // one name; the port gives the LevelControl server a fake clock of its own
 // and counts that clock's armed timers — the transition's step timer and
 // the CurrentLevel quieter's deferred report, matter.js's

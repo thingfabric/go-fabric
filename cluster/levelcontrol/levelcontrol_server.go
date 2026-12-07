@@ -309,7 +309,7 @@ type Server struct {
 	// engine.
 	changes cluster.AttributeChanges
 	quiet   *cluster.Quieter
-	// quiescing suppresses the quieter's report while MatterQuiesce drops
+	// quiescing suppresses the quieter's report while MatterClose drops
 	// the one it holds back.
 	quiescing atomic.Bool
 	// levelOrigin is the contract.Origin of the last level change, for the
@@ -365,7 +365,7 @@ var (
 	_ contract.ChangeNotifier          = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 	_ contract.AttributeReportNotifier = (*Server)(nil)
-	_ contract.ClusterQuiescer         = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
 )
 
 // NewServer constructs a LevelControl server over the host port in cfg.

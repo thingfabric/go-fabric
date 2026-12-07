@@ -7,9 +7,9 @@
 //
 // A server that leaves the topology — a reassembly that drops its
 // endpoint, the bridge's Stop — is told so through
-// contract.ClusterQuiescer.MatterQuiesce, which ends its timers so none
-// outlives the bridge's use of the server (contract/matter.go). A type
-// under cluster/ that runs a timer and declares no MatterQuiesce has no
+// contract.Lifecycle.MatterClose, which ends its timers and its background work, so
+// none outlives the bridge's use of the server (contract/matter.go). A type
+// under cluster/ that runs a timer and declares no MatterClose has no
 // way to be told; its timers run on after the server is gone.
 //
 // The rule is per named type and syntactic. A type runs a timer when
@@ -18,21 +18,21 @@
 //     method named AfterFunc, NewTimer or NewTicker, or time.After,
 //     time.Tick, time.Sleep, context.WithTimeout or context.WithDeadline;
 //   - or it embeds a type under cluster/ that runs a timer, or holds as
-//     a field a value of one that runs a timer and has no MatterQuiesce:
+//     a field a value of one that runs a timer and has no MatterClose:
 //     a helper such as cluster.Quieter or transition.Engine makes its
 //     holder a timer user, in whichever package the helper lives. A held
-//     type with a MatterQuiesce of its own (a back reference to a server,
+//     type with a MatterClose of its own (a back reference to a server,
 //     a sub-server) is not followed: whether the holder forwards to it is
 //     not a syntactic question.
 //
-// A type has MatterQuiesce when it declares one or embeds a type that has
+// A type has MatterClose when it declares one or embeds a type that has
 // one. A function without a receiver that runs a timer is held to the
-// package: some type of the package must have MatterQuiesce. The check
-// sees a timer and a MatterQuiesce, not whether the MatterQuiesce stops
+// package: some type of the package must have MatterClose. The check
+// sees a timer and a MatterClose, not whether the MatterClose stops
 // that timer, nor whether a timer outlives Stop at all — a timer every
 // path stops by itself needs no quiesce. Such a type is an entry of
 // [exceptions] with its reason. The list is exact: a new type with timers
-// and no MatterQuiesce fails, and so does an entry that no longer needs
+// and no MatterClose fails, and so does an entry that no longer needs
 // one.
 package quiescecheck
 
@@ -56,7 +56,7 @@ const repoRoot = "../.."
 const modulePath = "thingfabric.dev/go-fabric/"
 
 // exceptions are the types under cluster/ that run timers and have no
-// MatterQuiesce, keyed "dir.Type" ("dir.(func)" for a package's functions
+// MatterClose, keyed "dir.Type" ("dir.(func)" for a package's functions
 // without a receiver), with the reason each may. The helper types arm the
 // timer for a holder, which the rule holds instead; the others are what
 // the per-type rule found on 2026-11-16 (R2-P6-test-1508) in the units
@@ -67,8 +67,8 @@ var exceptions = map[string]string{
 	// rule holds instead.
 	"cluster.Quieter":                 "helper: the throttle of a quieter attribute; its holder quiesces it (Quieter.Stop)",
 	"cluster/transition.Engine":       "helper: the transition step timer; its holder quiesces it",
-	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterQuiesce stops each (quiet.go)",
-	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterQuiesce closes every one (s.atomic.closeAll)",
+	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterClose stops each (quiet.go)",
+	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterClose closes every one (s.atomic.closeAll)",
 	"cluster/core.otaIdleTimer":       "helper: the OTA requestor's BDX idle timer, held by otaHTTPSWriter",
 	"cluster/core.otaHTTPSWriter":     "holds otaIdleTimer: the OTA download's idle timeout",
 	// Found by the per-type rule (R2-P6-test-1508) and not read here for
@@ -94,7 +94,7 @@ var timerFuncs = map[string]map[string]bool{
 // typeFacts is what the walk finds about one named type.
 type typeFacts struct {
 	timers  []string // file:line of each timer the type's methods arm
-	quiesce bool     // declares MatterQuiesce
+	quiesce bool     // declares MatterClose
 	holds   []string // "dir.Type" keys of its field types under the walked tree
 	embeds  []string // "dir.Type" keys of its embedded types under the walked tree
 }
@@ -206,7 +206,7 @@ func analyze(base, root, modPrefix string) (map[string]*typeFacts, error) {
 					key = typeKey(d.Recv.List[0].Type)
 				}
 				facts := get(key)
-				if d.Recv != nil && d.Name.Name == "MatterQuiesce" {
+				if d.Recv != nil && d.Name.Name == "MatterClose" {
 					facts.quiesce = true
 				}
 				// A clock adapter's AfterFunc that hands the call on is a
@@ -263,8 +263,8 @@ func violations(types map[string]*typeFacts, exceptions map[string]string) []str
 			}
 		}
 		// A held value runs the holder's timer when it cannot be told
-		// itself: a helper that runs one and has no MatterQuiesce. A held
-		// server with its own MatterQuiesce — a back reference, or a
+		// itself: a helper that runs one and has no MatterClose. A held
+		// server with its own MatterClose — a back reference, or a
 		// server the bridge quiesces itself — is not the holder's.
 		for _, k := range f.holds {
 			if runs(k, seen) && !quiesces(k, map[string]bool{}) {
@@ -329,7 +329,7 @@ func violations(types map[string]*typeFacts, exceptions map[string]string) []str
 			if what == "" {
 				what = "through " + strings.Join(via, ", ")
 			}
-			out = append(out, fmt.Sprintf("%s runs timers (%s) and has no MatterQuiesce: implement contract.ClusterQuiescer so the timers end with the server, or add an exception with the reason none outlives it", key, what))
+			out = append(out, fmt.Sprintf("%s runs timers (%s) and has no MatterClose: implement contract.Lifecycle so the timers end with the server, or add an exception with the reason none outlives it", key, what))
 		case !needs && excepted:
 			out = append(out, key+" is an exception but no longer needs one: delete the entry")
 		}
@@ -358,7 +358,7 @@ func TestTimerTypesQuiesce(t *testing.T) {
 		}
 	}
 	if len(types) < 100 || quiescers == 0 {
-		t.Fatalf("%d types, %d with MatterQuiesce under cluster/: the walk broke", len(types), quiescers)
+		t.Fatalf("%d types, %d with MatterClose under cluster/: the walk broke", len(types), quiescers)
 	}
 	for _, v := range violations(types, exceptions) {
 		t.Error(v)
@@ -369,7 +369,7 @@ func TestTimerTypesQuiesce(t *testing.T) {
 // rule had (R2-P6-test-1508), on the fixture packages under testdata/: a
 // second type of a package whose other type quiesces, a type holding a
 // helper of another package that arms the timer, a goroutine waiting on
-// time.After; and it does not flag a type whose MatterQuiesce is promoted
+// time.After; and it does not flag a type whose MatterClose is promoted
 // from an embedded one.
 func TestTheGuardSeesEachGap(t *testing.T) {
 	t.Parallel()

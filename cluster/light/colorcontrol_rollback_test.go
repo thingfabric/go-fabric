@@ -86,7 +86,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 
 // TestColorQuiesceDropsQuieterReports holds R2-P6-fsm-1403: a report the
 // quieters hold back when the server is quiesced is dropped with its
-// timer, as LevelControl's MatterQuiesce drops its own.
+// timer, as LevelControl's MatterClose drops its own.
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
@@ -102,14 +102,14 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	if fc.Pending() == 0 {
 		t.Fatal("no report is held back; the test proves nothing")
 	}
-	s.MatterQuiesce()
+	_ = s.MatterClose(context.Background())
 	at := reports.Load()
 	fc.Advance(2 * time.Second)
 	if n := reports.Load() - at; n != 0 {
-		t.Errorf("%d report(s) after MatterQuiesce, want 0", n)
+		t.Errorf("%d report(s) after MatterClose, want 0", n)
 	}
 	if n := fc.Pending(); n != 0 {
-		t.Errorf("%d timer(s) armed after MatterQuiesce, want 0", n)
+		t.Errorf("%d timer(s) armed after MatterClose, want 0", n)
 	}
 	// The quieters stay usable.
 	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
