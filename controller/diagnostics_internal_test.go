@@ -56,7 +56,7 @@ func traced() (*Controller, *fakeMetrics) {
 }
 
 // only returns the one event of the trace, failing on another count.
-func only(t *testing.T, c *Controller) diag.Event {
+func only(t *testing.T, c *Controller) diagevent.Event {
 	t.Helper()
 	events := c.DiagnosticEvents()
 	if len(events) != 1 {

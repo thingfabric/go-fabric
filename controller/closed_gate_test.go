@@ -13,7 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
-	"thingfabric.dev/go-fabric/diag"
+	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/fabrictest"
 )
 
@@ -84,7 +84,7 @@ func TestMethodsAfterClose(t *testing.T) {
 	}
 	// A registration on a closed controller registers nothing; its
 	// unsubscribe is still callable.
-	c.OnDiagnosticEvent(func(diag.Event) {})()
+	c.OnDiagnosticEvent(func(diagevent.Event) {})()
 	c.OnCameraSignal(func(controller.CameraSignal) {})()
 }
 
@@ -116,7 +116,7 @@ func TestMethodsDuringClose(t *testing.T) {
 			_ = c.DiagnoseMDNS()
 		},
 		"observers": func() {
-			c.OnDiagnosticEvent(func(diag.Event) {})()
+			c.OnDiagnosticEvent(func(diagevent.Event) {})()
 			c.OnCameraSignal(func(controller.CameraSignal) {})()
 		},
 	}

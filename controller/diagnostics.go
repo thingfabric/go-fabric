@@ -145,7 +145,7 @@ func ageAt(now, t time.Time) time.Duration {
 // statuses and refused camera signals — each with an operator sentence
 // (diagevent.Kind…). Its size is [Config].Diagnostics. None once Close has
 // begun.
-func (c *Controller) DiagnosticEvents() []diag.Event {
+func (c *Controller) DiagnosticEvents() []diagevent.Event {
 	if _, ok := c.open(); !ok {
 		return nil
 	}
@@ -162,7 +162,7 @@ func (c *Controller) DiagnosticEvents() []diag.Event {
 // no queued variant: the controller keeps no ordered callback queue (the
 // node's OnDiagnosticEventAsync runs on one). It returns the unsubscribe
 // function; once Close has begun it registers nothing.
-func (c *Controller) OnDiagnosticEvent(fn func(diag.Event)) (unsubscribe func()) {
+func (c *Controller) OnDiagnosticEvent(fn func(diagevent.Event)) (unsubscribe func()) {
 	if _, ok := c.open(); !ok || fn == nil {
 		return func() {}
 	}

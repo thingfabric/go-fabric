@@ -29,14 +29,14 @@ import (
 
 // hasEvent reports whether events hold one of kind and severity whose
 // message contains part.
-func hasEvent(events []diag.Event, kind diagevent.Kind, severity diagevent.Severity, part string) bool {
-	return slices.ContainsFunc(events, func(e diag.Event) bool {
+func hasEvent(events []diagevent.Event, kind diagevent.Kind, severity diagevent.Severity, part string) bool {
+	return slices.ContainsFunc(events, func(e diagevent.Event) bool {
 		return e.Kind == kind && e.Severity == severity && strings.Contains(e.Message, part)
 	})
 }
 
 // connectedEvents counts the session events of a transition to Connected.
-func connectedEvents(events []diag.Event) int {
+func connectedEvents(events []diagevent.Event) int {
 	n := 0
 	for _, e := range events {
 		if e.Kind == diagevent.KindSession && e.Detail["state"] == "Connected" {
@@ -94,7 +94,7 @@ func TestControllerDiagnosticsOnASite(t *testing.T) {
 			t.Fatalf("no %s event %q in %+v", want.kind, want.part, events)
 		}
 	}
-	if !slices.IsSortedFunc(events, func(a, b diag.Event) int { return b.At.Compare(a.At) }) {
+	if !slices.IsSortedFunc(events, func(a, b diagevent.Event) int { return b.At.Compare(a.At) }) {
 		t.Fatal("the trace is not newest first")
 	}
 
@@ -131,7 +131,7 @@ func TestControllerPairingFailedInTrace(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	seen := make(chan bool, 64)
-	stop := c.OnDiagnosticEvent(func(e diag.Event) {
+	stop := c.OnDiagnosticEvent(func(e diagevent.Event) {
 		got := c.DiagnosticEvents()
 		seen <- len(got) > 0 && got[0].Message == e.Message
 	})
