@@ -41,7 +41,8 @@ func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5, DACSigner: opaqueDACSigner{key},
 	})
 	if err != nil {
@@ -83,10 +84,11 @@ func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: armedFailSafe(0), DACSigner: p384}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: armedFailSafe(0), DACSigner: p384}); err == nil {
 		t.Fatal("NewOperationalCredentials accepted a P-384 DAC signer")
 	}
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0),
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
 			return core.OpcredsAttestation{DACSigner: p384, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}, nil

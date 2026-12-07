@@ -15,7 +15,7 @@
 //     [NewAdministratorCommissioning],
 //     [NewNetworkCommissioning], [NewWiFiNetworkCommissioning],
 //     [NewThreadNetworkCommissioning], [NewOperationalCredentials],
-//     [NewAccessControlWith],
+//     [NewAccessControl],
 //     [NewGroupKeyManagement], [NewGroups],
 //     [NewGroupcast], [NewBinding], [NewCommissionerControl],
 //     [NewICDManagement].
@@ -23,14 +23,14 @@
 //     [NewBridgedDeviceBasicInformation], [NewIdentify], [NewFixedLabel],
 //     [NewUserLabel], [NewActions], [NewEcosystemInformation],
 //     [NewPowerSourceConfiguration].
-//   - Diagnostics: [NewGeneralDiagnostics], [NewGeneralDiagnosticsWith],
+//   - Diagnostics: [NewGeneralDiagnostics],
 //     [NewSoftwareDiagnostics], [NewEthernetNetworkDiagnostics],
 //     [NewWiFiNetworkDiagnostics], [NewDiagnosticLogs].
 //   - Time and localisation: [NewTimeSynchronization],
-//     [NewTimeSynchronizationWith], [NewLocalizationConfiguration],
+//     [NewLocalizationConfiguration],
 //     [NewTimeFormatLocalization], [NewUnitLocalization].
 //   - Scenes and messages: [NewScenesManagement] over a [ScenesState]
-//     ([NewScenesState], [NewPersistedScenesState]), [NewMessages].
+//     ([NewScenesState]), [NewMessages].
 //   - Software update: [NewOTASoftwareUpdateRequestor] (0x002A, built by
 //     node/ota.go) and [NewOTAProvider] (0x0029, built by
 //     node/ota_provider.go for a node or a controller), which asks an

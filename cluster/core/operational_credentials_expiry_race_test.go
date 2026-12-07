@@ -88,7 +88,7 @@ func TestOpcreds_ExpiryDuringAddNOC_RevertsTheFabric(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &stallingStore{restartStore: memstore.New(), armed: "AddFabric", entered: make(chan struct{}), release: make(chan struct{})}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestOpcreds_ExpiryDuringUpdateNOC_RestoresTheIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &stallingStore{restartStore: memstore.New(), entered: make(chan struct{}), release: make(chan struct{})}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func (c *drawnKeyCtx) Value(key any) any {
 func TestOpcreds_ExpiryDuringCSRRequest_LeavesNoPendingKey(t *testing.T) {
 	t.Parallel()
 	st := memstore.New()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,7 @@ func (s *sceneStore) table(t *testing.T) []core.SceneEntry {
 
 func persistedScenes(t *testing.T, store *sceneStore, light *sceneOnOff) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := core.NewPersistedScenesState(store.load, store.save)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: store.load, Save: store.save}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },

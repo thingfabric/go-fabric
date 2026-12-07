@@ -30,7 +30,7 @@ import (
 // again, and the next Off invalidates it (OnOffServer.ts:119-122 →
 // ScenesManagementServer.ts:966-975).
 func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	var light *onoff.Server
 	sm, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,

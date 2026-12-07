@@ -474,7 +474,6 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	// DiagnosticLogs hands logs over BDX on the requesting session
 	// (ADR 0021).
 	n.root.DiagnosticLogs.AttachExchangeOpener(n.br)
-	n.root.DiagnosticLogs.SetLogger(n.logger)
 	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil {
 		return nil, err
 	}

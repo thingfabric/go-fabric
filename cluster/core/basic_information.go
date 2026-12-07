@@ -191,7 +191,7 @@ var errBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BasicInf
 // Config carries the bridge's static identity. The fields map 1:1 to
 // the Matter BasicInformation attributes; non-empty values pass
 // through to the cluster as-is.
-type Config struct {
+type BasicInformationConfig struct {
 	DataModelRevision uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
 	VendorName        string
 	VendorID          datatype.VendorID
@@ -231,17 +231,17 @@ type Config struct {
 // NewBasicInformation constructs the cluster from cfg. Returns an
 // error when the mandatory fields (VendorID, ProductID) are missing or
 // zero-valued; an empty NodeLabel is the ProductName.
-func NewBasicInformation(cfg Config) (*BasicInformation, error) {
+func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) {
 	// VendorID must be a valid device identity: non-zero and within the
 	// CSA-assignable range. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:32
 	// (`vendorId === 0 || vendorId > 0xfff4` → ImplementationError); 0xFFF5-0xFFFF
 	// are reserved test/anchor IDs that are not valid product identities.
 	if cfg.VendorID == 0 || cfg.VendorID > 0xFFF4 {
-		return nil, fmt.Errorf("core: BasicInformation Config.VendorID 0x%04X is not a valid device identity; it must be in 0x0001-0xFFF4", cfg.VendorID)
+		return nil, fmt.Errorf("core: BasicInformationConfig.VendorID 0x%04X is not a valid device identity; it must be in 0x0001-0xFFF4", cfg.VendorID)
 	}
 	if cfg.ProductID == 0 {
-		return nil, errors.New("core: BasicInformation Config.ProductID must be non-zero")
+		return nil, errors.New("core: BasicInformationConfig.ProductID must be non-zero")
 	}
 	// A pinned UniqueID goes on the wire verbatim, so it has to satisfy
 	// the attribute's own constraint: Matter §11.1.5.13 caps UniqueID at
@@ -250,7 +250,7 @@ func NewBasicInformation(cfg Config) (*BasicInformation, error) {
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:42-44,
 	// and so does validateBasicInfoAttributes below.)
 	if len(cfg.UniqueID) > 32 {
-		return nil, fmt.Errorf("core: BasicInformation Config.UniqueID exceeds 32 utf-8 bytes (got %d)", len(cfg.UniqueID))
+		return nil, fmt.Errorf("core: BasicInformationConfig.UniqueID exceeds 32 utf-8 bytes (got %d)", len(cfg.UniqueID))
 	}
 	loc := cfg.Location
 	if loc == "" {
@@ -483,7 +483,7 @@ func SoftwareVersionFromString(version string) uint32 {
 // configurations caught at construction time. All checks are defensive and
 // advisory — none block construction, and each has a printable fallback, so
 // they log at debug rather than warn to avoid operational noise.
-func validateBasicInfoAttributes(cfg Config, log *slog.Logger) {
+func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 	if cfg.UniqueID != "" && cfg.UniqueID == cfg.SerialNumber {
 		log.Debug("matter.basic_information.validate",
 			slog.String("field", "UniqueID/SerialNumber"),

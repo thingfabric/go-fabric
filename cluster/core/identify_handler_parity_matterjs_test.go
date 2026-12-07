@@ -65,8 +65,7 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 		t.Run(entry.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
-			id := core.NewIdentify()
-			id.SetClock(clk)
+			id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 			t.Cleanup(id.Close)
 			h := &recordingIdentify{}
 			id.SetHandler(h)
@@ -103,7 +102,7 @@ func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 
 	t.Run("a refusing handler refuses the write", func(t *testing.T) {
 		t.Parallel()
-		id := core.NewIdentify()
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 		t.Cleanup(id.Close)
 		id.SetHandler(&recordingIdentify{refuse: contract.StatusError{Status: uint8(im.StatusBusy)}})
 		_, err := id.MatterWrite(ctx, 0x0000, uint64(5))
@@ -179,8 +178,7 @@ func TestIdentifyCountdownStopDoesNotOvertakeAWrite(t *testing.T) {
 		t.Run(entry.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
-			id := core.NewIdentify()
-			id.SetClock(clk)
+			id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 			t.Cleanup(id.Close)
 			h := &tickingIdentify{clk: clk, during: 10, stopped: make(chan struct{})}
 			id.SetHandler(h)

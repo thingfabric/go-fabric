@@ -31,11 +31,11 @@ func (unreadableSettings) GetSetting(context.Context, string) (value string, fou
 // events and attribute reports, and starts it once.
 func tsStarted(t *testing.T, cfg core.TimeSynchronizationConfig, now time.Time) (*core.TimeSynchronization, *tsEvents, *[][]datatype.AttributeID) {
 	t.Helper()
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	cfg.Clock = clocktest.New(now)
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.SetClock(clocktest.New(now))
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
 	var changes [][]datatype.AttributeID
@@ -143,11 +143,10 @@ func TestTimeSyncStartEventOncePerStart(t *testing.T) {
 // DSTTableEmpty comes before the command's own event.
 func TestTimeSyncStartEventFirstOnFirstUse(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone | tsdef.FeatureTimeSyncClient, Store: &tsSettings{}})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone | tsdef.FeatureTimeSyncClient, Store: &tsSettings{}, Clock: clocktest.New(tsNow)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.SetClock(clocktest.New(tsNow))
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
 	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })

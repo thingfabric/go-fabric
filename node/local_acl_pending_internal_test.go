@@ -34,7 +34,7 @@ func TestLocalOperateEntrySkipsAFabricAnAddNOCHasNotCommitted(t *testing.T) {
 		return idx
 	}
 	pending, committed := add(1, store.FabricPendingAdd), add(2, store.FabricCommitted)
-	acl, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: st})
+	acl, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -153,7 +153,7 @@ func (c *crashingStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex
 // crashed one left in the store.
 func restartOpcreds(t *testing.T, st restartStore) *core.OperationalCredentials {
 	t.Helper()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials after the restart: %v", err)
 	}
@@ -164,7 +164,7 @@ func restartOpcreds(t *testing.T, st restartStore) *core.OperationalCredentials 
 func addNOCWrites(t *testing.T, open func(*testing.T) restartStore) int {
 	t.Helper()
 	cs := &crashingStore{restartStore: open(t), crashAfter: -1}
-	oc, err := core.NewOperationalCredentials(cs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: cs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func testRestartRevertsAddNOC(t *testing.T, open func(*testing.T) restartStore) 
 			ctx := context.Background()
 			inner := open(t)
 			cs := &crashingStore{restartStore: inner, crashAfter: crashAfter}
-			oc, err := core.NewOperationalCredentials(cs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: cs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -280,7 +280,7 @@ func TestOpcreds_RestartAfterCommissioningComplete_KeepsFabric(t *testing.T) {
 func testRestartKeepsFabric(t *testing.T, st restartStore) {
 	t.Helper()
 	ctx := context.Background()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +317,7 @@ func testRestartRevertsUpdateNOC(t *testing.T, open func(*testing.T) restartStor
 		ctx := context.Background()
 		inner = open(t)
 		cs := &crashingStore{restartStore: inner, crashAfter: -1}
-		oc, err := core.NewOperationalCredentials(cs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: cs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -399,7 +399,8 @@ func TestOpcreds_RemoveFabricStoreFailureAfterLeaving(t *testing.T) {
 	ctx := context.Background()
 	var logs syncBuffer
 	st := failingRemoveStore{memstore.New()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            st,
 		SupportedFabrics: 5, FailSafe: armedFailSafe(0),
 		Logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo})),
 	})
@@ -463,7 +464,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 	}
 	commissioned := func(t *testing.T, st restartStore) (*core.OperationalCredentials, *ecdsa.PrivateKey, mstore.FabricRecord) {
 		t.Helper()
-		oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 		if err != nil {
 			t.Fatal(err)
 		}

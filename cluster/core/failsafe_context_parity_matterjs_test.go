@@ -32,7 +32,7 @@ import (
 func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) uint8 {
 	t.Helper()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

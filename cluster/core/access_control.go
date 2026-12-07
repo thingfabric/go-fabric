@@ -40,7 +40,7 @@ import (
 // new fabric down via RemoveFabric.
 type AccessControl struct {
 	store ACLStoreFacade
-	// log is the logger [AccessControl.SetLogger] stored; nil is slog.Default().
+	// log is [AccessControlConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
 	// writeMu serialises a controller's writes of Acl and Extension: one
@@ -335,10 +335,12 @@ type ACLTargetStruct struct {
 	DeviceType *datatype.DeviceTypeID   // null ⇒ any device type
 }
 
-// AccessControlConfig drives [NewAccessControlWith].
+// AccessControlConfig drives [NewAccessControl].
 type AccessControlConfig struct {
 	// Store is the ACL store; required.
 	Store ACLStoreFacade
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
 	// Limits are the capacity attributes and the limits an ACL write is
 	// held to; a zero field is its default. A field outside its range
 	// ([AccessControlLimits]) is refused at construction: the attributes
@@ -347,11 +349,11 @@ type AccessControlConfig struct {
 	Limits AccessControlLimits
 }
 
-// NewAccessControlWith returns the AccessControl server on cfg.Store with
+// NewAccessControl returns the AccessControl server on cfg.Store with
 // cfg.Limits: the stored Extension entries are loaded and the fabrics
 // holding Acl rows marked, under ctx. A config without a store, or with a
 // limit outside its range, is refused with an error naming it.
-func NewAccessControlWith(ctx context.Context, cfg AccessControlConfig) (*AccessControl, error) {
+func NewAccessControl(ctx context.Context, cfg AccessControlConfig) (*AccessControl, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("core: AccessControl needs a store")
 	}
@@ -359,6 +361,7 @@ func NewAccessControlWith(ctx context.Context, cfg AccessControlConfig) (*Access
 		return nil, err
 	}
 	a := &AccessControl{store: cfg.Store, limits: cfg.Limits}
+	a.log.Store(cfg.Logger)
 	a.loadExtensions(ctx)
 	a.loadACLHeld(ctx)
 	return a, nil
@@ -1769,10 +1772,6 @@ func extensionsEqual(a, b []AccessControlExtensionEntry) bool {
 	}
 	return true
 }
-
-// SetLogger routes the server's diagnostics to l; nil restores
-// slog.Default(). Safe at any time (ADR 0026 P9).
-func (a *AccessControl) SetLogger(l *slog.Logger) { a.log.Store(l) }
 
 // logger is the server's logger; a value without SetLogger logs through
 // slog.Default().

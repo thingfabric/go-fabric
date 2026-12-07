@@ -227,12 +227,28 @@ func matterEpochMicros(t time.Time) uint64 {
 	return uint64(micros)
 }
 
-// NewDiagnosticLogs returns a cluster server with the boot epoch
-// stamped to "now" — the TimeSinceBoot a [LogProvider]'s response carries
-// counts from this point. Operators that need a precise boot epoch can
-// override it via [DiagnosticLogs.SetBootEpoch].
-func NewDiagnosticLogs() *DiagnosticLogs {
-	return &DiagnosticLogs{bootEpoch: clock.System{}.Now(), clock: clock.System{}, logger: slog.Default()}
+// DiagnosticLogsConfig is a DiagnosticLogs server's configuration.
+type DiagnosticLogsConfig struct {
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
+	// Clock is the clock the log timestamps are read from; nil is
+	// [clock.System].
+	Clock clock.Clock
+	// BootEpoch is the instant a [LogProvider]'s TimeSinceBoot counts
+	// from; the zero time is the construction's, on Clock.
+	BootEpoch time.Time
+}
+
+// NewDiagnosticLogs returns a DiagnosticLogs server with cfg.
+func NewDiagnosticLogs(cfg DiagnosticLogsConfig) (*DiagnosticLogs, error) {
+	d := &DiagnosticLogs{clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch}
+	if d.logger == nil {
+		d.logger = slog.Default()
+	}
+	if d.bootEpoch.IsZero() {
+		d.bootEpoch = d.clock.Now()
+	}
+	return d, nil
 }
 
 // AttachProvider wires a byte-slice log source; a provider that is also a
@@ -268,26 +284,6 @@ func (d *DiagnosticLogs) AttachExchangeOpener(o BDXExchangeOpener) {
 	d.mu.Unlock()
 }
 
-// SetLogger sets the server's logger; nil is slog.Default().
-func (d *DiagnosticLogs) SetLogger(l *slog.Logger) {
-	if l == nil {
-		l = slog.Default()
-	}
-	d.mu.Lock()
-	d.logger = l
-	d.mu.Unlock()
-}
-
-// SetClock sets the clock the log timestamps are read from and restamps
-// the boot epoch to that clock's now; nil is [clock.System]. Call it
-// before [DiagnosticLogs.SetBootEpoch].
-func (d *DiagnosticLogs) SetClock(c clock.Clock) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.clock = clock.Or(c)
-	d.bootEpoch = d.clock.Now()
-}
-
 // SetUTCClock couples the logs' UTCTimeStamp to the node's
 // TimeSynchronization: utc returns its UTC time, false while it is null,
 // and a collected log then carries no UTCTimeStamp — TimeSinceBoot
@@ -301,15 +297,6 @@ func (d *DiagnosticLogs) SetClock(c clock.Clock) {
 func (d *DiagnosticLogs) SetUTCClock(utc func() (time.Time, bool)) {
 	d.mu.Lock()
 	d.utcClock = utc
-	d.mu.Unlock()
-}
-
-// SetBootEpoch overrides the timestamp a [LogProvider]'s TimeSinceBoot is
-// computed against. Most operators won't need this; default is the
-// cluster construction time.
-func (d *DiagnosticLogs) SetBootEpoch(t time.Time) {
-	d.mu.Lock()
-	d.bootEpoch = t
 	d.mu.Unlock()
 }
 

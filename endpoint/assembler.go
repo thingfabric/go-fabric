@@ -67,7 +67,7 @@ type Config struct {
 	RootDeviceConditions []string
 	// Clock is the time source of the stateful servers the assembler
 	// builds per bridged endpoint — the Identify server's IdentifyTime
-	// countdown (cluster/core.Identify.SetClock); nil is [clock.System].
+	// countdown (cluster/core.IdentifyConfig.Clock); nil is [clock.System].
 	// A node passes its own (node.Config.Clock).
 	Clock clock.Clock
 }

@@ -21,8 +21,7 @@ import (
 func TestIdentify_CloseWaitsForTheCountdown(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC))
-	id := core.NewIdentify()
-	id.SetClock(clk)
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(600)); err != nil {
 		t.Fatalf("MatterInvoke(Identify): %v", err)
 	}

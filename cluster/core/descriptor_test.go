@@ -24,12 +24,7 @@ import (
 
 func defaultDescriptor(t *testing.T) *core.Descriptor {
 	t.Helper()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-		[]datatype.ClusterID{0x001D, 0x001E},
-		[]datatype.ClusterID{},
-		[]datatype.EndpointNumber{1, 2},
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D, 0x001E}, ClientList: []datatype.ClusterID{}, PartsList: []datatype.EndpointNumber{1, 2}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -38,7 +33,7 @@ func defaultDescriptor(t *testing.T) *core.Descriptor {
 
 func TestDescriptor_NewEmptyDeviceTypes(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewDescriptor(nil, nil, nil, nil)
+	_, err := core.NewDescriptor(core.DescriptorConfig{})
 	if err == nil {
 		t.Fatal("expected error for empty deviceTypes, got nil")
 	}
@@ -46,7 +41,7 @@ func TestDescriptor_NewEmptyDeviceTypes(t *testing.T) {
 
 func TestDescriptor_NewEmptySliceDeviceTypes(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewDescriptor([]descdef.DeviceTypeStruct{}, nil, nil, nil)
+	_, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{}})
 	if err == nil {
 		t.Fatal("expected error for empty deviceTypes slice, got nil")
 	}
@@ -272,12 +267,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 // updating the list.
 func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
-		[]datatype.ClusterID{0xDEAD}, // static list — must be ignored when provider is set
-		nil,
-		nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}}, ServerList: []datatype.ClusterID{0xDEAD}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -326,12 +316,7 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 // wiring a closure.
 func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
-		[]datatype.ClusterID{0x001D, 0x001F},
-		nil,
-		nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}}, ServerList: []datatype.ClusterID{0x001D, 0x001F}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -347,12 +332,7 @@ func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 
 func TestDescriptor_SetPartsListProvider(t *testing.T) {
 	t.Parallel()
-	desc, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0013, Revision: 3}},
-		[]datatype.ClusterID{},
-		[]datatype.ClusterID{},
-		[]datatype.EndpointNumber{},
-	)
+	desc, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0013, Revision: 3}}, ServerList: []datatype.ClusterID{}, ClientList: []datatype.ClusterID{}, PartsList: []datatype.EndpointNumber{}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -427,10 +407,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 			servers[i] = datatype.ClusterID(0x1000 + i)
 			parts[i] = datatype.EndpointNumber(1 + i)
 		}
-		d, err := core.NewDescriptor(
-			[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-			servers, []datatype.ClusterID{}, parts,
-		)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}}, ServerList: servers, ClientList: []datatype.ClusterID{}, PartsList: parts})
 		if err != nil {
 			t.Fatalf("NewDescriptor: %v", err)
 		}
@@ -465,7 +442,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 // when either changes, never the sentinel.
 func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x16, Revision: 4}}, nil, nil, nil)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x16, Revision: 4}}})
 	if err != nil {
 		t.Fatal(err)
 	}

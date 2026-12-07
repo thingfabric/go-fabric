@@ -36,7 +36,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	idx := resp.(core.NOCResponse).FabricIndex
 
 	// The controller provisions a group before CommissioningComplete.
-	gkm, err := core.NewGroupKeyManagement(st, core.GroupKeyMgmtConfig{Groups: mgr})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}

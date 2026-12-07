@@ -157,7 +157,7 @@ func (e *faultEvents) take() []faultEmitted {
 // lists enabled and empty, the change events recorded.
 func newFaultDevice(t *testing.T) (*GeneralDiagnostics, *faultHost, *faultEvents) {
 	t.Helper()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	host := &faultHost{}
 	events := &faultEvents{}
 	g.SetMatterEventEmitter(events)
@@ -294,7 +294,7 @@ func TestGeneralDiagnosticsFaultsParityMatterJS(t *testing.T) {
 // one they join the attribute and event lists.
 func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 	t.Parallel()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	for _, a := range gendiagFaultAttrs {
 		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok || slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X served without a fault port", a)
@@ -332,7 +332,7 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 	const sensor = uint8(gendiagdef.HardwareFaultSensor)
 	t.Run("fires under the host's own lock", func(t *testing.T) {
 		t.Parallel()
-		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 		events := &faultEvents{}
 		g.SetMatterEventEmitter(events)
 		host := &faultHost{underLock: true}
@@ -343,7 +343,7 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 	})
 	t.Run("fires synchronously on subscribe", func(t *testing.T) {
 		t.Parallel()
-		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 		host := &faultHost{onSubscribe: true, faults: contract.Faults{Hardware: []uint8{sensor}}}
 		g.SetFaultSource(host)
 		settle(t, g)

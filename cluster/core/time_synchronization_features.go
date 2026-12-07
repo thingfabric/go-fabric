@@ -49,6 +49,8 @@ type TimeSynchronizationConfig struct {
 	// [timesyncdef.FeatureTimeSyncClient] (TSC). Zero serves UTCTime and
 	// Granularity only.
 	Features timesyncdef.Feature
+	// Clock is the clock the node's UTC runs on; nil is [clock.System].
+	Clock clock.Clock
 	// TimeZoneDatabase is the TimeZoneDatabase attribute (TZ): what the
 	// node knows of time-zone names; nil is None, chip's
 	// StartupConfiguration default (TimeSynchronizationCluster.h:93).
@@ -148,13 +150,15 @@ type timeSyncState struct {
 	ntpServer     bool
 }
 
-// NewTimeSynchronizationWith returns the server with cfg's features. It
+// NewTimeSynchronization returns the server with cfg's features; the
+// zero config serves no feature: UTCTime, Granularity and TimeSource of
+// the node's UTC, SetUTCTime. It
 // does no I/O: [TimeSynchronization.MatterStart] loads the stored state,
 // as chip's Startup does (:333-353), or the first command or change of the
 // node's UTC does when no start came first; until then the server serves
 // the defaults — no trusted time source, the one default time zone
 // (offset 0) and no DST offsets.
-func NewTimeSynchronizationWith(cfg TimeSynchronizationConfig) (*TimeSynchronization, error) {
+func NewTimeSynchronization(cfg TimeSynchronizationConfig) (*TimeSynchronization, error) {
 	known := timesyncdef.FeatureTimeZone | timesyncdef.FeatureNtpClient | timesyncdef.FeatureNtpServer | timesyncdef.FeatureTimeSyncClient
 	if cfg.Features&^known != 0 {
 		return nil, fmt.Errorf("core: TimeSynchronization feature 0x%X is not one of TZ, NTPC, NTPS, TSC", uint32(cfg.Features&^known))
@@ -164,6 +168,7 @@ func NewTimeSynchronizationWith(cfg TimeSynchronizationConfig) (*TimeSynchroniza
 		return nil, fmt.Errorf("core: TimeSynchronization: %w", err)
 	}
 	t := &TimeSynchronization{inst: inst, cfg: cfg}
+	t.clock.Store(cfg.Clock)
 	t.state.ntpServer = cfg.NTPServerAvailable
 	t.state.timeZone = defaultTimeZone()
 	return t, nil

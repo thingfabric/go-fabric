@@ -37,7 +37,7 @@ func (s *failOnceAuxSourceA1) AuxiliaryACL(ctx context.Context, f datatype.Fabri
 // the reader's.
 func TestAuxiliarySyncOwedByAFailedReadRunsAtTheNextReadA1(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

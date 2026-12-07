@@ -179,7 +179,7 @@ func bareEndpoint(id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, 
 	for _, srv := range servers {
 		serverList = append(serverList, srv.MatterDescribe().ID)
 	}
-	desc, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, serverList, nil, nil)
+	desc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, ServerList: serverList})
 	if err != nil {
 		return nil, err
 	}

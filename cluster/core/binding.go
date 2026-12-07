@@ -170,9 +170,18 @@ const bindingMaxEntriesPerFabric = bindingMaxEntries / 4
 // sentinel encoding of the absent fields.
 var bindingInst = mustInstance(bindingdef.Definition, specserver.Selection{})
 
-// NewBinding returns a Binding cluster server with an empty list.
-func NewBinding() *Binding {
-	return &Binding{bindings: []TargetStruct{}}
+// NewBinding returns a Binding cluster server: an empty list, or the one
+// cfg.Load restores, kept through cfg.Save and checked against
+// cfg.Fabrics ([Binding.Persist]); the zero config keeps the list in
+// memory and has no fabric source yet.
+func NewBinding(cfg BindingConfig) (*Binding, error) {
+	b := &Binding{bindings: []TargetStruct{}}
+	if cfg.Load != nil || cfg.Save != nil || cfg.Fabrics != nil {
+		if err := b.Persist(cfg); err != nil {
+			return nil, err
+		}
+	}
+	return b, nil
 }
 
 // BindingConfig keeps a Binding server's list across restarts: the
@@ -196,7 +205,10 @@ type BindingConfig struct {
 }
 
 // Persist restores the list cfg.Load returns and saves every later change
-// through cfg.Save — a write, and a removed fabric's entries
+// — [NewBinding]'s restore for a server built before its store is known:
+// the endpoint assembler builds the server, the node persists it once the
+// endpoint's stable key is (late binding). It
+// saves through cfg.Save — a write, and a removed fabric's entries
 // ([Binding.RemoveFabric]). Call it before the server's entries are
 // registered with a binding manager: matter.js's BindingServer registers
 // the entries its restored state holds when it initialises

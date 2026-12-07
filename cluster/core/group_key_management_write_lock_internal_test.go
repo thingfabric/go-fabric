@@ -64,7 +64,7 @@ func TestGroupKeyMapEveryWriterHoldsWriteMu(t *testing.T) {
 		t.Fatal(err)
 	}
 	probe := &gkmWriteLockProbe{Store: mem}
-	g, err := NewGroupKeyManagement(probe, GroupKeyMgmtConfig{})
+	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: probe})
 	if err != nil {
 		t.Fatal(err)
 	}

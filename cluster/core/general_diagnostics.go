@@ -83,7 +83,7 @@ type GeneralDiagnostics struct {
 	// endpoint and emitter. opMu is taken after it.
 	mu sync.RWMutex
 
-	// log is the server's logger, set by [GeneralDiagnostics.SetLogger].
+	// log is [GeneralDiagnosticsConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
 	clock      clock.Clock
@@ -131,7 +131,7 @@ type GeneralDiagnostics struct {
 	upTimeHighWater atomic.Int64
 
 	// noDataModelTest is a feature selection without DMTEST
-	// ([NewGeneralDiagnosticsWith]); fixed at construction.
+	// ([GeneralDiagnosticsConfig].Features); fixed at construction.
 	noDataModelTest bool
 
 	// opSession is the operational time this process counted up to the
@@ -342,45 +342,46 @@ type GeneralDiagnosticsFeatures struct {
 	DataModelTest bool
 }
 
-// NewGeneralDiagnostics returns the cluster with startTime captured
-// at construction and the DataModelTest feature, matter.js's default
-// selection (GeneralDiagnosticsServer.ts:51-52, "because we use
-// MaxPathsPerInvoke > 1 by default"). bootReason is supplied by the
-// daemon's bootstrap (typically [BootReasonPowerOnReboot] for cold start,
-// or [BootReasonSoftwareUpdate] after an OTA).
-func NewGeneralDiagnostics(bootReason uint8) *GeneralDiagnostics {
-	return NewGeneralDiagnosticsWith(bootReason, GeneralDiagnosticsFeatures{DataModelTest: true})
+// GeneralDiagnosticsConfig is a GeneralDiagnostics server's
+// configuration.
+type GeneralDiagnosticsConfig struct {
+	// BootReason is the BootReason attribute, supplied by the host's
+	// bootstrap (typically [BootReasonPowerOnReboot] for a cold start, or
+	// [BootReasonSoftwareUpdate] after an OTA).
+	BootReason uint8
+	// Features is the feature selection — matter.js
+	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
+	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52,
+	// "because we use MaxPathsPerInvoke > 1 by default"); a pointer to the
+	// zero value selects none.
+	Features *GeneralDiagnosticsFeatures
+	// Clock is the clock the server counts its uptime on, from the
+	// construction's now; nil is [clock.System].
+	Clock clock.Clock
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
 }
 
-// NewGeneralDiagnosticsWith is [NewGeneralDiagnostics] with a feature
-// selection of the host's own — matter.js GeneralDiagnosticsServer.with(…);
-// the zero value selects none.
-func NewGeneralDiagnosticsWith(bootReason uint8, features GeneralDiagnosticsFeatures) *GeneralDiagnostics {
+// NewGeneralDiagnostics returns the server with cfg, its uptime counted
+// from the construction.
+func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, error) {
+	features := GeneralDiagnosticsFeatures{DataModelTest: true}
+	if cfg.Features != nil {
+		features = *cfg.Features
+	}
 	g := &GeneralDiagnostics{
-		clock:           clock.System{},
-		bootReason:      bootReason,
+		clock:           clock.Or(cfg.Clock),
+		bootReason:      cfg.BootReason,
 		noDataModelTest: !features.DataModelTest,
 	}
+	g.log.Store(cfg.Logger)
 	g.startTime = g.clock.Now()
 	g.opLast = g.startTime
 	g.ifWatch = netwatch.New(g.currentClock, g.interfaceSnapshot, g.interfacesChanged)
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 does not
 	// produce false-positive cache hits.
 	g.dataVersion.Bump()
-	return g
-}
-
-// SetClock sets the clock the server counts its uptime on and restarts
-// the count from that clock's now; nil is [clock.System]. Call it right
-// after [NewGeneralDiagnostics], before the persisted counters are set.
-func (g *GeneralDiagnostics) SetClock(c clock.Clock) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.clock = clock.Or(c)
-	g.startTime = g.clock.Now()
-	g.opMu.Lock()
-	g.opSession, g.opLast = 0, g.startTime
-	g.opMu.Unlock()
+	return g, nil
 }
 
 // UpTimeSeconds returns the seconds elapsed since the cluster was
@@ -1560,10 +1561,6 @@ func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
 	g.changes.Notify(gendiagAttrNetworkInterfaces)
 }
-
-// SetLogger sets the logger the server's diagnostics go to; nil is
-// slog.Default(). It is safe to call at any time.
-func (g *GeneralDiagnostics) SetLogger(l *slog.Logger) { g.log.Store(l) }
 
 // logger is the GeneralDiagnostics's logger, slog.Default() until SetLogger gives it one.
 func (g *GeneralDiagnostics) logger() *slog.Logger {

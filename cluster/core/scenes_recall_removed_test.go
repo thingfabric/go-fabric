@@ -51,7 +51,7 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			light := &hookOnOff{}
-			st := core.NewScenesState(nil)
+			st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 			s, err := core.NewScenesManagement(core.ScenesConfig{
 				State:       st,
 				Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },

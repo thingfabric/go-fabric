@@ -17,7 +17,7 @@ func TestValidateBasicInfoNamesTheSerialNumberCheck(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	validateBasicInfoAttributes(Config{VendorID: 0xFFF1, ProductID: 0x8001, SerialNumber: "FFF1-8001", UniqueID: "0123456789abcdef0123456789abcdef"}, log)
+	validateBasicInfoAttributes(BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, SerialNumber: "FFF1-8001", UniqueID: "0123456789abcdef0123456789abcdef"}, log)
 	if got := buf.String(); !strings.Contains(got, "class identifier") || strings.Contains(got, "UniqueID and SerialNumber are identical") {
 		t.Errorf("log %q", got)
 	}

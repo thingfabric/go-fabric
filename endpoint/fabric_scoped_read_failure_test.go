@@ -164,7 +164,7 @@ func twoFabricStore(t *testing.T) *store.Store {
 // root endpoint.
 func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatcher {
 	t.Helper()
-	acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,11 +172,11 @@ func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatch
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{Groups: mgr})
+	gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{FailSafe: failsafetest.Control(t)})
+	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: st, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

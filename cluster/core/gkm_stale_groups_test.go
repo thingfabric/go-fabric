@@ -54,7 +54,7 @@ func TestGKMStoredChangeSucceedsAndTheStaleGroupStateIsReloaded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestGKMKeySetWriteNullKeyWithAStartTimeIsInvalidCommand(t *testing.T) {
 			EpochStartTime2:        spec.Nullable[uint64]{Null: true},
 		}}
 	}
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func (s *gatedListStore) ListGroupKeySets(ctx context.Context, fabricIndex datat
 func TestGKMConcurrentKeySetWritesKeepTheBudget(t *testing.T) {
 	t.Parallel()
 	st := &gatedListStore{fakeStore: newFakeStore(), entered: make(chan struct{})}
-	gkm, err := core.NewGroupKeyManagement(st, core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 2})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, MaxGroupKeysPerFabric: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 			}).AddFabric(ctx, mstore.FabricRecord{FabricID: 0xA, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}
-			gkm, err := core.NewGroupKeyManagement(st, core.GroupKeyMgmtConfig{})
+			gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -245,7 +245,7 @@ func TestGKMFailedReloadAfterARemovalFailsClosed(t *testing.T) {
 	}
 	var announced atomic.Int32
 	mgr.OnMembershipChanged(func() { announced.Add(1) })
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr, Clock: clk})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +429,7 @@ func newGatedGKM(t *testing.T, clk *clocktest.Fake) (*core.GroupKeyManagement, *
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr, Clock: clk})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -33,7 +33,7 @@ import (
 func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, ctl := range []*core.FailSafeControl{nil, {}} {
-		if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: ctl, SupportedFabrics: 5}); err == nil {
+		if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: ctl, SupportedFabrics: 5}); err == nil {
 			t.Fatalf("NewOperationalCredentials with FailSafe %v succeeded, want an error", ctl)
 		}
 	}
@@ -50,7 +50,7 @@ func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
@@ -92,7 +92,8 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var armed atomic.Bool
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+				Store:            newFakeStore(),
 				SupportedFabrics: 5,
 				FailSafe: core.FuncFailSafe(func() (datatype.FabricIndex, bool) {
 					if armed.Load() {

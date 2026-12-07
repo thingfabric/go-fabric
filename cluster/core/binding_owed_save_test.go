@@ -40,7 +40,7 @@ func (s *owedBindingStore) config() BindingConfig {
 
 func persistedBinding(t *testing.T, s *owedBindingStore) *Binding {
 	t.Helper()
-	b := NewBinding()
+	b := mustNew(NewBinding(BindingConfig{}))
 	if err := b.Persist(s.config()); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			s := &owedBindingStore{}
 			cfg := s.config()
 			cfg.Fabrics = owedFabrics{1}
-			b := NewBinding()
+			b := mustNew(NewBinding(BindingConfig{}))
 			if err := b.Persist(cfg); err != nil {
 				t.Fatal(err)
 			}
@@ -192,7 +192,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 		return inner(l)
 	}
 	cfg.Fabrics = owedFabrics{3}
-	b := NewBinding()
+	b := mustNew(NewBinding(BindingConfig{}))
 	if err := b.Persist(cfg); err != nil {
 		t.Fatal(err)
 	}

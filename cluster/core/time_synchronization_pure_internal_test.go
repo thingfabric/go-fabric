@@ -46,7 +46,7 @@ func TestLocalTimeReadAnswersWhatSettlingLeaves(t *testing.T) {
 				name := fmt.Sprintf("%s/%s/+%dm", zn, dn, step*30)
 				clk := clocktest.New(start.Add(time.Duration(step) * 30 * time.Minute)) //nolint:gosec // small
 				srv := &TimeSynchronization{}
-				srv.SetClock(clk)
+				srv.clock.Store(clk)
 				srv.state.timeZone = append([]tsdef.TimeZoneStruct(nil), tz...)
 				srv.state.dstOffset = append([]tsdef.DSTOffsetStruct(nil), dst...)
 				srv.mu.Lock()

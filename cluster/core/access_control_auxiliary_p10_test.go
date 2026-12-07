@@ -24,7 +24,7 @@ func TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric(t *testing.T) {
 	t.Parallel()
 	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xA1})
 	for _, failInitial := range []bool{false, true} {
-		ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 		if err != nil {
 			t.Fatal(err)
 		}

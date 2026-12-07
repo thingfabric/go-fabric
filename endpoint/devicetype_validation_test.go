@@ -478,7 +478,7 @@ func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...da
 	for _, id := range deviceTypes {
 		dts = append(dts, descdef.DeviceTypeStruct{DeviceType: id, Revision: 1})
 	}
-	d, err := mattercore.NewDescriptor(dts, nil, clients, nil)
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: dts, ClientList: clients})
 	if err != nil {
 		t.Fatal(err)
 	}

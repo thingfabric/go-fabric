@@ -33,7 +33,7 @@ func (h *lateFaultHost) OnMatterValueChanged(cb func()) func() {
 func TestGeneralDiagnosticsFaultsChangedWhileAttaching(t *testing.T) {
 	t.Parallel()
 	sensor := uint8(gendiagdef.HardwareFaultSensor)
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	t.Cleanup(g.Stop)
 	host := &lateFaultHost{late: contract.Faults{Hardware: []uint8{sensor}}}
 	g.SetFaultSource(host)

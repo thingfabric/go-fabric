@@ -263,7 +263,8 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 		TermsAndConditions: tc,
 		Clock:              clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)),
 	})
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            st,
 		SupportedFabrics: 5,
 		FailSafe:         gc.Ctl(),
 	})
@@ -315,7 +316,7 @@ func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.Fabri
 // restartRow is the node coming back up on what the store holds.
 func restartRow(t *testing.T, st core.StoreFacade) *core.OperationalCredentials {
 	t.Helper()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials after the restart: %v", err)
 	}
@@ -564,7 +565,7 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := newRowStore(memstore.New())
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 1, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 1, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

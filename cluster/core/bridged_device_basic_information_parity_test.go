@@ -225,13 +225,10 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	// Verify the Descriptor cluster's DeviceTypeList for a bridged endpoint
 	// contains BridgedNode (0x0013) per the BridgeTest.ts contract.
 	// We use the Descriptor directly since it stores the device-type list.
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{
-			{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
-			{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)
-		},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{
+		{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
+		{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)
+	}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}

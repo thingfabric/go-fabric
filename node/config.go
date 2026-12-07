@@ -211,7 +211,7 @@ type Config struct {
 	// leaves it off the root.
 	TimeSynchronization TimeSynchronization
 	// GeneralDiagnosticsFeatures selects the root GeneralDiagnostics'
-	// features (mattercore.NewGeneralDiagnosticsWith); nil keeps
+	// features (mattercore.GeneralDiagnosticsConfig.Features); nil keeps
 	// matter.js's default selection, DataModelTest
 	// (GeneralDiagnosticsServer.ts:51-52). Without DataModelTest a
 	// Limits.MaxPathsPerInvoke above one fails [Node.Start]

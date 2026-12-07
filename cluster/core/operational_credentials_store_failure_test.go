@@ -65,7 +65,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &ioFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := &ioFailStore{fakeStore: newFakeStore()}
-			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: armedFailSafe(0), SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -147,7 +147,7 @@ func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &ioFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: armedFailSafe(0), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}

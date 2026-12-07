@@ -26,7 +26,8 @@ func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 	if cfg.FailSafe == nil {
 		cfg.FailSafe = core.FixedFailSafe(0, false)
 	}
-	oc, err := core.NewOperationalCredentials(store, cfg)
+	cfg.Store = store
+	oc, err := core.NewOperationalCredentials(cfg)
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -82,7 +83,7 @@ func TestAddNOC_FabricLabelStartsEmpty(t *testing.T) {
 // constraint is 32 bytes.
 func TestNewOperationalCredentials_RejectsALongInitialLabel(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("x", 33)}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("x", 33)}); err == nil {
 		t.Fatal("a 33-byte InitialFabricLabel was accepted")
 	}
 }

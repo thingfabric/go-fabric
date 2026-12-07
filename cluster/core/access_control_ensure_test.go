@@ -61,7 +61,7 @@ func newEnsureRig(t *testing.T) ensureRig {
 	if err := st.ReplaceACL(ctx, r.committed, []store.ACLEntry{admin}); err != nil {
 		t.Fatal(err)
 	}
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

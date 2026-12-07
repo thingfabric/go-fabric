@@ -26,8 +26,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-func validBasicInfoConfig() core.Config {
-	return core.Config{
+func validBasicInfoConfig() core.BasicInformationConfig {
+	return core.BasicInformationConfig{
 		VendorID:    0x1234,
 		ProductID:   0x5678,
 		NodeLabel:   "go-fabric-bridge",
@@ -949,7 +949,7 @@ func (f *fakeEventEmitter) MatterEmitEvent(ep datatype.EndpointNumber, clID data
 // dispatcher synthesises the correct EventList attribute for the cluster.
 func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID:  0xFFF1,
 		ProductID: 0x8000,
 		NodeLabel: "test-bridge",
@@ -971,7 +971,7 @@ func TestBasicInfo_MatterEventsIncludesReachableChanged(t *testing.T) {
 // priority, and is a no-op when no emitter is wired.
 func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID:  0xFFF1,
 		ProductID: 0x8000,
 		NodeLabel: "test-bridge",
@@ -1364,7 +1364,7 @@ func TestBasicInfo_PinnedUniqueIDValidation(t *testing.T) {
 
 // newValidBasicInfoWithSerial builds a cluster from cfg, failing the test
 // on a construction error.
-func newValidBasicInfoWithSerial(t *testing.T, cfg core.Config) *core.BasicInformation {
+func newValidBasicInfoWithSerial(t *testing.T, cfg core.BasicInformationConfig) *core.BasicInformation {
 	t.Helper()
 	b, err := core.NewBasicInformation(cfg)
 	if err != nil {
@@ -1379,7 +1379,7 @@ func newValidBasicInfoWithSerial(t *testing.T, cfg core.Config) *core.BasicInfor
 // unless the host sets them. Found by the CHIP Python harness (TC-IDM-2.3).
 func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 	t.Parallel()
-	b, err := core.NewBasicInformation(core.Config{
+	b, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s",
 		CapabilityMinima: core.CapabilityMinimaStruct{ReadPathsSupported: 50},
 	})

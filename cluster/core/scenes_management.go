@@ -107,7 +107,7 @@ type SceneInfoStruct struct {
 
 // ScenesState is an endpoint's scene table and scene info: the server is
 // rebuilt per dispatch, the state outlives it. A state built over a store
-// ([NewPersistedScenesState]) loads the table from it and stores every
+// ([ScenesStateConfig].Load and Save) loads the table from it and stores every
 // change with the change: a change a controller's scene command makes is
 // stored before it is served, and a refused store answers FAILURE with the
 // previous table kept (store/doc.go, the store-error rule); a change that
@@ -226,21 +226,48 @@ func scenesReplaces(key, old string) bool {
 	return old == "global/"+f || strings.HasPrefix(old, "group/"+f+"/")
 }
 
-// NewScenesState returns an empty state; persist may be nil.
-func NewScenesState(persist func([]byte)) *ScenesState {
-	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true}
-	if persist != nil {
+// ScenesStateConfig is where a [ScenesState] keeps its table: Load and
+// Save over a store, Persist as a callback that takes each change, or
+// neither — the table in memory. Load and Persist exclude each other.
+type ScenesStateConfig struct {
+	// Load reads the stored table (nil for none), returning the store's
+	// error. The table is loaded before the first scene command, read or
+	// change needs it; one the store refuses to load is loaded again
+	// before the next, and until a load succeeds the state is unloaded
+	// (see [ScenesState]). A stored table that does not decode loads as
+	// empty, and the next change replaces it.
+	Load func(context.Context) ([]byte, error)
+	// Save stores a table, returning the store's error.
+	Save func(context.Context, []byte) error
+	// Persist takes each changed table, for a state without a store to
+	// load from ([LoadScenesState] restores one); it cannot fail.
+	Persist func([]byte)
+}
+
+// NewScenesState returns an empty state kept as cfg says.
+func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
+	if cfg.Persist != nil && (cfg.Load != nil || cfg.Save != nil) {
+		return nil, errors.New("core: ScenesState: Persist excludes Load and Save")
+	}
+	if cfg.Load != nil {
+		return &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, load: cfg.Load, save: cfg.Save}, nil
+	}
+	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save}
+	if persist := cfg.Persist; persist != nil {
 		st.save = func(_ context.Context, data []byte) error {
 			persist(data)
 			return nil
 		}
 	}
-	return st
+	return st, nil
 }
 
 // LoadScenesState restores a state from data a Persist callback received.
 func LoadScenesState(data []byte, persist func([]byte)) (*ScenesState, error) {
-	s := NewScenesState(persist)
+	s, err := NewScenesState(ScenesStateConfig{Persist: persist})
+	if err != nil {
+		return nil, err
+	}
 	if len(data) == 0 {
 		return s, nil
 	}
@@ -290,17 +317,6 @@ func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
 			"duplicates_dropped", duplicates, "beyond_table_size_dropped", beyond, "names_cut", cut)
 	}
 	return out
-}
-
-// NewPersistedScenesState returns a state over a store: load reads the
-// stored table (nil for none) and save stores one, each returning the
-// store's error. The table is loaded before the first scene command,
-// read or change needs it; one the store refuses to load is loaded again
-// before the next, and until a load succeeds the state is unloaded (see
-// [ScenesState]). A stored table that does not decode loads as empty, and
-// the next change replaces it.
-func NewPersistedScenesState(load func(context.Context) ([]byte, error), save func(context.Context, []byte) error) *ScenesState {
-	return &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, load: load, save: save}
 }
 
 // ensureLoaded loads the stored table when the state is not loaded and

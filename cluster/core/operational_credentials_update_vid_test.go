@@ -41,7 +41,7 @@ func TestOpcreds_UpdateNOCKeepsAVendorIDWrittenDuringIt(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := &midUpdateStore{restartStore: open(t)}
-			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 			if err != nil {
 				t.Fatal(err)
 			}

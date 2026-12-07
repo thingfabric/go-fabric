@@ -51,10 +51,10 @@ func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (datatype
 // the longest accepted.
 func TestOpcredsInitialFabricLabelOf32Bytes(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("a", 32)}); err != nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("a", 32)}); err != nil {
 		t.Errorf("a 32-byte InitialFabricLabel: %v", err)
 	}
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("a", 33)}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("a", 33)}); err == nil {
 		t.Error("a 33-byte InitialFabricLabel was accepted")
 	}
 }
@@ -64,7 +64,7 @@ func TestOpcredsInitialFabricLabelOf32Bytes(t *testing.T) {
 func TestOpcredsReadsFailWithTheStore(t *testing.T) {
 	t.Parallel()
 	st := &listRefusingStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,8 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 	ctx := sessionChallengeCtx(context.Background())
 	attest := opcredsdef.AttestationRequestRequest{AttestationNonce: make([]byte, 32)}
 	with := func(m core.OpcredsAttestation, perr error) *core.OperationalCredentials {
-		oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+			Store:    newFakeStore(),
 			FailSafe: armedFailSafe(0), SupportedFabrics: 5,
 			AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) { return m, perr },
 		})
@@ -155,7 +156,7 @@ func TestOpcredsCSRForUpdateNeedsAFabric(t *testing.T) {
 func TestOpcredsAddNOCOnAStoreThatRefusesTheFabric(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	oc, err := core.NewOperationalCredentials(addFailingStore{newFakeStore()}, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: addFailingStore{newFakeStore()}, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +231,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(idx)})
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: s, SupportedFabrics: 5, FailSafe: armedFailSafe(idx)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +260,7 @@ func TestOpcredsUpdateNOCOnALegacyFabricRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +313,7 @@ func TestOpcredsUpdateFabricLabelEdges(t *testing.T) {
 	if _, err := s.AddFabric(ctx, two); err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: s, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +344,7 @@ func TestOpcredsUpdateNOCVerifiesAgainstTheStoredRootCertificate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

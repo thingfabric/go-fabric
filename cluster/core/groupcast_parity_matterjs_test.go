@@ -107,10 +107,10 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 	if f.mgr, err = groups.NewManager(f.fs, nil); err != nil {
 		t.Fatal(err)
 	}
-	if f.gkm, err = core.NewGroupKeyManagement(f.fs, core.GroupKeyMgmtConfig{Groups: f.mgr}); err != nil {
+	if f.gkm, err = core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: f.fs, Groups: f.mgr}); err != nil {
 		t.Fatal(err)
 	}
-	if f.acl, err = core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
+	if f.acl, err = core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
 		t.Fatal(err)
 	}
 	f.acl.SetMatterEventEmitter(f.emitter)
@@ -129,7 +129,7 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 		t.Fatal(err)
 	}
 	f.gc.SetMatterEventEmitter(f.emitter)
-	if f.ep3, err = core.NewGroups(3, f.mgr, nil); err != nil {
+	if f.ep3, err = core.NewGroups(core.GroupsConfig{Endpoint: 3, Manager: f.mgr}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.gc.Close)
@@ -872,8 +872,8 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 	fs := newFakeStore()
 	mgr, _ := groups.NewManager(fs, nil)
 	other, _ := groups.NewManager(fs, nil)
-	gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr})
-	acl, _ := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fs})
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
+	acl, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fs})
 	for name, cfg := range map[string]core.GroupcastConfig{
 		"no group state":           {GroupKeyManagement: gkm, AccessControl: acl},
 		"no GroupKeyManagement":    {Groups: mgr, AccessControl: acl},
@@ -993,7 +993,7 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 			f.acl.MatterDescribe().Attributes, f.acl.MatterDescribe().Events, afm, ac.attrs, ac.events, ac.featureMap)
 	}
 	// Without Groupcast the AccessControl surface stays Extension-only.
-	plain, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	plain, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

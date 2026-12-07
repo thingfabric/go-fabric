@@ -28,7 +28,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newReachabilityBridge(t, nil)
-		gd := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
+		gd := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
 		mustAttachRoot(t, b, []contract.ClusterServer{gd})
 
 		if attrs := gd.MatterDescribe().Attributes; !contains(attrs, 0x000A) {

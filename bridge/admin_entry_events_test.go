@@ -71,13 +71,13 @@ func TestAttachRootClustersConnectsTheAdminEntry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := memstore.New()
-	ac, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spy := &eventSpy{}
 	ac.SetMatterEventEmitter(spy)
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1300,7 +1300,7 @@ func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fl
 	// Refrigerator requires a TemperatureControlledCabinet part: the
 	// compartment is a part of the fridge's endpoint.
 	add(f.fridge.device(f.bridged("fridge", f.fridge.name)))
-	add(device.NewAirQualitySensor(context.Background(), f.bridged("airquality", f.airQuality.name), f.airQuality.declarations()...))
+	add(f.airQuality.device(f.bridged("airquality", f.airQuality.name)))
 	add(f.heater.device(f.bridged("waterheater", f.heater.name)))
 	add(f.meter.device(f.bridged("meter", f.meter.name)))
 	add(f.dishwasher.device(f.bridged("dishwasher", f.dishwasher.name)))

@@ -168,7 +168,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	pd := cfg.ProductDescription
 	r := &RootClusters{}
 
-	basicInfo, err := mattercore.NewBasicInformation(mattercore.Config{
+	basicInfo, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{
 		VendorName:         bi.VendorName,
 		VendorID:           pd.VendorID,
 		ProductName:        bi.ProductName,
@@ -196,13 +196,12 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	r.bootReason = startBootReason(ctx, d, basicInfo)
 	// RebootCount and the operational time carry over from the previous
 	// boots (wiring.go:118-128 at b4ea1f96^).
-	if f := cfg.GeneralDiagnosticsFeatures; f != nil {
-		r.GeneralDiagnostics = mattercore.NewGeneralDiagnosticsWith(r.bootReason, *f)
-	} else {
-		r.GeneralDiagnostics = mattercore.NewGeneralDiagnostics(r.bootReason)
+	r.GeneralDiagnostics, err = mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
+		BootReason: r.bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("general diagnostics: %w", err)
 	}
-	r.GeneralDiagnostics.SetClock(d.cfg.Clock)
-	r.GeneralDiagnostics.SetLogger(d.logger)
 	r.GeneralDiagnostics.SetInterfaceCheckInterval(cfg.Network.interfaceCheck())
 	r.GeneralDiagnostics.SetFaultSource(cfg.Faults) // nil serves no fault list
 	reboots, err := countBoot(ctx, d.st)
@@ -244,7 +243,8 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err := withAttestation(cfg, &opcredsCfg); err != nil {
 		return nil, err
 	}
-	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(d.st, opcredsCfg) //nolint:contextcheck // the constructor takes no context; it reads the store once
+	opcredsCfg.Store = d.st
+	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(opcredsCfg) //nolint:contextcheck // the constructor takes no context; it reads the store once
 	if err != nil {
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
@@ -274,12 +274,12 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 
 	// The limits are given at construction and judged there: one outside
 	// its range fails New (review II, R4-api-4157).
-	r.AccessControl, err = mattercore.NewAccessControlWith(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl()})
+	r.AccessControl, err = mattercore.NewAccessControl(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl(), Logger: d.logger})
 	if err != nil {
 		return nil, fmt.Errorf("access control: %w", err)
 	}
-	r.AccessControl.SetLogger(d.logger)
-	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(d.st, mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
+	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
+		Store:                 d.st,
 		MaxGroupsPerFabric:    cfg.Limits.MaxGroupsPerFabric,
 		MaxGroupKeysPerFabric: cfg.Limits.MaxGroupKeysPerFabric,
 		Groups:                d.groups,
@@ -296,7 +296,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("groupcast: %w", err)
 	}
-	r.Descriptor, err = mattercore.NewDescriptor(deviceTypes, nil, nil, nil)
+	r.Descriptor, err = mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes})
 	if err != nil {
 		return nil, fmt.Errorf("root descriptor: %w", err)
 	}
@@ -326,8 +326,9 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if r.TimeSynchronization, err = d.timeSynchronization(cfg, r.GeneralDiagnostics); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
 		return nil, err
 	}
-	r.DiagnosticLogs = mattercore.NewDiagnosticLogs()
-	r.DiagnosticLogs.SetClock(cfg.Clock)
+	if r.DiagnosticLogs, err = mattercore.NewDiagnosticLogs(mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger}); err != nil {
+		return nil, fmt.Errorf("diagnostic logs: %w", err)
+	}
 	r.wireLogsUTC()
 	var netComm contract.ClusterServer
 	if drv := d.wifiDriver; drv != nil {
@@ -355,7 +356,9 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		}
 		netComm = wifiNC
 	} else {
-		r.NetworkCommissioning = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{})
+		if r.NetworkCommissioning, err = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}); err != nil {
+			return nil, fmt.Errorf("network commissioning: %w", err)
+		}
 		netComm = r.NetworkCommissioning
 	}
 	// The facade's callback is the server's first: generalCom is not yet
@@ -389,7 +392,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("root labels and diagnostics: %w", err)
 	}
-	r.PowerSourceConfiguration, err = mattercore.NewPowerSourceConfiguration(nil)
+	r.PowerSourceConfiguration, err = mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("root power source configuration: %w", err)
 	}
@@ -560,7 +563,7 @@ func buildRootOptional(ctx context.Context, st store.Settings, logger *slog.Logg
 // buildLabels constructs one endpoint's FixedLabel and UserLabel, the
 // latter restored from and persisted under key (root_optional.go:93-127 at b4ea1f96^).
 func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
-	fixedLabel, err = mattercore.NewFixedLabel(fixed)
+	fixedLabel, err = mattercore.NewFixedLabel(mattercore.FixedLabelConfig{Labels: fixed})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -602,10 +605,7 @@ func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, ke
 // extra servers (wiring.go:332-345 at b4ea1f96^). Identify counts down on clk, the
 // node's clock.
 func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slog.Logger, extra []contract.ClusterServer, clk clock.Clock) ([]contract.ClusterServer, error) {
-	descriptor, err := mattercore.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}},
-		nil, nil, nil,
-	)
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}}})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator descriptor: %w", err)
 	}
@@ -615,8 +615,10 @@ func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slo
 	if err != nil {
 		return nil, fmt.Errorf("aggregator labels: %w", err)
 	}
-	identify := mattercore.NewIdentify()
-	identify.SetClock(clk)
+	identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Clock: clk})
+	if err != nil {
+		return nil, fmt.Errorf("aggregator identify: %w", err)
+	}
 	// The host's servers, and the CommissionerControl the node mounts,
 	// under the root's rule: a cluster the Aggregator serves already is
 	// refused (review II, R2-P6-api-2408).
@@ -729,16 +731,16 @@ func (d rootDeps) timeSynchronization(cfg *Config, gd *mattercore.GeneralDiagnos
 	if cfg.TimeSynchronization.Off {
 		return nil, nil
 	}
-	ts := mattercore.NewTimeSynchronization()
+	c := mattercore.TimeSynchronizationConfig{}
 	if tc := cfg.TimeSynchronization.Config; tc != nil {
-		c := *tc
+		c = *tc
 		c.Store, c.Logger = d.st, cmp.Or(c.Logger, d.logger)
-		var err error
-		if ts, err = mattercore.NewTimeSynchronizationWith(c); err != nil {
-			return nil, fmt.Errorf("time synchronization: %w", err)
-		}
 	}
-	ts.SetClock(cfg.Clock)
+	c.Clock = cfg.Clock
+	ts, err := mattercore.NewTimeSynchronization(c)
+	if err != nil {
+		return nil, fmt.Errorf("time synchronization: %w", err)
+	}
 	gd.SetUTCClock(ts.UTC)
 	return ts, nil
 }

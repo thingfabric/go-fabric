@@ -174,7 +174,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			var bi *mattercore.BasicInformation
 			h := newSecureHarness(t, nil, func(*store.Store, datatype.FabricIndex) []contract.ClusterServer {
 				var err error
-				if bi, err = mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
+				if bi, err = mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
 					t.Fatal(err)
 				}
 				return []contract.ClusterServer{bi}

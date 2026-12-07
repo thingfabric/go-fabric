@@ -47,22 +47,21 @@ func (b *lockedBuffer) String() string {
 }
 
 // TestMessagesSetLoggerReceivesTheTakeDownRefusal (review II, R4-fsm-4103
-// follow-up H2c, decision 628): a logger set with SetLogger before the
+// follow-up H2c, decision 628): the logger MessagesConfig.Logger names
 // fabric's removal receives the presenter's refused take-down
 // (matter.messages.take_down_refused), not slog.Default(). In a synctest
 // bubble: synctest.Wait returns once the take-down goroutine is done.
-func TestMessagesSetLoggerReceivesTheTakeDownRefusal(t *testing.T) {
+func TestMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 	t.Parallel()
-	synctest.Test(t, testMessagesSetLoggerReceivesTheTakeDownRefusal)
+	synctest.Test(t, testMessagesConfigLoggerReceivesTheTakeDownRefusal)
 }
 
-func testMessagesSetLoggerReceivesTheTakeDownRefusal(t *testing.T) {
-	m, err := NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}})
+func testMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
+	var out lockedBuffer
+	m, err := NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}, Logger: slog.New(slog.NewTextHandler(&out, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out lockedBuffer
-	m.SetLogger(slog.New(slog.NewTextHandler(&out, nil)))
 	id := bytes.Repeat([]byte{7}, 16)
 	if err := m.present(context.Background(), 1, messagesdef.PresentMessagesRequestRequest{MessageId: id}); err != nil {
 		t.Fatalf("present: %v", err)
@@ -71,25 +70,28 @@ func testMessagesSetLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 	synctest.Wait() // the take-down goroutine has run the refused cancel
 	got := out.String()
 	if !strings.Contains(got, "matter.messages.take_down_refused") || !strings.Contains(got, "fabric_index=1") {
-		t.Errorf("the set logger got %q, want the take_down_refused line of fabric 1", got)
+		t.Errorf("the configured logger got %q, want the take_down_refused line of fabric 1", got)
 	}
 }
 
-// TestMessagesSetLoggerNilRestoresTheDefault (decision 628): SetLogger(nil)
-// is slog.Default(), as AccessControl and GeneralDiagnostics have it.
-func TestMessagesSetLoggerNilRestoresTheDefault(t *testing.T) {
+// TestMessagesConfigLoggerNilIsTheDefault (decision 628): a nil
+// MessagesConfig.Logger is slog.Default(), as AccessControl and
+// GeneralDiagnostics have it.
+func TestMessagesConfigLoggerNilIsTheDefault(t *testing.T) {
 	t.Parallel()
-	m, err := NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}})
+	l := slog.New(slog.DiscardHandler)
+	m, err := NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}, Logger: l})
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := slog.New(slog.DiscardHandler)
-	m.SetLogger(l)
 	if m.logger() != l {
-		t.Fatal("logger() is not the set logger")
+		t.Fatal("logger() is not the configured logger")
 	}
-	m.SetLogger(nil)
+	m, err = NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if m.logger() != slog.Default() {
-		t.Error("SetLogger(nil) did not restore slog.Default()")
+		t.Error("a nil Logger is not slog.Default()")
 	}
 }

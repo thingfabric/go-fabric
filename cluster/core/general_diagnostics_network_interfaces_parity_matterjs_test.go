@@ -48,8 +48,7 @@ func (f *fakeInterfaces) addIPv6(addr string) {
 func networkInterfacesDevice(t *testing.T) (*GeneralDiagnostics, *fakeInterfaces, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(time.Unix(1_000_000, 0))
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
-	g.SetClock(clk)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, Clock: clk}))
 	ifaces := &fakeInterfaces{list: []NetworkInterfaceStruct{{
 		Name: "eth0", IsOperational: true, InterfaceType: InterfaceTypeEthernet,
 		HardwareAddress: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01},
@@ -168,7 +167,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 	}
 	read := func(t *testing.T, candidates []NetworkInterfaceStruct) []string {
 		t.Helper()
-		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 		g.interfaces = func() []NetworkInterfaceStruct { return candidates }
 		v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrNetworkInterfaces)
 		if !ok {
@@ -276,7 +275,7 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("by default every entry is Ethernet and operational", func(t *testing.T) {
 		t.Parallel()
-		for _, e := range read(t, NewGeneralDiagnostics(BootReasonPowerOnReboot)) {
+		for _, e := range read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))) {
 			if e.InterfaceType != InterfaceTypeEthernet || !e.IsOperational {
 				t.Errorf("%s: InterfaceType %d, IsOperational %v; want Ethernet, operational", e.Name, e.InterfaceType, e.IsOperational)
 			}
@@ -285,7 +284,7 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("a Wi-Fi node restricted to one interface", func(t *testing.T) {
 		t.Parallel()
-		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 		host := read(t, g)
 		if len(host) == 0 {
 			t.Skip("the host has no interface NetworkInterfaces lists")

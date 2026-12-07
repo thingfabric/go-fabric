@@ -63,7 +63,7 @@ func TestSoilSensorEndpoint(t *testing.T) {
 func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	f, n := startFleetNode(t)
 	br := n.Bridge()
-	pscfg, err := mattercore.NewPowerSourceConfiguration(nil)
+	pscfg, err := mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

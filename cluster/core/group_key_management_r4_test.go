@@ -62,7 +62,7 @@ func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g, err := core.NewGroupKeyManagement(st, core.GroupKeyMgmtConfig{Groups: mgr, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
+		g, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
 		if err != nil {
 			t.Fatal(err)
 		}

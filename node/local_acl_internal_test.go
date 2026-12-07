@@ -66,7 +66,7 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			// The entry is the AccessControl server's write
 			// (AccessControl.EnsureEntry): the server reads through the
 			// pausing port.
-			server, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: port})
+			server, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: port})
 			if err != nil {
 				t.Fatal(err)
 			}

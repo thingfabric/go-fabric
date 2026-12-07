@@ -9,7 +9,7 @@
 //
 // matter.js configures the root's basicInformation state on a
 // MockServerNode and reads it back with stateOf. The Go state is
-// core.Config.CapabilityMinima, which node.Config does not carry (the
+// core.BasicInformationConfig.CapabilityMinima, which node.Config does not carry (the
 // facade serves the defaults), so the port builds the server with it and
 // reads the attribute through MatterRead.
 package core_test

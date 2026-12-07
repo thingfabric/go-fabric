@@ -27,7 +27,7 @@ import (
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	id := core.NewIdentify()
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	t.Cleanup(id.Close)
 	for _, c := range []struct {
 		value any
@@ -59,7 +59,7 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	id := core.NewIdentify()
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	t.Cleanup(id.Close)
 	if _, err := id.MatterInvoke(ctx, 0x00, map[uint8]any{0: uint64(30)}); err != nil {
 		t.Fatalf("Identify(30): %v", err)
@@ -90,8 +90,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
-	id := core.NewIdentify()
-	id.SetClock(clk)
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 	t.Cleanup(id.Close)
 	var (
 		mu      sync.Mutex

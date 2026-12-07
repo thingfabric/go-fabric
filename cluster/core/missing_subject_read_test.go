@@ -27,9 +27,9 @@ func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 		{FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: []uint64{0xCAFE}},
 		{FabricIndex: 2, Privilege: 5, AuthMode: 2, Subjects: []uint64{0xBEEF}},
 	}}}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
-		t.Fatalf("NewAccessControlWith: %v", err)
+		t.Fatalf("NewAccessControl: %v", err)
 	}
 	local, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok || len(local.([]core.AccessControlEntryStruct)) == 0 {

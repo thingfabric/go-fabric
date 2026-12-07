@@ -56,7 +56,8 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 		Settings:           settings,
 		Clock:              clk,
 	})
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            st,
 		SupportedFabrics: 5,
 		FailSafe:         gc.Ctl(),
 	})

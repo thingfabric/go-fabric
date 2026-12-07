@@ -160,10 +160,10 @@ func TestCredentialsAreTheControls(t *testing.T) {
 	if !committed {
 		t.Fatal("CommitCredentials without an OperationalCredentials server: want complete with a nil commit")
 	}
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: ctl}); err != nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: ctl}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: ctl}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: ctl}); err == nil {
 		t.Fatal("a second OperationalCredentials server was built with the same control")
 	}
 	var commit func(context.Context) error

@@ -58,7 +58,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 	setup := func(t *testing.T) (*AccessControl, *dropACLStore, *heardAttrs) {
 		t.Helper()
 		st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}, 2: {dropAdmin(2)}}, fabrics: []datatype.FabricIndex{1, 2}}
-		a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}

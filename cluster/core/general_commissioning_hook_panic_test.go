@@ -115,7 +115,8 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 		Logger:             slog.New(slog.NewTextHandler(&logged, nil)),
 	})
 	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { panic("complete hook") })
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            st,
 		SupportedFabrics: 5,
 		FailSafe:         gc.Ctl(),
 	})

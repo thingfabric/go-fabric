@@ -106,7 +106,7 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 
 	onoff := &sceneableOnOff{}
 	srv, err := mattercore.NewScenesManagement(mattercore.ScenesConfig{
-		State:       mattercore.NewScenesState(nil),
+		State:       mustNew(mattercore.NewScenesState(mattercore.ScenesStateConfig{})),
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})

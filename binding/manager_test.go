@@ -418,7 +418,7 @@ func TestKindString(t *testing.T) {
 // sourcedBinding is NewBinding with every fabric as its source (a Binding
 // without one refuses every request write, decision 158).
 func sourcedBinding() *mattercore.Binding {
-	b := mattercore.NewBinding()
+	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	b.SetFabricSource(endpointtest.EveryFabric)
 	return b
 }

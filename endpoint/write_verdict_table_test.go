@@ -92,17 +92,17 @@ func verdictCases() []verdictCase {
 	return []verdictCase{
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
+			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
 			return must(t, s, err)
 		}, acldef.AttrAcl, []mattercore.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x112233}}}},
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
+			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
 			return must(t, s, err)
 		}, acldef.AttrExtension, []mattercore.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}},
 		{"core.GroupKeyManagement", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGroupKeyManagement(&memGroupKeys{}, mattercore.GroupKeyMgmtConfig{})
+			s, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: &memGroupKeys{}})
 			return must(t, s, err)
 		}, gkmdef.AttrGroupKeyMap, []mattercore.GroupKeyMapStruct{{GroupID: 0x0100, GroupKeySetID: 1}}},
 		{"core.OTASoftwareUpdateRequestor", true, func(t *testing.T) contract.ClusterServer {
@@ -119,7 +119,7 @@ func verdictCases() []verdictCase {
 		}, otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: 0xAA}}},
 		{"core.BasicInformation", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "bridge"})
+			s, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "bridge"})
 			return must(t, s, err)
 		}, basicdef.AttrNodeLabel, "lamp"},
 		{"core.GeneralCommissioning", true, func(t *testing.T) contract.ClusterServer {
@@ -128,14 +128,16 @@ func verdictCases() []verdictCase {
 			return must(t, s, err)
 		}, gcdef.AttrBreadcrumb, uint64(7)},
 		{"core.NetworkCommissioning", true, func(*testing.T) contract.ClusterServer {
-			return mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{})
+			return mustNew(mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}))
 		}, ncdef.AttrInterfaceEnabled, false},
 		{"core.WiFiNetworkCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{Driver: switchingWiFi{}})
 			return must(t, s, err)
 		}, ncdef.AttrInterfaceEnabled, false},
-		{"core.Identify", false, func(*testing.T) contract.ClusterServer { return mattercore.NewIdentify() }, identifydef.AttrIdentifyTime, uint16(600)},
+		{"core.Identify", false, func(*testing.T) contract.ClusterServer {
+			return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{}))
+		}, identifydef.AttrIdentifyTime, uint16(600)},
 		{"core.BridgedDeviceBasicInformation", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewBridgedDeviceBasicInformation(mattercore.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp"})

@@ -101,7 +101,7 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	const flowCluster = 0x0404
 	before := g10EndpointA(t, b.Topology()).ClusterDataVersion(flowCluster)
 
-	descriptor, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -68,8 +68,7 @@ func await(ctx context.Context, t *testing.T, ch <-chan struct{}, what string) {
 func armedIdentify(t *testing.T, h contract.IdentifyHandler, seconds uint16) (*core.Identify, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
-	id := core.NewIdentify()
-	id.SetClock(clk)
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 	id.SetHandler(h)
 	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, seconds); err != nil {
 		t.Fatalf("MatterInvoke(Identify %d): %v", seconds, err)
@@ -293,7 +292,7 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	}
 
 	idle := &identifyRecorder{}
-	quiet := core.NewIdentify()
+	quiet := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	quiet.SetHandler(idle)
 	quiet.Close()
 	for range 20 {

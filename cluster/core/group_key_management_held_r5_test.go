@@ -54,7 +54,7 @@ func TestGroupKeyManagementHeldMarkFromReadAndWrite(t *testing.T) {
 	}
 	newServer := func(t *testing.T, s GroupStoreFacade) (*GroupKeyManagement, *heardAttrs) {
 		t.Helper()
-		g, err := NewGroupKeyManagement(s, GroupKeyMgmtConfig{MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
+		g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: s, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
 		if err != nil {
 			t.Fatal(err)
 		}

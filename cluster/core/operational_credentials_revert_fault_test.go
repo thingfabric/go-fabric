@@ -137,7 +137,7 @@ func TestOpcreds_FailedUpdateRevertKeepsTheMarker(t *testing.T) {
 				ctx := context.Background()
 				inner := open(t)
 				st := &rollbackFailingStore{restartStore: inner}
-				oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -175,7 +175,7 @@ func TestOpcreds_OwedUpdateRevertOutlivesTheNextCommissioning(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &rollbackFailingStore{restartStore: inner}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestOpcreds_OwedAddRevertKeepsItsMarker(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

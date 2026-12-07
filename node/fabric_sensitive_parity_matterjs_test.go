@@ -96,7 +96,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 				fabrictest.Endpoint("fs:messages", 0x0028, messages),
 				// Air Quality Sensor, the bridged device the reference
 				// bridge serves its ecosystem directory on.
-				fabrictest.Endpoint("fs:ecosystem", 0x002C, node.NewEcosystemInformation(fsEcosystem{})),
+				fabrictest.Endpoint("fs:ecosystem", 0x002C, mustNew(node.NewEcosystemInformation(fsEcosystem{}))),
 			} {
 				if err := n.Aggregator().Add(ctx, ep); err != nil {
 					t.Errorf("aggregator: %v", err)

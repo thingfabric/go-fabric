@@ -100,7 +100,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 	icd := func() contract.ClusterServer {
 		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{}))
 	}
-	identify := func() contract.ClusterServer { return mattercore.NewIdentify() }
+	identify := func() contract.ClusterServer { return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{})) }
 	hand := func(id uint32) func() contract.ClusterServer {
 		return func() contract.ClusterServer { return handFormServer{id} }
 	}

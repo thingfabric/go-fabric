@@ -19,7 +19,7 @@ func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	gate := make(chan struct{}) // never opened: the collection blocks until cancelled
 	c := &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachCollector(c)
 	d.AttachExchangeOpener(opener)
 

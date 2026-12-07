@@ -20,7 +20,7 @@ import (
 // version an applied update sets.
 func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", HardwareVersion: 3,
 		SoftwareVersion: 1, SoftwareVersionStr: "1", Location: "DE",
 	})
@@ -58,7 +58,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 // Datasource.ts:1456-1457, :1476-1481 at db021da0.
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionStr: "1",
 	})
 	if err != nil {

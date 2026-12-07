@@ -48,7 +48,7 @@ func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ a
 
 func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := core.NewScenesState(persist)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Persist: persist}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
@@ -213,7 +213,7 @@ func TestScenesStateRoundTrip(t *testing.T) {
 // reaches FabricSceneInfo subscribers.
 func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	t.Parallel()
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2, 3}, nil },
@@ -307,14 +307,12 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
 	refuse := false
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) { return nil, nil },
-		func(context.Context, []byte) error {
-			if refuse {
-				return errors.New("the store refuses")
-			}
-			return nil
-		})
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error {
+		if refuse {
+			return errors.New("the store refuses")
+		}
+		return nil
+	}}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
@@ -361,9 +359,7 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 // command created stayed (ScenesState.Fabrics listed the fabric).
 func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	t.Parallel()
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) { return nil, nil },
-		func(context.Context, []byte) error { return errors.New("the store refuses") })
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error { return errors.New("the store refuses") }}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
@@ -392,14 +388,12 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	t.Parallel()
 	refuse := true
 	stored := []byte(`[{"f":1,"g":257,"s":1}]`)
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) {
-			if refuse {
-				return nil, errors.New("the store refuses")
-			}
-			return stored, nil
-		},
-		func(context.Context, []byte) error { return nil })
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+		if refuse {
+			return nil, errors.New("the store refuses")
+		}
+		return stored, nil
+	}, Save: func(context.Context, []byte) error { return nil }}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return nil },

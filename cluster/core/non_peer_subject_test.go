@@ -48,7 +48,7 @@ func TestBindingWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 func TestAccessControlWriteHandBuiltSubjectHasNoFabric(t *testing.T) {
 	t.Parallel()
 	st := &recordingACLStore{}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

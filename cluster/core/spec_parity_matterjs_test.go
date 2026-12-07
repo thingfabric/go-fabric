@@ -51,7 +51,7 @@ func (l listedGlobals) MatterDescribe() contract.ClusterDescription {
 // feature: TagList stays out).
 func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	d, err := NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []datatype.ClusterID{0x001D}, nil, nil)
+	d, err := NewDescriptor(DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, ServerList: []datatype.ClusterID{0x001D}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 // IdentifyTime.
 func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	id := NewIdentify()
+	id := mustNew(NewIdentify(IdentifyConfig{}))
 	defer id.Close()
 	spectest.CheckServer(t, id, identifydef.Definition, 0)
 
@@ -91,7 +91,7 @@ func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 // structures and event payloads it reports through the generated codecs.
 func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	cfg := Config{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
+	cfg := BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
 	b, err := NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 // and response payloads the bridge now decodes and encodes.
 func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	spectest.CheckServer(t, g, gendiagdef.Definition, uint32(gendiagdef.FeatureDataModelTest))
 
 	key := []byte("0123456789abcdef")
@@ -200,11 +200,11 @@ func TestGeneralCommissioningMatchesTheGeneratedDefinition(t *testing.T) {
 // RetrieveLogsResponse the bridge now encodes through the generated codec.
 func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, NewTimeSynchronization(), timesyncdef.Definition, 0)
-	spectest.CheckServer(t, NewBinding(), bindingdef.Definition, 0)
+	spectest.CheckServer(t, mustNew(NewTimeSynchronization(TimeSynchronizationConfig{})), timesyncdef.Definition, 0)
+	spectest.CheckServer(t, mustNew(NewBinding(BindingConfig{})), bindingdef.Definition, 0)
 	spectest.CheckServer(t, mustICD(t, ICDManagementConfig{}), icddef.Definition, uint32(icddef.FeatureCheckInProtocolSupport))
-	spectest.CheckServer(t, NewNetworkCommissioning(NetworkCommissioningConfig{}), netcommdef.Definition, NetworkCommFeatureEthernet)
-	d := NewDiagnosticLogs()
+	spectest.CheckServer(t, mustNew(NewNetworkCommissioning(NetworkCommissioningConfig{})), netcommdef.Definition, NetworkCommFeatureEthernet)
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{}))
 	spectest.CheckServer(t, d, diaglogsdef.Definition, 0)
 
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsdef.CmdRetrieveLogsRequest,
@@ -246,7 +246,7 @@ func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 
 func TestPowerSourceConfigurationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	p, err := NewPowerSourceConfiguration([]datatype.EndpointNumber{3})
+	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Sources: []datatype.EndpointNumber{3}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestPowerSourceConfigurationMatchesTheGeneratedDefinition(t *testing.T) {
 
 func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	e := NewEcosystemInformation(&ecoDir{})
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: &ecoDir{}}))
 	spectest.CheckServer(t, e, ecodef.Definition, 0)
 	// Both lists need Manage to read ("R F M").
 	for _, id := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {

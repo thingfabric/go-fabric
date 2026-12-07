@@ -46,7 +46,7 @@ func TestTypedNilDeclarationIsRefused(t *testing.T) {
 // mandatory cluster unserved.
 func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := NewOnOffLight(context.Background(), testOptions("other"), onoffdef.Declare{HostServer: core.NewBinding()})
+	_, err := NewOnOffLight(context.Background(), testOptions("other"), onoffdef.Declare{HostServer: mustNew(core.NewBinding(core.BindingConfig{}))})
 	if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "0x001E") {
 		t.Fatalf("OnOff declared with a Binding server: %v, want ErrConfiguration naming 0x001E", err)
 	}

@@ -203,7 +203,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	t.Parallel()
 	descriptor := func(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
 		t.Helper()
-		d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
+		d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 		if err != nil {
 			t.Fatalf("NewDescriptor: %v", err)
 		}

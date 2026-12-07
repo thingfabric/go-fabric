@@ -347,7 +347,7 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 
 func TestTimeSyncRefusesAnUnknownFeature(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: 1 << 7}); err == nil {
+	if _, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: 1 << 7}); err == nil {
 		t.Fatal("an unknown feature bit was accepted")
 	}
 }

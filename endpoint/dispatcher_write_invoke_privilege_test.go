@@ -147,11 +147,11 @@ const plainClusterID datatype.ClusterID = 0x0201
 // a cluster with no elevated-privilege requirements at all.
 func privilegeTestTopology(t *testing.T) *Topology {
 	t.Helper()
-	acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: stubACLStore{}})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: stubACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(stubOpCredsStore{}, mattercore.OpcredsConfig{FailSafe: failsafetest.Control(t)})
+	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: stubOpCredsStore{}, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -459,7 +459,7 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	t.Parallel()
 	aclStore := &recordingACLStore{}
-	acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: aclStore})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: aclStore})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

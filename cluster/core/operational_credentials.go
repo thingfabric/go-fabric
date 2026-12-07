@@ -536,6 +536,8 @@ func (opcredsConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusC
 
 // OpcredsConfig drives [NewOperationalCredentials].
 type OpcredsConfig struct {
+	// Store is the fabric and credential store; required.
+	Store StoreFacade
 	// InitialFabricLabel is the Label a fabric gets when AddNOC installs
 	// it. Empty by default, as matter.js's FabricBuilder starts a fabric
 	// (packages/protocol/src/fabric/Fabric.ts `#label = ""`) and as
@@ -631,7 +633,8 @@ type OpcredsConfig struct {
 }
 
 // NewOperationalCredentials constructs the cluster.
-func NewOperationalCredentials(s StoreFacade, cfg OpcredsConfig) (*OperationalCredentials, error) {
+func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, error) {
+	s := cfg.Store
 	if s == nil {
 		return nil, errors.New("core: OperationalCredentials store is required")
 	}

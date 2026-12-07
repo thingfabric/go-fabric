@@ -130,7 +130,7 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate := newStoreGate()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: gatedACLStore{fakeStore: fs, gate: gate}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: gatedACLStore{fakeStore: fs, gate: gate}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 			t.Parallel()
 			fs := newFakeStore()
 			gate := newStoreGate()
-			gkm, err := core.NewGroupKeyManagement(gatedGroupStore{fakeStore: fs, gate: gate}, core.GroupKeyMgmtConfig{})
+			gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: gatedGroupStore{fakeStore: fs, gate: gate}})
 			if err != nil {
 				t.Fatal(err)
 			}

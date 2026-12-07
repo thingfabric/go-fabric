@@ -106,7 +106,7 @@ func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, datatype.Fabric
 
 func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 	t.Helper()
-	gkm, err := core.NewGroupKeyManagement(s, core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: s})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -333,7 +333,7 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 	if err := mem.SetGroupKeyMapping(ctx, mstore.GroupKeyMapping{FabricIndex: idx, GroupID: 9, GroupKeySetID: 2}); err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(midReplaceStore{mem}, core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: midReplaceStore{mem}})
 	if err != nil {
 		t.Fatal(err)
 	}

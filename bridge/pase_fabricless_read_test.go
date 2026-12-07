@@ -41,14 +41,14 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		var acl *mattercore.AccessControl
 		h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
 			var err error
-			if acl, err = mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
+			if acl, err = mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
 				t.Fatal(err)
 			}
-			oc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
+			oc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{})
+			gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -60,11 +60,11 @@ func TestTimeSyncStartSettlementReachesTheEventLog(t *testing.T) {
 				if err := st.SetSetting(context.Background(), "timesync.dst_offset", string(raw)); err != nil {
 					t.Fatal(err)
 				}
-				ts, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+				// A real time: the node's UTC is known.
+				ts, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Clock: clocktest.New(now)})
 				if err != nil {
 					t.Fatal(err)
 				}
-				ts.SetClock(clocktest.New(now)) // a real time: the node's UTC is known
 				b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
 					mustAttachRoot(t, b, []contract.ClusterServer{ts})
 				})

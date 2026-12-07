@@ -31,7 +31,7 @@ import (
 // from seconds, and the count of the changes it reported.
 func quiescedIdentify(t *testing.T, seconds uint16) (*core.Identify, *recordingIdentify, *atomic.Int32) {
 	t.Helper()
-	id := core.NewIdentify()
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	h := &recordingIdentify{}
 	id.SetHandler(h)
 	var reports atomic.Int32
@@ -122,7 +122,7 @@ func TestIdentify_MatterCloseEndsTheCountdown(t *testing.T) {
 func TestIdentify_MatterCloseWithNoCountdownCallsNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		id := core.NewIdentify()
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 		h := &recordingIdentify{}
 		id.SetHandler(h)
 		before := id.MatterDataVersion()
@@ -267,8 +267,7 @@ func TestIdentify_RequestDuringTheQuiesceStands(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		clk := &gatedStopClock{Clock: clock.System{}, entered: make(chan struct{}), release: make(chan struct{})}
-		id := core.NewIdentify()
-		id.SetClock(clk)
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 		h := &recordingIdentify{}
 		id.SetHandler(h)
 		identifyFor(t, id, 5)

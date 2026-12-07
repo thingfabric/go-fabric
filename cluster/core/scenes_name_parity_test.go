@@ -47,7 +47,7 @@ func TestScenesAddSceneNameLengthParity(t *testing.T) {
 // accessing fabric gets none (W3-clucore-14).
 func TestScenesFabricSceneInfoWithoutFabrics(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: core.NewScenesState(nil)})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))})
 	if err != nil {
 		t.Fatal(err)
 	}

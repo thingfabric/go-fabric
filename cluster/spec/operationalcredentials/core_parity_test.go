@@ -23,7 +23,7 @@ import (
 // of 2026-10-25).
 func TestCoreServerMatchesDefinition(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewOperationalCredentials(memstore.New(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
+	srv, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: memstore.New(), SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

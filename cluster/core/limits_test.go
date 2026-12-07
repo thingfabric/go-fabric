@@ -21,7 +21,7 @@ import (
 // AccessControlServer.ts:179-198 at db91886c throws.
 func TestAccessControlLimits(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{
 		Store:  &fakeACLStore{},
 		Limits: core.AccessControlLimits{EntriesPerFabric: 6, TargetsPerEntry: 5},
 	})

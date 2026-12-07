@@ -149,12 +149,12 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 	if ntp != "" {
 		cfg.Store = &tsSettings{m: map[string]string{"timesync.default_ntp": `"` + ntp + `"`}}
 	}
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	clk := clocktest.New(tsNow)
+	cfg.Clock = clk
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk := clocktest.New(tsNow)
-	srv.SetClock(clk)
 	sig := &tsSignal{ch: make(chan struct{}, 16)}
 	srv.SetMatterEventEmitter(sig)
 	srv.OnAttributeChange(sig.changed)
@@ -372,7 +372,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	t.Parallel()
 	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{PlatformTime: noPlatformTime}, "")
-	gd := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	gd.SetUTCClock(srv.UTC)
 	set := func(at time.Time, gran tsdef.GranularityEnum) error {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,

@@ -120,7 +120,7 @@ func NewOTAStandaloneManager(cfg OTAStandaloneManagerConfig) OTAUpdateManager {
 	}
 	clk := clock.Or(cfg.Clock)
 	return &otaStandaloneManager{
-		set: NewOTAUpdateAttempts(clk), bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
+		set: &OTAUpdateAttempts{clock: clk}, bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
 		delegate: cfg.DelegateConsentToRequestor, activity: cfg.SessionActivity, clock: clk, logger: logger,
 	}
 }

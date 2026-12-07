@@ -42,7 +42,10 @@ func TestNodeFeatureRoutes(t *testing.T) {
 	if _, err := node.NewActions(node.ActionsConfig{}); err == nil {
 		t.Error("NewActions without a host built")
 	}
-	if eco := node.NewEcosystemInformation(routeEcosystem{}); eco.MatterDescribe().ID != ecodef.ClusterID {
+	if _, err := node.NewEcosystemInformation(nil); err == nil {
+		t.Error("NewEcosystemInformation without a directory built")
+	}
+	if eco := mustNew(node.NewEcosystemInformation(routeEcosystem{})); eco.MatterDescribe().ID != ecodef.ClusterID {
 		t.Errorf("NewEcosystemInformation: cluster 0x%04X", eco.MatterDescribe().ID)
 	}
 	payload := []byte("firmware")

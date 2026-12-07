@@ -116,7 +116,11 @@ func (s *endpointState) bindingServer() *mattercore.Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.binding == nil {
-		s.binding = mattercore.NewBinding()
+		b, err := mattercore.NewBinding(mattercore.BindingConfig{})
+		if err != nil {
+			panic("endpoint: " + err.Error()) // unreachable: the zero config is valid
+		}
+		s.binding = b
 	}
 	return s.binding
 }

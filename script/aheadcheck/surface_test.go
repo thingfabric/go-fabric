@@ -229,7 +229,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 func measureNetworkCommissioning(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	if !with {
-		return endpoint.ClusterSurface(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
+		return endpoint.ClusterSurface(mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})))
 	}
 	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{BorderRouter: silentBorderRouter{}})
 	if err != nil {

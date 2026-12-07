@@ -81,7 +81,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		devices:   []ecodef.EcosystemDeviceStruct{ecoDevice("Lamp", 1), ecoDevice("Plug", 2)},
 		locations: []ecodef.EcosystemLocationStruct{ecoLocation("kitchen", "Kitchen", 2), ecoLocation("hall", "Hall", 1)},
 	}
-	e := NewEcosystemInformation(dir)
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
 
 	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	devs := ecoRead(t, e, filtered, ecodef.AttrDeviceDirectory)
@@ -152,7 +152,7 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 			ecoLocation("d", "Other fabric", 2),
 		},
 	}
-	e := NewEcosystemInformation(dir)
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
 	devs := ecoRead(t, e, nil, ecodef.AttrDeviceDirectory)
 	if len(devs) != 2 {
 		t.Fatalf("DeviceDirectory = %#v, want the two valid entries", devs)
@@ -179,7 +179,7 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 
 func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	t.Parallel()
-	e := NewEcosystemInformation(&ecoDir{})
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: &ecoDir{}}))
 	var got []datatype.AttributeID
 	e.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	before := e.MatterDataVersion()

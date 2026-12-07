@@ -24,7 +24,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	failing, err := core.NewScenesManagement(core.ScenesConfig{
-		State:       core.NewScenesState(nil),
+		State:       mustNew(core.NewScenesState(core.ScenesStateConfig{})),
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return nil, errors.New("store read fault") },
 	})
 	if err != nil {
@@ -34,7 +34,7 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 		t.Errorf("FabricSceneInfo on a fabric-list error = %+v, Success; want FAILURE", v)
 	}
 	listing, err := core.NewScenesManagement(core.ScenesConfig{
-		State:       core.NewScenesState(nil),
+		State:       mustNew(core.NewScenesState(core.ScenesStateConfig{})),
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {

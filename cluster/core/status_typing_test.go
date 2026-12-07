@@ -58,7 +58,7 @@ func TestRefusalsAnswerTheirStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scenes, err := core.NewScenesManagement(core.ScenesConfig{State: core.NewScenesState(nil)})
+	scenes, err := core.NewScenesManagement(core.ScenesConfig{State: mustNew(core.NewScenesState(core.ScenesStateConfig{}))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +68,10 @@ func TestRefusalsAnswerTheirStatus(t *testing.T) {
 		attrID datatype.AttributeID
 	}{
 		{"ICDManagement", icd, 0x0000},
-		{"NetworkCommissioning", core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}), 0x0000},
+		{"NetworkCommissioning", mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})), 0x0000},
 		{"Groups", newGroupsFixture(t, 4).ep3, 0x0000},
 		{"ScenesManagement", scenes, 0x0001},
-		{"GeneralDiagnostics", core.NewGeneralDiagnostics(0), 0x0000},
+		{"GeneralDiagnostics", mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0})), 0x0000},
 	} {
 		write, invoke := dispatched(t, tc.srv, tc.attrID, 0xFE)
 		if write != im.StatusUnsupportedWrite {
@@ -83,7 +83,7 @@ func TestRefusalsAnswerTheirStatus(t *testing.T) {
 	}
 	// DiagnosticLogs serves no attribute of its own: a write of one it does
 	// not serve is UNSUPPORTED_ATTRIBUTE, as the definition judges it.
-	write, invoke := dispatched(t, core.NewDiagnosticLogs(), 0x0000, 0xFE)
+	write, invoke := dispatched(t, mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{})), 0x0000, 0xFE)
 	if write != im.StatusUnsupportedAttribute || invoke != im.StatusUnsupportedCommand {
 		t.Errorf("DiagnosticLogs: write %v, invoke %v; want UNSUPPORTED_ATTRIBUTE, UNSUPPORTED_COMMAND", write, invoke)
 	}

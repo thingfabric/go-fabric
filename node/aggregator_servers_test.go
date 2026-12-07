@@ -22,8 +22,8 @@ import (
 func TestAggregatorServersRefuseADuplicateCluster(t *testing.T) {
 	t.Parallel()
 	for name, servers := range map[string][]contract.ClusterServer{
-		"the Aggregator's Identify": {mattercore.NewIdentify()},
-		"one cluster twice":         {mattercore.NewBinding(), mattercore.NewBinding()},
+		"the Aggregator's Identify": {mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{}))},
+		"one cluster twice":         {mustNew(mattercore.NewBinding(mattercore.BindingConfig{})), mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))},
 	} {
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "agg.db")))
 		cfg.AggregatorServers = servers
@@ -38,6 +38,6 @@ func TestAggregatorServersRefuseADuplicateCluster(t *testing.T) {
 		}
 	}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "agg-ok.db")))
-	cfg.AggregatorServers = []contract.ClusterServer{mattercore.NewBinding()}
+	cfg.AggregatorServers = []contract.ClusterServer{mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))}
 	newNode(t, cfg)
 }

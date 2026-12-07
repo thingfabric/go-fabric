@@ -135,12 +135,12 @@ var tsNow = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func tsServer(t *testing.T, cfg core.TimeSynchronizationConfig) (*core.TimeSynchronization, *tsEvents, *clocktest.Fake) {
 	t.Helper()
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	clk := clocktest.New(tsNow)
+	cfg.Clock = clk
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk := clocktest.New(tsNow)
-	srv.SetClock(clk)
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
 	// Started as the bridge starts a mounted server: the stored state

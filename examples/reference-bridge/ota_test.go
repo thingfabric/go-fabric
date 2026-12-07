@@ -43,7 +43,7 @@ func testOtaImage(t *testing.T, vendor datatype.VendorID, product uint16, versio
 // matter.js cert requestor runs it), for this vendor and product.
 func TestOtaApplier_Refusals(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func (e *otaEvents) saw(id uint32) bool {
 // (#handlePreviousUpdateOnStart, OtaSoftwareUpdateRequestorServer.ts:256-314).
 func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +349,7 @@ func (e *startUpEvents) count() int {
 // lifetime has ended; within it, it emits StartUp.
 func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

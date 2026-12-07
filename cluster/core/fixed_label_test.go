@@ -25,7 +25,7 @@ import (
 func TestParityMatterJS_FixedLabel(t *testing.T) {
 	t.Parallel()
 	labels := []fixedlabeldef.LabelStruct{{Label: "room", Value: "kitchen"}, {Label: "orientation", Value: "north"}}
-	srv, err := NewFixedLabel(labels)
+	srv, err := NewFixedLabel(FixedLabelConfig{Labels: labels})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,16 +41,16 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write LabelList: %v", err)
 	}
-	if empty, err := NewFixedLabel(nil); err != nil || len(empty.MatterDescribe().Attributes) != 1 {
+	if empty, err := NewFixedLabel(FixedLabelConfig{}); err != nil || len(empty.MatterDescribe().Attributes) != 1 {
 		t.Errorf("no labels: %v", err)
 	}
 	// LabelStruct's Label and Value are "max 16".
 	for _, l := range []fixedlabeldef.LabelStruct{{Label: "seventeen-chars-x"}, {Value: "seventeen-chars-x"}} {
-		if _, err := NewFixedLabel([]fixedlabeldef.LabelStruct{l}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if _, err := NewFixedLabel(FixedLabelConfig{Labels: []fixedlabeldef.LabelStruct{l}}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("label %+v: %v", l, err)
 		}
 	}
-	if _, err := NewFixedLabel([]fixedlabeldef.LabelStruct{{Label: "sixteen-chars-xx", Value: "sixteen-chars-xx"}}); err != nil {
+	if _, err := NewFixedLabel(FixedLabelConfig{Labels: []fixedlabeldef.LabelStruct{{Label: "sixteen-chars-xx", Value: "sixteen-chars-xx"}}}); err != nil {
 		t.Errorf("16 characters: %v", err)
 	}
 }

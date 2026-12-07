@@ -30,7 +30,7 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 	if p == nil {
 		t.Fatal("NewCaseAdapter left the responder without session parameters")
 	}
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 	if err != nil {
 		t.Fatal(err)
 	}

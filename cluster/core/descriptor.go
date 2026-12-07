@@ -141,11 +141,24 @@ var ErrTagListNotEnabled = errors.New(`core: you must enable the descriptor "Tag
 // Descriptor cluster has no writable attributes.
 var errDescriptorReadOnly = spec.Errorf(im.StatusUnsupportedWrite, "core: Descriptor is read-only")
 
-// NewDescriptor returns a Descriptor with the supplied static lists.
-// deviceTypes must contain at least one entry per Matter §9.5.5.1. A
-// device type listed twice is kept once, at the revision of its first
-// entry (see [dedupeDeviceTypes]).
-func NewDescriptor(deviceTypes []descdef.DeviceTypeStruct, serverList, clientList []datatype.ClusterID, partsList []datatype.EndpointNumber) (*Descriptor, error) {
+// DescriptorConfig is a Descriptor server's static lists.
+type DescriptorConfig struct {
+	// DeviceTypes is the DeviceTypeList; at least one entry (Matter
+	// §9.5.5.1). A device type listed twice is kept once, at the revision
+	// of its first entry (see [dedupeDeviceTypes]).
+	DeviceTypes []descdef.DeviceTypeStruct
+	// ServerList is the ServerList; nil serves an empty one until a
+	// provider is set ([Descriptor.SetServerListProvider]).
+	ServerList []datatype.ClusterID
+	// ClientList is the ClientList.
+	ClientList []datatype.ClusterID
+	// PartsList is the PartsList ([Descriptor.SetPartsList] changes it).
+	PartsList []datatype.EndpointNumber
+}
+
+// NewDescriptor returns a Descriptor with cfg's static lists.
+func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
+	deviceTypes, serverList, clientList, partsList := cfg.DeviceTypes, cfg.ServerList, cfg.ClientList, cfg.PartsList
 	if len(deviceTypes) == 0 {
 		return nil, errors.New("core: Descriptor requires at least one DeviceType entry")
 	}

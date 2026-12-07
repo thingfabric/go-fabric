@@ -55,8 +55,12 @@ import (
 // reply. Returning UnsupportedCommand here would surface as a HAP
 // build warning that some firmware revisions escalate to Code=24.
 type Identify struct {
-	// clock paces the IdentifyTime countdown (see [Identify.SetClock]).
+	// clock paces the IdentifyTime countdown ([IdentifyConfig].Clock).
 	clock clockvar.Var
+
+	// identifyType is the IdentifyType the server serves
+	// ([IdentifyConfig].Type), fixed at construction.
+	identifyType identifydef.IdentifyTypeEnum
 
 	// handler is the host's [contract.IdentifyHandler]
 	// ([Identify.SetHandler]); nil runs none.
@@ -146,8 +150,6 @@ const (
 	identifyCmdIdentify      = identifydef.CmdIdentify      // Identify(IdentifyTime)
 	identifyCmdTriggerEffect = identifydef.CmdTriggerEffect // TriggerEffect(EffectIdentifier, EffectVariant)
 
-	// identifyTypeNone is IdentifyTypeEnum None.
-	identifyTypeNone = uint8(identifydef.IdentifyTypeNone)
 )
 
 // identifyInst is the definition bound to what the server serves: no
@@ -155,29 +157,53 @@ const (
 // no-op.
 var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifyCmdTriggerEffect}})
 
-// NewIdentify constructs a fresh Identify cluster instance with
-// IdentifyTime = 0 and IdentifyType = None.
+// IdentifyConfig is an Identify server's configuration.
+type IdentifyConfig struct {
+	// Type is the IdentifyType the server serves: how the device
+	// identifies itself. The zero value is None, matter.js's default —
+	// its IdentifyServer sets None only when the state carries no
+	// identifyType, so the value is the behavior's configuration
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:37-40 at
+	// db91886c). A controller cannot write it: the attribute is "R V"
+	// (identify.element.ts:22). A value outside IdentifyTypeEnum is
+	// refused.
+	Type identifydef.IdentifyTypeEnum
+	// Handler is the host's handler of the Identify and TriggerEffect
+	// commands ([Identify.SetHandler]); nil runs none.
+	Handler contract.IdentifyHandler
+	// Clock paces the IdentifyTime countdown; nil is [clock.System].
+	Clock clock.Clock
+}
+
+// NewIdentify returns an Identify server with IdentifyTime 0 and cfg's
+// IdentifyType, handler and clock.
 //
 // The returned instance is stateful (IdentifyTime + its countdown) and
 // must be bound to the lifetime of the endpoint that hosts it. Call
 // [Identify.Close] when that endpoint goes away.
-func NewIdentify() *Identify {
-	return &Identify{}
+func NewIdentify(cfg IdentifyConfig) (*Identify, error) {
+	if cfg.Type > identifydef.IdentifyTypeActuator {
+		return nil, fmt.Errorf("core: Identify: IdentifyType %d is not an IdentifyTypeEnum value", cfg.Type)
+	}
+	i := &Identify{identifyType: cfg.Type}
+	i.clock.Store(cfg.Clock)
+	i.SetHandler(cfg.Handler)
+	return i, nil
 }
-
-// SetClock sets the clock the IdentifyTime countdown ticks on; nil is
-// [clock.System]. A countdown already running keeps its clock.
-func (i *Identify) SetClock(c clock.Clock) { i.clock.Store(c) }
 
 // identifyHandlerRef holds a handler for the atomic pointer.
 type identifyHandlerRef struct{ h contract.IdentifyHandler }
 
 // SetHandler sets the host's handler of the Identify and TriggerEffect
 // commands, run before the server's own handling; an error it returns
-// refuses the command. nil removes it. Mirrors matter.js's application
-// override of IdentifyServer.identify and triggerEffect
-// (packages/node/src/behaviors/identify/IdentifyServer.ts:129-135 at
-// db021da0).
+// refuses the command. nil removes it. It stays a setter for late
+// binding: the endpoint assembler keeps one Identify per endpoint identity
+// and hands it the handler of each materialisation's source, so a
+// reassembled source's handler replaces the former one
+// ([IdentifyConfig].Handler is the first). Mirrors matter.js's
+// application override of IdentifyServer.identify and triggerEffect
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:130-139 at
+// db91886c).
 func (i *Identify) SetHandler(h contract.IdentifyHandler) {
 	if h == nil {
 		i.handler.Store(nil)
@@ -382,7 +408,7 @@ func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 	case identifyAttrTime:
 		return uint16(i.identifyTime.Load() & 0xFFFF), true // value capped at uint16 by every writer
 	case identifyAttrType:
-		return identifyTypeNone, true
+		return uint8(i.identifyType), true
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return identifyInst.ReadGlobal(attrID)
 	}

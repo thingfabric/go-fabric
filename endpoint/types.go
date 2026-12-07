@@ -641,8 +641,11 @@ func (s *endpointState) identifyServer() *mattercore.Identify {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.identify == nil {
-		s.identify = mattercore.NewIdentify()
-		s.identify.SetClock(s.clock)
+		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Clock: s.clock})
+		if err != nil {
+			panic("endpoint: " + err.Error()) // unreachable: IdentifyType None is valid
+		}
+		s.identify = identify
 	}
 	return s.identify
 }
@@ -1051,15 +1054,17 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 	if st.scenes != nil {
 		return st.scenes
 	}
-	if e.persistence == nil || e.SourceKey == nil {
-		st.scenes = mattercore.NewScenesState(nil)
-		return st.scenes
+	cfg := mattercore.ScenesStateConfig{}
+	if e.persistence != nil && e.SourceKey != nil {
+		p, key := e.persistence, e.SourceKey
+		cfg.Load = func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) }
+		cfg.Save = func(ctx context.Context, table []byte) error { return p.SaveScenes(ctx, key, table) }
 	}
-	p, key := e.persistence, e.SourceKey
-	st.scenes = mattercore.NewPersistedScenesState(
-		func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) },
-		func(ctx context.Context, table []byte) error { return p.SaveScenes(ctx, key, table) },
-	)
+	scenes, err := mattercore.NewScenesState(cfg)
+	if err != nil {
+		panic("endpoint: " + err.Error()) // unreachable: Load and Save, or neither, is valid
+	}
+	st.scenes = scenes
 	return st.scenes
 }
 

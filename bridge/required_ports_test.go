@@ -194,7 +194,7 @@ func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewGroups(0, mgr, nil)
+		srv, err := core.NewGroups(core.GroupsConfig{Endpoint: 0, Manager: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +224,7 @@ func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewGroups(0, mgr, nil)
+		srv, err := core.NewGroups(core.GroupsConfig{Endpoint: 0, Manager: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -129,9 +129,9 @@ type EcosystemDirectory = mattercore.EcosystemDirectory
 type EcosystemInformation = mattercore.EcosystemInformation
 
 // NewEcosystemInformation builds an EcosystemInformation server over dir
-// ([mattercore.NewEcosystemInformation]).
-func NewEcosystemInformation(dir EcosystemDirectory) *EcosystemInformation {
-	return mattercore.NewEcosystemInformation(dir)
+// ([mattercore.NewEcosystemInformation]); a nil dir is an error.
+func NewEcosystemInformation(dir EcosystemDirectory) (*EcosystemInformation, error) {
+	return mattercore.NewEcosystemInformation(mattercore.EcosystemInformationConfig{Directory: dir})
 }
 
 // The root servers [Node.Root] holds that a host drives after Start: the

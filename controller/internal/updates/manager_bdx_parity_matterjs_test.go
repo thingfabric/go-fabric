@@ -81,7 +81,7 @@ func (r *managerRig) downloading(t *testing.T) {
 // attemptActiveAt is an attempt of testPeer with status whose last activity
 // is at.
 func attemptActiveAt(at time.Time, status softwareupdate.Status) *mattercore.OTAUpdateAttempt {
-	set := mattercore.NewOTAUpdateAttempts(clocktest.New(at))
+	set := mustNew(mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: clocktest.New(at)}))
 	a := set.Begin(testOTAPeer)
 	set.SetStatus(a, status, 0)
 	return a

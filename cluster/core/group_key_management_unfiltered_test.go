@@ -70,7 +70,7 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 		}
 	}
 	for name, facade := range map[string]core.GroupStoreFacade{"store lists fabrics": fs, "group state lists fabrics": keyStoreOnly{fs}} {
-		gkm, err := core.NewGroupKeyManagement(facade, core.GroupKeyMgmtConfig{Groups: mgr})
+		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: facade, Groups: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,7 +88,7 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 	}
 	// Neither the store nor a group state can enumerate: the accessing
 	// fabric is all an unfiltered read can cover.
-	bare, err := core.NewGroupKeyManagement(keyStoreOnly{fs}, core.GroupKeyMgmtConfig{})
+	bare, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: keyStoreOnly{fs}})
 	if err != nil {
 		t.Fatal(err)
 	}

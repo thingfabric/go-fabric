@@ -65,7 +65,7 @@ const (
 // (:27-31) on the server, as the file comment says.
 func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 	t.Parallel()
-	gkm, err := core.NewGroupKeyManagement(newFakeStore(), core.GroupKeyMgmtConfig{})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestGroupKeyManagementTooManyGroupKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{MaxGroupKeysPerFabric: 3})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, MaxGroupKeysPerFabric: 3})
 	if err != nil {
 		t.Fatal(err)
 	}

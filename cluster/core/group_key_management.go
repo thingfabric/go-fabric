@@ -200,6 +200,9 @@ var _ im.StatusCodeError = groupKeyExhaustedErr{}
 // per Matter §11.2.4 are maxGroupKeysPerFabric ≥ 3 and
 // maxGroupsPerFabric ≥ 4.
 type GroupKeyMgmtConfig struct {
+	// Store is the group key store; required.
+	Store GroupStoreFacade
+
 	MaxGroupsPerFabric    uint16
 	MaxGroupKeysPerFabric uint16
 	// Groups is the node's operational group state. When set, every key
@@ -233,7 +236,8 @@ const (
 )
 
 // NewGroupKeyManagement constructs the cluster.
-func NewGroupKeyManagement(s GroupStoreFacade, cfg GroupKeyMgmtConfig) (*GroupKeyManagement, error) {
+func NewGroupKeyManagement(cfg GroupKeyMgmtConfig) (*GroupKeyManagement, error) {
+	s := cfg.Store
 	if s == nil {
 		return nil, errors.New("core: GroupKeyManagement store is required")
 	}

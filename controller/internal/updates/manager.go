@@ -491,12 +491,16 @@ func New(cfg Config) (*Manager, error) {
 	if err := validateCheck(cfg.UpdateCheck); err != nil {
 		return nil, err
 	}
+	attempts, err := mattercore.NewOTAUpdateAttempts(mattercore.OTAUpdateAttemptsConfig{Clock: cfg.Clock})
+	if err != nil {
+		return nil, err
+	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
 		suppress: true, known: map[softwareupdate.Peer]softwareupdate.SoftwareUpdateInfo{}, startUpSuppress: map[softwareupdate.Peer]datatype.SessionID{},
 		observed: map[softwareupdate.Peer]uint32{}, consents: map[softwareupdate.Peer]*consent{}, running: map[*announcement]struct{}{},
 		touched:  map[softwareupdate.Peer]uint64{},
-		attempts: mattercore.NewOTAUpdateAttempts(cfg.Clock),
+		attempts: attempts,
 	}
 	m.life, m.stopLife = context.WithCancel(context.Background())
 	m.saveCtx = context.WithoutCancel(m.life)

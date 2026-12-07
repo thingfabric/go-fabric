@@ -335,7 +335,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// pattern in daemon.go). A static buildServerList call here would
 	// silently drift whenever clusters are added before or after the
 	// Descriptor construction.
-	descriptor, derr := mattercore.NewDescriptor(deviceTypes, nil, ep.ClientClusters, ep.PartIDs)
+	descriptor, derr := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes, ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if derr != nil {
 		if bridged == nil {
 			return clusters
@@ -403,7 +403,7 @@ func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract
 		out = append(out, ep.identifyServer())
 	}
 	out = append(out, inner...)
-	descriptor, err := mattercore.NewDescriptor(descriptorDeviceTypes(ep), nil, ep.ClientClusters, ep.PartIDs)
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: descriptorDeviceTypes(ep), ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if err != nil {
 		return out
 	}
@@ -533,11 +533,11 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
-	srv, err := mattercore.NewGroups(ep.ID, ep.groups, func() uint16 {
+	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func() uint16 {
 		v, _ := identify.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // IdentifyTime
 		t, _ := v.(uint16)
 		return t
-	})
+	}})
 	if err != nil {
 		return inner
 	}

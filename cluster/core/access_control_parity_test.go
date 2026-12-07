@@ -77,7 +77,7 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 			{FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: []uint64{1}},
 		},
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 			{FabricIndex: 2, Privilege: 5, AuthMode: 2, Subjects: []uint64{0x2222}},
 		},
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

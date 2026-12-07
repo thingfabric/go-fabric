@@ -56,7 +56,7 @@ func stopBridge(t *testing.T, b *bridge.Bridge) {
 
 func aggregatorDescriptor(t *testing.T) contract.ClusterServer {
 	t.Helper()
-	d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}})
 	if err != nil {
 		t.Fatal(err)
 	}

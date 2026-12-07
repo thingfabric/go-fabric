@@ -155,7 +155,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 			t.Errorf("decision %+v", d)
 		}
 	}
-	direct, err := mattercore.NewTimeSynchronizationWith(mattercore.TimeSynchronizationConfig{Features: timeSyncFeatures})
+	direct, err := mattercore.NewTimeSynchronization(mattercore.TimeSynchronizationConfig{Features: timeSyncFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ import (
 // ---- helpers ----
 
 func newNetcomm(cfg core.NetworkCommissioningConfig) *core.NetworkCommissioning {
-	return core.NewNetworkCommissioning(cfg)
+	return mustNew(core.NewNetworkCommissioning(cfg))
 }
 
 func defaultNetcomm() *core.NetworkCommissioning {
@@ -364,7 +364,7 @@ func TestNetcomm_Concurrent_Race(t *testing.T) {
 
 func TestNetcomm_MatterDataVersionNonZero(t *testing.T) {
 	t.Parallel()
-	n := core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})
+	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
 	// Seeded non-zero at construction so DataVersionFilter=0 doesn't
 	// produce false-positive cache hits.
 	if n.MatterDataVersion() == 0 {
@@ -374,7 +374,7 @@ func TestNetcomm_MatterDataVersionNonZero(t *testing.T) {
 
 func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 	t.Parallel()
-	n := core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})
+	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
 	list := n.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
@@ -396,7 +396,7 @@ func TestNetcomm_MatterAttributesSurface(t *testing.T) {
 // packages/model/src/standard/elements/network-commissioning.element.ts:29-59.
 func TestNetcomm_ReadPrivileges(t *testing.T) {
 	t.Parallel()
-	n := core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})
+	n := mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}))
 
 	const (
 		administer uint8 = 5

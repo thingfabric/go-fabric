@@ -103,7 +103,7 @@ func (s *sceneColor) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ a
 
 func scenesWith(t *testing.T, siblings ...contract.ClusterServer) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return siblings },

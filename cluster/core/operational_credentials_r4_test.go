@@ -34,7 +34,7 @@ func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 		for name, open := range restartStores {
 			t.Run(sname+"/"+name, func(t *testing.T) {
 				ctx := context.Background()
-				oc, err := core.NewOperationalCredentials(open(t), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: open(t), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 				if err != nil {
 					t.Fatal(err)
 				}

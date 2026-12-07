@@ -24,7 +24,7 @@ import (
 
 // TimeSynchronization is the Matter TimeSynchronization cluster (0x0038).
 // [NewTimeSynchronization] serves UTCTime and Granularity, with no
-// feature; [NewTimeSynchronizationWith] adds the features TZ, NTPC, NTPS
+// feature; [TimeSynchronizationConfig].Features adds TZ, NTPC, NTPS
 // and TSC after connectedhomeip (time_synchronization_features.go).
 // UTCTime is the node's UTC in either case: the server's clock plus an
 // offset that SetUTCTime, the trusted time source and the NTP fallback set
@@ -35,7 +35,7 @@ import (
 // instead of producing 0xC3 UnsupportedCluster errors.
 type TimeSynchronization struct {
 	// clock is the clock the node's UTC runs on (see
-	// [TimeSynchronization.SetClock]); utc its offset and quality once a
+	// [TimeSynchronizationConfig].Clock); utc its offset and quality once a
 	// source set them.
 	clock clockvar.Var
 	utc   atomic.Pointer[timeSyncUTC]
@@ -66,10 +66,6 @@ type TimeSynchronization struct {
 	// transition it left behind is settled at once.
 	settledAt uint64
 }
-
-// SetClock sets the clock the node's UTC runs on; nil is [clock.System].
-// An offset already set stays relative to the new clock.
-func (t *TimeSynchronization) SetClock(c clock.Clock) { t.clock.Store(c) }
 
 const (
 	timeSyncClusterID       = timesyncdef.ClusterID
@@ -183,10 +179,6 @@ func (t *TimeSynchronization) instance() *specserver.Elements {
 	}
 	return t.inst
 }
-
-// NewTimeSynchronization returns the cluster server with no feature:
-// UTCTime, Granularity and TimeSource of the node's UTC, SetUTCTime.
-func NewTimeSynchronization() *TimeSynchronization { return &TimeSynchronization{} }
 
 var (
 	_ contract.ClusterServer           = (*TimeSynchronization)(nil)

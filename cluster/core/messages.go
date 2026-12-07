@@ -55,6 +55,8 @@ type MessagesConfig struct {
 	Presenter MessagePresenter
 	// Features is the FeatureMap (CONF, RESP, RPLY, PROT).
 	Features messagesdef.Feature
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
 }
 
 // ErrNilPresenter is the error of a Messages server built without its
@@ -108,7 +110,7 @@ type Messages struct {
 
 	presenter MessagePresenter
 	embedded  cluster.DataVersionTracker
-	// log is the logger [Messages.SetLogger] stored; nil is slog.Default().
+	// log is [MessagesConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
 	// mu guards the fields below; it is released before a presenter call
@@ -201,7 +203,9 @@ func NewMessages(cfg MessagesConfig) (*Messages, error) {
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}
-	return &Messages{Elements: inst, presenter: cfg.Presenter}, nil
+	m := &Messages{Elements: inst, presenter: cfg.Presenter}
+	m.log.Store(cfg.Logger)
+	return m, nil
 }
 
 func (m *Messages) tracker() *cluster.DataVersionTracker {
@@ -819,11 +823,6 @@ func (m *Messages) takeDownRemoved() {
 		}
 	}
 }
-
-// SetLogger routes the server's diagnostics (the presenter's refused
-// take-down of a removed fabric's message) to l; nil restores
-// slog.Default(). Safe at any time (ADR 0026 P9, decision 628).
-func (m *Messages) SetLogger(l *slog.Logger) { m.log.Store(l) }
 
 // logger is the server's logger; a value without SetLogger logs through
 // slog.Default().

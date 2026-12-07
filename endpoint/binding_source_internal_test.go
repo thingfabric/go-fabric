@@ -26,7 +26,7 @@ func (everyFabricSource) ListFabrics(context.Context) ([]store.FabricRecord, err
 
 // sourcedBinding is NewBinding with every fabric as its source.
 func sourcedBinding() *mattercore.Binding {
-	b := mattercore.NewBinding()
+	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	b.SetFabricSource(everyFabricSource{})
 	return b
 }

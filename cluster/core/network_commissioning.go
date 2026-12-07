@@ -125,7 +125,7 @@ type NetworkCommissioningConfig struct {
 }
 
 // NewNetworkCommissioning constructs the cluster.
-func NewNetworkCommissioning(cfg NetworkCommissioningConfig) *NetworkCommissioning {
+func NewNetworkCommissioning(cfg NetworkCommissioningConfig) (*NetworkCommissioning, error) {
 	id := cfg.InterfaceID
 	if len(id) == 0 {
 		id = []byte("eth0")
@@ -147,7 +147,7 @@ func NewNetworkCommissioning(cfg NetworkCommissioningConfig) *NetworkCommissioni
 	// controllers does not falsely suppress the initial cluster report.
 	// A write that changes InterfaceEnabled bumps it again (MatterWrite).
 	n.dataVersion.Bump()
-	return n
+	return n, nil
 }
 
 // Compile-time assertions: NetworkCommissioning satisfies

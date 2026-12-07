@@ -25,7 +25,7 @@ import (
 // (decision 112; R2-P5-apispec-05, F-db021da0-31).
 func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	lc := engineServer(newDevice(100, true), nil)
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	scenes, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{lc} },

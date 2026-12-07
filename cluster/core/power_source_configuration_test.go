@@ -28,14 +28,14 @@ func TestPowerSourceConfigurationSources(t *testing.T) {
 		}
 		return l
 	}
-	p, err := NewPowerSourceConfiguration([]datatype.EndpointNumber{9, 2, 7, 4, 5, 6, 8})
+	p, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{Sources: []datatype.EndpointNumber{9, 2, 7, 4, 5, 6, 8}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := read(p); !slices.Equal(got, []datatype.EndpointNumber{9, 2, 7, 4, 5, 6}) {
 		t.Errorf("Sources = %v, want the first six in the given order", got)
 	}
-	empty, err := NewPowerSourceConfiguration(nil)
+	empty, err := NewPowerSourceConfiguration(PowerSourceConfigurationConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

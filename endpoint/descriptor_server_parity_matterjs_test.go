@@ -240,7 +240,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	t.Parallel()
 	createTagged := func(t *testing.T) *core.Descriptor {
 		t.Helper()
-		d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +290,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	})
 	t.Run("requires the TagList feature", func(t *testing.T) {
 		t.Parallel()
-		d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}

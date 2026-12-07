@@ -215,14 +215,14 @@ func buildOrder(reqs []ClusterRequirement) []int {
 // base.ts:15-19, 39 BindingServer as the default implementation). It keeps
 // its own list and data version.
 func newBindingServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewBinding(), nil
+	return core.NewBinding(core.BindingConfig{})
 }
 
 // newFixedLabelServer is the module's FixedLabel server
 // ([core.NewFixedLabel]), empty; the declaration's Initial.LabelList is
 // set on it as its labels. Base-optional on every device type (base.go).
 func newFixedLabelServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewFixedLabel(nil)
+	return core.NewFixedLabel(core.FixedLabelConfig{})
 }
 
 // newUserLabelServer is the module's UserLabel server
@@ -242,7 +242,7 @@ func newUserLabelServer(defaultBuild) (contract.ClusterServer, error) {
 // lists). A host whose bridged device belongs to an ecosystem supplies its
 // own server over its directory as the declared HostServer.
 func newEcosystemInformationServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewEcosystemInformation(emptyEcosystem{}), nil
+	return core.NewEcosystemInformation(core.EcosystemInformationConfig{Directory: emptyEcosystem{}})
 }
 
 // emptyEcosystem is an ecosystem directory with no devices and no

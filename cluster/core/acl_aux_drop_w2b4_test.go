@@ -97,12 +97,12 @@ func (h *levelCountW2B4) count(l slog.Level) int {
 func newAuxACLW2B4(t *testing.T, st ACLStoreFacade) (*AccessControl, *auxSourceW2B4, *levelCountW2B4) {
 	t.Helper()
 	ctx := context.Background()
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := &levelCountW2B4{msg: "matter.access_control.auxiliary_sync"}
-	a.SetLogger(slog.New(h))
+	a.log.Store(slog.New(h))
 	src := &auxSourceW2B4{}
 	a.registerAuxiliaryProvider(ctx, src)
 	src.reads.Store(0)

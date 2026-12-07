@@ -99,7 +99,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
-	g, err := mattercore.NewGroupKeyManagement(fakeGroupStore{}, mattercore.GroupKeyMgmtConfig{})
+	g, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: fakeGroupStore{}})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
-	a, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: fakeACLStore{}})
+	a, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

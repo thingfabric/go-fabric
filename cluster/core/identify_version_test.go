@@ -19,7 +19,7 @@ import (
 // IdentifyTime moves, as the write does, and not for the held value.
 func TestIdentifyCommandAdvancesTheVersionOnChangeOnly(t *testing.T) {
 	t.Parallel()
-	i := core.NewIdentify()
+	i := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	t.Cleanup(i.Close)
 	// Without a running countdown the held value stays: 0 → 0.
 	before := i.MatterDataVersion()
@@ -51,7 +51,7 @@ func (*blockingIdentify) MatterTriggerEffect(context.Context, uint8, uint8) erro
 func TestIdentifyWaitForTheQueueHonoursTheContext(t *testing.T) {
 	t.Parallel()
 	h := &blockingIdentify{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	i := core.NewIdentify()
+	i := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	i.SetHandler(h)
 	go func() {
 		_, _ = i.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(5))

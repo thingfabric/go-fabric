@@ -105,12 +105,11 @@ func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
 	h := uint64(time.Hour / time.Microsecond)
 	stored := `[{"offset":7200,"validAt":0,"name":"Stored"}]`
 	st := &dstRefusingSettings{m: map[string]string{"timesync.time_zone": stored}}
-	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+	clk := clocktest.New(tsNow)
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk := clocktest.New(tsNow)
-	srv.SetClock(clk)
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
 	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
@@ -152,11 +151,10 @@ func TestTimeSyncDropBeforeStartRemovesTheStoredSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := &dstRefusingSettings{m: map[string]string{"timesync.trusted_time_source": string(raw)}}
-	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st, Clock: clocktest.New(tsNow)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.SetClock(clocktest.New(tsNow))
 	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
 	if held := srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{2}) {
 		t.Errorf("held %v before any start, want [2] from the store", held)

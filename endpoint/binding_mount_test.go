@@ -283,7 +283,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// :611-622: a Binding server the source declares is kept.
 	t.Run("keeps the Binding server the developer declares", func(t *testing.T) {
 		t.Parallel()
-		own := mattercore.NewBinding()
+		own := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource(own)})
 		if got := bindingOf(ep); got != contract.ClusterServer(own) {
 			t.Errorf("Binding server = %p, want the source's %p", got, own)

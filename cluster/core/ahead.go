@@ -11,7 +11,7 @@ import (
 // TimeSynchronizationAhead declares the TimeSynchronization server's
 // elements that implement a row of the "Ahead of matter.js" register
 // (notes/parity/by_design.md): the features TZ, NTPC, NTPS and TSC
-// ([NewTimeSynchronizationWith]), row BD-chip-TimeSynchronization-Features.
+// ([TimeSynchronizationConfig].Features), row BD-chip-TimeSynchronization-Features.
 // The register's matter.js marker: "`TimeSynchronizationServer.ts:14` is
 // the empty subclass (absence: the class line, 14 lines in all)". A node
 // that selects one of them enables the row in surface.Policies.Extensions,

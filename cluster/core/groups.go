@@ -111,13 +111,23 @@ type Groups struct {
 // removes the fabric's scenes of that group.
 func (s *Groups) SetScenes(st *ScenesState) { s.scenes = st }
 
-// NewGroups returns the Groups server of endpoint. identifyTime reports the
-// endpoint's Identify.IdentifyTime and may be nil (never identifying).
-func NewGroups(endpoint datatype.EndpointNumber, m *groups.Manager, identifyTime func() uint16) (*Groups, error) {
-	if m == nil {
+// GroupsConfig is a Groups server's configuration.
+type GroupsConfig struct {
+	// Endpoint is the endpoint the server serves.
+	Endpoint datatype.EndpointNumber
+	// Manager is the node's group manager; required.
+	Manager *groups.Manager
+	// IdentifyTime reports the endpoint's Identify.IdentifyTime; nil is
+	// never identifying.
+	IdentifyTime func() uint16
+}
+
+// NewGroups returns the Groups server of cfg.Endpoint.
+func NewGroups(cfg GroupsConfig) (*Groups, error) {
+	if cfg.Manager == nil {
 		return nil, errors.New("core: Groups: group manager is required")
 	}
-	return &Groups{endpoint: endpoint, groups: m, identifyTime: identifyTime}, nil
+	return &Groups{endpoint: cfg.Endpoint, groups: cfg.Manager, identifyTime: cfg.IdentifyTime}, nil
 }
 
 // groupsInst is the definition bound to GN, the feature the default

@@ -46,7 +46,7 @@ func TestFabricFilteredFabricsRead(t *testing.T) {
 		t.Fatalf("AddFabric(2): %v", err)
 	}
 
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

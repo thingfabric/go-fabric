@@ -376,7 +376,7 @@ func (s *settingsACLStore) SetSetting(_ context.Context, key, value string) erro
 func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	st := &settingsACLStore{settings: map[string]string{}}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 
-	rebooted, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	rebooted, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	}
 
 	rebooted.RemoveFabricExtension(2)
-	again, _ := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	again, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	v, _ = again.MatterRead(ctx, 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
 		t.Fatalf("a removed fabric's extension came back after a restart: %+v", got)

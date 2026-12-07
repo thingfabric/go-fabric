@@ -31,7 +31,7 @@ func TestGroupKeyMappingRemovalClearsTheMarkA1(t *testing.T) {
 	if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 0x101, GroupKeySetID: 0x42}); err != nil {
 		t.Fatal(err)
 	}
-	g, err := NewGroupKeyManagement(st, GroupKeyMgmtConfig{})
+	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

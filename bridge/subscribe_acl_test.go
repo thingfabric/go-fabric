@@ -82,7 +82,7 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

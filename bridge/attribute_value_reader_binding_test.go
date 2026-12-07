@@ -47,7 +47,7 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	if !ok || len(got) != 1 || got[0].Node != node || got[0].Endpoint != ep || got[0].Cluster != cl {
 		t.Fatalf("append item decoded %#v", av.Value)
 	}
-	srv := mattercore.NewBinding()
+	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	srv.SetFabricSource(endpointtest.EveryFabric)
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	current, ok := srv.MatterRead(ctx, bindingdef.AttrBinding)

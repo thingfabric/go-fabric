@@ -6,6 +6,7 @@ package core
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -108,9 +109,20 @@ var ecoInst = func() *specserver.Elements {
 	return inst
 }()
 
-// NewEcosystemInformation builds the server over dir.
-func NewEcosystemInformation(dir EcosystemDirectory) *EcosystemInformation {
-	return &EcosystemInformation{Elements: ecoInst, dir: dir}
+// EcosystemInformationConfig is an EcosystemInformation server's
+// configuration.
+type EcosystemInformationConfig struct {
+	// Directory is the host's directory of devices and locations the
+	// server serves; required.
+	Directory EcosystemDirectory
+}
+
+// NewEcosystemInformation builds the server over cfg.Directory.
+func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformation, error) {
+	if cfg.Directory == nil {
+		return nil, errors.New("core: EcosystemInformation: a directory is required")
+	}
+	return &EcosystemInformation{Elements: ecoInst, dir: cfg.Directory}, nil
 }
 
 // DirectoryChanged tells the server the host's directory moved: both

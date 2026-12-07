@@ -22,7 +22,7 @@ import (
 // TC-DGGEN-2.4 fails a node that reports one without it.
 func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	t.Parallel()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	snap := func() TimeSnapshotResponse {
 		t.Helper()
 		v, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagCmdTimeSnapshot, nil)
@@ -38,7 +38,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if r := snap(); r.PosixTimeMs != nil {
 		t.Error("with a null UTCTime PosixTimeMs is set")
 	}
-	ts := NewTimeSynchronization()
+	ts := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{}))
 	g.SetUTCClock(ts.UTC)
 	before := time.Now().UnixMilli()
 	r := snap()
@@ -61,7 +61,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 // attribute the server serves is read-only.
 func TestTimeSynchronizationWriteIsUnsupported(t *testing.T) {
 	t.Parallel()
-	_, err := NewTimeSynchronization().MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime, uint64(1))
+	_, err := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{})).MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime, uint64(1))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write: %v, want UNSUPPORTED_WRITE", err)
 	}

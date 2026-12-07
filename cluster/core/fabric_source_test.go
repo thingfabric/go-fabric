@@ -39,7 +39,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	t.Parallel()
 	entry := core.TargetStruct{Node: 7, Endpoint: 1, EndpointPresent: true}
 	st := &bindingStore{}
-	b := core.NewBinding()
+	b := mustNew(core.NewBinding(core.BindingConfig{}))
 	cfg := st.config()
 	cfg.Fabrics = fabricList{1}
 	if err := b.Persist(cfg); err != nil {
@@ -56,7 +56,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 		t.Errorf("write of fabric 1: %v", err)
 	}
 
-	closed := core.NewBinding()
+	closed := mustNew(core.NewBinding(core.BindingConfig{}))
 	if err := closed.Persist(core.BindingConfig{Save: (&bindingStore{}).save}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	t.Parallel()
 	entry := core.TargetStruct{Node: 7, Endpoint: 1, EndpointPresent: true}
-	withSource := core.NewBinding()
+	withSource := mustNew(core.NewBinding(core.BindingConfig{}))
 	if err := withSource.Persist(core.BindingConfig{Fabrics: fabricList{1}}); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	}
 
 	// Neither persisted nor given a source: refused as well (round 3).
-	bare := core.NewBinding()
+	bare := mustNew(core.NewBinding(core.BindingConfig{}))
 	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []core.TargetStruct{entry}); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Binding without a source: %v, want UNSUPPORTED_ACCESS", err)
 	}
@@ -137,7 +137,7 @@ var everyFabric = func() fabricList {
 // sourcedBinding is core.NewBinding with every fabric listed as its source
 // (a Binding without one refuses every request write, decision 158).
 func sourcedBinding() *core.Binding {
-	b := core.NewBinding()
+	b := mustNew(core.NewBinding(core.BindingConfig{}))
 	b.SetFabricSource(everyFabric)
 	return b
 }
@@ -148,7 +148,7 @@ func sourcedBinding() *core.Binding {
 func TestSetFabricSourceDoesNotWaitForAStore(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
-	b := core.NewBinding()
+	b := mustNew(core.NewBinding(core.BindingConfig{}))
 	if err := b.Persist(core.BindingConfig{Fabrics: everyFabric, Save: func([]core.TargetStruct) error {
 		close(entered)
 		<-release

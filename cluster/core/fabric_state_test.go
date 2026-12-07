@@ -55,7 +55,7 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	state := core.NewScenesState(nil)
+	state := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       state,
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },

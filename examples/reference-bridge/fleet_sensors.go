@@ -435,7 +435,11 @@ const (
 // declarations declare the sensor's clusters: AirQuality, the ten
 // concentrations, and EcosystemInformation (BridgedNode: optional) with
 // the demo directory that names this sensor (fleet_node.go).
-func (a *demoAirQualitySensor) declarations() []device.Declaration {
+func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
+	eco, err := node.NewEcosystemInformation(demoEcosystem{name: a.name})
+	if err != nil {
+		return nil, err
+	}
 	quality := aqdef.AirQualityPoor
 	if co2PPM <= co2GoodBelow {
 		quality = aqdef.AirQualityGood
@@ -492,8 +496,17 @@ func (a *demoAirQualitySensor) declarations() []device.Declaration {
 			MeasuredValue: v(radonBQM3), MinMeasuredValue: lo, MaxMeasuredValue: hi,
 			MeasurementUnit: new(radondef.MeasurementUnitBqm3), MeasurementMedium: new(radondef.MeasurementMediumAir),
 		}},
-		ecodef.Declare{HostServer: node.NewEcosystemInformation(demoEcosystem{name: a.name})},
+		ecodef.Declare{HostServer: eco},
+	}, nil
+}
+
+// device builds the air quality sensor with its declarations.
+func (a *demoAirQualitySensor) device(opts device.Options) (*device.AirQualitySensor, error) {
+	decls, err := a.declarations()
+	if err != nil {
+		return nil, err
 	}
+	return device.NewAirQualitySensor(context.Background(), opts, decls...)
 }
 
 // --- device: a soil moisture sensor -------------------------------------------
