@@ -2484,7 +2484,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	// Wire the window before it is published, so no reader of the bridge
 	// sees it without its clock, logger and session owner. A call that
 	// loses the claim below undoes this only on a window that is not the
-	// attached one.
+	// attached one, as read under the lock.
 	w.SetClock(b.clk())
 	w.setLogger(b.logger)
 	// The bridge owns the sessions: a revoke of its window closes the
@@ -2510,11 +2510,16 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 		}
 	})
 	b.mu.Lock()
+	// same is read under the lock: a concurrent attach of this window may
+	// have won since the check above, and Start may have fixed the ports
+	// after it. The window is then the attached one, and its wiring stays,
+	// whichever error the call returns.
+	same := b.commissioningWindow == w
 	var err error
 	switch {
 	case b.requiredPortFixedLocked():
 		err = ErrRequiredPortFixed // Start began since the check above
-	case b.commissioningWindow == w:
+	case same:
 		// A concurrent attach of the same window won: nothing to undo.
 		b.mu.Unlock()
 		return nil
@@ -2527,8 +2532,12 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 		return nil
 	}
 	b.mu.Unlock()
-	// w is not the attached window (that case returned above): undo the
-	// wiring on it alone.
+	if same {
+		// Refused only because Start fixed the ports after this window was
+		// attached: it keeps the bridge as its session owner.
+		return err
+	}
+	// w is not the attached window: undo the wiring on it alone.
 	w.setSessionOwner(nil)
 	w.setStateChanged(nil)
 	return err
