@@ -65,6 +65,29 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	}
 }
 
+// TestHeldBooleanStateSetAttributesKeptEmits: the server's own
+// SetAttributesKept, not the promoted specserver method, stores the
+// change — keep runs once, and with ChangeEvent the change emits
+// StateChange as SetAttributesFrom's does.
+func TestHeldBooleanStateSetAttributesKeptEmits(t *testing.T) {
+	t.Parallel()
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := &stateEvents{}
+	srv.SetMatterEventEmitter(ev)
+	srv.SetEndpoint(7)
+	kept := 0
+	on := true
+	if err := srv.SetAttributesKept(contract.OriginHostSet, bsdef.Patch{StateValue: &on}, func() { kept++ }); err != nil {
+		t.Fatal(err)
+	}
+	if kept != 1 || len(ev.values) != 1 || !ev.values[0] {
+		t.Errorf("keep ran %d times, events %+v; want once and one StateChange true", kept, ev)
+	}
+}
+
 // TestHeldBooleanStateOrigin is the origin audit: the host's Set is
 // OriginHostSet; StateValue is read-only to a controller.
 func TestHeldBooleanStateOrigin(t *testing.T) {

@@ -312,7 +312,7 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 // edit reports a change and the schema admits it.
 //
 // The table is kept between the store and the notification
-// (internal/specseam.SetAttributesStored): a change listener, and whatever
+// ([specserver.Server.SetAttributesKept]): a change listener, and whatever
 // it wakes, reads through Sessions() the table it is told about (PR 1
 // review M1, decision 682). keep runs under the spec server's lock
 // (decision 689), so it takes only mu, and no holder of mu calls the
@@ -346,7 +346,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessi
 		r.recheckLocked()
 		r.mu.Unlock()
 	}
-	if err := setAttributesStored(r.srv, origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := r.srv.SetAttributesKept(origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil

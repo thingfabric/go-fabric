@@ -615,7 +615,7 @@ func (s *Server) holds(attrID datatype.AttributeID, v any) bool {
 // reports a value no read shows — report such an attribute with
 // [Server.MarkChanged] instead.
 func (s *Server) Set(attrID datatype.AttributeID, value any) error {
-	return s.setAttributesStored(nil, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value}, nil)
+	return s.setAttributesKept(nil, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value}, nil)
 }
 
 // SetAttributes is [Server.Set] for several attributes at once: every
@@ -648,24 +648,49 @@ func (s *Server) SetAttributes(patch Patch) error {
 // R2-C2-conc-1302). A sibling the [Source] answers is read as the Source
 // answers it; a change of it is the host's and not tracked here.
 func (s *Server) SetAttributesFrom(origin contract.Origin, patch Patch) error {
-	return s.setAttributesStored(nil, origin, patch.AttributeValues(), nil)
+	return s.setAttributesKept(nil, origin, patch.AttributeValues(), nil)
 }
 
-// setAttributesStored is [Server.SetAttributesFrom] with stored, when not
-// nil, run once the values are stored and before any change listener is
-// told: a server that keeps a copy of a stored attribute makes it follow
-// there, so a listener — and whatever it wakes — reads the state it is
-// told about. stored runs under the server's lock, in the hold that
-// stores the values and queues their notification ([Server.storeWith]),
-// so it holds for a Set that joins an open write's commit too, whose
-// notification the write tells from another goroutine; it must not call
-// the server. A refused Set runs nothing. Reached from outside the
-// package through internal/specseam.SetAttributesStored.
+// SetAttributesKept is [Server.SetAttributesFrom] for a server that keeps
+// its own copy of a stored attribute — a table it reads without the
+// Server, a derived index, a signal it wakes: keep, when not nil, makes
+// that copy follow once the values are stored and before any change
+// listener is told, so a listener, and whatever it wakes, reads through
+// the server's own accessor the state it is told about. A Set the server
+// refuses runs keep not at all, and a Set judged again because another
+// change was stored meanwhile runs it once, for the values it stored.
+//
+// The order holds wherever the Set is told from: keep runs under the
+// Server's lock, in the same hold that stores the values and queues their
+// notification, so a controller write whose commit is open — which takes
+// the Set into its commit and tells it from its own goroutine once it
+// left its window — cannot tell it before keep returned. Storing first
+// and keeping the copy afterwards holds no such order (a [Tx] does not
+// either: a Tx set inside an open write's window is told by the write).
+//
+// keep is a short, non-blocking update of the caller's own state: it must
+// not call the Server or a [Tx] on it — the lock is held and not
+// re-entrant — and must not wait on anything that may itself wait on the
+// Server; its own mutex, taken after the Server's, is the lock order. It
+// reads the values it keeps from its own closure, not from the Server.
+//
+// Mirrors matter.js Datasource.ts at db91886c: commit2 makes the
+// committed values canonical (:1475-1489) before postCommit emits the
+// change events (:1520), and a refused commit's values never become
+// canonical (:1539-1540).
+func (s *Server) SetAttributesKept(origin contract.Origin, patch Patch, keep func()) error {
+	return s.setAttributesKept(nil, origin, patch.AttributeValues(), keep)
+}
+
+// setAttributesKept is [Server.SetAttributesKept] with the values as a
+// map; keep, when not nil, runs under the server's lock, in the hold that
+// stores the values and queues their notification ([Server.storeWith]).
+// A refused Set runs nothing.
 //
 // tx, when it collects for this server, is the host set ([Tx]) the Set
 // belongs to: the change is stored now and told — and the data version
 // advanced — when the set commits tx ([Server.storeWith]).
-func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error {
+func (s *Server) setAttributesKept(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
@@ -692,7 +717,7 @@ func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, va
 		if s.judgedForTests != nil {
 			s.judgedForTests()
 		}
-		if s.storeAt(tx, origin, checked, at, stored) {
+		if s.storeAt(tx, origin, checked, at, keep) {
 			return nil
 		}
 	}
@@ -816,10 +841,10 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 // storeAt keeps values a Set judged against the state of generation at
 // and reports the ones that changed, from origin ([Server.storeWith]
 // without an earlier list); false, with nothing stored, when a change was
-// stored since. stored, when not nil, runs between the store and the
-// notification, under the server's lock ([Server.setAttributesStored]).
-func (s *Server) storeAt(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, stored func()) bool {
-	_, notify, stale := s.storeWith(tx, origin, values, nil, &at, stored)
+// stored since. keep, when not nil, runs between the store and the
+// notification, under the server's lock ([Server.SetAttributesKept]).
+func (s *Server) storeAt(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func()) bool {
+	_, notify, stale := s.storeWith(tx, origin, values, nil, &at, keep)
 	if stale {
 		return false
 	}
@@ -864,7 +889,7 @@ func (s *Server) told(notify func()) {
 // stale is true, and the caller judges them again (review II,
 // R2-C2-conc-1302). nil stores unconditionally.
 //
-// stored, when not nil, runs once the values are stored and the
+// keep, when not nil, runs once the values are stored and the
 // notification is queued or returned, in the same hold of s.mu: no
 // listener can be told of this change before it ran — not by an open
 // commit's write either, which tells from its own goroutine once it left
@@ -877,7 +902,7 @@ func (s *Server) told(notify func()) {
 // quieter throttles run after tx told its listeners, and the version
 // advances once when tx closes, before any listener is told — one host
 // set, one advance (F-db91886c-10).
-func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, stored func()) (all []datatype.AttributeID, notify func(), stale bool) {
+func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, keep func()) (all []datatype.AttributeID, notify func(), stale bool) {
 	type quietChange struct {
 		qa              *quietAttr
 		wasNull, isNull bool
@@ -942,8 +967,8 @@ func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[d
 			notify = nil
 		}
 	}
-	if stored != nil {
-		stored()
+	if keep != nil {
+		keep()
 	}
 	s.mu.Unlock()
 	all = slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(changed), earlier...))))

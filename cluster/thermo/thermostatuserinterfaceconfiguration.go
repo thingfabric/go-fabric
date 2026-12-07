@@ -226,10 +226,18 @@ func (s *ThermostatUIServer) SetAttributes(patch specserver.Patch) error {
 // call, the same step puts the served KeypadLockout back into the
 // Settings.
 func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+	return s.SetAttributesKept(origin, patch, nil)
+}
+
+// SetAttributesKept is [specserver.Server.SetAttributesKept] with the
+// KeypadLockout save of [ThermostatUIServer.SetAttributesFrom]: the
+// promoted method would store KeypadLockout without the save
+// (R3-store-3202).
+func (s *ThermostatUIServer) SetAttributesKept(origin contract.Origin, patch specserver.Patch, keep func()) error {
 	values := patch.AttributeValues()
 	given, ok := values[tsuic.AttrKeypadLockout]
 	if !ok || s.keypad == nil {
-		return s.Server.SetAttributesFrom(origin, specbase.Values(values))
+		return s.Server.SetAttributesKept(origin, specbase.Values(values), keep)
 	}
 	v, err := s.CheckSet(tsuic.AttrKeypadLockout, given, specserver.LocalRead(s))
 	if err != nil {
@@ -242,7 +250,7 @@ func (s *ThermostatUIServer) SetAttributesFrom(origin contract.Origin, patch spe
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
-	if err := s.Server.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
+	if err := s.Server.SetAttributesKept(origin, specbase.Values(values), keep); err != nil {
 		if rerr := s.settleKeypad(ctx); rerr != nil {
 			return errors.Join(err, fmt.Errorf("thermostatuserinterfaceconfiguration: restore KeypadLockout: %w", rerr))
 		}

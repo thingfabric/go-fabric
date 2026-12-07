@@ -317,7 +317,7 @@ func (p *Provider) removeSessionReport(origin contract.Origin, sessionID uint16)
 // [Requestor]'s change.
 //
 // The table is kept between the store and the notification
-// (internal/specseam.SetAttributesStored): a change listener, and whatever
+// ([specserver.Server.SetAttributesKept]): a change listener, and whatever
 // it wakes, reads through Sessions() the table it is told about (PR 1
 // review M1, decision 682). keep runs under the spec server's lock
 // (decision 689), so it takes only mu, and no holder of mu calls the
@@ -352,7 +352,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]wpdef.WebRTCSessio
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := setAttributesStored(p.srv, origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := p.srv.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil

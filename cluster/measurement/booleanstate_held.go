@@ -73,11 +73,18 @@ func (s *HeldBooleanState) SetAttributes(patch specserver.Patch) error {
 // change of StateValue then emits StateChange with the value this set
 // stored.
 func (s *HeldBooleanState) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+	return s.SetAttributesKept(origin, patch, nil)
+}
+
+// SetAttributesKept is [specserver.Server.SetAttributesKept], serialised
+// with the StateChange it emits as [HeldBooleanState.SetAttributesFrom] is:
+// the promoted method would store without the event.
+func (s *HeldBooleanState) SetAttributesKept(origin contract.Origin, patch specserver.Patch, keep func()) error {
 	values := patch.AttributeValues()
 	s.setMu.Lock()
 	defer s.setMu.Unlock()
 	before, _ := s.Value(bsdef.AttrStateValue)
-	if err := s.Server.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
+	if err := s.Server.SetAttributesKept(origin, specbase.Values(values), keep); err != nil {
 		return err
 	}
 	if !s.emits {
