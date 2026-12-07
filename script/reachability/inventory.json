@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11224,
+  "entry_points": 11229,
   "initializers": 386,
   "entry_packages": [
     ".",
@@ -310,9 +310,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27510,
-    "reachable": 21284,
-    "whitelisted": 6206,
+    "total_exported": 27499,
+    "reachable": 21269,
+    "whitelisted": 6210,
     "unreachable": 20
   },
   "by_package": [
@@ -402,7 +402,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3633,
+      "line": 3644,
       "kind": "method"
     },
     {
@@ -762,21 +762,28 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 477
+      "line": 486
+    },
+    {
+      "package": "bridge",
+      "identifier": "SessionSubject",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/export_test.go",
+      "line": 32
     },
     {
       "package": "bridge",
       "identifier": "SetOpenListener",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/export_test.go",
-      "line": 12
+      "line": 16
     },
     {
       "package": "bridge",
       "identifier": "SkipRequiredPortCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/export_test.go",
-      "line": 23
+      "line": 27
     },
     {
       "package": "bridge",
@@ -6698,7 +6705,7 @@
       "identifier": "TestQuieterChangeDuringACommandAdvancesAtTheCommand",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/quieter_server_version_test.go",
-      "line": 178
+      "line": 180
     },
     {
       "package": "bridge",
@@ -6733,7 +6740,7 @@
       "identifier": "TestQuieterServerAttributeAdvancesAtTheChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/quieter_server_version_test.go",
-      "line": 68
+      "line": 70
     },
     {
       "package": "bridge",
@@ -7398,7 +7405,7 @@
       "identifier": "TestRequiredPortsAreFixedOnceStarted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/required_ports_fixed_test.go",
-      "line": 29
+      "line": 33
     },
     {
       "package": "bridge",
@@ -9162,7 +9169,7 @@
       "identifier": "TestTypedNilPortIsNotAttached",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/required_ports_fixed_test.go",
-      "line": 96
+      "line": 100
     },
     {
       "package": "bridge",
@@ -15368,6 +15375,13 @@
     },
     {
       "package": "cluster/measurement",
+      "identifier": "TestConstructorsRefuseAMissingInput",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/measurement/constructors_internal_test.go",
+      "line": 71
+    },
+    {
+      "package": "cluster/measurement",
       "identifier": "TestElectricalPowerCurrentKind",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/electrical_current_test.go",
@@ -15386,6 +15400,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
       "line": 255
+    },
+    {
+      "package": "cluster/measurement",
+      "identifier": "TestElectricalSensorMaterialiser",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/measurement/constructors_internal_test.go",
+      "line": 21
     },
     {
       "package": "cluster/measurement",
@@ -15470,6 +15491,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/parity_matterjs_test.go",
       "line": 89
+    },
+    {
+      "package": "cluster/measurement",
+      "identifier": "TestPowerTopologyServesTheNodeSurface",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/measurement/constructors_internal_test.go",
+      "line": 42
     },
     {
       "package": "cluster/measurement",
