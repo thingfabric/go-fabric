@@ -422,11 +422,12 @@ func (s *Session) isReleased() bool {
 }
 
 // refusesExchanges reports whether the session takes no exchange any
-// more: closed, or released and about to close.
+// more: closed, released and about to close, or lost to its peer
+// ([Session.addExchange]).
 func (s *Session) refusesExchanges() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.closed || s.released
+	return s.closed || s.released || s.peerLost
 }
 
 // IsPeerLost reports whether the session was given up because the peer

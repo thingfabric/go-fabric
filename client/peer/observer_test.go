@@ -151,11 +151,13 @@ func TestEventsReachEveryObserverOnce(t *testing.T) {
 }
 
 // TestPeerAddedObserversSeeAnAdoptedSession: a session an Adopt of the
-// same address hands a peer while the call that created it still runs the
-// set's peer-added observers waits until they returned, so the session
-// observer they register sees it (review W2, L2). Before, the Adopt found
-// the published peer, the session was added and announced to no observer,
-// and the controller's reboot armer and diagnostic trace missed it.
+// same address hands a peer from another goroutine while the call that
+// created the peer still runs the set's peer-added observers is taken at
+// once — the Adopt does not wait — and announced once they returned, so
+// the session observer they register sees it exactly once (review W2, L2;
+// PeerSet.ts:121-124 and :131-133 at db91886c order the two by
+// construction). Before, the session was announced to no observer, and
+// the controller's reboot armer and diagnostic trace missed it.
 func TestPeerAddedObserversSeeAnAdoptedSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -170,19 +172,53 @@ func TestPeerAddedObserversSeeAnAdoptedSession(t *testing.T) {
 		go func() { _, _ = h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)}) }()
 		<-entered
 		s := h.secureSession(t, 0x21, udpAddr(addr1))
-		adopted := make(chan *Peer, 1)
-		go func() { adopted <- h.set.Adopt(s) }()
+		p := h.set.Adopt(s) // returns while the observer still runs
+		if p == nil || !slices.Contains(p.Sessions(), s) {
+			t.Fatalf("Adopt = %v, want the peer holding the session at once", p)
+		}
 		synctest.Wait()
-		if len(adopted) != 0 {
-			t.Error("the Adopt returned while the peer-added observer still ran")
+		if n := seen.Load(); n != 0 {
+			t.Fatalf("a session was announced before the peer-added observers returned (%d)", n)
 		}
 		close(release)
-		if p := <-adopted; p == nil || !slices.Contains(p.Sessions(), s) {
-			t.Fatalf("Adopt = %v, want the peer holding the session", p)
-		}
 		synctest.Wait()
 		if n := seen.Load(); n != 1 {
-			t.Fatalf("the session observer saw %d sessions, want the adopted one", n)
+			t.Fatalf("the session observer saw %d sessions, want the adopted one once", n)
+		}
+	})
+}
+
+// TestPeerAddedObserverAdoptsItsPeersSession: a peer-added observer that
+// adopts a session of the same address returns — matter.js's added
+// observer may add a session reentrantly, as BasicSet.add emits added
+// before the adopting call adds its own (`#added`, Set.ts:140, PeerSet.ts:121-124
+// at db91886c) — and the session observer it registers after the Adopt
+// sees exactly one session-added for it.
+func TestPeerAddedObserverAdoptsItsPeersSession(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t, nil)
+		s := h.secureSession(t, 0x22, udpAddr(addr1))
+		var seen atomic.Int32
+		returned := false
+		h.set.OnPeerAdded(func(p *Peer) {
+			if h.set.Adopt(s) != p {
+				t.Error("the observer's Adopt did not hand the session to its peer")
+			}
+			p.OnSessionAdded(func(got *exchange.Session) {
+				if got == s {
+					seen.Add(1)
+				}
+			})
+			returned = true
+		})
+		p, err := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
+		if err != nil || !returned {
+			t.Fatalf("AddKnownPeer = %v, observer returned %v", err, returned)
+		}
+		synctest.Wait()
+		if n := seen.Load(); n != 1 || !slices.Contains(p.Sessions(), s) {
+			t.Fatalf("session-added for the adopted session %d, want 1; held %v", n, slices.Contains(p.Sessions(), s))
 		}
 	})
 }

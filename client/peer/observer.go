@@ -103,11 +103,12 @@ func (p *Peer) OnReachabilityVerified(fn func(r Reachability)) (stop func()) {
 // (AddKnownPeer, Adopt, For) gives it a session — so a peer observer
 // registered here sees every session of the peer: a session another
 // goroutine hands the already published peer in between (an Adopt of the
-// same address) waits until every fn returned. fn must therefore not
-// hand the peer a session itself (an Adopt of its address): that would
-// wait for fn. This module's event:
-// matter.js's PeerSet emits no per-peer addition (the controller's
-// diagnostic trace observes its peers from here).
+// same address), or fn itself, is announced once every fn returned. Mirrors
+// matter.js PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
+// at db91886c, emitted inside BasicSet.add,
+// `#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
+// call adds its session (PeerSet.ts:121-124). The controller's reboot
+// armer and diagnostic trace observe its peers from here.
 func (s *Set) OnPeerAdded(fn func(p *Peer)) (stop func()) { return s.events.peerAdded.Add(fn) }
 
 // OnPeerRemoved registers fn for every closed peer that left the set,

@@ -243,9 +243,15 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 	p.preferTCP = s.ctx.TransportPreference == route.TransportTCP
 	s.peers = append(s.peers, p)
 	s.mu.Unlock()
-	s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
-	close(p.announced)
-	p.start()
+	func() {
+		// Deferred, so a peer-added observer that ends its goroutine
+		// (runtime.Goexit) leaves no session unannounced.
+		defer func() {
+			p.announce()
+			p.start()
+		}()
+		s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
+	}()
 	return p, nil
 }
 

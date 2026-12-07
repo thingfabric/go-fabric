@@ -55,12 +55,13 @@ type Peer struct {
 
 	// events are the peer's observers (observer.go).
 	events peerEvents
-	// announced is closed once the set's peer-added observers returned
-	// for the peer ([Set.OnPeerAdded]); addSession waits for it, so a
-	// session another goroutine hands the published peer meanwhile (an
-	// Adopt of the same address) reaches the session observers those
-	// observers register. nil for a peer that is never announced.
-	announced chan struct{}
+	// announced is set, under mu, once the set's peer-added observers
+	// returned for the peer ([Set.OnPeerAdded]) and the sessions added
+	// meanwhile were announced; until then addSession takes a session into
+	// the peer's state at once and leaves its announcement in
+	// pendingAdded, which [Peer.announce] delivers in order.
+	announced    bool
+	pendingAdded []pendingSession
 
 	// icdAwait reports a sleeping LIT ICD peer the controller awaits
 	// (SetICDAwait); nil for a peer that is no registered ICD.
@@ -217,8 +218,6 @@ func newPeer(s *Set, d Descriptor, fabric handshake.Fabric) *Peer {
 		ctx:     ctx,
 		cancel:  cancel,
 		desc:    d.clone(),
-
-		announced: make(chan struct{}),
 	}
 	p.status = p.service.Status()
 	if d.OperationalAddress != nil {
@@ -428,15 +427,17 @@ func (p *Peer) save() (again bool) {
 // parameters replace the descriptor's when it reported any (:176-178),
 // and the session leaves the peer when it begins to close (:168-174).
 //
-// It first waits until the set announced the peer ([Set.OnPeerAdded]):
-// the observers of the set see every session of the peer, also one an
-// Adopt of the same address hands it while the call that created the
-// peer still runs them. This module's guarantee: matter.js's PeerSet emits
-// no per-peer addition.
+// It never waits. Until the set announced the peer ([Set.OnPeerAdded]) the
+// session's announcement — the session-added event and the watch for its
+// close — is held and delivered once the peer-added observers returned
+// ([Peer.announce]), so they see the peer before any session of it, also
+// one an Adopt of the same address hands it meanwhile, from another
+// goroutine or from a peer-added observer itself. matter.js orders the
+// two by construction: PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
+// at db91886c) is emitted inside BasicSet.add
+// (`#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
+// call adds its session (PeerSet.ts:121-124).
 func (p *Peer) addSession(s *exchange.Session) {
-	if p.announced != nil {
-		<-p.announced
-	}
 	// The discovered addresses are read before the lock: the read waits
 	// for the discovery loop, and the peer's lock held across it would
 	// hold every session read behind a busy loop (review II,
@@ -476,7 +477,48 @@ func (p *Peer) addSession(s *exchange.Session) {
 		p.desc.TCPUnsupported = false
 		p.changedLocked()
 	}
+	if !p.announced {
+		p.pendingAdded = append(p.pendingAdded, pendingSession{s: s, stopFollow: stopFollow})
+		p.mu.Unlock()
+		return
+	}
 	p.mu.Unlock()
+	p.sessionAnnounced(s, stopFollow)
+}
+
+// pendingSession is a session added before its peer was announced, with
+// the end of its address follow.
+type pendingSession struct {
+	s          *exchange.Session
+	stopFollow func()
+}
+
+// announce delivers the sessions added before the set announced the peer,
+// in order, until none is left, and then marks the peer announced: a
+// session added while it delivers is delivered too, and from the mark on
+// addSession delivers its own. The set calls it once its peer-added
+// observers returned.
+func (p *Peer) announce() {
+	for {
+		p.mu.Lock()
+		pending := p.pendingAdded
+		p.pendingAdded = nil
+		if len(pending) == 0 {
+			p.announced = true
+			p.mu.Unlock()
+			return
+		}
+		p.mu.Unlock()
+		for _, a := range pending {
+			p.sessionAnnounced(a.s, a.stopFollow)
+		}
+	}
+}
+
+// sessionAnnounced is the announcement of a session the peer took: the
+// connection process yields to it, the session-added observers run, and
+// the session leaves the peer when it begins to close.
+func (p *Peer) sessionAnnounced(s *exchange.Session, stopFollow func()) {
 	p.sessionAdded()
 	p.events.sessionAdded.Emit(p.log, observerPanic, "session_added", s)
 	// The worker ends the follow; a peer closed since the unlock starts
