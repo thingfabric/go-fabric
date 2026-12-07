@@ -311,7 +311,7 @@ func TestOtbrRestClientReadOnlyGetters(t *testing.T) {
 	if v, err := c.BorderAgentID(ctx); err != nil || hexOf(v) != "00112233445566778899aabbccddeeff" {
 		t.Errorf("BorderAgentID %x, %v", v, err)
 	}
-	if v, err := c.LeaderData(ctx); err != nil || v != (LeaderData{PartitionID: 305419896, Weighting: 64, DataVersion: 147, StableDataVersion: 205, LeaderRouterID: 61}) {
+	if v, err := c.LeaderData(ctx); err != nil || v != (thread.LeaderData{PartitionID: 305419896, Weighting: 64, DataVersion: 147, StableDataVersion: 205, LeaderRouterID: 61}) {
 		t.Errorf("LeaderData %+v, %v", v, err)
 	}
 	ds, err := c.ActiveDataset(ctx)
