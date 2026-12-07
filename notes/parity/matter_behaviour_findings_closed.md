@@ -1241,3 +1241,30 @@ defect wording.
 - **matter.js at db91886c (as at db021da0):** `CommissioningDiscovery.ts:44-45` sets `timeout: Minutes(3)` when the caller sets none. The comment at `:41-43` says it matches the specification's minimum commissioning window, because a device moving from BLE to Wi-Fi or Thread may take two minutes or more before it advertises. The legacy option's doc says 30 s instead (`CommissioningController.ts:294-295`).
 - **Fix:** raise `DefaultPairTimeout` to three minutes and read the existing timeout tests again (`controller/pair_timeout_test.go`). Alternatively, record the one minute as a divergence. Found while issue 666 added `PairOptions.SearchTimeout`, which lets a caller choose either value. Not changed in that pull request, which is scoped to the issue.
 - **Closed:** `DefaultPairTimeout` is three minutes (`3 * time.Minute`), matter.js's discovery default at db91886c. `pair_timeout_test.go` holds the search to it on the controller's clock.
+
+## Closed in wave v0.36.0 (PR 2, W4–W10)
+
+Moved here from the open register by W10 (2026-12-07); text verbatim, the closing note appended.
+
+- **`clock.Clock` has no monotonic reading.** matter.js measures the
+  wrong-code lockout on `Time.nowUs` (`DoorLockServer.ts:1184`, `:1192-1195`)
+  and its tests step the wall clock apart from the timers
+  (`DoorLockServerTest.ts:1366` "measures the lockout on the monotonic
+  clock", register `missing`); `clocktest.Fake` has one reading, so a
+  wall-clock step moves a deadline kept as `time.Time` too, and the case
+  has no in-process port. Under `clock.System` the comparison is monotonic.
+  The phase-18a port (brief BN, PR #182) hit the same wall: "keeps the
+  operational time counted across a backward wall-clock step"
+  (`GeneralDiagnosticsOperationalHoursTest.ts:27-40`) steps the wall clock
+  alone and stays `missing`; its UpTime twin runs on a package seam
+  (`core.UpTimeFrom`) instead of the clock.
+  Fix: a monotonic reading on `clock.Clock` and `clocktest.Fake`. (Triage 2026-10-29: wave H3, node options and the embedding layer.)
+  **Closed in wave v0.36.0 (B3, E21):** `clock.Clock` has `Monotonic()`, `clock.System` reads the monotonic component of `time.Now` and `clocktest.Fake` advances it apart from the wall clock (`StepWall`, `clock/clocktest/fake.go`). The two matter.js cases the bullet names stay `missing` in `script/testparity/register.json` until they are ported; their port no longer waits on the clock.
+- **ColorControl `MatterQuiesce` leaves the quieter's pending-report
+  timers.** `cluster/light/colorcontrol_transitions.go` stops the engine
+  only; the LevelControl fix of PR #170 (`MatterQuiesce` drops the held
+  report with its timer, `LevelControlServer.ts:765-770`,
+  `Observable.ts:1276-1280`) applies to the colour attributes' quieters
+  too. No matter.js test checks it. (Milestone 3, with brief BL's
+  in-wave fixes or the next lights wave.)
+  **Closed in wave v0.36.0 (B6, E3):** `MatterQuiesce` became `contract.Lifecycle.MatterClose`; ColorControl's `MatterClose` stops the engine and every quieter (`q.Stop()`, `cluster/light/colorcontrol_transitions.go`), as LevelControl's does (R2-P6-fsm-1403).

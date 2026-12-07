@@ -293,19 +293,6 @@ Line numbers at `862ad75f`. (Triage 2026-10-29: wave H1, the device IM and write
 Found by the phase-17d DoorLock port (brief BM, PR #176, 2026-10-19).
 Line numbers at `862ad75f`. (Triage 2026-10-29: wave H2, commissioning and security (Fable).)
 
-- **`clock.Clock` has no monotonic reading.** matter.js measures the
-  wrong-code lockout on `Time.nowUs` (`DoorLockServer.ts:1184`, `:1192-1195`)
-  and its tests step the wall clock apart from the timers
-  (`DoorLockServerTest.ts:1366` "measures the lockout on the monotonic
-  clock", register `missing`); `clocktest.Fake` has one reading, so a
-  wall-clock step moves a deadline kept as `time.Time` too, and the case
-  has no in-process port. Under `clock.System` the comparison is monotonic.
-  The phase-18a port (brief BN, PR #182) hit the same wall: "keeps the
-  operational time counted across a backward wall-clock step"
-  (`GeneralDiagnosticsOperationalHoursTest.ts:27-40`) steps the wall clock
-  alone and stays `missing`; its UpTime twin runs on a package seam
-  (`core.UpTimeFrom`) instead of the clock.
-  Fix: a monotonic reading on `clock.Clock` and `clocktest.Fake`. (Triage 2026-10-29: wave H3, node options and the embedding layer.)
 - **An ExpiringUser provisioned without ExpiringUserTimeout logs no
   warning.** `#warnIfExpiryUnbounded` (`DoorLockServer.ts:1233-1240`, run
   by SetUser Add and Modify, `:291`, `:328`, `:480`) warns that the user's PIN is
@@ -351,13 +338,6 @@ Found by the phase-17a port of the OnOff, LevelControl, ColorControl,
 Identify, WindowCovering and ServiceArea tests (brief BJ, PR #170,
 2026-10-19). Line numbers at `862ad75f`. (Triage 2026-10-29: harness note, the next CHIP image lift (not a parity gap).)
 
-- **ColorControl `MatterQuiesce` leaves the quieter's pending-report
-  timers.** `cluster/light/colorcontrol_transitions.go` stops the engine
-  only; the LevelControl fix of PR #170 (`MatterQuiesce` drops the held
-  report with its timer, `LevelControlServer.ts:765-770`,
-  `Observable.ts:1276-1280`) applies to the colour attributes' quieters
-  too. No matter.js test checks it. (Milestone 3, with brief BL's
-  in-wave fixes or the next lights wave.)
 
 Found by the phase-31 port of `packages/node/test` (brief phase 31,
 2026-11-03). Line numbers at `862ad75f`.
@@ -463,7 +443,7 @@ with a port of the named case.
 - **R2-P6-store-1501: the wait on the preset store takes no context.** A `SavePresets` that never returns blocks every inbound setpoint setter, which did not wait on the store before; stated on the exported `thermo.PresetStore` doc. This module's own. Found in review II, phase 6a.
 - **F56-n: a host change that arrives outside an attribute data of a write — between two, or after the last — gets no advance of its own when the write changed its cluster.** The bridge's hold table stamps such a change with no attribute data and settles it against the whole record (`bridge/write_hold.go` `open`, `settleWrite`; measured by run at `7eea3b49`'s code, Fable's read of the F-db021da0-56 rework: no advance after an attribute data that changed the cluster, none before a later one that does); matter.js would give a change after a commit its own commit and advance (inferred from `packages/node/src/behavior/state/managed/Datasource.ts:1456-1457` at `db021da0`). Found in review II, phase 6a.
 - **R2-P6-par-0444: a fabric-scoped event that is not fabric-sensitive is not filtered by a fabric-filtered read.** matter.js filters a fabric-sensitive event to the accessing fabric whatever the read's FabricFiltered flag (`packages/protocol/src/action/server/EventReadResponse.ts:344-352` at `db91886c`), and a fabric-scoped event that is not fabric-sensitive only when the read is fabric-filtered (`:353-364`); the module has the first rule only (`im/read.go`). No effect at this pin — no such event in the snapshot; held by `im:TestEveryFabricScopedEventIsFabricSensitive`, which fails when one appears. Found in review II, phase 6a.
-- **R2-P6-sec-1103 (follow-on, decision 152): a requester a `contract.ReadAccessDeclarer` refuses is answered UNSUPPORTED_ACCESS for an attribute the server does not list, before its existence is known.** matter.js answers UNSUPPORTED_ATTRIBUTE before the attribute's read-level check (`packages/protocol/src/action/server/AttributeReadResponse.ts:263-266` before `:272` at `db021da0`). Fail-closed; the capability is the module's own (`BD-Matter-ReadAccessCapability`). Found in review II, phase 6a.
+- **R2-P6-sec-1103 (follow-on, decision 152): a requester a server's `contract.ClusterDescription.ReadAccess` refuses (`contract.ReadAccessDeclarer` before wave v0.36.0) is answered UNSUPPORTED_ACCESS for an attribute the server does not list, before its existence is known.** matter.js answers UNSUPPORTED_ATTRIBUTE before the attribute's read-level check (`packages/protocol/src/action/server/AttributeReadResponse.ts:263-266` before `:272` at `db021da0`). Fail-closed; the capability is the module's own (`BD-Matter-ReadAccessCapability`). Found in review II, phase 6a.
 - **R2-P6-acl-0402 (follow-on): the accessing-fabric stamp of a written fabric-scoped entry finds the field by its Go name `FabricIndex`.** A host struct that names field 254 otherwise passes unstamped (`endpoint/dispatcher.go` `WriteAuthorized`), while `contract/matter.go`'s `MatterWrite` doc states the condition since review II, phase 6a. matter.js injects the accessing fabric into every decoded write (`packages/protocol/src/action/server/AttributeWriteResponse.ts:466-473`, "We always inject the current fabricIndex for writes", `:471` at `db021da0`). No in-tree server is exposed. Found in review II, phase 6a.
 - **R2-P6-wire-0442 (follow-on): a write to a cluster without a definition hands the server the bridge's undecoded value.** `writtenHeld` answers Success without a definition (`endpoint/dispatcher.go`), so a host server without one receives the bridge-private `undecodedValue`; the module does not refuse it. Found in review II, phase 6a.
 - **Review II, phase 6a (stake, decision 157): the sealed store's v11 baseline is a hand list.** `store` `TestSecretsAddedAfterV11ShipAnUpgradeStep` holds `sealedAtBaseline` equal to the sealed lists at `fcfbcb3c`; that it is exactly v11's rests on v11 being unreleased with all of them (the canary `f4de428e`, the RI key `425207e1`, the same day), not on a tag. The guard proves an upgrade step by the name of a package test, not by what it does; adding a secret together with its baseline line passes — only review stops that.
@@ -511,6 +491,7 @@ F-db91886c-8 closed 2026-11-28; F-db91886c-9, found and closed in
 #654 on 2026-11-29, went to the closed register directly; F-db91886c-10
 and F-db91886c-11 closed 2026-12-04 (#695).
 
+- **F-db91886c-13: a requester without read access learns whether an endpoint or a cluster exists.** matter.js checks the View privilege before it answers the existence statuses (`packages/protocol/src/action/server/AttributeReadResponse.ts:249-252` before `:255-267` at db91886c), connectedhomeip likewise (`src/app/reporting/Engine.cpp:159` before `:163` at 6170af84). `endpoint.TopologyDispatcher.AttributePathStatus` answers UNSUPPORTED_ENDPOINT and UNSUPPORTED_CLUSTER before the access check (`endpoint/dispatcher.go:345-350` before `:364` at a76c59c1f), so a requester the ACL refuses is told which endpoints and clusters exist. Unchanged by wave v0.36.0 (B6 did not move it); found as a side finding of the B6 reading (`notes/review/fact-w4-b6.md` §2, Nebenbefund), not yet compared with R2-P6-sec-1103, whose attribute half is the same order question. Fix: the access check of the cluster before the endpoint and cluster existence statuses, with parity cases for a refused requester on a missing endpoint and a missing cluster. [FABLE: the access check matter.js runs at `:249-252` — is it per cluster (View on the endpoint and cluster) or per attribute, and what does it answer a refused requester for a path whose endpoint does not exist? The fix's order depends on it.]
 - **F-db91886c-12: the accessing fabric is stamped by field name at the top level only, matter.js stamps field 254 at any depth.** Found in the review of wave v0.36.0, PR A part 1 (2026-12-06); recorded, not fixed (owner, A4–A7). matter.js injects the accessing fabric into a written value by field id 254 in every struct it decodes, at any depth and through a nullable (`packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484`, `packages/types/src/tlv/TlvObject.ts:299-319`, `TlvArray.ts:85-96`, `TlvNullable.ts:111-116` at db91886c). go-fabric stamps the field named `FabricIndex` of the written struct or of each list element, and nothing nested inside them (`stampAccessingFabric`, `stampable`, `stampedCopy`, `endpoint/dispatcher.go:2244-2308` at 4d2b16702). Unverified: whether any writable fabric-scoped attribute carries a nested struct with a field 254, the only case in which the two differ on the wire. Triage: the next write-path wave.
 
 
