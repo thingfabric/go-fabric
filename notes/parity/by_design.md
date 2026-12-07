@@ -742,8 +742,9 @@ attribute open — a path that names its endpoint included — leaves out an
 attribute whose read does not succeed, the `FAILURE` of a listed attribute
 without a value (decision A34) as much as `UNSUPPORTED_ATTRIBUTE`:
 `im.AttributeExpansion` hands out a status for a fully concrete path alone
-(`im/read_expansion.go:248`, test `TestAttributeExpansionStatusOnlyForConcretePath`).
-matter.js at `db91886c` treats a path missing any of the three as a wildcard
+(`im/read_expansion.go:248`, test `TestAttributeExpansionStatusOnlyForConcretePath`);
+a subscription's later reports carry values alone, whatever the path
+(`bridge/subscribe.go:1067`). matter.js at `db91886c` treats a path missing any of the three as a wildcard
 (`packages/protocol/src/action/server/AttributeReadResponse.ts:89-90`, a
 named endpoint too, `:192-198`) and skips a listed attribute without a value
 there (`:420-425`); connectedhomeip at `6170af84` encodes the failed
@@ -6974,10 +6975,13 @@ handlers with their statuses and events (`HandleSetTrustedTimeSource`
 :1216-1243, `HandleSetDefaultNTP` :1246-1275), LocalTime, fabric removal
 and persistence through `store.Settings` (chip's `TimeSyncDataProvider.h:58-75`).
 The features are off by default and `FeatureMap` is the host's selection.
-Two edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
+Three edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
 from the request constraint before chip's RESOURCE_EXHAUSTED check
 (:1168-1171) can; an IPv4 NTP address counts as a domain, as in chip's
-default delegate.
+default delegate; no DSTTableEmpty at startup: chip clears the DST list
+and emits the event when the stored list does not load (`:348-351`,
+`ClearDSTOffset` `:824-828`), here a list that does not load reads empty
+without an event.
 
 Transitions by timer, not in the read (decision A37, W4/B6 Fable
 reading). chip settles the time-zone and DST transitions in the LocalTime
