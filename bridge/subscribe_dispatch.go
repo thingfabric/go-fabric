@@ -157,15 +157,11 @@ func (b *Bridge) primingSourceInPathOrder(subCtx context.Context, dispatcher im.
 // Read (review II, R2-P4-nv-02).
 func readDenialStatus(ctx context.Context, dispatcher im.Dispatcher, rr im.ReadResult) im.StatusCode {
 	subject := contract.SubjectOf(ctx)
-	aclChecker, ok := dispatcher.(im.ACLChecker)
-	if !ok || !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
+	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.StatusUnsupportedAccess
 	}
-	var priv uint8 = 1 // View default, as readResultAuthorizer
-	if pp, ok := dispatcher.(im.AttributeReadPrivilegeProvider); ok {
-		priv = pp.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
-	}
-	if status := aclChecker.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
+	priv := dispatcher.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
+	if status := dispatcher.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv); !status.IsSuccess() {
 		return status
 	}
 	return im.StatusUnsupportedAccess

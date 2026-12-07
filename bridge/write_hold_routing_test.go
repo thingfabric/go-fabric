@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/im"
@@ -15,7 +17,9 @@ import (
 )
 
 // holdDispatcher accepts every write.
-type holdDispatcher struct{}
+type holdDispatcher struct {
+	paritytest.DispatcherCapabilities
+}
 
 func (holdDispatcher) Read(context.Context, contract.Subject, im.ConcreteAttributePath) []im.ReadResult {
 	return nil

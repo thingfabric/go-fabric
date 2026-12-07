@@ -39,7 +39,9 @@ func (d *timedWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authoriz
 
 // plainWildcardDispatcher is timedWildcardDispatcher without the
 // TimedCommandProvider: the timed quality then comes from the schema.
-type plainWildcardDispatcher struct{ grantingDispatcher }
+type plainWildcardDispatcher struct {
+	grantingDispatcher
+}
 
 func (d *plainWildcardDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	var out []datatype.EndpointNumber

@@ -16,6 +16,8 @@ import (
 // attribute (0, 0x001F, 0) is written with an empty list — the REPLACE-ALL
 // that opens a chunked ACL write — and nothing after it.
 type lockoutACL struct {
+	testCapabilities
+
 	emptied bool
 	writes  int
 }

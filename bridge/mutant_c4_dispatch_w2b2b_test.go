@@ -12,6 +12,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -114,7 +116,7 @@ func TestPrimingDataVersionFiltersForAnotherNodeW2B2b(t *testing.T) {
 }
 
 // nonACLDispatcherW2B2b is a dispatcher with no access checker.
-type nonACLDispatcherW2B2b struct{ im.Dispatcher }
+type nonACLDispatcherW2B2b struct{ paritytest.Dispatcher }
 
 // TestReadDenialStatusWithoutCheckerOrFabricW2B2b: with no access checker,
 // or no accessing fabric, the denial is UnsupportedAccess. Kills

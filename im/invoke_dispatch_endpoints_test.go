@@ -15,7 +15,10 @@ import (
 // gateDispatcher serves OnOff (0x0006) on endpoints 1 and 2, the second
 // denied to the subject; Groups.AddGroup (0x0004/0x00) needs Manage, the
 // subject holds Operate.
-type gateDispatcher struct{ invoked []uint16 }
+type gateDispatcher struct {
+	testCapabilities
+	invoked []uint16
+}
 
 func (*gateDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil

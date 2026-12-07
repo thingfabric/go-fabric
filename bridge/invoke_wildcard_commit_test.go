@@ -131,3 +131,10 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 		}
 	})
 }
+
+// WriteAuthorized writes nothing: the cases send commands only, but a
+// group message needs a dispatcher that can run a group write too
+// ([im.GroupDispatcher]).
+func (*wildcardInvoker) WriteAuthorized(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue, im.WriteAuthorizer) []im.WriteResult {
+	return nil
+}

@@ -331,7 +331,7 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 // fails the way kind names and every other command with a good one; each
 // response names its command + 0x80.
 type failingInvokerW625 struct {
-	im.Dispatcher
+	paritytest.Dispatcher
 	kind string
 }
 

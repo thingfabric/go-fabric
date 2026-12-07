@@ -1426,6 +1426,15 @@ type rootCommissioningDispatcher struct {
 	session commissioningSession
 }
 
+// The root's commissioning dispatcher is the dispatcher it wraps, every
+// capability included.
+var (
+	_ im.GroupDispatcher  = rootCommissioningDispatcher{}
+	_ im.EndpointExpander = rootCommissioningDispatcher{}
+	_ im.CommandTargeter  = rootCommissioningDispatcher{}
+	_ im.EventPathChecker = rootCommissioningDispatcher{}
+)
+
 // Invoke implements [im.Dispatcher].
 func (d rootCommissioningDispatcher) Invoke(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any) im.InvokeResult {
 	if path.HasEndpoint && path.Endpoint == 0 && path.Cluster == opcredsdef.ClusterID {

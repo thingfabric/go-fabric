@@ -249,17 +249,14 @@ func (d *TopologyDispatcher) responseWriter() im.CommandFieldsWriter {
 	return nil
 }
 
-// Compile-time assertion: TopologyDispatcher satisfies im.Dispatcher
-// and the optional im.DataVersionReader + im.AttributeReadPrivilegeProvider
-// + im.ACLChecker + im.AuthorizingWriter interfaces.
+// Compile-time assertion: TopologyDispatcher is an im.GroupDispatcher —
+// an im.Dispatcher with every check it carries, and the group write and
+// invoke — and implements each capability im leaves optional.
 var (
-	_ im.Dispatcher                     = (*TopologyDispatcher)(nil)
-	_ im.DataVersionReader              = (*TopologyDispatcher)(nil)
-	_ im.AttributeReadPrivilegeProvider = (*TopologyDispatcher)(nil)
-	_ im.ACLChecker                     = (*TopologyDispatcher)(nil)
-	_ im.EndpointExpander               = (*TopologyDispatcher)(nil)
-	_ im.AuthorizingWriter              = (*TopologyDispatcher)(nil)
-	_ im.AuthorizingInvoker             = (*TopologyDispatcher)(nil)
+	_ im.GroupDispatcher  = (*TopologyDispatcher)(nil)
+	_ im.EndpointExpander = (*TopologyDispatcher)(nil)
+	_ im.CommandTargeter  = (*TopologyDispatcher)(nil)
+	_ im.EventPathChecker = (*TopologyDispatcher)(nil)
 )
 
 // Read implements [im.Dispatcher]. Wildcards expand as follows:

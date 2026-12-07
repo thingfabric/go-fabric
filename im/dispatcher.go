@@ -24,10 +24,10 @@ type AttributeValue struct {
 	IsNull bool
 }
 
-// DataVersionReader is an optional interface a [Dispatcher] implementation
-// may provide to support DataVersion-conditional writes. When the dispatcher
-// implements this interface, [HandleWriteRequest] calls CurrentDataVersion
-// before applying each write that carries a DataVersion field.
+// DataVersionReader is the part of a [Dispatcher] that supports
+// DataVersion-conditional writes: [HandleWriteRequest] calls
+// CurrentDataVersion before applying each write that carries a DataVersion
+// field.
 //
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257
 // at db021da0 (a write whose DataVersion differs from the cluster's answers
@@ -83,8 +83,8 @@ type ACLChecker interface {
 	CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8) StatusCode
 }
 
-// AttributeReadPrivilegeProvider is an optional interface a [Dispatcher]
-// may implement to signal that a specific (endpoint, cluster, attribute)
+// AttributeReadPrivilegeProvider is the part of a [Dispatcher] that
+// signals that a specific (endpoint, cluster, attribute)
 // path requires a higher read privilege than the default View (1).
 // [HandleReadRequest] calls this before dispatching each concrete ACL
 // check so elevated-privilege attributes (e.g. AccessControl.ACL and
@@ -102,8 +102,8 @@ type AttributeReadPrivilegeProvider interface {
 	MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
 }
 
-// AttributeWritePrivilegeProvider is an optional interface a [Dispatcher]
-// may implement to signal that a specific (endpoint, cluster, attribute)
+// AttributeWritePrivilegeProvider is the part of a [Dispatcher] that
+// signals that a specific (endpoint, cluster, attribute)
 // path requires a higher write privilege than the default Operate (3).
 // [HandleWriteRequest] calls this before the per-write ACL check so
 // elevated-privilege attributes (e.g. AccessControl.ACL / Extension which
@@ -151,8 +151,8 @@ type AuthorizingWriter interface {
 	WriteAuthorized(ctx context.Context, subject contract.Subject, path ConcreteAttributePath, value AttributeValue, authorize WriteAuthorizer) []WriteResult
 }
 
-// CommandInvokePrivilegeProvider is an optional interface a [Dispatcher]
-// may implement to signal that a specific (endpoint, cluster, command)
+// CommandInvokePrivilegeProvider is the part of a [Dispatcher] that
+// signals that a specific (endpoint, cluster, command)
 // requires a higher invoke privilege than the default Operate (3).
 // [HandleInvokeRequest] calls this before the per-invoke ACL check so
 // administrative commands (e.g. OperationalCredentials.RemoveFabric,
@@ -168,20 +168,19 @@ type CommandInvokePrivilegeProvider interface {
 	MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) uint8
 }
 
-// TimedCommandProvider is the optional [Dispatcher] capability
+// TimedCommandProvider is the [Dispatcher] capability
 // [HandleInvokeRequest] consults for whether a concrete command needs a
 // timed interaction: the dispatcher asks the cluster server it resolves
 // (contract.ClusterDescription, answered from a generated definition's model)
 // and falls back to schema.IsTimedInvoke for a hand-written server or a
-// path it does not resolve. A dispatcher without it is answered by
-// schema.IsTimedInvoke alone. Mirrors matter.js
+// path it does not resolve. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295,
 // which reads `limits.timed` from the command's model.
 type TimedCommandProvider interface {
 	IsTimedCommand(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool
 }
 
-// CommandPathChecker is the optional [Dispatcher] capability
+// CommandPathChecker is the [Dispatcher] capability
 // [HandleInvokeRequest] consults for a concrete command path's existence
 // before the payload check: UNSUPPORTED_ENDPOINT,
 // UNSUPPORTED_CLUSTER or UNSUPPORTED_COMMAND for a path the node does not
@@ -221,7 +220,28 @@ type CommandPathChecker interface {
 // context ([contract.WithSubject]) and refuses the zero value — no subject
 // — with [StatusUnsupportedAccess] (a wildcard read selects nothing). A
 // caller that is the node itself passes [contract.InternalSubject].
+//
+// Capabilities: a dispatcher carries every check the IM gates apply — the
+// access check ([ACLChecker]), the read, write and invoke privileges, the
+// timed quality of a command ([TimedCommandProvider]), the existence of a
+// concrete attribute or command path ([AttributePathChecker],
+// [CommandPathChecker]) and the DataVersion of a cluster
+// ([DataVersionReader]). None of them is optional, so a dispatcher cannot
+// lose a gate by leaving a method out. What a dispatcher may leave out is
+// what fails visibly when it is missing: [EndpointExpander],
+// [CommandTargeter], [EventPathChecker], [AuthorizingWriter] and
+// [AuthorizingInvoker] for a unicast request (a wildcard write without it
+// fails closed). A group message needs a [GroupDispatcher].
 type Dispatcher interface {
+	ACLChecker
+	AttributeReadPrivilegeProvider
+	AttributeWritePrivilegeProvider
+	CommandInvokePrivilegeProvider
+	TimedCommandProvider
+	AttributePathChecker
+	CommandPathChecker
+	DataVersionReader
+
 	// Read resolves attribute reads. The path may carry wildcards;
 	// the implementation expands them to one ReadResult per match.
 	Read(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) []ReadResult

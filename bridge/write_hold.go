@@ -492,6 +492,14 @@ type phasedWriter struct {
 	holds *writeHoldTable
 }
 
+// A phased writer is the dispatcher it wraps, every capability included.
+var (
+	_ im.GroupDispatcher  = phasedWriter{}
+	_ im.EndpointExpander = phasedWriter{}
+	_ im.CommandTargeter  = phasedWriter{}
+	_ im.EventPathChecker = phasedWriter{}
+)
+
 func (w phasedWriter) Write(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue) []im.WriteResult {
 	phase := w.holds.beginAttributeData(path)
 	results := w.TopologyDispatcher.Write(ctx, subject, path, value)

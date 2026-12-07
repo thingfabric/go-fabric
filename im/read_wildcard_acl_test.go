@@ -19,6 +19,8 @@ import (
 // than once against endpoint 0. Mirrors the resolve-then-authorize order in
 // matter.js AttributeReadResponse.ts:238-274.
 type endpointScopedACLDispatcher struct {
+	testCapabilities
+
 	allowedEndpoint uint16
 }
 

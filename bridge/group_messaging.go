@@ -330,7 +330,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		b.logger.Debug("matter.rx.group.rejected_opcode", slog.Int("opcode", int(proto.Opcode)))
 		return nil
 	}
-	dispatcher := b.Dispatcher()
+	dispatcher := b.groupDispatcher()
 	if dispatcher == nil {
 		return nil
 	}
@@ -461,8 +461,19 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 // the subscribers (R2-P6-par-0401) — matter.js runs a group invoke per
 // endpoint through the same command and commit as a concrete one
 // (CommandInvokeResponse.ts:330-358, :493 at db021da0).
-func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.Dispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
+func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)
 	defer b.reportInvokeChanges(ctx, d, before)
 	return im.HandleGroupInvoke(ctx, d, subject, req, schema.IsTimedInvoke)
+}
+
+// groupDispatcher is the dispatcher a group message runs against, typed as
+// one that can run it ([im.GroupDispatcher]), or nil before Start.
+func (b *Bridge) groupDispatcher() im.GroupDispatcher {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.dispatcher == nil {
+		return nil
+	}
+	return b.dispatcher
 }

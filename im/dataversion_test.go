@@ -24,6 +24,8 @@ import (
 // per-read DataVersion to test that HandleReadRequest stamps it on
 // AttributeReport.DataVersion.
 type dataVersionDispatcher struct {
+	testCapabilities
+
 	readVal     AttributeValue
 	readStat    StatusCode
 	dataVersion datatype.DataVersion

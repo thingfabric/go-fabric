@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -74,7 +76,7 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 }
 
 // deferDispatcher resolves OnOff on endpoint 7 only.
-type deferDispatcher struct{ im.Dispatcher }
+type deferDispatcher struct{ paritytest.Dispatcher }
 
 func (deferDispatcher) CommandPathStatus(p im.ConcreteCommandPath) im.StatusCode {
 	if p.Endpoint == 7 && p.Cluster == 0x0006 {

@@ -15,6 +15,8 @@ import (
 // versionedRecorder answers every read with Success, records every write
 // and reports version as the cluster's current DataVersion.
 type versionedRecorder struct {
+	testCapabilities
+
 	version uint32
 	written int
 }

@@ -69,7 +69,10 @@ func (s *serverSource) MatterClusterServers() []contract.ClusterServer { return 
 
 // levelDispatcher answers a read of endpoint 7's LevelControl with a
 // CurrentLevel and an OnLevel that both move when a command runs.
-type levelDispatcher struct{ level, onLevel uint8 }
+type levelDispatcher struct {
+	paritytest.DispatcherCapabilities
+	level, onLevel uint8
+}
 
 func (d *levelDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {

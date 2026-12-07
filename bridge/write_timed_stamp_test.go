@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/im"
@@ -23,7 +25,7 @@ import (
 
 // timedStampDispatcher records the timed stamp each Write sees.
 type timedStampDispatcher struct {
-	im.Dispatcher
+	paritytest.Dispatcher
 	mu           sync.Mutex
 	timed, known []bool
 }

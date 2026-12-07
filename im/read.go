@@ -800,8 +800,8 @@ func HandleReadEventRequest(req ReadRequest, log *EventLog) []EventReport {
 // (matter.js packages/protocol/src/interaction/FabricAccessControl.ts:189-191),
 // never on the fabric: a zero Fabric without PASE is no grant and is refused,
 // as is the zero subject (checkSubjectACL). A nil Checker denies every event
-// to a subject that is not PASE, as a [Dispatcher] without an [ACLChecker]
-// denies its reads (review II, R2-P6-sec-0560, owner decision 136). PASE
+// to a subject that is not PASE (review II, R2-P6-sec-0560, owner decision
+// 136). PASE
 // does not lift the fabric-sensitive drop of [AuthorizeEventReports], which
 // compares a record's fabric with Subject.Fabric for every session.
 type EventReadAuthorizer struct {

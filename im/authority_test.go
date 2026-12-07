@@ -15,6 +15,8 @@ import (
 // authorityProbe is a dispatcher whose one command answers with what
 // AuthorityAt says about Administer on (0, 0x0065).
 type authorityProbe struct {
+	testCapabilities
+
 	granted map[uint8]bool // privilege → CheckACL grants
 }
 
@@ -31,7 +33,9 @@ func (d *authorityProbe) Invoke(ctx context.Context, subject contract.Subject, p
 }
 
 // authorityProbeACL wraps the probe so it implements ACLChecker.
-type authorityProbeACL struct{ *authorityProbe }
+type authorityProbeACL struct {
+	*authorityProbe
+}
 
 func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) StatusCode {
 	fabric, node := subject.Fabric, subject.NodeID

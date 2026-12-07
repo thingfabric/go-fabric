@@ -13,6 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -46,6 +48,8 @@ func (b blob) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // fakeDispatcher is an [im.Dispatcher] over servedCluster on endpoint 1,
 // plus Groups' AddGroup, recording the timed flag of each write and invoke.
 type fakeDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	sizes map[uint32]int
 
 	mu     sync.Mutex

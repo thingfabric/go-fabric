@@ -303,6 +303,8 @@ func TestInvokeParity_CommandHandler_FillsUpResponse(t *testing.T) {
 
 // batchDispatcher returns preconfigured InvokeResults in order.
 type batchDispatcher struct {
+	testCapabilities
+
 	results []InvokeResult
 	idx     int
 }

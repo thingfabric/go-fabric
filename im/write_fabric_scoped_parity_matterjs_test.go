@@ -18,6 +18,8 @@ import (
 // fabricScopedRecorder serves every attribute on endpoint 0 — or answers
 // every path with missing, when set — and records the writes that reach it.
 type fabricScopedRecorder struct {
+	testCapabilities
+
 	missing StatusCode
 	version uint32
 	written []ConcreteAttributePath

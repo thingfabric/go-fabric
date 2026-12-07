@@ -369,30 +369,21 @@ type WriteOutcome struct {
 func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, req WriteRequest) WriteOutcome { //nolint:gocyclo,gocognit,funlen // the write interaction's per-path gates in matter.js order
 	fabricIndex := subject.Fabric
 	pase := subject.IsPASE()
-	aclChecker, hasACL := aclCheckerOf(d), true
-	privProvider, hasPrivProvider := d.(AttributeWritePrivilegeProvider)
+	var aclChecker ACLChecker = d
 	authWriter, hasAuthWriter := d.(AuthorizingWriter)
-	dvReader, hasDV := d.(DataVersionReader)
 	// PASE skips ACL: commissioning writes arrive before the fabric's ACL
 	// entry exists, and the commissioner keeps writing (AccessControl.ACL
 	// above all) over the same PASE channel after AddNOC adopted it onto
 	// the new fabric — hence the auth-mode term. Without a fabric and
 	// without PASE the gate stays active and fails closed
 	// (checkSubjectACL).
-	aclActive := hasACL && !pase
+	aclActive := !pase
 
 	// writePrivilege returns the minimum privilege needed to write the
-	// given resolved (endpoint, cluster, attribute). Falls back to
-	// Operate (3) — the Matter §9.10.4.4 default write privilege — when no
-	// AttributeWritePrivilegeProvider is wired or the attribute has no
-	// elevated requirement.
-	writePrivilege := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
-		const privilegeOperate uint8 = 3
-		if hasPrivProvider {
-			return privProvider.MinWritePrivilege(endpoint, clusterID, attrID)
-		}
-		return privilegeOperate
-	}
+	// given resolved (endpoint, cluster, attribute), Operate (3) — the
+	// Matter §9.10.4.4 default write privilege — for an attribute without
+	// an elevated requirement ([AttributeWritePrivilegeProvider]).
+	writePrivilege := d.MinWritePrivilege
 
 	// lastWritten is the concrete attribute the previous data element of
 	// this request was written to successfully. A data element for the
@@ -568,7 +559,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, re
 		// matter.js AttributeWriteResponse.ts:254-257 and chip
 		// WriteHandler.cpp DataVersion guard: a DataVersion that is present
 		// is compared, 0 included.
-		if namesStaleDataVersion(ctx, d, subject, dvReader, hasDV, w) {
+		if namesStaleDataVersion(ctx, d, subject, w) {
 			wr.Responses = append(wr.Responses, AttributeStatus{
 				Path:   w.Path,
 				Status: StatusIB{Status: StatusDataVersionMismatch},
@@ -716,9 +707,9 @@ func (g *valueGate) wrap(inner WriteAuthorizer) WriteAuthorizer {
 // (`if (version !== undefined && version !== cluster.version)`) and
 // connectedhomeip src/app/WriteHandler.cpp:818-825
 // (`if (aPath.mDataVersion.HasValue())`).
-func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.Subject, dvReader DataVersionReader, hasDV bool, w AttributeWrite) bool {
-	if hasDV && w.HasDataVersion && w.Path.HasEndpoint {
-		if current, ok := dvReader.CurrentDataVersion(ctx, w.Path.Endpoint, w.Path.Cluster); ok {
+func namesStaleDataVersion(ctx context.Context, d Dispatcher, subject contract.Subject, w AttributeWrite) bool {
+	if w.HasDataVersion && w.Path.HasEndpoint {
+		if current, ok := d.CurrentDataVersion(ctx, w.Path.Endpoint, w.Path.Cluster); ok {
 			if current != w.DataVersion && reachesWriteGates(ctx, d, subject, w.Path) {
 				return true
 			}

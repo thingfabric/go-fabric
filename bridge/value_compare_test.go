@@ -61,7 +61,10 @@ var _ contract.ClusterServer = (*freshStructServer)(nil)
 
 // freshStructDispatcher reads attribute 0 of the server it wraps and
 // invokes it, the dispatcher's path for a bridged cluster.
-type freshStructDispatcher struct{ srv *freshStructServer }
+type freshStructDispatcher struct {
+	paritytest.DispatcherCapabilities
+	srv *freshStructServer
+}
 
 func (d freshStructDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	v, _ := d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0)

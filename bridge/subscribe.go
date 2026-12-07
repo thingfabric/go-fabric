@@ -373,19 +373,18 @@ func (b *Bridge) subscriptionTargetOf(sub *subscription.Subscription) (subTarget
 // and subscriptions from the requesting session's identity, using dispatcher's
 // optional [im.ACLChecker]. A PASE session (fabricIndex==0 before AddNOC,
 // pase==true after it adopted the session onto the new fabric) passes the
-// ACL gate inside [im.AuthorizeEventReports]; any other session of a
-// dispatcher without an ACLChecker reads no event (owner decision 136);
-// its fabric-sensitive drop applies to every
+// ACL gate inside [im.AuthorizeEventReports]; any other session is judged
+// by the dispatcher's access check, the zero subject reading no event; its
+// fabric-sensitive drop applies to every
 // session — a fabric-sensitive record reaches only the fabric that owns it,
 // none for a PASE session before AddNOC. Shared by
 // the plain event read (receive_dispatch), the Subscribe-Initial priming report
 // (subscribe_dispatch), and the ongoing event fan-out (authorizedEventReports)
 // so all three enforce identical event authorization.
 func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.Subject) im.EventReadAuthorizer {
-	checker, _ := dispatcher.(im.ACLChecker)
 	paths, _ := dispatcher.(im.EventPathChecker)
 	return im.EventReadAuthorizer{
-		Checker: checker,
+		Checker: dispatcher,
 		Paths:   paths,
 		Subject: subject,
 	}
@@ -394,8 +393,8 @@ func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.
 // authorizedEventReports filters events down to those the subscribing subject
 // (captured on target) is permitted to read AND drops fabric-sensitive records
 // owned by another fabric, as [im.AuthorizeEventReports] does. A PASE session
-// passes the ACL gate, and a dispatcher without an [im.ACLChecker] grants
-// any other session nothing; the fabric-sensitive drop applies to every
+// passes the ACL gate, any other session is judged by the dispatcher's
+// access check; the fabric-sensitive drop applies to every
 // session. Each event is gated at its
 // read privilege — View, the Matter default, for most clusters — and a
 // fabric-sensitive record (AccessControl's among them, Matter §8.4.3.2 /
@@ -587,9 +586,8 @@ func (b *Bridge) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datat
 // [contract.SubjectOf]) is authorized to read, mirroring the per-result
 // ACL gate in [im.HandleReadRequest]. A PASE session — fabricIndex==0
 // before AddNOC, [contract.AuthModePASE] after it adopted the session
-// onto the new fabric — returns every result; the zero subject none;
-// a dispatcher without an [im.ACLChecker] returns none to any other
-// session, as it denies a Read (owner decision 136).
+// onto the new fabric — returns every result; the zero subject none; any
+// other session what the dispatcher's access check grants it.
 //
 // This closes the subscribe-path ACL bypass: unlike HandleReadRequest,
 // the subscription read paths (initial + ongoing) call dispatcher.Read
@@ -622,16 +620,11 @@ func (b *Bridge) readAuthorizedResults(ctx context.Context, dispatcher im.Dispat
 // to each result, for the subject ctx carries ([contract.SubjectOf]): nil
 // when every result passes (PASE), else a func reporting whether the
 // subject may read the result's attribute — one that refuses every result
-// for a dispatcher without an [im.ACLChecker] (owner decision 136) and for
-// a subject that is no peer, the zero subject above all.
+// for a subject that is no peer, the zero subject above all.
 func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im.ReadResult) bool {
 	subject := contract.SubjectOf(ctx)
 	if subject.IsPASE() {
 		return nil // PASE — commissioning channel, implicit Administer
-	}
-	aclChecker, hasACL := dispatcher.(im.ACLChecker)
-	if !hasACL {
-		return func(im.ReadResult) bool { return false }
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
@@ -644,14 +637,10 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 		// R2-P0-rv-A08).
 		return func(im.ReadResult) bool { return false }
 	}
-	privProvider, hasPriv := dispatcher.(im.AttributeReadPrivilegeProvider)
 	return func(rr im.ReadResult) bool {
-		var priv uint8 = 1 // View default
-		if hasPriv {
-			priv = privProvider.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
-		}
+		priv := dispatcher.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
 		// A subject not permitted to read this attribute — drop.
-		return aclChecker.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv).IsSuccess()
+		return dispatcher.CheckACL(ctx, subject, rr.Path.Endpoint, rr.Path.Cluster, priv).IsSuccess()
 	}
 }
 
@@ -664,9 +653,8 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 // review II, wave 3, the gate's hand-over). The per-result filter stays
 // the gate of what is reported. The subject is the one ctx carries
 // ([contract.SubjectOf]). A PASE session gets no stamp — nothing is
-// checked for it; a dispatcher without an [im.ACLChecker], a subject that
-// is no peer and a session without an accessing fabric get one that
-// refuses every location, as the filter refuses every result.
+// checked for it; a subject that is no peer and a session without an
+// accessing fabric get one that refuses every location, as the filter refuses every result.
 func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Context {
 	subject := contract.SubjectOf(ctx)
 	if subject.IsPASE() {
@@ -675,16 +663,12 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 	refuse := func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
 		return im.StatusUnsupportedAccess
 	}
-	aclChecker, hasACL := dispatcher.(im.ACLChecker)
-	if !hasACL {
-		return im.WithAuthority(ctx, refuse)
-	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		return im.WithAuthority(ctx, refuse)
 	}
 	base := ctx
 	return im.WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) im.StatusCode {
-		return aclChecker.CheckACL(base, subject, endpoint, clusterID, privilege)
+		return dispatcher.CheckACL(base, subject, endpoint, clusterID, privilege)
 	})
 }
 
@@ -803,8 +787,8 @@ type subjectAccess struct {
 // answer of the access check other than UNSUPPORTED_ACCESS leave the
 // subscription alone.
 func (b *Bridge) subjectReadsNothing(ctx context.Context, dispatcher im.Dispatcher, target subTarget, sub *subscription.Subscription) bool {
-	checker, hasACL := dispatcher.(im.ACLChecker)
-	if target.subject.IsPASE() || !hasACL || !target.subject.IsPeer() || !im.HasAccessingFabric(target.subject.Fabric) {
+	checker := dispatcher
+	if target.subject.IsPASE() || !target.subject.IsPeer() || !im.HasAccessingFabric(target.subject.Fabric) {
 		return false
 	}
 	b.mu.RLock()
@@ -912,7 +896,6 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		return st
 	})
 	exp := im.NewAttributeExpansion(im.WithElementQualities(attrCtx, specElementQualities{}), dispatcher, target.subject, sub.AttributePaths)
-	privProvider, hasPriv := dispatcher.(im.AttributeReadPrivilegeProvider)
 	for !granted {
 		_, rr, ok := exp.Next()
 		if !ok {
@@ -924,10 +907,7 @@ func (b *Bridge) subjectRefusedEveryPath(ctx context.Context, checker im.ACLChec
 		// A dispatcher that never asks the stamped check (not an
 		// [endpoint.TopologyDispatcher]) has read the location already;
 		// the result is judged as it comes back.
-		var priv uint8 = 1 // View default
-		if hasPriv {
-			priv = privProvider.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
-		}
+		priv := dispatcher.MinReadPrivilege(rr.Path.Endpoint, rr.Path.Cluster, rr.Path.Attribute)
 		if checker.CheckACL(readCtx, target.subject, rr.Path.Endpoint, rr.Path.Cluster, priv) != im.StatusUnsupportedAccess {
 			return false, served
 		}
@@ -3854,6 +3834,8 @@ type reportReads struct {
 	im.Dispatcher
 	reads map[im.ConcreteAttributePath][]im.ReadResult
 }
+
+var _ im.Dispatcher = (*reportReads)(nil)
 
 func (r *reportReads) Read(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	if res, ok := r.reads[path]; ok {

@@ -387,6 +387,8 @@ func TestValidateReadPaths_PureWildcard_ReturnsSuccess(t *testing.T) {
 // dispatcherWithVersion is a Dispatcher variant that surfaces a non-zero
 // DataVersion so DataVersionFilter evaluation can be tested.
 type dispatcherWithVersion struct {
+	testCapabilities
+
 	readVal     AttributeValue
 	readStat    StatusCode
 	dataVersion datatype.DataVersion

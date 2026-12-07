@@ -849,29 +849,22 @@ type CommandTargeter interface {
 // interaction, and the dispatcher's access, privilege, timed and path
 // sources.
 type invokeGate struct {
-	ctx             context.Context
-	subject         contract.Subject
-	fabricIndex     datatype.FabricIndex
-	pase            bool
-	aclChecker      ACLChecker
-	hasACL          bool
-	privProvider    CommandInvokePrivilegeProvider
-	hasPrivProvider bool
-	pathChecker     CommandPathChecker
-	hasPathChecker  bool
-	timedProvider   TimedCommandProvider
-	hasTimed        bool
-	timed           bool
+	ctx           context.Context
+	subject       contract.Subject
+	fabricIndex   datatype.FabricIndex
+	pase          bool
+	aclChecker    ACLChecker
+	privProvider  CommandInvokePrivilegeProvider
+	pathChecker   CommandPathChecker
+	timedProvider TimedCommandProvider
+	timed         bool
 	// largeMessage: [contract.Subject.LargeMessage].
 	largeMessage bool
 }
 
 func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) *invokeGate {
 	g := &invokeGate{ctx: ctx, subject: subject, fabricIndex: subject.Fabric, pase: subject.IsPASE()}
-	g.aclChecker, g.hasACL = aclCheckerOf(d), true
-	g.privProvider, g.hasPrivProvider = d.(CommandInvokePrivilegeProvider)
-	g.pathChecker, g.hasPathChecker = d.(CommandPathChecker)
-	g.timedProvider, g.hasTimed = d.(TimedCommandProvider)
+	g.aclChecker, g.privProvider, g.pathChecker, g.timedProvider = d, d, d, d
 	g.timed, g.largeMessage = subject.Timed, subject.LargeMessage
 	return g
 }
@@ -887,22 +880,18 @@ func (g *invokeGate) refusesLargeMessage(clusterID datatype.ClusterID, commandID
 // resolved server answers from its model first ([TimedCommandProvider]),
 // the generated schema table otherwise.
 func (g *invokeGate) isTimed(p ConcreteCommandPath) bool {
-	if g.hasTimed && p.HasEndpoint {
+	if p.HasEndpoint {
 		return g.timedProvider.IsTimedCommand(p.Endpoint, p.Cluster, p.Command)
 	}
 	return schema.IsTimedInvoke(p.Cluster, p.Command)
 }
 
 // invokePrivilege returns the minimum privilege needed to invoke the
-// given command. Falls back to Operate (3) — the Matter §9.10.4.4
-// default invoke privilege — when no CommandInvokePrivilegeProvider is
-// wired or the command has no elevated requirement.
+// given command, Operate (3) — the Matter §9.10.4.4 default invoke
+// privilege — for a command without an elevated requirement
+// ([CommandInvokePrivilegeProvider]).
 func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) uint8 {
-	const privilegeOperate uint8 = 3
-	if g.hasPrivProvider {
-		return g.privProvider.MinInvokePrivilege(p.Endpoint, p.Cluster, p.Command)
-	}
-	return privilegeOperate
+	return g.privProvider.MinInvokePrivilege(p.Endpoint, p.Cluster, p.Command)
 }
 
 // concrete returns Success when the command of a concrete path may be
@@ -919,7 +908,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// Operate, so an Operate-only subject cannot invoke an
 	// administrative command.
 	// No fabric and not PASE fails closed (checkSubjectACL).
-	if g.hasACL && !g.pase {
+	if !g.pase {
 		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, inv.Path.Endpoint, inv.Path.Cluster, g.invokePrivilege(inv.Path)); !status.IsSuccess() {
 			return status
 		}
@@ -938,7 +927,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 	// matter.js's Operate pass. A payload a generated decoder refused on a
 	// cluster the endpoint does not serve still answers UnsupportedCluster
 	// (TC-IDM-1.2).
-	if g.hasPathChecker && inv.Path.HasEndpoint {
+	if inv.Path.HasEndpoint {
 		if status := g.pathChecker.CommandPathStatus(inv.Path); !status.IsSuccess() {
 			return status
 		}
@@ -979,7 +968,7 @@ func (g *invokeGate) concrete(inv CommandInvocation) StatusCode {
 // CommandInvokeResponse.ts:367-398 at db021da0).
 func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) StatusCode {
 	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	if g.hasACL && !g.pase {
+	if !g.pase {
 		if status := checkSubjectACL(g.ctx, g.aclChecker, g.subject, endpoint, clusterID, g.invokePrivilege(at)); !status.IsSuccess() {
 			return status
 		}

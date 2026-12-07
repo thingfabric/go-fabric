@@ -15,6 +15,8 @@ import (
 // grantingDispatcher grants every access check it is asked and records what
 // reaches it: the gates in front of it are what the tests measure.
 type grantingDispatcher struct {
+	testCapabilities
+
 	checked []uint8 // the fabric index of every CheckACL call
 	invoked []ConcreteCommandPath
 	written []ConcreteAttributePath

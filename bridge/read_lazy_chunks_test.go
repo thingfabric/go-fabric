@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -32,6 +34,8 @@ import (
 // wideCountingDispatcher is a node of endpoints × attrs attributes (one
 // cluster per endpoint) that counts every result it hands out.
 type wideCountingDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	endpoints, attrs int
 	produced         atomic.Int64
 }

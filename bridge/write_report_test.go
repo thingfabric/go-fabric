@@ -169,6 +169,8 @@ func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 // invokeChangeDispatcher is an im.Dispatcher whose Breadcrumb moves when
 // ArmFailSafe runs, the way GeneralCommissioning's does.
 type invokeChangeDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	breadcrumb uint64
 }
 

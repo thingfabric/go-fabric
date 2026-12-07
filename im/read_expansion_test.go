@@ -57,7 +57,10 @@ func (d *endpointsDispatcher) ReadAtEndpoint(_ context.Context, subject contract
 }
 
 // nonExpandingDispatcher hides the EndpointExpander of the dispatcher it wraps.
-type nonExpandingDispatcher struct{ d *endpointsDispatcher }
+type nonExpandingDispatcher struct {
+	testCapabilities
+	d *endpointsDispatcher
+}
 
 func (p nonExpandingDispatcher) Read(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) []ReadResult {
 	return p.d.Read(ctx, subject, path)
@@ -97,7 +100,7 @@ func TestAttributeExpansionHoldsOneEndpoint(t *testing.T) {
 	}
 
 	streamed := HandleReadRequest(context.Background(), &endpointsDispatcher{eps: d.eps, attrs: d.attrs}, contract.InternalSubject(), ReadRequest{AttributeRequests: paths})
-	whole := HandleReadRequest(context.Background(), nonExpandingDispatcher{&endpointsDispatcher{eps: d.eps, attrs: d.attrs}}, contract.InternalSubject(), ReadRequest{AttributeRequests: paths})
+	whole := HandleReadRequest(context.Background(), nonExpandingDispatcher{d: &endpointsDispatcher{eps: d.eps, attrs: d.attrs}}, contract.InternalSubject(), ReadRequest{AttributeRequests: paths})
 	if !reflect.DeepEqual(streamed, whole) {
 		t.Errorf("read response with the per-endpoint expansion differs from Read's:\n%+v\n%+v", streamed.Reports, whole.Reports)
 	}
@@ -231,6 +234,17 @@ func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 // and 0xFFFD, cluster 0x0999 is absent, and the fake ACL denies cluster
 // 0x0300 on fabric 1.
 type statusOrderDispatcher struct{ fakeDispatcher }
+
+// AttributePathStatus answers a concrete path with the status its read
+// answers, so every status goes first as the read decides it.
+func (d statusOrderDispatcher) AttributePathStatus(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) StatusCode {
+	for _, r := range d.Read(ctx, subject, p) {
+		if r.Status != StatusSuccess {
+			return r.Status
+		}
+	}
+	return StatusSuccess
+}
 
 func (statusOrderDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	value := func(attr datatype.AttributeID) ReadResult {

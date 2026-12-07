@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -20,7 +22,7 @@ import (
 )
 
 // noResponseInvoker answers every command with im.NoResponse.
-type noResponseInvoker struct{ im.Dispatcher }
+type noResponseInvoker struct{ paritytest.Dispatcher }
 
 func (noResponseInvoker) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess, Response: im.NoResponse{}}

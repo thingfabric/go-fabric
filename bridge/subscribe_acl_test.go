@@ -21,6 +21,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -189,6 +191,8 @@ func TestReadAuthorizedResults_PASEBypassesACL(t *testing.T) {
 // implements im.ACLChecker, so this case cannot be reached with the real
 // type — a minimal fake stands in.
 type fakeReadOnlyDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	results []im.ReadResult
 }
 

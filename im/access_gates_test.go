@@ -5,6 +5,7 @@ package im
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -80,17 +81,15 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 	}
 }
 
-// TestGroupWriteNeedsGroupSubjectAndAuthorizingWriter pins
-// HandleGroupWriteRequest's guard: a write without a Group subject in the
-// context, or against a dispatcher that cannot authorize a write per
-// endpoint, is answered SUCCESS without judging or writing anything —
-// there is no group to map the path to and no gate to hold. The
-// unsuppressed and timed checks before it still apply (controls in
-// group_parity_matterjs_test.go). Mutation pair (R2-P5 fxcode 3): the
-// guard `!ok || !canWrite` turned off fails both cases — the first judges
-// the concrete path (InvalidAction), the second calls the absent writer
-// (nil interface).
-func TestGroupWriteNeedsGroupSubjectAndAuthorizingWriter(t *testing.T) {
+// TestGroupWriteNeedsGroupSubject pins HandleGroupWriteRequest's guard: a
+// write whose subject is no group's is answered SUCCESS without judging or
+// writing anything — there is no group to map the path to and no gate to
+// hold. The unsuppressed and timed checks before it still apply (controls
+// in group_parity_matterjs_test.go). Mutation (R2-P5 fxcode 3): the guard
+// turned off judges the concrete path (InvalidAction). A dispatcher that
+// cannot authorize a write per endpoint is no [GroupDispatcher]; handing
+// it to the handler does not compile (TestGroupHandlersNeedAGroupDispatcher).
+func TestGroupWriteNeedsGroupSubject(t *testing.T) {
 	t.Parallel()
 	group := ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}
 	concrete := group
@@ -109,12 +108,25 @@ func TestGroupWriteNeedsGroupSubjectAndAuthorizingWriter(t *testing.T) {
 			t.Errorf("wrote %v, checked %v; want nothing", d.written, d.acl)
 		}
 	})
-	t.Run("no authorizing writer", func(t *testing.T) {
-		t.Parallel()
-		// plainDispatcher (group_parity_matterjs_test.go) is a Dispatcher
-		// and nothing else.
-		if got := HandleGroupWriteRequest(groupCtx(2, 3), plainDispatcher{}, contract.SubjectOf(groupCtx(2, 3)), write(group)); got != StatusSuccess {
-			t.Errorf("status %v, want SUCCESS", got)
+}
+
+// TestGroupHandlersNeedAGroupDispatcher pins that a group message to a
+// dispatcher that cannot run one is a compile error (B7, #68): every group
+// handler takes a [GroupDispatcher], and a plain [Dispatcher] is not one.
+func TestGroupHandlersNeedAGroupDispatcher(t *testing.T) {
+	t.Parallel()
+	group := reflect.TypeFor[GroupDispatcher]()
+	if reflect.TypeFor[Dispatcher]().Implements(group) {
+		t.Fatal("a plain Dispatcher implements GroupDispatcher")
+	}
+	for name, handler := range map[string]any{
+		"HandleGroupInvokeRequest": HandleGroupInvokeRequest,
+		"HandleGroupInvoke":        HandleGroupInvoke,
+		"HandleGroupWriteRequest":  HandleGroupWriteRequest,
+		"HandleGroupWrite":         HandleGroupWrite,
+	} {
+		if got := reflect.TypeOf(handler).In(1); got != group {
+			t.Errorf("%s takes a %v, want an im.GroupDispatcher", name, got)
 		}
-	})
+	}
 }

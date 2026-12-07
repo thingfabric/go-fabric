@@ -12,7 +12,10 @@ import (
 
 // noACLDispatcher serves everything and counts what it runs; it has no
 // ACLChecker.
-type noACLDispatcher struct{ reads, writes, invokes int }
+type noACLDispatcher struct {
+	testCapabilities
+	reads, writes, invokes int
+}
 
 func (d *noACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.reads++
@@ -87,7 +90,10 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 }
 
 // noResponseDispatcher answers every command with [NoResponse].
-type noResponseDispatcher struct{ noACLDispatcher }
+type noResponseDispatcher struct {
+	testCapabilities
+	noACLDispatcher
+}
 
 func (*noResponseDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: StatusSuccess, Response: NoResponse{}}
@@ -106,7 +112,10 @@ func TestNoResponseLeavesTheCommandOut(t *testing.T) {
 
 // wildcardNoResponseDispatcher answers a wildcard-endpoint command on two
 // endpoints, the first with [NoResponse].
-type wildcardNoResponseDispatcher struct{ noACLDispatcher }
+type wildcardNoResponseDispatcher struct {
+	testCapabilities
+	noACLDispatcher
+}
 
 func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
 	a, b := p, p

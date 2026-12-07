@@ -115,7 +115,7 @@ func TestStopBLEWithNothingToStopLogsNothingW2B2b(t *testing.T) {
 // versionedStatusDispatcherW2B2b answers every read with a failure that
 // carries a DataVersion — a host dispatcher may: im.Dispatcher does not
 // restrict HasDataVersion to success.
-type versionedStatusDispatcherW2B2b struct{ im.Dispatcher }
+type versionedStatusDispatcherW2B2b struct{ paritytest.Dispatcher }
 
 func (versionedStatusDispatcherW2B2b) Read(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	return []im.ReadResult{{Path: path, Status: im.StatusFailure, DataVersion: 42, HasDataVersion: true}}

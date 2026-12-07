@@ -32,7 +32,7 @@ type EndpointExpander interface {
 	ReadAtEndpoint(ctx context.Context, subject contract.Subject, path ConcreteAttributePath, endpoint datatype.EndpointNumber) []ReadResult
 }
 
-// AttributePathChecker is the optional [Dispatcher] capability an
+// AttributePathChecker is the [Dispatcher] capability an
 // [AttributeExpansion] whose statuses go first
 // ([AttributeExpansion.StatusesFirst]) consults for a fully concrete
 // attribute path, so that it reads no value up front: the status the path
@@ -41,9 +41,7 @@ type EndpointExpander interface {
 // same status [Dispatcher.Read] would answer the path with — and Success
 // for a path whose value is read at its place. A status only that read
 // reveals is answered at the path's place. The sibling checkers are
-// [CommandPathChecker] and [EventPathChecker]. Without it, each concrete
-// path is read once up front to learn its status and, when it has none,
-// again at its place.
+// [CommandPathChecker] and [EventPathChecker].
 //
 // Mirrors matter.js packages/protocol/src/action/server/
 // AttributeReadResponse.ts at db021da0: addConcrete decides
@@ -174,17 +172,16 @@ func (e *AttributeExpansion) StatusesFirst(isStatus func(requested ConcreteAttri
 // a result keeps its other results for its place.
 func (e *AttributeExpansion) prepare() {
 	e.prepared = true
-	checker, hasChecker := e.d.(AttributePathChecker)
 	for i, p := range e.paths {
 		if !isConcreteAttributePath(p) {
 			continue
 		}
 		var results []ReadResult
 		switch {
-		case e.otherNode(p), !hasChecker:
+		case e.otherNode(p):
 			results = e.concreteResults(p)
 		default:
-			status := checker.AttributePathStatus(e.ctx, e.subject, p)
+			status := e.d.AttributePathStatus(e.ctx, e.subject, p)
 			if status != StatusSuccess {
 				results = []ReadResult{{Path: p, Status: status}}
 				break
@@ -398,9 +395,7 @@ type ReadReports struct {
 	subject      contract.Subject
 	pase         bool
 	aclChecker   ACLChecker
-	hasACL       bool
 	privProvider AttributeReadPrivilegeProvider
-	hasPriv      bool
 }
 
 // NewReadReports returns the reports of req's attribute paths against d
@@ -415,25 +410,18 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 		// refused.
 		pase: subject.IsPASE(),
 	}
-	r.aclChecker, r.hasACL = aclCheckerOf(d), true
-	r.privProvider, r.hasPriv = d.(AttributeReadPrivilegeProvider)
+	r.aclChecker, r.privProvider = d, d
 	// The subject's access check rides with the request, so a dispatcher
 	// authorises each location before it reads the server there
 	// ([LookupAuthority], R2-P6-bound-0405); the per-result check below
 	// stays the gate of what is reported.
-	if r.hasACL && !r.pase {
+	if !r.pase {
 		base := ctx
 		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
 			return checkSubjectACL(base, r.aclChecker, r.subject, endpoint, clusterID, privilege)
 		})
 	}
 	r.ctx = ctx
-	if _, checked := d.(ACLChecker); !checked && !r.pase {
-		// Nothing is granted ([ACLChecker]), so nothing is read: a
-		// concrete path answers its denial, a wildcard selects nothing
-		// (review II, R2-P6-sec-0560).
-		d = deniedReads{d}
-	}
 	r.exp = NewAttributeExpansion(ctx, d, subject, req.AttributeRequests)
 	// Every status of a concrete path precedes the first value
 	// ([AttributeExpansion.StatusesFirst]).
@@ -445,14 +433,10 @@ func NewReadReports(ctx context.Context, d Dispatcher, subject contract.Subject,
 }
 
 // readPrivilege returns the minimum privilege needed to read the given
-// (endpoint, cluster, attribute) triplet. Falls back to View (1) when no
-// AttributeReadPrivilegeProvider is wired or the attribute has no
-// elevated requirement.
+// (endpoint, cluster, attribute) triplet, View (1) for an attribute
+// without an elevated requirement ([AttributeReadPrivilegeProvider]).
 func (r *ReadReports) readPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
-	if r.hasPriv {
-		return r.privProvider.MinReadPrivilege(endpoint, clusterID, attrID)
-	}
-	return 1
+	return r.privProvider.MinReadPrivilege(endpoint, clusterID, attrID)
 }
 
 // Next returns the next attribute report; ok is false once the request's
@@ -498,7 +482,7 @@ func (r *ReadReports) report(path ConcreteAttributePath, res ReadResult) (rep At
 	// commissioning reads must succeed pre-AddNOC, and after it while the
 	// commissioner still drives the same PASE channel.
 	// No fabric and not PASE fails closed (checkSubjectACL).
-	if r.hasACL && !r.pase {
+	if !r.pase {
 		priv := r.readPrivilege(res.Path.Endpoint, res.Path.Cluster, res.Path.Attribute)
 		if status := checkSubjectACL(r.ctx, r.aclChecker, r.subject, res.Path.Endpoint, res.Path.Cluster, priv); !status.IsSuccess() {
 			if concretePath {

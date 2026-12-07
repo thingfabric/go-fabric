@@ -36,6 +36,8 @@ const (
 // labelDispatcher stores string attributes of endpoint 0 and runs onWrite
 // after each write it applies.
 type labelDispatcher struct {
+	testCapabilities
+
 	values  map[uint32]string
 	onWrite func(attribute datatype.AttributeID, value string)
 }

@@ -288,6 +288,8 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 // written attribute during the write's access check — the window between
 // busyBefore and hold.
 type holdRaceDispatcher struct {
+	testCapabilities
+
 	onACL  func()
 	writes int
 }

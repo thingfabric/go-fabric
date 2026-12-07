@@ -163,6 +163,8 @@ func TestReadRequestRoundTrip(t *testing.T) {
 // fakeDispatcher implements the smallest surface that exercises every
 // branch of the IM handlers.
 type fakeDispatcher struct {
+	testCapabilities
+
 	readVal    AttributeValue
 	readStat   StatusCode
 	writeStat  StatusCode

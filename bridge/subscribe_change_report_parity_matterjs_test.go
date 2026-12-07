@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -76,6 +78,48 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 // pathDispatcher answers each path it holds with the results it holds for
 // it, any other path with nothing.
 type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
+
+// caps is the part of an [im.Dispatcher] pathDispatcher does not model.
+var caps paritytest.DispatcherCapabilities
+
+func (pathDispatcher) CheckACL(ctx context.Context, s contract.Subject, e datatype.EndpointNumber, c datatype.ClusterID, p uint8) im.StatusCode {
+	return caps.CheckACL(ctx, s, e, c, p)
+}
+
+func (pathDispatcher) MinReadPrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) uint8 {
+	return caps.MinReadPrivilege(e, c, a)
+}
+
+func (pathDispatcher) MinWritePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, a datatype.AttributeID) uint8 {
+	return caps.MinWritePrivilege(e, c, a)
+}
+
+func (pathDispatcher) MinInvokePrivilege(e datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID) uint8 {
+	return caps.MinInvokePrivilege(e, c, cmd)
+}
+
+func (pathDispatcher) IsTimedCommand(e datatype.EndpointNumber, c datatype.ClusterID, cmd datatype.CommandID) bool {
+	return caps.IsTimedCommand(e, c, cmd)
+}
+
+// AttributePathStatus answers a path with the status its held results
+// carry, so a status goes first as the read decides it.
+func (d pathDispatcher) AttributePathStatus(_ context.Context, _ contract.Subject, p im.ConcreteAttributePath) im.StatusCode {
+	for _, r := range d[p] {
+		if r.Status != im.StatusSuccess {
+			return r.Status
+		}
+	}
+	return im.StatusSuccess
+}
+
+func (pathDispatcher) CommandPathStatus(p im.ConcreteCommandPath) im.StatusCode {
+	return caps.CommandPathStatus(p)
+}
+
+func (pathDispatcher) CurrentDataVersion(ctx context.Context, e datatype.EndpointNumber, c datatype.ClusterID) (datatype.DataVersion, bool) {
+	return caps.CurrentDataVersion(ctx, e, c)
+}
 
 func (d pathDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	return d[p]

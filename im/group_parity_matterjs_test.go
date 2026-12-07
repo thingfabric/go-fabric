@@ -26,6 +26,8 @@ import (
 // and 4, records what runs where, and grants access per (endpoint,
 // privilege) through a table.
 type groupFakeDispatcher struct {
+	testCapabilities
+
 	mu       sync.Mutex
 	invoked  []uint16
 	written  []uint16
@@ -183,8 +185,11 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	}
 }
 
-// plainDispatcher has no ACL checker and no authorizing paths.
-type plainDispatcher struct{}
+// plainDispatcher grants nothing ([testCapabilities]) and has no
+// authorizing paths.
+type plainDispatcher struct {
+	testCapabilities
+}
 
 func (plainDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
@@ -201,10 +206,7 @@ func (plainDispatcher) Invoke(_ context.Context, subject contract.Subject, p Con
 func TestGroupInteractionsFailClosed(t *testing.T) {
 	t.Parallel()
 	toggle := InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 2)}}
-	if got := HandleGroupInvokeRequest(groupCtx(2), plainDispatcher{}, contract.SubjectOf(groupCtx(2)), toggle, nil); got != StatusSuccess {
-		t.Errorf("dispatcher without wildcard invoke: %v", got)
-	}
-	// Without an ACL checker every location is denied.
+	// An access check that grants nothing denies every location.
 	type noACL struct {
 		AuthorizingInvoker
 		AuthorizingWriter
@@ -214,11 +216,11 @@ func TestGroupInteractionsFailClosed(t *testing.T) {
 	d := noACL{AuthorizingInvoker: inner, AuthorizingWriter: inner, Dispatcher: plainDispatcher{}}
 	HandleGroupInvokeRequest(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), toggle, nil)
 	if len(inner.invoked) != 0 {
-		t.Errorf("ran on %v without any ACL checker", inner.invoked)
+		t.Errorf("ran on %v though the access check grants nothing", inner.invoked)
 	}
 	HandleGroupWriteRequest(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}}})
 	if len(inner.written) != 0 {
-		t.Errorf("wrote on %v without any ACL checker", inner.written)
+		t.Errorf("wrote on %v though the access check grants nothing", inner.written)
 	}
 	// A Group subject without a fabric is denied as well.
 	d2 := &groupFakeDispatcher{}

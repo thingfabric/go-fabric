@@ -330,6 +330,8 @@ func TestWriteParity_DataVersion_WildcardEndpoint_Ignored(t *testing.T) {
 // a configurable global status. Used to test the StatusIB-clamping invariant
 // (Fix F).
 type clusterStatusDispatcher struct {
+	testCapabilities
+
 	clusterStatus uint8
 	globalStatus  StatusCode
 }
