@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -213,7 +212,7 @@ func TestControllerDiagnoseMDNSNoOperationalNames(t *testing.T) {
 	again := config(cfg.DB)
 	clk := clocktest.New(time.Unix(2_000_000_000, 0))
 	again.Clock = clk
-	again.Listener = udpseam.NewListener(newVoidConn()).(*udp.Listener)
+	again.Listener = udp.NewFromConn(newVoidConn())
 	c, err := controller.New(ctx, again)
 	if err != nil {
 		t.Fatal(err)

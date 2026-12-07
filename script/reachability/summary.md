@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11119 across 300 test packages, and 381 package initializers.
+Entry points: 11177 across 304 test packages, and 385 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 27635 |
-| Reached by a test | 21461 |
-| Whitelisted | 6154 |
+| Total exported | 27744 |
+| Reached by a test | 21539 |
+| Whitelisted | 6185 |
 | **Unreached** | **20** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -34,23 +34,23 @@ Entry points: 11119 across 300 test packages, and 381 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 572 |
 | bdx | ServerSession.Scope | bdx/responder.go | 566 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3403 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3600 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 258 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 770 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 758 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 629 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 730 |
 | cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 636 |
 | cluster/measurement | HeldBooleanState.Set | cluster/measurement/booleanstate_held.go | 61 |
-| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 406 |
-| controller/client | ICDClient.OnRegistered | controller/client/icd.go | 392 |
+| controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 416 |
+| controller/client | ICDClient.OnRegistered | controller/client/icd.go | 396 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
 | icd | PeerTable.NotePeerActive | icd/peer_table.go | 256 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 321 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 203 |
 | node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 173 |
-| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 177 |
+| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 168 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
 ## Full by-package breakdown

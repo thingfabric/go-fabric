@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // Server errors; each error [New], [Server.Set] or [Server.EmitEvent]
@@ -678,9 +679,9 @@ func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.A
 // the server. A refused Set runs nothing. Reached from outside the
 // package through internal/specseam.SetAttributesStored.
 //
-// tx, when it collects for this server (internal/changetx), is the host
-// set the Set belongs to: the change is stored now and told — and the
-// data version advanced — when the set closes tx ([Server.storeWith]).
+// tx, when it collects for this server, is the host set ([Tx]) the Set
+// belongs to: the change is stored now and told — and the data version
+// advanced — when the set commits tx ([Server.storeWith]).
 func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -756,7 +757,7 @@ func (s *Server) checkInState(attrID datatype.AttributeID, v any, peers Siblings
 	if a == nil {
 		return fmt.Errorf("%w: %s attribute 0x%04X is not defined", ErrInvalidValue, s.def.Name, attrID)
 	}
-	if _, err := s.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, underlying(v), peers, nameScope{peers: peers, bits: attrID != featureMapAttributeID, conformance: true, enums: true}); err != nil {
+	if _, err := s.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, specbase.Underlying(v), peers, nameScope{peers: peers, bits: attrID != featureMapAttributeID, conformance: true, enums: true}); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidValue, err)
 	}
 	if err := s.checkIn(attrID, v, peers); err != nil {
@@ -887,7 +888,7 @@ func (s *Server) told(notify func()) {
 // its window (N1, decision 689). It runs under s.mu and must not call
 // the server. A stale store runs nothing.
 //
-// tx, when it collects for this server (internal/changetx) and no
+// tx, when it collects for this server (a [Tx]'s) and no
 // controller write's commit is open, is the host set the store belongs
 // to: notify then adds the change to tx rather than telling it, the
 // quieter throttles run after tx told its listeners, and the version

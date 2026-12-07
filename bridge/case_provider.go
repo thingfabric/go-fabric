@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // PerExchangeCaseProvider is a [CaseHandlerProvider] that lazily
@@ -43,22 +44,24 @@ import (
 // should always wire the reaper; without it an adapter whose handshake no
 // event ends stays.
 //
-// The optional onEvict callback (set via [PerExchangeCaseProvider.SetOnEvict])
-// is called for every entry the provider lets go but one the bridge ended
-// itself ([CaseAdapter.endHandshake]) — the bridge wires
-// [Bridge.ForgetSigma1Replied] here, so the handshake's state outside the
+// The eviction observers ([PerExchangeCaseProvider.OnEvict]) are called
+// for every entry the provider lets go but one the bridge ended itself
+// ([CaseAdapter.endHandshake]) — [Bridge.AttachCaseHandlerProvider]
+// registers [Bridge.ForgetSigma1Replied] there, so the handshake's state outside the
 // provider (the router's record, a connection's hold, the replies it still
 // retransmits) goes with an adapter the reaper, Forget, Reset, the bound or
 // a failed step take.
 type PerExchangeCaseProvider struct {
 	clock clockvar.Var // see SetClock
-	// mu guards cancel, entries and onEvict.
+	// mu guards cancel and entries.
 	mu       sync.Mutex
 	entries  map[HandshakeKey]*caseEntry
 	factory  func() *CaseAdapter
-	onEvict  func(key HandshakeKey) // optional; called when an entry is TTL-reaped
 	cancel   context.CancelFunc
 	reaperWG sync.WaitGroup
+	// evictObservers are the [PerExchangeCaseProvider.OnEvict]
+	// observers, run outside mu.
+	evictObservers observe.Listeners[HandshakeKey]
 }
 
 type caseEntry struct {
@@ -150,13 +153,10 @@ func (p *PerExchangeCaseProvider) began(key HandshakeKey, a *CaseAdapter) {
 		evictedKeys = append(evictedKeys, k)
 		gone = append(gone, oldest)
 	}
-	onEvict := p.onEvict
 	p.mu.Unlock()
 	dropped(gone)
-	if onEvict != nil {
-		for _, k := range evictedKeys {
-			onEvict(k)
-		}
+	for _, k := range evictedKeys {
+		p.evicted(k)
 	}
 }
 
@@ -204,11 +204,10 @@ func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter, evict b
 		return
 	}
 	delete(p.entries, key)
-	onEvict := p.onEvict
 	p.mu.Unlock()
 	a.markLeft()
-	if evict && onEvict != nil {
-		onEvict(key)
+	if evict {
+		p.evicted(key)
 	}
 }
 
@@ -225,20 +224,27 @@ func dropped(entries []*caseEntry) {
 	}
 }
 
-// SetOnEvict wires the eviction callback, called for every entry the
-// provider lets go, but for an adapter whose handshake the bridge ended
-// itself — its record is gone already. The bridge sets this to [Bridge.ForgetSigma1Replied],
+// OnEvict registers fn as an eviction observer and returns the function
+// that removes it. fn is called, outside the provider's lock and with the
+// observers in registration order, for every entry the provider lets go,
+// but for an adapter whose handshake the bridge ended itself — its record
+// is gone already. [Bridge.AttachCaseHandlerProvider] registers
+// [Bridge.ForgetSigma1Replied],
 // so the router's record of the handshake, which the bridge owns, ends with
 // the adapter: in matter.js the handshake's state is the CASE server run's
 // own, and the run's finally releases it whichever way the run ended
 // (packages/protocol/src/session/case/CaseServer.ts:54-55, :97-100 at
 // db91886c); here the record and the adapter are two objects, and this hook
 // and the adapter's end by the bridge ([CaseAdapter.endHandshake]) keep
-// them one lifetime. Pass nil to detach.
-func (p *PerExchangeCaseProvider) SetOnEvict(fn func(key HandshakeKey)) {
-	p.mu.Lock()
-	p.onEvict = fn
-	p.mu.Unlock()
+// them one lifetime. A panicking observer is logged and contained. A nil
+// fn registers nothing.
+func (p *PerExchangeCaseProvider) OnEvict(fn func(key HandshakeKey)) (stop func()) {
+	return p.evictObservers.Add(fn)
+}
+
+// evicted tells the eviction observers that key's entry went.
+func (p *PerExchangeCaseProvider) evicted(key HandshakeKey) {
+	p.evictObservers.Emit(nil, "bridge.case_provider.evict_observer_panic", "case_handshake_evicted", key)
 }
 
 // Forget removes the adapter for key so the next [Resolve]
@@ -252,21 +258,18 @@ func (p *PerExchangeCaseProvider) Forget(key HandshakeKey) {
 	p.mu.Lock()
 	e, ok := p.entries[key]
 	delete(p.entries, key)
-	onEvict := p.onEvict
 	p.mu.Unlock()
 	if !ok {
 		return
 	}
 	dropped([]*caseEntry{e})
-	if onEvict != nil {
-		onEvict(key)
-	}
+	p.evicted(key)
 }
 
 // Reset drops every per-exchange adapter. Operators call this when
 // rotating the underlying identity so an in-flight commissioner
-// cannot complete against the stale identity. The onEvict hook is
-// called for every dropped entry so the Bridge's sigma1Replied map
+// cannot complete against the stale identity. The eviction observers
+// are called for every dropped entry so the Bridge's sigma1Replied map
 // is also cleared.
 func (p *PerExchangeCaseProvider) Reset() {
 	p.mu.Lock()
@@ -277,13 +280,10 @@ func (p *PerExchangeCaseProvider) Reset() {
 		evicted = append(evicted, k)
 		gone = append(gone, e)
 	}
-	onEvict := p.onEvict
 	p.mu.Unlock()
 	dropped(gone)
-	if onEvict != nil {
-		for _, id := range evicted {
-			onEvict(id)
-		}
+	for _, id := range evicted {
+		p.evicted(id)
 	}
 }
 
@@ -350,14 +350,12 @@ func (p *PerExchangeCaseProvider) reapLocked(ttl time.Duration) {
 			gone = append(gone, e)
 		}
 	}
-	onEvict := p.onEvict
 	p.mu.Unlock()
 	dropped(gone)
-	// Call onEvict outside the lock; the callback (forgetSigma1Replied)
-	// acquires the bridge's write lock and must not nest inside our mutex.
-	if onEvict != nil {
-		for _, id := range evicted {
-			onEvict(id)
-		}
+	// The observers run outside the lock; the bridge's
+	// (ForgetSigma1Replied) acquires the bridge's write lock and must not
+	// nest inside our mutex.
+	for _, id := range evicted {
+		p.evicted(id)
 	}
 }

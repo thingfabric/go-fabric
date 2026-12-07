@@ -128,6 +128,13 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	if err := n.Aggregator().Add(ctx, lamp); err != nil {
 		t.Fatal(err)
 	}
+	// The test's subscription manager is attached before Start: from
+	// Start on the bridge's required ports are fixed
+	// (bridge.ErrRequiredPortFixed).
+	mgr := subscription.NewManager(subscription.Config{}, nil)
+	if err := n.Bridge().AttachSubscriptionManager(mgr); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -151,20 +158,19 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 		"host server":      {knobPath, func() { knob.turn(5) }},
 	} {
 		spy := &reportSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
-		mgr.SetReportSender(spy.send)
+		mgr.SetReportSender(spy.send) // in place of the bridge's sender
+		const sessionID = 1
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			PeerNodeID: 1, SessionID: sessionID, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{c.path},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		n.Bridge().AttachSubscriptionManager(mgr)
-		mgr.SetReportSender(spy.send) // in place of the bridge's sender, which the attach installed
 		c.change()
 		mgr.Tick(ctx, time.Now().Add(2*time.Second))
 		if got := spy.reported(); !slices.Contains(got, c.path) {
 			t.Errorf("%s: reported %v, want %v", name, got, c.path)
 		}
+		mgr.CloseSession(sessionID)
 	}
 }

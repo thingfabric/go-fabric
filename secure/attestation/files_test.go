@@ -31,10 +31,10 @@ func writeFixture(t *testing.T, asPEM, sec1 bool) (ChainFiles, *Chain, []byte) {
 	var keyDER []byte
 	keyType := "PRIVATE KEY"
 	if sec1 {
-		keyDER, err = x509.MarshalECPrivateKey(chain.DACKey)
+		keyDER, err = x509.MarshalECPrivateKey(chain.DACSigner.(*ecdsa.PrivateKey))
 		keyType = "EC PRIVATE KEY"
 	} else {
-		keyDER, err = x509.MarshalPKCS8PrivateKey(chain.DACKey)
+		keyDER, err = x509.MarshalPKCS8PrivateKey(chain.DACSigner)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestLoadChainFiles_Formats(t *testing.T) {
 			if !bytes.Equal(got.DAC, want.DAC) || !bytes.Equal(got.PAI, want.PAI) || !bytes.Equal(cd, wantCD) {
 				t.Error("certificates or CD differ from the files written")
 			}
-			if !got.DACKey.Equal(want.DACKey) {
+			if !got.DACSigner.Public().(*ecdsa.PublicKey).Equal(want.DACSigner.Public()) {
 				t.Error("the DAC key differs from the one written")
 			}
 		})

@@ -87,7 +87,7 @@ subscribed.
 
 *Source: `fabrictest/device.go` (`config`, `Start`), `fabrictest/endpoint.go`, `fabrictest/controller.go`
 (`start`), `fabrictest/net.go`, `fabrictest/mdns.go`,
-`internal/udpseam/udpseam.go`, `bridge/seam.go` (`UseListener`).*
+`transport/udp/listener.go` (`NewFromConn`), `node/config.go` (`Network.OpenListener`, `Config.PeerClient`), `node/client.go` (`ClientConfig.OpenListener`).*
 
 ## The wire helpers
 
@@ -144,11 +144,13 @@ matter.js's `controller.peers.commission` does: the device is discovered by
 its long discriminator, the registry's node for it is commissioned with
 `client.CommissionOptions` and started. `Controller.Discover(ctx, id,
 timeout)` is the discovery alone, the timeout on the site's clock.
-`ControllerOptions.Registry` edits the registry's configuration — hooks,
-`AutoStart`, a store — before the registry is built, on every start
-(`AddController` only: `Site.ControllerConfig` fails the test when it is
-set, since a `controller.Config` carries the registry's node template and
-hooks alone, `Node` and `HooksFor`);
+`ControllerOptions.Registry` edits the registry's configuration —
+`AutoStart`, a store — before the registry is built, and
+`ControllerOptions.Observe` registers on the registry once it is built,
+before its nodes load, on every start (`AddController` only:
+`Site.ControllerConfig` fails the test when either is set, since a
+`controller.Config` carries the registry's node template alone, `Node`;
+a test on that configuration registers on `Controller.Registry()`);
 `ControllerOptions.Attestation` sets the commissioner's trust store and
 `NoAttestationStore` commissions without one. The registry itself is not
 started: a test that wants `AutoStart` calls `Registry().Start`.

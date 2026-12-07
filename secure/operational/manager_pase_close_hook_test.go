@@ -14,7 +14,7 @@ import (
 
 // TestSetOnPaseSessionClose pins the hook the bridge takes for the
 // commissioning re-advertisement: it fires once per closed session that
-// was established via PASE — after the SetOnSessionClose hook, whatever
+// was established via PASE — after the OnSessionClose observers, whatever
 // closed it, and still after AddNOC adopted the session onto a fabric —
 // and never for a CASE session. matter.js's DeviceAdvertiser keys the
 // same decision on `session.isPase` in its `sessions.deleted` observer
@@ -40,7 +40,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		t.Helper()
 		m, _ = newTestManager()
 		c = &calls{}
-		m.SetOnSessionClose(func(datatype.SessionID) {
+		m.OnSessionClose(func(datatype.SessionID) {
 			c.mu.Lock()
 			c.order = append(c.order, "close")
 			c.mu.Unlock()

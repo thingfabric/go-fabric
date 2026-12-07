@@ -88,12 +88,14 @@ imports a device model. Lifecycle is `New → Start → (Reassemble) → Stop`;
 every collaborator beyond the three constructor arguments arrives through an
 `Attach…`/`Set…` call afterwards, because the host's wiring has real
 chicken-and-egg cycles (the session manager needs the listener, the bridge
-needs the manager). The cost is that `New` installs a **noop** for each
-unattached port: a half-wired bridge still binds its socket, publishes mDNS
-and answers datagrams — it just answers them wrongly. `bridge/bridge.go`'s
-package doc lists every port, in call order, with what a skip costs and
-whether it fails closed (visible) or silently (not). Read it before wiring
-anything.
+needs the manager). Six ports are required — the ACL lister (or an explicit
+`endpoint.UnenforcedACL`), the session lookup, the session registry, the ack
+tracker, the subscription manager and the CASE handler provider, plus group
+messaging when a Groups server is assembled: `Start` refuses a missing one
+with its own error (each wraps `ErrPortMissing`) before it binds a socket, and from `Start` on an
+`Attach…` of a required port returns `ErrRequiredPortFixed`. The others are
+optional. `bridge/bridge.go`'s package doc lists every port, in call order,
+required or optional. Read it before wiring anything.
 
 **`client/` is the client machinery, `controller/` the role.** The
 discovery browser, exchanges, the PASE/CASE initiator, the client
@@ -437,6 +439,21 @@ its family (go-fabric-ui, go-fabric-server, the hosts) is held to:
   "questions for the owner" list; it ends with the wizard. Agents' reports
   may list questions; the assistant turns them into the wizard before it
   ends its turn.
+- **Only critical decisions are asked; every decision is recorded.** Set
+  2026-12-07 ("Frage nur bei kritischen Entscheidungen. Dokumentiere aber
+  trotzdem alle Entscheidungen, auch die bei denen du meine Zustimmung
+  angenommen hast"). Critical, and so put as a wizard: loosening a security
+  property on purpose (fail-open on ACL or sessions), a divergence from
+  matter.js on a security path, reopening a scope boundary, a new
+  dependency or licence, anything outward-facing (release, tag, merge to
+  `main`), a choice that contradicts an earlier owner decision, or effort
+  that breaks the wave plan. Every other decision the assistant takes
+  itself — the best and most forward-looking architecture, not the
+  cheapest — and records it under "Angenommene Entscheidungen" in the
+  running wave's plan: the question, the options, the choice, the reason,
+  what reversing it costs. The pull request points at that section, so the
+  owner reviews before the merge; before `v1.0.0` a reversal after a
+  release is a break.
 
 ## Which model does which work
 

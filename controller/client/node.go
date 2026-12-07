@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -24,7 +25,12 @@ import (
 // (node/ClientNode.ts:57-414 at db021da0) with the subscription and
 // connection-state half of NetworkClient. It is safe for concurrent use.
 type Node struct {
-	cfg     Config
+	cfg Config
+	// on are the node's own observers, all its registry's (observers.go);
+	// owner is that registry, nil for a node no registry holds.
+	on      nodeObservers
+	all     *registryObservers
+	owner   *Registry
 	log     *slog.Logger
 	clock   exchange.Clock
 	rand    func() float64
@@ -149,7 +155,10 @@ func New(cfg Config) (*Node, error) {
 // newNode is New without the Interaction check: a [Registry] builds an
 // uncommissioned node unbound and binds it when it is commissioned.
 func newNode(cfg Config) (*Node, error) {
-	n := &Node{cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}}
+	n := &Node{cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
+	if cfg.owner != nil {
+		n.all = &cfg.owner.on
+	}
 	if n.log == nil {
 		n.log = slog.New(slog.DiscardHandler)
 	}
@@ -199,6 +208,9 @@ func newNode(cfg Config) (*Node, error) {
 			return c.ID == recordCluster || c.ID == icdCluster || c.ID == onboardingCluster
 		})
 	}
+	if cfg.observe != nil {
+		cfg.observe(n)
+	}
 	n.s = newStructure(&n.mu, n.log, n.persist)
 	n.s.maxImageBytes = n.cfg.maxImageBytes
 	if err := n.s.loadCache(stored); err != nil {
@@ -212,7 +224,7 @@ func newNode(cfg Config) (*Node, error) {
 		n.settings.defaultSubscription, changed = cfg.DefaultSubscription.clone(), true
 	}
 	if changed {
-		n.saveSettingsLocked()
+		n.warnUnsaved(n.saveSettingsLocked())
 	}
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
 	n.deliver(n.s.takeEmissions(), false)
@@ -225,7 +237,7 @@ func newNode(cfg Config) (*Node, error) {
 // ClientStructure.mutate with options.epoch (ClientStructure.ts:409, :427 at
 // db021da0); nil is the current epoch. emitEvents is mutate's
 // options.emitEvents (ClientStructure.ts:412): the report's events reach
-// Hooks.Event and the cursor only when it is set. A read applies after its
+// OnEvent and the cursor only when it is set. A read applies after its
 // exchange ended, so it writes and delivers on the caller's goroutine —
 // when the node's job queue is idle. With a subscription report's job
 // pending, its writes and hooks take their place behind it, so every apply
@@ -295,14 +307,12 @@ func (n *Node) deliverApplied(em []emission, live, icdChanged bool, changed []*E
 	if n.icd != nil && icdChanged {
 		n.icd.onOperatingModeChanged()
 	}
-	if h := n.cfg.Hooks.ConfigurationVersionChanged; h != nil {
-		for _, ep := range changed {
-			n.structureHook("configuration_version_changed", func() { h(ep) })
-		}
+	for _, ep := range changed {
+		fire(n, "configuration_version_changed", &n.on.configurationVersionChanged, &n.all.configurationVersionChanged, ep)
 	}
 }
 
-// Clusters whose ConfigurationVersion (0x0018) [Hooks.ConfigurationVersionChanged]
+// Clusters whose ConfigurationVersion (0x0018) [Node.OnConfigurationVersionChanged]
 // follows: the node's BasicInformation and a bridged endpoint's
 // BridgedDeviceBasicInformation.
 const (
@@ -374,51 +384,30 @@ func (n *Node) IntervalBounds(floor, ceiling *time.Duration) (minFloor, maxCeili
 	return intervalBounds(n.Properties(), floor, ceiling, n.rand, n.log)
 }
 
-// deliver runs the hooks of what the structure emitted, in order; live is
-// whether the default subscription was active when the report arrived
-// (deliveryLive).
+// deliver tells the observers what the structure emitted, in order; live
+// is whether the default subscription was active when the report arrived
+// (deliveryLive). A panic in an observer is logged, never raised
+// (ClientStructureEvents.ts:138-144).
 func (n *Node) deliver(em []emission, live bool) {
 	n.deliveryLive.Store(live)
-	h := n.cfg.Hooks
 	for i := range em {
 		e := &em[i]
 		switch e.kind {
 		case emitEndpointInstalled:
-			if h.EndpointInstalled != nil {
-				n.structureHook("endpoint_installed", func() { h.EndpointInstalled(e.ep) })
-			}
+			fire(n, "endpoint_installed", &n.on.endpointInstalled, &n.all.endpointInstalled, e.ep)
 		case emitClusterInstalled:
-			if h.ClusterInstalled != nil {
-				n.structureHook("cluster_installed", func() { h.ClusterInstalled(e.ep, e.c) })
-			}
+			fire(n, "cluster_installed", &n.on.clusterInstalled, &n.all.clusterInstalled, clusterChange{ep: e.ep, c: e.c})
 		case emitClusterReplaced:
-			if h.ClusterReplaced != nil {
-				n.structureHook("cluster_replaced", func() { h.ClusterReplaced(e.ep, e.c) })
-			}
+			fire(n, "cluster_replaced", &n.on.clusterReplaced, &n.all.clusterReplaced, clusterChange{ep: e.ep, c: e.c})
 		case emitClusterDeleted:
-			if h.ClusterDeleted != nil {
-				n.structureHook("cluster_deleted", func() { h.ClusterDeleted(e.ep, e.c) })
-			}
+			fire(n, "cluster_deleted", &n.on.clusterDeleted, &n.all.clusterDeleted, clusterChange{ep: e.ep, c: e.c})
 		case emitChanged:
-			if h.Changed != nil {
-				h.Changed()
-			}
+			fire(n, "changed", &n.on.changed, &n.all.changed, struct{}{})
 			n.evaluateSeeded()
 		case emitEvent:
 			n.deliverEvent(&e.event)
 		}
 	}
-}
-
-// structureHook runs a structure hook; a panic in it is logged, never
-// raised (ClientStructureEvents.ts:138-144).
-func (n *Node) structureHook(kind string, f func()) {
-	defer func() {
-		if r := recover(); r != nil {
-			n.log.Error("matter.controller.client.hook_failed", slog.String("hook", kind), slog.Any("panic", r))
-		}
-	}()
-	f()
 }
 
 // Endpoints are the image's installed endpoints in number order, endpoint
@@ -445,19 +434,20 @@ func (n *Node) Endpoint(number datatype.EndpointNumber) *Endpoint {
 	return nil
 }
 
-// saveSettingsLocked persists the settings; a store error is logged. The
-// caller holds n.mu (or owns n exclusively).
-func (n *Node) saveSettingsLocked() {
+// saveSettingsLocked persists the settings; a store error is returned as
+// [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
+func (n *Node) saveSettingsLocked() error {
 	if n.erased {
-		return
+		return nil
 	}
 	values, err := n.settings.encode()
 	if err == nil {
 		err = n.store.Save(n.cfg.ID, 0, settingsCluster, values, nil)
 	}
 	if err != nil {
-		n.log.Warn("matter.controller.client.store_write_failed", slog.String("what", "settings"), slog.Any("err", err))
+		return fmt.Errorf("%w: settings of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
 	}
+	return nil
 }
 
 // Start brings the node online — ClientNode start through
@@ -469,7 +459,7 @@ func (n *Node) saveSettingsLocked() {
 // returned; the node stays started.
 //
 // Before anything else Start waits, within ctx, for the node's queued
-// report jobs — their store writes and hooks ([Hooks]) — which the
+// report jobs — their store writes and hooks (the observers) — which the
 // cache's adoption of the default subscription's fabric filter follows,
 // so a hook must not call it on a stopped node. When ctx ends while jobs
 // are still queued — a hook that blocks, the one a [Node.Stop] that timed
@@ -548,12 +538,12 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 }
 
 // Stop takes the node offline: the default subscription closes and, when
-// it was reported subscribed, [Hooks.SubscriptionStatusChanged] gets
+// it was reported subscribed, [Node.OnSubscriptionStatusChanged] gets
 // false, the peer's signals are released, the
 // properties freeze, the store is flushed (ClientCacheBuffer.ts:94-101)
 // and the connection state is recomputed. It waits, within ctx, for the
 // subscription to end and for the node's queued report jobs — their store
-// writes and hooks ([Hooks]) — to drain, so a hook must not call it.
+// writes and hooks (the observers) — to drain, so a hook must not call it.
 //
 // Whatever ctx does, the node is offline when Stop returns and the store's
 // flush timer is stopped: a stopped node arms none, so nothing of it
@@ -689,7 +679,8 @@ func (n *Node) icdModeLocked() int64 {
 // when newly commissioned) or closes it; a stopped one follows the choice
 // at its next start — matter.js NetworkClient's autoSubscribe state, whose
 // change runs #syncAutoSubscribe (NetworkClient.ts:46, :114-116, :131-238
-// at db021da0). An unchanged choice is nothing.
+// at db021da0). An unchanged choice is nothing. A choice that could not be
+// saved takes effect all the same and returns [ErrNotPersisted].
 func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 	n.mu.Lock()
 	if n.settings.autoSubscribe == on {
@@ -697,15 +688,15 @@ func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 		return nil
 	}
 	n.settings.autoSubscribe = on
-	n.saveSettingsLocked()
+	perr := n.saveSettingsLocked()
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	if !started {
-		return nil
+		return perr
 	}
 	err := n.syncAutoSubscribe(ctx)
 	n.recompute()
-	return err
+	return errors.Join(err, perr)
 }
 
 // AutoSubscribe reports whether the node keeps the default subscription
@@ -727,7 +718,8 @@ func (n *Node) AutoSubscribe() bool {
 // disabled (review II, R2-C2-conc-2353). An [Node.Enable] in that window
 // finds the node not yet disabled and returns without starting it
 // (:295-302), so the node ends disabled. A Stop that fails returns its
-// error and leaves the node enabled as before.
+// error and leaves the node enabled as before. A mark that could not be
+// saved leaves the node disabled and returns [ErrNotPersisted].
 func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	if n.settings.disabled {
@@ -753,14 +745,16 @@ func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	n.disabling--
 	n.settings.disabled = true
-	n.saveSettingsLocked()
+	perr := n.saveSettingsLocked()
 	n.mu.Unlock()
 	n.recompute()
-	return nil
+	return perr
 }
 
 // Enable lifts Disable and starts the node — ClientNode.enable
-// (ClientNode.ts:295-302 at db91886c).
+// (ClientNode.ts:295-302 at db91886c). A lift that could not be saved
+// starts the node all the same and returns [ErrNotPersisted] with the
+// start's error.
 func (n *Node) Enable(ctx context.Context) error {
 	n.mu.Lock()
 	if !n.settings.disabled {
@@ -768,9 +762,9 @@ func (n *Node) Enable(ctx context.Context) error {
 		return nil
 	}
 	n.settings.disabled = false
-	n.saveSettingsLocked()
+	perr := n.saveSettingsLocked()
 	n.mu.Unlock()
-	return n.Start(ctx)
+	return errors.Join(n.Start(ctx), perr)
 }
 
 // LoadError is why a stored node failed to load ([ErrLoadFailed] with the

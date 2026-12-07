@@ -79,6 +79,7 @@ func TestStopDuringStartWaitsForIt(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		started := make(chan error, 1)
+		skipRequiredPortCheck(b)
 		go func() { started <- b.Start(ctx) }()
 		<-snap.entered
 
@@ -128,6 +129,7 @@ func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+	skipRequiredPortCheck(b)
 	if err := b.Start(t.Context()); err == nil {
 		t.Fatal("Start on a busy port succeeded; the test needs it to fail after the assembly")
 	}
@@ -169,7 +171,7 @@ func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 
 // TestStopWithDoneContextTearsDown (review II, R2-P1-dr-req-01): a Stop
 // whose context is already done when no Start or Stop is running still
-// tears the run down — only its waits are bounded by ctx — on every call,
+// tears the run down, answering nil or ErrStopIncomplete and nothing else — only its waits are bounded by ctx — on every call,
 // not on the half of them a select between the free lifecycle slot and
 // ctx.Done() picks the slot. A bridge is single-run (R2-P2-stop-05), so
 // every run is a new bridge, each on a socket of its own that the test
@@ -191,11 +193,14 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 		}
 		serveInMemory(t, b)
 		socket := useOwnedSocket(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatalf("run %d: Start: %v", i, err)
 		}
 		sock := socket()
-		if err := b.Stop(done); err != nil {
+		// The done context cuts the waits short, which Stop reports as
+		// ErrStopIncomplete (review #109); the teardown runs all the same.
+		if err := b.Stop(done); err != nil && !errors.Is(err, ErrStopIncomplete) {
 			t.Fatalf("run %d: Stop with a done context: %v", i, err)
 		}
 		if !sock.closed.Load() {
@@ -273,6 +278,7 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 		if err := b.Stop(ctx); err != nil {
 			t.Fatalf("Stop: %v", err)
 		}
+		skipRequiredPortCheck(b)
 		if err := b.Start(ctx); !errors.Is(err, ErrStopped) {
 			t.Fatalf("the second Start = %v, want ErrStopped", err)
 		}
@@ -298,6 +304,7 @@ func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 			t.Fatal(err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -354,6 +361,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 		st := &heldLoadStore{memSubscriptionStore: newMemSubscriptionStore(), entered: make(chan struct{}), release: make(chan struct{})}
 		b.AttachSubscriptionStore(st)
 		started := make(chan error, 1)
+		skipRequiredPortCheck(b)
 		go func() { started <- b.Start(t.Context()) }()
 		<-st.entered
 		if got := snap.src.live.Load(); got != 0 {
@@ -369,4 +377,40 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 			t.Fatal("a manager attached while Start ran wired no host listener")
 		}
 	})
+}
+
+// TestStopReportsAWaitCutShort (review #109): a goroutine of the run that
+// outlives Stop's bounded wait — here a BDX responder that ignores the
+// handler context — makes Stop return ErrStopIncomplete joined with the
+// wait's error, after the teardown ran: the bridge is stopped, its socket
+// closed. With the responder gone a Stop reports nil.
+func TestStopReportsAWaitCutShort(t *testing.T) {
+	t.Parallel()
+	snap := newHeldSnapshotter(t, 0)
+	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serveInMemory(t, b)
+	socket := useOwnedSocket(t, b)
+	skipRequiredPortCheck(b)
+	if err := b.Start(t.Context()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	sock := socket()
+	release := make(chan struct{})
+	b.goResponder(func() { <-release })
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	err = b.Stop(ctx)
+	close(release)
+	if !errors.Is(err, ErrStopIncomplete) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Stop with a responder still running = %v, want ErrStopIncomplete joined with the deadline", err)
+	}
+	if !sock.closed.Load() || b.isStarted() {
+		t.Fatalf("after the incomplete Stop: socket closed %v, started %v; want the teardown done", sock.closed.Load(), b.isStarted())
+	}
+	if !b.waitBDXResponders(t.Context()) {
+		t.Fatal("the released responder did not end")
+	}
 }

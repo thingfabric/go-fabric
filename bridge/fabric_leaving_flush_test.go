@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -57,7 +58,7 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 			turnReleasedFirst = false
 		}
 	})
-	ctx := context.WithValue(context.Background(), sessionTurnKey{}, func() {
+	ctx := sessionturn.With(context.Background(), func() {
 		mu.Lock()
 		released = true
 		mu.Unlock()
@@ -102,7 +103,7 @@ func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 				t.Fatal(err)
 			}
 			var released atomic.Bool
-			ctx := context.WithValue(context.Background(), sessionTurnKey{}, func() { released.Store(true) })
+			ctx := sessionturn.With(context.Background(), func() { released.Store(true) })
 			if c.session != 0 {
 				ctx = mattercore.WithInvokeSessionID(ctx, datatype.SessionID(c.session))
 			}

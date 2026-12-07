@@ -115,7 +115,7 @@ func LoadChainFiles(f ChainFiles) (chain *Chain, cd []byte, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return &Chain{DACKey: key, DAC: dac, PAI: pai}, cdBytes, nil
+	return &Chain{DACSigner: key, DAC: dac, PAI: pai}, cdBytes, nil
 }
 
 // readDER reads path and returns DER bytes: a PEM file yields its first

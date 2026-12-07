@@ -58,6 +58,7 @@ func newBenchBridge(tb testing.TB, snap Snapshotter) *Bridge {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		tb.Fatalf("Start: %v", err)
 	}

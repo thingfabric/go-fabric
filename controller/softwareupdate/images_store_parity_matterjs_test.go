@@ -411,7 +411,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 			t.Fatalf("specification version %#x", got)
 		}
 		yes := true
-		u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true, IsProduction: &yes})
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true, IsProduction: &yes}))
 		if !ok || u.SoftwareVersion != 3 || u.SpecificationVersion != 0x01040200 {
 			t.Fatalf("update %+v (%v)", u, ok)
 		}
@@ -628,11 +628,11 @@ func TestImagesOfflineParity(t *testing.T) {
 		t.Parallel()
 		f := newFetchMock(t)
 		imgs, _ := storedV3(t, f, nil, true)
-		u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true})
+		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
 		if !ok || u.SoftwareVersion != 3 || u.Source != SourceProd {
 			t.Fatalf("stored update %+v (%v)", u, ok)
 		}
-		if u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{}); ok {
+		if u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{})); ok {
 			t.Fatalf("found %+v without the stored images", u)
 		}
 		if got := f.callLog(); len(got) != 0 {

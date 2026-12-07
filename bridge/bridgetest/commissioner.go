@@ -479,7 +479,7 @@ func (c *Commissioner) ControllerIdentity(nodeID datatype.NodeID, cats ...uint32
 	mustNot(err)
 	own := c.fabric.Identity
 	id := &sigma.Identity{
-		NOC: noc, ICAC: c.ca.ICACCert(), PrivateKey: key,
+		NOC: noc, ICAC: c.ca.ICACCert(), Signer: key,
 		NodeID: nodeID, FabricID: c.opts.FabricID, CompressedFabricID: c.cfid,
 		IPK: own.IPK, FabricIndex: own.FabricIndex,
 	}

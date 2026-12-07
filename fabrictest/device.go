@@ -21,9 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -228,13 +226,24 @@ func (d *Device) startLocked(ctx context.Context) error {
 	}
 	defer leaveBuild()
 	cfg := d.config()
+	// operational is the bridge's socket on the in-memory network, which
+	// the node's group messages leave through once it started.
+	var operational *udp.Listener
+	if nw := d.site.net; nw != nil {
+		if cfg.Network.TCP.Incoming {
+			return errors.New("fabrictest: the in-memory network carries UDP only (node.Network.TCP.Incoming is set)")
+		}
+		addr := hostAddr(d.index)
+		cfg.Network.OpenListener = func() (*udp.Listener, error) {
+			l, err := nw.listen(addr, d.group)
+			operational = l
+			return l, err
+		}
+	}
 	n, err := node.New(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
-	// operational is the bridge's socket on the in-memory network, which
-	// the node's group messages leave through once it started.
-	var operational *udp.Listener
 	// A step that fails from here stops the node it built — its client
 	// socket among what node.New opened — and closes the bridge's socket,
 	// so the next Start finds the site's addresses free (R2-P6-err-2510).
@@ -257,18 +266,7 @@ func (d *Device) startLocked(ctx context.Context) error {
 			_ = operational.Close()
 		}
 	}()
-	if nw := d.site.net; nw != nil {
-		addr := hostAddr(d.index)
-		if !bridgeseam.UseListener(n.Bridge(), func() (*udp.Listener, error) {
-			l, err := nw.listen(addr, d.group)
-			operational = l
-			return l, err
-		}) {
-			return errors.New("fabrictest: the in-memory network carries UDP only (node.Network.TCP.Incoming is set)")
-		}
-	}
 	n.Bridge().AttachOperationalResolver(siteResolver{d.site})
-	d.sitePeerClient(n)
 	if agg := n.Aggregator(); agg != nil {
 		for _, ep := range d.topo.Bridged {
 			if err := agg.Add(ctx, ep); err != nil {
@@ -342,6 +340,7 @@ func (d *Device) config() node.Config {
 	if cfg.Client != nil {
 		d.siteClient(&cfg)
 	}
+	d.sitePeerClient(&cfg)
 	if d.topo.BLE {
 		cfg.Network.GATT = d.blePeripheral(cfg).Radio()
 	}
@@ -369,6 +368,10 @@ func (d *Device) programConfig() node.Config {
 		cfg.Client = &c
 		d.siteClient(&cfg)
 	}
+	// The program's peer path is on the real network; the site's replaces
+	// it whole.
+	cfg.PeerClient = node.ClientConfig{}
+	d.sitePeerClient(&cfg)
 	return cfg
 }
 
@@ -382,51 +385,49 @@ func (d *Device) siteClient(cfg *node.Config) {
 	// stays as it set it.
 	c := *cfg.Client
 	cfg.Client = &c
-	if cfg.Client.Names == nil {
-		d.mu.Lock()
-		if d.names == nil {
-			d.names = discovery.NewNames(newQueryConn(d.site), d.site.log)
-			names := d.names
-			d.site.onClose(func() { d.site.logTeardown("close the DNS-SD cache", names.Close()) })
-		}
-		cfg.Client.Names = d.names
-		d.mu.Unlock()
+	d.siteClientConfig(cfg.Client)
+}
+
+// siteClientConfig puts one client stack's configuration onto the site:
+// its DNS-SD cache asks the site, unless the topology set one, and its
+// socket is the device's client address on the in-memory network
+// (OpenListener) or a real socket on [::1] on loopback.
+func (d *Device) siteClientConfig(c *node.ClientConfig) {
+	if c.Names == nil {
+		c.Names = d.siteNames()
 	}
 	nw := d.site.net
 	if nw == nil {
-		if cfg.Client.Listen == "" {
-			cfg.Client.Listen = "[::1]:0"
+		if c.Listen == "" {
+			c.Listen = "[::1]:0"
 		}
 		return
 	}
 	addr := hostAddr(d.index)
 	addr.Port = clientPort
-	nodeseam.UseClientListener(cfg, func() (*udp.Listener, error) { return nw.listen(addr, d.group) })
+	c.OpenListener = func() (*udp.Listener, error) { return nw.listen(addr, d.group) }
 }
 
-// sitePeerClient puts the client stack a node without a configured one
-// builds for its peer path (docs/adr/0032) onto the site, as siteClient
-// does for a configured one: its DNS-SD cache asks the site, its socket is
-// the device's client address on the in-memory network or a real socket on
-// [::1] on loopback.
-func (d *Device) sitePeerClient(n *node.Node) {
+// siteNames is the device's DNS-SD cache on the site, opened at its first
+// use and closed with the site.
+func (d *Device) siteNames() *discovery.Names {
 	d.mu.Lock()
+	defer d.mu.Unlock()
 	if d.names == nil {
 		d.names = discovery.NewNames(newQueryConn(d.site), d.site.log)
 		names := d.names
 		d.site.onClose(func() { d.site.logTeardown("close the DNS-SD cache", names.Close()) })
 	}
-	names := d.names
-	d.mu.Unlock()
-	nw := d.site.net
-	if nw == nil {
-		nodeseam.UsePeerClient(n, names, "[::1]:0", nil)
-		return
-	}
-	addr := hostAddr(d.index)
-	addr.Port = clientPort
-	nodeseam.UsePeerClient(n, names, "", func() (*udp.Listener, error) { return nw.listen(addr, d.group) })
+	return d.names
 }
+
+// sitePeerClient puts the client stack a node without a configured one
+// builds for its peer path (docs/adr/0032, node.Config.PeerClient) onto
+// the site, as siteClient does for a configured one: its DNS-SD cache asks
+// the site, its socket is the device's client address on the in-memory
+// network or a real socket on [::1] on loopback.
+// A Names the topology set stays the topology's.
+func (d *Device) sitePeerClient(cfg *node.Config) { d.siteClientConfig(&cfg.PeerClient) }
 
 // Stop stops the node; its store and address stay the device's. A
 // stopped device is not an error.

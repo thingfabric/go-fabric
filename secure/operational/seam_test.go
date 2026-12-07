@@ -35,14 +35,14 @@ func TestSessionSeamOpenAtInstallsUnderTheChosenID(t *testing.T) {
 	}
 }
 
-// TestSessionSeamCloseEntryClosesOnlyThatEntry: the close of an entry takes
+// TestManagerCloseEntryClosesOnlyThatEntry: the close of an entry takes
 // it while it holds its id, and leaves alone a session or a stake that
 // holds that id by then (decision 159, Fable Q1 record).
-func TestSessionSeamCloseEntryClosesOnlyThatEntry(t *testing.T) {
+func TestManagerCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	var closed closedIDs
-	m.SetOnSessionClose(closed.add)
+	m.OnSessionClose(closed.add)
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
@@ -51,13 +51,13 @@ func TestSessionSeamCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if !sessionseam.CloseEntry(m, e) {
+	if !m.CloseEntry(e) {
 		t.Fatal("CloseEntry of the installed entry closed nothing")
 	}
 	if ids := closed.snapshot(); len(ids) != 1 || ids[0] != e.SessionID {
 		t.Fatalf("closed %v, want [%d]", ids, e.SessionID)
 	}
-	if sessionseam.CloseEntry(m, e) {
+	if m.CloseEntry(e) {
 		t.Fatal("a second CloseEntry of the same entry closed something")
 	}
 
@@ -66,13 +66,13 @@ func TestSessionSeamCloseEntryClosesOnlyThatEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenAt: %v", err)
 	}
-	if sessionseam.CloseEntry(m, e) {
+	if m.CloseEntry(e) {
 		t.Fatal("CloseEntry of a closed entry closed the session that holds its id now")
 	}
 	if cur, err := m.Get(e.SessionID); err != nil || cur != got {
 		t.Fatalf("Get(%d) = (%p, %v), want the other session", e.SessionID, cur, err)
 	}
-	if sessionseam.CloseEntry(struct{}{}, got) || sessionseam.CloseEntry(m, struct{}{}) || sessionseam.CloseEntry(m, (*Entry)(nil)) {
-		t.Fatal("CloseEntry with a wrong type closed something")
+	if m.CloseEntry(nil) {
+		t.Fatal("CloseEntry of a nil entry closed something")
 	}
 }

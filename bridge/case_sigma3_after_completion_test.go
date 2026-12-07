@@ -121,8 +121,8 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	c := &completedCase{r: r, ring: ring, sessions: sessions, released: released, resolver: oneFabricResolver{ours: ours, rootPub: rootPub}}
 	c.provider = NewPerExchangeCaseProvider(newAdapter)
 	c.provider.SetClock(clk)
-	c.provider.SetOnEvict(r.b.ForgetSigma1Replied)
-	r.b.AttachCaseHandlerProvider(c.provider.Resolve)
+	c.provider.OnEvict(r.b.ForgetSigma1Replied)
+	r.b.AttachCaseHandlerProvider(c.provider)
 
 	c.controller = newPipelinePeer(t, r.b, r.net, datatype.NodeID(completedCaseInitiator))
 	c.initiatorConfig = sigma.InitiatorConfig{

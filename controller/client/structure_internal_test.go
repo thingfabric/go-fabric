@@ -153,14 +153,13 @@ func (r *recorder) take() []string {
 	return out
 }
 
-func (r *recorder) hooks() Hooks {
-	return Hooks{
-		EndpointInstalled: func(ep *Endpoint) { r.add(fmt.Sprintf("endpoint %d", ep.Number())) },
-		ClusterInstalled:  func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("cluster %d/%s", ep.Number(), c.Name())) },
-		ClusterReplaced:   func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("replaced %d/%s", ep.Number(), c.Name())) },
-		ClusterDeleted:    func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("deleted %d/%s", ep.Number(), c.Name())) },
-		Changed:           func() { r.add("changed") },
-	}
+// observe registers the recorder on n (Config.observe).
+func (r *recorder) observe(n *Node) {
+	n.OnEndpointInstalled(func(ep *Endpoint) { r.add(fmt.Sprintf("endpoint %d", ep.Number())) })
+	n.OnClusterInstalled(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("cluster %d/%s", ep.Number(), c.Name())) })
+	n.OnClusterReplaced(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("replaced %d/%s", ep.Number(), c.Name())) })
+	n.OnClusterDeleted(func(ep *Endpoint, c *Cluster) { r.add(fmt.Sprintf("deleted %d/%s", ep.Number(), c.Name())) })
+	n.OnChanged(func() { r.add("changed") })
 }
 
 // logRecorder is a slog handler keeping the messages.
@@ -198,7 +197,7 @@ func testNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 func loadedNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &logRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Hooks: rec.hooks(), Logger: slog.New(logs)})
+	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -618,12 +617,14 @@ func TestStructureHookPanics(t *testing.T) {
 	t.Parallel()
 	logs := &logRecorder{}
 	boom := func(*Endpoint, *Cluster) { panic("boom") }
-	n, err := New(Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), Hooks: Hooks{
-		EndpointInstalled: func(*Endpoint) { panic("boom") }, ClusterInstalled: boom, ClusterReplaced: boom, ClusterDeleted: boom,
-	}})
+	n, err := New(Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
+	n.OnEndpointInstalled(func(*Endpoint) { panic("boom") })
+	n.OnClusterInstalled(boom)
+	n.OnClusterReplaced(boom)
+	n.OnClusterDeleted(boom)
 	n.apply(wildcard, &bridge(1).r, true)
 	n.apply(wildcard, &(&report{}).attr(2, descriptor.ClusterID, descriptor.AttrServerList, listNode(uint64(descriptor.ClusterID)), 2).r, true)
 	n.apply(wildcard, &(&report{}).attr(0, descriptor.ClusterID, spec.AttrFeatureMap, uintNode(1), 2).r, true)

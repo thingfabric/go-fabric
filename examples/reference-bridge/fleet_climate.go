@@ -196,8 +196,8 @@ func copyUint8(v *uint8) *uint8 {
 // day, and one built-in week program, active. The daemon gates the
 // feature behind the flag, off by default, until a live ecosystem pairing
 // is verified (issue #273) — the host's own gate, not the module's; the
-// chip-tool suite turns it on. The retired extension
-// BD-chip-Thermostat-Schedules in --extensions selects nothing.
+// chip-tool suite turns it on. --extensions no longer accepts
+// BD-chip-Thermostat-Schedules: its row closed when matter.js caught up.
 //
 // It serves ThermostatSuggestions (cluster/thermo suggestions.go), as
 // matter.js's ThermostatServer serves the feature

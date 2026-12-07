@@ -514,8 +514,8 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, responder
 // fabric id mismatch is UnexpectedData, :303-305, an InvalidParam), the
 // session registered establishing (:309-327), Success sent with the
 // session established — and handed over ([CASEServerConfig.OnSession]) —
-// at its first transmission (:329-331, the send's onTransmitted through
-// exchangeseam.SendNotifyingTransmission), the record built (:347-354) and
+// at its first transmission (:329-331, the send's
+// exchange.SendOptions.OnTransmitted), the record built (:347-354) and
 // saved (:357). A Success whose first
 // transmission fails — or that went out while the session was already
 // closing — closes the session and ends the handshake (:333-336); one that
@@ -562,11 +562,12 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	}
 	established := false
 	report := mrp.StatusReport{General: mrp.GeneralStatusSuccess, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusSuccess)}
-	if err := exchangeseam.SendNotifyingTransmission(ctx, x, uint8(mrp.SCOpcodeStatusReport), report.Encode(),
-		exchange.SendOptions{ExpectedProcessingTime: ExpectedCryptoProcessingTime},
-		func() {
+	if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), exchange.SendOptions{
+		ExpectedProcessingTime: ExpectedCryptoProcessingTime,
+		OnTransmitted: func() {
 			established = exchangeseam.CompleteSecureSessionEstablishment(s, func() { c.handOver(s, fabric) })
-		}); err != nil {
+		},
+	}); err != nil {
 		if !established {
 			s.Close()
 			return err

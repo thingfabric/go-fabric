@@ -18,6 +18,7 @@ import (
 	"time"
 
 	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 
 	clusterpkg "thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
@@ -183,14 +184,18 @@ func maxScheduleTime(idle, active, threshold time.Duration, isActive bool, pad t
 // subscription.NewManager(cfg, logger) and attached here reports
 // everything (review II, R2-P6-api-0508, owner decision 138).
 //
-// Pass nil to revert to noop. The initial ReportData is still built
-// and streamed in full — buildInitialReport runs off the dispatcher and
-// never consults the manager — but it carries HasSubscription=false and
-// SubscriptionID=0, and no report ever follows. The controller reads a
-// successful subscribe and a device that never changes, so treat an
-// unattached manager as a wiring defect rather than a degraded mode.
-func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) {
+// [Bridge.Start] requires a manager ([ErrSubscriptionManagerMissing]) and
+// fixes it: from Start on the call returns [ErrRequiredPortFixed] and
+// changes nothing. (A bridge without a manager would still stream a
+// Subscribe's initial ReportData in full, with HasSubscription=false and
+// SubscriptionID=0, and send no report after it: a successful subscribe
+// and a device that never changes.)
+func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
 	b.subManager = m
 	started, run := b.started, b.runGen
 	b.mu.Unlock()
@@ -249,6 +254,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) {
 		// The one hook every report goes through.
 		m.SetReportSender(b.sendSubscriptionReport)
 	}
+	return nil
 }
 
 // sendSubscriptionReport is the bridge's [subscription.ReportSender]: a
@@ -2256,7 +2262,7 @@ func (b *Bridge) subscribeWith(
 	// replaces it, its session's close.
 	abort := b.primingAbort(subID)
 	defer b.forgetPrimingAbort(subID, abort)
-	leaveSessionOrder(ctx)
+	sessionturn.Leave(ctx)
 	if err := b.streamPrimingChunks(ctx, abort, src, requestHdr, proto, subID, chunker); err != nil {
 		b.abandonPrimingSubscription(subID)
 		return err

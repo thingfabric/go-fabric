@@ -92,7 +92,7 @@ var areaKeys = []string{
 	"event_reports", "events", "examined", "exchanges", "expected",
 	"fabric_filtered", "fabric_id", "fallback", "family", "features", "field", "file", "final",
 	"floor", "force", "former", "formerly", "fragment_size", "from",
-	"general_code", "github", "grace", "hint", "holds", "hook", "host",
+	"general_code", "github", "grace", "hint", "holds", "host",
 	"icac_bytes", "ideal", "ids", "iface", "ignored", "in",
 	"incoming", "initial_events", "initial_reports", "instance", "interval",
 	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6", "iterations",

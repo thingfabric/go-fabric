@@ -59,13 +59,12 @@ func (joinAll) ConnectNetwork(context.Context, []byte, []byte) (status uint8, de
 }
 
 // TestServiceOnASite: a controller built with controller.New on a
-// fabrictest site, the topology's Changes installed on its configuration,
-// pairs a Wi-Fi device (WiFiNetworkDiagnostics and a Wi-Fi
+// fabrictest site pairs a Wi-Fi device (WiFiNetworkDiagnostics and a Wi-Fi
 // NetworkCommissioning on its root) and an Ethernet one; a Refresh reads
 // the Wi-Fi station's diagnostics and the graph holds the station, its
 // access point and the link at the reported RSSI, and the Ethernet node
 // without one. The observer hears of it; the node's later change after a
-// read reaches the service through the installed hooks. A Thread node
+// read reaches the service through its observers of the registry. A Thread node
 // cannot stand on a site — the module's nodes have no Thread radio — so
 // the Thread rules are held by the pure Build tests.
 func TestServiceOnASite(t *testing.T) {
@@ -76,9 +75,7 @@ func TestServiceOnASite(t *testing.T) {
 	}})
 	ethDev := site.AddDevice(fabrictest.Topology{})
 
-	var changes topology.Changes
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
-	changes.Install(&cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	var c *controller.Controller
@@ -121,7 +118,7 @@ func TestServiceOnASite(t *testing.T) {
 	if c.BorderRouters() == nil || len(c.BorderRouters().List()) != 0 {
 		t.Fatalf("the controller's border-router registry: %v", c.BorderRouters())
 	}
-	svc := topology.New(c, topology.Config{Changes: &changes, Clock: cfg.Clock})
+	svc := topology.New(c, topology.Config{Clock: cfg.Clock})
 	t.Cleanup(svc.Close)
 	var mu sync.Mutex
 	var seen []topology.Topology
@@ -174,7 +171,7 @@ func TestServiceOnASite(t *testing.T) {
 	}
 
 	// The ethernet node goes away: its decommission reaches the service
-	// through the installed hooks and, after the debounce, the observer.
+	// through its registry observers and, after the debounce, the observer.
 	if err := site.Run(ctx, func(ctx context.Context) error { return c.Registry().Decommission(ctx, ethNode) }); err != nil {
 		t.Fatalf("Decommission: %v", err)
 	}

@@ -27,8 +27,8 @@ import (
 // "Ahead of matter.js" register rows --extensions names and
 // BD-chip-GeneralCommissioning-TermsAndConditions with --tc-required; the level
 // --spec-level names; the controller profiles --profile names. Every ID
-// must be one the module knows (node.AheadRows: a retired one, such as
-// BD-chip-Thermostat-Schedules, is accepted and selects nothing —
+// must be one the module knows (node.AheadRows, the open rows only:
+// BD-chip-Thermostat-Schedules, whose row closed, is refused —
 // --thermostat-schedules is the demo thermostat's own switch), the
 // level one of schema.Levels and every profile one of surface.Profiles; a
 // typo stops the daemon with the list of the known ones.

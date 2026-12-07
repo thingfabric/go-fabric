@@ -148,8 +148,8 @@ func TestAddressHelpers(t *testing.T) {
 	m, _, _ := newTestManager(t, Config{})
 	s, _ := newSecurePair(t, m, 0x0324, false)
 	called := false
-	s.OnRouteChanged(func(route.Route) { called = true })
-	s.OnRouteChanged(nil)
+	stop := s.OnRouteChanged(func(route.Route) { called = true })
+	stop()
 	s.SetRoute(a)
 	if called || s.Route() != a {
 		t.Fatal("a removed observer was called, or SetRoute did not move")
@@ -159,5 +159,30 @@ func TestAddressHelpers(t *testing.T) {
 	u.adoptSource(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::5"), Port: 5540}))
 	if u.Route() != before {
 		t.Fatal("an unsecured session moved")
+	}
+}
+
+// TestRouteChangedReachesEveryObserver: a second observer beside the
+// peer's gets every move, in registration order, and a panicking one
+// keeps neither the move nor the others from happening (E20; review
+// 2026-12 #166: one embedder call no longer replaces the peer's observer).
+func TestRouteChangedReachesEveryObserver(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newTestManager(t, Config{})
+	s, _ := newSecurePair(t, m, 0x0325, false)
+	var got []string
+	s.OnRouteChanged(func(route.Route) { got = append(got, "peer") })
+	s.OnRouteChanged(func(route.Route) { panic("host") })
+	stop := s.OnRouteChanged(func(route.Route) { got = append(got, "host") })
+	a := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::9"), Port: 5540})
+	s.SetRoute(a)
+	if s.Route() != a || len(got) != 2 || got[0] != "peer" || got[1] != "host" {
+		t.Fatalf("route %v, observers %v", s.Route(), got)
+	}
+	stop()
+	stop()
+	s.SetRoute(route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::a"), Port: 5540}))
+	if len(got) != 3 || got[2] != "peer" {
+		t.Fatalf("after stop: %v", got)
 	}
 }

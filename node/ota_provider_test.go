@@ -6,6 +6,7 @@ package node_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -178,7 +179,8 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 		adjust(cfg.OTAProvider)
 	}
 	n := newNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	for _, idx := range all {
@@ -257,7 +259,8 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 			GrantFabric: grant,
 		}
 		n := newNode(t, cfg)
-		if err := n.Start(ctx); err != nil {
+		// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+		if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 			t.Fatal(err)
 		}
 		return n

@@ -57,13 +57,15 @@ const pumpStopGrace = 500 * time.Millisecond
 // failure StatusReport that ended a handshake and acknowledged the
 // node's last reply was never acknowledged (review II, phase 3).
 //
-// Calling AttachAckTracker AFTER [Bridge.Start] is allowed, but the
-// pump goroutine starts only at the next Start (or never if the
-// bridge is already started — the daemon is expected to wire the
-// tracker before Start). For tests that wire post-Start, schedule
-// pump exercises via direct [Bridge.RunAckPumpOnce] calls instead.
-func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) {
+// [Bridge.Start] requires a tracker ([ErrAckTrackerMissing]) and fixes
+// it: from Start on the call returns [ErrRequiredPortFixed] and changes
+// nothing.
+func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) error {
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
 	b.ackTracker = t
 	if b.outboundReliable == nil {
 		b.outboundReliable = newOutboundReliableTracker(b.outboundBaseInterval, b.clk())
@@ -73,6 +75,7 @@ func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) {
 		b.outboundReliable.fixedBackoff.Store(b.icd.fixedBackoff.Load())
 	}
 	b.mu.Unlock()
+	return nil
 }
 
 // unsecuredEntryEvicted is the outbound tracker's report of an
@@ -754,20 +757,18 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 // already (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172,
 // MdnsAdvertiser.ts:234-242 at db021da0). fabrics are the
 // distinct fabrics of one tick's re-sent sessions; each fabric's announced
-// service takes the event once, a fabric without one is skipped. An
-// advertiser without the event (mdns.Noop, a custom Advertiser) is left
-// alone.
+// service takes the event once, a fabric without one is skipped.
+// mdns.Noop's ServiceRetransmission is empty.
 func (b *Bridge) retransmissionBroadcast(fabrics []datatype.FabricIndex) {
 	b.mu.RLock()
 	advertiser := b.advertiser
 	b.mu.RUnlock()
-	ev, ok := advertiser.(serviceRetransmitter)
-	if !ok {
+	if advertiser == nil {
 		return
 	}
 	for _, fabricIndex := range fabrics {
 		if instance, ok := b.operationalInstanceFor(fabricIndex); ok {
-			ev.ServiceRetransmission(instance, mdns.ServiceTypeOperational)
+			advertiser.ServiceRetransmission(instance, mdns.ServiceTypeOperational)
 		}
 	}
 }

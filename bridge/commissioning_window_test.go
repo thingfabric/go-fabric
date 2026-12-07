@@ -6,7 +6,9 @@ package bridge_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -194,7 +196,7 @@ func TestCommissioningWindow_TransitionHook_CalledOnOpenAndRevoke(t *testing.T) 
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
 	var count atomic.Int32
-	w.SetTransitionHook(func() { count.Add(1) })
+	w.OnTransition(func() { count.Add(1) })
 
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
@@ -207,6 +209,39 @@ func TestCommissioningWindow_TransitionHook_CalledOnOpenAndRevoke(t *testing.T) 
 
 	if n := count.Load(); n != 2 {
 		t.Errorf("transition hook call count = %d, want 2 (one Open + one Revoke)", n)
+	}
+}
+
+// TestCommissioningWindow_OnTransitionAddsAndContainsPanics: a second
+// OnTransition callback adds to the first instead of replacing it, the
+// callbacks run in registration order, one that panics is contained and the
+// next still runs, and a stopped one runs no more.
+func TestCommissioningWindow_OnTransitionAddsAndContainsPanics(t *testing.T) {
+	t.Parallel()
+	w := bridge.NewCommissioningWindow()
+	var mu sync.Mutex
+	var got []string
+	record := func(s string) func() {
+		return func() {
+			mu.Lock()
+			got = append(got, s)
+			mu.Unlock()
+		}
+	}
+	w.OnTransition(record("first"))
+	w.OnTransition(func() { panic("transition") })
+	stop := w.OnTransition(record("second"))
+	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
+		t.Fatalf("OpenWindow: %v", err)
+	}
+	stop()
+	if err := w.RevokeWindow(context.Background()); err != nil {
+		t.Fatalf("RevokeWindow: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{"first", "second", "first"}; !slices.Equal(got, want) {
+		t.Fatalf("callbacks ran %v, want %v", got, want)
 	}
 }
 
@@ -669,7 +704,7 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewCommissioningWindow()
 	var fired atomic.Int32
-	w.SetTransitionHook(func() { fired.Add(1) })
+	w.OnTransition(func() { fired.Add(1) })
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600, AdminFabricIndex: 2, AdminVendorID: 0xFFF1,
 	}); err != nil {

@@ -40,7 +40,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	var removed []uint8
-	oc.SetOnFabricRemoved(func(_ context.Context, idx datatype.FabricIndex) {
+	oc.OnFabricRemoved(func(_ context.Context, idx datatype.FabricIndex) {
 		removed = append(removed, uint8(idx))
 		mgr.ForgetFabric(idx) // what Bridge.EmitFabricRemoved does with it
 	})

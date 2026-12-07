@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces of the self-held EnergyEvse
@@ -72,8 +71,8 @@ func (s *EvseServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	}
 	// One set, one commit: the stores collect in tx, told once when the
 	// set closes it, after the state lock is released (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	s.lock()
 	defer s.unlock()
 	recompute := false

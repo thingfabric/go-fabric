@@ -68,7 +68,7 @@ func TestOperationalSignerRecord(t *testing.T) {
 	}
 	pub, _ := s.key.PublicKey.Bytes()
 	noc, err := mattercert.Decode(f.Identity.NOC)
-	if err != nil || !bytes.Equal(noc.PublicKey, pub) || f.Identity.PrivateKey != nil || f.Identity.Signer != s {
+	if err != nil || !bytes.Equal(noc.PublicKey, pub) || f.key != nil || f.Identity.Signer != s {
 		t.Fatalf("identity: %v", err)
 	}
 	rec, _, _ := mem.LoadFabric()
@@ -100,7 +100,7 @@ func TestOperationalSignerRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	taken := &opSigner{key: plain.Identity.PrivateKey}
+	taken := &opSigner{key: plain.key}
 	moved, err := NewFabric(a2, FabricConfig{Store: mem2, OperationalSigner: taken})
 	if err != nil || !bytes.Equal(moved.Identity.NOC, plain.Identity.NOC) {
 		t.Fatalf("take over: %v", err)

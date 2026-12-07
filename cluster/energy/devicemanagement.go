@@ -31,8 +31,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // DeviceEnergyManagement (0x0098). Two chip sources carry its rules, cited
@@ -300,8 +298,8 @@ func (s *DeviceEnergyManagementServer) SetEsaState(state dem.ESAStateEnum) error
 }
 
 // setEsaState is [DeviceEnergyManagementServer.SetEsaState] as a part of
-// the host set tx collects (internal/changetx); nil outside one.
-func (s *DeviceEnergyManagementServer) setEsaState(tx *changetx.Tx, state dem.ESAStateEnum) error {
+// the host set tx collects; nil outside one.
+func (s *DeviceEnergyManagementServer) setEsaState(tx *specserver.Tx, state dem.ESAStateEnum) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setLocked(tx, dem.AttrEsaState, state)
@@ -345,8 +343,8 @@ func (s *DeviceEnergyManagementServer) SetOptOutState(state dem.OptOutStateEnum)
 }
 
 // setOptOutState is [DeviceEnergyManagementServer.SetOptOutState] as a
-// part of the host set tx collects (internal/changetx); nil outside one.
-func (s *DeviceEnergyManagementServer) setOptOutState(tx *changetx.Tx, state dem.OptOutStateEnum) error {
+// part of the host set tx collects; nil outside one.
+func (s *DeviceEnergyManagementServer) setOptOutState(tx *specserver.Tx, state dem.OptOutStateEnum) error {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -385,26 +383,26 @@ func (s *DeviceEnergyManagementServer) setOptOutState(tx *changetx.Tx, state dem
 	return errors.Join(errs...)
 }
 
-func (s *DeviceEnergyManagementServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
+func (s *DeviceEnergyManagementServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setLocked(tx, attrID, v)
 }
 
 // setLocked stores v for attrID, as a part of the host set tx collects
-// (internal/changetx; nil outside one); the caller holds s.mu.
-func (s *DeviceEnergyManagementServer) setLocked(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
+// (nil outside one); the caller holds s.mu.
+func (s *DeviceEnergyManagementServer) setLocked(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	origin := contract.OriginHostSet
 	if c := s.cause.Load(); c != 0 {
 		origin = contract.Origin(c) //nolint:gosec // only an Origin is stored
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{attrID: v}); err != nil {
+	if err := setIn(s.srv, tx, origin, attrs(map[datatype.AttributeID]any{attrID: v})); err != nil {
 		return fmt.Errorf("energy: DeviceEnergyManagement: %w", err)
 	}
 	return nil
 }
 
-func (s *DeviceEnergyManagementServer) setForecastLocked(tx *changetx.Tx, f *dem.ForecastStruct) error {
+func (s *DeviceEnergyManagementServer) setForecastLocked(tx *specserver.Tx, f *dem.ForecastStruct) error {
 	if f == nil {
 		return s.setLocked(tx, dem.AttrForecast, nil)
 	}
@@ -414,7 +412,7 @@ func (s *DeviceEnergyManagementServer) setForecastLocked(tx *changetx.Tx, f *dem
 // setCapabilityCauseLocked is SetPowerAdjustmentCapabilityPowerAdjustReason
 // (DelegateImpl.cpp:1250-1260); chip dereferences the capability
 // unchecked, a null one is left null here.
-func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(tx *changetx.Tx, reason dem.PowerAdjustReasonEnum) error {
+func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(tx *specserver.Tx, reason dem.PowerAdjustReasonEnum) error {
 	c := s.PowerAdjustmentCapability()
 	if c == nil {
 		return nil
@@ -686,7 +684,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustEndLocked(cause dem.CauseEnum)
 
 // cancelPowerAdjustLocked is CancelPowerAdjustRequestAndGenerateEvent
 // (DelegateImpl.cpp:278-298).
-func (s *DeviceEnergyManagementServer) cancelPowerAdjustLocked(tx *changetx.Tx, cause dem.CauseEnum) error {
+func (s *DeviceEnergyManagementServer) cancelPowerAdjustLocked(tx *specserver.Tx, cause dem.CauseEnum) error {
 	s.stopPowerAdjustTimerLocked()
 	_ = s.setLocked(tx, dem.AttrEsaState, dem.ESAStateOnline)
 	s.powerAdjustInProgress = false
@@ -888,7 +886,7 @@ func (s *DeviceEnergyManagementServer) pauseExpired(gen uint64) {
 // cancelPauseLocked is CancelPauseRequestAndGenerateEvent
 // (DelegateImpl.cpp:558-588): the hook's error takes precedence over the
 // event's.
-func (s *DeviceEnergyManagementServer) cancelPauseLocked(tx *changetx.Tx, cause dem.CauseEnum) error {
+func (s *DeviceEnergyManagementServer) cancelPauseLocked(tx *specserver.Tx, cause dem.CauseEnum) error {
 	s.pauseInProgress = false
 	_ = s.setLocked(tx, dem.AttrEsaState, dem.ESAStateOnline)
 	s.stopPauseTimerLocked()
@@ -1217,7 +1215,7 @@ func (s *DeviceEnergyManagementServer) command(fn specserver.CommandHandler) spe
 // cancels what it opts out of). EsaType and EsaCanGenerate are the
 // configuration's ([specserver.ErrNotHeld]).
 func (s *DeviceEnergyManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
-	var apply []func(*changetx.Tx) error
+	var apply []func(*specserver.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -1226,20 +1224,20 @@ func (s *DeviceEnergyManagementServer) SetAttributes(values map[datatype.Attribu
 		switch id {
 		case dem.AttrEsaState:
 			n, _ := v.(uint8)
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setEsaState(tx, dem.ESAStateEnum(n)) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setEsaState(tx, dem.ESAStateEnum(n)) })
 		case dem.AttrAbsMinPower, dem.AttrAbsMaxPower, dem.AttrPowerAdjustmentCapability, dem.AttrForecast:
-			apply = append(apply, func(tx *changetx.Tx) error { return s.set(tx, id, v) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.set(tx, id, v) })
 		case dem.AttrOptOutState:
 			n, _ := v.(uint8)
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setOptOutState(tx, dem.OptOutStateEnum(n)) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setOptOutState(tx, dem.OptOutStateEnum(n)) })
 		default:
 			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {
 			return err

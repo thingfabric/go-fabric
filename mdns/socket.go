@@ -56,6 +56,16 @@ type sockets struct {
 	// membership each socket holds; links joins the ones that came up
 	// since (joinNew).
 	joined4, joined6 map[int]bool
+	// stopped is the terminal read error of each receive loop that gave
+	// up, wrapped in [ErrReceiveStopped] ([Responder.Err]).
+	stopped []error
+}
+
+// err is the joined terminal error of the receive loops that gave up.
+func (s *sockets) err() error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return errors.Join(s.stopped...)
 }
 
 // openSockets binds both families and starts their receive loops. Either
@@ -190,6 +200,9 @@ func (s *sockets) survivesReadError(ctx context.Context, family string, err erro
 			slog.Any("err", err),
 			slog.Int("consecutive_errors", *consecutive),
 			slog.String("hint", "mDNS answering stopped; commissioners will not discover this node until it restarts"))
+		s.mu.Lock()
+		s.stopped = append(s.stopped, fmt.Errorf("%w (%s): %w", ErrReceiveStopped, family, err))
+		s.mu.Unlock()
 		return false
 	}
 	s.log.Warn("mdns.responder.read_err",

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -401,7 +402,9 @@ func (n *Node) Observe(o Observers) (unsubscribe func()) {
 
 // observe runs one observer after the facade's handler, a panic logged
 // under event.
-func observe(logger *slog.Logger, event string, fn func()) { contain(logger, event, fn) }
+func observe(logger *slog.Logger, event string, fn func()) {
+	obs.Contain(logger, observerPanic, event, fn)
+}
 
 // ObserveAsync is [Node.Observe] with every hook of o queued on the node's
 // callback goroutine: the event's value is taken when it happens, and the

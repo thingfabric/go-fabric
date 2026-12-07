@@ -17,19 +17,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/store"
 )
 
 // generalCommissioningClusterID is the GeneralCommissioning cluster.
 const generalCommissioningClusterID datatype.ClusterID = 0x0030
-
-// sessionLister is the optional capability of a [SessionRegistry] to list
-// its open sessions (operational.Manager.Sessions). The bridge needs it to
-// clear the PASE sessions when a commissioning ends.
-type sessionLister interface {
-	Sessions() []operational.SessionInfo
-}
 
 // failSafeSessionsClosed is the root's GeneralCommissioning's session
 // closer ([contract.GeneralCommissioningServer]): it clears every PASE session open
@@ -295,18 +287,17 @@ func (b *Bridge) closePASESessions(ctx context.Context, closing func(ids []datat
 // session (packages/protocol/src/session/SessionManager.ts:660-664 at
 // db91886c), so neither the fail-safe's rollback nor CommissioningComplete
 // force-closes a session a revoke closes gracefully, and a second revoke
-// does not close it again (Session.ts:305-307 at db91886c). Empty when the
-// [SessionRegistry] does not list its sessions.
+// does not close it again (Session.ts:305-307 at db91886c). Empty without
+// a [SessionRegistry].
 func (b *Bridge) listPASESessions() []datatype.SessionID {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	lister, ok := reg.(sessionLister)
-	if !ok {
+	if reg == nil {
 		return nil
 	}
 	var ids []datatype.SessionID
-	for _, s := range lister.Sessions() {
+	for _, s := range reg.Sessions() {
 		if s.IsPASE && !b.paseCloseDeferred(s.SessionID) {
 			ids = append(ids, s.SessionID)
 		}
@@ -316,8 +307,8 @@ func (b *Bridge) listPASESessions() []datatype.SessionID {
 
 // paseSessionsCloser names the PASE sessions open now
 // ([Bridge.listPASESessions]) and returns what closes exactly those, by
-// id, with the ids; nil when there is none, or when the [SessionRegistry]
-// does not list its sessions.
+// id, with the ids; nil when there is none, or without a
+// [SessionRegistry].
 func (b *Bridge) paseSessionsCloser() (closeNow func(), ids []datatype.SessionID) {
 	b.mu.RLock()
 	reg := b.sessionRegistry

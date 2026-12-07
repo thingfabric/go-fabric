@@ -23,14 +23,6 @@ func UintMax(bits int, nullable bool) uint64 {
 	return limit
 }
 
-// bitWidth is bits, 64 when out of 1..64 as [UintMax] reads it.
-func bitWidth(bits int) int {
-	if bits <= 0 || bits > 64 {
-		return 64
-	}
-	return bits
-}
-
 // IntRange is the range a signed integer of bits holds; the minimum is one
 // higher when nullable, the most negative value being null on the wire.
 func IntRange(bits int, nullable bool) (lo, hi int64) {

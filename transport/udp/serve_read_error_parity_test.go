@@ -68,7 +68,7 @@ func TestServeContinuesAfterATransientReadError(t *testing.T) {
 		scriptedRead{err: syscall.ECONNREFUSED},
 		scriptedRead{data: []byte{0x01, 0x02}},
 	)
-	l := newListener(conn)
+	l := NewFromConn(conn)
 	got := make(chan []byte, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
@@ -95,7 +95,7 @@ func TestServeContinuesAfterATransientReadError(t *testing.T) {
 // a node that no longer receives.
 func TestServeExitsWhenTheSocketIsGone(t *testing.T) {
 	t.Parallel()
-	l := newListener(newScriptedConn(scriptedRead{err: syscall.EBADF}))
+	l := NewFromConn(newScriptedConn(scriptedRead{err: syscall.EBADF}))
 	err := l.Serve(context.Background(), func([]byte, *net.UDPAddr) {})
 	if !errors.Is(err, syscall.EBADF) {
 		t.Fatalf("Serve = %v, want EBADF", err)
@@ -110,7 +110,7 @@ func TestServeGivesUpOnAPersistentlyFailingSocket(t *testing.T) {
 	for i := range reads {
 		reads[i] = scriptedRead{err: syscall.ENOBUFS}
 	}
-	l := newListener(newScriptedConn(reads...))
+	l := NewFromConn(newScriptedConn(reads...))
 	err := l.Serve(context.Background(), func([]byte, *net.UDPAddr) {})
 	if !errors.Is(err, syscall.ENOBUFS) {
 		t.Fatalf("Serve = %v, want ENOBUFS after %d failed reads", err, maxConsecutiveReadErrors)

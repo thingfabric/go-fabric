@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/internal/idvalue"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
@@ -56,7 +57,7 @@ func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers S
 	t, c := held(a.Type, a.Constraint, a.Relaxed)
 	// A named scalar type is judged by its underlying kind, as CheckValue
 	// and CheckWrite judge it (review II, R2-P6-api-1309).
-	v, err := i.checkValue(a.Name, t, a.Quality.Nullable, c, underlying(value), peers)
+	v, err := i.checkValue(a.Name, t, a.Quality.Nullable, c, specbase.Underlying(value), peers)
 	if err != nil {
 		return nil, err
 	}
@@ -86,16 +87,16 @@ func (i *Elements) inPeer(in string, v any, peers Siblings) bool {
 	if !ok || set == nil {
 		return false
 	}
-	want := underlying(v)
+	want := specbase.Underlying(v)
 	if !reflect.ValueOf(want).Comparable() {
 		return false
 	}
 	rv := reflect.ValueOf(set)
 	if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
-		return underlying(set) == want
+		return specbase.Underlying(set) == want
 	}
 	for n := range rv.Len() {
-		if underlying(entryValue(rv.Index(n).Interface())) == want {
+		if specbase.Underlying(entryValue(rv.Index(n).Interface())) == want {
 			return true
 		}
 	}
@@ -122,7 +123,7 @@ func (i *Elements) CheckValue(attrID datatype.AttributeID, value any, peers Sibl
 	// bit's conformance is judged against (state/validation/ValueValidator.ts:227-231 at
 	// db021da0).
 	scope := nameScope{peers: peers, bits: attrID != featureMapAttributeID}
-	return i.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, underlying(value), peers, scope)
+	return i.checkValueIn(a.Name, a.Type, a.Quality.Nullable, a.Constraint, specbase.Underlying(value), peers, scope)
 }
 
 // featureMapAttributeID is the global FeatureMap attribute (0xFFFC).
@@ -205,7 +206,7 @@ func (i *Elements) checkUnsigned(t spec.Type, nullable bool, c spec.Constraint, 
 		return nil, fmt.Sprintf("%v outside 0..%d", value, limit)
 	case t.Kind == spec.KindEnum && t.Enum != nil && definesValues(t.Enum) && !i.EnumSupported(t.Enum, n):
 		return nil, fmt.Sprintf("%d is not a supported %s value", n, t.Enum.Name)
-	case t.Kind == spec.KindBitmap && nullable && n>>(bitWidth(t.Bits)-1) != 0:
+	case t.Kind == spec.KindBitmap && nullable && n>>(specbase.BitWidth(t.Bits)-1) != 0:
 		// A nullable bitmap reserves its most-significant bit for null
 		// (Core § 7.19.1.2). Mirrors matter.js
 		// packages/types/src/tlv/TlvNullable.ts:53-56 at db91886c, which
@@ -419,7 +420,7 @@ func (i *Elements) checkStruct(name string, s *spec.Struct, value any, scope nam
 		return nil
 	}
 	fieldValue := func(f *spec.Field) error {
-		if scope.written && f.ID == fabricIndexFieldID {
+		if scope.written && f.ID == specbase.FabricIndexFieldID {
 			return nil
 		}
 		fv, mapped := mappedField(rv, f.Name)
@@ -460,7 +461,7 @@ func entryValue(v any) any {
 		}
 		v = x
 	}
-	return underlying(v)
+	return specbase.Underlying(v)
 }
 
 // goFieldName is the Go name script/clustergen gives a field named name,
@@ -589,7 +590,7 @@ func (i *Elements) boundExact(b *spec.Bound, peers Siblings) (*big.Rat, bool) {
 // exactly, a float as the binary value it holds; NaN, an infinity and a
 // value that is no number have none.
 func ratOf(v any) (*big.Rat, bool) {
-	v = underlying(v)
+	v = specbase.Underlying(v)
 	if n, ok := asInt(v); ok {
 		return new(big.Rat).SetInt64(n), true
 	}

@@ -22,7 +22,7 @@ func TestLifecycle(t *testing.T) {
 		t.Fatalf("New without an interaction: %v", err)
 	}
 	ctx := context.Background()
-	n := newScriptedNode(t, client.Config{ID: "peer1", Hooks: client.Hooks{ConnectionStateChanged: func(client.ConnectionState) {}}}).node
+	n := newScriptedNode(t, client.Config{ID: "peer1"}, func(n *client.Node) { n.OnConnectionStateChanged(func(client.ConnectionState) {}) }).node
 	if n.ID() != "peer1" || n.ConnectionState() != client.Disconnected || n.ConnectionState().String() != "Disconnected" {
 		t.Fatalf("fresh node %q %v", n.ID(), n.ConnectionState())
 	}

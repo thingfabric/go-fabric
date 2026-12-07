@@ -79,10 +79,9 @@ func (s *Server) MarkQuietChanged(attrID datatype.AttributeID) error {
 }
 
 // markQuietChanged is [Server.MarkQuietChanged] inside tx, when it
-// collects for this server (internal/changetx): the change listeners learn
-// of the change when the host set closes tx, and the throttle runs after
-// them. Reached from outside the package through
-// internal/specseam.MarkQuietChangedIn.
+// collects for this server (a [Tx]'s): the change listeners learn of the
+// change when the host set commits, and the throttle runs after them
+// ([Tx.MarkQuietChanged]).
 func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
 		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)

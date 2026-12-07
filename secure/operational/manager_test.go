@@ -836,7 +836,7 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 }
 
 // TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath verifies that the
-// hook registered via SetOnSessionClose fires exactly once per evicted session
+// observer registered via OnSessionClose fires exactly once per evicted session
 // for all five eviction paths: Close, ClosePeerLostBefore, CloseFabric,
 // OpenFromSigma (per-peer cap), and OpenFromSigmaWithStake (per-peer cap).
 // The hook is dispatched outside the manager lock, so the collector uses a
@@ -870,7 +870,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		e, err := m.OpenFromSigma(1, 0x10, 0x20, keys)
 		if err != nil {
@@ -898,7 +898,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		// One session per target peer; one bystander on a different peer.
 		target, _ := m.OpenFromSigma(1, 0x10, 0xDEAD, keys)
@@ -924,7 +924,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		// Two sessions on fabric 1, one on fabric 2.
 		f1a, _ := m.OpenFromSigma(1, 0x10, 0xAAAA, keys)
@@ -955,7 +955,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		first, err := m.OpenFromSigma(1, 0x10, 0xCAFE, keys)
 		if err != nil {
@@ -993,7 +993,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
+		m.OnSessionClose(collect(c))
 
 		first, err := m.OpenFromSigma(1, 0x10, 0xFACE, keys)
 		if err != nil {
@@ -1029,7 +1029,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 	t.Run("NilHook_NoOp", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
-		// No SetOnSessionClose — hook is nil by default.
+		// No OnSessionClose observer — none by default.
 
 		e, _ := m.OpenFromSigma(1, 0x10, 0x20, keys)
 		// Must not panic.
@@ -1039,8 +1039,9 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 
 		// Register then clear.
 		c := &hookCollector{}
-		m.SetOnSessionClose(collect(c))
-		m.SetOnSessionClose(nil)
+		stop := m.OnSessionClose(collect(c))
+		stop()
+		m.OnSessionClose(nil)
 
 		e2, _ := m.OpenFromSigma(2, 0x10, 0x30, keys)
 		_ = m.Close(e2.SessionID)

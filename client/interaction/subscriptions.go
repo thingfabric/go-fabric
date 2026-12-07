@@ -188,8 +188,8 @@ func (r *Subscriptions) GetPeer(addr exchange.PeerAddress, id uint32) *Subscript
 
 // CloseForPeer closes the peer subscriptions of addr, so they are
 // re-established — after a session migrated to a new address
-// (PeerAddressMonitor.ts:244-246), as ClientSubscriptions.closeForPeer
-// does (:160-171).
+// (PeerAddressMonitor.ts:243-246 at db91886c), as
+// ClientSubscriptions.closeForPeer does (ClientSubscriptions.ts:163-171).
 func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	r.mu.Lock()
 	subs := make([]*Subscription, 0, len(r.peers[addr]))

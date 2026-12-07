@@ -71,7 +71,7 @@ func newAttestingDevice(t *testing.T) *attestingDevice {
 func (d *attestingDevice) sign(t *testing.T, elements []byte) []byte {
 	t.Helper()
 	digest := sha256.Sum256(slices.Concat(elements, d.challenge))
-	r, s, err := ecdsa.Sign(rand.Reader, d.chain.DACKey, digest[:])
+	r, s, err := ecdsa.Sign(rand.Reader, d.chain.DACSigner.(*ecdsa.PrivateKey), digest[:])
 	if err != nil {
 		t.Error(err)
 		return nil

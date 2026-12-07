@@ -51,7 +51,8 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 	if err := n.Aggregator().Add(ctx, other); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
@@ -181,7 +182,8 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 	if err := n.Aggregator().Add(ctx, other); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })

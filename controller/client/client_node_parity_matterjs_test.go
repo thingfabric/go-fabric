@@ -590,14 +590,14 @@ func TestClientNodeParity(t *testing.T) {
 		var startUp []any
 		cp := newClientPair(t, clientPairOptions{
 			configure: func(c *node.Config) { c.BasicInformation.SoftwareVersion = 12 },
-			controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-				rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
+			controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+				observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
 					if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 						mu.Lock()
 						startUp = append(startUp, v)
 						mu.Unlock()
 					}
-				}
+				}})
 			}},
 		})
 		mu.Lock()

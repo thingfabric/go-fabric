@@ -33,7 +33,6 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -42,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // memSubscriptionStore is an in-memory [SubscriptionStore].
@@ -116,25 +116,18 @@ func (s *memSubscriptionStore) ids() []uint32 {
 // resumeVerifier: NOCs are bare public keys; node ids come from a table.
 type resumeVerifier struct{ nodes map[string]uint64 }
 
-func (resumeVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, error) {
-	return caseTestVerifier{}.VerifyAndExtractPubKey(noc, nil)
-}
-
-func (v resumeVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
+// Verify places every known NOC on the test fabric, so the initiator's
+// fabric binding has something to check.
+func (v resumeVerifier) Verify(noc, _ []byte) (sigma.PeerIdentity, error) {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), noc)
+	if err != nil {
+		return sigma.PeerIdentity{}, err
+	}
 	id, ok := v.nodes[string(noc)]
 	if !ok {
-		return 0, errors.New("unknown noc")
+		return sigma.PeerIdentity{}, errors.New("unknown noc")
 	}
-	return datatype.NodeID(id), nil
-}
-
-// PeerFabricIDFromNOC places every known NOC on the test fabric, so the
-// initiator's fail-closed fabric binding has something to check.
-func (v resumeVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
-	if _, ok := v.nodes[string(noc)]; !ok {
-		return 0, errors.New("unknown noc")
-	}
-	return datatype.FabricID(resumeFabricID), nil
+	return sigma.PeerIdentity{PublicKey: pub, NodeID: datatype.NodeID(id), FabricID: datatype.FabricID(resumeFabricID)}, nil
 }
 
 // resumeFabric is the shared fabric of device and controller.
@@ -207,7 +200,7 @@ type reportSeen struct {
 type fakeController struct {
 	t    *testing.T
 	fab  resumeFabric
-	conn udpseam.PacketConn
+	conn udp.PacketConn
 	addr *net.UDPAddr
 
 	mu       sync.Mutex
@@ -240,7 +233,7 @@ type fakeController struct {
 func newFakeController(t *testing.T, n *memnet.Network, fab resumeFabric) *fakeController {
 	t.Helper()
 	peer := memPeer(t, n)
-	conn, addr := udpseam.PacketConn(peer), peer.UDPAddr()
+	conn, addr := udp.PacketConn(peer), peer.UDPAddr()
 	c := &fakeController{
 		t: t, fab: fab, conn: conn, addr: addr, answer: im.StatusSuccess,
 		reports: make(chan reportSeen, 16),
@@ -608,7 +601,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
-	sessions.SetOnSessionClose(subs.CloseSession)
+	sessions.OnSessionClose(subs.CloseSession)
 	br.AttachSessionRegistry(sessions)
 	br.AttachSubscriptionStore(st)
 	serveOn(t, br, n)
@@ -617,6 +610,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	subs.Start(ctx)
+	skipRequiredPortCheck(br)
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}

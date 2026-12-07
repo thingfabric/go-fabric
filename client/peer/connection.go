@@ -1341,14 +1341,7 @@ func (c *connection) connect(att *attempt) {
 	p := c.p
 	schedule := newInitialContactSchedule(c.timing, func() {
 		p.goWork(func() {
-			if h := p.set.ctx.EstablishmentUnresponsive; h != nil {
-				h(p)
-			}
-			for _, o := range p.observing() {
-				if o.EstablishmentUnresponsive != nil {
-					o.EstablishmentUnresponsive()
-				}
-			}
+			p.events.establishmentUnresponsive.Emit(p.log, observerPanic, "establishment_unresponsive", struct{}{})
 		})
 	})
 	for n := 1; att.ctx.Err() == nil; n++ {

@@ -85,11 +85,10 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	}
 }
 
-// TestAccessControlLocalEntryMarksItsFabricA1 (R5-par-5003): an entry the
-// node itself appends to a fabric that held no Acl rows, reported with
-// the fabric-taking NotifyLocalEntryInstalledOn, marks the fabric: its
-// removal is reported as the Acl shrinking, and the DataVersion moved at
-// the notification.
+// TestAccessControlLocalEntryMarksItsFabricA1 (R5-par-5003): an entry a
+// local actor appends with EnsureEntry to a fabric that held no Acl rows
+// marks the fabric: its removal is reported as the Acl shrinking, and the
+// DataVersion moved at the append.
 func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -101,9 +100,10 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	}
 	heard := threadChangeListener(t, a)
 	// The node's own Operate entry, as node/local_acl.go appends it.
-	st.acl[uint8(f)] = append(st.acl[uint8(f)], store.ACLEntry{FabricIndex: f, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE})
 	v0 := a.MatterDataVersion()
-	a.NotifyLocalEntryInstalledOn(ctx, f)
+	if added, err := a.EnsureEntry(ctx, store.ACLEntry{FabricIndex: f, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE}); err != nil || !added {
+		t.Fatalf("EnsureEntry = %v, %v; want the entry stored", added, err)
+	}
 	if a.MatterDataVersion() == v0 {
 		t.Error("the local entry did not move the DataVersion")
 	}

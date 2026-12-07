@@ -67,14 +67,14 @@ func TestImagesCheckForUpdateStoredModes(t *testing.T) {
 			var got []uint32
 			for _, v := range []uint32{2, 3, 4} {
 				opts := CheckOptions{IncludeStored: true, IsProduction: tc.isProduction, StoredModes: tc.modes, Target: &v}
-				if u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 1, opts); ok && u.SoftwareVersion == v {
+				if u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 1, opts)); ok && u.SoftwareVersion == v {
 					got = append(got, v)
 				}
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("considered versions %v, want %v", got, tc.want)
 			}
-			u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 1, CheckOptions{IncludeStored: true, IsProduction: tc.isProduction, StoredModes: tc.modes})
+			u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 1, CheckOptions{IncludeStored: true, IsProduction: tc.isProduction, StoredModes: tc.modes}))
 			if !ok || u.SoftwareVersion != tc.want[len(tc.want)-1] {
 				t.Fatalf("the update %+v %v, want version %d", u, ok, tc.want[len(tc.want)-1])
 			}

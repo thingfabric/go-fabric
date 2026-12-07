@@ -24,7 +24,7 @@ import "thingfabric.dev/go-fabric/surface"
 // MatterScheduleConfiguration ([ThermostatFeatureMSCH]) is no row either:
 // matter.js released it (#5044; no forward gate in ThermostatServer.ts's
 // initialize at db91886c), and its row BD-chip-Thermostat-Schedules closed
-// caught up — a retired ID now (surface.RetiredExtensions).
+// caught up; the ID is no extension any more.
 //
 // The features' attributes, commands and events follow from the feature
 // bits; the rows add no further optional element.

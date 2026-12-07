@@ -57,7 +57,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
@@ -140,17 +140,13 @@ type Config struct {
 	// Node configures every client node of the registry (client.Config;
 	// its Logger defaults to Logger, its Clock to Clock).
 	Node client.Config
-	// HooksFor, when set, returns the hooks of the client node with local
-	// id ("peer1", …) in place of Node.Hooks, so a host tells its nodes'
-	// reports, events and subscription signals apart
-	// (client.RegistryConfig.HooksFor) — matter.js gives each paired node
-	// its own events (packages/matter.js/src/device/PairedNode.ts:277-290
-	// at db021da0, attributeChanged and eventTriggered among them).
-	HooksFor func(id string) client.Hooks
 	// ManualStart leaves the commissioned nodes stopped when New returns;
 	// false starts each, as matter.js's start connects them unless
 	// autoConnect is false (CommissioningController.ts:878-880 at db021da0). A
-	// program that only pairs, or reads once, sets it.
+	// program that only pairs, or reads once, sets it; so does one that
+	// observes its nodes from their start: it registers its observers on
+	// [Controller.Registry] (client.Registry.OnNode…) and then starts the
+	// nodes with the registry's Start.
 	ManualStart bool
 	// KeepOnboardingCodes keeps the QR or manual pairing code of every
 	// device [Controller.Pair] commissions with the node
@@ -389,7 +385,7 @@ type Controller struct {
 
 	// The OTA push (ota.go): the update manager and the reboot armer;
 	// registry is reg for the node hooks, which run while New builds it.
-	ota atomic.Pointer[softwareupdate.Manager]
+	ota atomic.Pointer[updates.Manager]
 	// otaHandoffs are the update manager's NodeDeleted calls the node
 	// hooks handed off (ota_handoff.go).
 	otaHandoffs otaHandoffs
@@ -541,8 +537,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	fabrics := []*commissioner.Fabric{c.fabric}
 	pctx := peer.Context{
 		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup, Resumption: resumption, Logger: log, Clock: clk, Networks: networks,
-		TransportPreference: cfg.TransportPreference, SessionAdded: c.sessionAdded, PeerAdded: c.peerAdded,
-		PeerRemoved: c.peerRemoved, Timing: cfg.PeerTiming,
+		TransportPreference: cfg.TransportPreference, Timing: cfg.PeerTiming,
 	}
 	if cfg.TCP.Outgoing {
 		pctx.DialTCP = c.dialTCP()
@@ -589,25 +584,20 @@ func (c *Controller) openRegistry(cfg Config, fabrics []*commissioner.Fabric, cl
 	if nodeCfg.Clock == nil {
 		nodeCfg.Clock = clk
 	}
-	hooksFor := cfg.HooksFor
-	if hooksFor == nil {
-		// The registry takes Node.Hooks without HooksFor; the chains below
-		// replace HooksFor, so they start from them.
-		node := nodeCfg.Hooks
-		hooksFor = func(string) client.Hooks { return node }
-	}
-	if cfg.OTA != nil {
-		hooksFor = c.otaHooks(hooksFor) //nolint:contextcheck // node hooks carry no context; the manager's work runs on its own lifetime
-	}
-	hooksFor = c.diagHooks(hooksFor)
 	var err error
 	//nolint:contextcheck // as commissioner.New
 	if c.reg, err = client.NewRegistry(client.RegistryConfig{
 		Store: c.nodeStore, Commissioner: c.com, Peers: c.peers, Exchanges: c.mgr,
-		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, HooksFor: hooksFor, AutoStart: !cfg.ManualStart,
+		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: !cfg.ManualStart,
 		MaxImageBytesPerNode: cfg.MaxImageBytesPerNode,
 	}); err != nil {
 		return err
+	}
+	// The controller observes its nodes as a host does, and first: the
+	// trace, then the update manager, then whatever the host registers.
+	c.observeTrace(c.reg)
+	if cfg.OTA != nil {
+		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
 	c.registry.Store(c.reg)
 	c.startTrace()
@@ -644,8 +634,29 @@ func (c *Controller) openPeers(pctx peer.Context) (err error) {
 	if c.peers, err = peer.NewSet(pctx); err != nil {
 		return err
 	}
+	// The controller observes its peers as a host would: the reboot armer
+	// first, then the diagnostic trace.
+	c.peers.OnPeerAdded(func(p *peer.Peer) {
+		p.OnSessionAdded(c.sessionAdded)
+	})
+	c.peers.OnPeerAdded(c.peerAdded)
+	c.peers.OnPeerRemoved(c.peerRemoved)
+	c.peers.OnSessionMigrated(c.sessionMigrated)
 	c.live.peers.Store(c.peers)
 	return nil
+}
+
+// sessionMigrated closes the subscriptions of a peer whose session the
+// address monitor moved to another of its addresses, so they are
+// re-established, as matter.js's address monitor does after it moved the
+// session (PeerAddressMonitor.ts:243-246 at db91886c,
+// interaction.subscriptions.closeForPeer). It runs on the monitor's
+// goroutine, which Close does not wait for: it reads the registry from
+// live and does nothing once Close cleared it.
+func (c *Controller) sessionMigrated(addr handshake.PeerAddress) {
+	if subs := c.live.subs.Load(); subs != nil {
+		subs.CloseForPeer(addr)
+	}
 }
 
 // openSubscriptions builds the client subscriptions and publishes them to
@@ -1004,8 +1015,13 @@ func (c *Controller) BorderRouters() *brdiscovery.Registry {
 }
 
 // Registry is the registry of the paired nodes: Commissioned lists them,
-// Get finds one by id. A seam of the role (docs/guides/advanced-seams.md).
-// Nil once Close has begun.
+// Get finds one by id, and its OnNode… registrations observe every node's
+// events (matter.js gives each paired node its own events,
+// packages/matter.js/src/device/PairedNode.ts:277-290 at db021da0,
+// attributeChanged and eventTriggered among them). A registration sees
+// the events from the moment it is made; [Config].ManualStart says how to
+// see a node's from its start. A seam of the role
+// (docs/guides/advanced-seams.md). Nil once Close has begun.
 func (c *Controller) Registry() *client.Registry {
 	st, _ := c.open()
 	return st.reg

@@ -420,7 +420,7 @@ func dclCrlIsRevoked(t *testing.T, s *CertificateStore, skid []byte, serial stri
 	if issuerDN != nil {
 		dn = hexUpper(issuerDN)
 	}
-	revoked, err := s.IsRevoked(skid, b, dn)
+	revoked, err := s.IsRevoked(context.Background(), skid, b, dn)
 	if err != nil {
 		t.Fatal(err)
 	}

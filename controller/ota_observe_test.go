@@ -21,7 +21,12 @@ type updateEvents struct {
 	events []softwareupdate.UpdateEvent
 }
 
+// add records ev; the statuses the provider reports (UpdateStatus) are
+// left to the cases that count them (otaRig.record).
 func (u *updateEvents) add(ev softwareupdate.UpdateEvent) {
+	if ev.Kind == softwareupdate.UpdateStatus {
+		return
+	}
 	u.mu.Lock()
 	u.events = append(u.events, ev)
 	u.mu.Unlock()
@@ -107,5 +112,28 @@ func TestOTAObserveRemovedConsent(t *testing.T) {
 	}
 	if !evs[0].Consented || evs[2].Consented || !errors.Is(evs[3].Err, softwareupdate.ErrUpdateCancelled) {
 		t.Errorf("events %+v", evs)
+	}
+}
+
+// TestOTACheckForUpdatesReportsTheCheck: the host's update check through
+// the facade finds the stored newer image for the device and ends with
+// one UpdateCheckFinished naming it.
+func TestOTACheckForUpdatesReportsTheCheck(t *testing.T) {
+	t.Parallel()
+	r := newOTARig(t, nil)
+	r.storeImage(t, 2)
+	su := r.c.SoftwareUpdates()
+	u := &updateEvents{}
+	defer su.Observe(u.add)()
+	r.run(t, func(ctx context.Context) error { return su.CheckForUpdates(ctx) })
+	r.eventually(t, "the check's end", u.has(softwareupdate.UpdateCheckFinished))
+	p := r.peer(t)
+	for _, e := range u.snapshot() {
+		if e.Kind != softwareupdate.UpdateCheckFinished {
+			continue
+		}
+		if e.Err != nil || len(e.Updates) != 1 || e.Updates[0].Peer != p {
+			t.Fatalf("check finished %+v, want one update for %v", e, p)
+		}
 	}
 }

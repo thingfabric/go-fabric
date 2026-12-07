@@ -465,8 +465,9 @@ func TestEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var fired atomic.Int32
-		h := newHarness(t, func(c *Context) { c.EstablishmentUnresponsive = func(*Peer) { fired.Add(1) } })
+		h := newHarness(t, nil)
 		p, _ := h.set.AddKnownPeer(Descriptor{Address: testAddr, OperationalAddress: udpAddr(addr1)})
+		p.OnEstablishmentUnresponsive(func() { fired.Add(1) })
 		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 		h.sigma1(t, addr1)
 		if !p.Service().Reachable() {

@@ -125,9 +125,9 @@ type PeerSession struct {
 	req PeerSessionRequirement
 }
 
-// peerActivityReader is the optional [SessionRegistry] capability that
+// PeerActivityReader is the optional [SessionRegistry] capability that
 // reads a session's entry (secure/operational.Manager.Get).
-type peerActivityReader interface {
+type PeerActivityReader interface {
 	Get(sessionID datatype.SessionID) (*operational.Entry, error)
 }
 
@@ -141,7 +141,7 @@ func (s *PeerSession) LastActivityMonotonic() (time.Duration, bool) {
 	s.b.mu.RLock()
 	reg := s.b.sessionRegistry
 	s.b.mu.RUnlock()
-	r, ok := reg.(peerActivityReader)
+	r, ok := reg.(PeerActivityReader)
 	if !ok {
 		return 0, false
 	}
@@ -330,7 +330,7 @@ type initiatedSecureExchange struct {
 	// exchange's own session registered before it, a session the peer
 	// established since did not and is not what went unanswered
 	// ([Bridge.closeLostPeer]). counted reports that the registry gave
-	// one ([peerLossOrder]).
+	// one ([PeerLossOrder]).
 	// Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:623 at db91886c
 	// (registeredBefore = registrationCount at the exchange context's creation).
 	registeredBefore uint64
@@ -504,7 +504,7 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 		createdAt: b.clk().Now(), in: make(chan bdx.Message, 16), done: make(chan struct{}),
 	}
 	// The count is read after the lookup: the session found is below it.
-	if order, ok := registry.(peerLossOrder); ok {
+	if order, ok := registry.(PeerLossOrder); ok {
 		ex.registeredBefore, ex.counted = order.RegistrationCount(), true
 	}
 	ex.touch()
@@ -522,14 +522,14 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 	return nil, errExchangeIDsExhausted
 }
 
-// peerLossOrder is the optional [SessionRegistry] capability that cuts a
+// PeerLossOrder is the optional [SessionRegistry] capability that cuts a
 // lost peer's sessions by registration order: the count an exchange takes
 // when it opens, and the sweep that force-closes every session of the peer
 // registered before it (secure/operational.Manager.RegistrationCount,
 // Manager.ClosePeerLostBefore). [Bridge.closeLostPeer] prefers it; a
 // registry without it loses only the lost exchange's session on a peer
 // loss, the peer's other sessions stay open.
-type peerLossOrder interface {
+type PeerLossOrder interface {
 	RegistrationCount() uint64
 	ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int
 }
@@ -563,6 +563,12 @@ func (b *Bridge) handleInitiatedPeerLoss(sessionID datatype.SessionID, exchangeI
 	if !ok {
 		return
 	}
+	// The exhaustion is the exchange's cause, recorded before the peer's
+	// sessions close: their close reaches [Bridge.SessionClosed], which
+	// ends the session's exchanges as gone, and the first cause recorded
+	// is the one the exchange reports.
+	exhausted := mrp.ErrMaxRetransmissionsReached
+	ex.cause.CompareAndSwap(nil, &exhausted)
 	if ex.received.Load() == 0 {
 		b.closeLostPeer(ex, "max retransmissions reached on an exchange this node opened")
 	} else if b.logger != nil {
@@ -604,7 +610,7 @@ func (b *Bridge) noteInitiatedReceived(hdr *message.Header, proto message.Protoc
 // registered before ex opened — every one with a commissioned peer, the
 // session alone without a fabric or node id. The sessions' subscriptions
 // fall with them through the registry's close hook. The registry's
-// registration order cuts them ([peerLossOrder]) when ex took a count from
+// registration order cuts them ([PeerLossOrder]) when ex took a count from
 // it; one without closes ex's session alone. why is the cause, for the log.
 // Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:635-645 at db91886c
 // (no fabric or node id: the session alone),
@@ -631,7 +637,7 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 		fabricIndex, _ = resolver.FabricFor(sessionID)
 	}
 	closed := 0
-	order, ordered := registry.(peerLossOrder)
+	order, ordered := registry.(PeerLossOrder)
 	commissioned := fabricIndex != 0 && peerNodeID != 0
 	switch {
 	case commissioned && ordered && ex.counted:

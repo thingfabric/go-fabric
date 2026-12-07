@@ -56,8 +56,6 @@ func TestServiceOnTheFabric(t *testing.T) {
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.Camera = &controller.CameraConfig{}
 	cfg.TCP = controller.TCPConfig{Incoming: true, Outgoing: true}
-	var reports camera.Reports
-	reports.Install(&cfg)
 	run := func(fn func(ctx context.Context) error) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -77,11 +75,6 @@ func TestServiceOnTheFabric(t *testing.T) {
 	var c *controller.Controller
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
 	defer run(c.Close)
-
-	// Without outgoing TCP the service refuses; without Reports too.
-	if _, err := camera.New(context.Background(), c, camera.Config{}); !errors.Is(err, camera.ErrReportsNotInstalled) {
-		t.Fatalf("New without Reports: %v", err)
-	}
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
@@ -115,7 +108,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 		mu      sync.Mutex
 		endings []camera.SessionEnd
 	)
-	svc, err := camera.New(context.Background(), c, camera.Config{Reports: &reports, Observer: camera.Observer{
+	svc, err := camera.New(context.Background(), c, camera.Config{Observer: camera.Observer{
 		SessionEnded: func(e camera.SessionEnd) { mu.Lock(); endings = append(endings, e); mu.Unlock() },
 	}})
 	if err != nil {
@@ -334,15 +327,13 @@ func TestServiceRefusesWithoutTCP(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.Camera = &controller.CameraConfig{}
-	var reports camera.Reports
-	reports.Install(&cfg)
 	ctx := context.Background()
 	var c *controller.Controller
 	if err := site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err }); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = site.Run(ctx, c.Close) }()
-	if _, err := camera.New(ctx, c, camera.Config{Reports: &reports}); !errors.Is(err, camera.ErrTCPRequired) {
+	if _, err := camera.New(ctx, c, camera.Config{}); !errors.Is(err, camera.ErrTCPRequired) {
 		t.Fatalf("New: %v", err)
 	}
 }
@@ -354,15 +345,13 @@ func TestServiceRefusesWithoutRequestor(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
 	cfg.TCP = controller.TCPConfig{Outgoing: true}
-	var reports camera.Reports
-	reports.Install(&cfg)
 	ctx := context.Background()
 	var c *controller.Controller
 	if err := site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err }); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = site.Run(ctx, c.Close) }()
-	if _, err := camera.New(ctx, c, camera.Config{Reports: &reports}); !errors.Is(err, camera.ErrNoRequestor) {
+	if _, err := camera.New(ctx, c, camera.Config{}); !errors.Is(err, camera.ErrNoRequestor) {
 		t.Fatalf("New: %v", err)
 	}
 }

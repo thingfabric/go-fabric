@@ -10,10 +10,6 @@ package bridge
 
 import (
 	"testing"
-
-	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 )
 
 // TestAttributeFixedOfAnUnknownClusterW2B2b: a cluster with no definition
@@ -22,19 +18,5 @@ func TestAttributeFixedOfAnUnknownClusterW2B2b(t *testing.T) {
 	t.Parallel()
 	if (specElementQualities{}).AttributeFixed(0xFFF1FC99, 0) {
 		t.Fatal("an attribute of an unknown cluster is fixed")
-	}
-}
-
-// TestCaseEstablishmentSeamRefusesANonAdapterW2B2b: the seam installs a
-// completion only on a CASE adapter; anything else, a typed nil adapter
-// included, is refused. Kills case_seam.go:16 (|| → &&).
-func TestCaseEstablishmentSeamRefusesANonAdapterW2B2b(t *testing.T) {
-	t.Parallel()
-	fn := func(datatype.SessionID, bool) bool { return true }
-	if bridgeseam.SetCaseEstablishmentCompletion((*CaseAdapter)(nil), fn) {
-		t.Error("the seam accepted a nil *CaseAdapter")
-	}
-	if bridgeseam.SetCaseEstablishmentCompletion("not an adapter", fn) {
-		t.Error("the seam accepted a value that is no *CaseAdapter")
 	}
 }

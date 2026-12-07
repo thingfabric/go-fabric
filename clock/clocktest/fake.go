@@ -45,10 +45,7 @@ type Fake struct {
 	entries map[*entry]struct{}
 }
 
-var (
-	_ clock.Clock     = (*Fake)(nil)
-	_ clock.Monotonic = (*Fake)(nil)
-)
+var _ clock.Clock = (*Fake)(nil)
 
 // entry is one armed timer or ticker.
 type entry struct {

@@ -13,11 +13,26 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// fabricClosingRegistry is a session registry that closes by fabric.
+// fabricClosingRegistry is a session registry that records its
+// fabric-wide closes.
 type fabricClosingRegistry struct {
 	fakeSessionRegistry
 	mu     sync.Mutex
 	closed []uint8
+	// excepted records each CloseFabricExcept as {fabric, kept session}.
+	excepted [][2]uint16
+}
+
+func (r *fabricClosingRegistry) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.excepted = append(r.excepted, [2]uint16{uint16(fabricIndex), uint16(exceptSessionID)})
+}
+
+func (r *fabricClosingRegistry) exceptCloses() [][2]uint16 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([][2]uint16(nil), r.excepted...)
 }
 
 func (r *fabricClosingRegistry) CloseFabric(fabricIndex datatype.FabricIndex) {

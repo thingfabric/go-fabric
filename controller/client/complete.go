@@ -50,7 +50,9 @@ type CompleteOptions struct {
 // (:316-340). Any failure up to an Ok deletes the node, so none is left
 // behind (:341-353). On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
-// (Peers.ts:278, :282, :641 at b25ed960; [Registry.Forget] drops it).
+// (Peers.ts:278, :282, :641 at b25ed960; [Registry.Forget] drops it). A
+// save that fails is no failure of the commissioning: the node is
+// completed, kept and returned with [ErrNotPersisted].
 func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.NodeID, o CompleteOptions) (*Node, error) {
 	fabric := o.Fabric
 	if fabric == nil {
@@ -63,13 +65,20 @@ func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.No
 		return nil, fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 	}
 	n, err := r.ForAddress(addr, "") //nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
+	var perr error
+	if n != nil && errors.Is(err, ErrNotPersisted) {
+		perr, err = err, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 	if err := r.completeOperation(ctx, n, addr, o); err != nil {
-		return nil, err
+		if !errors.Is(err, ErrNotPersisted) {
+			return nil, err
+		}
+		perr = errors.Join(perr, err)
 	}
-	return n, nil
+	return n, perr
 }
 
 // completeOperation is CompleteCommissioning's fabric operation on n.
@@ -87,17 +96,21 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		if !n.Record().CommissionedAt.IsZero() {
 			return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 		}
-		if err := r.complete(ctx, n, addr, o); err != nil {
+		perr, err := r.complete(ctx, n, addr, o)
+		if err != nil {
 			if derr := r.deleteNode(context.WithoutCancel(ctx), n, nil); derr != nil {
 				r.log.Warn("matter.controller.client.registry.complete_cleanup_failed", slog.String("node", n.ID()), slog.Any("err", derr))
 			}
 			return err
 		}
-		return nil
+		return perr
 	})
 }
 
-func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) error {
+// complete runs the completion on n. A save that fails does not stop it:
+// the failed saves come back as perr ([ErrNotPersisted]) beside err, the
+// completion's own failure, which alone deletes the node.
+func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o CompleteOptions) (perr, err error) {
 	if o.DiscoveryData != nil || o.SessionParameters != nil {
 		d := peer.Descriptor{Address: addr, ReportedSessionParameters: o.SessionParameters}
 		if o.DiscoveryData != nil {
@@ -107,43 +120,41 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 		//nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
 		p, err := r.cfg.Peers.AddKnownPeer(d)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		pd := p.Descriptor()
-		n.updateRecord(func(rec *Record) { rec.applyPeer(pd) })
+		perr = n.updateRecord(func(rec *Record) { rec.applyPeer(pd) })
 	}
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	n.saveSettingsLocked()
+	perr = errors.Join(perr, n.saveSettingsLocked())
 	n.mu.Unlock()
 	if err := n.Start(ctx); err != nil {
-		return err
+		return nil, err
 	}
 	res, err := n.Invoke(ctx, CommandAt(0, gencomm.ClusterID, gencomm.CmdCommissioningComplete), gencomm.CommissioningCompleteRequest{},
 		InvokeOptions{ExtendedFailSafeTimeout: true})
 	if err != nil {
 		if se, ok := asStatusError(err); ok {
-			return &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: status %v", addr.NodeID, se.Status), Cause: err}
+			return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: status %v", addr.NodeID, se.Status), Cause: err}
 		}
-		return err
+		return nil, err
 	}
 	var resp gencomm.CommissioningCompleteResponse
 	if !res.HasFields || resp.DecodeTLV(res.Fields) != nil {
-		return &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for %d returned no response", addr.NodeID)}
+		return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete for %d returned no response", addr.NodeID)}
 	}
 	if resp.ErrorCode != gencomm.CommissioningErrorOk {
-		return &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, resp.ErrorCode, resp.DebugText)}
+		return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, resp.ErrorCode, resp.DebugText)}
 	}
 	now := r.clock.Now()
-	n.updateRecord(func(rec *Record) { rec.CommissionedAt = now })
+	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now }))
 	r.log.Info("matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
-	if h := n.cfg.Hooks.Commissioned; h != nil {
-		h()
-	}
-	return nil
+	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
+	return perr, nil
 }
 
 // asStatusError is err's interaction status, when it carries one.

@@ -318,7 +318,7 @@ func TestControllerIdentities(t *testing.T) {
 		t.Error("a second ControllerIdentity minted another NOC")
 	}
 	for _, id := range []sigma.Identity{own, other} {
-		if id.FabricID != fabricID || id.CompressedFabricID != c.CompressedFabricID() || id.FabricIndex != 1 || id.PrivateKey == nil {
+		if id.FabricID != fabricID || id.CompressedFabricID != c.CompressedFabricID() || id.FabricIndex != 1 || id.Signer == nil {
 			t.Errorf("identity of node %X: %+v", id.NodeID, id)
 		}
 		if id.IPK != own.IPK {

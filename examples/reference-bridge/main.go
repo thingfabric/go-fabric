@@ -2,8 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Command reference-bridge is a runnable Matter bridge assembled from
-// go-fabric's public API — with one TESTING-ONLY exception, --ota-harness,
-// which reaches internal/nodeseam (applyOTAHarness).
+// go-fabric's public API.
 //
 // It bridges a hard-coded fleet of simulated devices — one per surface the
 // module serves: lights, a speaker, a fan, a smoke alarm, a pump, a washer,
@@ -32,9 +31,7 @@
 // 2026-11 W5-ex-10, R2-P6-doc-2605): the thermostat's preset store
 // (store.NewThermostatPresetStore over Node.Store), the charger's
 // EnergyEvse with its host port (cluster/energy.NewEnergyEvse as the
-// Declare's HostServer), and, TESTING ONLY, --ota-harness's
-// internal/nodeseam.UseOTAHarness, which no host outside this module can
-// import.
+// Declare's HostServer).
 //
 // It is not a product. The identity it advertises is the CSA *test*
 // vendor/product pair and the attestation chain is the CSA *test* chain; see
@@ -54,16 +51,15 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/surface"
 )
 
 // CSA test identity. 0xFFF1 is the Connectivity Standards Alliance's test
@@ -317,12 +313,6 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, id := range policies.Extensions.IDs() {
-		if surface.ExtensionRetired(id) {
-			logger.Warn("surface.extension_retired", slog.String("extension", id),
-				slog.String("note", "a retired extension selects nothing; see the CHANGELOG"))
-		}
-	}
 	devices := newFleet()
 	devices.surface = policies
 	devices.thermostat.schedules = f.thermostatSchedules
@@ -346,9 +336,6 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		return nil, nil, fmt.Errorf("aggregator actions: %w", err)
 	}
 	cfg := nodeConfig(f, passcode, discriminator, tcpConfig, applier, actions, logger)
-	if err := applyOTAHarness(&cfg, applier); err != nil {
-		return nil, nil, err
-	}
 	cfg.Attestation = attestationConfig(f.attestationDir)
 	cfg.Surface = policies
 	// The listener's verdict every probe interval (node.Config.Health),
@@ -573,8 +560,8 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 		// (persist.go has the daemon's own settings).
 		Store: node.Store{Path: f.dbPath},
 		// The OTA Software Update Requestor (ADR 0019) on the root, with
-		// the daemon's applier (ota.go).
-		OTA: &node.OTAConfig{Dir: applier.dir, Applier: applier},
+		// the daemon's applier (ota.go) and --ota-harness's settings.
+		OTA: otaConfig(applier),
 		FixedLabels: []fixedlabeldef.LabelStruct{
 			{Label: "role", Value: "bridge"},
 			{Label: "example", Value: "reference"},
@@ -588,19 +575,21 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 	return cfg
 }
 
-// applyOTAHarness is --ota-harness (TESTING ONLY): the requestor applies
-// an image in place (ota.go), through internal/nodeseam — the daemon's
-// one reach below the public API (README). The seam refuses a
-// configuration without an OTA requestor; the flag then fails rather than
-// leaving harness mode silently off (R2-P6-doc-2605).
-func applyOTAHarness(cfg *node.Config, applier *otaApplier) error {
-	if !applier.harness {
-		return nil
+// otaConfig is the daemon's OTA requestor: the download directory and the
+// daemon's applier. Under --ota-harness (TESTING ONLY) the applier
+// consents and applies an image in place (ota.go), so the requestor
+// declares CanConsent, and it waits 250 ms after an announcement instead
+// of matter.js's random 1-600 s — the matter.js cert requestor's wait
+// (OtaRequestorTestInstance.ts:65, :327-335) and its canConsent: true
+// (:337-340).
+func otaConfig(applier *otaApplier) *node.OTAConfig {
+	ota := &node.OTAConfig{Dir: applier.dir, Applier: applier}
+	if applier.harness {
+		quick := 250 * time.Millisecond
+		ota.CanConsent = true
+		ota.AnnouncedUpdateQueryDelay = &quick
 	}
-	if !nodeseam.UseOTAHarness(cfg) {
-		return errors.New("--ota-harness: the node configuration has no OTA requestor to put in harness mode")
-	}
-	return nil
+	return ota
 }
 
 // commissioningFlow is the --custom-flow value as the node's field;

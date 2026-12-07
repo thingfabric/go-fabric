@@ -95,31 +95,30 @@ func newLiveHooks() *liveHooks {
 	return &liveHooks{changed: make(chan struct{}, 1024), state: make(chan client.ConnectionState, 64)}
 }
 
-func (h *liveHooks) hooks() client.Hooks {
-	return client.Hooks{
-		EndpointInstalled: func(ep *client.Endpoint) {
-			h.mu.Lock()
-			h.installed = append(h.installed, uint16(ep.Number()))
-			h.mu.Unlock()
-		},
-		ClusterDeleted: func(ep *client.Endpoint, c *client.Cluster) {
-			h.mu.Lock()
-			h.deleted = append(h.deleted, c.Name())
-			h.mu.Unlock()
-		},
-		Changed: func() {
-			select {
-			case h.changed <- struct{}{}:
-			default:
-			}
-		},
-		ConnectionStateChanged: func(s client.ConnectionState) { h.state <- s },
-		Event: func(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, interaction.EventData, any) {
-			h.mu.Lock()
-			h.events++
-			h.mu.Unlock()
-		},
-	}
+// observe registers the recorder on n.
+func (h *liveHooks) observe(n *client.Node) {
+	n.OnEndpointInstalled(func(ep *client.Endpoint) {
+		h.mu.Lock()
+		h.installed = append(h.installed, uint16(ep.Number()))
+		h.mu.Unlock()
+	})
+	n.OnClusterDeleted(func(ep *client.Endpoint, c *client.Cluster) {
+		h.mu.Lock()
+		h.deleted = append(h.deleted, c.Name())
+		h.mu.Unlock()
+	})
+	n.OnChanged(func() {
+		select {
+		case h.changed <- struct{}{}:
+		default:
+		}
+	})
+	n.OnConnectionStateChanged(func(s client.ConnectionState) { h.state <- s })
+	n.OnEvent(func(client.RecordedEvent) {
+		h.mu.Lock()
+		h.events++
+		h.mu.Unlock()
+	})
 }
 
 // waitState waits for the transition to want, moving the site's clock.
@@ -180,11 +179,12 @@ func TestLiveClientNode(t *testing.T) {
 	h := newLiveHooks()
 	n, err := client.New(client.Config{
 		ID: "peer1", Peer: lv.peer, Interaction: lv.c, Store: st, AutoSubscribe: true, NewlyCommissioned: true,
-		Hooks: h.hooks(), Logger: discardLog(), Rand: func() float64 { return 0 },
+		Logger: discardLog(), Rand: func() float64 { return 0 },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.observe(n)
 	var mu sync.Mutex
 	var requests []interaction.SubscribeRequest
 	client.ObserveRequests(n, func(r interaction.SubscribeRequest) {

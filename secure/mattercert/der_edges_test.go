@@ -621,32 +621,11 @@ func TestVerifierConstructionAndExtractionRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewVerifierFromCertificate: %v", err)
 	}
-	noFabric := *noc
-	noFabric.Subject = DistinguishedName{MatterNodeID: 1, HasNodeID: true}
-	rawNoFabric, err := Encode(&noFabric)
-	if err != nil {
-		t.Fatalf("Encode: %v", err)
+	if _, err := v.Verify(noc.Raw, make([]byte, MaxOperationalCertTLVBytes+1)); err == nil || !strings.Contains(err.Error(), "ICAC is") {
+		t.Fatalf("Verify(ICAC over the cap) = %v", err)
 	}
-	if _, err := v.PeerFabricIDFromNOC(rawNoFabric); err == nil || !strings.Contains(err.Error(), "missing FabricID") {
-		t.Fatalf("PeerFabricIDFromNOC(no fabric id) = %v", err)
-	}
-	if _, err := v.PeerCATsFromNOC([]byte{0xff}); err == nil {
-		t.Fatal("PeerCATsFromNOC(garbage) accepted")
-	}
-	withCATs := *noc
-	withCATs.Subject = DistinguishedName{MatterNodeID: 1, HasNodeID: true, MatterFabricID: 2, HasFabricID: true, CASEAuthTags: []uint32{0xabcd0001, 0x12340002}}
-	rawCATs, err := Encode(&withCATs)
-	if err != nil {
-		t.Fatalf("Encode: %v", err)
-	}
-	if cats, err := v.PeerCATsFromNOC(rawCATs); err != nil || !slices.Equal(cats, []uint32{0xabcd0001, 0x12340002}) {
-		t.Fatalf("PeerCATsFromNOC = %v, %v", cats, err)
-	}
-	if _, err := v.VerifyAndExtractPubKey(noc.Raw, make([]byte, MaxOperationalCertTLVBytes+1)); err == nil || !strings.Contains(err.Error(), "ICAC is") {
-		t.Fatalf("VerifyAndExtractPubKey(ICAC over the cap) = %v", err)
-	}
-	if _, err := v.VerifyAndExtractPubKey([]byte{0xff}, nil); err == nil || !strings.Contains(err.Error(), "noc: ") {
-		t.Fatalf("VerifyAndExtractPubKey(garbage NOC) = %v", err)
+	if _, err := v.Verify([]byte{0xff}, nil); err == nil || !strings.Contains(err.Error(), "noc: ") {
+		t.Fatalf("Verify(garbage NOC) = %v", err)
 	}
 }
 

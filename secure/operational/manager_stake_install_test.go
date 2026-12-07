@@ -33,7 +33,7 @@ var stakeInstalls = []stakeInstall{
 	}},
 }
 
-// closedIDs records the ids [Manager.SetOnSessionClose] reports.
+// closedIDs records the ids [Manager.OnSessionClose] reports.
 type closedIDs struct {
 	mu  sync.Mutex
 	ids []datatype.SessionID
@@ -107,7 +107,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 				t.Parallel()
 				m := NewManager(newMinimalFakeStore())
 				var closed closedIDs
-				m.SetOnSessionClose(closed.add)
+				m.OnSessionClose(closed.add)
 				lost, taker := fillAndTakeOver(t, m)
 				established, err := in.install(m, taker, 0x21, closeParityKeys(2))
 				if err != nil {
@@ -160,7 +160,7 @@ func TestOpenWithAStakeThatLostItsIDInstallsNothing(t *testing.T) {
 				t.Parallel()
 				m := NewManager(newMinimalFakeStore())
 				var closed closedIDs
-				m.SetOnSessionClose(closed.add)
+				m.OnSessionClose(closed.add)
 				s, err := m.AllocateStake()
 				if err != nil {
 					t.Fatalf("AllocateStake: %v", err)

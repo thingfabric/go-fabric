@@ -4,6 +4,7 @@
 package snapshot
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
 	"encoding/hex"
@@ -76,13 +77,13 @@ func TestEmbedded(t *testing.T) {
 	}
 	for _, id := range CDSignerKeyIDs {
 		skid, _ := hex.DecodeString(id)
-		if _, ok := s.CDSigner(skid); !ok {
+		if _, ok := s.CDSigner(context.Background(), skid); !ok {
 			t.Errorf("CD signer %s missing", id)
 		}
 	}
 	for _, e := range src.PAA.Entries {
 		skid, _ := hex.DecodeString(e.SubjectKeyID)
-		if p, ok := s.PAA(skid); !ok || !p.Production || !p.FetchedAt.Equal(src.BuiltAt) {
+		if p, ok := s.PAA(context.Background(), skid); !ok || !p.Production || !p.FetchedAt.Equal(src.BuiltAt) {
 			t.Errorf("PAA %s: %+v %v", e.SubjectKeyID, p.Production, ok)
 		}
 	}
@@ -100,11 +101,11 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, ok := s.PAA(secattestation.TestPAAFFF1SKID); !ok || !p.Production || !p.FetchedAt.Equal(testNow) {
+	if p, ok := s.PAA(context.Background(), secattestation.TestPAAFFF1SKID); !ok || !p.Production || !p.FetchedAt.Equal(testNow) {
 		t.Fatalf("PAA %+v %v", p, ok)
 	}
 	skid, _ := hex.DecodeString(cdSKID)
-	if k, ok := s.CDSigner(skid); !ok || !k.Equal(cdKey) {
+	if k, ok := s.CDSigner(context.Background(), skid); !ok || !k.Equal(cdKey) {
 		t.Fatal("CD signer missing")
 	}
 	if s.AcceptsTestCertificates() {
@@ -156,12 +157,13 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-// TestSnapshotIsNoRevocationSource: the snapshot never answers a
-// revocation question, so the online store keeps the CRL path (Matter PKI
+// TestSnapshotIsNoRevocationSource: the snapshot checks no revocation —
+// it embeds attestation.NoRevocationCheck and answers "not revoked" for
+// every certificate, so the online store keeps the CRL path (Matter PKI
 // Certificate Policy §1.4.5, §4.9.6).
 func TestSnapshotIsNoRevocationSource(t *testing.T) {
 	var store attestation.PAAStore = &Snapshot{}
-	if _, ok := store.(attestation.Revocations); ok {
-		t.Fatal("the snapshot implements attestation.Revocations")
+	if revoked, err := store.IsRevoked(context.Background(), []byte{1}, []byte{1}, ""); revoked || err != nil {
+		t.Fatalf("the snapshot answered a revocation question: %v %v", revoked, err)
 	}
 }

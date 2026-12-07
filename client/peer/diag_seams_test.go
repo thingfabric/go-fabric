@@ -23,21 +23,19 @@ func TestContextPeerAdded(t *testing.T) {
 	var mu sync.Mutex
 	var added []handshake.PeerAddress
 	sessions := map[handshake.PeerAddress]int{}
-	var h *harness
-	h = newHarness(t, func(c *Context) {
-		c.PeerAdded = func(p *Peer) {
-			if !h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
-				t.Errorf("peer %v is not in the set yet", p.Address())
-			}
-			mu.Lock()
-			added = append(added, p.Address())
-			mu.Unlock()
-			p.Observe(Observer{SessionAdded: func(*exchange.Session) {
-				mu.Lock()
-				sessions[p.Address()]++
-				mu.Unlock()
-			}})
+	h := newHarness(t, nil)
+	h.set.OnPeerAdded(func(p *Peer) {
+		if !h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
+			t.Errorf("peer %v is not in the set yet", p.Address())
 		}
+		mu.Lock()
+		added = append(added, p.Address())
+		mu.Unlock()
+		p.OnSessionAdded(func(*exchange.Session) {
+			mu.Lock()
+			sessions[p.Address()]++
+			mu.Unlock()
+		})
 	})
 	s := h.secureSession(t, 0x60, udpAddr(addr1))
 	p := h.set.Adopt(s)
@@ -74,11 +72,11 @@ type verdict struct {
 func observeVerdicts(p *Peer) func() []verdict {
 	var mu sync.Mutex
 	var got []verdict
-	p.Observe(Observer{ReachabilityVerified: func(reason ReachabilityReason, ok bool, address string) {
+	p.OnReachabilityVerified(func(r Reachability) {
 		mu.Lock()
-		got = append(got, verdict{reason, ok, address})
+		got = append(got, verdict{r.Reason, r.OK, r.Address})
 		mu.Unlock()
-	}})
+	})
 	return func() []verdict {
 		mu.Lock()
 		defer mu.Unlock()
@@ -177,16 +175,14 @@ func TestContextPeerRemoved(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	var removed []handshake.PeerAddress
-	var h *harness
-	h = newHarness(t, func(c *Context) {
-		c.PeerRemoved = func(p *Peer) {
-			if h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
-				t.Errorf("peer %v is still in the set", p.Address())
-			}
-			mu.Lock()
-			removed = append(removed, p.Address())
-			mu.Unlock()
+	h := newHarness(t, nil)
+	h.set.OnPeerRemoved(func(p *Peer) {
+		if h.set.Has(p.Address()) { // takes the set's lock: deadlocks under it
+			t.Errorf("peer %v is still in the set", p.Address())
 		}
+		mu.Lock()
+		removed = append(removed, p.Address())
+		mu.Unlock()
 	})
 	p := h.set.Adopt(h.secureSession(t, 0x62, udpAddr(addr1)))
 	p.Close(context.Background())

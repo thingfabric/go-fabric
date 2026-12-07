@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -33,7 +34,7 @@ import (
 func TestTCPCloseEvictsSessionBoundByHandlerInFlight(t *testing.T) {
 	t.Run("route taken before the close, session bound after it", func(t *testing.T) {
 		testTCPCloseInFlight(t, func(b *Bridge, c *tcp.Conn, route net.Addr, msg []byte, release func()) {
-			ctx := context.WithValue(b.handlerContext(), sessionTurnKey{}, release)
+			ctx := sessionturn.With(b.handlerContext(), release)
 			_ = b.dispatch(ctx, msg, route)
 		})
 	})

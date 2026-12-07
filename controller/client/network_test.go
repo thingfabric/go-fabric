@@ -154,35 +154,34 @@ type hookLog struct {
 
 func newHookLog() *hookLog { return &hookLog{state: make(chan client.ConnectionState, 32)} }
 
-func (h *hookLog) hooks() client.Hooks {
-	return client.Hooks{
-		ConnectionStateChanged: func(s client.ConnectionState) {
-			h.mu.Lock()
-			h.states = append(h.states, s)
-			h.mu.Unlock()
-			h.state <- s
-		},
-		Event: func(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ interaction.EventData, v any) {
-			h.mu.Lock()
-			h.events = append(h.events, v)
-			h.mu.Unlock()
-		},
-		SubscriptionAlive: func() {
-			h.mu.Lock()
-			h.alive++
-			h.mu.Unlock()
-		},
-		SubscriptionStatusChanged: func(a bool) {
-			h.mu.Lock()
-			h.status = append(h.status, a)
-			h.mu.Unlock()
-		},
-		Seeded: func() {
-			h.mu.Lock()
-			h.seeded++
-			h.mu.Unlock()
-		},
-	}
+// observe registers the log on n.
+func (h *hookLog) observe(n *client.Node) {
+	n.OnConnectionStateChanged(func(s client.ConnectionState) {
+		h.mu.Lock()
+		h.states = append(h.states, s)
+		h.mu.Unlock()
+		h.state <- s
+	})
+	n.OnEvent(func(e client.RecordedEvent) {
+		h.mu.Lock()
+		h.events = append(h.events, e.Decoded)
+		h.mu.Unlock()
+	})
+	n.OnSubscriptionAlive(func() {
+		h.mu.Lock()
+		h.alive++
+		h.mu.Unlock()
+	})
+	n.OnSubscriptionStatusChanged(func(a bool) {
+		h.mu.Lock()
+		h.status = append(h.status, a)
+		h.mu.Unlock()
+	})
+	n.OnSeeded(func() {
+		h.mu.Lock()
+		h.seeded++
+		h.mu.Unlock()
+	})
 }
 
 func (h *hookLog) wait(t *testing.T, want client.ConnectionState) {
@@ -213,7 +212,7 @@ func TestDefaultSubscription(t *testing.T) {
 		ctx := context.Background()
 		st := &client.MemoryStore{}
 		hl := newHookLog()
-		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: st, AutoSubscribe: true, NewlyCommissioned: true, Hooks: hl.hooks()})
+		sn := newScriptedNode(t, client.Config{ID: "peer1", Store: st, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe)
 		var mu sync.Mutex
 		var observed []interaction.SubscribeRequest
 		client.ObserveRequests(sn.node, func(r interaction.SubscribeRequest) {
@@ -312,7 +311,7 @@ func TestDefaultSubscription(t *testing.T) {
 		// The next node on the store: autoSubscribe persisted, a bootstrap read
 		// with the cached versions and the event minimum first.
 		hl2 := newHookLog()
-		sn2 := newScriptedNode(t, client.Config{ID: "peer1", Store: st, Hooks: hl2.hooks()})
+		sn2 := newScriptedNode(t, client.Config{ID: "peer1", Store: st}, hl2.observe)
 		if err := sn2.node.Start(ctx); err != nil {
 			t.Fatal(err)
 		}

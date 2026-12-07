@@ -68,11 +68,11 @@ func TestReadAppliesInTheReportOrder(t *testing.T) {
 	n.jobs.wait()
 	var mu sync.Mutex
 	var events []uint64
-	n.cfg.Hooks.Event = func(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, e EventData, _ any) {
+	n.OnEvent(func(e RecordedEvent) {
 		mu.Lock()
 		events = append(events, uint64(e.Number))
 		mu.Unlock()
-	}
+	})
 	ev := func(number uint64) interaction.EventData {
 		return interaction.EventData{Number: datatype.EventNumber(number), Path: im.ConcreteEventPath{Endpoint: 2, Cluster: onoff.ClusterID, HasEndpoint: true, HasCluster: true, HasEvent: true}}
 	}

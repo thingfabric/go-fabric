@@ -32,8 +32,10 @@ type CommandRequest struct {
 // command, in the order of cmds. A command's own status — a
 // CommandStatusIB other than Success, or NoCommandResponse for a command
 // the peer answered nothing for — is its Result's Status, no error; the
-// error is the exchange layer's, of every batch that failed. With
-// opts.SuppressResponse the Results are zero.
+// error is the exchange layer's, of every batch that failed, and every
+// command of a failed batch has that batch's error as its Result's Err —
+// a Result is read only when its Err is nil (review #144). With
+// opts.SuppressResponse no answer comes back: the Results are nil.
 //
 // The commands go in batches of at most maxPaths (the peer's
 // MaxPathsPerInvoke; at least 1), each on an exchange of its own, the
@@ -75,7 +77,11 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 			answered := make([]bool, end-start)
 			err := c.invokeBatch(ctx, cmds[start:end], refs, results[start:end], answered, opts)
 			for i, ok := range answered {
-				if !ok && err == nil && !opts.SuppressResponse {
+				switch {
+				case ok || opts.SuppressResponse:
+				case err != nil:
+					results[start+i] = Result{Err: err}
+				default:
 					results[start+i] = Result{Status: im.StatusNoCommandResponse}
 				}
 			}
@@ -87,6 +93,9 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		})
 	}
 	wg.Wait()
+	if opts.SuppressResponse {
+		results = nil
+	}
 	if len(errs) > 0 {
 		return results, fmt.Errorf("interaction: one or more invoke batches failed: %w", errors.Join(errs...))
 	}

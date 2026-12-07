@@ -151,17 +151,15 @@ type GeneralCommissioning struct {
 	// Hooks invoked when the fail-safe expires without a
 	// CommissioningComplete. Optional.
 	onFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
-	// Hook invoked on a successful CommissioningComplete. chip's
-	// `CommissioningWindowManager` revokes the open commissioning window
-	// automatically at this point — go-fabric exposes the same hook
-	// so the daemon-side wiring can call
+	// commissioningComplete are the callbacks a successful
+	// CommissioningComplete runs ([GeneralCommissioning.OnCommissioningComplete]),
+	// in registration order. chip's `CommissioningWindowManager` revokes
+	// the open commissioning window automatically at this point —
+	// go-fabric exposes the same hook so the daemon-side wiring can call
 	// `CommissioningWindow.RevokeWindow(ctx)`. Otherwise the window
 	// stays open for the full duration (typ. 180 s) and a second,
 	// unintended fabric can be admitted.
-	onCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
-	// facadeOnCommissioningComplete is the node facade's slot of the
-	// same hook (internal/facadeseam), run before the host's.
-	facadeOnCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	commissioningComplete fabricHooks
 	// failSafeCommit is CommissioningComplete's durable commit
 	// ([GeneralCommissioning.SetFailSafeCommit]); nil commits the terms
 	// acceptance only.
@@ -291,11 +289,6 @@ type GeneralCommissioningConfig struct {
 	// detailed action depends on what the commissioner had written.
 	// May be nil for tests or stub setups.
 	OnFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
-	// OnCommissioningComplete fires on a successful
-	// CommissioningComplete invoke. The bridge wires this to
-	// `CommissioningWindow.RevokeWindow` so a successful pair-completion
-	// auto-closes the open commissioning window.
-	OnCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnFailSafeArmed fires after an arm from the disarmed state is
 	// recorded. The node starts the new fail-safe context before the arm
 	// instead ([GeneralCommissioning.SetOnFailSafeStarting] with
@@ -351,7 +344,7 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 	if cfg.TermsAndConditions != nil {
 		inst = gencommInstTC
 	}
-	return &GeneralCommissioning{
+	g := &GeneralCommissioning{
 		inst:                         inst,
 		tc:                           cfg.TermsAndConditions,
 		tcSettings:                   cfg.Settings,
@@ -363,10 +356,10 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		clock:                        clock.Or(cfg.Clock),
 		cumulativeFailSafeMaxSec:     cfg.CumulativeFailSafeMaxSeconds,
 		onFailSafeExpired:            cfg.OnFailSafeExpired,
-		onCommissioningComplete:      cfg.OnCommissioningComplete,
 		onFailSafeArmed:              cfg.OnFailSafeArmed,
 		isCommissioningWindowOpen:    cfg.IsCommissioningWindowOpen,
-	}, nil
+	}
+	return g, nil
 }
 
 // SetOnFailSafeArmed wires the post-arm hook after construction. Used
@@ -523,8 +516,8 @@ func (g *GeneralCommissioning) failSafeExpiryHooksLocked(e FailSafeExpiry) expir
 // successful CommissioningComplete — matter.js DeviceCommissioner listens on
 // failsafeContext.commissioned and calls endCommissioning
 // (DeviceCommissioner.ts:164 at db91886c). The bridge wires it to its
-// CommissioningWindow; it fires after the host's OnCommissioningComplete
-// hook. Pass nil to detach.
+// CommissioningWindow; it fires after the OnCommissioningComplete
+// callbacks. Pass nil to detach.
 func (g *GeneralCommissioning) SetOnCommissioned(fn func()) {
 	g.mu.Lock()
 	g.onCommissioned = fn
@@ -543,20 +536,25 @@ func (g *GeneralCommissioning) SetCommissioningCompleteSessionCloser(fn func()) 
 	g.mu.Unlock()
 }
 
-// SetOnCommissioningComplete replaces the commissioning-complete hook after
-// construction. It runs after a successful CommissioningComplete has
-// committed ([GeneralCommissioning.SetFailSafeCommit]) and disarmed the
-// fail-safe. Mirrors chip's CommissioningComplete handler, which commits
-// the pending fabric, disarms the fail-safe and then posts the
-// commissioning-complete event
+// OnCommissioningComplete registers fn to run after a successful
+// CommissioningComplete — the bridge's wiring ends the open commissioning
+// window there, so a pair-completion closes it — has committed ([GeneralCommissioning.SetFailSafeCommit])
+// and disarmed the fail-safe, and returns the function that removes it.
+// Mirrors chip's CommissioningComplete handler, which commits the pending
+// fabric, disarms the fail-safe and then posts the commissioning-complete
+// event
 // (src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:545,
-// :559-560 at 6170af84). The node facade wires a handler of its own in a
-// separate slot, which runs first; this one is the host's and replacing it
-// leaves the facade's in place.
-func (g *GeneralCommissioning) SetOnCommissioningComplete(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
-	g.mu.Lock()
-	g.onCommissioningComplete = fn
-	g.mu.Unlock()
+// :559-560 at 6170af84).
+//
+// The callbacks run inline on the invoke's goroutine, without the
+// cluster's lock, in registration order; a callback that panics is logged
+// and the next one still runs (ADR 0025 principles 8 and 10). A second
+// registration adds to the first, never replaces it: the node facade
+// registers its own at construction, before a host can reach the server
+// ([node.Node.Root]), so the facade's runs first and a host cannot remove
+// it. A nil fn registers nothing; stop is idempotent.
+func (g *GeneralCommissioning) OnCommissioningComplete(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) (stop func()) {
+	return g.commissioningComplete.add(fn)
 }
 
 // SetIsCommissioningWindowOpen wires the commissioning-window predicate used
@@ -1370,7 +1368,6 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// success path and matter.js GeneralCommissioningServer.ts state mutation
 	// on CommissioningComplete.
 	g.dataVersion.Bump()
-	hook := chainFabricHooks(g.facadeOnCommissioningComplete, g.onCommissioningComplete)
 	commissioned := g.onCommissioned
 	closePASE := g.completeSessionCloser
 	// The hooks run without the lock — they may take arbitrary locks
@@ -1379,10 +1376,10 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	g.mu.Unlock()
 	return CommissioningCompleteResponse{ErrorCode: CommissioningErrorOK}, func() {
 		// The window's end and the PASE sessions' clearing are deferred,
-		// in that order, so a host hook that panics skips neither — the
-		// fail-safe is already disarmed and its closer will not run — and
-		// the panic goes on to the caller after them (review of PR A, low 2
-		// of Fable's read).
+		// in that order, so they run after the commissioning-complete
+		// callbacks whatever those do — the fail-safe is already disarmed
+		// and its closer will not run. A callback's panic is contained by
+		// the emission and logged (review of PR A, low 2 of Fable's read).
 		//
 		// Step 4 of the commissioning's completion: the PASE sessions
 		// still established are cleared, at once and before the response
@@ -1403,15 +1400,13 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		if commissioned != nil {
 			defer commissioned()
 		}
-		if hook != nil {
-			// chip's CommissioningWindowManager auto-closes the open
-			// enhanced-commissioning window on a successful
-			// CommissioningComplete (Matter §11.20.6.1). Wire the same
-			// behaviour via the daemon-supplied hook so the window does
-			// not stay open until its full timeout (typ. 180s) and admit
-			// a second, unintended fabric.
-			hook(ctx, sessFabric)
-		}
+		// chip's CommissioningWindowManager auto-closes the open
+		// enhanced-commissioning window on a successful
+		// CommissioningComplete (Matter §11.20.6.1). Wire the same
+		// behaviour via the daemon-supplied hook so the window does
+		// not stay open until its full timeout (typ. 180s) and admit
+		// a second, unintended fabric.
+		g.commissioningComplete.emit(ctx, g.logger(), "commissioning_complete", sessFabric)
 	}, nil
 }
 

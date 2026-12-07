@@ -31,10 +31,11 @@ release cadence never leaks into the host.
 `bridge` depends on every other device-side package and on no host type;
 the host hands it a topology through a `Snapshotter` callback. Every
 collaborator beyond its constructor arguments arrives through an
-`Attach…`/`Set…` call, and an unattached port is a no-op — a half-wired
-bridge still answers, wrongly. The package doc of
+`Attach…`/`Set…` call; `Start` refuses a bridge without a required port,
+before it binds a socket, and an optional port left unattached costs its
+feature. The package doc of
 [`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go) lists every port in call order,
-with what skipping it costs. `node` does that wiring for you from one
+required or optional, with what skipping an optional one costs. `node` does that wiring for you from one
 `node.Config`: the root endpoint, the Aggregator, persistence,
 commissioning windows, OTA, the client stack. Start with `node`; drop to
 `bridge` only when you need a port `node` does not expose.
@@ -123,10 +124,8 @@ matter.js* register row (`surface.AheadSet`; Thermostat TEVT, the
 root's TimeSynchronization features, the Thread NetworkCommissioning
 variant) unless `surface.Policies.Extensions` enables that row
 (`surface.ErrExtensionNotEnabled`). A row matter.js caught up with closes,
-and its ID is retired (`surface.RetiredExtensions`): accepted for the
-deprecation window, it selects nothing and is left out of the policies'
-digest and report; otherwise the zero-value policies keep
-everything, so a node that selects no ahead element composes as it did
+and its ID leaves `node.AheadRows` in the same release; otherwise the
+zero-value policies keep everything, so a node that selects no ahead element composes as it did
 before. The second built-in policy composes at a specification level
 (`surface.Policies.Level`, the daemon's `--spec-level`): a Matter revision
 matter.js has shipped, whose table (`schema.Levels`, `schema/levels_gen.go`)

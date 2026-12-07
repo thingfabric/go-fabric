@@ -34,10 +34,18 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 		{"Health.Interval 0", func(c *node.Config) { c.Health = &node.Health{} }, false},
 		{"Network.InterfaceCheck 1ms", func(c *node.Config) { c.Network.InterfaceCheck = time.Millisecond }, true},
 		{"Network.InterfaceCheck off", func(c *node.Config) { c.Network.InterfaceCheck = -1 }, false},
-		{"OTA.HTTPSMaxImageSize negative", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x", HTTPSMaxImageSize: -1} }, true},
-		{"OTA.HTTPSIdleTimeout negative", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x", HTTPSIdleTimeout: -1} }, true},
-		{"OTA.AnnouncedUpdateQueryDelay negative", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x", AnnouncedUpdateQueryDelay: &neg} }, true},
-		{"OTA.AnnouncedUpdateQueryDelay 0", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x", AnnouncedUpdateQueryDelay: &zero} }, false},
+		{"OTA.HTTPSMaxImageSize negative", func(c *node.Config) {
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), HTTPSMaxImageSize: -1}
+		}, true},
+		{"OTA.HTTPSIdleTimeout negative", func(c *node.Config) {
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), HTTPSIdleTimeout: -1}
+		}, true},
+		{"OTA.AnnouncedUpdateQueryDelay negative", func(c *node.Config) {
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), AnnouncedUpdateQueryDelay: &neg}
+		}, true},
+		{"OTA.AnnouncedUpdateQueryDelay 0", func(c *node.Config) {
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), AnnouncedUpdateQueryDelay: &zero}
+		}, false},
 		{"ProductDescription.DeviceType unknown", func(c *node.Config) { c.ProductDescription.DeviceType = 0xFFFE }, true},
 		{"ProductDescription.DeviceType OnOffLight", func(c *node.Config) { c.ProductDescription.DeviceType = 0x0100 }, false},
 		{"Network.MDNS.HostName with .local", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, "bridge.local" }, true},

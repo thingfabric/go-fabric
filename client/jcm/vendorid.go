@@ -299,7 +299,7 @@ func verifyChain(noc, icac, rootPublicKey []byte) error {
 	if len(icac) == 0 {
 		icac = nil
 	}
-	if _, err := v.VerifyAndExtractPubKey(noc, icac); err != nil {
+	if _, err := v.Verify(noc, icac); err != nil {
 		return fmt.Errorf("jcm: NOC chain: %w", err)
 	}
 	return nil

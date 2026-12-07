@@ -51,14 +51,16 @@ func (b *Bridge) gauge(name string, value int64) {
 // panicRecovered is the listeners' panic hook: one recovered panic.
 func (b *Bridge) panicRecovered() { b.count(contract.MetricPanicsRecovered) }
 
-// sessionCounter is the optional capability of a [SessionRegistry] to
-// count its sessions (secure/operational.Manager.Active).
-type sessionCounter interface{ Active() int }
+// SessionCounter is the optional capability of a [SessionRegistry] to
+// count its sessions (secure/operational.Manager.Active): the
+// sessions.open gauge of the metrics port reads it; a registry without
+// it leaves the gauge unset.
+type SessionCounter interface{ Active() int }
 
 // sessionCounterRef holds the attached registry's counter, nil when the
 // registry does not count; atomic so the close hook, which may run under
 // the bridge's lock, never takes it.
-type sessionCounterRef struct{ c sessionCounter }
+type sessionCounterRef struct{ c SessionCounter }
 
 // recordSessionsOpen sets the sessions.open gauge from the session
 // registry, when a port is attached and the registry counts.

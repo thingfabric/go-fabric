@@ -687,7 +687,7 @@ func TestPaseHandlerProvider_ProviderInvokedPerOpcode(t *testing.T) {
 	})
 }
 
-// ─── sigma1Replied TTL-reap via SetOnEvict ────────────────────────────────────
+// ─── sigma1Replied TTL-reap via OnEvict ───────────────────────────────────────
 
 // TestSigma1Replied_PrunedOnSigma3 verifies the existing path: a successful
 // Sigma3 receive on an exchange calls forgetSigma1Replied so the dedupe entry
@@ -731,7 +731,7 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 // TTL-reap path for aborted CASE exchanges (Sigma1 arrived, Sigma3 never
 // came).
 //
-// SetOnEvict wires forgetSigma1Replied as the eviction callback. When the
+// AttachCaseHandlerProvider registers ForgetSigma1Replied as the eviction observer. When the
 // TTL reaper drops a stale caseEntry, the callback must be called so the
 // corresponding sigma1Replied entry is pruned as well.
 func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
@@ -741,9 +741,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 
 		// Wire the provider with a short TTL.
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return nil })
-		// SetOnEvict wires bridge.forgetSigma1Replied.
-		provider.SetOnEvict(b.forgetSigma1Replied)
-		b.AttachCaseHandlerProvider(provider.Resolve)
+		b.AttachCaseHandlerProvider(provider)
 
 		const exch = uint16(88)
 		// Simulate: Sigma1 arrived, populating sigma1Replied.
@@ -764,7 +762,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 		_, present := b.sigma1Replied[onExchange(datatype.ExchangeID(exch))]
 		b.mu.RUnlock()
 		if present {
-			t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — SetOnEvict callback not fired")
+			t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — eviction observer not fired")
 		}
 	})
 }

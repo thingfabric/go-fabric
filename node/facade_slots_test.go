@@ -15,13 +15,14 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// TestHostHooksAddToTheFacades (R2-P5-apinode-07): a host that sets the
-// public slot of the hooks the facade wires — the window's transition hook,
-// GeneralCommissioning's commissioning-complete hook, OperationalCredentials'
-// fabric-removed and fabric-updated hooks — adds to the facade's handler and
+// TestHostHooksAddToTheFacades (R2-P5-apinode-07): a host that registers a
+// callback on the events the facade observes — the window's OnTransition,
+// GeneralCommissioning's OnCommissioningComplete, OperationalCredentials'
+// OnFabricRemoved and OnFabricUpdated — adds to the facade's handler and
 // runs after it: the facade still announces the window, reports the
-// commissioning and removes the fabric. Before, the host's Set… replaced the
-// facade's handler.
+// commissioning and removes the fabric. A second host callback adds to the
+// first instead of replacing it, and a host callback that panics stops
+// neither the facade's removal nor the host callback after it.
 func TestHostHooksAddToTheFacades(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -38,10 +39,12 @@ func TestHostHooksAddToTheFacades(t *testing.T) {
 	cfg.Observers.OnCommissioningComplete = func(datatype.FabricIndex) { record("facade complete") }
 	cfg.Observers.OnFabricRemoved = func(node.FabricInfo) { record("facade removed") }
 	n := newNode(t, cfg)
-	n.Bridge().CommissioningWindow().SetTransitionHook(func() { record("host transition") })
-	n.Root().GeneralCommissioning.SetOnCommissioningComplete(func(context.Context, datatype.FabricIndex) { record("host complete") })
-	n.Root().OperationalCredentials.SetOnFabricRemoved(func(context.Context, datatype.FabricIndex) { record("host removed") })
-	n.Root().OperationalCredentials.SetOnFabricUpdated(func(context.Context, datatype.FabricIndex) { record("host updated") })
+	n.Bridge().CommissioningWindow().OnTransition(func() { record("host transition") })
+	n.Root().GeneralCommissioning.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { record("host complete") })
+	n.Root().OperationalCredentials.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { record("host removed") })
+	n.Root().OperationalCredentials.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { panic("host panics") })
+	n.Root().OperationalCredentials.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { record("host removed again") })
+	n.Root().OperationalCredentials.OnFabricUpdated(func(context.Context, datatype.FabricIndex) { record("host updated") })
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -60,11 +63,12 @@ func TestHostHooksAddToTheFacades(t *testing.T) {
 	if fabrics, err := n.FabricInfos(ctx); err != nil || len(fabrics) != 0 {
 		t.Fatalf("fabrics after RemoveFabric: %+v (%v)", fabrics, err)
 	}
-	waitLive(t, "the facade's complete and removed, each before the host's, and the host's transition", func() bool {
+	waitLive(t, "the facade's complete and removed, each before the host's, both host removals and the host's transition", func() bool {
 		mu.Lock()
 		got := append([]string(nil), events...)
 		mu.Unlock()
-		return before(got, "facade complete", "host complete") && before(got, "facade removed", "host removed") && contains(got, "host transition")
+		return before(got, "facade complete", "host complete") && before(got, "facade removed", "host removed") &&
+			before(got, "host removed", "host removed again") && contains(got, "host transition")
 	})
 }
 

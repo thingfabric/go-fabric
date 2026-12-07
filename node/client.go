@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -51,10 +50,12 @@ type ClientConfig struct {
 	// up in; nil opens one on the mDNS groups (discovery.Open), which the
 	// node closes on Stop. A Names the host supplies stays the host's.
 	Names *DiscoveryNames
-
-	// open, set through internal/nodeseam by fabrictest, opens the client
-	// socket in place of udp.New: a socket of the site's in-memory network.
-	open func() (*udp.Listener, error)
+	// OpenListener, when set, opens the client socket in place of binding
+	// Listen: a socket the host bound itself, a userspace one, or an
+	// in-memory network's (udp.NewFromConn). It is called once, when the
+	// stack is built; the stack closes what it returned when the node
+	// stops.
+	OpenListener func() (*udp.Listener, error)
 }
 
 // clientStack is the running client stack.
@@ -96,8 +97,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	}
 	var l *udp.Listener
 	var err error
-	if cfg.open != nil {
-		l, err = cfg.open()
+	if cfg.OpenListener != nil {
+		l, err = cfg.OpenListener()
 	} else {
 		l, err = udp.New(udp.Config{LocalAddr: listen, PreferIPv4: n.cfg.Network.PreferIPv4, Logger: n.logger})
 	}
@@ -238,9 +239,8 @@ type peerClient struct {
 	mu     sync.Mutex
 	cs     *clientStack
 	closed bool
-	// template is the stack's configuration: the zero value (an ephemeral
-	// socket, a DNS-SD cache of its own) unless a site set it
-	// (internal/nodeseam.UsePeerClient).
+	// template is the stack's configuration ([Config].PeerClient); the
+	// operational resolver puts the cache it opened into it.
 	template ClientConfig
 }
 
@@ -344,7 +344,7 @@ func (cs *clientStack) close(ctx context.Context) {
 // resolution to the bridge's port: a [discovery.Names] implements
 // bridge.OperationalResolver itself. The cache is the configured client
 // stack's ([ClientConfig].Names, or the one that stack opened), else the
-// one a site gave the peer path (internal/nodeseam.UsePeerClient), else one
+// one the host gave the peer path ([Config].PeerClient), else one
 // the node opens now, keeps for its lifetime and closes at Stop — the peer
 // path's own stack, when built later, looks its peers up in it too. A
 // cache that cannot be opened leaves the port unattached: the former
@@ -352,7 +352,7 @@ func (cs *clientStack) close(ctx context.Context) {
 // ICD check-in finds no address beyond a live session's. A resolver the
 // host attached before Start stays, and the node opens no cache for it.
 func (n *Node) attachOperationalResolver() {
-	if attached, _ := bridgeseam.OperationalResolverAttached(n.br); attached {
+	if n.br.OperationalResolverAttached() {
 		return // the host's, attached before Start
 	}
 	n.peerClient.mu.Lock()

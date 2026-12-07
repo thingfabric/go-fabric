@@ -75,7 +75,7 @@ func TestCertificateAuthority2Tier(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Verifier().VerifyAndExtractPubKey(noc, nil); !errors.Is(err, mattercert.ErrNonOperationalNodeID) {
+		if _, err := c.Verifier().Verify(noc, nil); !errors.Is(err, mattercert.ErrNonOperationalNodeID) {
 			t.Fatalf("verify = %v, want ErrNonOperationalNodeID (OperationalNodeIdError)", err)
 		}
 	})
@@ -86,7 +86,7 @@ func TestCertificateAuthority2Tier(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Verifier().VerifyAndExtractPubKey(noc, nil); err != nil {
+		if _, err := c.Verifier().Verify(noc, nil); err != nil {
 			t.Fatalf("verify: %v", err)
 		}
 	})

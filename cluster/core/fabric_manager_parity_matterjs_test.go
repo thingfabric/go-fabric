@@ -159,7 +159,7 @@ func TestFabricManagerReplacingFabrics(t *testing.T) {
 		}
 		var seen *fabricManagerGroupState
 		var aclSeen []mstore.ACLEntry
-		r.oc.SetOnFabricUpdated(func(ctx context.Context, idx datatype.FabricIndex) {
+		r.oc.OnFabricUpdated(func(ctx context.Context, idx datatype.FabricIndex) {
 			s := r.groupState(ctx, t)
 			seen = &s
 			aclSeen, _ = r.fs.ListACL(ctx, idx)

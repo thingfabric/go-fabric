@@ -290,13 +290,13 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 	var hookFabricIndex datatype.FabricIndex
 	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{
 		SupportedFabrics: 5,
-		OnFabricRemoved: func(_ context.Context, fi datatype.FabricIndex) {
-			hookFabricIndex = fi
-		},
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
+	oc.OnFabricRemoved(func(_ context.Context, fi datatype.FabricIndex) {
+		hookFabricIndex = fi
+	})
 
 	// Insert a fabric directly into the store.
 	idx, err := s.AddFabric(ctx, newFabricForTest(60))
@@ -731,11 +731,11 @@ func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 			heldAtLeaving = gerr == nil
 			order = append(order, "leaving")
 		},
-		OnFabricRemoved: func(_ context.Context, _ datatype.FabricIndex) { order = append(order, "removed") },
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
+	oc.OnFabricRemoved(func(_ context.Context, _ datatype.FabricIndex) { order = append(order, "removed") })
 	idx, err := s.AddFabric(ctx, newFabricForTest(61))
 	if err != nil {
 		t.Fatalf("AddFabric: %v", err)

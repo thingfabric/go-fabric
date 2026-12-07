@@ -40,6 +40,28 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
+// registryDefaults is the inert part of a [SessionRegistry] a test fake
+// embeds: no fabric-wide close, no close observation, no attestation
+// challenge, no adoption, no session listing. A fake that needs one of
+// them defines its own.
+type registryDefaults struct{}
+
+func (registryDefaults) CloseFabric(datatype.FabricIndex) {}
+
+func (registryDefaults) CloseFabricExcept(datatype.FabricIndex, datatype.SessionID) {}
+
+func (registryDefaults) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
+
+func (registryDefaults) AttestationChallengeFor(datatype.SessionID) ([]byte, bool) {
+	return nil, false
+}
+
+func (registryDefaults) AdoptFabricIndex(datatype.SessionID, datatype.FabricIndex) error {
+	return nil
+}
+
+func (registryDefaults) Sessions() []operational.SessionInfo { return nil }
+
 // fakeSessionRegistry implements SessionRegistry plus both optional
 // self-wiring capabilities.
 type fakeSessionRegistry struct {
@@ -49,6 +71,8 @@ type fakeSessionRegistry struct {
 	reannounce   func(fabricIndex datatype.FabricIndex)
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
+	// closeObservers counts the OnSessionClose registrations.
+	closeObservers int
 	// closedSig, when set before the registry is in use, receives every
 	// closed session id (without blocking: a full channel drops it) — the
 	// event a test on kernel sockets waits on instead of polling closed.
@@ -78,6 +102,34 @@ func (f *fakeSessionRegistry) CloseAllGraceful(deadline time.Time) int {
 	}
 	return 0
 }
+
+// OnSessionClose records the observer; the fake's Close does not run it
+// (a test that needs the observers uses an operational.Manager).
+func (f *fakeSessionRegistry) OnSessionClose(fn func(datatype.SessionID)) (stop func()) {
+	f.mu.Lock()
+	f.closeObservers++
+	f.mu.Unlock()
+	return func() {}
+}
+
+// CloseFabric closes nothing: the fake holds no sessions by fabric.
+func (f *fakeSessionRegistry) CloseFabric(datatype.FabricIndex) {}
+
+// CloseFabricExcept closes nothing, as CloseFabric.
+func (f *fakeSessionRegistry) CloseFabricExcept(datatype.FabricIndex, datatype.SessionID) {}
+
+// AttestationChallengeFor names none: the fake holds no session keys.
+func (f *fakeSessionRegistry) AttestationChallengeFor(datatype.SessionID) ([]byte, bool) {
+	return nil, false
+}
+
+// AdoptFabricIndex moves nothing.
+func (f *fakeSessionRegistry) AdoptFabricIndex(datatype.SessionID, datatype.FabricIndex) error {
+	return nil
+}
+
+// Sessions lists none.
+func (f *fakeSessionRegistry) Sessions() []operational.SessionInfo { return nil }
 
 func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
 	f.mu.Lock()
@@ -437,80 +489,25 @@ func TestStop_SessionCloseBudgetCapsShutdown(t *testing.T) {
 	})
 }
 
-// countingAdvertiser wraps the in-memory Noop advertiser and counts
-// Publish calls so the reannounce trigger's republish is observable.
-type countingAdvertiser struct {
-	*mdns.Noop
-	mu       sync.Mutex
-	publishN int
-}
-
-func (c *countingAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
-	c.mu.Lock()
-	c.publishN++
-	c.mu.Unlock()
-	return c.Noop.Publish(ctx, svc)
-}
-
-func (c *countingAdvertiser) publishes() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.publishN
-}
-
-// TestTriggerSessionReannounce_RepublishesActiveRecords verifies the
-// broadcast-resume trigger re-publishes every active mDNS record
-// (matter.js DeviceAdvertiser.ts:132-149 serviceDisconnected resumes
-// broadcasting) and becomes a no-op once the bridge stopped
-// (ServerNetworkRuntime.ts:450-453 at db021da0 — no re-announces during
-// teardown).
-func TestTriggerSessionReannounce_RepublishesActiveRecords(t *testing.T) {
+// TestTriggerSessionReannounce_NoEventAfterStop: once the bridge stopped
+// the trigger is a no-op (ServerNetworkRuntime.ts:450-453 at db021da0 —
+// no re-announces during teardown).
+func TestTriggerSessionReannounce_NoEventAfterStop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		adv := &countingAdvertiser{Noop: mdns.NewNoop()}
-		b := startOn(t, newTestNet(), wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
-		ctx := t.Context()
-
-		if err := adv.Publish(ctx, mdns.Service{
-			InstanceName: "op-record",
-			ServiceType:  "_matter._tcp",
-			HostName:     "reannounce-test.local.",
-			Port:         5540,
-		}); err != nil {
-			t.Fatalf("Publish: %v", err)
-		}
-		before := adv.publishes()
-
-		b.triggerSessionReannounce(1)
-		settle(t, "the re-publish of the active records", func() bool { return adv.publishes() > before })
-		if adv.publishes() <= before {
-			t.Fatalf("Publish count = %d after trigger, want > %d (re-publish of active records)", adv.publishes(), before)
-		}
-
+		b, adv, _, _ := startedEventBridge(t, newTestNet())
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer stopCancel()
 		if err := b.Stop(stopCtx); err != nil {
 			t.Fatalf("Stop: %v", err)
 		}
-		// Stop withdrew the bridge's records; the advertiser holds one again
-		// (a host's shared advertiser may), so a re-announce would show.
-		if err := adv.Publish(ctx, mdns.Service{
-			InstanceName: "op-record",
-			ServiceType:  "_matter._tcp",
-			HostName:     "reannounce-test.local.",
-			Port:         5540,
-		}); err != nil {
-			t.Fatalf("Publish after Stop: %v", err)
-		}
-		after := adv.publishes()
 		b.triggerSessionReannounce(1)
 		// A re-announce runs on a goroutine the trigger counts in
-		// reannounces; once that has none, a re-publish the trigger started
-		// has happened (before review II, phase 5 a 50 ms sleep stood here,
-		// R2-P5-tassert-12).
+		// reannounces; once that has none, an event the trigger started
+		// has happened.
 		b.reannounces.Wait()
-		if adv.publishes() != after {
-			t.Errorf("trigger after Stop re-published records — must be a no-op during teardown")
+		if d, _ := adv.events(); len(d) != 0 {
+			t.Errorf("disconnected events %v after Stop — the trigger must be a no-op during teardown", d)
 		}
 	})
 }
@@ -571,7 +568,9 @@ func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 
-		// The mDNS re-announce that follows a teardown records KindDiscovery.
+		// The mDNS re-announce that follows a teardown records KindDiscovery
+		// for a fabric with an announced operational service.
+		b.AnnounceFabric(t.Context(), 1, [8]byte{0x01}, 0x11)
 		b.triggerSessionReannounce(1)
 
 		kinds := map[diagevent.Kind]bool{}
@@ -626,6 +625,7 @@ func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventA
 	serveOn(t, b, n)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

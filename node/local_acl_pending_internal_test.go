@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -22,7 +23,6 @@ func TestLocalOperateEntrySkipsAFabricAnAddNOCHasNotCommitted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := memstore.New()
-	n := &Node{st: st, logger: slog.New(slog.DiscardHandler)}
 	add := func(id uint64, pending store.FabricPending) datatype.FabricIndex {
 		idx, err := st.AddFabric(ctx, store.FabricRecord{
 			FabricID: datatype.FabricID(id), NodeID: 2, Pending: pending,
@@ -34,13 +34,18 @@ func TestLocalOperateEntrySkipsAFabricAnAddNOCHasNotCommitted(t *testing.T) {
 		return idx
 	}
 	pending, committed := add(1, store.FabricPendingAdd), add(2, store.FabricCommitted)
-	if n.addLocalOperateEntryLocked(ctx, pending, 1, 0x0029, "test") {
+	acl, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &Node{st: st, logger: slog.New(slog.DiscardHandler), root: &RootClusters{AccessControl: acl}}
+	if n.addLocalOperateEntry(ctx, pending, 1, 0x0029, "test") {
 		t.Error("the node's entry was stored on a fabric AddNOC has not committed")
 	}
 	if acl, err := st.ListACL(ctx, pending); err != nil || len(acl) != 0 {
 		t.Errorf("the pending fabric's ACL %v, %v; want it untouched", acl, err)
 	}
-	if !n.addLocalOperateEntryLocked(ctx, committed, 1, 0x0029, "test") {
+	if !n.addLocalOperateEntry(ctx, committed, 1, 0x0029, "test") {
 		t.Error("a committed fabric did not get the node's entry")
 	}
 }

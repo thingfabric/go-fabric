@@ -24,16 +24,17 @@ type nocSubjectVerifier struct {
 	cats    map[string][]uint32
 }
 
-func (v nocSubjectVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
-	id, ok := v.nodeIDs[string(noc)]
-	if !ok {
-		return 0, errors.New("test verifier: no node id for noc fixture")
+func (v nocSubjectVerifier) Verify(noc, icac []byte) (PeerIdentity, error) {
+	id, err := v.testVerifier.Verify(noc, icac)
+	if err != nil {
+		return PeerIdentity{}, err
 	}
-	return datatype.NodeID(id), nil
-}
-
-func (v nocSubjectVerifier) PeerCATsFromNOC(noc []byte) ([]uint32, error) {
-	return v.cats[string(noc)], nil
+	nodeID, ok := v.nodeIDs[string(noc)]
+	if !ok {
+		return PeerIdentity{}, errors.New("test verifier: no node id for noc fixture")
+	}
+	id.NodeID, id.CATs = datatype.NodeID(nodeID), v.cats[string(noc)]
+	return id, nil
 }
 
 // newTestNOC returns a fresh uncompressed P-256 public key usable as a

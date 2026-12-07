@@ -28,7 +28,7 @@ import (
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts, released
 // since #5044 (no forward gate at db91886c); the server mirrors that
 // implementation, selected by the feature bit alone (the extension
-// BD-chip-Thermostat-Schedules is retired). The SchedulePort, the device's own storage of its
+// BD-chip-Thermostat-Schedules is gone). The SchedulePort, the device's own storage of its
 // programs, has no matter.js counterpart; it follows connectedhomeip's
 // ThermostatSchedules::Delegate.
 

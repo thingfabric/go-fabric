@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -111,8 +110,8 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(s.srv)
-	defer tx.Close()
+	tx := s.srv.Begin()
+	defer tx.Commit()
 	s.publish(tx, contract.OriginHostSet, stored)
 	if alarmsMoved && s.hasAlarms() {
 		s.alarmsStateChanged()

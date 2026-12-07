@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/transport"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 func init() {
@@ -37,15 +36,6 @@ func init() {
 		}
 		r := br.newConnReceiver(c)
 		return r.deliver, r.close, r.wait, true
-	}
-
-	bridgeseam.UseListener = func(b any, open func() (*udp.Listener, error)) bool {
-		br, ok := b.(*Bridge)
-		if !ok || br == nil || open == nil || br.cfg.TCP.Incoming || br.startClaim.Load() {
-			return false
-		}
-		br.openUDP.Store(&open)
-		return true
 	}
 
 	bridgeseam.AckPumpTick = func(b any, now time.Time) (int, bool) {

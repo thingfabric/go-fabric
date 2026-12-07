@@ -78,11 +78,11 @@ func TestRootAndNOCRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.Verifier().VerifyAndExtractPubKey(nocBytes, nil)
+	got, err := c.Verifier().Verify(nocBytes, nil)
 	if err != nil {
-		t.Fatalf("VerifyAndExtractPubKey: %v", err)
+		t.Fatalf("Verify: %v", err)
 	}
-	gotBytes, _ := got.Bytes()
+	gotBytes, _ := got.PublicKey.Bytes()
 	if !bytes.Equal(gotBytes, pub) {
 		t.Fatal("NOC public key differs")
 	}
@@ -126,8 +126,8 @@ func TestICACChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Verifier().VerifyAndExtractPubKey(nocBytes, c.ICACCert()); err != nil {
-		t.Fatalf("VerifyAndExtractPubKey: %v", err)
+	if _, err := c.Verifier().Verify(nocBytes, c.ICACCert()); err != nil {
+		t.Fatalf("Verify: %v", err)
 	}
 	noc := decode(t, nocBytes)
 	if !bytes.Equal(noc.SerialNumber, []byte{2}) || noc.Issuer.MatterICACID != 1 || !bytes.Equal(noc.Extensions.AuthorityKeyID, icac.Extensions.SubjectKeyID) {
@@ -174,7 +174,7 @@ func TestStoreSaveAndLoad(t *testing.T) {
 	if !bytes.Equal(decode(t, noc).SerialNumber, []byte{2}) {
 		t.Fatal("the loaded counter was not continued")
 	}
-	if _, err := first.Verifier().VerifyAndExtractPubKey(noc, nil); err != nil {
+	if _, err := first.Verifier().Verify(noc, nil); err != nil {
 		t.Fatalf("a NOC of the loaded CA does not verify against the first: %v", err)
 	}
 

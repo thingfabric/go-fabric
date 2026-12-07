@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"sync/atomic"
 	"testing"
@@ -59,7 +60,8 @@ func commissionedKeeperNode(t *testing.T, adv Advertiser) (*Node, *clocktest.Fak
 		t.Fatal(err)
 	}
 	n := newMDNSTestNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
+	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+	if err := n.Start(ctx); err != nil && !errors.Is(err, ErrStartIncomplete) {
 		t.Fatal(err)
 	}
 	if n.Window().Open {

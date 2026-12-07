@@ -5,37 +5,39 @@ package operational
 
 import (
 	"errors"
+	"slices"
 	"testing"
-
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 )
 
-// TestSessionSeamOpenEstablishingAndComplete: the node facade's install of a
-// responder session through the seam (P2-J, decision 312) puts it under its
-// stake's id establishing, and the completion hook establishes it once; a
-// manager, stake or entry of another type is refused.
-func TestSessionSeamOpenEstablishingAndComplete(t *testing.T) {
+// TestOpenEstablishingAndComplete: the public install of a responder
+// session establishing puts it under its stake's id, out of the listing
+// until CompleteEstablishment establishes it once; a released stake
+// installs nothing (ErrStakeLost), and a session closed while it was
+// establishing never becomes established (matter.js NodeSession.ts:241-251).
+func TestOpenEstablishingAndComplete(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	got, err := sessionseam.OpenEstablishing(m, s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1))
+	e, err := m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1))
 	if err != nil {
 		t.Fatalf("OpenEstablishing: %v", err)
 	}
-	e, ok := got.(*Entry)
-	if !ok || e.SessionID != s.ID {
-		t.Fatalf("OpenEstablishing = %+v, want an entry under the stake's id %#x", got, s.ID)
+	if e.SessionID != s.ID {
+		t.Fatalf("OpenEstablishing installed under %#x, want the stake's id %#x", e.SessionID, s.ID)
 	}
 	m.mu.Lock()
 	establishing := e.establishing
 	m.mu.Unlock()
 	if !establishing {
-		t.Fatal("the seam's install is not establishing")
+		t.Fatal("OpenEstablishing's install is not establishing")
 	}
-	if !sessionseam.CompleteEstablishment(m, e) {
+	if slices.ContainsFunc(m.Sessions(), func(i SessionInfo) bool { return i.SessionID == e.SessionID }) {
+		t.Fatal("an establishing session is listed")
+	}
+	if !m.CompleteEstablishment(e) {
 		t.Fatal("CompleteEstablishment of the establishing entry completed nothing")
 	}
 	m.mu.Lock()
@@ -44,15 +46,32 @@ func TestSessionSeamOpenEstablishingAndComplete(t *testing.T) {
 	if establishing {
 		t.Fatal("the entry is still establishing after its completion")
 	}
+	if !slices.ContainsFunc(m.Sessions(), func(i SessionInfo) bool { return i.SessionID == e.SessionID }) {
+		t.Fatal("the established session is not listed")
+	}
 
-	if _, err := sessionseam.OpenEstablishing(struct{}{}, s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(2)); !errors.Is(err, errSeamManager) {
-		t.Fatalf("OpenEstablishing with a non-manager: %v, want errSeamManager", err)
+	lost, err := m.AllocateStake()
+	if err != nil {
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	if _, err := sessionseam.OpenEstablishing(m, struct{}{}, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(3)); !errors.Is(err, errSeamStake) {
-		t.Fatalf("OpenEstablishing with a non-stake: %v, want errSeamStake", err)
+	m.ReleaseStake(lost)
+	if _, err := m.OpenEstablishing(lost, 1, 0x10, 0x21, 0x2001, nil, closeParityKeys(2)); !errors.Is(err, ErrStakeLost) {
+		t.Fatalf("OpenEstablishing under a released stake: %v, want ErrStakeLost", err)
 	}
-	if sessionseam.CompleteEstablishment(struct{}{}, e) || sessionseam.CompleteEstablishment(m, struct{}{}) {
-		t.Fatal("CompleteEstablishment with a wrong type completed something")
+
+	closing, err := m.AllocateStake()
+	if err != nil {
+		t.Fatalf("AllocateStake: %v", err)
+	}
+	c, err := m.OpenEstablishing(closing, 1, 0x10, 0x22, 0x2002, nil, closeParityKeys(3))
+	if err != nil {
+		t.Fatalf("OpenEstablishing: %v", err)
+	}
+	if !m.CloseEntry(c) {
+		t.Fatal("CloseEntry of the establishing entry closed nothing")
+	}
+	if m.CompleteEstablishment(c) {
+		t.Fatal("CompleteEstablishment of a session closed while establishing = true")
 	}
 }
 

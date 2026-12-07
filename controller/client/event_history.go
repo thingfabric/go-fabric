@@ -15,7 +15,7 @@ const DefaultEventHistory = 100
 
 // RecordedEvent is one event a node's history holds: the event as the peer
 // reported it and Decoded, its payload decoded through the event's
-// definition — what [Hooks].Event receives as value: the raw
+// definition — what [Node.OnEvent] receives as value: the raw
 // [spec.Node] when the cluster or event has no definition, nil without a
 // payload.
 type RecordedEvent struct {
@@ -101,7 +101,7 @@ func (h *eventHistory) query(since datatype.EventNumber, limit int) []RecordedEv
 	return out
 }
 
-// EventHistory returns the events the node delivered to [Hooks].Event —
+// EventHistory returns the events the node delivered to [Node.OnEvent] —
 // the default subscription's, its bootstrap read's and the
 // newly-commissioned read's — whose number is since or later, oldest
 // first; with limit > 0 only the newest limit of them. The history holds

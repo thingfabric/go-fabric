@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -111,7 +113,9 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 // fabric table holds a fabric that cannot load its CASE identity is a
 // broken commissioned node, not a new one — Start advertises no
 // commissionable record (matter.js asks whether the fabric table is
-// empty, CommissioningServer enterCommissionableMode).
+// empty, CommissioningServer enterCommissionableMode). Start says so: it
+// returns ErrStartIncomplete with the fabric's failed load, and the node
+// runs (review #110).
 func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	ctx := context.Background()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
@@ -125,8 +129,12 @@ func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 	cfg := minimalConfig(db)
 	cfg.Advertiser = adv
 	n := newNode(t, cfg)
-	if err := n.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
+	err := n.Start(ctx)
+	if !errors.Is(err, node.ErrStartIncomplete) || !strings.Contains(err.Error(), "not opened for commissioning") {
+		t.Fatalf("Start = %v, want ErrStartIncomplete naming the window it did not open", err)
+	}
+	if n.LocalAddr() == "" {
+		t.Fatal("the incomplete Start left the node not serving")
 	}
 	// Decided in Start, as in TestCommissioningBlockedUncommissioned.
 	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen() {

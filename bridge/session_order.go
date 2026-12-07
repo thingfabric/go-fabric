@@ -4,10 +4,9 @@
 package bridge
 
 import (
-	"context"
 	"net"
 
-	"thingfabric.dev/go-fabric/internal/specseam"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 )
 
 // A session's messages are handled in the order they arrive. The UDP
@@ -29,31 +28,21 @@ import (
 // time. A handler that sends and then waits for the peer's answer on the
 // same session —
 // a chunked report waiting for its StatusResponse, the subscription priming
-// loop — releases its turn first (leaveSessionOrder), so the answer it
+// loop — releases its turn first (internal/sessionturn.Leave), so the answer it
 // waits for is not queued behind it. Unsecured messages (the PASE / CASE
 // handshakes, session id 0) are queued by the node id of their initiator,
 // so one initiator's counters reach its unsecured window in arrival order
 // (message.SessionOrderKey; review II, N3-coord-1); group messages, which
 // the bridge serialises itself, are not queued.
 
-type sessionTurnKey struct{}
-
-// A cluster server's handler that waits for something other than the
-// session's next message releases the turn through the seam (decision 744:
-// a held WebRTC signal, cluster/camera Requestor.HoldUnknownSignals).
-func init() { specseam.LeaveSessionTurn = leaveSessionOrder }
+// The turn travels in the dispatch context (internal/sessionturn.With); a
+// cluster server's handler that waits for something other than the
+// session's next message releases it the same way (decision 744: a held
+// WebRTC signal, cluster/camera Requestor.HoldUnknownSignals).
 
 // handleOrderedDatagram is the ordered listener's handler: the dispatch
 // context carries the release of the session's turn.
 func (b *Bridge) handleOrderedDatagram(buf []byte, src *net.UDPAddr, release func()) {
-	ctx := context.WithValue(b.handlerContext(), sessionTurnKey{}, release)
+	ctx := sessionturn.With(b.handlerContext(), release)
 	_ = b.receive(ctx, buf, b.udpConn(src))
-}
-
-// leaveSessionOrder hands the session's turn to its next message: called
-// before a handler waits for the peer's answer on the same session.
-func leaveSessionOrder(ctx context.Context) {
-	if release, ok := ctx.Value(sessionTurnKey{}).(func()); ok {
-		release()
-	}
 }

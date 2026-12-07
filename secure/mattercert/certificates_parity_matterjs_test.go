@@ -94,7 +94,7 @@ func TestCertificatesGeneratesTheCorrectASN1Bytes(t *testing.T) {
 
 // TestCertificatesVerifiesCertificates is the describe "verifies
 // certificates" (CertificatesTest.ts:341). Rcac.verify is ValidateRCAC; a
-// NOC chain is Verifier.VerifyAndExtractPubKey. Go verifies an ICAC only as
+// NOC chain is Verifier.Verify. Go verifies an ICAC only as
 // a NOC's issuer, so "verify intermediate certificate via ROOT" checks the
 // ICAC's signature against the root key, the step Icac.verify ends with.
 // The fabricId cases mutate the decoded ICAC in memory as matter.js mutates
@@ -120,8 +120,8 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 			}
 			if set.icacTLV == "" {
 				t.Run("verify operational certificate via ROOT only", func(t *testing.T) {
-					if _, err := v.VerifyAndExtractPubKey(certificatesHex(t, set.nocTLV), nil); err != nil {
-						t.Fatalf("VerifyAndExtractPubKey: %v", err)
+					if _, err := v.Verify(certificatesHex(t, set.nocTLV), nil); err != nil {
+						t.Fatalf("Verify: %v", err)
 					}
 				})
 				return
@@ -136,8 +136,8 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 				}
 			})
 			t.Run("verify operational certificate via ICAC and ROOT", func(t *testing.T) {
-				if _, err := v.VerifyAndExtractPubKey(certificatesHex(t, set.nocTLV), certificatesHex(t, set.icacTLV)); err != nil {
-					t.Fatalf("VerifyAndExtractPubKey: %v", err)
+				if _, err := v.Verify(certificatesHex(t, set.nocTLV), certificatesHex(t, set.icacTLV)); err != nil {
+					t.Fatalf("Verify: %v", err)
 				}
 			})
 			// nocIssuerKey is Noc.verify's issuer choice (Noc.ts:170-186):
@@ -428,7 +428,7 @@ func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewVerifierFromCertificate: %v", err)
 				}
-				_, err = v.VerifyAndExtractPubKey(nocRaw, icac)
+				_, err = v.Verify(nocRaw, icac)
 				return err
 			}
 			if err := verifyWithRoot(noc.Subject.MatterFabricID); err != nil {

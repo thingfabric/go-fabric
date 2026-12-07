@@ -4,6 +4,7 @@
 package attestation
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"fmt"
 )
@@ -72,21 +73,18 @@ func Trust(mode TrustMode, snapshot, online PAAStore) PAAStore {
 
 // Layered is a [PAAStore] over several: a root or CD signer is the first
 // layer's that has it; test certificates are accepted when a layer
-// accepts them. It is [Revocations] through every layer that is one — a
-// layer that is none (a snapshot, a static store) never answers a
-// revocation question, so a root found in it is still checked against the
-// online store's CRLs.
+// accepts them. Every layer is asked about a revocation — one without
+// revocation information (a snapshot, a static store: [NoRevocationCheck])
+// answers "not revoked", so a root found in it is still checked against
+// the online store's CRLs.
 type Layered []PAAStore
 
-var (
-	_ PAAStore    = Layered(nil)
-	_ Revocations = Layered(nil)
-)
+var _ PAAStore = Layered(nil)
 
 // PAA implements [PAAStore].
-func (l Layered) PAA(skid []byte) (PAA, bool) {
+func (l Layered) PAA(ctx context.Context, skid []byte) (PAA, bool) {
 	for _, s := range l {
-		if p, ok := s.PAA(skid); ok {
+		if p, ok := s.PAA(ctx, skid); ok {
 			return p, true
 		}
 	}
@@ -104,29 +102,25 @@ func (l Layered) AcceptsTestCertificates() bool {
 }
 
 // CDSigner implements [PAAStore].
-func (l Layered) CDSigner(skid []byte) (*ecdsa.PublicKey, bool) {
+func (l Layered) CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
 	for _, s := range l {
-		if k, ok := s.CDSigner(skid); ok {
+		if k, ok := s.CDSigner(ctx, skid); ok {
 			return k, true
 		}
 	}
 	return nil, false
 }
 
-// IsRevoked implements [Revocations]: every layer that is [Revocations]
-// is asked — a nested Layered included, whether or not it holds a revoker
-// itself. The certificate is revoked when any layer says so; otherwise a
-// lookup that failed in any layer is the answer (the first such error), so
-// a composition never turns a failed or unasked revocation check into
-// "not revoked". Without a revoking layer nothing is revoked.
-func (l Layered) IsRevoked(akid, serial []byte, issuerDN string) (bool, error) {
-	var firstErr error
+// IsRevoked implements [PAAStore]: every layer is asked — a nested
+// Layered included. The certificate is revoked when any layer says so;
+// otherwise a lookup that failed in any layer is the answer (the first
+// such error), so a composition never turns a failed revocation check
+// into "not revoked"; an ended ctx is an error as well. Without a layer
+// that checks, nothing is revoked.
+func (l Layered) IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error) {
+	firstErr := ctx.Err()
 	for _, s := range l {
-		r, ok := s.(Revocations)
-		if !ok {
-			continue
-		}
-		revoked, err := r.IsRevoked(akid, serial, issuerDN)
+		revoked, err := s.IsRevoked(ctx, akid, serial, issuerDN)
 		if revoked {
 			return true, nil
 		}

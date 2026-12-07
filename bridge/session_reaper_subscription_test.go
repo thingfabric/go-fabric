@@ -37,7 +37,7 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 		mu     sync.Mutex
 		closed []datatype.SessionID
 	)
-	sessions.SetOnSessionClose(func(id datatype.SessionID) {
+	sessions.OnSessionClose(func(id datatype.SessionID) {
 		subs.CloseSession(id)
 		mu.Lock()
 		closed = append(closed, id)

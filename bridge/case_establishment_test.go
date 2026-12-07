@@ -56,7 +56,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 				t.Fatal("no CASE adapter for the handshake")
 			}
 			rec := &completions{}
-			a.setOnCompletion(rec.hook)
+			a.SetOnEstablishmentCompletion(rec.hook)
 			if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err != nil {
 				t.Fatal(err)
 			}
@@ -146,11 +146,11 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 	rr.r.b.mu.RLock()
 	provider := rr.r.b.caseProvider
 	rr.r.b.mu.RUnlock()
-	a, _ := provider(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
+	a, _ := provider.Resolve(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
 	if a == nil {
 		t.Fatal("no CASE adapter for the resumption")
 	}
-	a.setOnCompletion(rec.hook)
+	a.SetOnEstablishmentCompletion(rec.hook)
 }
 
 // TestCASEResumeWaitsForSuccessUntilItsDeadline: a resumed session waits for

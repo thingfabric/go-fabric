@@ -55,7 +55,7 @@
 //     event, and the sweep of the sessions a camera holds for this
 //     controller that nothing here does;
 //   - the facade (service.go, session.go, capabilities.go,
-//     provider_route.go, reports.go): [Service.StartStream] and its
+//     provider_route.go, node_reports.go): [Service.StartStream] and its
 //     [Session] with the camera's signals, [Service.Snapshot],
 //     [Service.Capabilities], [Service.ReleaseStream], the raw [Provider]
 //     route and the [Observer].
@@ -63,7 +63,8 @@
 // The controller serves the requestor the cameras call back
 // (controller.Config.Camera) under its one operational identity; the
 // service needs outgoing TCP (controller.Config.TCP.Outgoing), since
-// ProvideOffer and ProvideAnswer carry the Large Message quality, and the
-// cameras' reports through a [Reports] installed on the controller's
-// configuration.
+// ProvideOffer and ProvideAnswer carry the Large Message quality. It
+// observes the cameras' reports on the controller's registry
+// (client.Registry.OnNode…) from [New] to its Close, in either order of
+// [New] and the start of the controller's nodes.
 package camera

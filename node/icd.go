@@ -330,11 +330,14 @@ func (i *ICD) OnModeChangeAsync(fn func(ICDModeEvent)) (unsubscribe func()) {
 
 // startICD enters active mode once the node's fabrics are announced: the
 // first Check-Ins go out (IcdManagementServer.ts:252-343, #online). A
-// node that is no ICD does nothing.
-func (n *Node) startICD(ctx context.Context) {
+// node that is no ICD does nothing. It returns the start's error, which
+// [Node.Start] reports in [ErrStartIncomplete].
+func (n *Node) startICD(ctx context.Context) error {
 	if srv := n.root.ICDManagement; srv != nil {
 		if err := srv.Start(ctx); err != nil {
 			n.logger.Warn("icd.start_failed", slog.Any("err", err))
+			return fmt.Errorf("node: ICD start: %w", err)
 		}
 	}
+	return nil
 }

@@ -192,7 +192,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(f *Fabric, cfg FabricConfig) (*
 		FabricID: f.FabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
 		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: cfg.OperationalSigner,
 	}
-	reissued, err := buildFabric(a.ca, bcfg, f.IPK, f.Identity.PrivateKey, newNOC)
+	reissued, err := buildFabric(a.ca, bcfg, f.IPK, f.key, newNOC)
 	if err != nil {
 		return nil, err
 	}

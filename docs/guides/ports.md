@@ -90,12 +90,14 @@ in the module.
 | Field | What it does | When nil or zero |
 | --- | --- | --- |
 | `Store` | `Path` (a SQLite file the node opens and closes), `DB`, or both `Credentials` and `Endpoints` | `New` refuses the configuration |
-| `Advertiser` | publishes the node over DNS-SD | the node's own `mdns.Responder`, shaped by `Network.MDNS`; with `Network.MDNS.Off` it is `mdns.NewNoop()`: nothing is discoverable, and the bridge logs `matter.mdns.commissioning_not_advertised` |
+| `Advertiser` | publishes the node over DNS-SD; its contract carries `Enabled`, the broadcast events matter.js drives — `ServiceConnected` (a CASE session ends the operational broadcast), `ServiceDisconnected` and `ServiceRetransmission` (a session teardown, a terminated subscription and an MRP retransmission resume it, for the session's fabric's operational service only) — `TriggerReannounce(ctx)` (`Node.TriggerReannounce`) and `Err`, the failure that stopped its network path (`Node.DiagnoseMDNS` reports it as `advertiser_failed`) | the node's own `mdns.Responder`, shaped by `Network.MDNS`; with `Network.MDNS.Off` it is `mdns.NewNoop()`, which implements the events empty: nothing is discoverable, and the bridge logs `matter.mdns.commissioning_not_advertised` |
 | `Attestation` | DAC, PAI and Certification Declaration; `Files` names them on disk and `New` loads them | the CSA test chain and test CD: pairable everywhere, not shippable |
 | `Health` | the listener probe on the node's clock; `Node.Health` returns the last verdict | no probe |
-| `OTA` (`OTAConfig`) | mounts the OTA Software Update Requestor; `Applier` carries out an update; `TransferProtocols` adds the HTTPS download, whose GET goes through `HTTPClient` | no requestor. A nil `Applier` is the facade's own, which validates the image and keeps it under `Dir/applied`. Empty `TransferProtocols` announces BDX alone, and a list without `OTADownloadBDXSynchronous` fails the build; a nil `HTTPClient` is the module's client, which follows a redirect only to an `https://` target; a host's client keeps its own redirect policy |
+| `OTA` (`OTAConfig`) | mounts the OTA Software Update Requestor; `Applier`, mandatory, carries out an update and asks the user's consent; `CanConsent` declares that the node can ask; `TransferProtocols` adds the HTTPS download, whose GET goes through `HTTPClient` | no requestor. A nil `Applier` fails `node.New` (`node.ErrOTAApplierRequired`); the reference daemon's (`examples/reference-bridge/ota.go`) validates the image and keeps it under `Dir/applied`. `CanConsent` false ignores an update that needs consent. Empty `TransferProtocols` announces BDX alone, and a list without `OTADownloadBDXSynchronous` fails the build; a nil `HTTPClient` is the module's client, which follows a redirect only to an `https://` target; a host's client keeps its own redirect policy |
 | `OTAProvider` | serves OTA images over BDX from an OtaProvider endpoint; `Manager` owns the requestors' update attempts and decides their queries and applies | no provider (also with a nil `ImageSource`). A nil `Consent` declines an image that needs consent; a nil `Manager` is the default manager the node builds (`core.NewOTAStandaloneManager` with the peers' session activity), which queues no update, applies after `ApplyDelay` (zero: at once) and delegates no consent unless `DelegateConsentToRequestor` is set |
 | `CommissionerControl` | mounts CommissionerControl on the Aggregator; `Approver` and `Commissioner` are required | no server |
+| `Network.OpenListener` | opens the node's UDP listener in place of binding `Network.Listen`: a socket the host bound itself, a userspace one, or an in-memory network's (`udp.NewFromConn` over a `udp.PacketConn`); UDP only — beside `Network.TCP.Incoming` `New` fails (`bridge.ErrOpenListenerWithTCP`) | the node binds `Network.Listen` |
+| `Client.OpenListener`, `PeerClient` | `ClientConfig.OpenListener` opens a client stack's socket in place of binding its `Listen`; `PeerClient` configures the client stack the node builds for its own peer path without `Config.Client` — socket (`Listen`, `OpenListener`) and DNS-SD cache (`Names`) | an ephemeral socket on every address and a DNS-SD cache of the node's own |
 | `Network.GATT` | the node's Bluetooth LE radio (`contract.GATTPeripheral`): while the node has no fabric its own window is advertised over BLE and PASE is served over BTP; the QR code carries the BLE discovery bit ([Operations](operations.md#ble-commissioning)) | no BLE; the node never touches a radio |
 | `Network.WiFi.Driver` | the node's Wi-Fi radio (`contract.WiFiDriver`): mounts NetworkCommissioning with the Wi-Fi feature in place of the Ethernet one; the committed network is kept in the node's store and rejoined at `Start` and, with a backoff, whenever a join left the node off it, and a successful join re-announces the node's DNS-SD records at once ([Operations](operations.md#wi-fi-provisioning)) | NetworkCommissioning serves the Ethernet feature |
 | `Network.WiFi.Reporter` | mounts WiFiNetworkDiagnostics and states the RootNode condition WiFi | no Wi-Fi diagnostics. EthernetNetworkDiagnostics is always mounted, with every link value null. A `Network.WiFi` with neither `Driver` nor `Reporter` is refused |
@@ -120,9 +122,9 @@ Ports the facade leaves to the host are reached through `Node.Root()` and
 A fabric's installation (AddNOC) reaches the host through
 `Observers.OnFabricAdded`; the bridge has no hook for it.
 
-Setting a cluster hook that the facade wires itself, such as
-OperationalCredentials `SetOnFabricRemoved`, replaces the facade's wiring.
-Use `Observers` instead.
+Registering a callback on an event the facade observes itself, such as
+`OperationalCredentials.OnFabricRemoved`, adds to the facade's handler,
+which runs first; `Observers` is the facade's form of the same events.
 
 *Source: `node/config.go` (`Config`, `Network`, `Store`, `Attestation`, `OTAConfig`), `node/client.go` (`Client`), `node/ota_provider.go` (`OTAProviderConfig`), `node/commissioner_control.go` (`CommissionerControlConfig`), `node/observers.go` (`Observers`), `node/persist.go` (`NewEndpointState`), `node/root.go` (`buildRootOptional`, `unknownEthernet`), `node/doc.go` (package doc), `bridge/bridge.go` (`Bridge.Stop`).*
 
@@ -149,24 +151,32 @@ scanners told to forget a device once it is commissioned; nil is none.
 ## `bridge`: the `Attach…` and `Set…` ports
 
 The facade attaches all of these. A host that drives `bridge/` directly
-attaches them itself, in this order. `bridge.New` installs a no-op for each
-port that is not attached.
+attaches them itself, in this order. Each port is **required** — `Start`
+fails without it, before it assembles the topology or binds a socket, with
+the port's own error (each wraps `bridge.ErrPortMissing`, and every missing
+port is named) — or **optional**, and then the table says what a skip
+costs. From the moment `Start` begins the required ports are fixed: their
+`Attach…` returns `bridge.ErrRequiredPortFixed` and changes nothing — a
+replacement and a removal (nil) alike; a `Start` that failed gives them
+back. `bridgetest.AttachRequiredPortsUnenforcedACL` attaches the required ones for a
+test — with `endpoint.UnenforcedACL` as the ACL lister, as its name says, so
+never as production wiring.
 
 ### Before `Start`
 
 These are read once at `Start`, or feed a component `Start` builds.
 
-| Port | Failure mode | What a skip costs |
+| Port | Required | What it does, or what a skip costs |
 | --- | --- | --- |
-| `AttachACLLister` | fails closed | every operational (CASE) request is denied with UnsupportedAccess. `endpoint.UnenforcedACL` is the explicit way to run without an ACL |
-| `AttachSessionLookup` | silent | every encrypted datagram is dropped. CASE completes and carries no traffic |
-| `AttachPaseHandlerProvider` | fails closed | commissioning cannot begin |
-| `AttachCaseHandlerProvider` | fails closed | no CASE. The provider gives each exchange its own handler, so the parallel CASE sessions Apple Home opens and their resumptions do not share one |
-| `AttachAckTracker` | silent | no standalone ACKs and no retransmission of the bridge's own messages; every reply is best-effort. A peer's acknowledgement never discharges an acknowledgement the bridge owes; `AttachAckHandler` is a separate port that is only told of the peer's acknowledgements |
-| `AttachSubscriptionManager` | silent | a Subscribe returns its initial report with no subscription id, and no report follows. The attach is the manager's whole report wiring: it installs the bridge's report sender (`subscription.Manager.SetReportSender`), and a manager without a sender refuses every subscription (`subscription.ErrNoReportSender`), which the bridge answers FAILURE |
-| `AttachSessionRegistry` | silent | CloseSession closes nothing, `Stop` sends no farewell, the re-announce trigger is not installed, and the PASE sessions are not cleared when a commissioning ends. The bridge clears them itself: when the root's GeneralCommissioning completes a CommissioningComplete and when that server's fail-safe ends without one (`AttachRootClusters` wires the bridge's two closers into it through `contract.GeneralCommissioningServer`, beside the host's `SetOnFailSafeExpired` hook), and when the attached commissioning window is revoked. A host's own GeneralCommissioning server implements `contract.GeneralCommissioningServer` and calls the closers at their step the same way; `AttachRootClusters` refuses a GeneralCommissioning server without the capability, and attaches nothing |
-| a session table without `AttestationChallengeFor(sessionID uint16) ([]byte, bool)` | fails closed | AttestationRequest, CSRRequest and SignVIDVerificationRequest answer FAILURE: the bridge reads the invoking session's attestation challenge from the registry or, failing that, the session lookup, and the server signs over nothing else. `operational.Manager` has the method |
-| `AttachSubscriptionStore` | silent | nothing survives a restart; controllers wait out their liveness timeout. `SetSubscriptionPersistence(false)` switches persistence off on purpose |
+| `AttachACLLister` | yes, `ErrACLListerMissing` | the ACL the dispatcher grants operational (CASE) requests from. `endpoint.UnenforcedACL` is the explicit way to run without an ACL |
+| `AttachSessionLookup` | yes, `ErrSessionLookupMissing` | turns a datagram's session id into its keys |
+| `AttachCaseHandlerProvider` | yes, `ErrCaseHandlerProviderMissing` | a `bridge.CaseHandlerProvider` (`Resolve`, `OnEvict`): each exchange gets its own handler, so the parallel CASE sessions Apple Home opens and their resumptions do not share one. The attach registers `Bridge.ForgetSigma1Replied` as the provider's eviction observer; `Stop` removes it |
+| `AttachAckTracker` | yes, `ErrAckTrackerMissing` | standalone ACKs and the retransmission of the bridge's own messages. A peer's acknowledgement never discharges an acknowledgement the bridge owes; `AttachAckHandler` is a separate port that is only told of the peer's acknowledgements |
+| `AttachSubscriptionManager` | yes, `ErrSubscriptionManagerMissing` | the attach is the manager's whole report wiring: it installs the bridge's report sender (`subscription.Manager.SetReportSender`); a manager without a sender refuses every subscription (`subscription.ErrNoReportSender`), which the bridge answers FAILURE |
+| `AttachSessionRegistry` | yes, `ErrSessionRegistryMissing` | closes a session on CloseSession and sends the farewell at `Stop`. The attach registers `Bridge.SessionClosed` as an observer of every session close (`bridge.SessionCloseObservable`, in the registry's registration order: register the subscription manager's `CloseSession` before the attach) and installs the reverse hooks the registry has. Two of its methods are the fabric-wide closes: `CloseFabric` ends a removed fabric's sessions, `CloseFabricExcept` a fabric's other sessions after UpdateNOC while the session that carries the command stays open to answer it. Three are commissioning's: `AttestationChallengeFor` (without a challenge AttestationRequest, CSRRequest and SignVIDVerificationRequest answer FAILURE), `AdoptFabricIndex` (moves the PASE session an AddNOC succeeded on onto its fabric) and `Sessions` (the PASE sessions the bridge clears when the root's GeneralCommissioning completes a CommissioningComplete, when that server's fail-safe ends without one — `AttachRootClusters` wires the two closers into it through `contract.GeneralCommissioningServer`, beside the host's `SetOnFailSafeExpired` hook, and refuses a GeneralCommissioning server without the capability — and when the attached commissioning window is revoked). `operational.Manager` is one |
+| `AttachAckHandler` | no | told of every inbound piggybacked ACK on the Secure Channel; the bridge acknowledges through the AckTracker either way |
+| `AttachPaseHandlerProvider` | no, on purpose | accepts PASE: attached while a commissioning window is open, detached when it closes (the facade does so). Without it no commissioning begins |
+| `AttachSubscriptionStore` | no | nothing survives a restart; controllers wait out their liveness timeout. `SetSubscriptionPersistence(false)` switches persistence off on purpose |
 
 ### Cluster surface
 
@@ -183,7 +193,7 @@ the next `Reassemble`.
 
 | Port | Failure mode | What a skip costs |
 | --- | --- | --- |
-| `AttachGroupMessaging` | fails closed, silently | every group message is dropped and no multicast group is joined |
+| `AttachGroupMessaging` | required once the assembled topology serves a Groups cluster (`ErrGroupMessagingMissing` from `Start`, and from a `Reassemble`, which then keeps the served topology) | every group message is dropped and no multicast group is joined |
 | `AttachAuxiliaryACL` | fails closed, silently | auxiliary ACL entries are listed but not enforced, and group commands relying on them are dropped |
 
 ### Optional
@@ -219,30 +229,31 @@ derives the condition (`ServerEndpointFacts.ts:135-144` at `db021da0`).
 
 ### Capabilities the bridge looks for on what is attached
 
-Beside the ports, the bridge asks the session registry, a cluster server
-and an endpoint's measurement source for optional methods. It finds them
-by type assertion — against the contract's switch-source ports, and for
-the rest against interfaces that are not exported: a host with its own
-registry or source implements the method with exactly this signature, or
-the bridge silently does without.
-`secure/operational.Manager` has every registry method.
+Beside the ports, the bridge asks the session registry, a handshake
+handler, a cluster server and an endpoint's measurement source for
+optional methods. It finds them by type assertion against exported
+interfaces — `bridge.PeerSessionLister`, `bridge.NewestPeerSessionFinder`,
+`bridge.PeerActivityReader`, `bridge.PeerLossOrder`,
+`bridge.PASESessionIDLister`, `bridge.SessionCounter`,
+`bridge.GracefulCloseNotifierSetter`, `bridge.ReannounceTriggerSetter`,
+`bridge.PASECloseNotifierSetter`, `bridge.ReapExemptionSetter`,
+`bridge.PeerSessionParamsSource` and the contract's switch-source ports —
+so a host with its own registry or source can assert its type against
+them at compile time; without one the bridge does without, as the table
+says. `secure/operational.Manager` has every registry method.
 
 | On | Method | Without it |
 | --- | --- | --- |
-| the `AttachSessionRegistry` registry | `SetGracefulCloseNotifier(fn func(sessionID uint16, sess *channel.Session))` | the registry is not handed the bridge's CloseSession sender; a session it closes gracefully ends without the report to its peer |
+| the `AttachSessionRegistry` registry | `SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))` | the registry is not handed the bridge's CloseSession sender; a session it closes gracefully ends without the report to its peer |
 | the registry | `SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))` | the registry cannot ask for the operational record to be announced again when a peer's last session is gone |
-| the registry | `SetOnPaseSessionClose(fn func(sessionID uint16))` | the commissionable record is not announced again when a PASE session closes |
+| the registry | `SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))` | the commissionable record is not announced again when a PASE session closes |
 | the registry | `Active() int` | the `sessions.open` gauge of `AttachMetrics` is not recorded |
-| the registry | `SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []uint16` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
-| the registry | `Sessions() []operational.SessionInfo` | the bridge cannot tell which sessions are PASE: none is cleared after CommissioningComplete, when the fail-safe expires or when the window is revoked |
-| the registry | `CloseFabric(fabricIndex datatype.FabricIndex)` | a removed fabric's sessions are not closed by the bridge |
-| the registry | `CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16)` | a fabric's other sessions are not closed while the session that carries the command stays open to answer it |
-| the registry | `PASESessionIDs() []uint16` | the bridge sees no established PASE session, so a new PASE is accepted while one is established (fails open) |
-| the registry | `SetReapExemption(fn func(sessionID uint16) bool)` | a session that carries a live subscription can be reaped as idle (silent) |
-| the registry, or the `AttachSessionLookup` table | `AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error` | the PASE session an AddNOC succeeded on stays without a fabric, so a CommissioningComplete sent over it is refused with UnsupportedAccess (fails closed) |
+| the registry | `SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
+| the registry | `PASESessionIDs() []datatype.SessionID` | the bridge sees no established PASE session, so a new PASE is accepted while one is established (fails open) |
+| the registry | `SetReapExemption(fn func(sessionID datatype.SessionID) bool)` | a session that carries a live subscription can be reaped as idle (silent) |
 | the registry | `RegistrationCount() uint64` and `ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int` | when the bridge gives up on a message of an exchange it opened, only that session is closed, not the lost peer's other sessions (silent) |
 | a host's own PASE or CASE handler | `PeerSessionParams() *sessionparams.Parameters` | the handshake's replies retransmit at the default MRP intervals, not at the ones the initiator stated |
-| a PASE or CASE handler | `establishedSession() (sessionID uint16, ok bool)` — unexported, so only the module's `PaseAdapter` and `CaseAdapter` have it | the session the handshake established is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends |
+| a PASE or CASE handler | `establishedSession() (sessionID datatype.SessionID, ok bool)` — unexported, so only the module's `PaseAdapter` and `CaseAdapter` have it | the session the handshake established is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends |
 | a cluster server that is a `contract.EventReceiver` | `SetEndpoint(datatype.EndpointNumber)` | the server is not told the endpoint it is mounted on, which its events carry |
 | an endpoint's `Measurement` | `contract.SwitchGestureSource` (`WireMatterSwitchHandler(contract.SwitchEventEmitter) func()`) | the source's press gestures do not reach the Switch server |
 | an endpoint's `Measurement` | `contract.SwitchPositionSource` (`WireMatterSwitchPositions(contract.SwitchPositionSink) func()`) | the source's positions do not reach the Switch server |
@@ -258,7 +269,7 @@ absent at the removal, and the drop before a reused fabric index is
 announced again are the node's (`node/fabric_state.go`); without the node
 they are the host's.
 
-*Source: `bridge/securechannel.go` (`gracefulCloseNotifierSetter`, `reannounceTriggerSetter`, `paseCloseNotifierSetter`, `AttachSessionRegistry`, `paseSessionIDLister`, `peerSessionParamsSource`), `bridge/conn.go` (`reapExemptionSetter`, `establishedSessionReporter`), `bridge/receive_dispatch.go` (`sessionFabricAdopter`), `bridge/metrics.go` (`sessionCounter`), `bridge/case_initiator.go` (`peerSessionLister`), `bridge/pase_close.go` (`sessionLister`), `bridge/bridge.go` (`fabricSessionCloser`, `fabricSessionExceptCloser`, `matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
+*Source: `bridge/securechannel.go` (`SessionRegistry`, `GracefulCloseNotifierSetter`, `ReannounceTriggerSetter`, `PASECloseNotifierSetter`, `AttachSessionRegistry`, `PASESessionIDLister`, `PeerSessionParamsSource`), `bridge/conn.go` (`ReapExemptionSetter`, `establishedSessionReporter`), `bridge/metrics.go` (`SessionCounter`), `bridge/case_initiator.go` (`PeerSessionLister`, `NewestPeerSessionFinder`), `bridge/ota_provider_link.go` (`PeerActivityReader`, `PeerLossOrder`), `bridge/bridge.go` (`matterEndpointReceiver`, `matterSwitchSubscribable`, `matterSwitchPositionReporter`).*
 
 ## `<cluster>def.Host`: the kit server's host methods
 
@@ -334,9 +345,6 @@ by type assertion.
 | `tls.Store` (`tlscertificatemanagementdef.CertificateStore`, `tlsclientmanagementdef.EndpointStore`) | `tls.CertificateManagementConfig.Store`, `tls.ClientManagementConfig.Store` (any `store.Settings`) | persist the certificate and endpoint tables | the tables stay in memory |
 | `core.MessagePresenter` | `core.MessagesConfig.Presenter` (the host builds the Messages server) | presents a queued message and takes one down: at a CancelMessagesRequest, and for every queued message of a fabric after the fabric was removed. The removal's calls run after the removal, one after the other on a goroutine of the server's, so the fabric's teardown and the command's answer do not wait for them; until a call returned, no other fabric can present that id. Such a call must return — while it blocks, the ids of every later removal stay held — and it may reach the host after the node's `Stop` returned. A refusal is logged through `Messages.SetLogger`'s logger | — (required, `core.ErrNilPresenter`) |
 | `closurecontroldef.StopObserver` | a `closurecontroldef.Mover` | hears of a Stop the server ignores because the closure is not in motion (`StopIgnored`); an error answers with its status, FAILURE without one | the idle Stop is a SUCCESS no-op |
-| `TriggerReannounce(ctx)` | the `Advertiser` (`mdns.Responder` has it) | `Node.TriggerReannounce`: one publication of every service per interface now, with the goodbyes of the records that left | `TriggerReannounce` is a no-op |
-| `ServiceConnected`, `ServiceDisconnected`, `ServiceRetransmission` | the `Advertiser` (`mdns.Responder` has them) | matter.js's broadcast events: a CASE session ends the operational broadcast; a session teardown, a terminated subscription and an MRP retransmission resume it, for the session's fabric's operational service only | the advertiser's own announcements only |
-| `mdns.Enabled` | the `Advertiser` | says whether it publishes at all | `mdns.IsEnabled` takes the advertiser at its word |
 | `onoff.Sink` | `onoff.Config.Sink` | consents to every OnOff change before it is stored; an error answers with its status, FAILURE without one | changes are stored without asking |
 | `thermostatdef.SchedulePort` | `thermostatdef.Declare{SchedulePort: …}`, `thermo.ThermostatConfig.SchedulePort` | with MatterScheduleConfiguration: switches the device to the schedule a SetActiveScheduleRequest named, and stores the schedules an atomic write committed; an error answers with its status, FAILURE without one ([Thermostat](thermostat.md#week-programs-msch)) | schedules live in memory |
 | `threadborderroutermanagementdef.BorderRouter` | `threadborderroutermanagementdef.Declare{BorderRouter: …}`, `threadbr.ManagementConfig.BorderRouter` | the Thread Border Router the ThreadBorderRouterManagement and ThreadNetworkDiagnostics servers manage and read: its name, agent id, Thread version and interface, the datasets, the activation that returns once attached, its commit and revert, the pending dataset, the diagnostics; `otbr.BorderRouter` adapts an OTBR's REST API ([Thread Border Router](thread-border-router.md)) | both clusters keep the generated server |
@@ -374,7 +382,7 @@ Host ports of the root servers, reached through `node.Config` or
 | `core.WiFiReporter` | the Wi-Fi link values; the module ships no reporter |
 | `core.OtaApplier` | the host's part of an OTA update. Before `ApplyUpdate` the requestor has checked the image's header syntax, that its payload has the size the header states, and its version (the offered one, or newer than the running one) — not the payload digest, not the header's vendor and product IDs, and no signature. Those are the applier's: the facade's own applier verifies the digest and compares vendor and product with the node's (`node/ota.go`) |
 | `core.OtaHTTPClient` | the GET of an HTTPS OTA download; `*http.Client` implements it, so a host restricts egress there |
-| `core.OTAImageSource`, `core.OTAConsent`, `core.OTAUpdateManager` | the provider's catalogue, user consent, and the manager of the requestors' update attempts (`core.NewOTAStandaloneManager` is the default, configured by `core.OTAStandaloneManagerConfig`; `controller/softwareupdate.Manager` is one with an update queue) |
+| `core.OTAImageSource`, `core.OTAConsent`, `core.OTAUpdateManager` | the provider's catalogue, user consent, and the manager of the requestors' update attempts (`core.NewOTAStandaloneManager` is the default, configured by `core.OTAStandaloneManagerConfig`; the controller's update manager, `controller/internal/updates`, is one with an update queue) |
 | `core.CommissioningApprover`, `core.ReverseCommissioner` | CommissionerControl's approval, and the commissioning of the approved node |
 | `core.ActionsHost` | an Actions server's lists and commands |
 | `core.LogProvider` | DiagnosticLogs content. The facade serves its diagnostic event ring |

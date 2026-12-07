@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // closeCountingAdvertiser is a Noop advertiser that counts its Close calls.
@@ -98,6 +99,7 @@ func TestReassembleInstallsTheNewestSnapshot(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -150,6 +152,7 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -226,6 +229,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 						if !afterStart {
 							attach()
 						}
+						skipRequiredPortCheck(b)
 						if err := b.Start(context.Background()); err != nil {
 							t.Fatalf("Start: %v", err)
 						}
@@ -268,7 +272,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 				adv := &closeCountingAdvertiser{Noop: mdns.NewNoop()}
 				cfg := Config{Listen: "127.0.0.1:0"}
 				if failedStart {
-					cfg.Listen = "999.999.999.999:5540"
+					cfg.OpenListener = refusedListener
 				}
 				b, err := New(wbEmptySnapshotter, adv, cfg, nil)
 				if err != nil {
@@ -284,8 +288,9 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 					t.Fatalf("OpenOwnWindow: %v", err)
 				}
 				if failedStart {
+					skipRequiredPortCheck(b)
 					if err := b.Start(ctx); err == nil {
-						t.Fatal("Start on an unresolvable address succeeded")
+						t.Fatal("Start on a refused listener succeeded")
 					}
 				}
 				for range 2 {
@@ -318,15 +323,16 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 // violations as reported (review II, R2-P6-api-0606).
 func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "999.999.999.999:5540"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{OpenListener: refusedListener}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	q := &quiesceCounter{}
 	mustAttachRoot(t, b, []contract.ClusterServer{q})
 	b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationWarn)
+	skipRequiredPortCheck(b)
 	if err := b.Start(context.Background()); err == nil {
-		t.Fatal("Start on an unresolvable address succeeded")
+		t.Fatal("Start on a refused listener succeeded")
 	}
 	if b.Topology() != nil {
 		t.Error("Topology() after a failed Start is not nil")
@@ -411,6 +417,7 @@ func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -450,6 +457,7 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -472,4 +480,12 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 			t.Errorf("snapshots taken = %d, want 2 (the queued Reassemble takes none)", got)
 		}
 	})
+}
+
+// refusedListener is a listener factory that fails, as a bind does on an
+// address the host does not have: Start fails at its socket without asking
+// the system resolver, whose state a lookup inside a synctest bubble would
+// tie to that bubble (net/dnsclient_unix.go, resolverConfig.init).
+func refusedListener() (*udp.Listener, error) {
+	return nil, errors.New("listen: address not available")
 }

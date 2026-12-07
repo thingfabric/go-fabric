@@ -61,7 +61,7 @@ type SubscribeRequest struct {
 // gets the report as the peer sent it, its chunks merged.
 //
 // A host's read returns its events in the Report only: they reach neither
-// Hooks.Event nor the persisted event cursor — matter.js
+// OnEvent nor the persisted event cursor — matter.js
 // ClientNodeInteraction.ts:97-98 passes the request's own emitEvents,
 // which a plain read leaves unset (ClientStructure.ts:412).
 func (n *Node) Read(ctx context.Context, req ReadRequest) (*Report, error) {
@@ -318,7 +318,8 @@ func (n *Node) Invoke(ctx context.Context, path CommandPath, fields spec.Encodab
 // with #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:654-737
 // at db021da0) behind ClientNodeInteraction.invoke
 // (packages/node/src/node/client/ClientNodeInteraction.ts). A batch's
-// exchange failure is the error; the Results of the other batches stand.
+// exchange failure is the error and the Err of each of its commands'
+// Results; the Results of the other batches stand.
 func (n *Node) InvokeBatch(ctx context.Context, cmds []CommandRequest, opts InvokeOptions) ([]Result, error) {
 	ia, err := n.interaction()
 	if err != nil {

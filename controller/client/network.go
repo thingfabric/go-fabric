@@ -6,6 +6,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -139,7 +140,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 // unchanged request is nothing.
 //
 // The adoption waits, within ctx, for the node's queued report jobs —
-// their store writes and hooks ([Hooks]) — so a hook must not call
+// their store writes and hooks (the observers) — so a hook must not call
 // SetDefaultSubscription. When ctx ends while jobs are still queued — a
 // hook that blocks — it returns ctx's error and the request is not
 // replaced: the settings, stored ones included, name the default
@@ -166,7 +167,11 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	}
 	before := n.settings.defaultSubscription
 	n.settings.defaultSubscription = o.clone()
-	n.saveSettingsLocked()
+	if err := n.saveSettingsLocked(); err != nil {
+		n.settings.defaultSubscription = before
+		n.mu.Unlock()
+		return err
+	}
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	// notReplaced puts the previous request back: the one whose filter the
@@ -175,10 +180,10 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	notReplaced := func(err error) error {
 		n.mu.Lock()
 		n.settings.defaultSubscription = before
-		n.saveSettingsLocked()
+		perr := n.saveSettingsLocked()
 		n.mu.Unlock()
 		n.recompute()
-		return err
+		return errors.Join(err, perr)
 	}
 	if started {
 		off := false
@@ -424,9 +429,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribePa
 // and on going live the alive hook of owner's subscription and a flush of
 // the cache.
 func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner) {
-	if h := n.cfg.Hooks.SubscriptionStatusChanged; h != nil {
-		h(active)
-	}
+	fire(n, "subscription_status_changed", &n.on.subscriptionStatusChanged, &n.all.subscriptionStatusChanged, active)
 	if n.icd != nil {
 		n.icd.onSubscriptionActive(active)
 	}
@@ -447,7 +450,7 @@ func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner)
 	n.recompute()
 }
 
-// queueAlive runs Hooks.SubscriptionAlive on the node's job queue, behind
+// queueAlive tells the subscription-alive observers on the node's job queue, behind
 // the store writes and hooks of the reports before it: matter.js's
 // updated iterates the whole mutate — its drained queue, the structural
 // announcements, the delayed events — before it emits subscriptionAlive
@@ -471,10 +474,6 @@ func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner)
 // the node's, so a subscription ended meanwhile (Stop, a replacement)
 // emits no alive for its successor.
 func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
-	h := n.cfg.Hooks.SubscriptionAlive
-	if h == nil {
-		return
-	}
 	if needID {
 		n.mu.RLock()
 		s := n.sub
@@ -490,7 +489,13 @@ func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
 		if !current {
 			return
 		}
-		h()
+		// The registry's own reaction runs before the observers (D6 of
+		// brief AL): the fabric label it reconciles once per start
+		// (label.go).
+		if r := n.owner; r != nil && n.latchLabel() {
+			r.goWork(func() { r.reconcileLabel(n) })
+		}
+		fire(n, "subscription_alive", &n.on.subscriptionAlive, &n.all.subscriptionAlive, struct{}{})
 	})
 }
 
@@ -575,23 +580,23 @@ func (n *Node) observePeer() func() {
 			}
 		}()
 	}
-	stop := p.Observe(peer.Observer{
-		SessionAdded: func(*exchange.Session) {
-			n.mu.Lock()
-			n.likelyOffline = false
-			n.mu.Unlock()
-			n.recompute()
-		},
-		SessionDeleted: func(*exchange.Session) { n.recompute() },
-		EstablishmentUnresponsive: func() {
-			n.mu.Lock()
-			n.likelyOffline = true
-			n.mu.Unlock()
-			n.recompute()
-		},
+	stopAdded := p.OnSessionAdded(func(*exchange.Session) {
+		n.mu.Lock()
+		n.likelyOffline = false
+		n.mu.Unlock()
+		n.recompute()
+	})
+	stopDeleted := p.OnSessionDeleted(func(*exchange.Session) { n.recompute() })
+	stopUnresponsive := p.OnEstablishmentUnresponsive(func() {
+		n.mu.Lock()
+		n.likelyOffline = true
+		n.mu.Unlock()
+		n.recompute()
 	})
 	return func() {
-		stop()
+		stopAdded()
+		stopDeleted()
+		stopUnresponsive()
 		cancel()
 	}
 }
@@ -636,7 +641,7 @@ func (n *Node) recompute() {
 	}
 	changed := st != n.connState
 	n.connState = st
-	if changed && n.cfg.Hooks.ConnectionStateChanged != nil {
+	if changed {
 		n.pendingStates = append(n.pendingStates, st)
 	}
 	if n.draining || len(n.pendingStates) == 0 {
@@ -658,7 +663,7 @@ func (n *Node) recompute() {
 		next := n.pendingStates[0]
 		n.pendingStates = n.pendingStates[1:]
 		n.mu.Unlock()
-		n.cfg.Hooks.ConnectionStateChanged(next)
+		fire(n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, next)
 	}
 }
 
@@ -711,14 +716,18 @@ func (n *Node) deliverEvent(e *EventData) {
 			n.log.Warn("matter.controller.client.event_undecodable", slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("event", uint64(path.Event)), slog.Any("err", err))
 		}
 	}
-	n.events.record(RecordedEvent{EventData: *e, Decoded: value})
-	if h := n.cfg.Hooks.Event; h != nil {
-		h(path.Endpoint, path.Cluster, path.Event, *e, value)
+	rec := RecordedEvent{EventData: *e, Decoded: value}
+	n.events.record(rec)
+	// The registry's own reactions run before the observers (D6 of brief
+	// AL).
+	if r := n.owner; r != nil {
+		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load())
 	}
+	fire(n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()
 	if e.Number > n.settings.maxEventNumber {
 		n.settings.maxEventNumber = e.Number
-		n.saveSettingsLocked()
+		n.warnUnsaved(n.saveSettingsLocked())
 	}
 	n.mu.Unlock()
 }
@@ -816,9 +825,7 @@ func (n *Node) evaluateSeeded() {
 			slog.String("node", n.cfg.ID),
 			slog.String("reason", "has no endpoint besides its root and no device type besides Root Node, so it offers no function beyond node management"))
 	}
-	if h := n.cfg.Hooks.Seeded; h != nil {
-		h()
-	}
+	fire(n, "seeded", &n.on.seeded, &n.all.seeded, struct{}{})
 }
 
 // reportedParts is the root Descriptor's PartsList, its valid endpoint
@@ -858,7 +865,7 @@ func rootDeviceTypesOnly(desc *Cluster) bool {
 	return true
 }
 
-// Seeded reports whether the node's structure is known ([Hooks].Seeded;
+// Seeded reports whether the node's structure is known ([Node.OnSeeded];
 // ClientNodeLifecycle.ts:51-57).
 func (n *Node) Seeded() bool {
 	n.mu.RLock()

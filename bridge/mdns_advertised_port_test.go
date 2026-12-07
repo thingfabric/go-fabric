@@ -62,6 +62,7 @@ func startEphemeralBridge(t *testing.T, noop *mdns.Noop) *bridge.Bridge {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	bridge.SkipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

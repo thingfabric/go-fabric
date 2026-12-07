@@ -1774,7 +1774,7 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 // reassembly takes that lock (review II, P10-conc-6501, P10-conc-6003).
 // The entry is written after the surface is announced, and the ensures of
 // two reassemblies may interleave; the duplicate check runs under the
-// AccessControl write lock (addLocalOperateEntry).
+// AccessControl write lock (AccessControl.EnsureEntry).
 //
 // Mirrors matter.js packages/node/src/behaviors/web-rtc-transport-requestor/
 // WebRtcTransportRequestorServer.ts:126-128 at db91886c: initialize runs

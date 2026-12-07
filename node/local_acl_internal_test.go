@@ -50,7 +50,7 @@ func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex datatype.Fabri
 // TestLocalACLEntryTakesTheACLWriteLock (review II, R2-P6-sec-2401): the
 // node's own ACL entries — the WebRtcTransportRequestor's and the OTA
 // provider's — are read, compared and stored under the AccessControl
-// server's write lock, so a controller's ACL write of the same fabric
+// server's write lock (AccessControl.EnsureEntry), so a controller's ACL write of the same fabric
 // runs before or after them as a whole; the controller's entry is in the
 // fabric's ACL at the end, beside the node's when the node's ran first.
 func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
@@ -61,7 +61,14 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			ctx := t.Context()
 			n, _, idx := commissionedKeeperNode(t, mdns.NewNoop())
 			port := &pausingACLPort{Port: n.st, entered: make(chan struct{}), release: make(chan struct{})}
-			n.st = port
+			// The entry is the AccessControl server's write
+			// (AccessControl.EnsureEntry): the server reads through the
+			// pausing port.
+			server, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: port})
+			if err != nil {
+				t.Fatal(err)
+			}
+			n.root.AccessControl = server
 			port.armed.Store(true)
 
 			done := make(chan struct{})

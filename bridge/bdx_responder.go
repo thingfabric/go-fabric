@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
@@ -387,6 +388,6 @@ func (b *Bridge) OpenSessionExchange(ctx context.Context, sessionID datatype.Ses
 	if err != nil {
 		return nil, err
 	}
-	leaveSessionOrder(ctx)
+	sessionturn.Leave(ctx)
 	return ex, nil
 }

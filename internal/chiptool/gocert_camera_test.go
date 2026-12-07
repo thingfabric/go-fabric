@@ -349,12 +349,10 @@ func (r *cameraRun) commission(th *goTH) error {
 	if r.app == nil {
 		return errors.New("step 1 started no camera-app")
 	}
-	var reports camera.Reports
 	ctrl, err := th.controllerWith("dut", func(c *gocontroller.Config) {
 		c.Camera = &gocontroller.CameraConfig{}
 		c.TCP = gocontroller.TCPConfig{Outgoing: true}
 		c.TransportPreference = route.TransportTCP
-		reports.Install(c)
 	})
 	if err != nil {
 		return err
@@ -367,7 +365,7 @@ func (r *cameraRun) commission(th *goTH) error {
 	ctx, cancel := context.WithTimeout(th.ctx, 3*time.Minute)
 	defer cancel()
 	// The default subscription stays on: the service reads the camera from
-	// its reports (camera.Reports).
+	// its reports (it observes the controller's registry).
 	if r.n, err = ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()}); err != nil {
 		return fmt.Errorf("the DUT commissions chip-camera-app: %w", err)
 	}
@@ -382,7 +380,7 @@ func (r *cameraRun) commission(th *goTH) error {
 	}) {
 		return errors.New("the camera's report shows no endpoint with WebRtcTransportProvider and CameraAvStreamManagement")
 	}
-	if r.svc, err = camera.New(th.ctx, ctrl, camera.Config{Reports: &reports, Logger: th.log}); err != nil {
+	if r.svc, err = camera.New(th.ctx, ctrl, camera.Config{Logger: th.log}); err != nil {
 		return fmt.Errorf("camera.New: %w", err)
 	}
 	caps, err := r.svc.Capabilities(ctx, r.n, r.ep)

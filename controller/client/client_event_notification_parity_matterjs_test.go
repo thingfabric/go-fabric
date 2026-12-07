@@ -5,7 +5,7 @@
 // at 862ad75f: the delivery of a peer's events to the controller's
 // observers and the event number the client node stores. matter.js's
 // observers are peer.eventsOf(...) and the ChangeNotificationService; the
-// Go client node has one observer, Hooks.Event, which receives every event
+// Go client node has one event, OnEvent, whose observers receive every event
 // with its decoded payload, and stores the number after it returns
 // (client.MaxEventNumber is matter.js's NetworkClient maxEventNumber).
 // matter.js mounts the switch on the root; the Go root serves no Switch,
@@ -77,8 +77,8 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	}
 	sp.pair = site.UncommissionedPair(fabrictest.PairOptions{
 		Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
-		Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, v any) {
+		Controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, v any) {
 				if cluster != swdef.ClusterID {
 					return
 				}
@@ -89,7 +89,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 				sp.mu.Lock()
 				sp.events = append(sp.events, seenEvent{event, uint64(e.Number), stored, v})
 				sp.mu.Unlock()
-			}
+			}})
 		}},
 	})
 	n, err := sp.pair.Controller.CommissionNode(parityCtx(t), sp.pair.Device, client.CommissionOptions{})
@@ -206,14 +206,14 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		site := quietSite(t)
 		var mu sync.Mutex
 		var startUps []uint64
-		p := site.UncommissionedPair(fabrictest.PairOptions{Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, _ any) {
+		p := site.UncommissionedPair(fabrictest.PairOptions{Controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{Event: func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e interaction.EventData, _ any) {
 				if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 					mu.Lock()
 					startUps = append(startUps, uint64(e.Number))
 					mu.Unlock()
 				}
-			}
+			}})
 		}}})
 		n, err := p.Controller.CommissionNode(parityCtx(t), p.Device, client.CommissionOptions{})
 		if err != nil {

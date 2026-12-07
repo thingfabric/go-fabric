@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/memnet"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -48,7 +47,7 @@ func newTestNet() *memnet.Network { return memnet.New(memnet.Options{}) }
 // [memnet.Conn], or a kernel *net.UDPConn in a test whose socket is the
 // subject.
 type deadlineConn interface {
-	udpseam.PacketConn
+	udp.PacketConn
 	SetReadDeadline(t time.Time) error
 }
 
@@ -67,10 +66,7 @@ func memPeer(t *testing.T, n *memnet.Network) *memnet.Conn {
 // for a test that wires a bridge's listener by hand.
 func memListener(t *testing.T, n *memnet.Network) *udp.Listener {
 	t.Helper()
-	l, ok := udpseam.NewListener(memPeer(t, n)).(*udp.Listener)
-	if !ok {
-		t.Fatal("udpseam.NewListener returned no *udp.Listener")
-	}
+	l := udp.NewFromConn(memPeer(t, n))
 	t.Cleanup(func() { _ = l.Close() })
 	return l
 }
@@ -83,7 +79,7 @@ func silentPeer(t *testing.T, n *memnet.Network) *net.UDPAddr {
 }
 
 // serveOn makes b's Start serve a socket on n instead of binding a
-// kernel one (the seam of bridgeseam.UseListener); b must not be
+// kernel one (Config.OpenListener, set on the built bridge); b must not be
 // started, and must not take TCP connections, whose listener is a
 // kernel one.
 func serveOn(t *testing.T, b *Bridge, n *memnet.Network) {
@@ -96,10 +92,10 @@ func serveOn(t *testing.T, b *Bridge, n *memnet.Network) {
 		if err != nil {
 			return nil, err
 		}
-		l, _ := udpseam.NewListener(c).(*udp.Listener)
+		l := udp.NewFromConn(c)
 		return l, nil
 	}
-	b.openUDP.Store(&open)
+	b.cfg.OpenListener = open
 }
 
 // serveInMemory makes b's Start serve a network of its own ([serveOn] on
@@ -133,6 +129,7 @@ func startOnLogged(t *testing.T, n *memnet.Network, snap Snapshotter, adv mdns.A
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

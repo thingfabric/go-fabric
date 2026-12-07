@@ -20,8 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // OccupancyConfig carries the construction parameters of an [Occupancy].
@@ -123,10 +121,10 @@ type Occupancy struct {
 
 // occStore is one store a decision queued: values stored from origin, or
 // the deprecated delay attributes reported changed, as a part of the host
-// set tx collects (internal/changetx; nil outside one) — whichever
+// set tx collects (nil outside one) — whichever
 // goroutine makes the store.
 type occStore struct {
-	tx      *changetx.Tx
+	tx      *specserver.Tx
 	origin  contract.Origin
 	values  map[datatype.AttributeID]any
 	changed []datatype.AttributeID
@@ -319,7 +317,7 @@ func (k occSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attribu
 // that has elapsed — and the store of HoldTime from origin, queued in that
 // order and made before it returns unless another goroutine is making
 // them ([Occupancy.publish]). changed is false for the hold time held.
-func (o *Occupancy) setHoldTime(tx *changetx.Tx, h uint16, origin contract.Origin) (changed bool, err error) {
+func (o *Occupancy) setHoldTime(tx *specserver.Tx, h uint16, origin contract.Origin) (changed bool, err error) {
 	o.mu.Lock()
 	if !o.hold { // :208
 		o.mu.Unlock()
@@ -399,7 +397,7 @@ func (o *Occupancy) timerFired(gen uint64) {
 // setOccupancy is chip's SetOccupancy (OccupancySensingCluster.cpp:277-297):
 // with the hold timer, occupied cancels it and sets Occupancy, unoccupied
 // starts it from now and leaves Occupancy as it is until it fires.
-func (o *Occupancy) setOccupancy(tx *changetx.Tx, occupied bool) {
+func (o *Occupancy) setOccupancy(tx *specserver.Tx, occupied bool) {
 	o.mu.Lock()
 	if o.hold {
 		if occupied {
@@ -419,7 +417,7 @@ func (o *Occupancy) setOccupancy(tx *changetx.Tx, occupied bool) {
 // queueOccupancyLocked queues chip's DoSetOccupancy
 // (OccupancySensingCluster.cpp:304-321): the store reports a change and
 // the OCCEVENT reaction emits the event; an equal value changes nothing.
-func (o *Occupancy) queueOccupancyLocked(tx *changetx.Tx, occupied bool) {
+func (o *Occupancy) queueOccupancyLocked(tx *specserver.Tx, occupied bool) {
 	var bitmap occdef.OccupancyBitmap
 	if occupied {
 		bitmap = occdef.OccupancyOccupied
@@ -456,9 +454,9 @@ func (o *Occupancy) publish() {
 		locked = false
 		o.mu.Unlock()
 		if next.values != nil {
-			_ = specseam.SetAttributesIn(o.srv, next.tx, next.origin, next.values)
+			_ = setIn(o.srv, next.tx, next.origin, attrs(next.values))
 		} else {
-			_ = specseam.MarkChangedIn(o.srv, next.tx, next.changed...)
+			_ = markIn(o.srv, next.tx, next.changed...)
 		}
 		o.mu.Lock()
 		locked = true
@@ -510,10 +508,10 @@ func (o *Occupancy) SetAttributes(values map[datatype.AttributeID]any) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := specseam.Begin(o.srv)
-	defer tx.Close()
+	tx := o.srv.Begin()
+	defer tx.Commit()
 	if len(rest) > 0 {
-		if err := specseam.SetAttributesIn(o.srv, tx, contract.OriginHostSet, rest); err != nil {
+		if err := setIn(o.srv, tx, contract.OriginHostSet, attrs(rest)); err != nil {
 			return err
 		}
 	}

@@ -5,6 +5,10 @@ package bridge_test
 
 import (
 	"context"
+	"maps"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,9 +20,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -45,7 +51,7 @@ type hostRig struct {
 	closed   chan uint16
 }
 
-func newHostRig(t *testing.T) *hostRig {
+func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *operational.Manager)) *hostRig {
 	t.Helper()
 	r := &hostRig{clk: clocktest.New(time.Unix(1_700_000_000, 0))}
 	b, err := bridge.New(bridge.NewEmptySnapshotter(), mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
@@ -84,8 +90,17 @@ func newHostRig(t *testing.T) *hostRig {
 		return e.IsPASE(), true
 	}))
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+	// The subscription manager, whose sessions' subscriptions end with the
+	// session: registered before the attach, its observer runs before the
+	// bridge's (node/security.go wires the same order).
+	subs := subscription.NewManager(subscription.Config{Clock: r.clk}, nil)
+	b.AttachSubscriptionManager(subs)
+	sessions.OnSessionClose(subs.CloseSession)
 	r.closed = make(chan uint16, 16)
 	b.AttachSessionRegistry(signallingRegistry{Manager: sessions, closed: r.closed})
+	// A CASE provider refusing every handshake until a test configures one
+	// that answers (a nil factory resolves no handler).
+	b.AttachCaseHandlerProvider(bridge.NewPerExchangeCaseProvider(nil))
 	if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
 		t.Fatal(err)
 	}
@@ -124,6 +139,9 @@ func newHostRig(t *testing.T) *hostRig {
 		return a
 	})
 	b.AttachPaseHandlerProvider(provider.Resolve)
+	for _, fn := range configure {
+		fn(b, sessions)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -229,4 +247,121 @@ func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
 	if _, err := r.commissioner(t, 3).PASE(ctx); err != nil {
 		t.Fatalf("PASE after the first session closed: %v", err)
 	}
+}
+
+// caseHost is the CASE responder a host wires on the bridge and a
+// secure/operational Manager without the node facade, from public API
+// only: each handshake's adapter installs its session under a stake
+// establishing (Manager.OpenEstablishing) and completes or closes it when
+// the adapter reports the handshake's outcome
+// (CaseAdapter.SetOnEstablishmentCompletion).
+type caseHost struct {
+	mu      sync.Mutex
+	entries map[datatype.SessionID]*operational.Entry
+	// listedAtCompletion records, per reported session, whether the
+	// listing held it when the report came, before the completion.
+	listedAtCompletion map[datatype.SessionID]bool
+	reports            []bool
+}
+
+func listedIn(sessions *operational.Manager, id datatype.SessionID) bool {
+	return slices.ContainsFunc(sessions.Sessions(), func(i operational.SessionInfo) bool { return i.SessionID == id })
+}
+
+func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *operational.Manager) {
+	return func(b *bridge.Bridge, sessions *operational.Manager) {
+		provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
+			stake, err := sessions.AllocateStake()
+			if err != nil {
+				return nil
+			}
+			responder := sigma.NewResponder(nil, nil, stake.ID)
+			responder.SetIdentityResolver(resolver)
+			a := bridge.NewCaseAdapter(responder)
+			a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
+			a.SetOnEstablishmentCompletion(func(id datatype.SessionID, completed bool) bool {
+				h.mu.Lock()
+				e := h.entries[id]
+				delete(h.entries, id)
+				h.listedAtCompletion[id] = listedIn(sessions, id)
+				h.reports = append(h.reports, completed)
+				h.mu.Unlock()
+				if e == nil {
+					return completed
+				}
+				if !completed {
+					sessions.CloseEntry(e)
+					return false
+				}
+				return sessions.CompleteEstablishment(e)
+			})
+			a.SetOnEstablished(func(est sigma.Established) error {
+				e, err := sessions.OpenEstablishing(stake, est.FabricIndex, est.LocalNodeID, est.PeerNodeID, est.PeerSessionID, est.PeerCATs, est.Keys)
+				if err != nil {
+					return err
+				}
+				h.mu.Lock()
+				h.entries[e.SessionID] = e
+				h.mu.Unlock()
+				return nil
+			})
+			return a
+		})
+		b.AttachCaseHandlerProvider(provider)
+	}
+}
+
+// TestHostWithoutTheFacadeAnswersCASEEstablishing: a host on bridge and
+// secure/operational alone builds the CASE responder the node facade
+// builds — the session is installed establishing, kept out of the listing
+// until the bridge reports the handshake completed at the Success's first
+// transmission, then established and listed (matter.js
+// CaseServer.ts:314-331; NodeSession.ts:216-217). Before
+// Manager.OpenEstablishing and CaseAdapter.SetOnEstablishmentCompletion
+// were public, only node could.
+func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
+	t.Parallel()
+	h := &caseHost{entries: map[datatype.SessionID]*operational.Entry{}, listedAtCompletion: map[datatype.SessionID]bool{}}
+	resolver := lateResolver{c: new(atomic.Pointer[bridgetest.Commissioner])}
+	r := newHostRig(t, h.wire(resolver))
+	c := r.commissioner(t, 1)
+	resolver.c.Store(c)
+	// The device's identity on the commissioner's fabric: the responder
+	// resolves Sigma1's destination to it.
+	c.ControllerIdentity(0x1234)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if _, err := c.CASE(ctx); err != nil {
+		t.Fatalf("CASE: %v", err)
+	}
+	h.mu.Lock()
+	reports := slices.Clone(h.reports)
+	listed := maps.Clone(h.listedAtCompletion)
+	h.mu.Unlock()
+	if len(reports) != 1 || !reports[0] || len(listed) != 1 {
+		t.Fatalf("completion reports %v for %v, want one, completed", reports, listed)
+	}
+	for id, was := range listed {
+		if was {
+			t.Fatalf("session %#x was listed before its completion", id)
+		}
+		if !listedIn(r.sessions, id) {
+			t.Fatalf("session %#x is not listed after its completion", id)
+		}
+	}
+}
+
+// lateResolver resolves through the commissioner, which exists only once
+// the bridge listens.
+type lateResolver struct {
+	c *atomic.Pointer[bridgetest.Commissioner]
+}
+
+func (r lateResolver) ResolveSigma1Destination(dest [32]byte, random [sigma.RandomSize]byte) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	c := r.c.Load()
+	if c == nil {
+		return nil, nil, false
+	}
+	return c.ResolveSigma1Destination(dest, random)
 }

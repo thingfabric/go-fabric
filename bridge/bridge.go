@@ -47,109 +47,97 @@
 // [Config]; every other collaborator arrives through an Attach / Set
 // call afterwards. That keeps the constructor free of the daemon's
 // chicken-and-egg cycles (the operational session manager needs the
-// bridge's listener, the bridge needs the manager), at the cost of a
-// bridge that compiles, starts and serves while wired to nothing.
+// bridge's listener, the bridge needs the manager).
 //
-// It does not fail loudly when a collaborator is missing. [New] installs
-// a noop for each unattached port, so a half-wired bridge binds its UDP
-// socket, publishes its mDNS record and answers datagrams — it simply
-// answers them wrongly. The list below is therefore the actual
-// requirement, ordered as a host should call it, each entry stating what
-// a skip costs. Two failure modes recur and are not interchangeable:
-// *fails closed* means requests are refused, which is at least visible
-// as a denial on the controller; *silent* means the reply looks
-// well-formed and the missing behaviour never shows up as an error
-// anywhere.
+// Each port below is either required — [Start] fails without it, before
+// it assembles the topology or binds a socket, with the port's own error
+// (all of them wrap [ErrPortMissing], every missing one is named) — or
+// optional, and then the entry says what a skip costs. node.New wires
+// every required port;
+// [thingfabric.dev/go-fabric/bridge/bridgetest.AttachRequiredPortsUnenforcedACL]
+// wires them for a test, with access control off. The list is ordered as a host should call it.
 //
-// Before [Start] — these are read once at Start, or feed a component
-// Start constructs, so attaching them later has no effect until the
-// next [Reassemble] (or, for the ACK tracker, not at all on a bridge
-// that is already running):
+// Required — read at Start, or feeding a component Start constructs, so
+// they are attached before it. From the moment Start begins they are
+// fixed: an Attach of one, a replacement or a removal (nil), returns
+// [ErrRequiredPortFixed] and changes nothing; a Start that failed gives
+// them back:
 //
-//   - AttachACLLister — FAILS CLOSED. Attached before Start so the
-//     first dispatcher carries it; a later call replaces the lister on
-//     the running dispatcher at once (the one port of this group that
-//     does). Without one, TopologyDispatcher.CheckACL denies every
-//     operational (CASE) request with UnsupportedAccess: a bridge that pairs
-//     normally and then answers nothing. A deployment that
-//     means to run unguarded passes [endpoint.UnenforcedACL] — the
-//     explicit spelling of the same effect.
-//   - AttachSessionLookup — silent. The default noopSessionLookup misses
-//     on every id, so each encrypted datagram is dropped as
-//     ErrSessionMissing. CASE can complete and still carry no traffic.
-//   - AttachPaseHandlerProvider — fails closed. The noop returns
-//     ErrPaseHandlerMissing for all three PASE opcodes, so commissioning
-//     cannot begin.
-//   - AttachCaseHandlerProvider — fails closed via ErrCaseHandlerMissing.
-//     The provider gives each exchange its own CaseAdapter, so the
-//     parallel CASE sessions Apple Home opens from two addresses at once
-//     do not share one.
-//   - AttachAckTracker — silent, and wider than its name suggests. It
-//     also constructs the outbound reliability tracker, so without it
-//     sendReply never sets NeedsAck (reply.go, sendReply's
-//     `needsAck := reliable && tracker != nil && usesMRP`): the bridge
-//     neither emits standalone ACKs nor retransmits its own reliable
-//     messages, and every reply degrades to best-effort UDP.
-//   - AttachAckHandler — silent and narrow: a port told of every
-//     inbound piggybacked ACK on the Secure Channel (securechannel.go);
-//     the bridge acknowledges through the AckTracker whether or not one
-//     is wired.
-//   - AttachSubscriptionManager — silent, and the most deceptive of the
-//     set. A Subscribe still returns the complete initial ReportData,
-//     but with HasSubscription=false and SubscriptionID=0, and no report
-//     ever follows; EmitEvent still appends to the event log and fans
-//     out to nobody. The controller sees a successful subscribe and a
-//     device that never changes. The attach is the manager's whole
+//   - AttachACLLister — required ([ErrACLListerMissing]). The lister is
+//     what TopologyDispatcher.CheckACL grants an operational (CASE) request
+//     from; a deployment that means to run unguarded passes
+//     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
+//   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
+//     a datagram's session id into its keys.
+//   - AttachCaseHandlerProvider — required
+//     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
+//     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
+//     from two addresses at once do not share one; the attach registers
+//     [Bridge.ForgetSigma1Replied] as its eviction observer, and
+//     [Bridge.Stop] removes it (so does a replacing attach or a detach
+//     before Start).
+//   - AttachAckTracker — required ([ErrAckTrackerMissing]). It also
+//     constructs the outbound reliability tracker: the bridge emits
+//     standalone ACKs and retransmits its own reliable messages through
+//     it (reply.go, sendReply's `needsAck := reliable && tracker != nil &&
+//     usesMRP`).
+//   - AttachSubscriptionManager — required
+//     ([ErrSubscriptionManagerMissing]). The attach is the manager's whole
 //     report wiring: it installs the bridge's report sender
 //     (subscription.Manager.SetReportSender), through which the ongoing
 //     reports, their events, the keep-alives and the flush before a
-//     fabric leaves go out. A manager without a sender refuses every
-//     subscription (subscription.ErrNoReportSender) — fails closed.
-//   - AttachSessionRegistry — silent. Inbound CloseSession stops closing
-//     anything, [Stop] tears sessions down without the CloseSession
-//     farewell (leaving controllers on stale sessions after a restart),
-//     and the two reverse hooks this call self-wires — the graceful-close
-//     notifier and the mDNS reannounce trigger — are never installed.
-//     The registry's close hook is wired by the host and calls
-//     [Bridge.SessionClosed] besides the subscription manager's
-//     CloseSession; without it a TCP connection whose sessions were
-//     reaped or removed with their fabric stays open until the peer
-//     closes it. One capability of the session table FAILS CLOSED: the
-//     registry (or, failing that, the session lookup) names a session's
-//     attestation challenge through AttestationChallengeFor, as
-//     operational.Manager does. Without it AttestationRequest, CSRRequest
-//     and SignVIDVerificationRequest answer FAILURE, so commissioning
-//     stops at the attestation step.
-//     One is silent: the registry (or the session lookup) moves a PASE
-//     session onto the fabric an AddNOC on it installed (AdoptFabricIndex,
-//     as operational.Manager does), through the contract.CommissioningSession
-//     the dispatcher hands a command of OperationalCredentials on endpoint
-//     0 — addressed by a concrete path or by a wildcard endpoint that
-//     resolves to endpoint 0, and no other command. Without it the PASE
-//     session stays on no fabric after AddNOC.
-//     Another is silent: the registry lists its sessions (Sessions, as
-//     operational.Manager does), which is how the bridge clears the PASE
-//     sessions when a commissioning ends — when the root's
-//     GeneralCommissioning completes a CommissioningComplete and when
-//     that server's fail-safe ends without one (the two closers
-//     AttachRootClusters wires into it through
-//     contract.GeneralCommissioningServer, refusing a server without the
-//     capability), and when the attached commissioning window is revoked.
-//     The bridge does the last by itself; the first two are the server's
-//     calls — a host's own GeneralCommissioning server that has the
-//     capability but does not call a closer leaves the PASE session open
-//     after the commissioning ends (silent). Without the capability a PASE
-//     session keeps the commissioning channel's implicit Administer after
-//     the commissioning it served is over, until it is reaped.
-//   - AttachSubscriptionStore — silent. Start loads the previous run's
-//     subscriptions from it and clears it; each subscription of a CASE
-//     session is written when it becomes active and deleted when it is
-//     terminated (docs/adr/0008). Without one nothing survives a restart:
-//     every controller waits out its own subscription liveness timeout
-//     before it re-subscribes, and the device looks unresponsive for that
-//     long. Every store.Port satisfies the port. SetSubscriptionPersistence
-//     (false) switches recording and re-establishment off altogether —
-//     matter.js's `persistenceEnabled`; on by default.
+//     fabric leaves go out.
+//   - AttachSessionRegistry — required ([ErrSessionRegistryMissing]). The
+//     registry closes a session on an inbound CloseSession, and [Stop]
+//     tears the sessions down with the CloseSession farewell through it.
+//     The attach registers [Bridge.SessionClosed] as an observer of every
+//     session close ([SessionCloseObservable]) — in the registry's
+//     registration order, so a host registers the subscription manager's
+//     CloseSession before the attach — and self-wires the optional reverse
+//     hooks a registry has: the graceful-close notifier, the mDNS
+//     reannounce trigger, the PASE close hook and the idle reaper's
+//     exemption ([GracefulCloseNotifierSetter], [ReannounceTriggerSetter],
+//     [PASECloseNotifierSetter], [ReapExemptionSetter]). Commissioning
+//     needs three of its methods: AttestationChallengeFor (without a
+//     challenge AttestationRequest, CSRRequest and
+//     SignVIDVerificationRequest answer FAILURE), AdoptFabricIndex (moves
+//     a PASE session onto the fabric an AddNOC on it installed, through
+//     the contract.CommissioningSession the dispatcher hands a command of
+//     OperationalCredentials on endpoint 0 — addressed by a concrete path
+//     or by a wildcard endpoint that resolves to endpoint 0, and no other
+//     command) and Sessions (how the bridge clears the PASE sessions when
+//     a commissioning ends — when the root's GeneralCommissioning
+//     completes a CommissioningComplete and when that server's fail-safe
+//     ends without one, the two closers AttachRootClusters wires into it
+//     through contract.GeneralCommissioningServer, refusing a server
+//     without the capability, and when the attached commissioning window
+//     is revoked). The bridge does the last by itself; the first two are
+//     the server's calls — a host's own GeneralCommissioning server that
+//     has the capability but does not call a closer leaves the PASE
+//     session open after the commissioning ends (silent). The optional
+//     capabilities a registry may add are listed at [SessionRegistry].
+//
+// Optional, before [Start]:
+//
+//   - AttachAckHandler — optional, silent and narrow: a port told of every
+//     inbound piggybacked ACK on the Secure Channel (securechannel.go);
+//     the bridge acknowledges through the AckTracker whether or not one
+//     is wired.
+//   - AttachSubscriptionStore — optional, silent. Start loads the previous
+//     run's subscriptions from it and clears it; each subscription of a
+//     CASE session is written when it becomes active and deleted when it
+//     is terminated (docs/adr/0008). Without one nothing survives a
+//     restart: every controller waits out its own subscription liveness
+//     timeout before it re-subscribes, and the device looks unresponsive
+//     for that long. Every store.Port satisfies the port.
+//     SetSubscriptionPersistence (false) switches recording and
+//     re-establishment off altogether — matter.js's `persistenceEnabled`;
+//     on by default.
+//   - AttachPaseHandlerProvider — optional on purpose: it accepts PASE,
+//     so a host attaches it while a commissioning window is open and
+//     detaches it when the window closes; node does so. Without one the
+//     noop returns ErrPaseHandlerMissing for all three PASE opcodes, so
+//     no commissioning begins.
 //
 // Cluster surface — order matters within this group, but not relative
 // to [Start]: attaching clusters republishes them onto the live
@@ -180,7 +168,7 @@
 //     check the bool. Once installed, the override holds: a later
 //     AttachRootClusters / AttachAggregatorClusters hands its new
 //     Descriptor the host's provider again.
-//   - AttachCommissioningWindow — silent, and fails open on one check.
+//   - AttachCommissioningWindow — optional, silent, and fails open on one check.
 //     The window is wired into the root's GeneralCommissioning by
 //     whichever of this call and AttachRootClusters comes second: a
 //     CommissioningComplete ends the window, and ArmFailSafe over CASE
@@ -203,17 +191,19 @@
 // Group communication — needed by any node with a Groups server, which
 // a node with lights or plugs has:
 //
-//   - AttachGroupMessaging — fails closed, silently. Pass the
-//     *groups.Manager GroupKeyManagement and the assembler
-//     (endpoint.Config.Groups) were given. Without it every group message
-//     is dropped, no multicast group is joined, a fabric removal leaves
-//     the group state behind and GroupTable changes reach no subscriber;
-//     since a group message is never answered, a controller sees a group
-//     command that did nothing. Attach before or after Start; the
-//     memberships are joined once both the port and the socket exist.
-//     The same port carries each group message's outcome to the
-//     Groupcast server's GroupcastTesting.
-//   - AttachAuxiliaryACL — fails closed, silently; needed once the root
+//   - AttachGroupMessaging — required once the topology Start or a
+//     [Bridge.Reassemble] assembles serves a Groups cluster
+//     ([ErrGroupMessagingMissing]; a refused Reassemble keeps the served
+//     topology); optional without one. Pass the *groups.Manager GroupKeyManagement and the
+//     assembler (endpoint.Config.Groups) were given. Without it every
+//     group message is dropped, no multicast group is joined, a fabric
+//     removal leaves the group state behind and GroupTable changes reach
+//     no subscriber; since a group message is never answered, a
+//     controller sees a group command that did nothing. The memberships
+//     are joined once both the port and the socket exist. The same port
+//     carries each group message's outcome to the Groupcast server's
+//     GroupcastTesting.
+//   - AttachAuxiliaryACL — optional, fails closed, silently; needed once the root
 //     mounts the Groupcast server (core.NewGroupcast), which turns on
 //     AccessControl's Auxiliary feature. Pass the same *groups.Manager.
 //     Without it the dispatcher keeps the feature off: the auxiliary
@@ -222,7 +212,7 @@
 //     but not enforced, so a group command relying on one is dropped
 //     like any other unauthorised group message — unanswered.
 //
-// Genuinely optional — a skip costs exactly the named feature:
+// Optional — a skip costs exactly the named feature:
 //
 //   - AttachCaseInitiatorProvider and AttachOperationalResolver, then a
 //     call to [Bridge.ReestablishFormerSubscriptions] once the host's CASE
@@ -285,6 +275,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -293,12 +284,14 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -319,6 +312,57 @@ var (
 	// bridge is not restarted; a host builds a new one. Its commissioning
 	// window's opens return it too once Stop has stopped the window.
 	ErrStopped = errors.New("bridge: stopped")
+	// ErrStopIncomplete is returned, joined with each wait's error, by a
+	// [Bridge.Stop] that tore the run down but whose bounded waits — the
+	// serve loops and their handlers, the BLE handlers, the ACK pump, the
+	// BDX responders — ended before what they waited for: a goroutine of
+	// the run may still be running. The bridge is stopped all the same; a
+	// host that closes or erases a store the handlers write decides
+	// knowing that.
+	ErrStopIncomplete = errors.New("bridge: stop incomplete: a goroutine of the run may still be running")
+
+	// ErrPortMissing is what every required port's error wraps: [Bridge.Start]
+	// refuses a bridge without a port it cannot serve correctly without,
+	// before it binds a socket, and returns one error per missing port,
+	// joined. errors.Is matches the port's own error and this one. A typed
+	// nil pointer passed as a port counts as no port.
+	ErrPortMissing = errors.New("bridge: a required port is not attached")
+	// ErrACLListerMissing: no [Bridge.AttachACLLister]. Without it every
+	// operational request is denied; a deployment that means to run
+	// unguarded attaches [endpoint.UnenforcedACL].
+	ErrACLListerMissing = fmt.Errorf("%w: AttachACLLister", ErrPortMissing)
+	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
+	// every encrypted datagram is dropped.
+	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
+	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
+	// Without it no session closes on CloseSession, the bridge learns of no
+	// close, and commissioning stops at the attestation step.
+	ErrSessionRegistryMissing = fmt.Errorf("%w: AttachSessionRegistry", ErrPortMissing)
+	// ErrAckTrackerMissing: no [Bridge.AttachAckTracker]. Without it the
+	// bridge neither acknowledges nor retransmits.
+	ErrAckTrackerMissing = fmt.Errorf("%w: AttachAckTracker", ErrPortMissing)
+	// ErrSubscriptionManagerMissing: no [Bridge.AttachSubscriptionManager].
+	// Without it a Subscribe primes and no report ever follows.
+	ErrSubscriptionManagerMissing = fmt.Errorf("%w: AttachSubscriptionManager", ErrPortMissing)
+	// ErrCaseHandlerProviderMissing: no [Bridge.AttachCaseHandlerProvider].
+	// Without it every CASE handshake is refused.
+	ErrCaseHandlerProviderMissing = fmt.Errorf("%w: AttachCaseHandlerProvider", ErrPortMissing)
+	// ErrGroupMessagingMissing: no [Bridge.AttachGroupMessaging] while the
+	// topology Start or a Reassemble assembles serves a Groups cluster.
+	// Without it every group message is dropped, unanswered. Required
+	// only with a Groups server.
+	ErrGroupMessagingMissing = fmt.Errorf("%w: AttachGroupMessaging (a Groups server is assembled)", ErrPortMissing)
+	// ErrRequiredPortFixed is returned by the Attach call of a required
+	// port — AttachACLLister, AttachSessionLookup, AttachSessionRegistry,
+	// AttachAckTracker, AttachSubscriptionManager,
+	// AttachCaseHandlerProvider — once [Bridge.Start] has begun: the run
+	// keeps the port Start checked, neither replaced nor removed; the call
+	// changes nothing. A failed Start gives the ports back to the host.
+	ErrRequiredPortFixed = errors.New("bridge: a required port cannot be replaced or removed once Start has begun")
+	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
+	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
+	// socket's port, which a listener the host opened does not give it.
+	ErrOpenListenerWithTCP = errors.New("bridge: Config.OpenListener serves UDP only; TCP.Incoming binds its own sockets")
 )
 
 // Snapshotter supplies the endpoint topology the bridge serves.
@@ -375,6 +419,14 @@ type Config struct {
 	// PreferIPv4 forces an IPv4-only socket. Defaults to dual-stack
 	// IPv6 (which also accepts IPv4 traffic).
 	PreferIPv4 bool
+
+	// OpenListener, when set, opens the UDP listener Start serves in
+	// place of binding Listen: a socket the host bound itself, a
+	// userspace one, or an in-memory network's (udp.NewFromConn). It is
+	// called by Start; Stop closes what it returned. nil binds
+	// Listen. It carries UDP only: with TCP.Incoming, whose listener
+	// shares the bound port, New refuses it ([ErrOpenListenerWithTCP]).
+	OpenListener func() (*udp.Listener, error)
 
 	// TCP selects the Matter TCP transport: a listener on the UDP
 	// socket's port for Incoming, and the T key of the operational
@@ -511,9 +563,14 @@ type Bridge struct {
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
 	paseProvider       PaseHandlerProvider // optional; without one every PASE opcode is refused
-	caseProvider       CaseHandlerProvider // optional; without one every CASE opcode is refused
-	ackHandler         AckHandler
-	ackTracker         *mrp.AckTracker // optional; when set the pump goroutine runs
+	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
+	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
+	// CASE provider's eviction observers; caseProviderGen counts the
+	// attaches (see registryCloseStop). Both guarded by mu.
+	caseEvictStop   func()
+	caseProviderGen uint64
+	ackHandler      AckHandler
+	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
 	// diagEvents records the moments that explain a failed pairing.
 	// Optional: a nil ring drops every record, which is what keeps the
 	// receive path safe when nothing wired one.
@@ -906,11 +963,6 @@ type Bridge struct {
 	servedTopology *endpoint.Topology
 	servedGen      uint64
 
-	// openUDP, when set (internal/bridgeseam UseListener), opens the
-	// UDP listener Start serves instead of binding a socket: fabrictest's
-	// in-memory network. Nil binds Config.Listen.
-	openUDP atomic.Pointer[func() (*udp.Listener, error)]
-
 	// sessionMissTracker counts decrypt-side session-id lookup misses
 	// per source-address so the receive path can surface a single
 	// operator-actionable warning (with the "iPhone reboot" remediation
@@ -927,7 +979,7 @@ type Bridge struct {
 	// senders ([Bridge.warnPerDatagram]).
 	rxWarns rxWarnLimiter
 
-	// sessionRegistry is the optional seam to the operational session
+	// sessionRegistry is the seam to the operational session
 	// manager, wired via [Bridge.AttachSessionRegistry]. The
 	// Secure-Channel path uses it to close a session on an inbound
 	// CloseSession StatusReport, and [Bridge.Stop] uses it to drain
@@ -935,6 +987,13 @@ type Bridge struct {
 	// listener goes away. nil when the daemon has not wired one (test
 	// fixtures) — both paths degrade to no-ops.
 	sessionRegistry SessionRegistry
+	// registryCloseStop removes the bridge's [Bridge.SessionClosed]
+	// observer from the attached registry ([SessionRegistry.OnSessionClose]);
+	// nil when none is registered. registryGen counts the attaches, so an
+	// attach that lost a race to a later one removes its own observer
+	// instead of storing it. Both guarded by mu.
+	registryCloseStop func()
+	registryGen       uint64
 
 	// sessionPeerAddrs remembers the last authenticated UDP source
 	// address per secure session (sessionID → *net.UDPAddr), fed by
@@ -1005,6 +1064,10 @@ type Bridge struct {
 	// (bdx_responder.go).
 	bdx bdxRouting
 
+	// requiredPortsUnchecked, set by tests only, lets Start run without
+	// the required ports ([ErrPortMissing]). Guarded by mu.
+	requiredPortsUnchecked bool
+
 	// chunkStatusResponseTimeoutOverride pins the per-chunk
 	// StatusResponse wait bound ([Bridge.chunkStatusResponseTimeout])
 	// for tests that must not sit through the derived MRP worst case;
@@ -1029,6 +1092,9 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 	}
 	if cfg.TCP.MaxInboundConnections < 0 {
 		return nil, fmt.Errorf("bridge: TCP.MaxInboundConnections %d is negative", cfg.TCP.MaxInboundConnections)
+	}
+	if cfg.OpenListener != nil && cfg.TCP.Incoming {
+		return nil, ErrOpenListenerWithTCP
 	}
 	if cfg.AdvertiseTimeout == 0 {
 		cfg.AdvertiseTimeout = 5 * time.Second
@@ -1057,6 +1123,113 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		return nil, err
 	}
 	return br, nil
+}
+
+// isNilPort reports whether a port an interface carries is absent: a nil
+// interface, or a typed nil — a nil pointer, map, slice, func or channel
+// such as (*operational.Manager)(nil) — which an Attach treats as no port
+// rather than calling into it.
+func isNilPort(port any) bool {
+	if port == nil {
+		return true
+	}
+	switch v := reflect.ValueOf(port); v.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan, reflect.Interface:
+		return v.IsNil()
+	default:
+		return false
+	}
+}
+
+// assembleWithRequiredPorts is the part of [Bridge.Start] before any
+// socket is bound: the required-port check and the initial topology
+// assembly, which refuses a Groups server without group messaging
+// ([Bridge.missingGroupMessaging]).
+func (b *Bridge) assembleWithRequiredPorts(ctx context.Context) error {
+	// The required ports (ErrPortMissing), before anything is assembled
+	// or bound: a bridge without one would bind its socket, publish and
+	// answer — wrongly. The PASE provider is not among them: it is
+	// attached while a commissioning window is open and detached when it
+	// closes, so a commissioned node starts without one on purpose.
+	if err := b.missingRequiredPorts(); err != nil {
+		return err
+	}
+
+	// The live PartsList of the root and the Aggregator, unless the host
+	// attached its own (review II, R2-P5-apinode-13).
+	b.installDefaultPartsListProviders()
+
+	// --- Topology assembly ---
+	// Group messaging is required once the assembled topology serves a
+	// Groups cluster; the assembly refuses it, still before the socket is
+	// bound.
+	if err := b.reassembleLocked(ctx, nil); err != nil {
+		return fmt.Errorf("bridge: initial topology: %w", err)
+	}
+	return nil
+}
+
+// requiredPortFixedLocked reports whether the required ports are fixed:
+// from the moment a [Bridge.Start] claims the bridge until that Start
+// failed or a [Bridge.Stop] finished, unless a test lifted the check
+// (requiredPortsUnchecked). The caller holds b.mu.
+func (b *Bridge) requiredPortFixedLocked() bool {
+	return !b.requiredPortsUnchecked && (b.started || b.startClaim.Load())
+}
+
+// missingRequiredPorts returns, joined, the error of every required port
+// not attached: the ACL lister ([endpoint.UnenforcedACL] counts as one),
+// the session lookup, the session registry, the ACK tracker, the
+// subscription manager and the CASE handler provider. nil when all are.
+func (b *Bridge) missingRequiredPorts() error {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.requiredPortsUnchecked {
+		return nil
+	}
+	var missing []error
+	if b.aclLister == nil {
+		missing = append(missing, ErrACLListerMissing)
+	}
+	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
+		missing = append(missing, ErrSessionLookupMissing)
+	}
+	if b.sessionRegistry == nil {
+		missing = append(missing, ErrSessionRegistryMissing)
+	}
+	if b.ackTracker == nil {
+		missing = append(missing, ErrAckTrackerMissing)
+	}
+	if b.subManager == nil {
+		missing = append(missing, ErrSubscriptionManagerMissing)
+	}
+	if b.caseProvider == nil {
+		missing = append(missing, ErrCaseHandlerProviderMissing)
+	}
+	return errors.Join(missing...)
+}
+
+// missingGroupMessaging returns [ErrGroupMessagingMissing] when topo —
+// the topology an assembly is about to serve, at Start and at every
+// Reassemble — serves a Groups cluster on some endpoint and no group
+// messaging is attached; nil otherwise.
+func (b *Bridge) missingGroupMessaging(topo *endpoint.Topology) error {
+	b.mu.RLock()
+	_, detached := b.groupMessaging.(noopGroupMessaging)
+	attached := b.groupMessaging != nil && !detached
+	unchecked := b.requiredPortsUnchecked
+	b.mu.RUnlock()
+	if attached || unchecked || topo == nil {
+		return nil
+	}
+	for _, ep := range topo.Endpoints {
+		for _, srv := range endpoint.ClusterServers(ep) {
+			if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+				return ErrGroupMessagingMissing
+			}
+		}
+	}
+	return nil
 }
 
 // seedCounters starts the unsecured message counter and the exchange-id
@@ -1131,22 +1304,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 		}
 	}()
 
-	// Access control is NOT checked here. The daemon this module was
-	// extracted from attaches its session lookup after Start returns, which
-	// is a legitimate order the bridge supports — so a start-time check
-	// refuses correct wiring while still missing anything attached later.
-	// The question is asked where it is answered instead, in
-	// resolveSessionFabric: a session whose fabric cannot be named resolves
-	// to endpoint.FabricIndexUnresolvable rather than to 0, and CheckACL
-	// denies that instead of reading it as commissioning traffic.
-
-	// The live PartsList of the root and the Aggregator, unless the host
-	// attached its own (review II, R2-P5-apinode-13).
-	b.installDefaultPartsListProviders()
-
-	// --- Topology assembly ---
-	if err := b.reassembleLocked(ctx, nil); err != nil {
-		return fmt.Errorf("bridge: initial topology: %w", err)
+	// The required ports and the initial assembly, before anything is
+	// bound.
+	if err := b.assembleWithRequiredPorts(ctx); err != nil {
+		return err
 	}
 
 	// --- UDP listener, and the TCP listener on its port ---
@@ -1267,7 +1428,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 // dispatcher swap in atomically so in-flight IM dispatches see a
 // consistent view at every point.
 //
-// Returns [ErrNotStarted] when the bridge has not been [Start]ed.
+// Returns [ErrNotStarted] when the bridge has not been [Start]ed, and
+// [ErrGroupMessagingMissing] when the new topology serves a Groups
+// cluster and no group messaging is attached; the served topology stays
+// then.
 //
 // Concurrent Reassembles run one at a time from the snapshot to the swap:
 // the one whose snapshot is taken later is installed later, so the live
@@ -1489,6 +1653,13 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// keeps its own clusters (review 2026-11 W2-api-03).
 	if agg := topology.Aggregator(); agg != nil && len(aggregatorClusters) > 0 {
 		agg.PublishClusterServers(aggregatorClusters)
+	}
+	// A Groups server without group messaging: at Start as at a
+	// Reassemble that brings the first one (the usual case of a bridge
+	// whose devices appear after Start), the topology is refused and the
+	// served one stays (C3 L5).
+	if err := b.missingGroupMessaging(topology); err != nil {
+		return fmt.Errorf("bridge: assemble: %w", err)
 	}
 	if err := b.validateDeviceTypes(topology); err != nil {
 		return fmt.Errorf("bridge: assemble: %w", err)
@@ -1887,24 +2058,11 @@ type matterSwitchPositionReporter = contract.SwitchPositionSource
 
 // SetOnFabricRemoved wires the post-RemoveFabric hook, nil-safe. Used by the daemon's
 // WS-event publisher; the operational + subscription manager
-// cleanup runs separately on [core.OperationalCredentials.SetOnFabricRemoved].
+// cleanup runs separately on [core.OperationalCredentials.OnFabricRemoved].
 func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Lock()
 	b.onFabricRemoved = fn
 	b.mu.Unlock()
-}
-
-// fabricSessionCloser is the optional capability of a [SessionRegistry]
-// to close every session of one fabric (operational.Manager.CloseFabric).
-type fabricSessionCloser interface {
-	CloseFabric(fabricIndex datatype.FabricIndex)
-}
-
-// fabricSessionExceptCloser is the optional capability of a
-// [SessionRegistry] to close every session of one fabric but one
-// (operational.Manager.CloseFabricExcept).
-type fabricSessionExceptCloser interface {
-	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID)
 }
 
 // EmitFabricLeavingContext flushes the subscriptions of a fabric that is
@@ -1939,7 +2097,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 		return
 	}
 	if invoking := mattercore.InvokeSessionIDFromContext(ctx); invoking != 0 && m.CountBySession()[invoking] > 0 {
-		leaveSessionOrder(ctx)
+		sessionturn.Leave(ctx)
 	}
 	m.FlushFabric(ctx, fabricIndex, 0)
 }
@@ -1952,9 +2110,9 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // carry the NOCResponse, is closed once the command's response is out,
 // without a CloseSession. Outside a command every session of the fabric
 // is told and closed at once. Without the close a controller whose fabric
-// is gone kept being answered on it (TC-CADMIN-1.15 step 12). Needs a
-// [SessionRegistry] that can close by fabric (the operational manager
-// does).
+// is gone kept being answered on it (TC-CADMIN-1.15 step 12). The close
+// runs through [SessionRegistry.CloseFabric]; without an attached
+// registry there is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:447-457 at
 // db021da0 `leave(currentExchange)` (OperationalCredentialsServer.ts:425
@@ -1975,14 +2133,13 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	closer, ok := reg.(fabricSessionCloser)
-	if !ok {
+	if reg == nil {
 		return
 	}
 	invoking := mattercore.InvokeSessionIDFromContext(ctx)
 	b.closeFabricSessionsGracefully(reg, fabricIndex, invoking)
 	closeNow := func() {
-		closer.CloseFabric(fabricIndex)
+		reg.CloseFabric(fabricIndex)
 		// An event of a session that closed itself while the response
 		// was out (the peer's CloseSession, a TCP drop) was recorded
 		// with the removed index after emitFabricRemoved forgot it
@@ -1999,9 +2156,9 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 // CloseSession before its keys go. The host calls it after UpdateNOC
 // rotated the fabric's operational identity, with the session that
 // carried the command as exceptSessionID so the NOCResponse still
-// reaches the wire. Needs a [SessionRegistry] that can close a fabric but
-// one session (operational.Manager.CloseFabricExcept); without one it
-// does nothing.
+// reaches the wire. The close runs through
+// [SessionRegistry.CloseFabricExcept]; without an attached registry there
+// is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:432-439 at
 // db021da0 `replaced(currentExchange)` (OperationalCredentialsServer.ts:373):
@@ -2017,12 +2174,11 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	closer, ok := reg.(fabricSessionExceptCloser)
-	if !ok {
+	if reg == nil {
 		return
 	}
 	b.notifyFabricSessionsClosing(fabricIndex, exceptSessionID)
-	closer.CloseFabricExcept(fabricIndex, exceptSessionID)
+	reg.CloseFabricExcept(fabricIndex, exceptSessionID)
 }
 
 // CloseFabricSessionsAfterUpdate is the session teardown of UpdateNOC:
@@ -2065,17 +2221,15 @@ func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex
 }
 
 // closeFabricSessionsGracefully tells every live session of fabricIndex
-// but invoking with a CloseSession and, when the registry can, closes
-// them at once; without that capability they close with the rest of the
-// fabric in the caller's CloseFabric.
+// but invoking with a CloseSession and closes them at once
+// ([SessionRegistry.CloseFabricExcept]); with no invoking session they
+// close with the rest of the fabric in the caller's CloseFabric.
 func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex datatype.FabricIndex, invoking datatype.SessionID) {
 	b.notifyFabricSessionsClosing(fabricIndex, invoking)
 	if invoking == 0 {
 		return // the caller's CloseFabric closes them all at once
 	}
-	if closer, ok := reg.(fabricSessionExceptCloser); ok {
-		closer.CloseFabricExcept(fabricIndex, invoking)
-	}
+	reg.CloseFabricExcept(fabricIndex, invoking)
 }
 
 // notifyFabricSessionsClosing sends a CloseSession on every live secure
@@ -2113,8 +2267,8 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 }
 
 // EmitFabricRemoved is the bridge-side dispatch helper the daemon
-// invokes inside the [core.OperationalCredentials.SetOnFabricRemoved]
-// closure. Forwards to whatever closure the daemon wired via
+// invokes inside its [core.OperationalCredentials.OnFabricRemoved]
+// callback. Forwards to whatever closure the daemon wired via
 // [SetOnFabricRemoved]; nil-safe. It drops the removed fabric's index from
 // the diagnostics ring once, at the call, and closes none of the fabric's
 // sessions: an event a session of the fabric records afterwards carries the
@@ -2185,28 +2339,37 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 }
 
 // AttachACLLister wires the Matter ACL source the IM dispatcher enforces
-// against (Matter §9.10). Production daemons MUST pass a
+// against (Matter §9.10), a port [Bridge.Start] requires
+// ([ErrACLListerMissing]). Production daemons MUST pass a
 // `matter/store.Store`-backed lister so operational (CASE) reads / writes /
 // invokes are gated by the AccessControl cluster's stored entries; without
 // one the dispatcher's CheckACL denies every operational request, so a
 // bridge left unwired answers nothing rather than answering everything. The
-// lister is applied at once to the dispatcher of a running bridge — the
-// next access check reads it — and to every dispatcher a [Reassemble]
-// builds.
+// lister is applied to the dispatcher Start builds and to every one a
+// [Reassemble] builds. From Start on the lister is fixed: the call returns
+// [ErrRequiredPortFixed] and changes nothing.
 //
 // A setup that means to run without stored entries passes
 // [endpoint.UnenforcedACL].
-func (b *Bridge) AttachACLLister(l endpoint.ACLLister) {
+func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 	if b == nil {
-		return
+		return nil
 	}
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
+	if isNilPort(l) {
+		l = nil
+	}
 	b.aclLister = l
 	// The live dispatcher too (nil before the first assembly): before, a
 	// lister replaced on a running bridge waited for a Reassemble that a
 	// node with a fixed set of devices never runs (review II, W2-api-10).
 	b.dispatcher.SetACLLister(pinnableACL(l))
 	b.mu.Unlock()
+	return nil
 }
 
 // AttachAuxiliaryACL wires the auxiliary access control entries of the
@@ -2257,6 +2420,7 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 	if w != nil {
 		w.SetClock(b.clk())
+		w.setLogger(b.logger)
 		// The bridge owns the sessions: a revoke of its window closes
 		// the PASE sessions, whether or not the host wired a
 		// [PaseSessionCloser] (pase_close.go).
@@ -2523,12 +2687,14 @@ func (b *Bridge) AttachAggregatorPartsListProvider(provider func() []datatype.En
 // R2-P6-fsm-0605). The bridge is single-run:
 // from the first Stop on, [Bridge.Start] returns [ErrStopped].
 // A Stop that overlaps a Start waits for it, until ctx ends, and then
-// stops its run; only that wait can make Stop return an error, and then
-// it has torn nothing down. A Stop with a context already done when no
-// Start or Stop is running tears the run down all the same and cuts
-// short only the waits ctx bounds.
+// stops its run; when that wait ends first Stop returns its error and has
+// torn nothing down. A Stop with a context already done when no Start or
+// Stop is running tears the run down all the same and cuts short only the
+// waits ctx bounds; a wait cut short — by ctx or by its own budget —
+// makes Stop return [ErrStopIncomplete] joined with the wait's error,
+// after the whole teardown ran (review #109).
 //
-//nolint:funlen // one teardown sequence; its order is the contract, and split up it is no longer visible in one place
+//nolint:funlen,gocyclo // one teardown sequence; its order is the contract, and split up it is no longer visible in one place
 func (b *Bridge) Stop(ctx context.Context) error {
 	// A Start still running finishes first; Stop then stops its run
 	// (review II, R2-P1-req2-05). No Start is let in from here on.
@@ -2538,6 +2704,11 @@ func (b *Bridge) Stop(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	// The bridge's observer of the session registry goes once the
+	// sessions are torn down below: the shutdown's closes still reach
+	// [Bridge.SessionClosed], a close after Stop does not.
+	defer b.releaseRegistryCloseObserver()
+	defer b.releaseCaseEvictObserver()
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
@@ -2622,9 +2793,15 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	if tcpListener != nil {
 		_ = tcpListener.Close()
 	}
-	b.waitServeStopped(ctx, listener, tcpListener, done, tcpDone)
-	b.waitBLEHandlers(ctx)
-	b.waitPumpStopped(pumpDone)
+	// Each bounded wait that ends before what it waits for is reported:
+	// the teardown goes on, and Stop returns ErrStopIncomplete with it.
+	incomplete := b.waitServeStopped(ctx, listener, tcpListener, done, tcpDone)
+	if err := b.waitBLEHandlers(ctx); err != nil {
+		incomplete = append(incomplete, err)
+	}
+	if err := b.waitPumpStopped(pumpDone); err != nil {
+		incomplete = append(incomplete, err)
+	}
 
 	// The host's notifiers are detached once nothing is served: a value
 	// change no longer marks paths dirty on a stopped engine or emits
@@ -2640,6 +2817,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// context the cancel above ended; it is gone before Stop returns.
 	if !b.waitBDXResponders(ctx) {
 		b.logger.Warn("matter.bridge.stop.bdx_responder_timeout", slog.Any("err", ctx.Err()))
+		incomplete = append(incomplete, fmt.Errorf("bridge: BDX responders: %w", ctx.Err()))
 	}
 
 	b.closeAdvertiser() //nolint:contextcheck // shutdown path: each withdraw runs on a fresh timeout ctx, not the cancelled serve ctx
@@ -2660,6 +2838,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 
 	b.stopCommissioningWindow()
 
+	if len(incomplete) > 0 {
+		return errors.Join(append([]error{ErrStopIncomplete}, incomplete...)...)
+	}
 	return nil
 }
 
@@ -2753,31 +2934,46 @@ func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {
 // (the TCP one's connection readers and close notifications too), so no
 // cluster server or host port still runs once [Bridge.Stop] returns (the
 // handler context was cancelled before, so a handler that honours it
-// ends promptly).
-func (b *Bridge) waitServeStopped(ctx context.Context, listener *udp.Listener, tcpListener *tcp.Listener, done, tcpDone <-chan struct{}) {
-	if done != nil {
-		select {
-		case <-done:
-		case <-ctx.Done():
-			b.logger.Warn("matter.bridge.stop.serve_timeout", slog.Any("err", ctx.Err()))
-		}
+// ends promptly). It returns one error per wait ctx ended first.
+func (b *Bridge) waitServeStopped(ctx context.Context, listener *udp.Listener, tcpListener *tcp.Listener, done, tcpDone <-chan struct{}) []error {
+	var incomplete []error
+	if done != nil && !closedBefore(ctx, done) {
+		b.logger.Warn("matter.bridge.stop.serve_timeout", slog.Any("err", ctx.Err()))
+		incomplete = append(incomplete, fmt.Errorf("bridge: UDP serve loop: %w", ctx.Err()))
 	}
 	if listener != nil {
 		if err := listener.WaitIdle(ctx); err != nil {
 			b.logger.Warn("matter.bridge.stop.handlers_timeout", slog.Any("err", err))
+			incomplete = append(incomplete, fmt.Errorf("bridge: UDP handlers: %w", err))
 		}
 	}
-	if tcpDone != nil {
-		select {
-		case <-tcpDone:
-		case <-ctx.Done():
-			b.logger.Warn("matter.bridge.stop.tcp_serve_timeout", slog.Any("err", ctx.Err()))
-		}
+	if tcpDone != nil && !closedBefore(ctx, tcpDone) {
+		b.logger.Warn("matter.bridge.stop.tcp_serve_timeout", slog.Any("err", ctx.Err()))
+		incomplete = append(incomplete, fmt.Errorf("bridge: TCP serve loop: %w", ctx.Err()))
 	}
 	if tcpListener != nil {
 		if err := tcpListener.WaitIdle(ctx); err != nil {
 			b.logger.Warn("matter.bridge.stop.tcp_handlers_timeout", slog.Any("err", err))
+			incomplete = append(incomplete, fmt.Errorf("bridge: TCP handlers: %w", err))
 		}
+	}
+	return incomplete
+}
+
+// closedBefore waits, bounded by ctx, for ch to close and reports whether
+// it did; a ch closed already counts as closed whatever ctx's state, so a
+// Stop with a done context does not report a wait it did not need.
+func closedBefore(ctx context.Context, ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+	}
+	select {
+	case <-ch:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 
@@ -3010,16 +3206,19 @@ func (b *Bridge) udpConn(src *net.UDPAddr) *udp.Conn {
 // Without this, a slow serve-loop teardown burns the entire ctx and the
 // pump select falls through immediately while the goroutine is still
 // alive — that's the leak the original "Same context" branch was hiding.
-func (b *Bridge) waitPumpStopped(pumpDone chan struct{}) {
+// It returns an error when the grace ended first.
+func (b *Bridge) waitPumpStopped(pumpDone chan struct{}) error {
 	if pumpDone == nil {
-		return
+		return nil
 	}
 	pumpStopCtx, pumpStopCancel := clock.WithTimeout(context.Background(), b.clk(), pumpStopGrace)
 	defer pumpStopCancel()
 	select {
 	case <-pumpDone:
+		return nil
 	case <-pumpStopCtx.Done():
 		b.logger.Warn("matter.bridge.stop.pump_timeout", slog.Duration("grace", pumpStopGrace))
+		return fmt.Errorf("bridge: ACK pump not stopped within %v: %w", pumpStopGrace, pumpStopCtx.Err())
 	}
 }
 
@@ -3308,13 +3507,11 @@ func (b *Bridge) AnnounceCommissioning(ctx context.Context, params Commissioning
 	return nil
 }
 
-// advertiserIsNoop reports whether the wired advertiser is the
-// in-memory noop implementation — i.e. Publish calls succeed without
-// putting any record on the network.
-func (b *Bridge) advertiserIsNoop() bool {
-	_, ok := b.advertiser.(*mdns.Noop)
-	return ok
-}
+// advertiserIsNoop reports whether the wired advertiser puts nothing on
+// the network ([mdns.Advertiser].Enabled false, mdns.Noop or a wrapper of
+// it) — i.e. Publish calls succeed without any record reaching a
+// controller.
+func (b *Bridge) advertiserIsNoop() bool { return !mdns.IsEnabled(b.advertiser) }
 
 // WithdrawCommissioning withdraws the most recent
 // [Bridge.AnnounceCommissioning] publish so commissioners no longer

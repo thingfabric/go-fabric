@@ -22,6 +22,13 @@ import (
 // its fake clock; edit adjusts the configuration first.
 func siteController(t *testing.T, topo fabrictest.Topology, edit func(*controller.Config)) (*fabrictest.Site, *fabrictest.Device, *controller.Controller) {
 	t.Helper()
+	return siteControllerObserved(t, topo, edit, nil)
+}
+
+// siteControllerObserved is siteController with observe given the
+// controller's registry right after New, before anything is paired.
+func siteControllerObserved(t *testing.T, topo fabrictest.Topology, edit func(*controller.Config), observe func(*client.Registry)) (*fabrictest.Site, *fabrictest.Device, *controller.Controller) {
+	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	dev := site.AddDevice(topo)
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
@@ -42,6 +49,9 @@ func siteController(t *testing.T, topo fabrictest.Topology, edit func(*controlle
 		defer cancel()
 		_ = site.Run(ctx, c.Close)
 	})
+	if observe != nil {
+		observe(c.Registry())
+	}
 	return site, dev, c
 }
 
@@ -62,7 +72,14 @@ func manualCode(t *testing.T, dev *fabrictest.Device) string {
 // accepts it (attestation.Accept).
 func sitePair(t *testing.T, topo fabrictest.Topology, edit func(*controller.Config)) (*fabrictest.Site, *fabrictest.Device, *controller.Controller, *client.Node) {
 	t.Helper()
-	site, dev, c := siteController(t, topo, edit)
+	return sitePairObserved(t, topo, edit, nil)
+}
+
+// sitePairObserved is sitePair with observe given the controller's
+// registry before the device is paired (siteControllerObserved).
+func sitePairObserved(t *testing.T, topo fabrictest.Topology, edit func(*controller.Config), observe func(*client.Registry)) (*fabrictest.Site, *fabrictest.Device, *controller.Controller, *client.Node) {
+	t.Helper()
+	site, dev, c := siteControllerObserved(t, topo, edit, observe)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	var n *client.Node

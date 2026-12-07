@@ -64,6 +64,8 @@ type otaSource struct {
 	bytes   []byte
 	none    bool
 	queries int
+	// canConsent is each query's RequestorCanConsent, in order.
+	canConsent []*bool
 	// hold, when set, keeps a query until it is closed (a provider whose
 	// queryImage blocks).
 	hold chan struct{}
@@ -74,6 +76,7 @@ type otaSource struct {
 func (s *otaSource) QueryImage(ctx context.Context, _ mattercore.OTAPeer, req provdef.QueryImageRequest) (mattercore.OTAImage, bool, error) {
 	s.mu.Lock()
 	s.queries++
+	s.canConsent = append(s.canConsent, req.RequestorCanConsent)
 	hold, arrived := s.hold, s.arrived
 	if arrived != nil {
 		s.arrived = nil
@@ -408,6 +411,31 @@ var errSimulatedApply = errors.New("simulated apply failure")
 // (OtaTest.ts:60-2819).
 func TestOtaParityMatterJS(t *testing.T) {
 	holdSite(t)
+
+	// matter.js's canConsent is false by default
+	// (OtaSoftwareUpdateRequestorServer.ts:1376-1381), and requestorCanConsent
+	// goes into the QueryImage only with it (:855): the site's requestor
+	// configures no CanConsent and queries without the field.
+	t.Run("CanConsent false is the default", func(t *testing.T) {
+		if (node.OTAConfig{}).CanConsent {
+			t.Fatal("OTAConfig's zero value declares consent")
+		}
+		s := newOTASite(t, otaSiteOptions{})
+		if err := s.announce(t, otadef.AnnouncementReasonUpdateAvailable); err != nil {
+			t.Fatalf("AnnounceOTAProvider: %v", err)
+		}
+		s.eventually(t, "QueryImage", func() bool {
+			s.src.mu.Lock()
+			defer s.src.mu.Unlock()
+			return len(s.src.canConsent) > 0
+		})
+		s.src.mu.Lock()
+		got := s.src.canConsent[0]
+		s.src.mu.Unlock()
+		if got != nil {
+			t.Fatalf("RequestorCanConsent %v, want it absent", *got)
+		}
+	})
 
 	// :91-219.
 	t.Run("Successfully processes a software update", func(t *testing.T) {

@@ -10,7 +10,7 @@ package client_test
 // delivery with the delta as the wire value and the absolute time the
 // report decoder resolved (InputChunk.ts:360-405). matter.js observes
 // ChangeNotificationService's EventOccurrence; the Go delivery is
-// Hooks.Event with the report's interaction.EventData.
+// OnEvent with the report's interaction.EventData.
 
 import (
 	"testing"

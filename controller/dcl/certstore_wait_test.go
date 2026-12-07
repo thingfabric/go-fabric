@@ -5,6 +5,7 @@ package dcl
 
 import (
 	"bytes"
+	"context"
 	"testing"
 	"time"
 )
@@ -47,7 +48,7 @@ func TestPAALookupWaitIsBounded(t *testing.T) {
 	}
 	done := make(chan answer, 1)
 	go func() {
-		p, ok := s.PAA(pki.paa.skid())
+		p, ok := s.PAA(context.Background(), pki.paa.skid())
 		done <- answer{p.DER, ok}
 	}()
 	// An unbounded wait hangs here to the package timeout: the update in

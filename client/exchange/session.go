@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -44,8 +45,8 @@ type Session struct {
 	// peerMargins resolves the MRP margins of the peer's network medium
 	// (SetPeerMargins).
 	peerMargins atomic.Pointer[func() *Margins]
-	// routeChanged observes SetRoute's moves (OnRouteChanged).
-	routeChanged atomic.Pointer[func(route.Route)]
+	// routeChanged are the observers of SetRoute's moves (OnRouteChanged).
+	routeChanged observe.Listeners[route.Route]
 	// establishing marks a secure session registered before its
 	// handshake finished (Manager.newSecureSession): the initiator's is
 	// not listed by SessionsFor until activate clears it, the responder's
@@ -140,8 +141,8 @@ func (s *Session) Route() route.Route {
 // connection (matter.js probes and migrates UDP sessions only,
 // PeerAddressMonitor.ts:138-139 at db91886c).
 //
-// A move to a different route notifies the observer OnRouteChanged
-// installed — matter.js MessageChannel's networkAddressChanged, which the
+// A move to a different route notifies every observer OnRouteChanged
+// registered — matter.js MessageChannel's networkAddressChanged, which the
 // peer follows into its operational address (Peer.ts:161-163).
 func (s *Session) SetRoute(r route.Route) {
 	if !r.IsValid() || r.Transport() != route.TransportUDP {
@@ -156,25 +157,21 @@ func (s *Session) SetRoute(r route.Route) {
 	s.route = r
 	s.mu.Unlock()
 	if changed {
-		if fn := s.routeChanged.Load(); fn != nil {
-			(*fn)(r)
-		}
+		s.routeChanged.Emit(s.m.log, "matter.controller.exchange.observer_panic", "route_changed", r)
 	}
 }
 
-// OnRouteChanged installs the observer SetRoute calls after it moved the
+// OnRouteChanged registers fn, which SetRoute calls after it moved the
 // session to a different address — the migration of the address monitor,
 // or the source of a message that opened a new exchange (matter.js
-// ExchangeManager.ts:474-480 at db91886c). It runs on the caller's
-// goroutine, outside the session's lock; nil removes it. Mirrors matter.js
+// ExchangeManager.ts:474-480 at db91886c) — and returns the function that
+// removes it. Every registered observer runs, in registration order, on
+// the caller's goroutine and outside the session's lock; a panic in one is
+// logged and the others run (ADR 0025 principle 8). Mirrors matter.js
 // MessageChannel.networkAddressChanged (MessageChannel.ts:140-142, emitted
 // by the socket setter at :155-177), which survives the socket swap.
-func (s *Session) OnRouteChanged(fn func(r route.Route)) {
-	if fn == nil {
-		s.routeChanged.Store(nil)
-		return
-	}
-	s.routeChanged.Store(&fn)
+func (s *Session) OnRouteChanged(fn func(r route.Route)) (stop func()) {
+	return s.routeChanged.Add(fn)
 }
 
 // adoptSource moves a secure, UDP-bound session to the source of a
@@ -263,6 +260,11 @@ func (s *Session) ReportedParameters() *sessionparams.Parameters {
 // [sessionparams.MaxUnauthenticatedInterval] — ahead of matter.js (review
 // II, owner decision 45); the secure session the handshake establishes
 // takes the parameters as stated.
+//
+// It is state, not an event, and bound late on purpose: the parameters
+// arrive inside the handshake that runs on the session (Sigma1, Sigma2,
+// PBKDFParamResponse), after the session exists, so they cannot be given
+// at its construction.
 func (s *Session) SetTimingParameters(p sessionparams.Parameters) {
 	p = sessionparams.ClampUnauthenticated(p)
 	i := sessionparams.Parameters{
@@ -371,6 +373,10 @@ func (s *Session) ActiveMonotonic() (time.Duration, bool) {
 // Session.peerMrpMarginsResolver, which the peer sets on each of its
 // sessions to its network profile's margins once its medium is known
 // (packages/protocol/src/peer/Peer.ts:184-186 at db021da0).
+//
+// It is a collaborator, not an event, and bound late on purpose: the
+// handshake creates the session before any peer takes it, and the peer
+// that does sets its resolver then; a later call replaces it.
 func (s *Session) SetPeerMargins(fn func() *Margins) {
 	if fn == nil {
 		s.peerMargins.Store(nil)

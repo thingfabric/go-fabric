@@ -104,6 +104,7 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 			t.Fatal("Stop never cancelled the serve context")
 		}
 
+		skipRequiredPortCheck(b)
 		startErr := b.Start(ctx)
 		close(held.release)
 		if err := <-stopped; err != nil {

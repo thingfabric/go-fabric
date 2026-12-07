@@ -4,9 +4,9 @@
 package dcl
 
 import (
-	"errors"
 	"net/http"
 
+	"thingfabric.dev/go-fabric/internal/dclguard"
 	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
@@ -23,14 +23,12 @@ func init() {
 		c, _ := v.(*Client)
 		return c.httpClient()
 	}
-	dclseam.MaxResponseBody = func() int64 { return maxResponseBody }
-	dclseam.IsDestinationRefused = func(err error) bool { return errors.Is(err, errDestination) }
-	dclseam.SetTestGuard = func(v any, cfg dclseam.GuardConfig) bool {
+	dclseam.SetTestGuard = func(v any, cfg dclguard.GuardConfig) bool {
 		c, ok := v.(*Client)
 		if !ok || c == nil {
 			return false
 		}
-		c.guard = newGuardedClient(guardConfig{resolver: cfg.Resolver, admit: cfg.Admit, proxy: cfg.Proxy, tls: cfg.TLS})
+		c.guard = newGuardedClient(cfg)
 		return true
 	}
 }

@@ -87,11 +87,11 @@ func (n *Node) backfillFabricIndexOnPeer() {
 	if idx == 0 {
 		return
 	}
-	n.updateRecord(func(r *Record) {
+	n.warnUnsaved(n.updateRecord(func(r *Record) {
 		if r.PeerAddress != nil && r.FabricIndexOnPeer == 0 {
 			r.FabricIndexOnPeer = idx
 		}
-	})
+	}))
 }
 
 // currentFabricIndex is the image's CurrentFabricIndex, 0 when absent.

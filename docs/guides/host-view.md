@@ -129,8 +129,13 @@ func run(ctx context.Context) error {
 		return err
 	}
 	if err := n.Start(ctx); err != nil {
-		_ = n.Stop(context.WithoutCancel(ctx)) // a failed Start leaves the node startable and its store open
-		return err
+		if !errors.Is(err, node.ErrStartIncomplete) {
+			_ = n.Stop(context.WithoutCancel(ctx)) // a failed Start leaves the node startable and its store open
+			return err
+		}
+		// The node runs, but steps failed closed (a fabric's identity, the
+		// group send socket, …): this host serves degraded and says so.
+		slog.Warn("start incomplete", slog.Any("err", err))
 	}
 	devices := n.Topology().Devices
 	for i := range devices {

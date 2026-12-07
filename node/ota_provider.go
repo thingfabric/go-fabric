@@ -126,7 +126,7 @@ func (n *Node) buildOTAProvider() error {
 		// The provider reports the statuses to the node's listeners,
 		// whichever manager runs.
 		OnAttemptStatus: func(peer OTAPeer, status OTAUpdateStatus, version uint32) {
-			n.otaStatusListeners.emit(n.logger, "ota_provider_status", otaProviderStatus{peer, status, version})
+			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{peer, status, version})
 		},
 	}
 	if cfg.Manager != nil {
@@ -164,7 +164,7 @@ func (n *Node) OnOTAProviderStatus(fn func(peer OTAPeer, status OTAUpdateStatus,
 	if fn == nil {
 		return func() {}
 	}
-	return n.otaStatusListeners.add(func(s otaProviderStatus) { fn(s.peer, s.status, s.version) })
+	return n.otaStatusListeners.Add(func(s otaProviderStatus) { fn(s.peer, s.status, s.version) })
 }
 
 // OnOTAProviderStatusAsync is [Node.OnOTAProviderStatus] with fn queued on
@@ -174,7 +174,7 @@ func (n *Node) OnOTAProviderStatusAsync(fn func(peer OTAPeer, status OTAUpdateSt
 	if fn == nil {
 		return func() {}
 	}
-	return n.otaStatusListeners.add(func(s otaProviderStatus) {
+	return n.otaStatusListeners.Add(func(s otaProviderStatus) {
 		n.queued("ota_provider_status", func() { fn(s.peer, s.status, s.version) })
 	})
 }
@@ -281,20 +281,17 @@ func (n *Node) ensureOTAProviderACL(ctx context.Context) {
 }
 
 // ensureOTAProviderACLOn adds the provider's Operate/CASE entry to
-// fabricIndex's ACL unless it is there, under the AccessControl server's
-// write lock (addLocalOperateEntry).
+// fabricIndex's ACL unless it is there, through AccessControl.EnsureEntry
+// (addLocalOperateEntry).
 func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, provdef.ClusterID, "ota.provider.acl") {
 		return
 	}
-	// The ACL changed: the DataVersion moves, and no
-	// AccessControlEntryChanged is emitted, because matter.js's
+	// The ACL changed: EnsureEntry moved the DataVersion and emitted no
+	// AccessControlEntryChanged, because matter.js's
 	// setStateOf(AccessControlServer) runs without a remote actor and
 	// #handleAccessControlListChange returns before its events
-	// (AccessControlServer.ts:286-302 at db91886c). Called after
-	// addLocalOperateEntry released the write lock, as
-	// NotifyLocalEntryInstalledOn requires (review II, R5-par-5003).
-	n.root.AccessControl.NotifyLocalEntryInstalledOn(ctx, fabricIndex)
+	// (AccessControlServer.ts:286-302 at db91886c).
 	n.logger.Info("ota.provider.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)),
 		slog.String("hint", "anyone in the fabric may access the OTA Software Update Provider cluster"))
 }

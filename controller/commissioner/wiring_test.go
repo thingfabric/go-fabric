@@ -88,7 +88,7 @@ func TestContextWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := *fabric.Identity
-	id.NOC, id.PrivateKey, id.NodeID, id.FabricIndex = noc, key, datatype.NodeID(commissionedNode), 2
+	id.NOC, id.Signer, id.NodeID, id.FabricIndex = noc, key, datatype.NodeID(commissionedNode), 2
 	nodeFabric := handshake.Fabric{Identity: &id, RootPublicKey: fabric.RootPublicKey, Verifier: fabric.Verifier}
 	nodeMgr, _ := loopbackManager(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

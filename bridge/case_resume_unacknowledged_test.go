@@ -45,7 +45,7 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 		return a
 	}
 	if provided {
-		r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
+		r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter))
 	} else {
 		r.b.attachSharedCaseHandler(adapter())
 	}

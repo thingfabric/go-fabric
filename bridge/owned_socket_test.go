@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/memnet"
-	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -27,9 +26,9 @@ import (
 // seam (openUDP) — a kernel one on 127.0.0.1 ([useOwnedSocket]) or one on
 // an in-memory network ([useOwnedSocketOn]): it counts the datagrams the
 // bridge writes, records the close, and counts the datagrams read and
-// those whose handler returned (udpseam.Handled).
+// those whose handler returned (udp.Handled).
 type ownedSocket struct {
-	conn    udpseam.PacketConn
+	conn    udp.PacketConn
 	writes  atomic.Int32
 	closed  atomic.Bool
 	reads   atomic.Int64
@@ -45,7 +44,7 @@ func (s *ownedSocket) ReadFromUDP(b []byte) (int, *net.UDPAddr, error) {
 	return n, addr, err
 }
 
-// Handled implements udpseam.Handled: the listener calls it once the
+// Handled implements udp.Handled: the listener calls it once the
 // handler of a datagram it read returned, or it dropped the datagram.
 func (s *ownedSocket) Handled() {
 	s.handled.Add(1)
@@ -97,7 +96,7 @@ func useOwnedSocket(t *testing.T, b *Bridge) func() *ownedSocket {
 		}
 		return ownSocket(&sock, conn), nil
 	}
-	b.openUDP.Store(&open)
+	b.cfg.OpenListener = open
 	return ownedSocketOf(t, &sock)
 }
 
@@ -112,16 +111,16 @@ func useOwnedSocketOn(t *testing.T, b *Bridge, n *memnet.Network) func() *ownedS
 		}
 		return ownSocket(&sock, conn), nil
 	}
-	b.openUDP.Store(&open)
+	b.cfg.OpenListener = open
 	return ownedSocketOf(t, &sock)
 }
 
 // ownSocket wraps conn in an [ownedSocket], records it in sock and
 // returns the listener serving it.
-func ownSocket(sock *atomic.Pointer[ownedSocket], conn udpseam.PacketConn) *udp.Listener {
+func ownSocket(sock *atomic.Pointer[ownedSocket], conn udp.PacketConn) *udp.Listener {
 	s := &ownedSocket{conn: conn, settled: make(chan struct{}, 1)}
 	sock.Store(s)
-	l, _ := udpseam.NewListener(s).(*udp.Listener)
+	l := udp.NewFromConn(s)
 	return l
 }
 

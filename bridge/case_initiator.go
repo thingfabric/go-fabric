@@ -90,6 +90,16 @@ func (b *Bridge) AttachOperationalResolver(r OperationalResolver) {
 	b.resumption.mu.Unlock()
 }
 
+// OperationalResolverAttached reports whether an operational resolver is
+// attached ([Bridge.AttachOperationalResolver]). A host that attaches its
+// own resolver at Start only when none is reads it first, so a resolver
+// attached earlier stays.
+func (b *Bridge) OperationalResolverAttached() bool {
+	b.resumption.mu.Lock()
+	defer b.resumption.mu.Unlock()
+	return b.resumption.resolver != nil
+}
+
 // peerLink is a secure session to a peer, ready to carry reports.
 type peerLink struct {
 	sessionID datatype.SessionID
@@ -98,9 +108,9 @@ type peerLink struct {
 	addr net.Addr
 }
 
-// peerSessionLister is the optional [SessionRegistry] capability that
+// PeerSessionLister is the optional [SessionRegistry] capability that
 // names the live sessions of a peer (secure/operational.Manager has it).
-type peerSessionLister interface {
+type PeerSessionLister interface {
 	SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []datatype.SessionID
 }
 
@@ -235,12 +245,12 @@ func abandon(init *CaseInitiation) {
 	}
 }
 
-// newestPeerSessionFinder is the optional [SessionRegistry] capability
+// NewestPeerSessionFinder is the optional [SessionRegistry] capability
 // that names the live session of a peer the peer sent on last
 // (secure/operational.Manager.NewestSessionForPeer has it). Its contract,
 // which livePeerLink relies on: usable is asked newest first and not
 // again after its first true, whose id is the one returned.
-type newestPeerSessionFinder interface {
+type NewestPeerSessionFinder interface {
 	NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id datatype.SessionID) bool) (datatype.SessionID, bool)
 }
 
@@ -287,13 +297,13 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 		link = peerLink{sessionID: id, addr: addr}
 		return true
 	}
-	if f, ok := reg.(newestPeerSessionFinder); ok {
+	if f, ok := reg.(NewestPeerSessionFinder); ok {
 		if _, found := f.NewestSessionForPeer(fabricIndex, peerNodeID, usable); found {
 			return link, true
 		}
 		return peerLink{}, false
 	}
-	lister, ok := reg.(peerSessionLister)
+	lister, ok := reg.(PeerSessionLister)
 	if !ok {
 		return peerLink{}, false
 	}

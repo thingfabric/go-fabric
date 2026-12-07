@@ -12,6 +12,7 @@ package attestation
 // signer beyond the built-in ones).
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -54,7 +55,7 @@ func chipCDValidate(t *testing.T, v chipVector, store PAAStore) (Result, error) 
 	sig := make([]byte, 64)
 	r.FillBytes(sig[:32])
 	s.FillBytes(sig[32:])
-	return Validate(Context{Challenge: challenge, Store: store}, Data{
+	return Validate(context.Background(), Context{Challenge: challenge, Store: store}, Data{
 		DAC: unhex(t, v.DACCert), PAI: unhex(t, v.PAICert), Elements: elements, Signature: sig, Nonce: nonce,
 		VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(v.BasicInfoPID),
 	})

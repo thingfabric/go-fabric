@@ -194,7 +194,7 @@ func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, 
 
 // run is one verification (PeerAddressMonitor.ts:129-267). The
 // subscription close after a migration (:244-246) is the set's
-// SessionMigrated hook.
+// [Set.OnSessionMigrated] event.
 func (m *monitor) run(reason ReachabilityReason) bool {
 	p := m.p
 	ctx := p.ctx
@@ -296,9 +296,7 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 			log.Info("matter.controller.peer.session_migrated", slog.String("to", a.String()))
 			s.SetRoute(route.UDP(a.AddrPort()))
 			p.followAddress(s)
-			if migrated := p.set.ctx.SessionMigrated; migrated != nil {
-				migrated(p.address)
-			}
+			p.set.events.sessionMigrated.Emit(p.set.log, observerPanic, "session_migrated", p.address)
 			m.resetBackoff()
 			return true, false
 		}
@@ -307,13 +305,9 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 }
 
 // reachabilityVerified tells the observers a run's verdict
-// ([Observer].ReachabilityVerified); the monitor holds no lock here.
+// ([Peer.OnReachabilityVerified]); the monitor holds no lock here.
 func (p *Peer) reachabilityVerified(reason ReachabilityReason, ok bool, address string) {
-	for _, o := range p.observing() {
-		if o.ReachabilityVerified != nil {
-			o.ReachabilityVerified(reason, ok, address)
-		}
-	}
+	p.events.reachabilityVerified.Emit(p.log, observerPanic, "reachability_verified", Reachability{Reason: reason, OK: ok, Address: address})
 }
 
 // probeNetworkOf is the network a probe of p goes out on — the medium

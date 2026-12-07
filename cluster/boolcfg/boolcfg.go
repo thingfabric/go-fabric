@@ -32,8 +32,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // allKnownAlarmModes is every AlarmModeBitmap member (chip
@@ -250,8 +248,8 @@ func (s *Server) served(values map[datatype.AttributeID]any) map[datatype.Attrib
 // stored, and stores again while they move under it: the last publish
 // leaves the store at the fields (R2-C2-conc-1551). A value of values
 // that is not one of the fields is stored as given. tx is the host set
-// the store is a part of (internal/changetx), nil outside one.
-func (s *Server) publish(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any) {
+// the store is a part of, nil outside one.
+func (s *Server) publish(tx *specserver.Tx, origin contract.Origin, values map[datatype.AttributeID]any) {
 	if s.publishing != nil {
 		s.publishing(values)
 	}
@@ -259,7 +257,7 @@ func (s *Server) publish(tx *changetx.Tx, origin contract.Origin, values map[dat
 		s.mu.Lock()
 		now := s.fieldsLocked(values)
 		s.mu.Unlock()
-		_ = specseam.SetAttributesIn(s.srv, tx, origin, s.served(now))
+		_ = setIn(s.srv, tx, origin, attrs(s.served(now)))
 		s.mu.Lock()
 		again := s.fieldsLocked(values)
 		s.mu.Unlock()
@@ -699,8 +697,8 @@ func (s *Server) SetSensorFault(fault def.SensorFaultBitmap) {
 }
 
 // setSensorFault is [Server.SetSensorFault] as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *Server) setSensorFault(tx *changetx.Tx, fault def.SensorFaultBitmap) {
+// collects; nil outside one.
+func (s *Server) setSensorFault(tx *specserver.Tx, fault def.SensorFaultBitmap) {
 	s.mu.Lock()
 	s.fault = fault
 	s.notifyUnlock(func() {

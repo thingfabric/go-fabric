@@ -52,7 +52,9 @@ type Peer struct {
 	connecting            *connection
 	connectionInitiatedAt time.Time
 	monitor               *monitor
-	observers             []*observerEntry
+
+	// events are the peer's observers (observer.go).
+	events peerEvents
 
 	// icdAwait reports a sleeping LIT ICD peer the controller awaits
 	// (SetICDAwait); nil for a peer that is no registered ICD.
@@ -230,18 +232,19 @@ func (p *Peer) start() {
 }
 
 // goWork runs fn as one of the peer's workers (matter.js Peer.#workers),
-// unless the peer is closed.
-func (p *Peer) goWork(fn func()) {
+// unless the peer is closed; it reports whether fn was started.
+func (p *Peer) goWork(fn func()) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
-		return
+		return false
 	}
 	p.workers.Add(1)
 	go func() {
 		defer p.workers.Done()
 		fn()
 	}()
+	return true
 }
 
 // onServiceChanged: an operational TXT record states SII, SAI, SAT, T and
@@ -404,14 +407,7 @@ func (p *Peer) save() (again bool) {
 			p.log.Error("matter.controller.peer.save_failed", slog.Any("err", err))
 		}
 	}
-	if h := p.set.ctx.Updated; h != nil {
-		h(p)
-	}
-	for _, o := range p.observing() {
-		if o.Updated != nil {
-			o.Updated()
-		}
-	}
+	p.events.updated.Emit(p.log, observerPanic, "updated", struct{}{})
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	again = p.resave
@@ -443,7 +439,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// MessageChannel.networkAddressChanged, which the socket swap of
 	// ExchangeManager.ts:484-486 at db021da0 emits (W4-ctlnet-02;
 	// R2-P6-doc-2906).
-	s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
+	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:182-186).
@@ -465,21 +461,19 @@ func (p *Peer) addSession(s *exchange.Session) {
 	}
 	p.mu.Unlock()
 	p.sessionAdded()
-	if fn := p.set.ctx.SessionAdded; fn != nil {
-		fn(p, s)
-	}
-	for _, o := range p.observing() {
-		if o.SessionAdded != nil {
-			o.SessionAdded(s)
-		}
-	}
-	p.goWork(func() {
+	p.events.sessionAdded.Emit(p.log, observerPanic, "session_added", s)
+	// The worker ends the follow; a peer closed since the unlock starts
+	// none, so the follow ends here.
+	if !p.goWork(func() {
+		defer stopFollow()
 		select {
 		case <-s.Closing():
 			p.removeSession(s)
 		case <-p.ctx.Done():
 		}
-	})
+	}) {
+		stopFollow()
+	}
 }
 
 // followAddressLocked makes the session's address the operational address
@@ -547,9 +541,9 @@ func (p *Peer) followAddress(s *exchange.Session) {
 	p.followAddressLocked(s, discovered)
 }
 
-// removeSession drops a closing session; the set's Disconnected hook runs
-// when it was the last (PeerSet.ts:97-101), then the observers'
-// SessionDeleted (the set observes the peer's sessions first).
+// removeSession drops a closing session; the set's disconnected observers
+// run when it was the last (PeerSet.ts:97-101), then the peer's
+// session-deleted ones (the set observes the peer's sessions first).
 func (p *Peer) removeSession(s *exchange.Session) {
 	p.mu.Lock()
 	n := len(p.sessions)
@@ -557,17 +551,13 @@ func (p *Peer) removeSession(s *exchange.Session) {
 	removed := n > len(p.sessions)
 	last := removed && len(p.sessions) == 0
 	p.mu.Unlock()
-	if last && p.set.ctx.Disconnected != nil {
-		p.set.ctx.Disconnected(p)
+	if last {
+		p.set.events.disconnected.Emit(p.set.log, observerPanic, "disconnected", p)
 	}
 	if !removed {
 		return
 	}
-	for _, o := range p.observing() {
-		if o.SessionDeleted != nil {
-			o.SessionDeleted(s)
-		}
-	}
+	p.events.sessionDeleted.Emit(p.log, observerPanic, "session_deleted", s)
 }
 
 // Exchanges is the exchange manager the peer's sessions live on — the

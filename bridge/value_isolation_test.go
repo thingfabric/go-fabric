@@ -117,6 +117,7 @@ func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *lo
 	serveOn(t, b, nw)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

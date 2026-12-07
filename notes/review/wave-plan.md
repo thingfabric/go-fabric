@@ -241,3 +241,75 @@ Host-Namen-Prüfung beim Start), später von außen benutzt. Flake, unabhängig 
 löst `localhost` vor allen Tests auf. Offen für **B3** (fasst mDNS an): `node`, `examples/reference-bridge`,
 `controller/*` starten ebenfalls Bridges in Bubbles — dort den System-Resolver in Tests per Injektion fernhalten
 statt je Paket ein Warm-up.
+
+## Stand W0/W1 (2026-12-06)
+
+- **#715 gemergt** (Squash 13e04e94e). `wave-bc` ab 13e04e94e, gepusht.
+- **W0 integriert** (1e80fb2ed; ci/ci-net/race grün): C0 `internal/observe` (`Listeners[T].Add/Emit`, `Contain`),
+  C1 E5 + E19 (`OTAConfig.CanConsent`, `ErrOTAApplierRequired`), B0 `internal/{sessionturn,dclguard,specbase}`,
+  `CaseHandshakeLifetime`, `OperationalResolverAttached`, `CommissioningWindow.Snapshot`, `Manager.CloseEntry`,
+  `SendOptions.OnTransmitted`.
+- **W1 läuft** in `../go-fabric-w1-{b1,b2,b3,b4}` (Branches `bc-w1-*` ab 1e80fb2ed). B4-Tx nimmt `specserver.Patch`
+  (C-O5); B3 macht den mDNS-Lookup injizierbar (#715-Flake). Fable-Read B1 (§3) vor der Integration.
+- **Merkliste:** B5 entfernt die node-Hülle um `observe` (`health.go`, `ota_provider.go` direkt `Add`/`Emit`);
+  B9 trägt in `notes/review/2026-11-13/phase-6a-register.md:1047` nach, dass decision 160 (CloseEntry im Seam)
+  aufgehoben ist; C8: `by_design.md:3958` und `testparity/register.json:4510` („retired"), by_design-Kandidat
+  „Applier fehlt → Fehler bei `New`"; Flake-Liste vor Release: `controller` `TestOTAObserveAppliedUpdate`
+  (Reihenfolge), `controller/topology` `TestServiceOnASite` (Zeitgrenze unter Last).
+- **W1 integriert** (765917ee1; ci/ci-net/race grün): B1 `PeerVerifier`/`PeerIdentity`, `crypto.Signer` (DAC und
+  Betriebsschlüssel), `OpenEstablishing`/`CompleteEstablishment`, `CaseAdapter.SetOnEstablishmentCompletion`,
+  `attestation.{Sign,CheckSigner,ErrSignerNotP256}` (Owner: öffentlich); B2 `client.ErrNotPersisted`, Lookups
+  `(T, error)`, `interaction.Result.Err`, `PAAStore` ctx-first mit `IsRevoked` + `attestation.NoRevocationCheck`,
+  Close/Release mit Fehler; B3 `Clock.Monotonic()`, `mdns.Advertiser`-Vertrag (Ereignisse, `Enabled`, `Err`),
+  `udp.NewFromConn`, `OpenListener`-Factory (bridge, node.Network, node.ClientConfig), `node.Config.PeerClient`;
+  #715-Ursache war ein Lookup von `999.999.999.999` in `bridge/lifecycle_teardown_test.go` (nicht mDNS), Warm-up
+  entfernt; B4 `specserver.Server.Begin() *Tx` (`SetAttributes(origin, Patch)`, `MarkChanged`, `MarkQuietChanged`,
+  `Commit`). `internal/specseam.SetAttributesStored` bleibt für die Kamera — **Owner: Entscheidung in B8**.
+- **Fable W1** (`fact-w1-security.md`): 0 high/medium, 11 low; L1, L4 (Panik bei nil-Schlüssel/-PublicKey), L8 (Pin
+  `b25ed960` in Mirror-Kommentaren) → Lows-Agent in W2; Rest in die Fix-Runde vor dem Release. by_design: CAT-Fehler
+  ist Parität (CHANGELOG-Satz); `BD-Controller-KeysBehindSigner` heben (Fabric.ts:75, :355-357, :375-380 am Pin);
+  `BD-Matter-CaseInitiatorPeerCATs` evtl. caught up (B9 prüft).
+- **Merkliste W1:** C6/E9 gleicht `OpenListener`/`SetOnEstablishmentCompletion` an; B4-Stellen ohne generierten Patch
+  (`boolcfg`, `energy/*`, `sensing/*`, unexportiertes `attrs` je Paket) → C5; ADR-0033-Amendment-Text (B4-Bericht) →
+  B9; by_design-Kandidaten B2 (DCL-Fetch-Fehler getrennt von Not-Found; fail-closed bei ctx) und B3 (Reannounce nur
+  Ereignis; `advertiser_failed` evtl. Ahead-Zeile) → Fable in B9; **Host-Migration:** go-fabric-server
+  `controllerapi/camera_events.go:168` (`svc.Release` gibt jetzt `error`).
+- **W2 Lows integriert** (L1, L4, L2, L6 aus `fact-w1-security.md`; 7880c7315). Offen für die Fix-Runde vor dem
+  Release: L3 (Signer.Public gegen NOC/DAC, `node/root.go`), L4-NodeID-Bereich, L5 (`NewInitiator` ohne Bindung —
+  API-Frage), L7 (`secure/operational`/`bridge`), L9–L11 (`controller/dcl`, `controller/attestation`; L11 Owner-Frage),
+  L8 → B9 (Fable, Zitat-Pins).
+- **Owner 2026-12-07 zu B5:** die drei Config-Hook-Felder (`GeneralCommissioningConfig.OnCommissioningComplete`,
+  `OpcredsConfig.OnFabricRemoved/OnFabricUpdated`) entfallen, nur `On…(fn) (stop)`; fehlender Group-Send-Socket ist
+  `ErrStartIncomplete` nur mit assembliertem Groups-Server; nach `ErrStopIncomplete` bleibt der eigene Store offen, der
+  Fehler sagt es, der nächste `Stop` schließt ihn. Konsumenten migrieren auf `errors.Is(err, node.ErrStartIncomplete)`
+  in derselben Welle (loom `matter_runtime.go:210`, `daemon_matter.go:589`; server `internal/daemon/run.go:1000`;
+  ha2fabric `cmd/ha2fabric/nodes.go:145`).
+- **Koordinator zu C2:** `internal/controllerseam` bleibt top-level (chiptool muss importieren; B8 prüft die Form);
+  `UpdateExistsFor`/`TransferOptionsFor` nicht in der Fassade (kein Host-Bedarf).
+- **Fable B5** (`fact-w2-b5.md`): 0 high/medium, 9 low (L1 Listen-Append liest vor `writeMu`, L6 UpdateNOC-Emit unter
+  `nocMu`, L7 Fenster-/PASE-Abbau hinter Host-Callbacks, L8 Rollback-Panic quittiert geschuldetes Ereignis, …) → Fix-
+  Runde vor dem Release. by_design-Fakten für B9 in der Notiz (EnsureEntry-Gleichheit, Panic-Containment ≠ matter.js
+  `Observable.ts:357-362`, ErrStartIncomplete braucht eigenen Read). Pin-Nachzug `Observable.ts:55,:70` (db021da0) → B9.
+- **Host-Migration C2:** go-fabric-ui (`client.Hooks` 15, `HooksFor` 6, `.SoftwareUpdates()` 7, `softwareupdate.*` 7,
+  `topology.Changes` 2), go-fabric-server (`client.Hooks` 2, `HooksFor` 11, `.SoftwareUpdates()` 6, `camera.Reports` 2,
+  `softwareupdate.*` 1, `topology.Changes` 7).
+
+### Angenommene Entscheidungen (Owner-Regel 2026-12-07: nur Kritisches fragen, alles dokumentieren)
+
+Je Zeile: Frage — Wahl — Grund — Umkehrkosten.
+
+- **A1 (C2)** `internal/controllerseam` top-level statt unter `controller/internal` — chiptool muss importieren; B8 prüft die Form — Umkehr: Paketumzug, nur intern.
+- **A2 (C2)** `UpdateExistsFor`/`TransferOptionsFor` nicht in der `controller.SoftwareUpdates`-Fassade — kein Host-Bedarf, kleinere Oberfläche — Umkehr: additive Methode, kein Bruch.
+- **A3 (C3, Fable M1)** Pflicht-Ports ab `Start` fest: `Attach…` liefert `ErrRequiredPortFixed`, Attach-Methoden geben `error` zurück — Anwendung von C-O9 auf die Bridge; ein Detach war fail-open (PASE behielt Administer) — Umkehr: Bruch der Attach-Signaturen.
+- **A4 (C3, Fable L1)** Close-Beobachter im `establishMu`-Fall (nur `sessionseam.OpenAt`) bleiben dort, Doc nennt es — ein Verschieben kehrt Beleger-Close → Supersession um — Umkehr: intern.
+- **A5 (C3, Fable L7)** `bridgetest.AttachRequiredPorts` → `AttachRequiredPortsUnenforcedACL` — der Name zeigt die abgeschaltete ACL — Umkehr: Umbenennung (neu in diesem Release, kein veröffentlichter Name).
+- **A6 (Floors)** cover-floor `examples/host-view` 35→33 (B5, degradierter Start-Zweig ungetestet), `bridge/bridgetest` 92→89 (C3, Lookup-Closures nur mit lebender Session) — Begründung je `why` in `floors.go` — Fix-Runde prüft Tests statt Senkung.
+- **A7 (C1/C2-Fix M1)** Controller schließt nach Adressmigration die Subscriptions des Peers (Mirror `PeerAddressMonitor.ts:243-246`), obwohl Go-seitig nichts an der Adresse hängt — der Grund liegt auf der Geräteseite (Reports an die gehaltene Adresse) — Umkehr: intern.
+- **A8 (C3-Rest)** `CloseFabric`/`CloseFabricExcept` werden Pflichtmethoden von `bridge.SessionRegistry` — ohne sie blieben die Sessions einer entfernten Fabric offen (fail-open); Verschärfung, keine Lockerung — Umkehr: Interface-Bruch für Host-Registries.
+- **A9 (Fable C1/C2 L8)** Nach `Close` des Update-Managers geben `AddUpdateConsent`/`RemoveConsent`/`ForceUpdate` einen Fehler zurück statt still Erfolg — sichtbares Scheitern statt verlorener Zustimmung; die Zustellung bereits eingereihter Ereignisse nach `Close` bleibt wie dokumentiert — Umkehr: Fehlerrückgabe entfernen.
+- **A10 (A9-Umfang)** Auch `QueryUpdates` und `CheckForUpdates` scheitern nach `Close`; `HasConsent`, `QueuedUpdates`, `Observe` (nur lesend) nicht — ein Check nach `Close` startete Netzarbeit und Image-Purges, die niemand mehr wartet — Umkehr: Fehlerrückgabe entfernen.
+- **A11 (A9-Sentinel)** Kein neues `ErrControllerClosed`: der vorhandene Closed-Fehler des Controllers (wrappt `ErrConfiguration`), wie `Pair`/`Discover` nach `Close` — ein Closed-Fehler für alle Controller-Methoden — Umkehr: additiver Sentinel.
+- **A12 (A9)** `SoftwareUpdates.RemoveConsent` gibt `error` zurück — sonst kann es das Scheitern nicht melden; Fassade ist neu in diesem Release, kein veröffentlichter Bruch — Umkehr: Signatur.
+- **A13 (A8)** Nil-Registry bleibt in `EmitFabricRemovedContext`/`CloseFabricSessionsExcept` ein No-op — ohne Registry gibt es keine Session; nach `Start` ist sie fest (A3) — Umkehr: intern.
+- **A14 (C3 L5)** Ein `Reassemble` mit Groups-Server ohne GroupMessaging scheitert mit `ErrGroupMessagingMissing` und behält die servierte Topologie — gleiches Verhalten wie `Start`, sichtbar statt still — Umkehr: zurück zum Log.
+- **A15 (A8)** `BD-Matter-SessionClosed-HostCall` aus `by_design.md` entfernt — Retire-Bedingung (Manager nimmt mehrere Beobachter, C3) erfüllt.

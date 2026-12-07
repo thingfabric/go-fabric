@@ -63,7 +63,7 @@ func TestCaseAdaptersAreBounded(t *testing.T) {
 		a.SetOnUnfinished(func(datatype.SessionID) { released.Add(1) })
 		return a
 	})
-	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
+	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
 	const extra = 8

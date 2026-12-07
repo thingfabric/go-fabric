@@ -100,7 +100,10 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 
 // paseListingRegistry is a session registry that lists one live PASE
 // session and closes nothing.
-type paseListingRegistry struct{ id uint16 }
+type paseListingRegistry struct {
+	registryDefaults
+	id uint16
+}
 
 func (paseListingRegistry) Close(datatype.SessionID) error { return nil }
 func (paseListingRegistry) CloseAllGraceful(time.Time) int { return 0 }

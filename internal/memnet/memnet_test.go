@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/memnet"
-	"thingfabric.dev/go-fabric/internal/udpseam"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
-var _ udpseam.PacketConn = (*memnet.Conn)(nil)
+var _ udp.PacketConn = (*memnet.Conn)(nil)
 
 var loopback = net.IPv4(127, 0, 0, 1)
 

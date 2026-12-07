@@ -27,7 +27,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/internal/coreseam"
-	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/store"
@@ -82,8 +81,6 @@ type RootClusters struct {
 	Descriptor             *mattercore.Descriptor
 	// OTARequestor is nil unless [Config].OTA is set.
 	OTARequestor *mattercore.OTASoftwareUpdateRequestor
-	// otaApplier is the node's own OTA applier, nil with the host's.
-	otaApplier *otaApplier
 	// WiFiNetworkDiagnostics is nil unless [Network].WiFi has a Reporter.
 	WiFiNetworkDiagnostics *mattercore.WiFiNetworkDiagnostics
 	// PowerSourceConfiguration lists the node's PowerSource endpoints;
@@ -243,7 +240,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 
 	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
 	if cfg.OTA != nil {
-		r.OTARequestor, r.otaApplier, err = buildOtaRequestor(cfg, d.connector, basicInfo)
+		r.OTARequestor, err = buildOtaRequestor(cfg, d.connector, basicInfo)
 		if err != nil {
 			return nil, fmt.Errorf("ota requestor: %w", err)
 		}
@@ -260,7 +257,9 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 			observer(ctx, fabricIndex)
 		}
 	}
-	facadeSlot(facadeseam.SetOnCommissioningComplete(generalCom, commissioned), "GeneralCommissioning commissioning complete")
+	// complete is the facade's commissioning-complete callback, registered
+	// once below the network commissioning server that may extend it.
+	complete := commissioned
 
 	// The limits are given at construction and judged there: one outside
 	// its range fails New (review II, R4-api-4157).
@@ -319,10 +318,10 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 			expired(ctx, expiredFabric(e))
 			wifiNC.OnFailSafeExpired()
 		})
-		facadeSlot(facadeseam.SetOnCommissioningComplete(generalCom, func(ctx context.Context, fi datatype.FabricIndex) {
+		complete = func(ctx context.Context, fi datatype.FabricIndex) {
 			wifiNC.OnCommissioningComplete(ctx)
 			commissioned(ctx, fi)
-		}), "GeneralCommissioning commissioning complete")
+		}
 		// The network list is stored before the fabric row is committed,
 		// and written back when that commit fails (review II,
 		// R2-P2-store-01).
@@ -334,6 +333,11 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		r.NetworkCommissioning = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{})
 		netComm = r.NetworkCommissioning
 	}
+	// The facade's callback is the server's first: generalCom is not yet
+	// reachable by a host ([Node.Root] hands it out after New), so every
+	// host callback registers after it, runs after it and cannot remove
+	// it — the stop is dropped.
+	generalCom.OnCommissioningComplete(complete)
 
 	// IcdManagement is mounted only on an ICD ([Config].ICD): RootNode
 	// requires it under "Sit | Lit" (root-node.element.ts:91), which an
@@ -437,7 +441,7 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 	if err != nil {
 		return err
 	}
-	opcredsCfg.DACPrivateKey, opcredsCfg.DAC, opcredsCfg.PAI = m.DACPrivateKey, m.DAC, m.PAI
+	opcredsCfg.DACSigner, opcredsCfg.DAC, opcredsCfg.PAI = m.DACSigner, m.DAC, m.PAI
 	opcredsCfg.CertificationDeclaration = m.CertificationDeclaration
 	return nil
 }
@@ -474,7 +478,7 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 			return mattercore.OpcredsAttestation{}, fmt.Errorf("certification declaration: %w", err)
 		}
 	}
-	return mattercore.OpcredsAttestation{DACPrivateKey: chain.DACKey, DAC: chain.DAC, PAI: chain.PAI, CertificationDeclaration: cd}, nil
+	return mattercore.OpcredsAttestation{DACSigner: chain.DACSigner, DAC: chain.DAC, PAI: chain.PAI, CertificationDeclaration: cd}, nil
 }
 
 // buildRootOptional constructs the root's optional label, localization

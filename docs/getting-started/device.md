@@ -26,10 +26,11 @@ written NodeLabel and the scene tables live in state only the assembler
 fills, so a hand-built topology loses them on every `Reassemble`.
 
 Use **`bridge/` directly** only if you need to replace one of the
-collaborators the facade wires. `bridge.New` installs a no-op for every port
-you do not attach, so a half-wired bridge binds its socket, publishes mDNS
-and answers datagrams wrongly. The [ports guide](../guides/ports.md) lists
-every port, what skipping it costs, and whether the failure is visible.
+collaborators the facade wires. `Bridge.Start` refuses to run until every
+required port is attached, and names each one missing; an optional port you
+do not attach costs its feature. The [ports guide](../guides/ports.md) lists
+every port, whether it is required, and what skipping an optional one
+costs.
 `Node.Bridge()` gives you the bridge for a port the facade does not cover
 without leaving the facade.
 

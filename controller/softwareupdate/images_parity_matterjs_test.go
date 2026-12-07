@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // The image-store cases of matter.js's DclOtaUpdateServiceTest
@@ -48,7 +49,11 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	check := func(imgs *softwareupdate.Images, production bool) (softwareupdate.UpdateInfo, bool) {
-		return imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true, IsProduction: &production})
+		u, err := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true, IsProduction: &production})
+		if err != nil && !errors.Is(err, dcl.ErrNotFound) {
+			t.Fatal(err)
+		}
+		return u, err == nil
 	}
 
 	// DclOtaUpdateServiceTest.ts:420-469 at db91886c
@@ -104,7 +109,8 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 			imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 			store(t, imgs, 0xfff1, 0x8000, 3, 2, softwareupdate.ModeProd)
 			store(t, imgs, 0xfff1, 0x8000, 3, 2, tc.other)
-			u, ok := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true})
+			u, err := imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, softwareupdate.CheckOptions{IncludeStored: true})
+			ok := err == nil
 			if !ok || u.Source != tc.want || u.SoftwareVersion != 3 {
 				t.Fatalf("prod and %s at one version: %+v %v, want %s", tc.other, u, ok, tc.want)
 			}

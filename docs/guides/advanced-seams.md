@@ -21,9 +21,10 @@ A host names none of the packages below for these:
 | --- | --- |
 | The store | `Config.Store.Path` (the node opens and closes the SQLite file), or `Store.DB` for the host's own handle |
 | DNS-SD | a nil `Config.Advertiser`: the module's mDNS responder, shaped by `Network.MDNS` (`Off`, `HostName`) and `Network.InterfaceCheck` (how often it and GeneralDiagnostics compare the host's interfaces; negative disables); `Node.MDNSEnabled`, `MDNSServices`, `DiagnoseMDNS`, `TriggerReannounce` |
+| The socket | `Network.Listen`, or `Network.OpenListener` for a socket the host bound or an in-memory network's (`udp.NewFromConn`); `ClientConfig.OpenListener` and `Config.PeerClient` for the client stacks' sockets |
 | Attestation | `Config.Attestation.Files`; `Attestation.BlockCommissioningOnError` and `Node.AttestationError` for a host that keeps running on a broken chain |
 | Credentials | `node.NewCommissioningCredentials`, `node.NewWindowCredentials(timeout)`, `Commissioning.WindowCredentials`, `node.ValidateSetupPIN`, `node.MaxDiscriminator`, `node.PBKDFIterationsMin`/`Max`, `node.PBKDFSaltMin`/`Max`; `Node.PairingCodesFor`, `Node.SetupPayload` (the configured passcode, discriminator, vendor and product id with both codes) |
-| The commissioning window | `Node.Window()`: open, kind (`WindowOwn`, `WindowBasic`, `WindowEnhanced`, `WindowAdministratorBasic`), advertised discriminator and mode, opened-at, deadline and timeout on the node's clock — the value `OnWindowTransition` receives; `Node.OpenOwnWindow` (the configured credentials), `Node.OpenBasicWindow` (the host's), `Node.CloseWindow` (whoever opened it), `Node.SetCommissioningBlocked`. The bridge's window type with its `Set…` wiring is reached only through `Node.Bridge()`: its `SetTransitionHook` adds a host hook that runs after the facade's own |
+| The commissioning window | `Node.Window()`: open, kind (`WindowOwn`, `WindowBasic`, `WindowEnhanced`, `WindowAdministratorBasic`), advertised discriminator and mode, opened-at, deadline and timeout on the node's clock — the value `OnWindowTransition` receives; `Node.OpenOwnWindow` (the configured credentials), `Node.OpenBasicWindow` (the host's), `Node.CloseWindow` (whoever opened it), `Node.SetCommissioningBlocked`. The bridge's window type with its `Set…` wiring is reached only through `Node.Bridge()`: its `OnTransition` adds a host callback that runs after the facade's own |
 | Health | `Config.Health{Interval}`, `Node.OnHealthSample` / `OnHealthSampleAsync`, `Node.Health`, `Node.LocalAddr` |
 | Fabrics | `Node.FabricInfos`, `Node.RemoveFabric`, `Config.Observers`, and `Node.Observe` / `Node.ObserveAsync` for hooks registered on a running node |
 | The served surface | `Node.Surface()`: the policies' digest, level, profiles, extensions, the effective surface, every decision, the withheld elements and the announced changes; `Observers.OnSurfaceChanged` for each change as it is announced |
@@ -92,22 +93,28 @@ above); the bridge's `Topology` stays for the whole endpoint tree with its
 cluster servers, `NotifyDeviceReachable` for a host that assembles its own
 endpoints behind `Config.Snapshotter`. The facade's own ports are listed in
 [Host ports](ports.md); the bridge's package doc lists every port in call
-order with what a skip costs
+order, required or optional, with what a skip of an optional one costs
 ([`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go)).
 
 **Costs.** The facade attaches every port in the documented order. An
 `Attach…` call replaces what the facade attached for that port, and with
 it the facade's wiring behind it — the fabric fan-out, the window
-semantics, the persistence the facade threads through. Four hooks are
-the exception: the fabric-removed and fabric-updated hooks of
-`OperationalCredentials`, `GeneralCommissioning`'s commissioning-complete
-hook and the window's `SetTransitionHook` keep the facade's handler in a
-slot of its own, and a host's `Set…` adds a handler that runs after it. A
-host that drives
-`bridge.New` itself instead of `node.New` takes over the whole order, and
-`bridge.New` answers every unattached port with a no-op.
+semantics, the persistence the facade threads through. Four events are
+the exception: `OperationalCredentials.OnFabricRemoved` and
+`OnFabricUpdated`, `GeneralCommissioning.OnCommissioningComplete` and the
+window's `OnTransition` take any number of callbacks, in registration
+order; the facade registers its own at construction, so a host's
+callback runs after it and can neither remove nor replace it. The
+session closes and the CASE evictions are observed the same way: the
+session registry's `OnSessionClose` and the CASE provider's `OnEvict`
+take any number of observers, the bridge registers its own when the port
+is attached, and a host's observer registered after the facade's
+construction runs after the bridge's. A host that drives `bridge.New`
+itself instead of `node.New` takes over the whole order: `Bridge.Start`
+refuses to run until every required port is attached (the error names
+each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `bridge/bridge.go` (`AttachACLLister` replaces, on a running bridge at once; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/receive.go` (`NotifyDeviceReachable`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister` replaces, on a running bridge at once; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
 
 ## `endpoint`
 
@@ -186,23 +193,26 @@ settings of the host's own.
 
 ## `mdns`
 
-**Gives.** The advertisers (`mdns.Responder`, `mdns.Noop`),
-`mdns.Diagnose`, the optional interface `mdns.Enabled`.
+**Gives.** The advertisers (`mdns.Responder`, `mdns.Noop`) and
+`mdns.Diagnose`; the `mdns.Advertiser` contract carries `Enabled`, the
+broadcast events and `Err`.
 
 **When.** A host with its own advertiser — another mDNS stack on the
 machine, a test spy — sets `Config.Advertiser`.
 
 **Costs.** A host's advertiser replaces the node's: the subtype records
 (the `_L<discriminator>._sub` answers commissioners filtering by
-discriminator need), the broadcast schedule, the clock the node hands it,
-the end of the operational broadcast at a CASE connection and the on-demand
-announcement work only if the host's advertiser provides them (`SetClock`,
-`ServiceConnected`, `TriggerReannounce`; the bridge's session-teardown,
-subscription-end and retransmission events take `ServiceDisconnected` and
-`ServiceRetransmission`, for the session's fabric's operational service
-only). `Node.Stop` closes it either way.
+discriminator need), the broadcast schedule and the clock the node hands it
+(`SetClock`, which only `mdns.Responder` takes) are the host's. The
+broadcast events are the contract's: the node calls `ServiceConnected` at
+a CASE connection and `TriggerReannounce` on demand, the bridge's
+session-teardown, subscription-end and retransmission events call
+`ServiceDisconnected` and `ServiceRetransmission` for the session's
+fabric's operational service only, and `Node.DiagnoseMDNS` reports a
+non-nil `Err`. A wrapper that embeds the advertiser it decorates forwards
+all of them. `Node.Stop` closes it either way.
 
-*Source: `node/mdns.go`, `node/node.go` (`New`: `SetClock`), `node/reannounce.go`, `mdns/advertiser.go`, `mdns/responder.go` (`NewResponder`, `ServiceConnected`), `bridge/securechannel.go` (`triggerSessionReannounce`), `bridge/ackpump.go` (`retransmissionBroadcast`), `bridge/subscribe.go` (`AttachSubscriptionManager`).*
+*Source: `node/mdns.go` (`defaultAdvertiser`: `SetClock`; `DiagnoseMDNS`), `node/reannounce.go`, `mdns/advertiser.go`, `mdns/responder.go` (`NewResponder`, `ServiceConnected`), `bridge/securechannel.go` (`triggerSessionReannounce`), `bridge/ackpump.go` (`retransmissionBroadcast`), `bridge/subscribe.go` (`AttachSubscriptionManager`).*
 
 ## `secure/…`
 
@@ -293,19 +303,17 @@ on the facade: `Node.DiagnosticEvents`, `Node.OnDiagnosticEvent` and
 
 ## `controller/softwareupdate`
 
-**Gives.** The update manager the controller runs (`softwareupdate.Manager`,
-its image store `Images` and the provider ports `Manager.ProviderConfig`)
-below the controller's facade. The provider itself is the controller's
-(`controller.Config.OTA`, served at `controller.OTAProviderEndpoint` of the
-controller's own tree); there is no separate node to start since phase 37.
+**Gives.** The values of the update manager the controller runs — the
+image store `Images`, the targets, consents, queue entries and the
+`UpdateEvent`s — below the controller's facade. The manager itself is the
+controller's (`controller/internal/updates`): the controller builds it
+from `controller.Config.OTA`, feeds it the nodes' events and serves its
+provider at `controller.OTAProviderEndpoint` of its own tree, and a host
+drives it through `Controller.SoftwareUpdates()` (`controller.SoftwareUpdates`:
+consents, checks, the queue, `Observe`).
 
-**When.** A host that wants the update decisions without the controller's
-facade builds a `softwareupdate.Manager` over its registry and serves the
-provider (`cluster/core.NewOTAProvider`) on a tree of its own.
-
-**Costs.** The manager's provider identity (`Config.ProviderNodeID`,
-`ProviderEndpoint`) must be the one the host serves, or the announcements
-point nowhere.
+**When.** A host that stores images, reads the ledgers or shows the
+update events.
 
 **Identity.** A QueryImage whose vendor and product id are not the ids the
 node's attestation validated when it was commissioned
@@ -328,7 +336,7 @@ implements `BlobStreamer` promotes it, and the embedding type's own `Put`
 and `Get` are then bypassed for image files. A blob that implements
 `io.Closer` is closed by the BDX server when its transfer ends.
 
-*Source: `controller/ota.go`, `controller/ota_provider.go`, `controller/softwareupdate/manager.go`, `controller/softwareupdate/provider.go`.*
+*Source: `controller/ota.go`, `controller/ota_provider.go`, `controller/software_updates.go`, `controller/internal/updates/manager.go`, `controller/internal/updates/provider.go`.*
 
 ## `controller/topology`
 
@@ -365,11 +373,9 @@ entries directly.
 `get_network_topology`:
 
 ```go
-var changes topology.Changes
-changes.Install(&cfg) // before controller.New: the nodes' hooks reach the service
 ctrl, err := controller.New(ctx, cfg)
 // …
-svc := topology.New(ctrl, topology.Config{Changes: &changes, Clock: cfg.Clock})
+svc := topology.New(ctrl, topology.Config{Clock: cfg.Clock}) // observes ctrl.Registry()
 defer svc.Close()
 svc.OnChanged(func(t topology.Topology) { /* push it */ })
 ```
@@ -381,7 +387,7 @@ node the client was shown and that is removed before the next debounced
 rebuild is still told as removed. `Topology` is a pure read, as
 matterjs-server's `getTopology` is.
 
-**Costs.** A node's change hook says that a report applied, not which
+**Costs.** A node's change event says that a report applied, not which
 cluster: every report schedules a debounced rebuild (matterjs-server
 filters to the four network clusters), so a burst is bounded at five
 debounces, or a node that reports every second would hold every rebuild

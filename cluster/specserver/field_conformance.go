@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -927,7 +928,7 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 		return nil
 	}
 	t, c := held(a.Type, a.Constraint, a.Relaxed)
-	_, err := i.checkValueIn(a.Name, t, a.Quality.Nullable, c, underlying(value), peers, nameScope{peers: peers, conformance: true, enums: true})
+	_, err := i.checkValueIn(a.Name, t, a.Quality.Nullable, c, specbase.Underlying(value), peers, nameScope{peers: peers, conformance: true, enums: true})
 	return err
 }
 

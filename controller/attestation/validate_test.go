@@ -5,6 +5,7 @@ package attestation_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -44,9 +45,9 @@ func TestReferenceNodeChain(t *testing.T) {
 	_, _ = rand.Read(challenge)
 	_, _ = rand.Read(nonce)
 	el := elements(t, cd, nonce)
-	res, err := attestation.Validate(
+	res, err := attestation.Validate(context.Background(),
 		attestation.Context{Challenge: challenge, Store: attestation.TestStore()},
-		attestation.Data{DAC: chain.DAC, PAI: chain.PAI, Elements: el, Signature: sign(t, chain.DACKey, el, challenge), Nonce: nonce, VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000))},
+		attestation.Data{DAC: chain.DAC, PAI: chain.PAI, Elements: el, Signature: sign(t, chain.DACSigner.(*ecdsa.PrivateKey), el, challenge), Nonce: nonce, VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000))},
 	)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -54,7 +55,7 @@ func TestReferenceNodeChain(t *testing.T) {
 	if got, want := checks(res.Findings), []string{"info:CertificationTypeTest"}; !slices.Equal(got, want) {
 		t.Fatalf("findings %v, want %v", got, want)
 	}
-	if !res.DACPublicKey.Equal(&chain.DACKey.PublicKey) {
+	if !res.DACPublicKey.Equal(chain.DACSigner.Public()) {
 		t.Fatal("DAC public key differs")
 	}
 }
@@ -67,7 +68,7 @@ func TestNoStore(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, defaultSpec(), defaultCD())
 	f.ctx.Store = nil
-	res, err := attestation.Validate(f.ctx, f.data)
+	res, err := attestation.Validate(context.Background(), f.ctx, f.data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestNoStore(t *testing.T) {
 	s.paiAKID = make([]byte, 20)
 	f = newFixture(t, s, defaultCD())
 	f.ctx.Store = nil
-	if _, err := attestation.Validate(f.ctx, f.data); err != nil {
+	if _, err := attestation.Validate(context.Background(), f.ctx, f.data); err != nil {
 		t.Fatalf("untrusted PAA without a store: %v", err)
 	}
 	// authorized_paa_list cannot be checked without the PAA (DAV:676-682).
@@ -88,7 +89,7 @@ func TestNoStore(t *testing.T) {
 	cd.authorizedPAAs = [][]byte{make([]byte, 20)}
 	f = newFixture(t, defaultSpec(), cd)
 	f.ctx.Store = nil
-	res, err = attestation.Validate(f.ctx, f.data)
+	res, err = attestation.Validate(context.Background(), f.ctx, f.data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +152,7 @@ func TestFindings(t *testing.T) {
 		}
 		f := newFixture(t, defaultSpec(), cd)
 		f.ctx.Store = c.store()
-		res, err := attestation.Validate(f.ctx, f.data)
+		res, err := attestation.Validate(context.Background(), f.ctx, f.data)
 		if err != nil {
 			t.Errorf("%s: %v", c.name, err)
 			continue
@@ -169,7 +170,7 @@ type revokingStore struct {
 	err    error
 }
 
-func (r revokingStore) IsRevoked(_, serial []byte, issuerDN string) (bool, error) {
+func (r revokingStore) IsRevoked(_ context.Context, _, serial []byte, issuerDN string) (bool, error) {
 	if issuerDN == "" {
 		return false, errors.New("no issuer DN")
 	}
@@ -240,10 +241,40 @@ func TestHardFailures(t *testing.T) {
 		if c.tweak != nil {
 			c.tweak(&f)
 		}
-		_, err := attestation.Validate(f.ctx, f.data)
+		_, err := attestation.Validate(context.Background(), f.ctx, f.data)
 		var ae *attestation.Error
 		if !errors.As(err, &ae) || ae.Check != c.want {
 			t.Errorf("%s: %v, want %s", c.name, err, c.want)
+		}
+	}
+}
+
+// ctxBlindStore answers every revocation question with "not revoked",
+// whatever its context — a host store that does not heed ctx.
+type ctxBlindStore struct{ *attestation.StaticStore }
+
+func (ctxBlindStore) IsRevoked(context.Context, []byte, []byte, string) (bool, error) {
+	return false, nil
+}
+
+// TestEndedContextIsNeverNotRevoked: a validation whose context ended
+// fails with the context's error — with a store that heeds it
+// (NoRevocationCheck) and with one that answers "not revoked" regardless;
+// an answer under an ended context is never taken as "not revoked" (E7).
+func TestEndedContextIsNeverNotRevoked(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, store := range []attestation.PAAStore{attestation.TestStore(), ctxBlindStore{attestation.TestStore()}} {
+		f := newFixture(t, defaultSpec(), defaultCD())
+		f.ctx.Store = store
+		if _, err := attestation.Validate(context.Background(), f.ctx, f.data); err != nil {
+			t.Fatalf("%T: live context: %v", store, err)
+		}
+		res, err := attestation.Validate(ctx, f.ctx, f.data)
+		var ae *attestation.Error
+		if !errors.Is(err, context.Canceled) || errors.As(err, &ae) {
+			t.Fatalf("%T: ended context: %+v, %v; want context.Canceled, no finding", store, res, err)
 		}
 	}
 }
@@ -254,7 +285,7 @@ func TestStoreErrors(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, defaultSpec(), defaultCD())
 	f.ctx.Store = revokingStore{StaticStore: attestation.TestStore(), err: errors.New("lookup failed")}
-	_, err := attestation.Validate(f.ctx, f.data)
+	_, err := attestation.Validate(context.Background(), f.ctx, f.data)
 	var ae *attestation.Error
 	if err == nil || errors.As(err, &ae) {
 		t.Fatalf("revocation lookup failure: %v", err)
@@ -262,7 +293,7 @@ func TestStoreErrors(t *testing.T) {
 	f = newFixture(t, defaultSpec(), defaultCD())
 	bad := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert}}, AcceptTest: true}
 	f.ctx.Store = &corruptPAA{bad}
-	if _, err := attestation.Validate(f.ctx, f.data); err == nil || errors.As(err, &ae) {
+	if _, err := attestation.Validate(context.Background(), f.ctx, f.data); err == nil || errors.As(err, &ae) {
 		t.Fatalf("corrupt PAA: %v", err)
 	}
 }
@@ -270,8 +301,8 @@ func TestStoreErrors(t *testing.T) {
 // corruptPAA returns a PAA whose DER does not parse.
 type corruptPAA struct{ *attestation.StaticStore }
 
-func (c *corruptPAA) PAA(skid []byte) (attestation.PAA, bool) {
-	p, ok := c.StaticStore.PAA(skid)
+func (c *corruptPAA) PAA(_ context.Context, skid []byte) (attestation.PAA, bool) {
+	p, ok := c.StaticStore.PAA(context.Background(), skid)
 	p.DER = p.DER[:20]
 	return p, ok
 }

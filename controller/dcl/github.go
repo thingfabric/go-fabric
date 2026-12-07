@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
 // GitHubConfig names the development-certificate repository — matter.js
@@ -224,6 +225,6 @@ func (d *githubDir) fetch(ctx context.Context, url string, named bool) ([]byte, 
 	if resp.StatusCode != http.StatusOK {
 		return nil, &gitHubHTTPError{msg: fmt.Sprintf("HTTP error %s (%d) from %s", http.StatusText(resp.StatusCode), resp.StatusCode, url), status: resp.StatusCode}
 	}
-	// Bounded as the ledger's answers are (maxResponseBody, W4-ctlint-10).
-	return io.ReadAll(http.MaxBytesReader(nil, resp.Body, maxResponseBody()))
+	// Bounded as the ledger's answers are (dclguard.MaxResponseBody, W4-ctlint-10).
+	return io.ReadAll(http.MaxBytesReader(nil, resp.Body, dclguard.MaxResponseBody))
 }

@@ -54,8 +54,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/changetx"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // FeatureReset is the Reset feature (RESET), bit 0 in every derivation.
@@ -377,7 +375,7 @@ func (s *Server) SetMask(mask uint32) error {
 	return s.setMask(nil, contract.OriginHostSet, mask)
 }
 
-func (s *Server) setMask(tx *changetx.Tx, origin contract.Origin, mask uint32) error {
+func (s *Server) setMask(tx *specserver.Tx, origin contract.Origin, mask uint32) error {
 	if mask&^s.supported != 0 {
 		return fmt.Errorf("%w: Mask 0x%X, Supported 0x%X", ErrNotSupported, mask, s.supported)
 	}
@@ -386,7 +384,7 @@ func (s *Server) setMask(tx *changetx.Tx, origin contract.Origin, mask uint32) e
 		// looks at State (AlarmBaseCluster.cpp:37).
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{dwa.AttrMask: mask}); err != nil {
+	if err := setIn(s.srv, tx, origin, dwa.Patch{Mask: new(dwa.AlarmBitmap(mask))}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	if state := s.State(); state&^mask != 0 {
@@ -423,8 +421,8 @@ func (s *Server) resetLatched(alarms uint32) error {
 }
 
 // setState is chip's SetStateInternal; tx is the host set it is a part
-// of (internal/changetx), nil outside one.
-func (s *Server) setState(tx *changetx.Tx, origin contract.Origin, state uint32, ignoreLatch bool) error {
+// of, nil outside one.
+func (s *Server) setState(tx *specserver.Tx, origin contract.Origin, state uint32, ignoreLatch bool) error {
 	mask := s.Mask()
 	if state&^s.supported != 0 || state&^mask != 0 {
 		return fmt.Errorf("%w: State 0x%X, Supported 0x%X, Mask 0x%X", ErrNotSupported, state, s.supported, mask)
@@ -438,7 +436,7 @@ func (s *Server) setState(tx *changetx.Tx, origin contract.Origin, state uint32,
 		// (AlarmBaseCluster.cpp:73).
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{dwa.AttrState: state}); err != nil {
+	if err := setIn(s.srv, tx, origin, dwa.Patch{State: new(dwa.AlarmBitmap(state))}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	// Notify: became active, became inactive, the new State, the Mask
@@ -529,16 +527,29 @@ func (s *Server) SetThresholds(thresholds map[datatype.AttributeID]int16) error 
 }
 
 // setThresholds is [Server.SetThresholds] as a part of the host set tx
-// collects (internal/changetx); nil outside one.
-func (s *Server) setThresholds(tx *changetx.Tx, thresholds map[datatype.AttributeID]int16) error {
-	values := make(map[datatype.AttributeID]any, len(thresholds))
+// collects; nil outside one.
+func (s *Server) setThresholds(tx *specserver.Tx, thresholds map[datatype.AttributeID]int16) error {
+	var patch tma.Patch
 	for id, t := range thresholds {
 		if !slices.Contains(thresholdAttrs, id) || !s.Serves(id) {
 			return fmt.Errorf("%w: attribute 0x%04X is not a served threshold", ErrThresholds, id)
 		}
-		values[id] = t
+		switch id {
+		case tma.AttrCriticalOverTemperatureThreshold:
+			patch.CriticalOverTemperatureThreshold = &t
+		case tma.AttrMajorOverTemperatureThreshold:
+			patch.MajorOverTemperatureThreshold = &t
+		case tma.AttrMinorOverTemperatureThreshold:
+			patch.MinorOverTemperatureThreshold = &t
+		case tma.AttrMinorUnderTemperatureThreshold:
+			patch.MinorUnderTemperatureThreshold = &t
+		case tma.AttrMajorUnderTemperatureThreshold:
+			patch.MajorUnderTemperatureThreshold = &t
+		case tma.AttrCriticalUnderTemperatureThreshold:
+			patch.CriticalUnderTemperatureThreshold = &t
+		}
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, values); err != nil {
+	if err := setIn(s.srv, tx, contract.OriginHostSet, patch); err != nil {
 		return fmt.Errorf("%w: %w", ErrThresholds, err)
 	}
 	return nil

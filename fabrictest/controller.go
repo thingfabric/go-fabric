@@ -60,12 +60,20 @@ type ControllerOptions struct {
 	Logger *slog.Logger
 	// Registry, when set, edits the configuration of the client node
 	// registry before it is built, on every start of the controller
-	// ([Controller.Restart] included): its hooks, AutoStart, the node
-	// template. Its Store is the controller's own [client.MemoryStore],
-	// kept across restarts; an edit may replace it. [Site.ControllerConfig]
-	// fails the test when it is set: a controller.Config takes the
-	// registry's node template and hooks only (Node, HooksFor).
+	// ([Controller.Restart] included): AutoStart, the node template. Its
+	// Store is the controller's own [client.MemoryStore], kept across
+	// restarts; an edit may replace it. [Site.ControllerConfig] fails the
+	// test when it is set: a controller.Config takes the registry's node
+	// template only (Node).
 	Registry func(*client.RegistryConfig)
+	// Observe, when set, is given the client node registry once it is
+	// built, on every start of the controller ([Controller.Restart]
+	// included), before anything starts a node: the place to register
+	// the registry's node observers (client.Registry.OnNode…), which a
+	// restart's new registry does not carry over. [Site.ControllerConfig]
+	// fails the test when it is set: a controller.Config's registry is
+	// observed on [controller.Controller.Registry] after New.
+	Observe func(*client.Registry)
 	// Scanners are the commissioner's scanners, told to forget a device it
 	// commissioned (controller.Config.Scanners); nil is none.
 	Scanners []commissioner.CommissionedScanner
@@ -325,6 +333,9 @@ func (c *Controller) build() (*stack, error) {
 	}
 	if st.reg, err = client.NewRegistry(rc); err != nil {
 		return st, fmt.Errorf("client registry: %w", err)
+	}
+	if c.opts.Observe != nil {
+		c.opts.Observe(st.reg)
 	}
 	return st, nil
 }

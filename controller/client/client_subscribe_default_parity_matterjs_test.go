@@ -129,20 +129,20 @@ func newFilterPair(t *testing.T, autoSubscribe bool) *filterPair {
 					fp.store.Store = c.Store
 					c.Store = fp.store
 				}
-				c.HooksFor = func(string) client.Hooks {
-					return client.Hooks{
-						SubscriptionStatusChanged: func(active bool) {
-							fp.mu.Lock()
-							fp.statuses = append(fp.statuses, active)
-							fp.mu.Unlock()
-						},
-						SubscriptionAlive: func() {
-							fp.mu.Lock()
-							fp.alive++
-							fp.mu.Unlock()
-						},
-					}
-				}
+			},
+			Observe: func(r *client.Registry) {
+				observeHooks(r, nodeHooks{
+					SubscriptionStatusChanged: func(active bool) {
+						fp.mu.Lock()
+						fp.statuses = append(fp.statuses, active)
+						fp.mu.Unlock()
+					},
+					SubscriptionAlive: func() {
+						fp.mu.Lock()
+						fp.alive++
+						fp.mu.Unlock()
+					},
+				})
 			},
 		},
 	})

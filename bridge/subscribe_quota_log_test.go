@@ -36,6 +36,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 		serveOn(t, b, nw)
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
+		skipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}

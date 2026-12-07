@@ -43,8 +43,8 @@ func TestResumedHandshakeIsRecordedCompletedAtItsSigma1(t *testing.T) {
 			a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
 			return a
 		})
-		provider.SetOnEvict(r.b.ForgetSigma1Replied)
-		r.b.AttachCaseHandlerProvider(provider.Resolve)
+		provider.OnEvict(r.b.ForgetSigma1Replied)
+		r.b.AttachCaseHandlerProvider(provider)
 
 		const exchange = 0x0400
 		p := newPipelinePeer(t, r.b, r.net, 0xD00D)

@@ -4,8 +4,11 @@
 package core_test
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,20 +97,23 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 }
 
 // TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE (review of
-// PR A, low 2 of Fable's read): the host's OnCommissioningComplete runs
+// PR A, low 2 of Fable's read): the OnCommissioningComplete callbacks run
 // after the fail-safe is disarmed, before the window's end and the PASE
-// sessions' clearing. A hook that panics skips neither — they run, in that
-// order — and the panic still reaches the caller.
+// sessions' clearing. A callback that panics skips neither the next
+// callback nor those two — they run, in that order — and the panic is
+// logged instead of reaching the caller (ADR 0025 principle 10).
 func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := memstore.New()
+	var logged bytes.Buffer
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability:      core.RegulatoryIndoor,
-		FailSafeMaxSeconds:      900,
-		Settings:                st,
-		OnCommissioningComplete: func(context.Context, datatype.FabricIndex) { panic("complete hook") },
+		LocationCapability: core.RegulatoryIndoor,
+		FailSafeMaxSeconds: 900,
+		Settings:           st,
+		Logger:             slog.New(slog.NewTextHandler(&logged, nil)),
 	})
+	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { panic("complete hook") })
 	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
 		SupportedFabrics:       5,
 		FailSafe:               gc.FailSafeFabric,
@@ -118,6 +124,7 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	}
 	wireFailSafeRig(gc, oc)
 	var order []string
+	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { order = append(order, "second") })
 	gc.SetOnCommissioned(func() { order = append(order, "window") })
 	gc.SetCommissioningCompleteSessionCloser(func() { order = append(order, "pase") })
 	idx := failSafeRig{gc: gc, oc: oc}.armAndAddNOC(ctx, t)
@@ -127,11 +134,14 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 		_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x04, nil)
 		return nil
 	}()
-	if recovered != "complete hook" {
-		t.Fatalf("recovered %v, want the hook's panic to reach the caller", recovered)
+	if recovered != nil {
+		t.Fatalf("recovered %v, want the callback's panic contained", recovered)
 	}
-	if !slices.Equal(order, []string{"window", "pase"}) {
-		t.Fatalf("after the hook's panic ran %v, want [window pase]", order)
+	if !strings.Contains(logged.String(), "panic=\"complete hook\"") {
+		t.Fatalf("the contained panic was not logged: %q", logged.String())
+	}
+	if !slices.Equal(order, []string{"second", "window", "pase"}) {
+		t.Fatalf("after the callback's panic ran %v, want [second window pase]", order)
 	}
 	if gc.FailSafeArmed() {
 		t.Fatal("the fail-safe is armed after the completed CommissioningComplete")

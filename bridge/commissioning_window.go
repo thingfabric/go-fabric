@@ -9,15 +9,17 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -96,7 +98,7 @@ type PaseSessionCloser interface {
 //	enhanced → RevokeWindow → closed (early)
 //	enhanced → closeTimer fires → closed (expired)
 //
-// Each transition fires `onTransition` (for the WS event publisher
+// Each transition fires the transition callbacks (for the WS event publisher
 // + the AdministratorCommissioning cluster's WindowStatus attribute)
 // and, when set, the `restore` closure the
 // [CommissioningWindowOpener.EphemeralProvider] returned at open —
@@ -177,12 +179,13 @@ type CommissioningWindow struct {
 	// no swap happened).
 	restore func()
 
-	// onTransition gets called every time the window state changes —
-	// the host's hook, set by [CommissioningWindow.SetTransitionHook].
-	onTransition func()
-	// facadeOnTransition is the node facade's slot of the transition
-	// hook (internal/facadeseam), run before the host's.
-	facadeOnTransition func()
+	// transitions are the callbacks every change of the window's state
+	// runs ([CommissioningWindow.OnTransition]), in registration order.
+	transitions observe.Listeners[struct{}]
+	// log is the logger a transition callback's panic is logged to: the
+	// bridge's, set when the window is attached; nil logs to
+	// slog.Default.
+	log atomic.Pointer[slog.Logger]
 	// onStateChanged is the bridge's own transition hook: it reports the
 	// AdministratorCommissioning attributes to subscribers
 	// (Bridge.AttachCommissioningWindow). Called with the caller's
@@ -347,14 +350,26 @@ func (w *CommissioningWindow) HasSuppliedVerifier() bool {
 	return w.hasVerifier
 }
 
-// SetTransitionHook wires the optional callback fired on Open / Close.
-// Pass nil to detach. Safe to call concurrently. The node facade wires a
-// handler of its own in a separate slot, which runs first; this one is
-// the host's and replacing it leaves the facade's in place.
-func (w *CommissioningWindow) SetTransitionHook(fn func()) {
-	w.mu.Lock()
-	w.onTransition = fn
-	w.mu.Unlock()
+// OnTransition registers fn to run on every change of the window's state
+// — open and close, whoever caused it — and returns the function that
+// removes it.
+//
+// The callbacks run inline on the transition's goroutine (the opener's,
+// the revoker's or the close timer's), without the window's lock, after
+// the bridge's own reporting of the AdministratorCommissioning
+// attributes, in registration order; a callback that panics is logged
+// and the next one still runs (ADR 0025 principles 8 and 10). A second
+// registration adds to the first, never replaces it: the node facade
+// registers its own at construction, before a host can reach the window
+// ([node.Node.Bridge]), so the facade's handling (the PASE acceptor and
+// the commissionable record) runs first and a host cannot remove it. A
+// nil fn registers nothing; stop is idempotent. Safe to call
+// concurrently.
+func (w *CommissioningWindow) OnTransition(fn func()) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return w.transitions.Add(func(struct{}) { fn() })
 }
 
 // IsOpen reports whether a commissioning window is open, whoever opened it:
@@ -377,17 +392,33 @@ func (w *CommissioningWindow) windowGeneration() (generation uint64, open bool) 
 	return w.generation, w.open
 }
 
-// state is the window under one read lock: whether it is open and the
-// node's own, its generation ([CommissioningWindow.windowGeneration]: with
-// none open, the last window's), its AdministratorCommissioning view
-// ([CommissioningWindow.CurrentWindow]) and its timing
-// ([CommissioningWindow.Timing]: zero while none is open). Read apart,
-// those four could straddle a transition and describe two windows; the
-// node facade's WindowSnapshot reads them here (issue #657).
-func (w *CommissioningWindow) state() bridgeseam.WindowState {
+// WindowState is a commissioning window read under one lock
+// ([CommissioningWindow.Snapshot]).
+type WindowState struct {
+	// Open and Own: a window is open, and it is the node's own
+	// ([CommissioningWindow.OpenOwnWindow]).
+	Open, Own bool
+	// Generation names the window open now or, with none open, the last
+	// one; it moves on every open (an administrator's window, the node's
+	// own, a restart of the node's own) and is 0 only before the first.
+	Generation uint64
+	// Administrator is the AdministratorCommissioning view of the window
+	// ([CommissioningWindow.CurrentWindow]).
+	Administrator core.WindowStatusSnapshot
+	// OpenedAt, Deadline and Timeout are the window's timing
+	// ([CommissioningWindow.Timing]); zero while none is open.
+	OpenedAt, Deadline time.Time
+	Timeout            time.Duration
+}
+
+// Snapshot is the window under one read lock: whether it is open and the
+// node's own, its generation (with none open, the last window's), its
+// AdministratorCommissioning view and its timing. Read apart, those four
+// could straddle a transition and describe two windows (issue #657).
+func (w *CommissioningWindow) Snapshot() WindowState {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	st := bridgeseam.WindowState{
+	st := WindowState{
 		Open:          w.open,
 		Own:           w.open && w.own,
 		Generation:    w.generation,
@@ -510,7 +541,7 @@ func (w *CommissioningWindow) blockedLocked() error {
 // WindowNotOpen, which matter.js keeps for administrator windows only.
 //
 // The window owns no PASE acceptor and no advertisement: the transition hook
-// ([CommissioningWindow.SetTransitionHook]) fires on open and close, and the
+// ([CommissioningWindow.OnTransition]) fires on open and close, and the
 // host attaches its configured-passcode acceptor and announces CM=1 while
 // [CommissioningWindow.IsOwnWindow] holds, as matter.js
 // DeviceCommissioner.allowBasicCommissioning sets the PASE commissioner and
@@ -1260,27 +1291,22 @@ func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 	}
 }
 
-// transitionHooks returns the hooks a transition fires — the bridge's
-// attribute reporting, the node facade's slot and the host's
-// SetTransitionHook, in that order — as one func, or nil when none is set.
-// Caller holds w.mu.
+// transitionHooks returns what a transition fires — the bridge's
+// attribute reporting, then the [CommissioningWindow.OnTransition]
+// callbacks in registration order (the node facade's first) — as one
+// func the caller runs once it released w.mu. Caller holds w.mu.
 func (w *CommissioningWindow) transitionHooks() func() {
-	host, facade, own := w.onTransition, w.facadeOnTransition, w.onStateChanged
-	if host == nil && facade == nil && own == nil {
-		return nil
-	}
+	own := w.onStateChanged
 	return func() {
 		if own != nil {
 			own()
 		}
-		if facade != nil {
-			facade()
-		}
-		if host != nil {
-			host()
-		}
+		w.transitions.Emit(w.log.Load(), "matter.window.observer.panic", "window_transition", struct{}{})
 	}
 }
+
+// setLogger sets the logger a transition callback's panic is logged to.
+func (w *CommissioningWindow) setLogger(l *slog.Logger) { w.log.Store(l) }
 
 // setStateChanged installs the bridge's transition hook.
 func (w *CommissioningWindow) setStateChanged(fn func()) {

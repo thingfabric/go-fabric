@@ -41,35 +41,6 @@ func TestStoredForm(t *testing.T) {
 	}
 }
 
-// TestUnderlying holds the unwrapping of named scalar types.
-func TestUnderlying(t *testing.T) {
-	t.Parallel()
-	type (
-		u8  uint8
-		i16 int16
-		f32 float32
-		b   bool
-		s   string
-	)
-	bytes := []byte{1}
-	cases := []struct{ in, want any }{
-		{u8(3), uint64(3)},
-		{i16(-3), int64(-3)},
-		{f32(0.5), 0.5},
-		{b(true), true},
-		{s("x"), "x"},
-		{nil, nil},
-	}
-	for _, c := range cases {
-		if got := underlying(c.in); got != c.want {
-			t.Errorf("underlying(%#v) = %#v, want %#v", c.in, got, c.want)
-		}
-	}
-	if got, ok := underlying(bytes).([]byte); !ok || &got[0] != &bytes[0] {
-		t.Errorf("a slice is returned as given: %#v", got)
-	}
-}
-
 // TestCheckInStateRefusesAnUndefinedAttribute: a device-side value for an
 // attribute the definition does not define is refused as an invalid value,
 // before any check reads it (review II, wave 1's sibling-bound checks).

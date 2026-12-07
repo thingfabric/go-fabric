@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // Advertiser is the type of [Config].Advertiser: what publishes the node
@@ -247,6 +248,14 @@ type Config struct {
 	// nil runs without one ([Node.Peers] is nil, a node Binding entry is
 	// dropped).
 	Client *ClientConfig
+	// PeerClient configures the client stack the node builds for its own
+	// peer path when Client is nil — the OTA requestor's provider, a
+	// subscription's re-establishment, an ICD check-in's client (ADR
+	// 0032): its socket (Listen, OpenListener) and DNS-SD cache (Names).
+	// The stack is built at its first use and closed with the node. The
+	// zero value is an ephemeral socket and a cache of the node's own.
+	// Ignored when Client is set: the peer path uses that stack.
+	PeerClient ClientConfig
 	// Health runs the node's health probe ([Health], [Node.Health]); nil
 	// runs none.
 	Health *Health
@@ -284,6 +293,12 @@ type Network struct {
 	Listen string
 	// PreferIPv4 forces an IPv4-only socket.
 	PreferIPv4 bool
+	// OpenListener, when set, opens the node's UDP listener in place of
+	// binding Listen: a socket the host bound itself, a userspace one, or
+	// an in-memory network's (udp.NewFromConn). [Node.Start] calls it
+	// once; [Node.Stop] closes what it returned. It carries UDP only:
+	// with TCP.Incoming [New] fails (bridge.ErrOpenListenerWithTCP).
+	OpenListener func() (*udp.Listener, error)
 	// TCP selects the Matter TCP transport; the zero value is TCP off. A
 	// TCP role is also what the node's PASE and CASE responders advertise
 	// in their session parameters (SupportedTransports: tcpServer for
@@ -817,8 +832,8 @@ type Attestation struct {
 	// working — attestation is checked only while a controller
 	// commissions. It needs Files.
 	BlockCommissioningOnError bool
-	// Chain is the DAC, its key and the PAI; nil is the CSA test chain. A
-	// host with a chain of its own (an HSM-held key, say) sets it here.
+	// Chain is the DAC, its signer and the PAI; nil is the CSA test chain.
+	// A host with a chain of its own (an HSM-held key, say) sets it here.
 	// Its DAC and PAI must name the ProductDescription's vendor and
 	// product, as a chain Files loads must: another product's fails New
 	// with attestation.ErrProductMismatch.
@@ -844,18 +859,27 @@ type Attestation struct {
 type OTAConfig struct {
 	// Dir receives the downloads; mandatory.
 	Dir string
-	// harness applies an image in place, reporting its version as running
-	// without a restart. TESTING ONLY, set through
-	// internal/nodeseam.UseOTAHarness — see the daemon's otaApplier.
-	harness bool
-	// Applier carries out an update; nil is the daemon's applier, which
+	// Applier carries out an update and asks the user's consent; mandatory
+	// ([ErrOTAApplierRequired]): only the product knows how to install an
+	// image and restart into it. matter.js has no installing default
+	// either — its applyUpdate and requestUserConsent throw until a product
+	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1293-1295,
+	// :1297-1304). The reference daemon's (examples/reference-bridge/ota.go)
 	// validates the image and keeps it under Dir/applied.
 	Applier OTAApplier
+	// CanConsent declares that the node can ask its user for consent
+	// (Applier.RequestUserConsent): the requestor then sends
+	// RequestorCanConsent in its QueryImage, and an update that needs
+	// consent is asked for. False, the default, ignores such an update and
+	// marks the provider as having none. Mirrors matter.js's canConsent,
+	// false by default (OtaSoftwareUpdateRequestorServer.ts:1376-1381;
+	// :739-745 ignores the update, :855 sends requestorCanConsent only
+	// with it).
+	CanConsent bool
 	// AnnouncedUpdateQueryDelay, when set, replaces the random 1-600 s wait
 	// between an UpdateAvailable or Urgent announcement and the query it
 	// schedules — matter.js's announcedUpdateQueryDelay
-	// (OtaSoftwareUpdateRequestorServer.ts:410, :1323). Harness mode (a test's)
-	// without it waits 250 ms, as the matter.js cert requestor does.
+	// (OtaSoftwareUpdateRequestorServer.ts:410, :1323).
 	AnnouncedUpdateQueryDelay *time.Duration
 	// TransferProtocols are the download protocols the requestor announces
 	// (mattercore.OTARequestorConfig.TransferProtocols); empty is BDX
@@ -875,6 +899,12 @@ type OTAConfig struct {
 
 // ErrInvalidConfig wraps every [Config.Validate] failure.
 var ErrInvalidConfig = errors.New("node: invalid configuration")
+
+// ErrOTAApplierRequired is the [Config.Validate] failure, wrapped in
+// [ErrInvalidConfig], of an [OTAConfig] without its Applier: [New] fails
+// rather than mount a requestor that could download an image and never
+// install it.
+var ErrOTAApplierRequired = errors.New("node: OTA.Applier must be set")
 
 // setupPasscodeMax is the Matter §5.1.1.6 upper bound the daemon checks
 // (main.go:121-125 at b4ea1f96^).
@@ -1073,6 +1103,9 @@ func (c *Config) optionalErrors() []error {
 	}
 	if c.OTA != nil && c.OTA.Dir == "" {
 		errs = append(errs, errors.New("node: OTA.Dir must be set"))
+	}
+	if c.OTA != nil && c.OTA.Applier == nil {
+		errs = append(errs, ErrOTAApplierRequired)
 	}
 	if c.ICD != nil {
 		if err := c.ICD.validate(); err != nil {

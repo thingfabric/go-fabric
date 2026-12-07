@@ -31,7 +31,6 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -525,10 +524,11 @@ func (s staticOperational) ResolveOperational(context.Context, [8]byte, datatype
 // TestLiveOTAProvider (node/ota_live_test.go) does device to device; the
 // console grants the consent. Not parallel.
 func TestReferenceControllerOTA(t *testing.T) {
+	applier := newInPlaceOTAApplier()
 	h := startHarness(t, func(c *node.Config) {
-		c.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
-		nodeseam.UseOTAHarness(c)
+		c.OTA = applier.otaConfig(filepath.Join(t.TempDir(), "ota"))
 	})
+	applier.bind(t, h.n)
 	tl := newTool(t, h)
 	started := selfHooks.started
 	selfHooks.started = func(id datatype.NodeID, a *net.UDPAddr) {

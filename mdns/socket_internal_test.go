@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/miekg/dns"
@@ -157,10 +158,27 @@ func TestSurvivesReadError(t *testing.T) {
 		t.Error("loop continued after the context was cancelled")
 	}
 
-	// Persistent failure gives up at the cap instead of spinning.
+	// Neither a closed socket nor a cancelled context is a failure the
+	// owner hears of: both are the loop's ordinary end.
+	if err := r.err(); err != nil {
+		t.Fatalf("err() = %v after an ordinary end, want nil", err)
+	}
+
+	// Persistent failure gives up at the cap instead of spinning, and the
+	// owner learns of it (Responder.Err): the loop's terminal error,
+	// wrapped in ErrReceiveStopped with its family.
 	consecutive = maxConsecutiveReadErrors - 1
 	if r.survivesReadError(context.Background(), "v6", transient, &consecutive) {
 		t.Error("loop continued past maxConsecutiveReadErrors")
+	}
+	err := r.err()
+	if !errors.Is(err, ErrReceiveStopped) || !errors.Is(err, transient) || !strings.Contains(err.Error(), "(v6)") {
+		t.Fatalf("err() = %v after the loop gave up, want ErrReceiveStopped (v6) wrapping %v", err, transient)
+	}
+	resp := NewResponder()
+	resp.socks = r
+	if got := resp.Err(); !errors.Is(got, ErrReceiveStopped) {
+		t.Fatalf("Responder.Err() = %v, want the sockets' terminal error", got)
 	}
 }
 

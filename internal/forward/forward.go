@@ -25,7 +25,7 @@ type Feature string
 // register instead (cluster/thermo/ahead.go). "thermostat-msch" is no
 // forward feature since matter.js released MatterScheduleConfiguration
 // (#5044); its register row BD-chip-Thermostat-Schedules closed with the
-// lift to db91886c (a retired ID, surface.RetiredExtensions).
+// lift to db91886c, and the ID is no extension any more.
 const (
 	// PQCPhase1 admits ML-DSA-44 and ML-DSA-65 in attestation
 	// certificates (controller/attestation).

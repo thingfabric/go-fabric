@@ -138,7 +138,8 @@ func TestMonitorMigratesToAnAlternate(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		migrated := make(chan handshake.PeerAddress, 1)
-		h, p, n := monitoredWith(t, func(c *Context) { c.SessionMigrated = func(a handshake.PeerAddress) { migrated <- a } })
+		h, p, n := monitoredWith(t, nil)
+		h.set.OnSessionMigrated(func(a handshake.PeerAddress) { migrated <- a })
 		h.clock.Advance(time.Hour)
 		h.announceAddrs(t, "fd00::2")
 		eventually(t, "the address", func() bool { return len(p.Service().Addresses()) == 1 })

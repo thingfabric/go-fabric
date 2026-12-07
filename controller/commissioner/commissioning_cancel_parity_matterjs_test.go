@@ -339,15 +339,15 @@ func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 }
 
 // blockingStore is the test trust store whose revocation lookup cancels
-// the commissioning and then waits until released — a DCL lookup that
-// takes no cancel signal.
+// the commissioning and then waits until released — a host's lookup that
+// does not heed its context.
 type blockingStore struct {
 	*attestation.StaticStore
 	cancel  context.CancelCauseFunc
 	release chan struct{}
 }
 
-func (s *blockingStore) IsRevoked([]byte, []byte, string) (bool, error) {
+func (s *blockingStore) IsRevoked(context.Context, []byte, []byte, string) (bool, error) {
 	s.cancel(errCallerGaveUp)
 	<-s.release
 	return false, nil

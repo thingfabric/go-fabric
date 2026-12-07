@@ -186,9 +186,8 @@
 // Go TH holds a session over TCP with the daemon and severs it
 // (exchange.Session.Channel). Their PICS are evaluated as stated. The Go TH serves
 // OTA images from its own node (controller.OTAConfig) and scripts the
-// provider's answers as matter.js's cert adapter does
-// (softwareupdate.Config ScriptQueryImage, ScriptApplyUpdate,
-// OnProviderExchange); it reads each BDX message off its end of the
+// provider's answers as matter.js's cert adapter does (the test seam
+// internal/controllerseam.UseOTAScript); it reads each BDX message off its end of the
 // transfer (bdx.ServerSession.OnMessage). The codes of the roles the Go TH
 // takes (provider, BDX sender, administrator, QR commissioner, ICD client) are its own
 // declarations (goTHPICS), as matter.js declares its controller's, and a

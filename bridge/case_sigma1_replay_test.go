@@ -43,8 +43,8 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 			a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
 			return a
 		})
-		provider.SetOnEvict(r.b.ForgetSigma1Replied)
-		r.b.AttachCaseHandlerProvider(provider.Resolve)
+		provider.OnEvict(r.b.ForgetSigma1Replied)
+		r.b.AttachCaseHandlerProvider(provider)
 
 		victim := newPipelinePeer(t, r.b, r.net, 0x1111)
 		ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
@@ -102,7 +102,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
 	})
-	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
+	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
 	key := func(i int) HandshakeKey {
@@ -164,7 +164,7 @@ func TestCaseProviderForgetReportsTheEviction(t *testing.T) {
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		return NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
 	})
-	p.SetOnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
+	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
 	p.Resolve(k)
 	p.Forget(k)

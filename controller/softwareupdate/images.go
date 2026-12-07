@@ -1039,14 +1039,17 @@ type CheckOptions struct {
 // stored images (production ones only when IsProduction is true), then the
 // production and test-net ledgers; the highest version wins, on equal
 // versions a stored image before a ledger one, or the target version
-// alone.
+// alone. Nothing found is [dcl.ErrNotFound]; a ledger lookup that failed
+// is returned when nothing else was found, and is no error beside a
+// stored image found.
 //
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:299-383 at db91886c
 // (checkForUpdate); the stored images are selected as
 // [Images.applicable] selects them, called as at
 // DclOtaUpdateService.ts:318-324 at db91886c.
-func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, bool) {
+func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, error) {
 	var found []UpdateInfo
+	var failed error
 	if opts.IncludeStored {
 		modes := opts.StoredModes
 		if modes == 0 {
@@ -1067,7 +1070,7 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 				u.MaxApplicable = *e.MaxApplicable
 			}
 			if opts.Target != nil && u.SoftwareVersion == *opts.Target {
-				return u, true
+				return u, nil
 			}
 			found = append(found, u)
 		}
@@ -1081,7 +1084,11 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 				ledger.Client = nil
 			}
 		}
-		if u, ok := ledger.CheckForUpdate(ctx, vid, pid, current, opts.Target); ok {
+		u, err := ledger.CheckForUpdate(ctx, vid, pid, current, opts.Target)
+		if err != nil && !errors.Is(err, dcl.ErrNotFound) {
+			failed = err
+		}
+		if err == nil {
 			v := u.SoftwareVersion
 			info := UpdateInfo{
 				VendorID: uint16(v.VID), ProductID: v.PID, SoftwareVersion: v.SoftwareVersion, SoftwareVersionString: v.SoftwareVersionString,
@@ -1089,16 +1096,19 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 				ReleaseNotesURL: v.ReleaseNotesURL, SpecificationVersion: v.SpecificationVersion, Source: u.Source, ledger: &v,
 			}
 			if opts.Target != nil {
-				return info, true
+				return info, nil
 			}
 			found = append(found, info)
 		}
 	}
 	if opts.Target != nil || len(found) == 0 {
-		return UpdateInfo{}, false
+		if failed != nil {
+			return UpdateInfo{}, failed
+		}
+		return UpdateInfo{}, dcl.ErrNotFound
 	}
 	slices.SortStableFunc(found, func(a, b UpdateInfo) int { return cmp.Compare(b.SoftwareVersion, a.SoftwareVersion) })
-	return found[0], true
+	return found[0], nil
 }
 
 // applicable are the stored images of vid/pid a node at current can
@@ -1107,7 +1117,7 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid 
 // that modes names; highest version first and, on equal versions,
 // local before test before prod. The update check
 // ([Images.CheckForUpdate]) and the QueryImage answer
-// ([Manager.UpdateExistsFor]) both select through it, so the version a
+// (the update manager's UpdateExistsFor) both select through it, so the version a
 // check reports is one a QueryImage is offered. That the store serves
 // the image (ImagesConfig.AllowUnverifiedLedgerImages) is Go's own
 // condition.

@@ -4,7 +4,6 @@
 package exchange
 
 import (
-	"context"
 	"errors"
 
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
@@ -38,17 +37,6 @@ func init() {
 		if s, ok := sess.(*Session); ok {
 			s.activate()
 		}
-	}
-	exchangeseam.SendNotifyingTransmission = func(ctx context.Context, xch any, opcode uint8, payload []byte, opts any, onTransmitted func()) error {
-		x, ok := xch.(*Exchange)
-		if !ok {
-			return errors.New("exchange: send on a foreign exchange")
-		}
-		o, ok := opts.(SendOptions)
-		if !ok {
-			return errors.New("exchange: send with foreign options")
-		}
-		return x.send(ctx, opcode, payload, o, onTransmitted)
 	}
 	exchangeseam.CompleteSecureSessionEstablishment = func(sess any, onEstablished func()) bool {
 		s, ok := sess.(*Session)

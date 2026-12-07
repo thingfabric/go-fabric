@@ -272,7 +272,7 @@ func TestPackageNamesOfTheModule(t *testing.T) {
 	if !slices.Contains(names, rootName) {
 		t.Errorf("the root package's name %q is not listed", rootName)
 	}
-	for _, internal := range []string{"udpseam", "apidiff", "chiptool"} {
+	for _, internal := range []string{"bridgeseam", "apidiff", "chiptool"} {
 		if slices.Contains(names, internal) {
 			t.Errorf("%q is listed: not public API", internal)
 		}

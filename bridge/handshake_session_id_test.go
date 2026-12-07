@@ -56,7 +56,7 @@ func TestCASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 			built.Add(1)
 			return NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 1))
 		})
-		r.b.AttachCaseHandlerProvider(provider.Resolve)
+		r.b.AttachCaseHandlerProvider(provider)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 		for i := range 32 {
 			_ = peer.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(0x4000+i), []byte{0x15, 0x18}, nil)
@@ -161,7 +161,7 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 			return a
 		})
 		var evicted []HandshakeKey
-		provider.SetOnEvict(func(key HandshakeKey) { evicted = append(evicted, key) })
+		provider.OnEvict(func(key HandshakeKey) { evicted = append(evicted, key) })
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 7}
 		opcode, _, err := replyParts(provider.Resolve(key).ProcessSigma1([]byte{0x15, 0x18}))
 		if err != nil || opcode != mrp.SCOpcodeStatusReport {

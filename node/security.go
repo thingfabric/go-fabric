@@ -27,8 +27,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -386,7 +384,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 	if err := c.admissible(fabricIndex, gen); err != nil {
 		// The entry itself, not its id: by now the id may name another
 		// session or another handshake's stake (decision 159).
-		sessionseam.CloseEntry(sessions, entry)
+		sessions.CloseEntry(entry)
 		return nil, err
 	}
 	return entry, nil
@@ -511,7 +509,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		identity: &sigma.Identity{
 			NOC:                identity.NOC,
 			ICAC:               identity.ICAC,
-			PrivateKey:         priv,
+			Signer:             priv,
 			NodeID:             fabric.NodeID,
 			FabricID:           fabric.FabricID,
 			CompressedFabricID: fabric.CompressedID,
@@ -611,7 +609,7 @@ func wireSecurity(
 	limits Limits,
 	logger *slog.Logger,
 	events *sessionEvents,
-) *security {
+) (*security, error) {
 	sessions := operational.NewManager(st)
 	sessions.SetClock(br.Clock())
 
@@ -665,24 +663,27 @@ func wireSecurity(
 			}
 		},
 	)
-	br.AttachSessionLookup(lookup)
-	br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+	// The required ports are attached before Start, which fixes them; an
+	// attach error here is a facade defect, not a host's.
+	var attachErrs []error
+	attachErrs = append(attachErrs,
+		br.AttachSessionLookup(lookup),
+		br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it (review II, R2-P6-api-0508).
 	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
-	br.AttachSubscriptionManager(subs)
-	// One close hook, two observers: the session's subscriptions fall
-	// with it, and the bridge forgets its route — closing a TCP
-	// connection whose last session it was (bridge.SessionClosed).
-	sessions.SetOnSessionClose(func(id datatype.SessionID) {
-		subs.CloseSession(id)
-		br.SessionClosed(id)
-		events.closed(id)
-	})
+	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs))
+	// Three close observers, run in the order they are registered: the
+	// session's subscriptions fall with it; then the bridge forgets its
+	// route — closing a TCP connection whose last session it was — which
+	// AttachSessionRegistry registers (bridge.SessionClosed); then the
+	// node's session events.
+	sessions.OnSessionClose(subs.CloseSession)
 	wireSupersession(sessions, br)
 	subs.SetOnSessionSubscriptionsChanged(events.subscriptionsChanged)
-	br.AttachSessionRegistry(sessions)
+	attachErrs = append(attachErrs, br.AttachSessionRegistry(sessions))
+	sessions.OnSessionClose(events.closed)
 
 	// PASE, one adapter per exchange. The session id has to be allocated
 	// before the adapter is built: it rides out in PBKDFParamResponse and
@@ -713,9 +714,11 @@ func wireSecurity(
 		}
 		return adapter
 	})
-	caseProvider.SetOnEvict(br.ForgetSigma1Replied)
 	caseProvider.SetClock(br.Clock())
-	br.AttachCaseHandlerProvider(caseProvider.Resolve)
+	// The attach registers the bridge's eviction observer
+	// (bridge.ForgetSigma1Replied), so a reaped adapter's handshake state
+	// in the bridge goes with it.
+	attachErrs = append(attachErrs, br.AttachCaseHandlerProvider(caseProvider))
 
 	// Subscription persistence and re-establishment (docs/adr/0008). The
 	// store keeps each CASE subscription across a restart; after one, the
@@ -729,7 +732,10 @@ func wireSecurity(
 	br.AttachSubscriptionStore(st)
 	br.AttachCaseInitiatorProvider(caseInitiatorProvider(st, sessions, ids, logger, events.opened))
 
-	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}
+	if err := errors.Join(attachErrs...); err != nil {
+		return nil, fmt.Errorf("node: security ports: %w", err)
+	}
+	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}, nil
 }
 
 // start runs the subscription engine and the session, PASE and CASE
@@ -1056,7 +1062,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// 6170af84, MarkForEviction and HandleFailedAttempt; review II,
 		// R2-P3-pase-03).
 		if err := root.GeneralCommissioning.ArmOnPaseSession(life, sessionID); err != nil {
-			sessionseam.CloseEntry(sessions, entry)
+			sessions.CloseEntry(entry)
 			return fmt.Errorf("node: the PASE session's fail-safe: %w", err)
 		}
 		return nil
@@ -1199,7 +1205,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		if genErr != nil {
 			return nil, fmt.Errorf("ephemeral CASE key: %w", genErr)
 		}
-		identity = &sigma.Identity{PrivateKey: ephemeral}
+		identity = &sigma.Identity{Signer: ephemeral}
 		verifier = rejectingVerifier{}
 	}
 
@@ -1237,10 +1243,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 	adapter.SetOnUnfinished(held.release)
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
-	establishing, err := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
-	if err != nil {
-		return nil, err
-	}
+	establishing := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
 	adapter.SetOnEstablished(func(est sigma.Established) error {
 		// Everything is taken from the session the handshake step built
 		// (est) rather than captured at factory time — the destination
@@ -1277,7 +1280,10 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 			if ids.testAfterStake != nil {
 				ids.testAfterStake()
 			}
-			return openEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
+			// Establishing: the pickers, the listing and the per-peer cap
+			// leave it out until the adapter reports the handshake
+			// completed ([caseEstablishment.complete]).
+			return sessions.OpenEstablishing(stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
 		})
 		if openErr != nil {
 			held.release(effectiveID)
@@ -1330,23 +1336,6 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		return nil
 	})
 	return adapter, nil
-}
-
-// openEstablishing installs a CASE responder session under stake
-// establishing (internal/sessionseam OpenEstablishing): it routes, and the
-// pickers, the session listing and the per-peer cap leave it out until
-// [caseEstablishment.complete] (matter.js CaseServer.ts:314-327 at
-// db91886c, `establishing: true`).
-func openEstablishing(sessions *operational.Manager, stake operational.Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
-	opened, err := sessionseam.OpenEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
-	if err != nil {
-		return nil, err
-	}
-	entry, ok := opened.(*operational.Entry)
-	if !ok {
-		return nil, errors.New("node: CASE session of a foreign type")
-	}
-	return entry, nil
 }
 
 // caseEstablishment holds the sessions one CASE adapter installed
@@ -1406,18 +1395,14 @@ func (p *pendingCASE) discard(claims *resumeClaims) {
 }
 
 // newCaseEstablishment is the bookkeeping of adapter, whose completion hook
-// it installs (internal/bridgeseam SetCaseEstablishmentCompletion). A hook
-// the adapter does not take fails the adapter's construction: every session
-// it installs would stay establishing for good.
-func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) (*caseEstablishment, error) {
+// it installs ([bridge.CaseAdapter.SetOnEstablishmentCompletion]).
+func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
 	e := &caseEstablishment{sessions: sessions, ids: ids, onOpened: onOpened, logger: logger, afterPut: ids.testAfterAdmit}
-	if !bridgeseam.SetCaseEstablishmentCompletion(adapter, e.complete) {
-		return nil, errors.New("node: the CASE adapter takes no establishment completion hook")
-	}
+	adapter.SetOnEstablishmentCompletion(e.complete)
 	if ids.testEstablishment != nil {
 		ids.testEstablishment(e)
 	}
-	return e, nil
+	return e
 }
 
 // complete is the bridge's report on the session sessionID installed
@@ -1447,11 +1432,11 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 	}
 	entry := p.entry
 	if !completed {
-		sessionseam.CloseEntry(s.sessions, entry)
+		s.sessions.CloseEntry(entry)
 		p.discard(&s.ids.claims)
 		return false
 	}
-	if !sessionseam.CompleteEstablishment(s.sessions, entry) {
+	if !s.sessions.CompleteEstablishment(entry) {
 		p.discard(&s.ids.claims)
 		return false
 	}
@@ -1602,9 +1587,9 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 // letting a random ephemeral key surface as an opaque crypto error.
 type rejectingVerifier struct{}
 
-// VerifyAndExtractPubKey implements [sigma.PeerVerifier].
-func (rejectingVerifier) VerifyAndExtractPubKey(_, _ []byte) (*ecdsa.PublicKey, error) {
-	return nil, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
+// Verify implements [sigma.PeerVerifier].
+func (rejectingVerifier) Verify(_, _ []byte) (sigma.PeerIdentity, error) {
+	return sigma.PeerIdentity{}, errors.New("node: no fabric installed yet: commission the bridge before opening a CASE session")
 }
 
 // handshakeAdapterTTL is how long an idle PASE or CASE handshake adapter
@@ -1621,16 +1606,15 @@ const (
 // caseAdapterTTL is the CASE provider's reaper TTL: a backstop, never the
 // end of a handshake. The bridge ends a CASE handshake and its adapter by
 // the handshake's own events, at the latest the bridge's own bound after
-// the Sigma1 that began it (internal/bridgeseam CaseHandshakeLifetime); the
+// the Sigma1 that began it ([bridge.Bridge.CaseHandshakeLifetime]); the
 // TTL lies one reap interval above that bound, so the reaper takes only
 // adapters no event ends — one whose Sigma1 is still judged, one a host
 // keeps without its bridge — and it is never below the PASE adapters' TTL.
 func caseAdapterTTL(br *bridge.Bridge) time.Duration {
-	life, ok := bridgeseam.CaseHandshakeLifetime(br)
-	if !ok {
+	if br == nil {
 		return handshakeAdapterTTL
 	}
-	return max(handshakeAdapterTTL, life+handshakeReapInterval)
+	return max(handshakeAdapterTTL, br.CaseHandshakeLifetime()+handshakeReapInterval)
 }
 
 // wireSupersession hands a newer CASE session of the same subscriber the

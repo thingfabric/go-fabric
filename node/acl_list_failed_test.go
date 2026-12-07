@@ -105,7 +105,8 @@ func TestGrantedACLListFailureIsLogged(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := n.Start(ctx); err != nil {
+			// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
+			if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 				t.Fatal(err)
 			}
 			if out := logged.String(); !strings.Contains(out, tc.event) || !strings.Contains(out, "listing refused") {

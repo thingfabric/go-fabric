@@ -52,6 +52,11 @@ const DefaultMaxImageSize = 256 << 20
 // size bound refused or cut ([OTAVersions.MaxImageSize]).
 var ErrOTAImageTooLarge = errors.New("dcl: OTA image exceeds the size bound")
 
+// ErrNotFound is a lookup that completed and found nothing: no applicable
+// update ([OTAVersions.CheckForUpdate]). A lookup that failed returns its
+// own error instead, so "nothing" and "failed" stay apart.
+var ErrNotFound = errors.New("dcl: not found")
+
 // Update sources — OtaUpdateSource (DclOtaUpdateService.ts:39).
 const (
 	SourceProduction = "dcl-prod"
@@ -99,9 +104,12 @@ func (o *OTAVersions) log() *slog.Logger {
 // current — checkForUpdate (DclOtaUpdateService.ts:292-386) without the
 // stored images: the production ledger, then the test-net ledger, the
 // highest version of the two. With target set only that version is
-// considered. A failed lookup is logged and finds nothing.
-func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (OTAUpdate, bool) {
+// considered. A ledger that fails is logged and the other one's answer
+// stands; when neither found an update, [ErrNotFound] says there is none
+// and any other error that a lookup failed.
+func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (OTAUpdate, error) {
 	var found []OTAUpdate
+	var failed error
 	for _, src := range []struct {
 		client *Client
 		source string
@@ -109,19 +117,25 @@ func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID,
 		if src.client == nil {
 			continue
 		}
-		v, ok := o.queryDCLForUpdate(ctx, src.client, src.source, vid, pid, current, target)
-		if !ok {
+		v, err := o.queryDCLForUpdate(ctx, src.client, src.source, vid, pid, current, target)
+		if err != nil {
+			if !errors.Is(err, ErrNotFound) {
+				failed = errors.Join(failed, err)
+			}
 			continue
 		}
 		u := OTAUpdate{SoftwareVersion: v, Source: src.source}
 		if target != nil && u.SoftwareVersion.SoftwareVersion == *target {
-			return u, true
+			return u, nil
 		}
 		found = append(found, u)
 	}
 	// The loop would have returned the targeted version already (:378-381).
 	if target != nil || len(found) == 0 {
-		return OTAUpdate{}, false
+		if failed != nil {
+			return OTAUpdate{}, failed
+		}
+		return OTAUpdate{}, ErrNotFound
 	}
 	slices.SortStableFunc(found, func(a, b OTAUpdate) int {
 		switch {
@@ -132,7 +146,7 @@ func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID,
 		}
 		return 0
 	})
-	return found[0], true
+	return found[0], nil
 }
 
 // maxOTAVersionsPerCheck bounds the software versions one check looks up
@@ -147,21 +161,25 @@ const maxOTAVersionsPerCheck = 64
 
 // queryDCLForUpdate is #queryDclForUpdate (:182-281): the targeted version
 // alone, or the listed versions above current, highest first, until one
-// is applicable — at most maxOTAVersionsPerCheck of them.
-func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source string, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (SoftwareVersion, bool) {
+// is applicable — at most maxOTAVersionsPerCheck of them. Nothing
+// applicable, or the ledger's NOT_FOUND, is [ErrNotFound]; a failed
+// lookup is its error, and so is a list whose version checks failed —
+// other than with NOT_FOUND — without one being applicable.
+func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source string, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (SoftwareVersion, error) {
 	attrs := []any{slog.String("source", source), slog.Int("vendor_id", int(vid)), slog.Int("product_id", int(pid)), slog.Uint64("current", uint64(current))}
 	if target != nil {
 		v, ok, err := o.CheckVersion(ctx, c, vid, pid, *target, current)
 		if err != nil {
-			o.logLookupFailure(err, vid, pid, attrs)
-			return SoftwareVersion{}, false
+			return SoftwareVersion{}, o.lookupFailure(err, vid, pid, attrs)
 		}
-		return v, ok
+		if !ok {
+			return SoftwareVersion{}, ErrNotFound
+		}
+		return v, nil
 	}
 	versions, err := c.ModelVersions(ctx, vid, pid)
 	if err != nil {
-		o.logLookupFailure(err, vid, pid, attrs)
-		return SoftwareVersion{}, false
+		return SoftwareVersion{}, o.lookupFailure(err, vid, pid, attrs)
 	}
 	var newer []uint32
 	for _, v := range versions {
@@ -176,30 +194,38 @@ func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source s
 			slog.String("message", fmt.Sprintf("DCL lists %d versions above %d for VID: %d, PID: %d; the highest %d are checked", len(newer), current, vid, pid, maxOTAVersionsPerCheck)))...)
 		newer = newer[:maxOTAVersionsPerCheck]
 	}
+	var failed error
 	for _, version := range newer {
 		v, ok, err := o.CheckVersion(ctx, c, vid, pid, version, current)
 		if err != nil {
 			o.log().Info("dcl.ota.check_failed", append(attrs, slog.Any("err", err))...)
+			if !IsNotFound(err) {
+				failed = errors.Join(failed, err)
+			}
 			continue
 		}
 		if ok {
 			o.log().Info("dcl.ota.update_available", append(attrs, slog.Uint64("new", uint64(version)))...)
-			return v, true
+			return v, nil
 		}
 	}
+	if failed != nil {
+		return SoftwareVersion{}, failed
+	}
 	o.log().Debug("dcl.ota.no_applicable_update", attrs...)
-	return SoftwareVersion{}, false
+	return SoftwareVersion{}, ErrNotFound
 }
 
-// logLookupFailure is :273-280: NOT_FOUND is no update, anything else a
-// failed check.
-func (o *OTAVersions) logLookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) {
+// lookupFailure is :273-280: NOT_FOUND is no update ([ErrNotFound]),
+// anything else a failed check, logged and returned.
+func (o *OTAVersions) lookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) error {
 	if IsNotFound(err) {
 		o.log().Debug("dcl.ota.no_applicable_update", attrs...)
-		return
+		return ErrNotFound
 	}
 	o.log().Info("dcl.ota.check_failed", append(attrs, slog.Any("err", err),
 		slog.String("message", fmt.Sprintf("Failed to check for updates for VID: %d, PID: %d", vid, pid)))...)
+	return err
 }
 
 // CheckVersion fetches the record of one software version and reports

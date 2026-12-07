@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -339,7 +340,7 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 			// A fabric-scoped struct's FabricIndex (254) is the server's to
 			// set on a write; chip-tool's encoder leaves it out then
 			// (CustomArgument.h:292-294 — kIsFabricScoped).
-			if f.Mandatory() && f.ID != fabricIndexFieldID {
+			if f.Mandatory() && f.ID != specbase.FabricIndexFieldID {
 				return Node{}, jsonErr(path, "%s is required. Should be provided as {%q: value}", f.Name, camel(f.Name))
 			}
 			continue
@@ -358,8 +359,6 @@ func encodeStruct(tag tlv.Tag, st *Struct, m map[string]any, path string) (Node,
 	}
 	return n, nil
 }
-
-const fabricIndexFieldID = 0xFE
 
 func joinPath(path, name string) string {
 	if path == "" {

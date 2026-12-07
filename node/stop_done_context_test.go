@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -91,8 +90,14 @@ func TestStopWithDoneContextReleasesThePort(t *testing.T) {
 		if i > 0 {
 			n = startOn(t.Context(), t, addr, nodeOn(addr))
 		}
-		if err := n.Stop(done); err != nil {
+		// The done context cuts the bridge's waits short: Stop answers
+		// nil or ErrStopIncomplete, and then keeps the store open until the
+		// next Stop, which closes it (review #109).
+		if err := n.Stop(done); err != nil && !errors.Is(err, node.ErrStopIncomplete) {
 			t.Fatalf("node %d: Stop with a done context: %v", i, err)
+		}
+		if err := n.Stop(t.Context()); err != nil {
+			t.Fatalf("node %d: the second Stop: %v", i, err)
 		}
 		if got := n.LocalAddr(); got != "" {
 			t.Fatalf("node %d: still bound to %s after Stop", i, got)
@@ -132,19 +137,17 @@ func (g *gatedPlug) Spec() endpoint.Spec {
 func TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable(t *testing.T) {
 	t.Parallel()
 	// The node binds a port the system assigns, through a listener the test
-	// opens with the node's own configuration (internal/bridgeseam
-	// UseListener), so the proof that the second Stop freed it is that very
+	// opens with the node's own configuration (Network.OpenListener), so the proof that the second Stop freed it is that very
 	// socket closed. A re-bind of the port proves nothing here: it is in the
 	// ephemeral range, and under parallel load another socket on the host
 	// can be assigned it the moment the node closed it.
 	cfg := minimalConfig(nil)
 	cfg.Store = node.Store{Path: filepath.Join(t.TempDir(), "n.db")}
-	n := newNode(t, cfg)
 	var (
 		listenerMu sync.Mutex
 		listeners  []*udp.Listener
 	)
-	if !bridgeseam.UseListener(n.Bridge(), func() (*udp.Listener, error) {
+	cfg.Network.OpenListener = func() (*udp.Listener, error) {
 		l, err := udp.New(udp.Config{LocalAddr: cfg.Network.Listen, PreferIPv4: cfg.Network.PreferIPv4})
 		if err == nil {
 			listenerMu.Lock()
@@ -152,9 +155,8 @@ func TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable(t *testing.T) {
 			listenerMu.Unlock()
 		}
 		return l, err
-	}) {
-		t.Fatal("the bridge took no listener")
 	}
+	n := newNode(t, cfg)
 	ctx, cancelCtx := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelCtx()
 	g := &gatedPlug{plug: newPlug(t, "gated"), armed: make(chan struct{}), entered: make(chan struct{}), release: make(chan struct{})}

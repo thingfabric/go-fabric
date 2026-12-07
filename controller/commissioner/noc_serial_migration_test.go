@@ -83,7 +83,7 @@ func assertCanonicalNOC(t *testing.T, authority *ca.CA, mem *ca.MemoryStore, f *
 	if pub != nil && !bytes.Equal(noc.PublicKey, pub) {
 		t.Fatal("the NOC is for another key")
 	}
-	if _, err := authority.Verifier().VerifyAndExtractPubKey(f.Identity.NOC, authority.ICACCert()); err != nil {
+	if _, err := authority.Verifier().Verify(f.Identity.NOC, authority.ICACCert()); err != nil {
 		t.Fatalf("verify: %v", err)
 	}
 	if rec, _, _ := mem.LoadFabric(); !bytes.Equal(rec.NOC, f.Identity.NOC) {
@@ -110,7 +110,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 		legacy := storeLegacyNOC(t, mem)
 		// The legacy NOC still verifies here (VerifySignature's
 		// matter.js-form attempt), so checkStoredNOC lets the fabric load.
-		if _, err := authority.Verifier().VerifyAndExtractPubKey(legacy, authority.ICACCert()); err != nil {
+		if _, err := authority.Verifier().Verify(legacy, authority.ICACCert()); err != nil {
 			t.Fatalf("the legacy NOC does not verify: %v", err)
 		}
 		return authority, mem, FabricConfig{Store: mem, OperationalSigner: cfg.OperationalSigner}, legacy
@@ -154,7 +154,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 		}
 		pub, _ := s.key.PublicKey.Bytes()
 		assertCanonicalNOC(t, authority, mem, f, legacy, pub)
-		if f.Identity.Signer != s || f.Identity.PrivateKey != nil {
+		if f.Identity.Signer != s || f.key != nil {
 			t.Fatal("the identity is not the signer's")
 		}
 		if rec, _, _ := mem.LoadFabric(); rec.KeyRef != "kms:op" || len(rec.KeyPair.PrivateKey) != 0 {

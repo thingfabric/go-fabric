@@ -186,28 +186,6 @@ func TestSurfaceStableAcrossRestarts(t *testing.T) {
 	}
 }
 
-// TestRetiredExtensionOnTheNodeOnly: a host that still names the retired
-// BD-chip-Thermostat-Schedules on the node (Config.Surface) but not on a
-// device, or the other way round, composes — the digest leaves a retired
-// ID out — and the node's report does not list it; a restart after the
-// host drops the ID announces no change (owner decisions 731, 740).
-func TestRetiredExtensionOnTheNodeOnly(t *testing.T) {
-	db := openDB(t, filepath.Join(t.TempDir(), "retired.db"))
-	named := surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Schedules")}
-	first := startRun(t, db, named, nil, thermostat(t, "thermo", true, nil))
-	if rep := first.n.Surface(); rep.Extensions != nil {
-		t.Errorf("report extensions %v, want none", rep.Extensions)
-	}
-	first.stop(t)
-	again := startRun(t, db, surface.Policies{}, nil, thermostat(t, "thermo", true, &named))
-	if got := again.store.take(); len(got) != 0 {
-		t.Errorf("dropping the retired ID wrote %v", got)
-	}
-	if rootVersion(t, again.n) != 1 || len(again.n.Surface().Changed) != 0 {
-		t.Error("dropping the retired ID announced a change")
-	}
-}
-
 // TestSurfaceChangeAcrossARestart: declaring MSCH on the thermostat
 // between two runs raises its ConfigurationVersion and the
 // root's by one, not the light's; the report names the change — the

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -622,9 +623,7 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 	}()
 	timeout := r.clock.NewTimer(EarlySignalHoldTime) // :373, from the arrival
 	defer timeout.Stop()
-	if leave := specseam.LeaveSessionTurn; leave != nil {
-		leave(ctx)
-	}
+	sessionturn.Leave(ctx)
 	for { // :374-384
 		r.mu.Lock()
 		held, wake := !w.registered && r.isHeldLocked(key), r.recheck

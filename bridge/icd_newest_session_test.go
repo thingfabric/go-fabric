@@ -14,6 +14,7 @@ import (
 // activityRegistry orders a peer's sessions as the operational manager's
 // NewestSessionForPeer does: newest peer activity first.
 type activityRegistry struct {
+	registryDefaults
 	newestFirst []uint16
 }
 

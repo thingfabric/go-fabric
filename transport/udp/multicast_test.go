@@ -182,7 +182,7 @@ func (c *memberConn) SendMulticast(group net.IP, port int, payload []byte) error
 // and the closed check still come first, and its error is the listener's.
 func TestMembershipDelegatesToTheSocketModel(t *testing.T) {
 	c := &memberConn{closed: make(chan struct{})}
-	l := newListener(c)
+	l := NewFromConn(c)
 	group := net.ParseIP("ff05::fa")
 	if err := l.JoinGroup(group); err != nil {
 		t.Fatalf("JoinGroup: %v", err)
@@ -214,7 +214,7 @@ func TestMembershipDelegatesToTheSocketModel(t *testing.T) {
 // listener's.
 func TestSendMulticastDelegatesToTheSocketModel(t *testing.T) {
 	c := &memberConn{closed: make(chan struct{})}
-	l := newListener(c)
+	l := NewFromConn(c)
 	group := net.ParseIP("ff35:40:fd00::f:ab00:101")
 	if err := l.SendMulticast(group, MatterPort, []byte{1, 2}); err != nil {
 		t.Fatalf("SendMulticast: %v", err)

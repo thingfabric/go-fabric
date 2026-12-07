@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -509,9 +510,12 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 	_ = c.Close()
 }
 
-// reapExemptionSetter is the session registry's idle-reaper exemption
+// ReapExemptionSetter is the optional capability of a [SessionRegistry]
+// with an idle reaper to ask before it reaps a session
 // (secure/operational Manager.SetReapExemption).
-type reapExemptionSetter interface {
+// [Bridge.AttachSessionRegistry] sets it to spare a session that carries a
+// live subscription; a registry without it reaps such a session too.
+type ReapExemptionSetter interface {
 	SetReapExemption(fn func(sessionID datatype.SessionID) bool)
 }
 
@@ -521,7 +525,7 @@ type reapExemptionSetter interface {
 // [Bridge.AttachSessionRegistry] beside the registry's other reverse hooks
 // (review II, R2-P2-sess-02, owner decision 43).
 func (b *Bridge) wireReapExemption(reg SessionRegistry) {
-	if setter, ok := reg.(reapExemptionSetter); ok {
+	if setter, ok := reg.(ReapExemptionSetter); ok {
 		setter.SetReapExemption(b.sessionHoldsSubscription)
 	}
 }
@@ -542,9 +546,9 @@ func (b *Bridge) sessionHoldsSubscription(sessionID datatype.SessionID) bool {
 }
 
 // SessionClosed tells the bridge that secure session sessionID is gone.
-// The host calls it from the session registry's close hook — the hook
-// that also cascades into the subscription manager
-// (operational.Manager.SetOnSessionClose) — so every close path reaches
+// [Bridge.AttachSessionRegistry] registers it as an observer of the
+// registry's closes ([SessionCloseObservable],
+// operational.Manager.OnSessionClose), so every close path reaches
 // it: CloseSession, fabric removal, NOC rotation, the idle reaper, a
 // peer-loss eviction. The bridge ends the session's chunk waits and its
 // open chunked writes, drops its outbound reliable entries, timed
@@ -643,7 +647,7 @@ func (b *Bridge) receive(ctx context.Context, buf []byte, c transport.Conn) erro
 // carries the release of the connection's turn, as the ordered UDP
 // handler's carries the session's (session_order.go).
 func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
-	ctx := context.WithValue(b.handlerContext(), sessionTurnKey{}, release)
+	ctx := sessionturn.With(b.handlerContext(), release)
 	_ = b.receive(ctx, msg, c)
 }
 

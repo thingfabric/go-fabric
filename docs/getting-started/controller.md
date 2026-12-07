@@ -661,24 +661,33 @@ The calls below cover what a resident controller program (a daemon that
 serves other clients) needs beyond pairing and the four interactions.
 Each names its matter.js counterpart in its doc comment.
 
-### Hooks per node
+### Observers per node
 
-`Config.Node.Hooks` is one set of hooks for every node.
-`Config.HooksFor(id)` returns the hooks of the node with that local id
-instead, so a host attributes a report, an event or a subscription signal
-to its node, as matter.js gives each paired node its own events.
+Each event of a node has its own registration: `Node.OnChanged`,
+`Node.OnEvent`, `Node.OnSubscriptionAlive`, `Node.OnConnectionStateChanged`
+and the rest, each `func(…) (stop func())`, as matter.js gives each paired
+node its own events. `Controller.Registry()` carries the same events for
+every node of the registry, the node first (`Registry.OnNodeChanged(func(n
+*client.Node))`, `Registry.OnNodeEvent(func(n *client.Node, e
+client.RecordedEvent))`, …), so a host attributes a report, an event or a
+subscription signal to its node. Observers run in the order they were
+registered, a node's own before the registry's; the controller's trace and
+update manager register first. A registration sees the events from the
+moment it is made: a host that observes its nodes from their start sets
+`Config.ManualStart`, registers, and calls `Registry().Start`. A panicking
+observer is contained and logged; the others still run.
 
-The hooks of a subscription report run on the node's ordered job queue,
+The observers of a subscription report run on the node's ordered job queue,
 after the report's StatusResponse, so a hook may block without holding the
 peer's exchange. `Node.Stop` and `Node.Close` (and with them
 `Registry.Stop`, `Decommission`, `Forget` and `Close`) drain that queue
-within their context, so a hook must not call them. A hook still blocked
+within their context, so an observer must not call them. An observer still blocked
 when the context ends makes them return the context's error: the node is
 offline and its flush timer stopped, and the queue runs its jobs to their
 end and then the store's final flush as its last job — the stop completes
-by itself when the hook returns. A second `Node.Stop`, `Node.Close`,
+by itself when the observer returns. A second `Node.Stop`, `Node.Close`,
 `Registry.Stop` or `Registry.Close` waits for it within its own context
-and returns nil once it is complete. A database closed before the hook
+and returns nil once it is complete. A database closed before the observer
 returned loses that final flush; the write is refused once and not
 retried. A node whose stop failed is not erased and stays in the
 registry. `Node.Start` and `Node.SetDefaultSubscription` wait for the
@@ -688,7 +697,7 @@ node, a `SetDefaultSubscription` that does has not replaced the default
 subscription — the one a started node held has ended — and either call
 can be made again.
 
-*Source: `controller/client/config.go` (`Hooks`), `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
+*Source: `controller/client/observers.go`, `controller/client/node.go` (`Node.Stop`), `controller/client/jobs.go`.*
 
 ### JSON values
 
@@ -913,13 +922,17 @@ commands go in batches of the peer's `Node.MaxPathsPerInvoke()` (its
 session parameters; 1 when it reported none), each batch on an exchange of
 its own, in parallel, as matter.js splits an invoke. A command's own status
 is its `Result.Status` — `NoCommandResponse` for a command the peer did not
-answer — and not an error; the error is an exchange that failed.
+answer — and not an error; the error is an exchange that failed. Every
+command of a batch whose exchange failed has that failure as its
+`Result.Err`, and its `Status` means nothing: read a `Result` only when its
+`Err` is nil. With `SuppressResponse` no answer comes back and the results
+are nil.
 
 ### OTA push
 
 `controller.Config.OTA` (`controller.OTAConfig`) runs matter.js's
-software-update manager: `Controller.SoftwareUpdates()` is a
-`softwareupdate.Manager` — `AddUpdateConsent` queues a node's update and
+software-update manager: `Controller.SoftwareUpdates()` is its facade,
+`controller.SoftwareUpdates` — `AddUpdateConsent` queues a node's update and
 announces the provider to it, `ForceUpdate` announces at once,
 `RemoveConsent` cancels, `QueryUpdates` and `CheckForUpdates` look for
 updates in the `softwareupdate.Images` store and the DCL ledgers (a product
@@ -927,7 +940,10 @@ whose check fails is passed over; its failure joins the returned error
 as a `*softwareupdate.ProductCheckError` naming the product and its nodes,
 which `softwareupdate.ProductCheckErrors` lists; the error is nil only when
 every product's check succeeded, while the updates found for the others are
-still returned), `QueuedUpdates` shows the queue. The provider is the controller itself: the
+still returned), `QueuedUpdates` shows the queue. Once the controller's
+`Close` has begun, the five that change or check return the controller's
+closed error (wrapping `controller.ErrConfiguration`) and change nothing.
+The provider is the controller itself: the
 OTA provider server sits at `controller.OTAProviderEndpoint` of the
 controller's own endpoint tree, served as RootNodeID over the sessions the
 controller holds (matter.js's provider on the controller's node), and the
@@ -948,7 +964,7 @@ as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
 of the database. A node commissioned again is a new peer and gets no
 consent of the old one.
 
-`Manager.Observe(fn)` reports the manager's state as it moves, as a
+`SoftwareUpdates().Observe(fn)` reports the manager's state as it moves, as a
 `softwareupdate.UpdateEvent` with the peer, the target and, where it
 applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 `UpdateFailed` are matter.js's `updateAvailable`, `updateApplying`,
@@ -956,12 +972,14 @@ applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 restored at the start, removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
 found an update for), `UpdateQueued` (an update entered the queue) and
 `UpdateTransferStarted` (the node began downloading it, once per update,
-not again for a retry) are this module's own. One update reports queued,
+not again for a retry) and `UpdateStatus` (each status the provider
+reports, with the attempt's version) are this module's own. One update reports queued,
 transfer started, applying, then done or failed. A failed update carries
 `ErrNotApplied` or `ErrUpdateCancelled`. Events arrive in order on a
 goroutine of the manager's that holds none of its locks, so `fn` may call
-back into the manager. The returned function unsubscribes and is
-idempotent. The `OTAConfig.OnUpdate…` callbacks remain.
+back into the manager and may close the controller; a panicking `fn` is
+logged and the others run. The returned function unsubscribes and is
+idempotent. The controller's diagnostic trace observes first.
 
 The queue follows matter.js's phases: an update is queued, announcing,
 announced or in progress; a failed update stays queued. An announcement the node does not answer is aborted
@@ -977,7 +995,7 @@ same stored images: production ones always, test-net ones with
 two switches are independent — `AllowTestImages` alone no longer offers a
 local image; matter.js's `allowTestOtaImages` is both of them on.
 
-*Source: `controller/softwareupdate/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
+*Source: `controller/internal/updates/manager.go` (`updatePhase`, `unlock`, `runAnnouncement`), `controller/softwareupdate/images.go` (`applicable`).*
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})

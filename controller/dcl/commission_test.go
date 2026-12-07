@@ -204,7 +204,7 @@ func TestCommissionRevokedDAC(t *testing.T) {
 	f.publishPoints(pai, revocationPoint(pai, pai, nil, false, 0xFFF1, 0, f.url("/crl/pai"), crl))
 	store := openStore(t, CertificateOptions{Client: f.client(), UpdateInterval: -1})
 	com, fabric := harnessCommissioner(t, store)
-	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACKey: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Reject())
+	err = commission(t, com, fabric, harnessNode(t, &secattestation.Chain{DACSigner: dacKey, DAC: dac.der, PAI: pai.der}), attestation.Reject())
 	var ae *attestation.Error
 	if !errors.As(err, &ae) || ae.Check != attestation.CertificateRevoked {
 		t.Fatalf("revoked DAC: %v", fmt.Sprint(err))

@@ -89,7 +89,7 @@ taken is dropped, and the peer's MRP retransmits it. Per session, at most
 Between sessions there is no ordering. Two controllers act on the same
 server concurrently.
 
-*Source: `bridge/session_order.go` (`handleOrderedDatagram`, `leaveSessionOrder`), `transport/message/message.go` (`SessionOrderKey`), `controller/controller.go` (`Controller.openNetwork`), `node/client.go` (`newClientStack`), `transport/udp/ordered.go` (`Listener.ServeOrdered`, `maxOrderedBacklog`), `transport/udp/listener.go` (`maxConcurrentDispatch`, `Listener.Serve`), `transport/tcp/doc.go` (the package doc).*
+*Source: `bridge/session_order.go` (`handleOrderedDatagram`), `internal/sessionturn/sessionturn.go` (`Leave`), `transport/message/message.go` (`SessionOrderKey`), `controller/controller.go` (`Controller.openNetwork`), `node/client.go` (`newClientStack`), `transport/udp/ordered.go` (`Listener.ServeOrdered`, `maxOrderedBacklog`), `transport/udp/listener.go` (`maxConcurrentDispatch`, `Listener.Serve`), `transport/tcp/doc.go` (the package doc).*
 
 ## What a host callback may do
 
@@ -154,7 +154,7 @@ report to a channel.
 **`client/discovery`** runs one goroutine per `Names` that holds all
 cache, service and scanner state. User callbacks never run on that loop.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `bridge/session_order.go` (`leaveSessionOrder`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
 
 ## Changing the topology
 

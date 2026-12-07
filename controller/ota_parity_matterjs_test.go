@@ -52,7 +52,7 @@ func optionsRig(t *testing.T, edit func(*controller.OTAConfig)) (r *otaRig, cons
 	}
 	expect = func(maxBlock *uint16, delay *time.Duration) {
 		t.Helper()
-		got := mgr.TransferOptionsFor(r.peer(t))
+		got := controller.UpdateManager(r.c).TransferOptionsFor(r.peer(t))
 		if !eqU16(got.MaxBlockSize, maxBlock) || !eqDur(got.AdditionalMrpDelay, delay) {
 			t.Errorf("transfer options %v/%v, want %v/%v", got.MaxBlockSize, got.AdditionalMrpDelay, maxBlock, delay)
 		}
@@ -300,7 +300,7 @@ func TestOTADelegatesConsentOnlyWhenOnParity(t *testing.T) {
 			var got softwareupdate.AvailableDetails
 			var ok bool
 			r.run(t, func(ctx context.Context) error {
-				got, ok = r.c.SoftwareUpdates().UpdateExistsFor(ctx, r.peer(t), req)
+				got, ok = controller.UpdateManager(r.c).UpdateExistsFor(ctx, r.peer(t), req)
 				return nil
 			})
 			if ok != on || (on && (got.NewSoftwareVersion != 2 || !got.ConsentRequired)) {

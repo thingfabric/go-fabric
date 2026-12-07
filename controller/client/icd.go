@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -21,6 +20,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -224,8 +224,8 @@ type ICDClient struct {
 	fed             *PeerAddress
 	handler         icd.CheckInHandler
 	unwatch         []func()
-	observers       map[uint64]icdObserver
-	nextObserver    uint64
+	// on are the client's observers (OnCheckIn …).
+	on icdObservers
 	// announce are the registration events of the commit in progress,
 	// emitted once commitMu is released (IcdClient.ts:100-101: announced
 	// after commit, so a listener sees the stored registration).
@@ -244,15 +244,19 @@ type ICDClient struct {
 	work            sync.WaitGroup
 }
 
-type icdObserver struct {
-	checkedIn                 func(ICDCheckIn)
-	registered, unregistered  func()
-	keyRefreshed, checkInMiss func()
-	availableChanged          func(bool)
+// icdObservers are an ICD client's observers, one list per event.
+type icdObservers struct {
+	checkedIn                 observe.Listeners[ICDCheckIn]
+	registered, unregistered  observe.Listeners[struct{}]
+	keyRefreshed, checkInMiss observe.Listeners[struct{}]
+	availableChanged          observe.Listeners[bool]
 }
 
+// icdListenerFailed is the log message of a panicking ICD observer.
+const icdListenerFailed = "matter.controller.client.icd_listener_failed"
+
 func newICDClient(n *Node, env icdEnv) *ICDClient {
-	c := &ICDClient{n: n, env: env, log: n.log, observers: map[uint64]icdObserver{}}
+	c := &ICDClient{n: n, env: env, log: n.log}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	return c
 }
@@ -381,63 +385,41 @@ func (c *ICDClient) Wakefulness() *icd.PeerWakefulness {
 	return t.WakefulnessFor(fed.NodeID)
 }
 
-// Observer registrations; each returns its unsubscribe.
+// Observer registrations; each returns the function that removes it, and
+// the observers of an event run in registration order, a panic in one
+// logged and the others run (ADR 0025 principle 8).
 
 // OnCheckIn registers fn for every accepted Check-In.
-func (c *ICDClient) OnCheckIn(fn func(ICDCheckIn)) func() {
-	return c.observe(icdObserver{checkedIn: fn})
-}
+func (c *ICDClient) OnCheckIn(fn func(ICDCheckIn)) (stop func()) { return c.on.checkedIn.Add(fn) }
 
 // OnRegistered registers fn for every stored registration.
-func (c *ICDClient) OnRegistered(fn func()) func() { return c.observe(icdObserver{registered: fn}) }
+func (c *ICDClient) OnRegistered(fn func()) (stop func()) { return c.on.registered.Add(signal(fn)) }
 
 // OnUnregistered registers fn for every cleared registration (Unregister,
 // Forget, decommission).
-func (c *ICDClient) OnUnregistered(fn func()) func() { return c.observe(icdObserver{unregistered: fn}) }
+func (c *ICDClient) OnUnregistered(fn func()) (stop func()) {
+	return c.on.unregistered.Add(signal(fn))
+}
 
 // OnKeyRefreshed registers fn for every stored key refresh.
-func (c *ICDClient) OnKeyRefreshed(fn func()) func() { return c.observe(icdObserver{keyRefreshed: fn}) }
+func (c *ICDClient) OnKeyRefreshed(fn func()) (stop func()) {
+	return c.on.keyRefreshed.Add(signal(fn))
+}
 
 // OnCheckInMissed registers fn for every missed Check-In of a registered
 // LIT peer (IcdClient.ts:812-814).
-func (c *ICDClient) OnCheckInMissed(fn func()) func() { return c.observe(icdObserver{checkInMiss: fn}) }
+func (c *ICDClient) OnCheckInMissed(fn func()) (stop func()) {
+	return c.on.checkInMiss.Add(signal(fn))
+}
 
 // OnAvailableChanged registers fn for every change of Available.
-func (c *ICDClient) OnAvailableChanged(fn func(bool)) func() {
-	return c.observe(icdObserver{availableChanged: fn})
+func (c *ICDClient) OnAvailableChanged(fn func(bool)) (stop func()) {
+	return c.on.availableChanged.Add(fn)
 }
 
-func (c *ICDClient) observe(o icdObserver) func() {
-	c.mu.Lock()
-	id := c.nextObserver
-	c.nextObserver++
-	c.observers[id] = o
-	c.mu.Unlock()
-	return func() {
-		c.mu.Lock()
-		delete(c.observers, id)
-		c.mu.Unlock()
-	}
-}
-
-func (c *ICDClient) emit(f func(icdObserver)) {
-	c.mu.Lock()
-	ids := slices.Sorted(maps.Keys(c.observers))
-	obs := make([]icdObserver, len(ids))
-	for i, id := range ids {
-		obs[i] = c.observers[id]
-	}
-	c.mu.Unlock()
-	for _, o := range obs {
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					c.log.Warn("matter.controller.client.icd_listener_failed", slog.Any("panic", r))
-				}
-			}()
-			f(o)
-		}()
-	}
+// emitSignal tells the observers of a value-less event.
+func (c *ICDClient) emitSignal(l *observe.Listeners[struct{}], event string) {
+	l.Emit(c.log, icdListenerFailed, event, struct{}{})
 }
 
 // LITSupported is matter.js IcdClient.litSupported (IcdClient.ts:967-974):
@@ -628,11 +610,11 @@ func (c *ICDClient) persist(reg *ICDRegistration) error {
 	var fn func()
 	switch {
 	case !before && reg != nil:
-		fn = func() { c.emit(func(o icdObserver) { call(o.registered) }) }
+		fn = func() { c.emitSignal(&c.on.registered, "registered") }
 	case before && reg == nil:
-		fn = func() { c.emit(func(o icdObserver) { call(o.unregistered) }) }
+		fn = func() { c.emitSignal(&c.on.unregistered, "unregistered") }
 	case before && reg != nil && !bytes.Equal(prevKey, reg.Key):
-		fn = func() { c.emit(func(o icdObserver) { call(o.keyRefreshed) }) }
+		fn = func() { c.emitSignal(&c.on.keyRefreshed, "key_refreshed") }
 	}
 	if fn != nil {
 		c.mu.Lock()
@@ -640,12 +622,6 @@ func (c *ICDClient) persist(reg *ICDRegistration) error {
 		c.mu.Unlock()
 	}
 	return err
-}
-
-func call(fn func()) {
-	if fn != nil {
-		fn()
-	}
 }
 
 // saveICD stores the ICD client's registration.
@@ -1015,7 +991,7 @@ func (c *ICDClient) feed(table *icd.PeerTable, addr PeerAddress, reg *ICDRegistr
 	w.SetOperatingMode(c.litOperating(), seed)
 	c.unwatchAll()
 	unAvail := w.OnAvailableChanged(c.onAvailableChanged)
-	unMissed := w.OnCheckInMissed(func() { c.emit(func(o icdObserver) { call(o.checkInMiss) }) })
+	unMissed := w.OnCheckInMissed(func() { c.emitSignal(&c.on.checkInMiss, "check_in_missed") })
 	c.mu.Lock()
 	c.unwatch = []func(){unAvail, unMissed}
 	c.available = w.Available()
@@ -1036,11 +1012,7 @@ func (c *ICDClient) onAvailableChanged(v bool) {
 	c.available = v
 	c.mu.Unlock()
 	if changed {
-		c.emit(func(o icdObserver) {
-			if o.availableChanged != nil {
-				o.availableChanged(v)
-			}
-		})
+		c.on.availableChanged.Emit(c.log, icdListenerFailed, "available_changed", v)
 	}
 }
 
@@ -1124,11 +1096,7 @@ func (c *ICDClient) onCheckIn(in icd.ReceivedCheckIn) {
 	c.mu.Unlock()
 	c.commitMu.Unlock()
 	c.flushAnnouncements()
-	c.emit(func(o icdObserver) {
-		if o.checkedIn != nil {
-			o.checkedIn(ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold})
-		}
-	})
+	c.on.checkedIn.Emit(c.log, icdListenerFailed, "checked_in", ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold})
 }
 
 // refreshKey never fails: the next Check-In under the old key retries

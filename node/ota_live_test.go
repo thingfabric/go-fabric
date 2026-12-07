@@ -40,7 +40,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -215,8 +214,8 @@ func (l *statusLog) states() []mattercore.OTAUpdateStatus {
 // controller (AnnounceOTAProvider, reason UpdateAvailable) reaches it over
 // CASE as the initiator, QueryImage gets the image's BDX URI, the image
 // comes down as a receiver-driven transfer from the provider's BDX
-// responder, ApplyUpdateRequest answers Proceed and — the requestor in
-// harness mode applies in place — NotifyUpdateApplied reaches the
+// responder, ApplyUpdateRequest answers Proceed and — the requestor's
+// test applier applies in place — NotifyUpdateApplied reaches the
 // provider. The provider's log is the update's life (QueryImage →
 // Querying, the transfer → Downloading, WaitForApply, ApplyUpdateRequest →
 // Applying, NotifyUpdateApplied → Done); the requestor's StateTransition
@@ -246,27 +245,26 @@ func TestLiveOTAProvider(t *testing.T) {
 		}
 	})
 	provider.OnOTAProviderStatus(statuses.add)
+	// The test applier applies in place and reports the update as after a
+	// restart (ota_applier_test.go).
+	applier := newInPlaceOTAApplier()
+	// The requestor reaches the provider over its peer path, whose client
+	// stack finds the provider through DNS-SD (docs/adr/0032); the loopback
+	// test has none, so the stack's cache (Config.PeerClient) is handed the
+	// provider's operational record.
+	reqDNS := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
+	reqNames := discovery.NewNames(reqDNS, slog.New(slog.DiscardHandler))
+	t.Cleanup(func() { _ = reqNames.Close() })
 	requestor := liveNode(t, "requestor", func(c *node.Config) {
-		// Harness mode applies in place and reports the update as after a
-		// restart (node/ota.go otaApplier).
-		c.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")}
-		nodeseam.UseOTAHarness(c)
+		c.OTA = applier.otaConfig(filepath.Join(t.TempDir(), "ota"))
+		c.PeerClient = node.ClientConfig{Names: reqNames, Listen: "127.0.0.1:0"}
 	})
+	applier.bind(t, requestor)
 
 	f := newLiveFabric(t)
 	f.commission(ctx, t, provider, 0x4321, "provider")
 	reqCtl := f.commission(ctx, t, requestor, 0x4322, "requestor")
 
-	// The requestor reaches the provider over its peer path, whose client
-	// stack finds the provider through DNS-SD (docs/adr/0032); the loopback
-	// test has none, so the stack's cache is handed the provider's
-	// operational record.
-	reqDNS := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
-	reqNames := discovery.NewNames(reqDNS, slog.New(slog.DiscardHandler))
-	t.Cleanup(func() { _ = reqNames.Close() })
-	if !nodeseam.UsePeerClient(requestor, reqNames, "127.0.0.1:0", nil) {
-		t.Fatal("the requestor's peer client was not set")
-	}
 	reqDNS.out <- f.operationalRecord(t, provider, 0x4321, "provider")
 
 	provEP := providerEndpoint(t, provider)

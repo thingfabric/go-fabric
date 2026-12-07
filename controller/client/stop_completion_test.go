@@ -96,21 +96,19 @@ func holdJobQueue(t *testing.T) *heldQueue {
 		h.store = &closableStore{Store: c.Store}
 		c.Store = h.store
 		c.Node.FlushInterval = heldFlush
-		c.HooksFor = func(string) client.Hooks {
-			return client.Hooks{
-				Changed: func() {
-					if !armed.Load() {
-						return
-					}
-					select {
-					case entered <- struct{}{}:
-						<-release
-						returned.Store(true)
-					default:
-					}
-				},
-			}
-		}
+		withHooks(c, nodeHooks{
+			Changed: func() {
+				if !armed.Load() {
+					return
+				}
+				select {
+				case entered <- struct{}{}:
+					<-release
+					returned.Store(true)
+				default:
+				}
+			},
+		})
 	})
 	// A test that fails with the hook held still ends its bubble.
 	t.Cleanup(h.release)

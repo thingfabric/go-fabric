@@ -62,7 +62,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		if err := m.Close(establishing.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		if m.completeEstablishment(establishing) {
+		if m.CompleteEstablishment(establishing) {
 			t.Fatal("a closed session completed its establishment")
 		}
 		m.mu.RLock()
@@ -76,10 +76,10 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
-		first := m.completeEstablishment(establishing)
-		second := m.completeEstablishment(establishing)
+		first := m.CompleteEstablishment(establishing)
+		second := m.CompleteEstablishment(establishing)
 		if !first || !second {
-			t.Fatalf("completeEstablishment = %v, %v; want true twice", first, second)
+			t.Fatalf("CompleteEstablishment = %v, %v; want true twice", first, second)
 		}
 		// The observers here are the established views.
 		if id, ok := newestOf(m, establishingPeer); !ok || id != establishing.SessionID {
@@ -99,7 +99,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		if id, ok := newestOf(m, establishingPeer); !ok || id != older.SessionID {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want the older established session", id, ok)
 		}
-		m.completeEstablishment(establishing)
+		m.CompleteEstablishment(establishing)
 		if id, ok := newestOf(m, establishingPeer); !ok || id != establishing.SessionID {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want the session now established", id, ok)
 		}
@@ -114,7 +114,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		if got, err := m.Get(establishing.SessionID); err != nil || got != establishing {
 			t.Fatalf("Get = %v, %v; want the establishing session (routing sees it)", got, err)
 		}
-		m.completeEstablishment(establishing)
+		m.CompleteEstablishment(establishing)
 		if !listed(m, uint16(establishing.SessionID)) {
 			t.Fatal("the established session is not listed")
 		}
@@ -128,7 +128,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		if err := m.Close(establishing.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		if m.completeEstablishment(establishing) {
+		if m.CompleteEstablishment(establishing) {
 			t.Fatal("the failed handshake's session completed its establishment")
 		}
 		if _, err := m.Get(establishing.SessionID); err == nil {
@@ -150,8 +150,8 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		if err := m.Close(established.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		if !m.completeEstablishment(established) {
-			t.Fatal("completeEstablishment of an established, closed session = false")
+		if !m.CompleteEstablishment(established) {
+			t.Fatal("CompleteEstablishment of an established, closed session = false")
 		}
 	})
 	t.Run("neither counts nor evicts an establishing session for the per-peer cap", func(t *testing.T) {
@@ -184,7 +184,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		if sessionManagerClosing(m, 0x0100) {
 			t.Fatal("the registration of an establishing session evicted a session")
 		}
-		m.completeEstablishment(establishing)
+		m.CompleteEstablishment(establishing)
 		if !sessionManagerClosing(m, 0x0100) {
 			t.Fatal("the establishment evicted nothing")
 		}

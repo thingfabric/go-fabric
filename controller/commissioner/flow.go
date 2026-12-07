@@ -1086,9 +1086,10 @@ func deviceStoppedResponding(failure error) bool {
 	return isChannelDrop(failure)
 }
 
-// validateAttestation is attestation.Validate, whose wait ends with ctx:
-// the validation takes no context — a host's PAAStore may look a root or
-// a revocation up on the network — so only the wait for it is canceled,
+// validateAttestation is attestation.Validate, whose wait ends with ctx.
+// The validation takes ctx, and the trust store's lookups with it (E7);
+// a host's PAAStore that does not heed it — it may look a root or a
+// revocation up on the network — is not waited for: the wait is canceled,
 // and the validation runs on and its result is dropped. Mirrors matter.js
 // `Abort.attempt(this.#requestAbort, DeviceAttestationValidator.validate(…))`
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:1375-1377 at
@@ -1113,7 +1114,7 @@ func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context
 				done <- outcome{err: fmt.Errorf("commissioner: attestation validation panicked (%T)", r)}
 			}
 		}()
-		res, err := attestation.Validate(actx, data)
+		res, err := attestation.Validate(ctx, actx, data)
 		done <- outcome{res, err}
 	}()
 	select {
