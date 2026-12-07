@@ -156,7 +156,7 @@ func (t *TimeSynchronization) adoptLocked(ctx context.Context, at time.Time, gra
 		p.changed(timesyncdef.AttrTimeSource)
 	}
 	// The transitions lie at other distances from the new UTC.
-	t.runLocked(ctx)
+	t.runLocked(ctx, p)
 	t.settledAt = 0
 	t.armTransitionLocked()
 }

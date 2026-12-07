@@ -303,6 +303,7 @@ type pending struct {
 }
 
 func (p *pending) event(fn func())                 { p.events = append(p.events, fn) }
+func (p *pending) eventFirst(fn func())            { p.events = append([]func(){fn}, p.events...) }
 func (p *pending) changed(id datatype.AttributeID) { p.attrs = append(p.attrs, id) }
 func (t *TimeSynchronization) flush(origin contract.Origin, p *pending) {
 	if len(p.attrs) > 0 {
@@ -638,9 +639,10 @@ func (t *TimeSynchronization) onTransition() {
 }
 
 // MatterStart implements [contract.Lifecycle]: the first start loads the
-// stored state, as chip's Startup does (:333-353); every start settles
-// what passed while the server was not running and sets the transition
-// timer. Idempotent while started.
+// stored state, as chip's Startup does (:333-353); every start reports an
+// empty DST list ([TimeSynchronization.runLocked]), settles what passed
+// while the server was not running and sets the transition timer.
+// Idempotent while started.
 func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 	var p pending
 	t.mu.Lock()
@@ -648,7 +650,7 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 		t.mu.Unlock()
 		return nil
 	}
-	t.runLocked(ctx)
+	t.runLocked(ctx, &p)
 	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
 	t.mu.Unlock()
@@ -676,7 +678,20 @@ func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
 // the caller's; the server's context keeps its values, not its deadline or
 // cancellation (life.Close ends it). A later MatterStart finds the server
 // running and leaves it as it is. t.mu is held.
-func (t *TimeSynchronization) runLocked(ctx context.Context) {
+//
+// Each start with feature TZ and an empty DST list emits DSTTableEmpty,
+// without an attribute report, as chip's Startup does when its DST list
+// does not load (TimeSynchronizationCluster.cpp:348-351 →
+// ClearDSTOffset :824-830 at 6170af84): chip stores no empty list — it
+// deletes the key (:761-764, :986-990, :827) — so its load fails at every
+// start with no DST offsets, and here "empty after the load" stands for
+// it: nothing stored, [] stored, a store error, a value that does not
+// decode or one loadedDSTOffset drops (decision A42,
+// notes/review/fact-w4-b6.md §A42). The node's UTC is not asked, as chip's
+// Startup asks none; settleLocked emits only when a non-empty list runs
+// out, so the two never report one emptiness twice. The event goes first
+// in p, before the work of the call that started the server.
+func (t *TimeSynchronization) runLocked(ctx context.Context, p *pending) {
 	t.ensureLoadedLocked(ctx)
 	if t.started {
 		return
@@ -684,6 +699,9 @@ func (t *TimeSynchronization) runLocked(ctx context.Context) {
 	t.started = true
 	t.life.Start()
 	t.lifeCtx, _ = t.life.Detach(ctx) // life.Close ends it
+	if t.has(timesyncdef.FeatureTimeZone) && len(t.state.dstOffset) == 0 {
+		p.eventFirst(func() { t.emit(timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{}) })
+	}
 }
 
 // MatterClose implements [contract.Lifecycle]: the transition timer is
@@ -765,7 +783,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 		tts = &timesyncdef.TrustedTimeSourceStruct{FabricIndex: fabricIndex, NodeId: req.TrustedTimeSource.Value.NodeId, Endpoint: req.TrustedTimeSource.Value.Endpoint}
 	}
 	t.mu.Lock()
-	t.runLocked(ctx)
+	t.runLocked(ctx, &p)
 	err := t.setTrustedTimeSourceLocked(ctx, tts, &p)
 	t.mu.Unlock()
 	if err != nil {
@@ -932,7 +950,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	}
 	var p pending
 	t.mu.Lock()
-	t.runLocked(ctx)
+	t.runLocked(ctx, &p)
 	defer func() {
 		t.settledAt = 0
 		t.armTransitionLocked()
@@ -1035,7 +1053,7 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 	}
 	var p pending
 	t.mu.Lock()
-	t.runLocked(ctx)
+	t.runLocked(ctx, &p)
 	defer func() {
 		t.settledAt = 0
 		t.armTransitionLocked()
@@ -1085,7 +1103,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	// R2-P6-store-1207).
 	var p pending
 	t.mu.Lock()
-	t.runLocked(ctx)
+	t.runLocked(ctx, &p)
 	err := t.save(ctx, timeSyncKeyDefaultNTP, ntp)
 	if err == nil {
 		t.state.defaultNTP = ntp
