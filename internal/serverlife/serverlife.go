@@ -13,34 +13,55 @@ package serverlife
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 )
 
+// ErrClosed is [Life.Go]'s answer after [Life.Close] and before the next
+// [Life.Start]: the work is not started.
+var ErrClosed = errors.New("serverlife: closed")
+
 // Life is a server's own context and the goroutines started under it. The
 // zero value is ready for use and arms its context on first use, so a
 // server works before its MatterStart — a host or a test that calls it
-// without a bridge. Close ends the context and waits; the next use arms a
-// new one, so Close and Start repeat. A Life must not be copied after first
-// use. It is safe for concurrent use.
+// without a bridge. Close ends the context and waits; the Life stays
+// closed until Start arms it again — [Life.Go] refuses then and
+// [Life.Detach] returns an ended context — so no work starts that no
+// Close waits for. A Life must not be copied after first use. It is safe
+// for concurrent use.
 type Life struct {
 	mu     sync.Mutex
 	ctx    context.Context
 	cancel context.CancelFunc
-	wg     *sync.WaitGroup
+	// work counts the goroutines started under the armed context.
+	work *generation
+	// closed is set by Close and cleared by Start.
+	closed bool
 }
 
-// armLocked arms a context when none is armed. l.mu is held.
+// generation is the work of one armed context: the goroutines running
+// and, while any runs, a channel closed when the last one returned. Both
+// are guarded by the Life's mu.
+type generation struct {
+	running int
+	idle    chan struct{}
+}
+
+// armLocked arms a context when none is armed. l.mu is held, and the Life
+// is not closed.
 func (l *Life) armLocked() {
 	if l.ctx == nil {
 		l.ctx, l.cancel = context.WithCancel(context.Background())
-		l.wg = &sync.WaitGroup{}
+		l.work = &generation{}
 	}
 }
 
-// Start arms the context; it is a no-op while one is armed.
+// Start arms the context, also after [Life.Close]; it is a no-op while
+// one is armed.
 func (l *Life) Start() {
 	l.mu.Lock()
+	l.closed = false
 	l.armLocked()
 	l.mu.Unlock()
 }
@@ -48,13 +69,19 @@ func (l *Life) Start() {
 // Detach returns a context with ctx's values and the server's lifetime:
 // it ends when the server's context does — at [Life.Close] — or when the
 // returned cancel is called, whichever comes first, and not when ctx does.
-// It is the context of work that outlives the request behind ctx.
+// It is the context of work that outlives the request behind ctx. After
+// Close and before the next Start it is ended already.
 func (l *Life) Detach(ctx context.Context) (context.Context, context.CancelFunc) {
+	detached, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		cancel()
+		return detached, cancel
+	}
 	l.armLocked()
 	life := l.ctx
 	l.mu.Unlock()
-	detached, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(life, cancel)
 	return detached, func() {
 		stop()
@@ -62,58 +89,82 @@ func (l *Life) Detach(ctx context.Context) (context.Context, context.CancelFunc)
 	}
 }
 
-// Go runs fn on a goroutine that [Life.Close] waits for.
-func (l *Life) Go(fn func()) {
+// Go runs fn on a goroutine that [Life.Close] and [Life.Wait] wait for.
+// After Close and before the next Start it runs nothing and returns
+// [ErrClosed]: the caller ends the work as Close would have.
+func (l *Life) Go(fn func()) error {
 	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		return ErrClosed
+	}
 	l.armLocked()
-	wg := l.wg
-	wg.Add(1)
+	g := l.work
+	g.running++
+	if g.idle == nil {
+		g.idle = make(chan struct{})
+	}
 	l.mu.Unlock()
 	go func() {
-		defer wg.Done()
+		defer func() {
+			l.mu.Lock()
+			g.running--
+			if g.running == 0 {
+				close(g.idle)
+				g.idle = nil
+			}
+			l.mu.Unlock()
+		}()
 		fn()
 	}()
+	return nil
 }
 
-// Wait waits for the goroutines started so far to return, without ending
-// the context, until ctx is done; it returns ctx's error then.
+// Wait waits, without ending the context, until no goroutine started
+// under it runs — one that [Life.Go] starts meanwhile is waited for too —
+// or until ctx is done; it returns ctx's error then.
 func (l *Life) Wait(ctx context.Context) error {
 	l.mu.Lock()
-	wg := l.wg
+	var idle chan struct{}
+	if l.work != nil {
+		idle = l.work.idle
+	}
 	l.mu.Unlock()
-	return wait(ctx, wg)
+	return wait(ctx, idle)
 }
 
 // Close ends the server's context — every context [Life.Detach] returned
 // with it — and waits for the goroutines started under it until ctx is
 // done. It returns an error wrapping ctx's when the wait did not finish.
-// A Life that is not armed closes at once; the next use arms a new one.
+// The Life stays closed until [Life.Start]; one that is not armed closes
+// at once.
 func (l *Life) Close(ctx context.Context) error {
 	l.mu.Lock()
-	cancel, wg := l.cancel, l.wg
-	l.ctx, l.cancel, l.wg = nil, nil, nil
+	cancel := l.cancel
+	var idle chan struct{}
+	if l.work != nil {
+		idle = l.work.idle
+	}
+	l.ctx, l.cancel, l.work, l.closed = nil, nil, nil, true
 	l.mu.Unlock()
 	if cancel == nil {
 		return nil
 	}
 	cancel()
-	if err := wait(ctx, wg); err != nil {
+	if err := wait(ctx, idle); err != nil {
 		return fmt.Errorf("serverlife: background work still running: %w", err)
 	}
 	return nil
 }
 
-func wait(ctx context.Context, wg *sync.WaitGroup) error {
-	if wg == nil {
+// wait waits for idle to close, nil for no work running, until ctx is
+// done.
+func wait(ctx context.Context, idle <-chan struct{}) error {
+	if idle == nil {
 		return nil
 	}
-	done := make(chan struct{})
-	go func() {
-		wg.Wait()
-		close(done)
-	}()
 	select {
-	case <-done:
+	case <-idle:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

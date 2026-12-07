@@ -6,6 +6,7 @@ package serverlife_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,7 +17,9 @@ type key struct{}
 
 // TestCloseEndsTheDetachedWorkAndWaitsForIt: work under Detach keeps the
 // request's values, outlives the request's cancellation, ends at Close,
-// and Close returns once its goroutine did; the next use arms again.
+// and Close returns once its goroutine did; after Close the Life stays
+// closed — Go refuses, Detach returns an ended context — until Start arms
+// it again (review PR 2, C-7).
 func TestCloseEndsTheDetachedWorkAndWaitsForIt(t *testing.T) {
 	t.Parallel()
 	var l serverlife.Life
@@ -30,10 +33,12 @@ func TestCloseEndsTheDetachedWorkAndWaitsForIt(t *testing.T) {
 		t.Fatalf("detached: err %v value %v; want running with the request's value", work.Err(), work.Value(key{}))
 	}
 	ended := make(chan struct{})
-	l.Go(func() {
+	if err := l.Go(func() {
 		<-work.Done()
 		close(ended)
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := l.Close(context.Background()); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
@@ -42,10 +47,26 @@ func TestCloseEndsTheDetachedWorkAndWaitsForIt(t *testing.T) {
 	default:
 		t.Fatal("Close returned before the goroutine ended")
 	}
+	closed, cancelClosed := l.Detach(context.Background())
+	defer cancelClosed()
+	if closed.Err() == nil {
+		t.Fatal("Detach after Close returned a live context")
+	}
+	ran := false
+	if err := l.Go(func() { ran = true }); !errors.Is(err, serverlife.ErrClosed) {
+		t.Fatalf("Go after Close: %v, want ErrClosed", err)
+	}
+	if ran || l.Wait(context.Background()) != nil {
+		t.Fatal("Go after Close ran its work")
+	}
+	l.Start()
 	again, cancelAgain := l.Detach(context.Background())
 	defer cancelAgain()
 	if again.Err() != nil {
-		t.Fatal("a use after Close is not armed again")
+		t.Fatal("Start after Close does not arm again")
+	}
+	if err := l.Go(func() {}); err != nil {
+		t.Fatalf("Go after Start: %v", err)
 	}
 	if err := l.Close(context.Background()); err != nil {
 		t.Fatalf("second Close: %v", err)
@@ -63,7 +84,9 @@ func TestCloseAndWaitReturnTheDeadline(t *testing.T) {
 	var l serverlife.Life
 	release := make(chan struct{})
 	defer close(release)
-	l.Go(func() { <-release })
+	if err := l.Go(func() { <-release }); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
 	if err := l.Wait(ctx); !errors.Is(err, context.DeadlineExceeded) {
@@ -73,5 +96,47 @@ func TestCloseAndWaitReturnTheDeadline(t *testing.T) {
 	defer cancel2()
 	if err := l.Close(ctx2); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Close: %v, want the deadline", err)
+	}
+}
+
+// TestWaitWhileGoStarts (review PR 2, C-4): Wait running while Go starts
+// work is no data race — the race detector watches — and Wait returns
+// only once no goroutine runs: each started one has finished by then.
+func TestWaitWhileGoStarts(t *testing.T) {
+	t.Parallel()
+	var l serverlife.Life
+	var finished, started atomic.Int64
+	stop := make(chan struct{})
+	starterDone := make(chan struct{})
+	go func() {
+		defer close(starterDone)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			started.Add(1)
+			if err := l.Go(func() { time.Sleep(10 * time.Microsecond); finished.Add(1) }); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+	for range 200 {
+		if err := l.Wait(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(stop)
+	<-starterDone
+	if err := l.Wait(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if f, s := finished.Load(), started.Load(); f != s {
+		t.Fatalf("Wait returned with %d of %d goroutines finished", f, s)
+	}
+	if err := l.Close(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }

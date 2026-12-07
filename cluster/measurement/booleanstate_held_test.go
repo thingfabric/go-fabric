@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
@@ -250,5 +251,50 @@ func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 		if ev.values[i] == ev.values[i-1] {
 			t.Fatalf("events %d and %d both carry %v: a change reported with another change's value", i-1, i, ev.values[i])
 		}
+	}
+}
+
+// TestHeldBooleanStateListenerSetsAgain (review PR 2, C-1): a change
+// listener that sets StateValue back from inside the store does not
+// deadlock — no lock is held across the store — and the events keep the
+// order of the stores: the outer change first, then the listener's.
+func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
+	t.Parallel()
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := &lockedEvents{}
+	srv.SetMatterEventEmitter(ev)
+	srv.SetEndpoint(1)
+	typed := bsdef.Wrap(srv)
+	srv.OnAttributeChange(func(c contract.Change) {
+		if v, _ := srv.Value(bsdef.AttrStateValue); v == true {
+			off := false
+			if err := typed.Set(bsdef.Patch{StateValue: &off}); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	done := make(chan error, 1)
+	go func() {
+		on := true
+		done <- typed.Set(bsdef.Patch{StateValue: &on})
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("deadlock: the listener's Set waits for the outer store")
+	}
+	ev.mu.Lock()
+	defer ev.mu.Unlock()
+	if !slices.Equal(ev.values, []bool{true, false}) {
+		t.Fatalf("events %v, want [true false]: the outer change, then the listener's", ev.values)
+	}
+	if v, _ := srv.Value(bsdef.AttrStateValue); v != false {
+		t.Fatalf("StateValue %v, want false", v)
 	}
 }

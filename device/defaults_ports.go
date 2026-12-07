@@ -93,10 +93,7 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // held server does: a "with On/Off" command switches the OnOff server,
 // and the colour temperature follows the level (CoupleColorTempToLevel).
 func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.ClusterServer, error) {
-	cfg := levelcontrol.PortConfig{
-		Source:   d.LevelSource,
-		Features: lvldef.Feature(b.opts.Features), NoFeatures: b.opts.Features == 0,
-	}
+	cfg := levelcontrol.PortConfig{Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
 		// The server couples to it under OO only ([levelcontrol.New]),
@@ -109,7 +106,14 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 		}
 		cfg.Transitions = t
 	}
-	return levelcontrol.New(cfg)
+	// A selection the server refuses fails as the held server's does
+	// (newLevelControlServer): with [ErrSelectionNotServed], the identity
+	// the kit documents for it (review PR 2, C-5).
+	srv, err := levelcontrol.New(cfg)
+	if errors.Is(err, levelcontrol.ErrFeatures) {
+		return nil, notServed(err)
+	}
+	return srv, err
 }
 
 // nativeSource is the kit's [levelcontrol.NativeSource] on a declared

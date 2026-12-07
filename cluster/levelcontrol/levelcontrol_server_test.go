@@ -191,7 +191,7 @@ func wantStatus(t *testing.T, err error, want im.StatusCode) {
 func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 	t.Parallel()
 
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost()}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: observedHost(), Features: lvldef.FeatureOnOff}))
 
 	tests := []struct {
 		name   string

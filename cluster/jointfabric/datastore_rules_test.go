@@ -529,3 +529,35 @@ func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
 		t.Fatalf("MatterClose: %v, want the push ended and waited for", err)
 	}
 }
+
+// TestDatastoreClosedStartsNoWork (review PR 2, C-7): after MatterClose
+// and before the next MatterStart a command starts no work no Close would
+// wait for — a command's change stands and its push does not reach the
+// port, a RefreshNode is refused and leaves no refresh running — and after
+// MatterStart a refresh runs again.
+func TestDatastoreClosedStartsNoWork(t *testing.T) {
+	t.Parallel()
+	r := &refreshSync{trackingSync: *newTrackingSync()}
+	d := newStore(t, r)
+	mustOK(t, d.MatterStart(t.Context()))
+	mustOK(t, d.AddPendingNode(t.Context(), 5, "n"))
+	mustOK(t, d.MatterClose(t.Context()))
+	if _, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 5, AclEntry: viewCASE}); err != nil {
+		t.Fatalf("AddACLToNode on a closed server: %v, want the change accepted", err)
+	}
+	mustOK(t, d.Wait(t.Context()))
+	r.mu.Lock()
+	pushed := r.lastACL != nil
+	r.mu.Unlock()
+	if pushed {
+		t.Error("a closed server pushed the ACL")
+	}
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusFailure {
+		t.Fatalf("RefreshNode on a closed server: %#x, want FAILURE", got)
+	}
+	mustOK(t, d.MatterStart(t.Context()))
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusSuccess {
+		t.Fatalf("RefreshNode after MatterStart: %#x, want SUCCESS (no refresh left running)", got)
+	}
+	mustOK(t, d.Wait(t.Context()))
+}

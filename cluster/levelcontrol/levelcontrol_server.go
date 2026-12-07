@@ -111,17 +111,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// defaultFeatures is what this server advertises by default: OO alone.
-//
-// OO is the element's own default (default 1, :24) and it gates no
-// attribute, so advertising it promises nothing this server does not
-// serve — it says the four "with On/Off" commands act on a real OnOff
-// cluster, which is exactly what the port's four WithOnOff methods do.
-// LT is added with [PortConfig.Features], together with the attributes it
-// gates; FQ stays clear because this server serves none of its
-// attributes.
-const defaultFeatures = lvldef.FeatureOnOff
-
 // OptionsBitmap bits (element :127-130). ExecuteIfOff carries
 // conformance "LT | OO" and CoupleColorTempToLevel carries "LT".
 const (
@@ -134,9 +123,9 @@ const (
 	OptionCoupleColorTempToLevel = uint8(lvldef.OptionsCoupleColorTempToLevel)
 )
 
-// optionsSupportedMask is the set of Options bits that are conformant
-// under [defaultFeatures]: ExecuteIfOff exists under "LT | OO" and OO is
-// advertised; CoupleColorTempToLevel needs LT ([Server.optionsMask]). A
+// optionsSupportedMask is the set of Options bits this server serves
+// without LT: ExecuteIfOff ("LT | OO"); CoupleColorTempToLevel needs LT
+// ([Server.optionsMask]). A
 // write carrying any other bit is refused rather than stored, because a
 // stored bit would be read back as a capability the cluster does not
 // have.
@@ -245,9 +234,12 @@ type PortConfig struct {
 	// moved a device it cannot reach.
 	Source lvldef.LevelSource
 	// Features is the FeatureMap the server advertises: OO and LT, each
-	// optional, so every subset conforms; zero selects OO alone
-	// ([defaultFeatures]), NoFeatures none; [lvldef.FeatureFrequency] is
-	// not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
+	// optional, so every subset conforms; zero selects none, as for a
+	// [HeldConfig] — matter.js's LevelControlServer drops the features
+	// its base enables and leaves the selection to its consumer
+	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:864-865
+	// at db91886c, `LevelControlBaseServer.with()`).
+	// [lvldef.FeatureFrequency] is not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
 	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
 	// option (level-control.element.ts:25, :33, :68-71, :127-130). A light
 	// needs it — every lighting device type marks LT mandatory. This server
@@ -258,14 +250,6 @@ type PortConfig struct {
 	// matter.js skips start-up behaviour only on an endpoint an Aggregator
 	// owns (LevelControlServer.ts:222-245, [HeldConfig.StartUpCurrentLevel]).
 	Features lvldef.Feature
-	// NoFeatures selects no feature — a device kit's empty selection, which
-	// matter.js's LevelControlServer starts with: it is
-	// LevelControlBaseServer.with() (LevelControlServer.ts:865), and a
-	// defined feature list, the empty one included, is applied as the
-	// selection (packages/node/src/behavior/cluster/ClusterBehaviorType.ts:75-76,
-	// `features !== undefined` → applyFeatureSelection). Beside a non-zero
-	// Features it is refused ([ErrFeatures]).
-	NoFeatures bool
 	// Transitions, when non-nil, runs the module's transition engine
 	// instead of forwarding the commands (see the package doc). Nil keeps
 	// the hand-off path, where the host ramps natively and RemainingTime
@@ -365,8 +349,8 @@ var (
 
 // New constructs a LevelControl server: one that holds its own level for
 // a [HeldConfig], one over the host's port for a [PortConfig]. A
-// configuration of neither variant — a nil Config — is refused with
-// [ErrConfig].
+// configuration of neither variant — a nil Config, or a pointer to a
+// variant — is refused with [ErrConfig], naming its type.
 func New(cfg Config) (*Server, error) {
 	switch c := cfg.(type) {
 	case HeldConfig:
@@ -374,22 +358,16 @@ func New(cfg Config) (*Server, error) {
 	case PortConfig:
 		return newPortServer(c)
 	default:
-		return nil, ErrConfig
+		return nil, fmt.Errorf("%w: %T", ErrConfig, cfg)
 	}
 }
 
 // newPortServer constructs a LevelControl server over the host port in cfg.
 func newPortServer(cfg PortConfig) (*Server, error) {
-	if cfg.NoFeatures && cfg.Features != 0 {
-		return nil, fmt.Errorf("%w: NoFeatures beside Features 0x%X", ErrFeatures, uint32(cfg.Features))
-	}
 	if extra := cfg.Features &^ servedFeatures; extra != 0 {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	features := cfg.Features
-	if features == 0 && !cfg.NoFeatures {
-		features = defaultFeatures
-	}
 	s := newServer(sourceOf(cfg.Source), features)
 	if cfg.Transitions != nil {
 		t := *cfg.Transitions

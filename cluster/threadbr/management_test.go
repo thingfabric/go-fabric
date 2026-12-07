@@ -251,7 +251,7 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 // TestManagementCloseEndsARunningActivation (review #14): an activation
 // whose request was abandoned runs on under the server's own context;
 // MatterClose cancels the port's SetActiveDataset, waits for it, and the
-// server takes the next activation afterwards.
+// server takes the next activation after its next MatterStart.
 func TestManagementCloseEndsARunningActivation(t *testing.T) {
 	t.Parallel()
 	br := newFake()
@@ -275,7 +275,15 @@ func TestManagementCloseEndsARunningActivation(t *testing.T) {
 		t.Fatalf("MatterClose: %v, want the activation ended and waited for", err)
 	}
 	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
+	// Closed until the next MatterStart: a request starts no activation
+	// no Close would wait for (review PR 2, C-7), and is not BUSY.
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusFailure {
+		t.Errorf("request after MatterClose, before MatterStart = %v, want FAILURE", st)
+	}
+	if err := s.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusSuccess {
-		t.Errorf("next request after MatterClose = %v, want accepted", st)
+		t.Errorf("next request after MatterStart = %v, want accepted", st)
 	}
 }

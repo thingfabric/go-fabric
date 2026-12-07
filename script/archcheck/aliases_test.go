@@ -6,8 +6,6 @@ package archcheck
 import (
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
 	"go/token"
 	"go/types"
 	"io/fs"
@@ -15,7 +13,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -152,13 +149,21 @@ func checkFacade(r facadeRule, refs []facadeRef) []string {
 	return out
 }
 
-// collectAliases walks every non-test .go file of the repository (the nested
-// modules included, testdata and dot-directories excluded, every build tag:
-// the parser does not read constraints) and returns the exported type
-// aliases whose right-hand side names an imported package's type.
-func collectAliases(root string) ([]aliasDecl, error) {
-	var out []aliasDecl
-	fset := token.NewFileSet()
+// loadConfigs are the build configurations the type-based rules load the
+// tree under: every GOOS a file of the tree is constrained to and the one
+// tag a non-test package file names (internal/chiptool), so no
+// constrained file escapes a rule (review PR 2, C-8, C-9). A package found
+// under several is judged once per configuration and its findings merged.
+var loadConfigs = []struct{ goos, tags string }{
+	{"linux", "chiptool"},
+	{"darwin", ""},
+	{"windows", ""},
+}
+
+// moduleDirs returns the directories of root's modules: root and every
+// nested module (testdata and dot-directories excluded).
+func moduleDirs(root string) ([]string, error) {
+	var out []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -170,69 +175,157 @@ func collectAliases(root string) ([]aliasDecl, error) {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			return err
-		}
-		imports := map[string]string{}
-		for _, im := range f.Imports {
-			ip, err := strconv.Unquote(im.Path.Value)
-			if err != nil {
-				return err
-			}
-			name := ip[strings.LastIndex(ip, "/")+1:]
-			if im.Name != nil {
-				name = im.Name.Name
-			}
-			imports[name] = ip
-		}
-		rel, err := filepath.Rel(root, filepath.Dir(path))
-		if err != nil {
-			return err
-		}
-		pkg := filepath.ToSlash(rel)
-		for _, decl := range f.Decls {
-			g, ok := decl.(*ast.GenDecl)
-			if !ok || g.Tok != token.TYPE {
-				continue
-			}
-			for _, spec := range g.Specs {
-				ts := spec.(*ast.TypeSpec)
-				if !ts.Assign.IsValid() || !ts.Name.IsExported() {
-					continue
-				}
-				var targets []string
-				ast.Inspect(ts.Type, func(n ast.Node) bool {
-					se, ok := n.(*ast.SelectorExpr)
-					if !ok {
-						return true
-					}
-					if id, ok := se.X.(*ast.Ident); ok {
-						if ip, ok := imports[id.Name]; ok {
-							targets = append(targets, ip+"."+se.Sel.Name)
-						}
-					}
-					return true
-				})
-				if len(targets) == 0 {
-					continue
-				}
-				pos := fset.Position(ts.Pos())
-				relFile, _ := filepath.Rel(root, pos.Filename)
-				out = append(out, aliasDecl{
-					Package: pkg,
-					Name:    ts.Name.Name,
-					Target:  strings.Join(targets, ", "),
-					Pos:     fmt.Sprintf("%s:%d", filepath.ToSlash(relFile), pos.Line),
-				})
-			}
+		if d.Name() == "go.mod" {
+			out = append(out, filepath.Dir(path))
 		}
 		return nil
 	})
 	return out, err
+}
+
+// loadTypes type-checks patterns in dir under one load configuration,
+// positions in fset; a package that does not load is an error, not a gap.
+func loadTypes(fset *token.FileSet, dir, goos, tags string, mode packages.LoadMode, patterns ...string) ([]*types.Package, error) {
+	cfg := &packages.Config{Mode: mode, Dir: dir, Env: append(os.Environ(), "GOOS="+goos), Fset: fset}
+	if tags != "" {
+		cfg.BuildFlags = []string{"-tags=" + tags}
+	}
+	loaded, err := packages.Load(cfg, patterns...)
+	if err != nil {
+		return nil, err
+	}
+	var errs []error
+	out := make([]*types.Package, 0, len(loaded))
+	for _, p := range loaded {
+		for _, e := range p.Errors {
+			errs = append(errs, fmt.Errorf("load %s (GOOS=%s): %v", p.PkgPath, goos, e))
+		}
+		out = append(out, p.Types)
+	}
+	return out, errors.Join(errs...)
+}
+
+// collectAliases type-checks every package of the repository (the nested
+// modules included) under every load configuration and returns the
+// exported type aliases whose target names another package's type
+// ([aliasesOf]), each once.
+func collectAliases(root string) ([]aliasDecl, error) {
+	dirs, err := moduleDirs(root)
+	if err != nil {
+		return nil, err
+	}
+	var out []aliasDecl
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		for _, lc := range loadConfigs {
+			fset := token.NewFileSet()
+			pkgs, err := loadTypes(fset, dir, lc.goos, lc.tags, packages.NeedName|packages.NeedTypes, "./...")
+			if err != nil {
+				return nil, err
+			}
+			for _, a := range aliasesOf(root, fset, pkgs) {
+				if key := a.Package + "." + a.Name; !seen[key] {
+					seen[key] = true
+					out = append(out, a)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// aliasesOf returns the exported type aliases of pkgs whose target, its
+// alias chain resolved (types.Unalias), names a type another package
+// declares — at any depth of the target's structure: an element, a key,
+// a field, a parameter, a type argument. It reads the types, not the
+// source: the declaring package's name need not match its directory, a
+// dot import or a local unexported alias hides nothing (review PR 2, C-8).
+//
+// Pos is the alias's file and line relative to root, read through fset.
+func aliasesOf(root string, fset *token.FileSet, pkgs []*types.Package) []aliasDecl {
+	var out []aliasDecl
+	for _, p := range pkgs {
+		rel, ok := relPath(p.Path())
+		if !ok {
+			continue
+		}
+		scope := p.Scope()
+		for _, name := range scope.Names() {
+			tn, ok := scope.Lookup(name).(*types.TypeName)
+			if !ok || !tn.Exported() || !tn.IsAlias() {
+				continue
+			}
+			var targets []string
+			eachNamed(types.Unalias(tn.Type()), map[types.Type]bool{}, func(obj *types.TypeName) {
+				if obj.Pkg() != nil && obj.Pkg() != p {
+					if t := obj.Pkg().Path() + "." + obj.Name(); !slices.Contains(targets, t) {
+						targets = append(targets, t)
+					}
+				}
+			})
+			if len(targets) == 0 {
+				continue
+			}
+			pos := fset.Position(tn.Pos())
+			where := rel
+			if f, err := filepath.Rel(root, pos.Filename); err == nil && pos.IsValid() {
+				where = fmt.Sprintf("%s:%d", filepath.ToSlash(f), pos.Line)
+			}
+			out = append(out, aliasDecl{Package: rel, Name: name, Target: strings.Join(targets, ", "), Pos: where})
+		}
+	}
+	return out
+}
+
+// eachNamed calls fn for every named type t's structure names, an alias's
+// resolved target included.
+func eachNamed(t types.Type, seen map[types.Type]bool, fn func(*types.TypeName)) {
+	if t == nil || seen[t] {
+		return
+	}
+	seen[t] = true
+	switch t := t.(type) {
+	case *types.Alias:
+		eachNamed(types.Unalias(t), seen, fn)
+	case *types.Named:
+		fn(t.Obj())
+		for i := range t.TypeArgs().Len() {
+			eachNamed(t.TypeArgs().At(i), seen, fn)
+		}
+	case *types.Pointer:
+		eachNamed(t.Elem(), seen, fn)
+	case *types.Slice:
+		eachNamed(t.Elem(), seen, fn)
+	case *types.Array:
+		eachNamed(t.Elem(), seen, fn)
+	case *types.Map:
+		eachNamed(t.Key(), seen, fn)
+		eachNamed(t.Elem(), seen, fn)
+	case *types.Chan:
+		eachNamed(t.Elem(), seen, fn)
+	case *types.Signature:
+		for i := range t.Params().Len() {
+			eachNamed(t.Params().At(i).Type(), seen, fn)
+		}
+		for i := range t.Results().Len() {
+			eachNamed(t.Results().At(i).Type(), seen, fn)
+		}
+	case *types.Struct:
+		for i := range t.NumFields() {
+			eachNamed(t.Field(i).Type(), seen, fn)
+		}
+	case *types.Interface:
+		for i := range t.NumExplicitMethods() {
+			eachNamed(t.ExplicitMethod(i).Type(), seen, fn)
+		}
+		for i := range t.NumEmbeddeds() {
+			eachNamed(t.EmbeddedType(i), seen, fn)
+		}
+	case *types.Union:
+		for i := range t.Len() {
+			eachNamed(t.Term(i).Type(), seen, fn)
+		}
+	}
 }
 
 // facadeRefs type-checks the packages of r and returns every foreign type
@@ -243,6 +336,13 @@ func collectAliases(root string) ([]aliasDecl, error) {
 // declares (an embedded interface's methods, the fields of a struct a
 // defined type takes over) are that package's signatures and not judged
 // here, as an alias's target is not.
+//
+// What an exported name reaches is judged with it (review PR 2, C-9): the
+// methods and fields promoted to it — the method set of *T, a field
+// promoted through an embedded field of the package's own, exported or
+// not —, an unexported type of the package's own that an exported
+// signature returns or takes (its exported fields and methods are the
+// caller's to use), and a generic function's type parameters.
 func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 	var out []facadeRef
 	for _, p := range pkgs {
@@ -259,12 +359,34 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 			return r2, true
 		}
 		var walk func(where string, t types.Type, seen map[types.Type]bool)
+		// methods walks the exported methods the package declares in the
+		// method set of *nt, the promoted ones included; a method another
+		// package declares is that package's signature.
+		methods := func(where string, nt *types.Named, seen map[types.Type]bool) {
+			ms := types.NewMethodSet(types.NewPointer(nt))
+			for i := range ms.Len() {
+				m := ms.At(i).Obj()
+				if m.Exported() && m.Pkg() != nil && m.Pkg().Path() == self {
+					walk(where+"."+m.Name(), m.Type(), seen)
+				}
+			}
+		}
 		named := func(where string, obj *types.TypeName, args *types.TypeList, seen map[types.Type]bool) {
 			if fp, ok := foreign(obj.Pkg()); ok {
 				out = append(out, facadeRef{Package: rel, Where: where, Type: fp + "." + obj.Name()})
 			}
 			for i := range args.Len() {
 				walk(where, args.At(i), seen)
+			}
+			// An unexported type of the package's own, reached from an
+			// exported signature: what the caller can use of it is judged
+			// as the exported name's. An exported one is judged by its own
+			// name.
+			if obj.Pkg() != nil && obj.Pkg().Path() == self && !obj.Exported() && !obj.IsAlias() {
+				if nt, ok := obj.Type().(*types.Named); ok && !seen[nt.Underlying()] {
+					walk(where, nt.Underlying(), seen)
+					methods(where, nt, seen)
+				}
 			}
 		}
 		walk = func(where string, t types.Type, seen map[types.Type]bool) {
@@ -289,6 +411,9 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 			case *types.Chan:
 				walk(where, t.Elem(), seen)
 			case *types.Signature:
+				for i := range t.TypeParams().Len() {
+					walk(where, t.TypeParams().At(i).Constraint(), seen)
+				}
 				for i := range t.Params().Len() {
 					walk(where, t.Params().At(i).Type(), seen)
 				}
@@ -298,8 +423,24 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 			case *types.Struct:
 				for i := range t.NumFields() {
 					f := t.Field(i)
-					if f.Exported() && f.Pkg() != nil && f.Pkg().Path() == self {
+					if f.Pkg() == nil || f.Pkg().Path() != self {
+						continue
+					}
+					if f.Exported() {
 						walk(where+"."+f.Name(), f.Type(), seen)
+						continue
+					}
+					// An unexported embedded field of the package's own
+					// type promotes its exported fields; its methods are in
+					// the method set walked with the type.
+					if f.Embedded() {
+						ft := f.Type()
+						if pt, ok := ft.(*types.Pointer); ok {
+							ft = pt.Elem()
+						}
+						if nt, ok := types.Unalias(ft).(*types.Named); ok && nt.Obj().Pkg() != nil && nt.Obj().Pkg().Path() == self {
+							walk(where, nt.Underlying(), seen)
+						}
 					}
 				}
 			case *types.Interface:
@@ -343,11 +484,7 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 				}
 			}
 			walk(name, nt.Underlying(), map[types.Type]bool{})
-			for i := range nt.NumMethods() {
-				if m := nt.Method(i); m.Exported() {
-					walk(name+"."+m.Name(), m.Type(), map[types.Type]bool{})
-				}
-			}
+			methods(name, nt, map[types.Type]bool{})
 		}
 	}
 	return out
@@ -376,37 +513,32 @@ func TestAliasesOnlyInFacadePackages(t *testing.T) {
 
 // TestFacadeSignaturesNameNoLowerType holds the signature half of principle
 // 3: every exported signature of node and controller names the facade's
-// own types, its aliases among them, or a facade package's.
+// own types, its aliases among them, or a facade package's — under every
+// load configuration ([loadConfigs]).
 func TestFacadeSignaturesNameNoLowerType(t *testing.T) {
 	r := loadRules(t)
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
-		Dir:  root,
-		Env:  append(os.Environ(), "GOOS=linux"),
-	}
 	patterns := make([]string, 0, len(r.Facade.Packages))
 	for _, p := range r.Facade.Packages {
 		patterns = append(patterns, "./"+p)
 	}
-	loaded, err := packages.Load(cfg, patterns...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pkgs := make([]*types.Package, 0, len(loaded))
-	for _, p := range loaded {
-		for _, e := range p.Errors {
-			t.Errorf("load %s: %v", p.PkgPath, e)
+	// Every load configuration: a file only one GOOS builds is judged too
+	// (review PR 2, C-9).
+	var refs []facadeRef
+	for _, lc := range loadConfigs {
+		pkgs, err := loadTypes(token.NewFileSet(), root, lc.goos, lc.tags, packages.NeedName|packages.NeedTypes|packages.NeedSyntax|packages.NeedTypesInfo|packages.NeedImports|packages.NeedDeps, patterns...)
+		if err != nil {
+			t.Fatal(err)
 		}
-		pkgs = append(pkgs, p.Types)
+		if len(pkgs) != len(r.Facade.Packages) {
+			t.Fatalf("GOOS=%s: loaded %d packages, want %d", lc.goos, len(pkgs), len(r.Facade.Packages))
+		}
+		refs = append(refs, facadeRefs(r.Facade, pkgs)...)
 	}
-	if len(pkgs) != len(r.Facade.Packages) {
-		t.Fatalf("loaded %d packages, want %d", len(pkgs), len(r.Facade.Packages))
-	}
-	if v := checkFacade(r.Facade, facadeRefs(r.Facade, pkgs)); len(v) > 0 {
+	if v := checkFacade(r.Facade, refs); len(v) > 0 {
 		t.Errorf("%d facade signature violation(s):\n%s", len(v), strings.Join(v, "\n"))
 	}
 }
@@ -476,6 +608,24 @@ func TestFacadeRefsFindsLowerTypes(t *testing.T) {
 	overObj := types.NewTypeName(token.NoPos, face, "Over", nil)
 	types.NewNamed(overObj, lowStruct.Underlying(), nil)
 	scope.Insert(overObj)
+	// Review PR 2, C-9: an unexported embedded type of the facade's own
+	// promotes an exported field and an exported method to Node; an
+	// unexported type an exported function returns has a method a caller
+	// uses; a generic function's type parameter is constrained by a lower
+	// type.
+	inner := types.NewNamed(types.NewTypeName(token.NoPos, face, "inner", nil), types.NewStruct([]*types.Var{
+		types.NewField(token.NoPos, face, "Promoted", lowNamed, false),
+	}, nil), nil)
+	inner.AddMethod(types.NewFunc(token.NoPos, face, "Lift", types.NewSignatureType(types.NewVar(token.NoPos, face, "i", types.NewPointer(inner)), nil, nil, nil, param(lowNamed), false)))
+	nodeObj := types.NewTypeName(token.NoPos, face, "Node", nil)
+	types.NewNamed(nodeObj, types.NewStruct([]*types.Var{types.NewField(token.NoPos, face, "inner", types.NewPointer(inner), true)}, nil), nil)
+	scope.Insert(nodeObj)
+	hidden := types.NewNamed(types.NewTypeName(token.NoPos, face, "hidden", nil), types.NewStruct(nil, nil), nil)
+	hidden.AddMethod(types.NewFunc(token.NoPos, face, "Get", types.NewSignatureType(types.NewVar(token.NoPos, face, "h", hidden), nil, nil, nil, param(lowNamed), false)))
+	scope.Insert(types.NewFunc(token.NoPos, face, "NewHidden", types.NewSignatureType(nil, nil, nil, nil, param(types.NewPointer(hidden)), false)))
+	lowIface := types.NewNamed(types.NewTypeName(token.NoPos, low, "I", nil), types.NewInterfaceType(nil, nil).Complete(), nil)
+	tparam := types.NewTypeParam(types.NewTypeName(token.NoPos, face, "X", nil), lowIface)
+	scope.Insert(types.NewFunc(token.NoPos, face, "Generic", types.NewSignatureType(nil, nil, []*types.TypeParam{tparam}, nil, nil, false)))
 
 	r := facadeRule{Packages: []string{"face"}, Vocabulary: []string{"contract"}, Reason: "r"}
 	got := checkFacade(r, facadeRefs(r, []*types.Package{face}))
@@ -483,16 +633,58 @@ func TestFacadeRefsFindsLowerTypes(t *testing.T) {
 		"facade signature names a lower type: face.C names low.T; give it an alias in face",
 		"facade signature names a lower type: face.Config.Leak names low.T; give it an alias in face",
 		"facade signature names a lower type: face.Config.M names low.T; give it an alias in face",
+		"facade signature names a lower type: face.Generic names low.I; give it an alias in face",
 		"facade signature names a lower type: face.In names low.T; give it an alias in face",
+		"facade signature names a lower type: face.NewHidden.Get names low.T; give it an alias in face",
+		"facade signature names a lower type: face.Node.Lift names low.T; give it an alias in face",
+		"facade signature names a lower type: face.Node.Promoted names low.T; give it an alias in face",
 		"facade signature names a lower type: face.Out names low.T; give it an alias in face",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("checkFacade = %q, want %q", got, want)
 	}
 
-	r.Except = []facadeExcept{{Type: "low.T", Reason: "r"}, {Type: "low.Gone", Reason: "r"}}
+	r.Except = []facadeExcept{{Type: "low.T", Reason: "r"}, {Type: "low.I", Reason: "r"}, {Type: "low.Gone", Reason: "r"}}
 	got = checkFacade(r, facadeRefs(r, []*types.Package{face}))
 	if want := []string{"stale facade exception: low.Gone"}; strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("checkFacade with exceptions = %q, want %q", got, want)
+	}
+}
+
+// TestAliasesOfReadsTheTypes is the fixture of the type-based alias walk
+// (review PR 2, C-8), on packages built in memory: a package whose name is
+// not its directory's (cluster/switch is switchserver), an alias over a
+// local unexported alias of a lower type, and a lower type as a map's
+// element are found; an alias of the package's own type, an unexported
+// alias and a defined type are not.
+func TestAliasesOfReadsTheTypes(t *testing.T) {
+	low := types.NewPackage(modulePath+"/low", "lowname")
+	lowNamed := types.NewNamed(types.NewTypeName(token.NoPos, low, "T", nil), types.Typ[types.Int], nil)
+
+	sw := types.NewPackage(modulePath+"/cluster/switch", "switchserver")
+	scope := sw.Scope()
+	hiddenObj := types.NewTypeName(token.NoPos, sw, "t", nil)
+	hidden := types.NewAlias(hiddenObj, lowNamed)
+	scope.Insert(hiddenObj)
+	chainObj := types.NewTypeName(token.NoPos, sw, "Chain", nil)
+	types.NewAlias(chainObj, hidden)
+	scope.Insert(chainObj)
+	mapObj := types.NewTypeName(token.NoPos, sw, "Table", nil)
+	types.NewAlias(mapObj, types.NewMap(types.Typ[types.String], lowNamed))
+	scope.Insert(mapObj)
+	ownObj := types.NewTypeName(token.NoPos, sw, "Own", nil)
+	own := types.NewNamed(ownObj, types.Typ[types.Int], nil)
+	scope.Insert(ownObj)
+	sameObj := types.NewTypeName(token.NoPos, sw, "Same", nil)
+	types.NewAlias(sameObj, own)
+	scope.Insert(sameObj)
+
+	got := aliasesOf("/", token.NewFileSet(), []*types.Package{sw})
+	want := []aliasDecl{
+		{Package: "cluster/switch", Name: "Chain", Target: modulePath + "/low.T", Pos: "cluster/switch"},
+		{Package: "cluster/switch", Name: "Table", Target: modulePath + "/low.T", Pos: "cluster/switch"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("aliasesOf = %+v, want %+v", got, want)
 	}
 }

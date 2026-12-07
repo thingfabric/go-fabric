@@ -5,6 +5,7 @@ package device
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -85,5 +86,27 @@ func TestPumpSpeedLimitsWithoutAuto(t *testing.T) {
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMaxConstSpeed); v != hi {
 		t.Errorf("MaxConstSpeed %v, want %d", v, hi)
+	}
+}
+
+// TestALevelSelectionWithFrequencyIsNotServed (review PR 2, C-5): a
+// declared LevelControl with FQ fails the device with
+// ErrSelectionNotServed, wrapping levelcontrol.ErrFeatures, whether the
+// kit builds the held server or the one over a declared LevelSource — one
+// selection, one error identity (ErrSelectionNotServed's doc).
+func TestALevelSelectionWithFrequencyIsNotServed(t *testing.T) {
+	t.Parallel()
+	fq := lvldef.FeatureOnOff | lvldef.FeatureLighting | lvldef.FeatureFrequency
+	for name, d := range map[string]lvldef.Declare{
+		"held": {Features: fq},
+		"port": {Features: fq, LevelSource: fakeLevel{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := NewDimmableLight(context.Background(), testOptions("fq-"+name), d)
+			if !errors.Is(err, ErrSelectionNotServed) || !errors.Is(err, levelcontrol.ErrFeatures) {
+				t.Fatalf("FQ declared: %v, want ErrSelectionNotServed wrapping levelcontrol.ErrFeatures", err)
+			}
+		})
 	}
 }

@@ -137,22 +137,68 @@ type Config struct {
 // and [Server.MatterWrite], each call once — one host set's Set, one
 // controller write — whichever type the method is reached through.
 //
-// values are the attributes the call stores, as given: a Set's patch
-// ([Patch.AttributeValues]) before its checks, a controller write's
-// attribute and value as [Server.MatterWrite] received them; origin is
-// the store's ([contract.OriginControllerWrite] for a write); ctx is the
-// write's, [context.Background] for a Set. values is the reaction's to
-// read, not to change.
+// call names the store: its path ([StorePath]) — which the reaction
+// reads instead of inferring it from the origin, as a host may set with
+// any origin, [contract.OriginControllerWrite] included —, its origin and
+// its values. ctx is the write's, [context.Background] for a Set.
 //
 // store carries the call out — the checks, the store, the notification,
 // in a [Tx] the collection for its Commit — and returns its error; the
 // reaction calls it at most once (a second call returns an error and
-// stores nothing) and returns what the call returns. A reaction that
-// returns without calling store stores nothing: it refuses the call, and
-// says why with its error. The reaction runs outside the server's lock and
-// may call the server, as a change listener may: a Set or write it makes
-// on the same server is a call of its own and runs the reaction again.
-type AroundStore func(ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, store func() error) error
+// stores nothing). keep, when not nil, is the reaction's step inside the
+// store, as [Server.SetAttributesKept] takes one: it runs under the
+// server's lock, in the hold that stores the values and queues their
+// notification, after the keep step of a [Server.SetAttributesKept]
+// call, and reads through stored the values the server holds now —
+// valid only while keep runs. keep must not call the server nor block; a
+// store that stores nothing (a refused call, a controller's write of the
+// value the server holds) runs it not at all.
+//
+// The call's error is the reaction's, and store's whenever store failed:
+// a reaction that returns nil after a failed store returns store's error,
+// and one that returns without calling store refuses the call — with its
+// error, or with one of the server's when it gave none, so no call
+// reports success for a store that did not run (a controller's write is
+// answered FAILURE then).
+//
+// The reaction runs outside the server's lock and may call the server,
+// as a change listener may: a Set or write it makes on the same server is
+// a call of its own and runs the reaction again. A lock the reaction
+// holds across store is held while the change listeners are told — store
+// tells them on the caller's goroutine — so it must be one no listener
+// and no Sink path takes; what must follow the store in order belongs in
+// keep and in a queue the reaction empties after store returned.
+type AroundStore func(ctx context.Context, call StoreCall, store func(keep func(stored Siblings)) error) error
+
+// StoreCall is the store an [AroundStore] reaction runs around.
+type StoreCall struct {
+	// Path is the path the store runs on.
+	Path StorePath
+	// Origin is the store's: a Set's as given,
+	// [contract.OriginControllerWrite] for a write.
+	Origin contract.Origin
+	// Values are the attributes the call stores, as given: a Set's patch
+	// ([Patch.AttributeValues]) before its checks, a controller write's
+	// attribute and value as [Server.MatterWrite] received them. The
+	// map is the reaction's to read, not to change.
+	Values map[datatype.AttributeID]any
+}
+
+// StorePath is the path a store runs on ([StoreCall]).
+type StorePath uint8
+
+const (
+	// StoreSet is a host's Set: [Server.Set], [Server.SetAttributes],
+	// [Server.SetAttributesFrom], [Server.SetAttributesKept].
+	StoreSet StorePath = iota + 1
+	// StoreTx is a Set as a part of a host set: [Tx.SetAttributes],
+	// [Tx.SetAttributesKept].
+	StoreTx
+	// StoreWrite is a controller's write, [Server.MatterWrite]: the
+	// host's veto and the Sink run inside store, before the value is
+	// stored.
+	StoreWrite
+)
 
 // Server is a complete [contract.ClusterServer] for a cluster whose
 // server matter.js derives from the model alone — the case of
@@ -451,16 +497,17 @@ func (s *Server) peers(attrID datatype.AttributeID) (any, bool) {
 // db021da0: a name is noted only when its value differs). The version
 // advances once for the whole list ([writeCommit]).
 //
-// The write runs through the server's [Config.AroundStore], when set;
-// one the reaction refuses without an error changes nothing.
+// The write runs through the server's [Config.AroundStore], when set
+// ([StoreWrite]); one the reaction refuses changes nothing and is
+// answered with the reaction's error, FAILURE when it gave none.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if s.aroundStore == nil {
-		return s.matterWrite(ctx, attrID, value)
+		return s.matterWrite(ctx, attrID, value, nil)
 	}
 	changed := []datatype.AttributeID{}
-	err := s.around(ctx, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func() error {
+	err := s.around(ctx, StoreWrite, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func(keep func()) error {
 		var err error
-		changed, err = s.matterWrite(ctx, attrID, value)
+		changed, err = s.matterWrite(ctx, attrID, value, keep)
 		return err
 	})
 	if err != nil {
@@ -470,8 +517,9 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 }
 
 // matterWrite is [Server.MatterWrite] inside the server's
-// [Config.AroundStore].
-func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+// [Config.AroundStore]; keep, when not nil, is the reaction's step in the
+// hold that stores the value ([Server.storeWith]).
+func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func()) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
@@ -480,7 +528,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		return nil, err
 	}
 	if joined {
-		changed, _, err := s.writeIn(ctx, attrID, value, nil)
+		changed, _, err := s.writeIn(ctx, attrID, value, nil, keep)
 		return changed, err
 	}
 	settled := false
@@ -500,7 +548,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	}()
 	changed, wrote, err := func() ([]datatype.AttributeID, bool, error) {
 		defer s.leaveWindow(c)
-		return s.writeIn(context.WithValue(ctx, commitKey{}, c), attrID, value, c)
+		return s.writeIn(context.WithValue(ctx, commitKey{}, c), attrID, value, c, keep)
 	}()
 	settled = true
 	if s.leftForTests != nil {
@@ -532,8 +580,9 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // the host's veto and the Sink, and the store. wrote is false when the
 // write stored nothing of its own (refused, or the held value). own is the
 // commit of the window this write entered, nil for a write that joined an
-// open one.
-func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value any, own *writeCommit) (changed []datatype.AttributeID, wrote bool, err error) {
+// open one. keep, when not nil, runs in the hold that stores the value
+// ([Server.storeWith]); a write that stores nothing runs it not at all.
+func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value any, own *writeCommit, keep func()) (changed []datatype.AttributeID, wrote bool, err error) {
 	at := s.stateGen()
 	v, err := s.judgeWrite(attrID, value)
 	if err != nil {
@@ -579,7 +628,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		// A joined write's store: while the commit it joined is open,
 		// its notification joins that commit's ([Server.storeWith]).
 		for {
-			all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, nil, &at, nil)
+			all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, nil, &at, keep)
 			if !stale {
 				if notify != nil {
 					notify()
@@ -597,7 +646,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		s.commit = nil
 		earlier := own.changed
 		s.mu.Unlock()
-		all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, nil)
+		all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, keep)
 		if !stale {
 			if notify != nil {
 				own.notifies = append(own.notifies, notify)
@@ -751,27 +800,79 @@ func (s *Server) SetAttributesKept(origin contract.Origin, patch Patch, keep fun
 //
 //nolint:contextcheck // a Set carries no request: its reaction gets the background context ([AroundStore])
 func (s *Server) setAttributesKept(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
-	return s.around(context.Background(), origin, values, func() error {
-		return s.storeSet(tx, origin, values, keep)
+	path := StoreSet
+	if tx != nil {
+		path = StoreTx
+	}
+	return s.around(context.Background(), path, origin, values, func(reaction func()) error {
+		return s.storeSet(tx, origin, values, keepBoth(keep, reaction))
 	})
 }
 
-// errStoredTwice is store's answer to a second call ([AroundStore]).
-var errStoredTwice = errors.New("specserver: AroundStore called store twice")
-
-// around runs fn through the server's [AroundStore], when it has one.
-func (s *Server) around(ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, fn func() error) error {
-	if s.aroundStore == nil {
-		return fn()
+// keepBoth is a Set's keep step and then its reaction's, either nil.
+func keepBoth(keep, reaction func()) func() {
+	switch {
+	case keep == nil:
+		return reaction
+	case reaction == nil:
+		return keep
 	}
-	called := false
-	return s.aroundStore(ctx, origin, maps.Clone(values), func() error {
+	return func() {
+		keep()
+		reaction()
+	}
+}
+
+var (
+	// errStoredTwice is store's answer to a second call ([AroundStore]).
+	errStoredTwice = errors.New("specserver: AroundStore called store twice")
+	// errNotStored is a call's answer when its reaction returned nil
+	// without calling store ([AroundStore]).
+	errNotStored = errors.New("specserver: AroundStore returned without storing")
+)
+
+// around runs fn through the server's [AroundStore], when it has one:
+// fn's keep is the reaction's keep step, bound to the server's held
+// values, or nil. The call's error is the reaction's, joined with store's
+// when the reaction's does not carry it; errNotStored when the reaction
+// returned nil without calling store.
+func (s *Server) around(ctx context.Context, path StorePath, origin contract.Origin, values map[datatype.AttributeID]any, fn func(keep func()) error) error {
+	if s.aroundStore == nil {
+		return fn(nil)
+	}
+	var (
+		called   bool
+		storeErr error
+	)
+	err := s.aroundStore(ctx, StoreCall{Path: path, Origin: origin, Values: maps.Clone(values)}, func(keep func(stored Siblings)) error {
 		if called {
 			return errStoredTwice
 		}
 		called = true
-		return fn()
+		var held func()
+		if keep != nil {
+			held = func() { keep(s.heldLocked) }
+		}
+		storeErr = fn(held)
+		return storeErr
 	})
+	switch {
+	case !called && err == nil:
+		return errNotStored
+	case storeErr == nil || errors.Is(err, storeErr):
+		return err
+	case err == nil:
+		return storeErr
+	default:
+		return errors.Join(err, storeErr)
+	}
+}
+
+// heldLocked reads a value the server holds itself; the caller holds s.mu
+// (an [AroundStore] keep step).
+func (s *Server) heldLocked(attrID datatype.AttributeID) (any, bool) {
+	v, ok := s.values[attrID]
+	return v, ok
 }
 
 // storeSet is [Server.setAttributesKept] inside the server's

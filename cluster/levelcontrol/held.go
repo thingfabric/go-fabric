@@ -133,12 +133,12 @@ func (s *Server) applyStartUpLevel() {
 }
 
 // ErrFeatures is the refusal of a feature selection the server does not
-// serve: FQ in either variant, or a [PortConfig] with NoFeatures beside a
-// non-zero Features.
+// serve: FQ, in either variant.
 var ErrFeatures = errors.New("levelcontrol: feature selection not served")
 
 // ErrConfig is [New]'s refusal of a Config that is neither a
-// [HeldConfig] nor a [PortConfig] (a nil Config).
+// [HeldConfig] nor a [PortConfig]: a nil Config, or a pointer to a
+// variant (its method set holds the variant's, so it compiles).
 var ErrConfig = errors.New("levelcontrol: Config is neither a HeldConfig nor a PortConfig")
 
 // heldLevel is the [lvldef.LevelSource] a held server keeps its state in: the

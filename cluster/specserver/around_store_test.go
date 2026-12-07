@@ -18,8 +18,11 @@ import (
 
 // storeCall is one run of an AroundStore reaction.
 type storeCall struct {
+	path   specserver.StorePath
 	origin contract.Origin
 	ids    []datatype.AttributeID
+	// kept is the stored value the reaction's keep step read.
+	kept any
 }
 
 // aroundStorePaths is every exported method of *specserver.Server and
@@ -27,32 +30,33 @@ type storeCall struct {
 // "Tx.<name>": each stores Condition 41 (LastChangedTime 1000 for the
 // controller's write) and reports the origin it stores with.
 var aroundStorePaths = map[string]struct {
+	path   specserver.StorePath
 	origin contract.Origin
 	attr   datatype.AttributeID
 	store  func(srv *specserver.Server) error
 }{
-	"Server.Set": {contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
+	"Server.Set": {specserver.StoreSet, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
 		return srv.Set(hepa.AttrCondition, uint8(41))
 	}},
-	"Server.SetAttributes": {contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
+	"Server.SetAttributes": {specserver.StoreSet, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
 		return srv.SetAttributes(hepa.Patch{Condition: new(uint8(41))})
 	}},
-	"Server.SetAttributesFrom": {contract.OriginCommand, hepa.AttrCondition, func(srv *specserver.Server) error {
+	"Server.SetAttributesFrom": {specserver.StoreSet, contract.OriginCommand, hepa.AttrCondition, func(srv *specserver.Server) error {
 		return srv.SetAttributesFrom(contract.OriginCommand, hepa.Patch{Condition: new(uint8(41))})
 	}},
-	"Server.SetAttributesKept": {contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
+	"Server.SetAttributesKept": {specserver.StoreSet, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
 		return srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() {})
 	}},
-	"Server.MatterWrite": {contract.OriginControllerWrite, hepa.AttrLastChangedTime, func(srv *specserver.Server) error {
+	"Server.MatterWrite": {specserver.StoreWrite, contract.OriginControllerWrite, hepa.AttrLastChangedTime, func(srv *specserver.Server) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 		return err
 	}},
-	"Tx.SetAttributes": {contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
+	"Tx.SetAttributes": {specserver.StoreTx, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
 		tx := srv.Begin()
 		defer tx.Commit()
 		return tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))})
 	}},
-	"Tx.SetAttributesKept": {contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
+	"Tx.SetAttributesKept": {specserver.StoreTx, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
 		tx := srv.Begin()
 		defer tx.Commit()
 		return tx.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() {})
@@ -78,9 +82,10 @@ var aroundStoreNotStoring = []string{
 
 // TestAroundStoreRunsOnEveryStorePath (A78): every exported method of
 // *Server and *Tx is classified — a new one fails here until it is — and
-// every storing one runs the server's AroundStore once, with its origin
-// and the attribute it stores, around the store: the value is stored
-// inside the reaction's store call, not before it.
+// every storing one runs the server's AroundStore once, with its path, its
+// origin and the attribute it stores, around the store: the value is
+// stored inside the reaction's store call, not before it, and the
+// reaction's keep step reads it stored (review PR 2, C-1, C-3).
 func TestAroundStoreRunsOnEveryStorePath(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []reflect.Type{reflect.TypeFor[*specserver.Server](), reflect.TypeFor[*specserver.Tx]()} {
@@ -96,14 +101,16 @@ func TestAroundStoreRunsOnEveryStorePath(t *testing.T) {
 			t.Parallel()
 			var srv *specserver.Server
 			var calls []storeCall
-			srv = hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, origin contract.Origin, values map[datatype.AttributeID]any, store func() error) error {
-				ids := make([]datatype.AttributeID, 0, len(values))
-				for id := range values {
+			srv = hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, call specserver.StoreCall, store func(keep func(specserver.Siblings)) error) error {
+				ids := make([]datatype.AttributeID, 0, len(call.Values))
+				for id := range call.Values {
 					ids = append(ids, id)
 				}
-				calls = append(calls, storeCall{origin, ids})
+				calls = append(calls, storeCall{path: call.Path, origin: call.Origin, ids: ids})
 				before, _ := srv.Value(path.attr)
-				err := store()
+				err := store(func(stored specserver.Siblings) {
+					calls[len(calls)-1].kept, _ = stored(path.attr)
+				})
 				if after, _ := srv.Value(path.attr); reflect.DeepEqual(after, before) {
 					t.Errorf("%v not stored inside the reaction's store call", path.attr)
 				}
@@ -112,7 +119,8 @@ func TestAroundStoreRunsOnEveryStorePath(t *testing.T) {
 			if err := path.store(srv); err != nil {
 				t.Fatal(err)
 			}
-			want := []storeCall{{path.origin, []datatype.AttributeID{path.attr}}}
+			stored, _ := srv.Value(path.attr)
+			want := []storeCall{{path.path, path.origin, []datatype.AttributeID{path.attr}, stored}}
 			if !reflect.DeepEqual(calls, want) {
 				t.Fatalf("reaction calls %+v, want %+v", calls, want)
 			}
@@ -126,14 +134,14 @@ func TestAroundStoreRunsOnEveryStorePath(t *testing.T) {
 func TestAroundStoreRefuses(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("refused")
-	srv := hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, _ contract.Origin, values map[datatype.AttributeID]any, store func() error) error {
-		if values[hepa.AttrCondition] == uint8(42) {
+	srv := hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, call specserver.StoreCall, store func(func(specserver.Siblings)) error) error {
+		if call.Values[hepa.AttrCondition] == uint8(42) {
 			return refused
 		}
-		if err := store(); err != nil {
+		if err := store(nil); err != nil {
 			return err
 		}
-		if err := store(); err == nil {
+		if err := store(nil); err == nil {
 			t.Error("a second store call succeeded")
 		}
 		return nil
@@ -151,5 +159,79 @@ func TestAroundStoreRefuses(t *testing.T) {
 	}
 	if v, _ := srv.Value(hepa.AttrCondition); v != uint8(41) || told != 1 {
 		t.Fatalf("Condition %v, told %d; want 41, once", v, told)
+	}
+}
+
+// TestAroundStoreCannotReportUnstored (review PR 2, C-2): a reaction that
+// returns nil without calling store refuses the call — a Set errs, a
+// controller's write is answered with an error — and one that swallows
+// store's error returns it all the same; nothing is stored either way.
+func TestAroundStoreCannotReportUnstored(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	t.Run("not called", func(t *testing.T) {
+		t.Parallel()
+		srv := hepaServer(t, specserver.Config{AroundStore: func(context.Context, specserver.StoreCall, func(func(specserver.Siblings)) error) error {
+			return nil
+		}})
+		if err := srv.Set(hepa.AttrCondition, uint8(41)); err == nil {
+			t.Error("Set succeeded although the reaction did not store")
+		}
+		if changed, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err == nil {
+			t.Errorf("MatterWrite = %v, nil although the reaction did not store", changed)
+		}
+		if v, _ := srv.Value(hepa.AttrCondition); v != uint8(40) {
+			t.Errorf("Condition %v, want 40", v)
+		}
+	})
+	t.Run("error swallowed", func(t *testing.T) {
+		t.Parallel()
+		srv := hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, _ specserver.StoreCall, store func(func(specserver.Siblings)) error) error {
+			_ = store(nil)
+			return nil
+		}})
+		if err := srv.Set(hepa.AttrCondition, uint8(101)); !errors.Is(err, specserver.ErrInvalidValue) {
+			t.Errorf("Set of an out-of-range value = %v, want store's ErrInvalidValue", err)
+		}
+		if v, _ := srv.Value(hepa.AttrCondition); v != uint8(40) {
+			t.Errorf("Condition %v, want 40", v)
+		}
+	})
+	t.Run("reaction's own error joins store's", func(t *testing.T) {
+		t.Parallel()
+		own := errors.New("own")
+		srv := hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, _ specserver.StoreCall, store func(func(specserver.Siblings)) error) error {
+			_ = store(nil)
+			return own
+		}})
+		err := srv.Set(hepa.AttrCondition, uint8(101))
+		if !errors.Is(err, own) || !errors.Is(err, specserver.ErrInvalidValue) {
+			t.Errorf("Set = %v, want the reaction's error and store's", err)
+		}
+	})
+}
+
+// TestAroundStoreKeepOrder: the reaction's keep step runs in the hold that
+// stores, after a SetAttributesKept call's own keep and before any change
+// listener is told; a refused store runs neither.
+func TestAroundStoreKeepOrder(t *testing.T) {
+	t.Parallel()
+	var order []string
+	srv := hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, _ specserver.StoreCall, store func(func(specserver.Siblings)) error) error {
+		return store(func(specserver.Siblings) { order = append(order, "reaction") })
+	}})
+	srv.OnAttributeChange(func(contract.Change) { order = append(order, "told") })
+	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() { order = append(order, "keep") }); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"keep", "reaction", "told"}; !slices.Equal(order, want) {
+		t.Fatalf("order %v, want %v", order, want)
+	}
+	order = nil
+	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, func() { order = append(order, "keep") }); err == nil {
+		t.Fatal("an out-of-range Set succeeded")
+	}
+	if len(order) != 0 {
+		t.Fatalf("a refused store ran %v", order)
 	}
 }

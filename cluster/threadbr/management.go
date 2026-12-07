@@ -367,10 +367,15 @@ func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (an
 	s.running = cancel
 	s.mu.Unlock()
 	dataset := slices.Clone(req.ActiveDataset)
-	s.life.Go(func() {
+	if err := s.life.Go(func() {
 		defer cancel()
 		s.complete(a.seq, s.br.SetActiveDataset(run, dataset))
-	})
+	}); err != nil {
+		// A server closed meanwhile (MatterClose) starts no activation:
+		// the request is answered as one Close cancelled.
+		cancel()
+		s.complete(a.seq, err)
+	}
 	select {
 	case status := <-a.result:
 		s.refreshAfter(ctx)

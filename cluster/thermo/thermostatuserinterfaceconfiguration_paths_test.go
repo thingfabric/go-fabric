@@ -34,6 +34,11 @@ var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.K
 	"ThermostatUIServer.SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
+	// A host Set with the controller-write origin is a Set all the same
+	// (StorePath, review PR 2, C-3): it reaches no Sink, so it saves first.
+	"ThermostatUIServer.SetAttributesFrom(OriginControllerWrite)": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
+		return srv.SetAttributesFrom(contract.OriginControllerWrite, specbase.Values{tsuic.AttrKeypadLockout: v})
+	},
 	"ThermostatUIServer.SetAttributesKept": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		return srv.SetAttributesKept(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v}, func() {})
 	},

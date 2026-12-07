@@ -204,7 +204,11 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 //
 // A device-side store that sets KeypadLockout saves it to the Settings
 // first, as a controller's write is saved (persistingSink): a failed save
-// refuses the call and nothing is stored (R2-P6-store-1563).
+// refuses the call and nothing is stored (R2-P6-store-1563). Which of the
+// two the store is, the call's path says ([specserver.StoreWrite]: the
+// Sink runs inside store), not its origin: a host Set may carry
+// [contract.OriginControllerWrite] and still reaches no Sink (review PR 2,
+// C-3).
 //
 // The save slot is not held while the value is stored: the store tells
 // the change listeners on the caller's goroutine, and a listener that sets
@@ -216,14 +220,14 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 // (R2-C2-store-1555). When the store refuses the call, the same step puts
 // the served KeypadLockout back into the Settings. A failed save after a
 // controller's write is logged; the next save of the setting corrects it.
-func (s *ThermostatUIServer) aroundStore(ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, store func() error) error {
-	given, ok := values[tsuic.AttrKeypadLockout]
+func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+	given, ok := call.Values[tsuic.AttrKeypadLockout]
 	if !ok {
-		return store()
+		return store(nil)
 	}
-	if origin == contract.OriginControllerWrite {
+	if call.Path == specserver.StoreWrite {
 		// persistingSink saved the write before its store.
-		if err := store(); err != nil {
+		if err := store(nil); err != nil {
 			return err
 		}
 		if serr := s.settleKeypad(ctx); serr != nil {
@@ -241,7 +245,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, origin contract.Or
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
-	if err := store(); err != nil {
+	if err := store(nil); err != nil {
 		if rerr := s.settleKeypad(ctx); rerr != nil {
 			return errors.Join(err, fmt.Errorf("thermostatuserinterfaceconfiguration: restore KeypadLockout: %w", rerr))
 		}

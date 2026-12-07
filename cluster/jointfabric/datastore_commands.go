@@ -103,10 +103,16 @@ func (d *Datastore) commandTable() map[datatype.CommandID]specserver.CommandHand
 				return err
 			}
 			bg, cancel := d.life.Detach(rctx)
-			d.life.Go(func() {
+			if err := d.life.Go(func() {
 				defer cancel()
 				_ = d.runRefresh(bg, r.NodeId)
-			})
+			}); err != nil {
+				// A server closed meanwhile (MatterClose) runs no refresh:
+				// it ends here, as Close would have ended it.
+				cancel()
+				d.endRefresh()
+				return err
+			}
 			return nil
 		}),
 		dsdef.CmdUpdateNode: handler("UpdateNode", func(ctx context.Context, r dsdef.UpdateNodeRequest) error { // :564-584

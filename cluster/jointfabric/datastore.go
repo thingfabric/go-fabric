@@ -493,10 +493,15 @@ func (d *Datastore) doAsync(ctx context.Context, fn func(pushes *[]pushFn) error
 	}
 	if len(pushes) > 0 {
 		bg, cancel := d.life.Detach(pctx)
-		d.life.Go(func() {
+		if err := d.life.Go(func() {
 			defer cancel()
 			_ = runPushes(bg, pushes)
-		})
+		}); err != nil {
+			// A server closed meanwhile (MatterClose) starts no push: the
+			// change stands, its pushes end as Close would have ended
+			// them.
+			cancel()
+		}
 	}
 	return nil
 }

@@ -410,14 +410,28 @@ func (q *endQueue) dropFabric(fabric datatype.FabricIndex) {
 // deliver queues a reserved End and starts the sender when none runs. The
 // End keeps ctx's values and runs under the provider's own context, not
 // ctx's cancellation: it outlives the request that caused it.
+//
+// A provider closed meanwhile (MatterClose) starts no sender: the queued
+// Ends are dropped and their reservations released, as Close ends them.
 func (q *endQueue) deliver(ctx context.Context, end pendingEnd) {
 	detached, cancel := q.life.Detach(ctx)
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	q.queue = append(q.queue, queuedEnd{ctx: detached, cancel: cancel, end: end})
-	if !q.running {
-		q.running = true
-		q.life.Go(q.run)
+	if q.running {
+		q.mu.Unlock()
+		return
+	}
+	q.running = true
+	if q.life.Go(q.run) == nil {
+		q.mu.Unlock()
+		return
+	}
+	dropped := q.queue
+	q.queue, q.running = nil, false
+	q.mu.Unlock()
+	for _, e := range dropped {
+		e.cancel()
+		q.release(e.end.fabric)
 	}
 }
 
