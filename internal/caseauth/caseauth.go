@@ -17,9 +17,9 @@ import (
 
 // IsCASE reports whether the request behind ctx arrived over a CASE
 // session: its subject ([contract.SubjectOf]) has the CASE auth mode, a
-// fabric and a node. A PASE session, a group message, the node itself and
-// a request whose subject was never stated are not.
+// fabric in 1..254 and a node. A PASE session, a group message, the node
+// itself and a request whose subject was never stated are not.
 func IsCASE(ctx context.Context) bool {
 	s := contract.SubjectOf(ctx)
-	return s.AuthMode == contract.AuthModeCASE && s.Fabric != 0 && s.NodeID != 0
+	return s.AuthMode == contract.AuthModeCASE && s.Fabric.IsValid() && s.NodeID != 0
 }

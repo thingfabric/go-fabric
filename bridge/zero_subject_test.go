@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -65,4 +66,23 @@ func TestZeroSubjectIsRefusedByTheBridgeGates(t *testing.T) {
 			t.Errorf("control: readAuthorizedResults(CASE) = %+v, want the result", got)
 		}
 	})
+}
+
+// TestSessionSubjectNamesCASEOnlyWithAFabricAndANode: a session that is not
+// PASE is CASE only when it names a fabric in 1..254 and a peer node;
+// otherwise it has no subject (L2 of the W5 B7 fact note).
+func TestSessionSubjectNamesCASEOnlyWithAFabricAndANode(t *testing.T) {
+	t.Parallel()
+	b := newACLTestBridge(t, &aclStoreFake{})
+	b.mu.Lock()
+	b.sessions = sessionTable{7: {1, 0x1111}, 8: {0, 0x2222}, 9: {255, 0x3333}, 10: {1, 0}}
+	b.mu.Unlock()
+	if got := b.sessionSubject(7, true); got.AuthMode != contract.AuthModeCASE || got.Fabric != 1 || got.NodeID != 0x1111 || !got.FabricFiltered {
+		t.Errorf("sessionSubject(7) = %+v, want CASE on fabric 1 for node 0x1111", got)
+	}
+	for _, sid := range []datatype.SessionID{8, 9, 10, 11} {
+		if got := b.sessionSubject(sid, true); got.AuthMode != contract.AuthModeNone || got.Fabric != 0 || got.NodeID != 0 {
+			t.Errorf("sessionSubject(%d) = %+v, want the zero subject", sid, got)
+		}
+	}
 }

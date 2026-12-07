@@ -14,7 +14,9 @@ import (
 // fabric — and the CASE auth mode for any other secure session, with the
 // session's fabric, the peer's node id and CATs, this node's id on that
 // fabric, and the request's FabricFiltered flag. An unsecured session
-// (sessionID 0) has no subject: the zero value, which every gate refuses.
+// (sessionID 0), and a session that is not PASE and names no fabric in
+// 1..254 or no peer node, has no subject: the zero value, which every gate
+// refuses.
 //
 // The bridge hands the subject to the im handlers as a parameter and
 // carries it between its own steps of one interaction in the context
@@ -29,6 +31,14 @@ func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered boo
 		s.AuthMode = contract.AuthModePASE
 	}
 	s.NodeID, s.CATs = b.resolveSessionSubject(sessionID)
+	if !s.IsPASE() && (!s.Fabric.IsValid() || s.NodeID == 0) {
+		// Not a commissioning session, and the session names no fabric
+		// or no peer node: nothing says it is CASE. matter.js refuses a
+		// node subject without a fabric (FabricAccessControl.ts:337-341
+		// at db91886c), connectedhomeip leaves the descriptor at kNone
+		// (src/access/SubjectDescriptor.h:35-36 at 6170af84).
+		return contract.Subject{}
+	}
 	s.LocalNodeID = b.localNodeIDFor(sessionID, s.Fabric)
 	return s
 }

@@ -27,6 +27,7 @@ func TestIsCASE(t *testing.T) {
 		"group":           {with(contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 3, Group: contract.GroupSubject{GroupID: 1}}), false},
 		"no node subject": {with(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}), false},
 		"no fabric":       {with(contract.Subject{AuthMode: contract.AuthModeCASE, NodeID: 0x77}), false},
+		"fabric 255":      {with(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 255, NodeID: 0x77}), false},
 		"the node itself": {with(contract.InternalSubject()), false},
 		"no auth mode":    {with(contract.Subject{Fabric: 3, NodeID: 0x77}), false},
 		"no subject":      {context.Background(), false},
