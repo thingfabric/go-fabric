@@ -71,6 +71,30 @@
 // else from the repository, so a host that implements the port contracts
 // gains no other dependency.
 //
+// # Aliases and facade signatures
+//
+// ADR 0025 principle 3 — every type in a facade signature belongs to the
+// facade — is two tests over the "aliases" and "facade_signatures" entries
+// of layers.json (wave v0.36.0, C7). [TestAliasesOnlyInFacadePackages] reads
+// every non-test file of the repository, nested modules and every build tag
+// included, and fails on an exported type alias whose right-hand side names
+// another package's type outside the packages "allowed" lists (node,
+// controller, device, controller/client: owner decision C-O3), "alias
+// outside the facade: pkg.Name = target (file:line)". Such an alias is a
+// second name for a type; outside a role's facade a type has one, the
+// declaring package's. [TestFacadeSignaturesNameNoLowerType] type-checks the
+// "packages" (node, controller) and fails on every exported function,
+// method, field, variable or constant whose type names a type that is not
+// the package's own, the standard library's or of a "vocabulary" package,
+// "facade signature names a lower type: pkg.Where names lower.Type". The fix
+// is an alias in the facade package, documented with the type it names, and
+// the signature spelled with it; the alias is how the facade owns the type.
+// Fields and methods another package declares (an embedded interface's
+// methods, the fields of a lower struct a facade type is defined over) are
+// that package's signatures and are not judged, as an alias's target is
+// not. Both entries take an "except" list, each item exact and with a
+// reason, and report an exception that no longer matches as stale.
+//
 // # Changing the rules
 //
 // An exception needs a reason and is added only in the commit that explains

@@ -20,5 +20,16 @@
   "forbidden": [
     {"from": ["bridge/...", "node/...", "device/...", "endpoint/..."], "to": ["controller/..."], "except": [{"package": "bridge/bridgetest", "reason": "test support layer (support), not the bridge role: its Commissioner wires the module's own controller (controller/ca, controller/commissioner, controller/attestation's test store) to commission a device under test over the wire (bridge/bridgetest/commissioner.go); no non-test package of bridge, node, device or endpoint depends on it, so the role code stays off controller/ (decision 583)"}], "reason": "ADR 0020 decision 1, controller/ is a sibling of bridge/, node/, device/ and endpoint/ and every package below them (decisions 556, 583), judged on their transitive non-test dependencies (decision 601); test files are not held to it"},
     {"from": ["bridge"], "to": ["client/..."], "reason": "ADR 0032, wave v0.36.0 E18 (#172): the bridge reaches the client machinery only through its ports — node attaches client/discovery's DNS-SD cache, which implements the bridge's OperationalResolver, through AttachOperationalResolver — so the role does not depend on client/; test files are not held to it"}
-  ]
+  ],
+  "aliases": {
+    "allowed": ["node", "controller", "device", "controller/client"],
+    "except": [],
+    "reason": "ADR 0025 principle 3, wave v0.36.0 C7 (E1, owner decision C-O3): an exported alias of another package's type is a second name for it, and a second name belongs only where a role's facade owns its vocabulary — node and controller, and beside them device (the product package, ADR 0025 principle 1) and controller/client (the controller's read and write types); everywhere else a type has one name, the declaring package's"
+  },
+  "facade_signatures": {
+    "packages": ["node", "controller"],
+    "vocabulary": ["node/...", "controller", "controller/client", "device/...", "contract", "datatype", "cluster/spec/..."],
+    "except": [],
+    "reason": "ADR 0025 principle 3, wave v0.36.0 C7 (E1): every type in a facade signature belongs to the facade — its own type, an alias it owns and documents, or a type of the facade packages (ADR 0025: node, device, contract, the generated cluster packages, controller with controller/client; datatype, the identifiers contract names) — so a host reads the facade without importing a lower package; a lower type reaches it only under a facade name"
+  }
 }
