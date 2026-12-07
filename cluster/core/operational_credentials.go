@@ -1771,57 +1771,60 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 // InvokePrivilege: every OperationalCredentials command requires Administer (5) per
 // Matter §11.18 (access "A" / "F A"). Mirrors matter.js
 // packages/model/src/standard/elements/operational-credentials.element.ts.
-func (o *OperationalCredentials) MatterDescribe() contract.ClusterDescription {
-	return contract.ClusterDescription{
-		ID:           opcredsClusterID,
-		FilteredRead: true,
-		Attributes: []datatype.AttributeID{
-			opcredsAttrNOCs,
-			opcredsAttrFabrics,
-			opcredsAttrSupportedFabrics,
-			opcredsAttrCommissionedFabrics,
-			opcredsAttrTrustedRootCertificates,
-			opcredsAttrCurrentFabricIndex,
-			cluster.AttrGlobalFeatureMap,
-			cluster.AttrGlobalClusterRevision,
-			cluster.AttrGlobalGeneratedCommandList,
-			cluster.AttrGlobalAcceptedCommandList,
-			cluster.AttrGlobalAttributeList,
-		},
-		AcceptedCommands: []datatype.CommandID{
-			opcredsCmdAttestationRequest,          // 0x00
-			opcredsCmdCertificateChainRequest,     // 0x02
-			opcredsCmdCSRRequest,                  // 0x04
-			opcredsCmdAddNOC,                      // 0x06
-			opcredsCmdUpdateNOC,                   // 0x07
-			opcredsCmdUpdateFabricLabel,           // 0x09
-			opcredsCmdRemoveFabric,                // 0x0A
-			opcredsCmdAddTrustedRootCertificate,   // 0x0B
-			opcredsCmdSetVidVerificationStatement, // 0x0C
-			opcredsCmdSignVidVerificationRequest,  // 0x0D
-		},
-		GeneratedCommands: []datatype.CommandID{
-			opcredsCmdAttestationResponse,         // 0x01
-			opcredsCmdCertificateChainResponse,    // 0x03
-			opcredsCmdCSRResponse,                 // 0x05
-			opcredsCmdNOCResponse,                 // 0x08
-			opcredsCmdSignVidVerificationResponse, // 0x0E
-		},
-		Reportable:    []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex},
-		ReadPrivilege: map[datatype.AttributeID]uint8{opcredsAttrNOCs: contract.PrivilegeAdminister},
-		InvokePrivilege: map[datatype.CommandID]uint8{
-			opcredsCmdAttestationRequest:          contract.PrivilegeAdminister,
-			opcredsCmdCertificateChainRequest:     contract.PrivilegeAdminister,
-			opcredsCmdCSRRequest:                  contract.PrivilegeAdminister,
-			opcredsCmdAddNOC:                      contract.PrivilegeAdminister,
-			opcredsCmdUpdateNOC:                   contract.PrivilegeAdminister,
-			opcredsCmdUpdateFabricLabel:           contract.PrivilegeAdminister,
-			opcredsCmdRemoveFabric:                contract.PrivilegeAdminister,
-			opcredsCmdAddTrustedRootCertificate:   contract.PrivilegeAdminister,
-			opcredsCmdSetVidVerificationStatement: contract.PrivilegeAdminister,
-			opcredsCmdSignVidVerificationRequest:  contract.PrivilegeAdminister,
-		},
-	}
+func (*OperationalCredentials) MatterDescribe() contract.ClusterDescription {
+	return opcredsDescription
+}
+
+// opcredsDescription is [OperationalCredentials.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
+var opcredsDescription = contract.ClusterDescription{
+	ID:           opcredsClusterID,
+	FilteredRead: true,
+	Attributes: []datatype.AttributeID{
+		opcredsAttrNOCs,
+		opcredsAttrFabrics,
+		opcredsAttrSupportedFabrics,
+		opcredsAttrCommissionedFabrics,
+		opcredsAttrTrustedRootCertificates,
+		opcredsAttrCurrentFabricIndex,
+		cluster.AttrGlobalFeatureMap,
+		cluster.AttrGlobalClusterRevision,
+		cluster.AttrGlobalGeneratedCommandList,
+		cluster.AttrGlobalAcceptedCommandList,
+		cluster.AttrGlobalAttributeList,
+	},
+	AcceptedCommands: []datatype.CommandID{
+		opcredsCmdAttestationRequest,          // 0x00
+		opcredsCmdCertificateChainRequest,     // 0x02
+		opcredsCmdCSRRequest,                  // 0x04
+		opcredsCmdAddNOC,                      // 0x06
+		opcredsCmdUpdateNOC,                   // 0x07
+		opcredsCmdUpdateFabricLabel,           // 0x09
+		opcredsCmdRemoveFabric,                // 0x0A
+		opcredsCmdAddTrustedRootCertificate,   // 0x0B
+		opcredsCmdSetVidVerificationStatement, // 0x0C
+		opcredsCmdSignVidVerificationRequest,  // 0x0D
+	},
+	GeneratedCommands: []datatype.CommandID{
+		opcredsCmdAttestationResponse,         // 0x01
+		opcredsCmdCertificateChainResponse,    // 0x03
+		opcredsCmdCSRResponse,                 // 0x05
+		opcredsCmdNOCResponse,                 // 0x08
+		opcredsCmdSignVidVerificationResponse, // 0x0E
+	},
+	Reportable:    []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex},
+	ReadPrivilege: map[datatype.AttributeID]uint8{opcredsAttrNOCs: contract.PrivilegeAdminister},
+	InvokePrivilege: map[datatype.CommandID]uint8{
+		opcredsCmdAttestationRequest:          contract.PrivilegeAdminister,
+		opcredsCmdCertificateChainRequest:     contract.PrivilegeAdminister,
+		opcredsCmdCSRRequest:                  contract.PrivilegeAdminister,
+		opcredsCmdAddNOC:                      contract.PrivilegeAdminister,
+		opcredsCmdUpdateNOC:                   contract.PrivilegeAdminister,
+		opcredsCmdUpdateFabricLabel:           contract.PrivilegeAdminister,
+		opcredsCmdRemoveFabric:                contract.PrivilegeAdminister,
+		opcredsCmdAddTrustedRootCertificate:   contract.PrivilegeAdminister,
+		opcredsCmdSetVidVerificationStatement: contract.PrivilegeAdminister,
+		opcredsCmdSignVidVerificationRequest:  contract.PrivilegeAdminister,
+	},
 }
 
 func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, fields any) (any, error) {

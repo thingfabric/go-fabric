@@ -1378,7 +1378,7 @@ func (a *AccessControl) MatterInvoke(_ context.Context, cmdID datatype.CommandID
 // so wildcard reads expand correctly. Returns the full attribute set
 // EXCLUDING the universal globals (FeatureMap, ClusterRevision) —
 // the dispatcher merges those automatically.
-func (a *AccessControl) describeAttributes() []datatype.AttributeID {
+func describeAccessControlAttributes(auxiliary bool) []datatype.AttributeID {
 	attrs := []datatype.AttributeID{
 		accessControlAttrACL,
 		accessControlAttrExtension,
@@ -1386,10 +1386,10 @@ func (a *AccessControl) describeAttributes() []datatype.AttributeID {
 		accessControlAttrTargetsPerAccessControl,
 		accessControlAttrAccessControlEntriesPerFabric,
 	}
-	if a.auxiliaryEnabled() {
+	if auxiliary {
 		attrs = append(attrs, accessControlAttrAuxiliaryACL)
 	}
-	return attrs
+	return slices.Clip(attrs)
 }
 
 // The description's Events ([contract.ClusterDescription]) so the
@@ -1399,12 +1399,12 @@ func (a *AccessControl) describeAttributes() []datatype.AttributeID {
 // packages/model/src/standard/elements/access-control.element.ts:77-88
 // and chip's AccessControl cluster server (spec §9.10.7). The Extension
 // write emits it ([AccessControl.MatterWrite]).
-func (a *AccessControl) describeEvents() []datatype.EventID {
+func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 	events := []datatype.EventID{accessControlEventEntryChanged, accessControlEventExtensionChanged}
-	if a.auxiliaryEnabled() {
+	if auxiliary {
 		events = append(events, accessControlEventAuxiliaryAccessUpd)
 	}
-	return events
+	return slices.Clip(events)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -1438,11 +1438,24 @@ func (a *AccessControl) describeEvents() []datatype.EventID {
 // §9.10.5.3 (access "RW … A"). Mirrors matter.js
 // packages/model/src/standard/elements/access-control.element.ts:28,32.
 func (a *AccessControl) MatterDescribe() contract.ClusterDescription {
+	if a.auxiliaryEnabled() {
+		return accessControlDescriptions[1]
+	}
+	return accessControlDescriptions[0]
+}
+
+// accessControlDescriptions are [AccessControl.MatterDescribe]'s two
+// values, built once: [0] without the auxiliary ACL, [1] with it
+// (AccessControl.auxiliaryEnabled).
+var accessControlDescriptions = [2]contract.ClusterDescription{describeAccessControl(false), describeAccessControl(true)}
+
+// describeAccessControl builds one of [accessControlDescriptions].
+func describeAccessControl(auxiliary bool) contract.ClusterDescription {
 	return contract.ClusterDescription{
 		ID:           accessControlClusterID,
 		FilteredRead: true,
-		Attributes:   a.describeAttributes(),
-		Events:       a.describeEvents(),
+		Attributes:   describeAccessControlAttributes(auxiliary),
+		Events:       describeAccessControlEvents(auxiliary),
 		Reportable:   []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension},
 		ReadPrivilege: map[datatype.AttributeID]uint8{
 			accessControlAttrACL:          accessControlPrivilegeAdminister,

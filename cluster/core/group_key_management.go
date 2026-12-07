@@ -1270,40 +1270,43 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // InvokePrivilege: every GroupKeyManagement command requires Administer (5) per Matter
 // §11.2.10 (access "F A"). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:48,54,65,71.
-func (g *GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
-	return contract.ClusterDescription{
-		ID:           groupKeyMgmtClusterID,
-		FilteredRead: true,
-		Attributes: []datatype.AttributeID{
-			groupKeyMgmtAttrGroupKeyMap,
-			groupKeyMgmtAttrGroupTable,
-			groupKeyMgmtAttrMaxGroupsPerFabric,
-			groupKeyMgmtAttrMaxGroupKeysPerFabric,
-			cluster.AttrGlobalFeatureMap,
-			cluster.AttrGlobalClusterRevision,
-			cluster.AttrGlobalGeneratedCommandList,
-			cluster.AttrGlobalAcceptedCommandList,
-			cluster.AttrGlobalAttributeList,
-		},
-		AcceptedCommands: []datatype.CommandID{
-			groupKeyMgmtCmdKeySetWrite,          // 0x00
-			groupKeyMgmtCmdKeySetRead,           // 0x01
-			groupKeyMgmtCmdKeySetRemove,         // 0x03
-			groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
-		},
-		GeneratedCommands: []datatype.CommandID{
-			groupKeyMgmtCmdKeySetReadResponse,       // 0x02
-			groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
-		},
-		Reportable:     []datatype.AttributeID{groupKeyMgmtAttrGroupTable},
-		WritePrivilege: map[datatype.AttributeID]uint8{groupKeyMgmtAttrGroupKeyMap: contract.PrivilegeManage},
-		InvokePrivilege: map[datatype.CommandID]uint8{
-			groupKeyMgmtCmdKeySetWrite:          contract.PrivilegeAdminister,
-			groupKeyMgmtCmdKeySetRead:           contract.PrivilegeAdminister,
-			groupKeyMgmtCmdKeySetRemove:         contract.PrivilegeAdminister,
-			groupKeyMgmtCmdKeySetReadAllIndices: contract.PrivilegeAdminister,
-		},
-	}
+func (*GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
+	return groupKeyMgmtDescription
+}
+
+// groupKeyMgmtDescription is [GroupKeyManagement.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
+var groupKeyMgmtDescription = contract.ClusterDescription{
+	ID:           groupKeyMgmtClusterID,
+	FilteredRead: true,
+	Attributes: []datatype.AttributeID{
+		groupKeyMgmtAttrGroupKeyMap,
+		groupKeyMgmtAttrGroupTable,
+		groupKeyMgmtAttrMaxGroupsPerFabric,
+		groupKeyMgmtAttrMaxGroupKeysPerFabric,
+		cluster.AttrGlobalFeatureMap,
+		cluster.AttrGlobalClusterRevision,
+		cluster.AttrGlobalGeneratedCommandList,
+		cluster.AttrGlobalAcceptedCommandList,
+		cluster.AttrGlobalAttributeList,
+	},
+	AcceptedCommands: []datatype.CommandID{
+		groupKeyMgmtCmdKeySetWrite,          // 0x00
+		groupKeyMgmtCmdKeySetRead,           // 0x01
+		groupKeyMgmtCmdKeySetRemove,         // 0x03
+		groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
+	},
+	GeneratedCommands: []datatype.CommandID{
+		groupKeyMgmtCmdKeySetReadResponse,       // 0x02
+		groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
+	},
+	Reportable:     []datatype.AttributeID{groupKeyMgmtAttrGroupTable},
+	WritePrivilege: map[datatype.AttributeID]uint8{groupKeyMgmtAttrGroupKeyMap: contract.PrivilegeManage},
+	InvokePrivilege: map[datatype.CommandID]uint8{
+		groupKeyMgmtCmdKeySetWrite:          contract.PrivilegeAdminister,
+		groupKeyMgmtCmdKeySetRead:           contract.PrivilegeAdminister,
+		groupKeyMgmtCmdKeySetRemove:         contract.PrivilegeAdminister,
+		groupKeyMgmtCmdKeySetReadAllIndices: contract.PrivilegeAdminister,
+	},
 }
 
 // max64BitTime mirrors matter.js MAX_64BIT_TIME

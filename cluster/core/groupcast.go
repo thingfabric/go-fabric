@@ -456,32 +456,33 @@ func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, 
 //
 // InvokePrivilege: JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
 // ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
-func (g *Groupcast) MatterDescribe() contract.ClusterDescription {
-	return contract.ClusterDescription{
-		ID:           GroupcastClusterID,
-		FilteredRead: true,
-		Attributes: []datatype.AttributeID{
-			groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
-			groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
-		},
-		AcceptedCommands: []datatype.CommandID{
-			groupcastCmdJoinGroup, groupcastCmdLeaveGroup, groupcastCmdUpdateGroupKey,
-			groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting,
-		},
-		GeneratedCommands: []datatype.CommandID{groupcastCmdLeaveGroupResponse},
-		Events:            []datatype.EventID{groupcastEventGroupcastTesting},
-		Reportable: []datatype.AttributeID{
-			groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
-			groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
-		},
-		InvokePrivilege: map[datatype.CommandID]uint8{
-			groupcastCmdJoinGroup:             contract.PrivilegeManage,
-			groupcastCmdLeaveGroup:            contract.PrivilegeManage,
-			groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,
-			groupcastCmdConfigureAuxiliaryACL: contract.PrivilegeAdminister,
-			groupcastCmdGroupcastTesting:      contract.PrivilegeAdminister,
-		},
-	}
+func (*Groupcast) MatterDescribe() contract.ClusterDescription { return groupcastDescription }
+
+// groupcastDescription is [Groupcast.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
+var groupcastDescription = contract.ClusterDescription{
+	ID:           GroupcastClusterID,
+	FilteredRead: true,
+	Attributes: []datatype.AttributeID{
+		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
+		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
+	},
+	AcceptedCommands: []datatype.CommandID{
+		groupcastCmdJoinGroup, groupcastCmdLeaveGroup, groupcastCmdUpdateGroupKey,
+		groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting,
+	},
+	GeneratedCommands: []datatype.CommandID{groupcastCmdLeaveGroupResponse},
+	Events:            []datatype.EventID{groupcastEventGroupcastTesting},
+	Reportable: []datatype.AttributeID{
+		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
+		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
+	},
+	InvokePrivilege: map[datatype.CommandID]uint8{
+		groupcastCmdJoinGroup:             contract.PrivilegeManage,
+		groupcastCmdLeaveGroup:            contract.PrivilegeManage,
+		groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,
+		groupcastCmdConfigureAuxiliaryACL: contract.PrivilegeAdminister,
+		groupcastCmdGroupcastTesting:      contract.PrivilegeAdminister,
+	},
 }
 
 // MatterInvoke implements [contract.ClusterServer]. Every command is
