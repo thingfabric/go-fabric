@@ -6975,13 +6975,34 @@ handlers with their statuses and events (`HandleSetTrustedTimeSource`
 :1216-1243, `HandleSetDefaultNTP` :1246-1275), LocalTime, fabric removal
 and persistence through `store.Settings` (chip's `TimeSyncDataProvider.h:58-75`).
 The features are off by default and `FeatureMap` is the host's selection.
-Three edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
+Two edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
 from the request constraint before chip's RESOURCE_EXHAUSTED check
 (:1168-1171) can; an IPv4 NTP address counts as a domain, as in chip's
-default delegate; no DSTTableEmpty at startup: chip clears the DST list
-and emits the event when the stored list does not load (`:348-351`,
-`ClearDSTOffset` `:824-828`), here a list that does not load reads empty
-without an event.
+default delegate.
+
+DSTTableEmpty at start follows chip (decision A42,
+`notes/review/fact-w4-b6.md` §A42). chip's `Startup` clears the DST list
+when it does not load (`:348-351` → `ClearDSTOffset` `:824-830`: list
+emptied, key deleted, DSTTableEmpty, no attribute report), and the load
+fails on a missing key (`TimeSyncDataProvider.cpp:182-214`; chip's own
+`TestDSTOffsetEmpty`, `src/app/tests/TestTimeSyncDataProvider.cpp:258-268`);
+chip stores no empty list — SetDSTOffset with none and the expiry of the
+last entry clear it (`:761-764`, `:986-990`) and the clear deletes the
+key (`:827`) — so it emits the event at every start without DST offsets.
+Here each start of the server with TZ (`MatterStart`, or the first use
+through `runLocked`; not the fabric reconcile's load) whose list is empty
+after the load emits it without a report: nothing stored, `[]` stored, a
+store error, a value that does not decode or one the load's checks drop.
+The node's UTC is not asked, as chip's `Startup` asks none. One
+difference: chip deletes a stored value that does not load (`:827`), here
+it stays stored — the next start reads it as empty and reports it again,
+as chip's next start does with the key gone, and the next SetDSTOffset
+replaces it; a read error does not overwrite what may still be valid. A
+stored list over two entries is cut, not cleared (review II,
+R2-P6-store-1267), where chip's load fails (`TimeSyncDataProvider.cpp:198-199`).
+Pinned by `cluster/core:TestTimeSyncStartReportsAnEmptyDSTList`,
+`TestTimeSyncStartEventOncePerStart`, `TestTimeSyncStartEventFirstOnFirstUse`,
+`TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad`.
 
 Transitions by timer, not in the read (decision A37, W4/B6 Fable
 reading). chip settles the time-zone and DST transitions in the LocalTime
