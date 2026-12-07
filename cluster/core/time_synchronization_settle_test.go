@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -86,5 +87,49 @@ func TestTimeSyncRefusedDSTCutStillSettlesTheTimeZone(t *testing.T) {
 	}
 	if n := clk.Pending(); n > 1 {
 		t.Errorf("%d timers armed after the settling, want at most one", n)
+	}
+}
+
+// TestTimeSyncUsableWithoutMatterStart (B6 Nachlese N4c): a server used
+// without a bridge — no MatterStart — loads the stored state on its first
+// command and sets the transition timer, as contract.Lifecycle asks of a
+// server used before MatterStart; a later MatterStart does not load over
+// what the command set.
+func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h := uint64(time.Hour / time.Microsecond)
+	stored := `[{"offset":7200,"validAt":0,"name":"Stored"}]`
+	st := &dstRefusingSettings{m: map[string]string{"timesync.time_zone": stored}}
+	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk := clocktest.New(tsNow)
+	srv.SetClock(clk)
+	rec := &tsEvents{}
+	srv.SetMatterEventEmitter(rec)
+	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
+
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: []tsdef.DSTOffsetStruct{{Offset: 3600, ValidStarting: epochUs(tsNow), ValidUntil: spec.ValueOf(epochUs(tsNow) + h)}}}); err != nil {
+		t.Fatal(err)
+	}
+	if tz, _ := srv.MatterRead(ctx, tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 || tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != 7200 {
+		t.Errorf("TimeZone %v after the first command, want the stored zone loaded", tz)
+	}
+	if n := clk.Pending(); n != 1 {
+		t.Fatalf("%d timers armed after SetDSTOffset without MatterStart, want the transition timer", n)
+	}
+	clk.Advance(0)
+	_, _ = rec.take()
+	if err := srv.MatterStart(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if dst, _ := srv.MatterRead(ctx, tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 1 {
+		t.Errorf("DSTOffset %v after MatterStart, want the command's list kept", dst)
+	}
+	clk.Advance(time.Hour)
+	if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventDstTableEmpty) {
+		t.Errorf("events %v after the offset ended, want DSTTableEmpty", ids)
 	}
 }

@@ -150,9 +150,10 @@ type timeSyncState struct {
 
 // NewTimeSynchronizationWith returns the server with cfg's features. It
 // does no I/O: [TimeSynchronization.MatterStart] loads the stored state,
-// as chip's Startup does (:333-353); until then the server serves the
-// defaults — no trusted time source, the one default time zone (offset 0)
-// and no DST offsets.
+// as chip's Startup does (:333-353), or the first command or change of the
+// node's UTC does when no start came first; until then the server serves
+// the defaults — no trusted time source, the one default time zone
+// (offset 0) and no DST offsets.
 func NewTimeSynchronizationWith(cfg TimeSynchronizationConfig) (*TimeSynchronization, error) {
 	known := timesyncdef.FeatureTimeZone | timesyncdef.FeatureNtpClient | timesyncdef.FeatureNtpServer | timesyncdef.FeatureTimeSyncClient
 	if cfg.Features&^known != 0 {
@@ -647,17 +648,32 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 		t.mu.Unlock()
 		return nil
 	}
-	if !t.loaded {
-		t.loadLocked(ctx)
-	}
-	t.started = true
-	t.life.Start()
-	t.lifeCtx, _ = t.life.Detach(ctx) // life.Close ends it
+	t.runLocked(ctx)
 	t.settleLocked(ctx, &p)
 	t.armTransitionLocked()
 	t.mu.Unlock()
 	t.flush(contract.OriginHostSet, &p)
 	return nil
+}
+
+// runLocked makes the server run on its first use, as [contract.Lifecycle]
+// asks of a server used without MatterStart — a host or a test without a
+// bridge — and after MatterClose: the stored state is loaded once, so a
+// command before the start is not overwritten by a later load, and the
+// server's own context is armed, so the transition timer is set. ctx is
+// the caller's; the server's context keeps its values, not its deadline or
+// cancellation (life.Close ends it). A later MatterStart finds the server
+// running and leaves it as it is. t.mu is held.
+func (t *TimeSynchronization) runLocked(ctx context.Context) {
+	if !t.loaded {
+		t.loadLocked(ctx)
+	}
+	if t.started {
+		return
+	}
+	t.started = true
+	t.life.Start()
+	t.lifeCtx, _ = t.life.Detach(ctx) // life.Close ends it
 }
 
 // MatterClose implements [contract.Lifecycle]: the transition timer is
@@ -739,6 +755,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 		tts = &timesyncdef.TrustedTimeSourceStruct{FabricIndex: fabricIndex, NodeId: req.TrustedTimeSource.Value.NodeId, Endpoint: req.TrustedTimeSource.Value.Endpoint}
 	}
 	t.mu.Lock()
+	t.runLocked(ctx)
 	err := t.setTrustedTimeSourceLocked(ctx, tts, &p)
 	t.mu.Unlock()
 	if err != nil {
@@ -903,6 +920,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	}
 	var p pending
 	t.mu.Lock()
+	t.runLocked(ctx)
 	defer func() {
 		t.settledAt = 0
 		t.armTransitionLocked()
@@ -1005,6 +1023,7 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 	}
 	var p pending
 	t.mu.Lock()
+	t.runLocked(ctx)
 	defer func() {
 		t.settledAt = 0
 		t.armTransitionLocked()
@@ -1054,6 +1073,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	// R2-P6-store-1207).
 	var p pending
 	t.mu.Lock()
+	t.runLocked(ctx)
 	err := t.save(ctx, timeSyncKeyDefaultNTP, ntp)
 	if err == nil {
 		t.state.defaultNTP = ntp
@@ -1154,7 +1174,7 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 	err := error(timeNotAccepted{fmt.Sprintf("core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)})
 	if req.Granularity != timesyncdef.GranularityNoTimeGranularity &&
 		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // :1127-1129
-		if serr := t.setUTCLocked(req.UtcTime, req.Granularity, timesyncdef.TimeSourceAdmin, &p); serr == nil {
+		if serr := t.setUTCLocked(ctx, req.UtcTime, req.Granularity, timesyncdef.TimeSourceAdmin, &p); serr == nil {
 			err = nil
 		} else {
 			err = timeNotAccepted{fmt.Sprintf("core: SetUTCTime %d: %v", req.UtcTime, serr)}

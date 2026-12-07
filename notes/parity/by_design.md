@@ -6991,7 +6991,8 @@ move the state, and a transition is noticed and reported at the next
 LocalTime read. Here the LocalTime read answers what chip's read answers
 at that instant from memory and changes nothing; the stored state loads
 at `MatterStart`, as chip loads it at `Startup` (`:333-353`), not in the
-constructor; and a timer under the server's own context does the
+constructor — or at the first command or change of the node's UTC of a
+server used without a bridge; and a timer under the server's own context does the
 bookkeeping chip's read does — the cut, the store and the three events —
 set at `MatterStart` to the next `validAt`, `validStarting` or
 `validUntil`, set again after `SetTimeZone`, `SetDSTOffset` and every

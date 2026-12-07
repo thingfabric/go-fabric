@@ -50,8 +50,9 @@ type TimeSynchronization struct {
 	state   timeSyncState
 	changes cluster.AttributeChanges
 	events  specserver.Events
-	// loaded is set once MatterStart loaded the stored state; started
-	// while the server runs, between MatterStart and MatterClose.
+	// loaded is set once the stored state is loaded; started while the
+	// server runs, from MatterStart or its first use until MatterClose
+	// ([TimeSynchronization.runLocked]).
 	loaded, started bool
 	// transition is the timer of the next time-zone or DST transition
 	// ([TimeSynchronization.armTransitionLocked]); lifeCtx, the server's
