@@ -510,9 +510,12 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 	_ = c.Close()
 }
 
-// reapExemptionSetter is the session registry's idle-reaper exemption
+// ReapExemptionSetter is the optional capability of a [SessionRegistry]
+// with an idle reaper to ask before it reaps a session
 // (secure/operational Manager.SetReapExemption).
-type reapExemptionSetter interface {
+// [Bridge.AttachSessionRegistry] sets it to spare a session that carries a
+// live subscription; a registry without it reaps such a session too.
+type ReapExemptionSetter interface {
 	SetReapExemption(fn func(sessionID datatype.SessionID) bool)
 }
 
@@ -522,7 +525,7 @@ type reapExemptionSetter interface {
 // [Bridge.AttachSessionRegistry] beside the registry's other reverse hooks
 // (review II, R2-P2-sess-02, owner decision 43).
 func (b *Bridge) wireReapExemption(reg SessionRegistry) {
-	if setter, ok := reg.(reapExemptionSetter); ok {
+	if setter, ok := reg.(ReapExemptionSetter); ok {
 		setter.SetReapExemption(b.sessionHoldsSubscription)
 	}
 }

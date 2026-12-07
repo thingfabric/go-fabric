@@ -1925,16 +1925,21 @@ func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Unlock()
 }
 
-// fabricSessionCloser is the optional capability of a [SessionRegistry]
+// FabricSessionCloser is the optional capability of a [SessionRegistry]
 // to close every session of one fabric (operational.Manager.CloseFabric).
-type fabricSessionCloser interface {
+// [Bridge.EmitFabricRemovedContext] closes a removed fabric's sessions
+// through it; a registry without it leaves them open until each closes
+// another way.
+type FabricSessionCloser interface {
 	CloseFabric(fabricIndex datatype.FabricIndex)
 }
 
-// fabricSessionExceptCloser is the optional capability of a
+// FabricSessionExceptCloser is the optional capability of a
 // [SessionRegistry] to close every session of one fabric but one
-// (operational.Manager.CloseFabricExcept).
-type fabricSessionExceptCloser interface {
+// (operational.Manager.CloseFabricExcept). [Bridge.CloseFabricSessionsExcept]
+// closes the other sessions of a fabric whose NOC UpdateNOC replaced
+// through it; a registry without it leaves them open.
+type FabricSessionExceptCloser interface {
 	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID)
 }
 
@@ -2006,7 +2011,7 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	closer, ok := reg.(fabricSessionCloser)
+	closer, ok := reg.(FabricSessionCloser)
 	if !ok {
 		return
 	}
@@ -2048,7 +2053,7 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	closer, ok := reg.(fabricSessionExceptCloser)
+	closer, ok := reg.(FabricSessionExceptCloser)
 	if !ok {
 		return
 	}
@@ -2104,7 +2109,7 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 	if invoking == 0 {
 		return // the caller's CloseFabric closes them all at once
 	}
-	if closer, ok := reg.(fabricSessionExceptCloser); ok {
+	if closer, ok := reg.(FabricSessionExceptCloser); ok {
 		closer.CloseFabricExcept(fabricIndex, invoking)
 	}
 }

@@ -368,6 +368,7 @@ func (l lostPeerLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, 
 
 // lostPeerRegistry records how a peer loss closes sessions.
 type lostPeerRegistry struct {
+	registryDefaults
 	closed  []datatype.SessionID
 	perPeer [][2]uint64
 }
@@ -377,8 +378,7 @@ func (r *lostPeerRegistry) Close(id datatype.SessionID) error {
 	return nil
 }
 
-func (r *lostPeerRegistry) CloseAllGraceful(time.Time) int               { return 0 }
-func (*lostPeerRegistry) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
+func (r *lostPeerRegistry) CloseAllGraceful(time.Time) int { return 0 }
 
 func (r *lostPeerRegistry) RegistrationCount() uint64 { return 0 }
 

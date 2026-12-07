@@ -40,6 +40,23 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
+// registryDefaults is the inert part of a [SessionRegistry] a test fake
+// embeds: no close observation, no attestation challenge, no adoption, no
+// session listing. A fake that needs one of them defines its own.
+type registryDefaults struct{}
+
+func (registryDefaults) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
+
+func (registryDefaults) AttestationChallengeFor(datatype.SessionID) ([]byte, bool) {
+	return nil, false
+}
+
+func (registryDefaults) AdoptFabricIndex(datatype.SessionID, datatype.FabricIndex) error {
+	return nil
+}
+
+func (registryDefaults) Sessions() []operational.SessionInfo { return nil }
+
 // fakeSessionRegistry implements SessionRegistry plus both optional
 // self-wiring capabilities.
 type fakeSessionRegistry struct {
@@ -89,6 +106,19 @@ func (f *fakeSessionRegistry) OnSessionClose(fn func(datatype.SessionID)) (stop 
 	f.mu.Unlock()
 	return func() {}
 }
+
+// AttestationChallengeFor names none: the fake holds no session keys.
+func (f *fakeSessionRegistry) AttestationChallengeFor(datatype.SessionID) ([]byte, bool) {
+	return nil, false
+}
+
+// AdoptFabricIndex moves nothing.
+func (f *fakeSessionRegistry) AdoptFabricIndex(datatype.SessionID, datatype.FabricIndex) error {
+	return nil
+}
+
+// Sessions lists none.
+func (f *fakeSessionRegistry) Sessions() []operational.SessionInfo { return nil }
 
 func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
 	f.mu.Lock()

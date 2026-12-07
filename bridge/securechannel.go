@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -1047,10 +1048,10 @@ func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, pr
 	b.releaseHandshake(src, key)
 }
 
-// paseSessionIDLister is the optional capability of a [SessionRegistry] to
+// PASESessionIDLister is the optional capability of a [SessionRegistry] to
 // name its established PASE sessions (secure/operational
 // Manager.PASESessionIDs).
-type paseSessionIDLister interface {
+type PASESessionIDLister interface {
 	PASESessionIDs() []datatype.SessionID
 }
 
@@ -1066,7 +1067,7 @@ func (b *Bridge) paseSessionExists() bool {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	r, ok := reg.(paseSessionIDLister)
+	r, ok := reg.(PASESessionIDLister)
 	if !ok {
 		return false
 	}
@@ -1898,11 +1899,11 @@ func (b *Bridge) sendHandshakeFailureReport(
 	return nil
 }
 
-// peerSessionParamsSource is the optional capability of a PASE or CASE
+// PeerSessionParamsSource is the optional capability of a PASE or CASE
 // handler that kept the initiator's SessionParameters from its
 // PBKDFParamRequest / Sigma1 ([PaseAdapter.PeerSessionParams],
 // [CaseAdapter.PeerSessionParams]).
-type peerSessionParamsSource interface {
+type PeerSessionParamsSource interface {
 	PeerSessionParams() *sessionparams.Parameters
 }
 
@@ -1923,7 +1924,7 @@ type peerSessionParamsSource interface {
 // session the handshake establishes keeps them as stated.
 func handshakePeerTimingOf(handler any, rxAt time.Time) *handshakePeerTiming {
 	var params *sessionparams.Parameters
-	if s, ok := handler.(peerSessionParamsSource); ok {
+	if s, ok := handler.(PeerSessionParamsSource); ok {
 		if stated := s.PeerSessionParams(); stated != nil {
 			clamped := sessionparams.ClampUnauthenticated(*stated)
 			params = &clamped
@@ -2651,7 +2652,7 @@ func (t *caseStepTaken) establishedSession() (datatype.SessionID, bool) {
 	return t.sessionID, true
 }
 
-// PeerSessionParams implements [peerSessionParamsSource].
+// PeerSessionParams implements [PeerSessionParamsSource].
 func (t *caseStepTaken) PeerSessionParams() *sessionparams.Parameters {
 	return t.peer
 }
@@ -2665,7 +2666,7 @@ func (t *caseStepTaken) takeFrom(h CaseHandler, established bool) {
 			t.sessionID, t.named = rep.establishedSession()
 		}
 	}
-	if p, ok := h.(peerSessionParamsSource); ok {
+	if p, ok := h.(PeerSessionParamsSource); ok {
 		t.peer = p.PeerSessionParams()
 	}
 }
@@ -2719,7 +2720,7 @@ func (s *sigma3Step) establishedSession() (datatype.SessionID, bool) {
 // The outcome goes into step, and an establishment names its session there
 // as the step set it, beside the SessionParameters the reply is paced by: a
 // [CaseAdapter] returns them from its own step; another handler
-// ([establishedSessionReporter], [peerSessionParamsSource]) is asked once,
+// ([establishedSessionReporter], [PeerSessionParamsSource]) is asked once,
 // at once after its step (R3-sec-3404, R4-sec-4401).
 func processSigma3With(h CaseHandler, payload []byte, step *sigma3Step) (reply mrp.HandshakeReply, err error) {
 	if a, ok := h.(*CaseAdapter); ok {
@@ -2788,11 +2789,18 @@ func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
 const stopSessionCloseBudget = 2500 * time.Millisecond
 
 // SessionRegistry is the bridge-side seam to the operational session
-// manager for session lifecycle actions the Secure-Channel wire path
-// initiates: closing a single session on an inbound CloseSession
-// StatusReport, and draining every session gracefully at shutdown.
-// Backed by `secure/operational.Manager` in the production daemon via
-// [Bridge.AttachSessionRegistry]; tests substitute a fake.
+// manager: the session lifecycle actions the Secure-Channel wire path initiates —
+// closing a single session on an inbound CloseSession StatusReport, and
+// draining every session gracefully at shutdown — the closes the bridge
+// observes, and the three session operations commissioning cannot do
+// without. Backed by `secure/operational.Manager` via
+// [Bridge.AttachSessionRegistry]; tests substitute a fake. The optional
+// capabilities a registry may add are their own interfaces:
+// [FabricSessionCloser], [FabricSessionExceptCloser], [PeerSessionLister],
+// [NewestPeerSessionFinder], [PeerActivityReader], [PeerLossOrder],
+// [PASESessionIDLister], [SessionCounter], [GracefulCloseNotifierSetter],
+// [ReannounceTriggerSetter], [PASECloseNotifierSetter] and
+// [ReapExemptionSetter].
 type SessionRegistry interface {
 	// Close removes the session and runs the manager's close hooks
 	// (subscription cascade). Returns an error when the id is unknown.
@@ -2803,7 +2811,41 @@ type SessionRegistry interface {
 	// local teardown always completes. Returns the sessions closed.
 	CloseAllGraceful(deadline time.Time) int
 	SessionCloseObservable
+	// AttestationChallengeFor names the attestation challenge of a
+	// session (operational.Manager.AttestationChallengeFor), false when it
+	// has none. AttestationRequest, CSRRequest and
+	// SignVIDVerificationRequest sign over it; without it they answer
+	// FAILURE and commissioning stops at the attestation step.
+	AttestationChallengeFor(sessionID datatype.SessionID) ([]byte, bool)
+	// AdoptFabricIndex moves a PASE session onto the fabric an AddNOC on
+	// it installed (operational.Manager.AdoptFabricIndex), through the
+	// contract.CommissioningSession the dispatcher hands a command of
+	// OperationalCredentials on endpoint 0.
+	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
+	// Sessions lists the open sessions (operational.Manager.Sessions):
+	// how the bridge clears the PASE sessions when a commissioning ends —
+	// CommissioningComplete, a fail-safe that ends without one, a revoked
+	// commissioning window.
+	Sessions() []operational.SessionInfo
 }
+
+// operational.Manager is the module's [SessionRegistry], with every
+// optional capability the bridge asks a registry for.
+var _ interface {
+	SessionRegistry
+	FabricSessionCloser
+	FabricSessionExceptCloser
+	PeerSessionLister
+	NewestPeerSessionFinder
+	PeerActivityReader
+	PeerLossOrder
+	PASESessionIDLister
+	SessionCounter
+	GracefulCloseNotifierSetter
+	ReannounceTriggerSetter
+	PASECloseNotifierSetter
+	ReapExemptionSetter
+} = (*operational.Manager)(nil)
 
 // SessionCloseObservable is the session registry's close observation
 // (operational.Manager.OnSessionClose): fn runs once per closed session,
@@ -2816,23 +2858,23 @@ type SessionCloseObservable interface {
 	OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func())
 }
 
-// gracefulCloseNotifierSetter is the optional capability a
+// GracefulCloseNotifierSetter is the optional capability a
 // [SessionRegistry] implements to receive the bridge's outbound
 // CloseSession sender. The operational manager fires it once per
 // session before zeroising the keys on graceful teardown — the Go
 // translation of matter.js ExchangeManager.ts:767 (at db91886c) observing
 // session.gracefulClose and shipping the report via #sendCloseSession.
-type gracefulCloseNotifierSetter interface {
+type GracefulCloseNotifierSetter interface {
 	SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))
 }
 
-// reannounceTriggerSetter is the optional capability a
+// ReannounceTriggerSetter is the optional capability a
 // [SessionRegistry] implements to receive the bridge's mDNS
 // broadcast-resume trigger, fired with the fabric index after a reap /
 // eviction leaves a (fabric, peer) pair with zero live sessions
 // (matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
 // at db021da0).
-type reannounceTriggerSetter interface {
+type ReannounceTriggerSetter interface {
 	SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))
 }
 
@@ -2865,7 +2907,7 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 	if prevStop != nil {
 		prevStop()
 	}
-	if c, ok := reg.(sessionCounter); ok {
+	if c, ok := reg.(SessionCounter); ok {
 		b.sessionCount.Store(&sessionCounterRef{c: c})
 	} else {
 		b.sessionCount.Store(nil)
@@ -2885,13 +2927,13 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 		// wired; the observer goes with it.
 		stop()
 	}
-	if setter, ok := reg.(gracefulCloseNotifierSetter); ok {
+	if setter, ok := reg.(GracefulCloseNotifierSetter); ok {
 		setter.SetGracefulCloseNotifier(b.sendCloseSessionReport)
 	}
-	if setter, ok := reg.(reannounceTriggerSetter); ok {
+	if setter, ok := reg.(ReannounceTriggerSetter); ok {
 		setter.SetReannounceTrigger(b.triggerSessionReannounce)
 	}
-	if setter, ok := reg.(paseCloseNotifierSetter); ok {
+	if setter, ok := reg.(PASECloseNotifierSetter); ok {
 		setter.SetOnPaseSessionClose(b.triggerCommissioningReannounce)
 	}
 	b.wireReapExemption(reg)
@@ -2910,10 +2952,12 @@ func (b *Bridge) releaseRegistryCloseObserver() {
 	}
 }
 
-// paseCloseNotifierSetter is the session registry's hook for a closed
-// PASE session (secure/operational Manager.SetOnPaseSessionClose), which
-// the bridge takes for the commissioning re-advertisement.
-type paseCloseNotifierSetter interface {
+// PASECloseNotifierSetter is the optional capability of a
+// [SessionRegistry] to report a closed PASE session (secure/operational
+// Manager.SetOnPaseSessionClose). [Bridge.AttachSessionRegistry] sets it
+// to the commissioning re-advertisement; a registry without it leaves the
+// commissionable record as it was when a PASE session closes.
+type PASECloseNotifierSetter interface {
 	SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))
 }
 

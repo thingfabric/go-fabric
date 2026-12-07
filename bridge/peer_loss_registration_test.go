@@ -106,15 +106,17 @@ func (r *orderedRegistry) ClosePeerLostBefore(_ datatype.FabricIndex, _ datatype
 }
 
 // closeOnlyRegistry has no registration order.
-type closeOnlyRegistry struct{ closed []datatype.SessionID }
+type closeOnlyRegistry struct {
+	registryDefaults
+	closed []datatype.SessionID
+}
 
 func (r *closeOnlyRegistry) Close(id datatype.SessionID) error {
 	r.closed = append(r.closed, id)
 	return nil
 }
 
-func (r *closeOnlyRegistry) CloseAllGraceful(time.Time) int               { return 0 }
-func (*closeOnlyRegistry) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
+func (r *closeOnlyRegistry) CloseAllGraceful(time.Time) int { return 0 }
 
 // TestPeerLossCapabilityOrder: an exchange takes the registration count of
 // a registry that gives one; the loss then cuts by it. A registry without

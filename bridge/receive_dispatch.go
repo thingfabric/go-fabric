@@ -1429,12 +1429,6 @@ func oversizedInvokeEntry(ent im.InvokeResponseEntry) im.InvokeResponseEntry {
 	}
 }
 
-// sessionFabricAdopter is the optional capability of the session table to
-// move a session onto a fabric (operational.Manager.AdoptFabricIndex).
-type sessionFabricAdopter interface {
-	AdoptFabricIndex(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) error
-}
-
 // rootCommissioningDispatcher is the endpoint dispatcher of one invoke
 // request that hands the session's [contract.CommissioningSession] to a
 // command of OperationalCredentials on endpoint 0 and to no other: a
@@ -1511,9 +1505,9 @@ type commissioningSession struct {
 var errFabricNotHeld = errors.New("bridge: the fabric is not one the node holds")
 
 // AdoptFabric moves the PASE session the command arrived on onto fabric —
-// chip calls SecureSession::AdoptFabricIndex — through the session table's
-// optional capability ([sessionFabricAdopter]); a CASE session, the
-// unsecured id 0 or a table without the capability is left as it is. The
+// chip calls SecureSession::AdoptFabricIndex — through the session
+// registry ([SessionRegistry.AdoptFabricIndex]); a CASE session, the
+// unsecured id 0 or a bridge without a registry leaves it as it is. The
 // session stays a PASE session (its implicit Administer grant and the
 // PASE-only rules still apply). A fabric the root's OperationalCredentials
 // does not list in its Fabrics attribute ([Bridge.rootHoldsFabric]) is
@@ -1527,15 +1521,12 @@ func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) error {
 		return fmt.Errorf("%w: fabric index %d", errFabricNotHeld, fabric)
 	}
 	b.mu.RLock()
-	adopter, ok := b.sessionRegistry.(sessionFabricAdopter)
-	if !ok {
-		adopter, ok = b.sessions.(sessionFabricAdopter)
-	}
+	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	if !ok {
+	if reg == nil {
 		return nil
 	}
-	if err := adopter.AdoptFabricIndex(c.sessionID, fabric); err != nil {
+	if err := reg.AdoptFabricIndex(c.sessionID, fabric); err != nil {
 		b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
 			slog.Int("session_id", int(c.sessionID)), slog.Any("err", err))
 	}
@@ -1630,29 +1621,20 @@ func (b *Bridge) lookupSession(sessionID datatype.SessionID) *channel.Session {
 	return sess
 }
 
-// sessionAttestationChallenger is the optional capability of the session
-// table to name a session's attestation challenge
-// (operational.Manager.AttestationChallengeFor).
-type sessionAttestationChallenger interface {
-	AttestationChallengeFor(sessionID datatype.SessionID) ([]byte, bool)
-}
-
 // sessionAttestationChallenge returns the attestation challenge of the
-// session an invoke arrived on, when the session table can name it.
+// session an invoke arrived on, as the session registry names it
+// ([SessionRegistry.AttestationChallengeFor]); none without a registry.
 func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]byte, bool) {
 	if sessionID == 0 {
 		return nil, false
 	}
 	b.mu.RLock()
-	c, ok := b.sessionRegistry.(sessionAttestationChallenger)
-	if !ok {
-		c, ok = b.sessions.(sessionAttestationChallenger)
-	}
+	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	if !ok {
+	if reg == nil {
 		return nil, false
 	}
-	return c.AttestationChallengeFor(sessionID)
+	return reg.AttestationChallengeFor(sessionID)
 }
 
 // deferReportsFor holds off the next report of every subscription that

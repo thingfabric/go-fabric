@@ -14,12 +14,12 @@ import (
 // activityRegistry orders a peer's sessions as the operational manager's
 // NewestSessionForPeer does: newest peer activity first.
 type activityRegistry struct {
+	registryDefaults
 	newestFirst []uint16
 }
 
-func (activityRegistry) Close(datatype.SessionID) error                 { return nil }
-func (activityRegistry) CloseAllGraceful(time.Time) int                 { return 0 }
-func (activityRegistry) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
+func (activityRegistry) Close(datatype.SessionID) error { return nil }
+func (activityRegistry) CloseAllGraceful(time.Time) int { return 0 }
 func (r activityRegistry) NewestSessionForPeer(_ datatype.FabricIndex, _ datatype.NodeID, usable func(datatype.SessionID) bool) (datatype.SessionID, bool) {
 	for _, id := range r.newestFirst {
 		if usable(datatype.SessionID(id)) {

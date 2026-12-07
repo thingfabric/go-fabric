@@ -163,13 +163,13 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 		found = addr
 		return true
 	}
-	if f, ok := reg.(newestPeerSessionFinder); ok {
+	if f, ok := reg.(NewestPeerSessionFinder); ok {
 		if _, ok := f.NewestSessionForPeer(fabricIndex, nodeID, udp); ok {
 			return found
 		}
 		return nil
 	}
-	if lister, ok := reg.(peerSessionLister); ok {
+	if lister, ok := reg.(PeerSessionLister); ok {
 		ids := lister.SessionIDsForPeer(fabricIndex, nodeID)
 		for i := len(ids) - 1; i >= 0; i-- {
 			if udp(ids[i]) {
