@@ -222,14 +222,14 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, i
 	}
 	// A closing store must not answer "not revoked" for a lookup it never
 	// ran. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:706-710.
+	// packages/protocol/src/dcl/DclCertificateService.ts:714-717 at db91886c.
 	if s.isClosed() {
 		return false, ErrStoreClosed
 	}
 	id := hexUpper(akid)
 	// An installed set answers first, offline too; it can only add
 	// revocations. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:713-724.
+	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at db91886c.
 	if s.revocations.installedMatch(id, canonicalSerial(hexUpper(serial)), issuerDN) {
 		return true, nil
 	}
@@ -244,7 +244,7 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial []byte, i
 	}
 	if err != nil {
 		// The fetch logged the cause; an unreachable CRL is not-revoked
-		// (:715-718).
+		// (:734-740 at db91886c).
 		return false, nil //nolint:nilerr // matter.js answers an unreachable CRL with not revoked
 	}
 	if !lookup.complete {
