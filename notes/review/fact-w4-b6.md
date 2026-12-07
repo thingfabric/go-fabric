@@ -227,3 +227,45 @@ keinen Timer (richtig so).
 
 Mit leerer DST-Liste bleibt die Zeitzone unabgerechnet (`settleLocked` kehrt bei `Invalid` zurück) — das ist chips
 Verhalten (`:883-884` vor `:887`), kein Befund.
+
+## Nachlese 2 (Worktree `go-fabric-w4-fix`, Branch `bc-w4-fix`, HEAD `b19c1079c`)
+
+Gelesen; ausgeführt nur `go test -count=1 ./bridge -run TestTimeSyncStartSettlementReachesTheEventLog` (ok) und
+`go test -count=1 ./im -run TestAttributeExpansionStatusOnlyForConcretePath` (ok).
+
+### A39 — „die Leitung überspringt schon jeden nicht-konkreten Pfad": hält
+
+Mein Befund N3 war für die Leitung falsch: ich hatte nur `readAt` gelesen. Jeder Read, der hinausgeht, läuft über
+`im.AttributeExpansion` — `HandleReadRequest` (`im/read_expansion.go:435`), das Priming (`bridge/subscribe_dispatch.go:139`,
+`bridge/subscribe.go:930`) — und die lässt einen Nicht-Erfolg eines nicht voll konkreten Pfads aus
+(`im/read_expansion.go:248`; die Zeile bestand schon vor A39, der Commit `8cbb98a46` ändert Test, Register und
+CHANGELOG). Die laufenden Berichte lassen jeden Nicht-Erfolg aus (`bridge/subscribe.go:1067`). Die übrigen sechs
+`dispatcher.Read`-Aufrufer (`im/write.go:746`, `im/wildcard_path_flags.go:122`, `bridge/subscribe_dispatch.go:948`,
+`bridge/subscribe.go:976`, `bridge/bridge.go:1995`, `bridge/receive_dispatch.go:1334`) werten den Status intern aus und
+geben keinen hinaus. Den Status von `readAt` sieht nur `node/served.go:132`.
+
+### (1) `BD-chip-WildcardReadSkipsFailedAttribute`: hält, eine Ergänzung (low)
+
+Referenzzeilen stimmen (`AttributeReadResponse.ts:89-90`, `:192-198`, `:420-425`; `Engine.cpp:490-498`). „A read or
+subscription … `im.AttributeExpansion` hands out a status for a fully concrete path alone" deckt die laufenden Berichte
+nicht, die nicht über die Expansion gehen. Ersatz für den Satzteil nach dem Test-Verweis:
+
+> (`im/read_expansion.go:248`, test `TestAttributeExpansionStatusOnlyForConcretePath`); a subscription's later reports
+> carry values alone, whatever the path (`bridge/subscribe.go:1067`).
+
+### (2) `BD-chip-TimeSynchronization-Features`
+
+- N1a-Ersatz mit `bridge/timesync_start_events_test.go`: **hält** (Test vorhanden, läuft, prüft DSTTableEmpty und
+  DSTStatus aus der Startabrechnung).
+- N1b: **hält**.
+- N4c („or at the first command or change of the node's UTC of a server used without a bridge"): **hält** gegen
+  `d2ae0577d`.
+- **Gestrichener Satz „no DSTTableEmpty at startup": Befund medium — die Abweichung besteht weiter, nur ihr Grund war
+  veraltet.** chip leert die DST-Liste im `Startup`, wenn sie nicht lädt, und sendet dabei DSTTableEmpty
+  (`TimeSynchronizationCluster.cpp:348-351` → `ClearDSTOffset` `:824-828`); `loadLocked`
+  (`cluster/core/time_synchronization_features.go`) leert nichts und sendet nichts. Wann chips `LoadDSTOffset`
+  scheitert (auch ohne gespeicherten Wert?), habe ich nicht gelesen. Ersatztext statt der Streichung:
+
+> default delegate; no DSTTableEmpty at startup: chip clears the DST list and emits the event when the stored list
+> does not load (`:348-351`, `ClearDSTOffset` `:824-828`), here a list that does not load reads empty without an
+> event.
