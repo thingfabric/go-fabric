@@ -197,7 +197,7 @@ import (
 // E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
-const citecheckDriftRatchet = 400
+const citecheckDriftRatchet = 399
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -303,7 +303,7 @@ const citecheckDriftRatchet = 400
 // whose lines hold at db91886c onto the pin (FailsafeContext.ts,
 // Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
 // NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
-const citecheckOffPinRatchet = 3202
+const citecheckOffPinRatchet = 3192
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

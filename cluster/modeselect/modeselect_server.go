@@ -256,10 +256,7 @@ var _ im.StatusCodeError = invalidCommandErr{}
 // read-only. The definition answers both.
 func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := instance.ValidateWrite(attrID, value, nil)
-	if err != nil {
-		return nil, err
-	}
-	return nil, nil
+	return nil, err
 }
 
 // MatterInvoke handles ChangeToMode.

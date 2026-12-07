@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1868,
+    "line": 1877,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2121,
+    "line": 2130,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2128,
+    "line": 2137,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2166,
+    "line": 2175,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3149,
+    "line": 3171,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -291,7 +291,7 @@
   },
   {
     "file": "bridge/interaction_protocol_parity_matterjs_test.go",
-    "line": 201,
+    "line": 197,
     "citation": "InteractionProtocolTest.ts:2135-2147",
     "resolved": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
     "at": "db021da0",
@@ -1169,7 +1169,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 402,
+    "line": 403,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -1250,7 +1250,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1083,
+    "line": 1065,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1260,7 +1260,7 @@
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
-    "line": 139,
+    "line": 140,
     "citation": "packages/model/src/standard/elements/group-key-management.element.ts:58",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "identifier": "GroupKeyMap",
@@ -1298,7 +1298,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 591,
+    "line": 584,
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
@@ -1307,7 +1307,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 714,
+    "line": 707,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -1362,7 +1362,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 681,
+    "line": 686,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",
@@ -1427,7 +1427,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 928,
+    "line": 906,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1578,16 +1578,6 @@
     "line": 22,
     "citation": "packages/model/src/standard/elements/power-source-cluster.element.ts:135",
     "resolved": "packages/model/src/standard/elements/power-source-cluster.element.ts",
-    "identifier": "PowerSource",
-    "nearest": 19,
-    "occurrences": 3
-  },
-  {
-    "file": "cluster/measurement/measurement.go",
-    "line": 1913,
-    "citation": "packages/model/src/standard/elements/power-source-cluster.element.ts:135",
-    "resolved": "packages/model/src/standard/elements/power-source-cluster.element.ts",
-    "at": "db021da0",
     "identifier": "PowerSource",
     "nearest": 19,
     "occurrences": 3
@@ -1796,7 +1786,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1261,
+    "line": 1276,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1806,7 +1796,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1545,
+    "line": 1560,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1815,7 +1805,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1687,
+    "line": 1702,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -2587,7 +2577,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 766,
+    "line": 767,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "db91886c",
@@ -2624,7 +2614,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 625,
+    "line": 617,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2634,7 +2624,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1192,
+    "line": 1157,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",

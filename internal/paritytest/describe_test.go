@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -27,6 +28,13 @@ func TestDescribeStatesEveryElementOfTheDefinition(t *testing.T) {
 	}
 	if !slices.Contains(d.AcceptedCommands, onoffdef.CmdToggle) {
 		t.Errorf("OnOff accepted commands %v", d.AcceptedCommands)
+	}
+	l := paritytest.Describe(doorlockdef.ClusterID)
+	if !slices.Contains(l.GeneratedCommands, doorlockdef.CmdGetUserResponse) || slices.Contains(l.AcceptedCommands, doorlockdef.CmdGetUserResponse) {
+		t.Errorf("DoorLock commands: accepted %v, generated %v", l.AcceptedCommands, l.GeneratedCommands)
+	}
+	if !slices.Contains(l.Events, doorlockdef.EventDoorLockAlarm) {
+		t.Errorf("DoorLock events %v", l.Events)
 	}
 	v := paritytest.Describe(0xFFF1_0001, 2, 1, 2)
 	if !slices.Equal(v.Attributes, []datatype.AttributeID{1, 2}) || v.AcceptedCommands != nil {
