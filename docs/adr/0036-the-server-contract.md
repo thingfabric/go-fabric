@@ -33,7 +33,7 @@ maps, the timed-command list, `SelfReportedAttributeLister`,
 write method that named its changes, and more. A type that wrapped a
 server — for logging, metrics, a test — lost every capability it did not
 forward, and nothing said so; inside the module that had already happened
-(`device/queue.go:47-79`, review finding E21). The same pattern sat on
+(`device/queue.go`, `deviceClock`; review finding E21). The same pattern sat on
 the ports (`clock.Clock` without a monotonic reading, `PeerVerifier`
 beside three extractor interfaces, broadcast events outside
 `mdns.Advertiser`).
