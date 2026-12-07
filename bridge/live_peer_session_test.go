@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
-	"thingfabric.dev/go-fabric/secure/operational"
 )
 
 // TestLivePeerSessionNewestByPeerActivity: of two live sessions with the
@@ -28,16 +26,12 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 			olderSID = datatype.SessionID(0x0B01)
 			newerSID = datatype.SessionID(0x0B02)
 		)
-		olderEntry, err := sessionseam.OpenAt(dev.sessions, olderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C01, nil, peerLossKeys(t))
+		older, err := openAt(dev.sessions, olderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C01, nil, peerLossKeys(t))
 		if err != nil {
 			t.Fatal(err)
 		}
-		older, ok := olderEntry.(*operational.Entry)
-		if !ok {
-			t.Fatalf("OpenAt installed %T", olderEntry)
-		}
 		advance(time.Millisecond) // the bubble's clock orders the stamps
-		if _, err := sessionseam.OpenAt(dev.sessions, newerSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C02, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, newerSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}

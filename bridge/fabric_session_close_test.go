@@ -13,7 +13,6 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -62,7 +61,7 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 			sid    datatype.SessionID
 			fabric datatype.FabricIndex
 		}{{datatype.SessionID(invoking), resumeFabricIndex}, {datatype.SessionID(sibling), resumeFabricIndex}, {datatype.SessionID(unrouted), resumeFabricIndex}, {datatype.SessionID(other), resumeFabricIndex + 1}} {
-			if _, err := sessionseam.OpenAt(dev.sessions, s.sid, false, s.fabric, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(s.sid)), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
+			if _, err := openAt(dev.sessions, s.sid, false, s.fabric, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(s.sid)), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
 			if s.sid != datatype.SessionID(unrouted) {
@@ -105,7 +104,7 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 			sibling  = uint16(0x1102)
 		)
 		for _, sid := range []uint16{invoking, sibling} {
-			if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
+			if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
 			dev.br.bindSessionRoute(datatype.SessionID(sid), peerAddr)
@@ -129,7 +128,7 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 
 		// Outside a command: every session of the fabric is told.
 		const lone = uint16(0x1103)
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(lone), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(lone+0x100), nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, datatype.SessionID(lone), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(lone+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.bindSessionRoute(datatype.SessionID(lone), peerAddr)
@@ -187,7 +186,7 @@ func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T
 			sibling  = uint16(0x0E02)
 		)
 		for _, sid := range []uint16{invoking, sibling} {
-			if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
+			if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
 			dev.br.bindSessionRoute(datatype.SessionID(sid), peerAddr)

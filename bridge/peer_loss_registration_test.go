@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -54,7 +53,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 			ownSID   = datatype.SessionID(0x0E01)
 			laterSID = datatype.SessionID(0x0E02)
 		)
-		if _, err := sessionseam.OpenAt(dev.sessions, ownSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, ownSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(ownSID, silent.LocalAddr())
@@ -70,7 +69,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 		if !ex.counted {
 			t.Fatal("the exchange took no registration count from the operational manager")
 		}
-		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F02, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		own, _ := dev.sessions.Get(ownSID)

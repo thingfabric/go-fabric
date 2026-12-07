@@ -32,7 +32,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -696,7 +695,7 @@ func subscribeOverCASEWith(t *testing.T, dev *resumeDevice, ctrl *fakeController
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(resumeDeviceSIDRun), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(resumeCtrlSIDRun1), nil, keys); err != nil {
+	if _, err := openAt(dev.sessions, datatype.SessionID(resumeDeviceSIDRun), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(resumeCtrlSIDRun1), nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	sess, err := channel.New(channel.Config{
