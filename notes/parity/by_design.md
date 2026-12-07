@@ -1068,7 +1068,8 @@ QueryUpdates, with the per-product errors it logged and passed over). Both
 are marked Go-only in the doc comments. Two more are Go-only too:
 `queued`, where `#queueUpdate` (`:892-920`) adds an entry or gives a queued
 one a new target, and `transfer_started`, at the entry's first `Downloading`
-in `onOtaStatusChange` (`:1253-1321`), which the provider reports when the
+as `#reportAttemptStatus` records it (`SoftwareUpdateManager.ts:2021-2050`
+at `db91886c`), which the provider reports when the
 node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:308-327`).
 Pinned by
 `controller/pair_progress_test.go` and `controller/internal/updates/observe_test.go`.
@@ -9964,9 +9965,9 @@ matter.js runs `#triggerQueuedUpdate` inside the change and reads `#peerOf` at t
 
 `#announce` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444` at `db91886c`) warns for an error outside matter.js's `MatterError` hierarchy, which is a programming error. In Go such an error is a panic, not an `error`, so the branch has no input. Go's classification is the rest of that table: an announcement that the timeout aborted is logged at Info, any other abort is not logged, a closed session or peer at Debug, and any other failure at Info (`controller/internal/updates/manager.go` `runAnnouncement`). Whether Go's two closed errors (`exchange.ErrSessionClosed`, `peer.ErrClosed`) are all of matter.js's `ClosedError` cases was not read (unverified). Decision 481; pin lift b25ed960, unit P5-A.
 
-### BD-Matter-OTAManager-LegacyStatusPhase — the deprecated status hook moves an entry into progress without an attempt (closes at v0.26.0)
+### BD-Matter-OTAManager-UpdateStatusEvent — every status of an attempt is reported as its own event, which matter.js does not emit
 
-The deprecated `Manager.OnStatusChange` has no counterpart at the pin: matter.js has no `onOtaStatusChange` any more (no hit in `packages/node/src`, `packages/protocol/src` at `b25ed960`). An entry it moves is in `progress` without an attempt, carrying the reported status and apply delay. Such an entry stalls after its time plus the apply delay plus 15 minutes, never counts as failed, is skipped by `#retarget`, and is replaced by a linked attempt (`controller/internal/updates/manager.go` `updatePhase`). Why: a legacy view through the deprecation window, nothing to mirror (decisions 466, 472, 481). The row and the phase leave with `OnStatusChange` in v0.26.0. Pin lift b25ed960, unit P5-A.
+matter.js's update manager has four events: `updateAvailable`, `updateApplying`, `updateDone` and `updateFailed` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2285`, `:2298`, `:2301`, `:2309` at `db91886c`); it has no status event and no `onOtaStatusChange` (no hit in the checkout at the pin). `#reportAttemptStatus` (`:2021-2050`) logs the change, sets the status on the attempt, returns while `suppressUpdates` is set, and emits only at `Applying`, once (`if (!wasApplying)`), as `updateApplying`. The Go manager reports every status in addition as `softwareupdate.UpdateStatus` (`controller/softwareupdate/events.go`): `reportAttemptStatusLocked` queues it before the `suppress` check, `updateAppliedLocked` reports `Done` with the version from NotifyUpdateApplied, and `postStatusLocked` posts it (`controller/internal/updates/manager.go`); it is delivered as every event is, never on the path that received the node's message. Why: a host that drives a UI needs each step of the transfer, which matter.js's four events do not carry. Pinned by `controller:TestOTAPushFromTheController` (the status sequence of a pushed update). Replaces `BD-Matter-OTAManager-LegacyStatusPhase`, whose `Manager.OnStatusChange` and attempt-less phase the module no longer has.
 
 ### BD-Matter-OTAManager-ConsentsPersist — the update manager's consents survive a restart
 
