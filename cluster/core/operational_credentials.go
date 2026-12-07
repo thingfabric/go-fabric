@@ -1960,19 +1960,18 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	if err != nil {
 		return nil, err
 	}
-	// Mirrors matter.js OperationalCredentialsServer.ts:127-131 —
+	// Mirrors matter.js OperationalCredentialsServer.ts:128-130 at db91886c —
 	// `IsForUpdateNOC=true` with a PASE session is illegal; UpdateNOC
 	// is a CASE-only operation that re-keys an existing fabric. PASE
 	// is the bootstrap channel and only AddNOC is valid over it.
 	//
-	// PASE is the subject's AuthMode, never fabric 0 alone: a subject that
-	// is not a peer is no PASE session and goes on to the fail-safe check,
-	// which refuses it (failSafeRequired, Fable W7 C6 A60-R). A PASE
-	// session AddNOC adopted carries its fabric and is judged here as
-	// before, by it, where matter.js asks `session.isPase`.
+	// PASE is the subject's AuthMode, never fabric 0 alone: a PASE session
+	// AddNOC adopted carries its fabric and is still PASE, as matter.js's
+	// `session.isPase`. A subject that is not a peer is no PASE session and
+	// goes on to the fail-safe check, which refuses it (failSafeRequired,
+	// Fable W7 C6 A60-R).
 	subject := contract.SubjectOf(ctx)
-	sessFabric, _ := subject.AccessingFabric()
-	if req.IsForUpdateNOC && subject.IsPASE() && sessFabric == 0 {
+	if req.IsForUpdateNOC && subject.IsPASE() {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "core: CSRRequest: invalid command argument: IsForUpdateNOC requires CASE session (got PASE)")
 	}
 	// A CSRRequest requires an armed FailSafe window — the generated CSR is a

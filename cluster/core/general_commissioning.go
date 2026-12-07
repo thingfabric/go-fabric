@@ -644,7 +644,8 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	// subject that can hold none — the node itself, a subject nobody
 	// stated — neither arms nor disarms: it is no PASE session (Fable W7
 	// C6 A60-R; the dispatcher's CheckACL refuses it before the server).
-	sessFabric, holder := failSafeHolder(contract.SubjectOf(ctx))
+	subject := contract.SubjectOf(ctx)
+	sessFabric, holder := failSafeHolder(subject)
 	if !holder {
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: ArmFailSafe needs a PASE or CASE session")
 	}
@@ -673,17 +674,19 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		}
 	}
 
-	// (a) A CASE session may not arm the fail-safe while a commissioning
-	// window is open for another admin and the fail-safe is not yet armed:
-	// the short window is reserved for the PASE commissioner. Mirrors
-	// matter.js GeneralCommissioningServer.ts:82-90 (`!isFailsafeArmed &&
-	// windowStatus !== WindowNotOpen && !session.isPase` → BusyWithOtherAdmin).
-	// sessFabric != 0 identifies a session that is not PASE before AddNOC
-	// (failSafeHolder: fabric 0 is PASE by its AuthMode). A PASE session
-	// AddNOC adopted carries its fabric and is judged here as before, by
-	// it, where matter.js asks `session.isPase`. The window hook is only consulted when wired; test paths
-	// without it fall through (no window means no reservation to protect).
-	if !g.failSafeArmed && sessFabric != 0 && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
+	// (a) A session that is not PASE may not arm the fail-safe while a
+	// commissioning window is open and the fail-safe is not yet armed: the
+	// short window is reserved for the PASE commissioner. Mirrors matter.js
+	// GeneralCommissioningServer.ts:82-86 at db91886c (`!isFailsafeArmed &&
+	// windowStatus !== WindowNotOpen && !session.isPase` → BusyWithOtherAdmin;
+	// the PASE test is :85) and chip GeneralCommissioningCluster.cpp:424-425
+	// at 6170af84. PASE is the subject's AuthMode, so a PASE session AddNOC
+	// adopted (it carries fabric X) is still PASE here, as matter.js's
+	// `session.isPase`. A subject that holds no fail-safe was refused above
+	// (failSafeHolder). The window hook is only consulted when wired; test
+	// paths without it fall through (no window means no reservation to
+	// protect).
+	if !g.failSafeArmed && !subject.IsPASE() && g.sessions != nil && g.sessions.CommissioningWindowOpen() {
 		return ArmFailSafeResponse{
 			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
 			DebugText: "cannot arm fail-safe over CASE while a commissioning window is open",
