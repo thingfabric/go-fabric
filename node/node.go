@@ -475,7 +475,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	// DiagnosticLogs hands logs over BDX on the requesting session
 	// (ADR 0021).
 	n.root.DiagnosticLogs.AttachExchangeOpener(n.br)
-	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil {
+	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil { //nolint:contextcheck // before Start the attach reconciles nothing; on a running bridge it closes and starts servers on the run's context, which no request bounds
 		return nil, err
 	}
 	if n.commissionerControl, err = n.buildCommissionerControl(); err != nil {
