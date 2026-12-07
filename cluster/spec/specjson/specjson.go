@@ -36,9 +36,8 @@
 // the id a lookup missed. A cluster is known when its generated package
 // is linked into the program; this package links none. An attribute's
 // value decodes by its ids into the generated Go type of the attribute
-// with [UnmarshalAttribute]. [Field] and [Encodable] name the
-// cluster/spec types this API takes, so a host needs no import of
-// cluster/spec to call it.
+// with [UnmarshalAttribute]. The API takes the cluster/spec types
+// [spec.Field] and [spec.Encodable] under their own names.
 package specjson
 
 import (

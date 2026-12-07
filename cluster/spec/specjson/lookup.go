@@ -12,15 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Field is the definition's field of a value, the input of [Marshal],
-// [Unmarshal], [MarshalNode] and [UnmarshalNode]: what [AttributeField],
-// [CommandFields], [ResponseField] and [EventField] return.
-type Field = spec.Field
-
-// Encodable is a generated value that encodes itself, the value [Marshal]
-// renders.
-type Encodable = spec.Encodable
-
 // ErrUnknown is a lookup no registered definition answers; the
 // [*UnknownError] it comes as says which id missed.
 var ErrUnknown = errors.New("specjson: no definition")
