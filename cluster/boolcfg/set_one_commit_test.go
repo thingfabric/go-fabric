@@ -21,8 +21,8 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features: def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
-		Optional: boolcfg.OptionalSensorFault | boolcfg.OptionalAlarmsEnabled, SupportedSensitivityLevels: 3,
+		Features:   def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
+		Attributes: []datatype.AttributeID{def.AttrSensorFault, def.AttrAlarmsEnabled}, SupportedSensitivityLevels: 3,
 		AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeVisual,
 	})
 	if err != nil {

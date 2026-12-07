@@ -23,9 +23,9 @@ import (
 func TestReadServesOnlyAdmittedModes(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := pump.NewServer(pump.Config{
+	srv, err := pump.New(pump.Config{
 		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureLocalOperation,
-		Optional: pump.OptionalControlMode,
+		Attributes: []datatype.AttributeID{pumpdef.AttrControlMode},
 	})
 	if err != nil {
 		t.Fatal(err)

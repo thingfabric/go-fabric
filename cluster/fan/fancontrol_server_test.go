@@ -160,21 +160,21 @@ const allFeatures = fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.Featu
 
 func newFull(t *testing.T, d *device) *fan.Server {
 	t.Helper()
-	srv, err := fan.NewServer(fan.Config{
+	srv, err := fan.New(fan.Config{
 		Source: d, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
 		SpeedMax: 10, RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 	})
 	if err != nil {
-		t.Fatalf("NewServer: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	return srv
 }
 
 func newBasic(t *testing.T, d *device, seq fandef.FanModeSequenceEnum, features fandef.Feature) *fan.Server {
 	t.Helper()
-	srv, err := fan.NewServer(fan.Config{Source: plainDevice{d}, Features: features, Sequence: seq, SpeedMax: 3})
+	srv, err := fan.New(fan.Config{Source: plainDevice{d}, Features: features, Sequence: seq, SpeedMax: 3})
 	if err != nil {
-		t.Fatalf("NewServer: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	return srv
 }
@@ -201,11 +201,11 @@ func TestNewServerEnforcesConformanceAndConstraints(t *testing.T) {
 		{"ExtractorHood with DIR", fan.Config{Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureAirflowDirection}, fan.ErrDeviceTypeFeature},
 	}
 	for _, tc := range cases {
-		if _, err := fan.NewServer(tc.cfg); !errors.Is(err, tc.want) {
+		if _, err := fan.New(tc.cfg); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
-	if _, err := fan.NewServer(fan.Config{Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureMultiSpeed | fandef.FeatureStep, SpeedMax: 4}); err != nil {
+	if _, err := fan.New(fan.Config{Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureMultiSpeed | fandef.FeatureStep, SpeedMax: 4}); err != nil {
 		t.Errorf("ExtractorHood with SPD + STEP rejected: %v", err)
 	}
 }
@@ -501,7 +501,7 @@ func TestHostRefusalSurfaces(t *testing.T) {
 
 func TestDataVersionMovesOnWrites(t *testing.T) {
 	t.Parallel()
-	srv, err := fan.NewServer(fan.Config{Source: &device{}, Sequence: fandef.FanModeSequenceOffHigh})
+	srv, err := fan.New(fan.Config{Source: &device{}, Sequence: fandef.FanModeSequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +542,7 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	}
 
 	st := &stepper{plainDevice: plainDevice{&device{}}}
-	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
+	srv, err := fan.New(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +698,7 @@ func TestStepPayloadsAndStepper(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	st := &stepper{plainDevice: plainDevice{d}}
-	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
+	srv, err := fan.New(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

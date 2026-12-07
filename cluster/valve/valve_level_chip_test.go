@@ -76,9 +76,9 @@ func TestValveSelectionRefusalNamesTheInterface(t *testing.T) {
 		cfg  valve.Config
 		want string
 	}{
-		{valve.Config{Source: fullyObservedHost(), Features: valve.FeatureLevel}, "LevelSource"},
-		{valve.Config{Source: fullyObservedHost(), Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}, Features: valve.FeatureLevel}, "LevelSource"},
-		{valve.Config{Source: newLevelHost(), Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}, LevelStep: 51}, "LevelStep"},
+		{valve.Config{Source: fullyObservedHost(), Features: valvedef.FeatureLevel}, "LevelSource"},
+		{valve.Config{Source: fullyObservedHost(), Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}, Features: valvedef.FeatureLevel}, "LevelSource"},
+		{valve.Config{Source: newLevelHost(), Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}, LevelStep: 51}, "LevelStep"},
 		{valve.Config{Source: newLevelHost(), Features: 1 << 2}, "undefined"},
 		{valve.Config{Source: newLevelHost(), Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}}, "valve:"},
 	} {
@@ -95,16 +95,16 @@ func TestValveSelectionRefusalNamesTheInterface(t *testing.T) {
 func TestValveLevelServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for _, cfg := range []valve.Config{
-		{Source: newLevelHost(), Features: valve.FeatureLevel},
-		{Source: newLevelHost(), Features: valve.FeatureTimeSync},
+		{Source: newLevelHost(), Features: valvedef.FeatureLevel},
+		{Source: newLevelHost(), Features: valvedef.FeatureTimeSync},
 		{
-			Source: newLevelHost(), Features: valve.FeatureLevel | valve.FeatureTimeSync,
+			Source: newLevelHost(), Features: valvedef.FeatureLevel | valvedef.FeatureTimeSync,
 			Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 10,
 		},
 	} {
 		srv := mustServer(valve.New(cfg))
-		spectest.CheckServer(t, srv, valvedef.Definition, cfg.Features)
-		if srv.FeatureMap() != cfg.Features {
+		spectest.CheckServer(t, srv, valvedef.Definition, uint32(cfg.Features))
+		if srv.FeatureMap() != uint32(cfg.Features) {
 			t.Errorf("FeatureMap = 0x%X, want 0x%X", srv.FeatureMap(), cfg.Features)
 		}
 	}
@@ -118,7 +118,7 @@ func TestValveReadLevelChip(t *testing.T) {
 	h := newLevelHost()
 	h.current, h.targetKnown = 40, false
 	srv := mustServer(valve.New(valve.Config{
-		Source: h, Features: valve.FeatureLevel,
+		Source: h, Features: valvedef.FeatureLevel,
 		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	}))
 	for id, want := range map[datatype.AttributeID]any{
@@ -145,7 +145,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 	t.Parallel()
 	h := newLevelHost()
 	srv := mustServer(valve.New(valve.Config{
-		Source: h, Features: valve.FeatureLevel,
+		Source: h, Features: valvedef.FeatureLevel,
 		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -180,7 +180,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 	lvl := func(v uint8) *uint8 { return &v }
 
 	bare := newLevelHost()
-	srv := mustServer(valve.New(valve.Config{Source: bare, Features: valve.FeatureLevel}))
+	srv := mustServer(valve.New(valve.Config{Source: bare, Features: valvedef.FeatureLevel}))
 	if err := open(srv, valvedef.OpenRequest{}); err != nil || *bare.openCalls[0].TargetLevel != 100 {
 		t.Errorf("Open without TargetLevel or DefaultOpenLevel: %v, %+v; want level 100", err, bare.openCalls)
 	}
@@ -188,7 +188,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 	h := newLevelHost()
 	h.defaultLevel = 60
 	stepped := mustServer(valve.New(valve.Config{
-		Source: h, Features: valve.FeatureLevel,
+		Source: h, Features: valvedef.FeatureLevel,
 		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	}))
 	if err := open(stepped, valvedef.OpenRequest{}); err != nil || *h.openCalls[0].TargetLevel != 60 {
@@ -228,7 +228,7 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 	const now = uint32(1700000000 - 946684800)
 	synced := true
 	h := fullyObservedHost()
-	srv := mustServer(valve.New(valve.Config{Source: h, Features: valve.FeatureTimeSync}))
+	srv := mustServer(valve.New(valve.Config{Source: h, Features: valvedef.FeatureTimeSync}))
 	srv.AttachMatterTime(func() (uint32, bool) { return now, synced })
 	read := func() any {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime)
@@ -285,7 +285,7 @@ func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	h := fullyObservedHost()
-	srv, err := valve.New(valve.Config{Source: h, Features: valve.FeatureTimeSync})
+	srv, err := valve.New(valve.Config{Source: h, Features: valvedef.FeatureTimeSync})
 	if err != nil {
 		t.Fatalf("TS without a time: %v, want a server", err)
 	}
@@ -332,7 +332,7 @@ func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	h := fullyObservedHost() // RemainingDuration 120
-	srv := mustServer(valve.New(valve.Config{Source: h, Features: valve.FeatureTimeSync}))
+	srv := mustServer(valve.New(valve.Config{Source: h, Features: valvedef.FeatureTimeSync}))
 	read := func() any {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrAutoCloseTime)
 		return v
@@ -382,7 +382,7 @@ func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 func TestValveAutoCloseTimeWritersAreSerialised(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv := mustServer(valve.New(valve.Config{Source: &lockedHost{h: fullyObservedHost()}, Features: valve.FeatureTimeSync}))
+	srv := mustServer(valve.New(valve.Config{Source: &lockedHost{h: fullyObservedHost()}, Features: valvedef.FeatureTimeSync}))
 	var now atomic.Uint32
 	now.Store(1000)
 	srv.AttachMatterTime(func() (uint32, bool) { return now.Load(), true })

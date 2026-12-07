@@ -25,9 +25,9 @@ func (f afterEmit) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, 
 func opServer(tb testing.TB) *Server {
 	tb.Helper()
 	zero := uint8(0)
-	srv, err := NewServer(Config{
+	srv, err := NewOperationalState(Config{
 		States: []StateEntry{{ID: StateStopped}, {ID: StateRunning}, {ID: StateError}},
-		Phases: []string{"wash"}, CurrentPhase: &zero, CountdownTime: true,
+		Phases: []string{"wash"}, CurrentPhase: &zero, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
 	})
 	if err != nil {
 		tb.Fatal(err)

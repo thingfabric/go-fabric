@@ -147,10 +147,10 @@ func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level smo
 }
 
 func newSmokeAlarmServer() *alarm.Server {
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}},
-		Features: smokedef.FeatureSmokeAlarm,
-		Optional: alarm.OptionalSmokeSensitivityLevel,
+	srv, err := alarm.New(alarm.Config{
+		Source:     &smokeAlarmSource{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}},
+		Features:   smokedef.FeatureSmokeAlarm,
+		Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
 	})
 	if err != nil {
 		panic(err)
@@ -182,7 +182,7 @@ func (f *fanSource) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 // newFanServer is a fan without Auto (sequence OffLowHigh), with four
 // speeds, rocking left-right only, and the Step command.
 func newFanServer() *fan.Server {
-	srv, err := fan.NewServer(fan.Config{
+	srv, err := fan.New(fan.Config{
 		Source:      &fanSource{},
 		Features:    fandef.FeatureMultiSpeed | fandef.FeatureRocking | fandef.FeatureStep,
 		Sequence:    fandef.FanModeSequenceOffLowHigh,
@@ -206,10 +206,10 @@ func (opstateHost) HandleOperationalCommand(context.Context, opstate.Command) (o
 // RVC's with Pause / Resume / GoHome, running.
 func newOpStateServer(rvc bool) *opstate.Server {
 	states := []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StatePaused}, {ID: opstate.StateError}}
-	build, cmds := opstate.NewServer, opstate.CommandStop
+	build, cmds := opstate.NewOperationalState, []datatype.CommandID{opdef.CmdStop}
 	if rvc {
 		states = append(states, opstate.StateEntry{ID: opstate.StateSeekingCharger})
-		build, cmds = opstate.NewRvcServer, opstate.CommandPause|opstate.CommandResume|opstate.CommandGoHome
+		build, cmds = opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, rvcopdef.CmdGoHome}
 	}
 	srv, err := build(opstate.Config{Handler: opstateHost{}, Commands: cmds, States: states, State: opstate.StateRunning})
 	if err != nil {
@@ -261,10 +261,10 @@ func (p *pumpSource) SetLifetimeRunningHours(_ context.Context, h *uint32) error
 // newPumpServer is a constant-pressure pump without SPD or LOCAL, serving
 // ControlMode and LifetimeRunningHours.
 func newPumpServer() *pump.Server {
-	srv, err := pump.NewServer(pump.Config{
-		Source:   &pumpSource{},
-		Features: pumpdef.FeatureConstantPressure,
-		Optional: pump.OptionalControlMode | pump.OptionalLifetimeRunningHours,
+	srv, err := pump.New(pump.Config{
+		Source:     &pumpSource{},
+		Features:   pumpdef.FeatureConstantPressure,
+		Attributes: []datatype.AttributeID{pumpdef.AttrControlMode, pumpdef.AttrLifetimeRunningHours},
 	})
 	if err != nil {
 		panic(err)

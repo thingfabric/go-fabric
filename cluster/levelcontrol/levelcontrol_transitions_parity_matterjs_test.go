@@ -202,10 +202,10 @@ func (r *reports) snapshot() (levels []uint8, times []uint16) {
 
 // engineServer is a Lighting LevelControl server with the engine over d.
 func engineServer(d *device, ct levelcontrol.ColorTemperatureCoupling) *levelcontrol.Server {
-	return levelcontrol.NewServer(levelcontrol.Config{
+	return mustServer(levelcontrol.New(levelcontrol.PortConfig{
 		Source: d, Lighting: true,
 		Transitions: &levelcontrol.Transitions{OnOff: d, ColorTemperature: ct},
-	})
+	}))
 }
 
 func invoke(t *testing.T, srv *levelcontrol.Server, cmd datatype.CommandID, fields any) error {
@@ -742,7 +742,7 @@ func TestColorTemperatureCoupling(t *testing.T) {
 func TestLightingSurface(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := newDevice(50, true)
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true})
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Lighting: true}))
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != levelcontrol.FeatureOnOff|levelcontrol.FeatureLighting {
 		t.Errorf("FeatureMap = %v, want OO|LT", v)
 	}
@@ -786,7 +786,7 @@ func TestLightingSurface(t *testing.T) {
 		t.Error("the hand-off path reports CurrentLevel through the host notifier")
 	}
 
-	plain := levelcontrol.NewServer(levelcontrol.Config{Source: d})
+	plain := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d}))
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); ok {
 		t.Error("RemainingTime served without LT")
 	}

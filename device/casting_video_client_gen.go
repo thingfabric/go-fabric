@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	contentappobserverdef "thingfabric.dev/go-fabric/cluster/spec/contentappobserver"
 	"thingfabric.dev/go-fabric/datatype"

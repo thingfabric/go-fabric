@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	commoditypricedef "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	commoditytariffdef "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"

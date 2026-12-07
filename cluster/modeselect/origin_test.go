@@ -27,7 +27,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	mode := uint8(1)
 	if err := msdef.Wrap(srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {

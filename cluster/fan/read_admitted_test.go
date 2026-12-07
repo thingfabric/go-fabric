@@ -21,7 +21,7 @@ import (
 func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := fan.NewServer(fan.Config{Source: d, Features: fandef.FeatureAirflowDirection, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+	srv, err := fan.New(fan.Config{Source: d, Features: fandef.FeatureAirflowDirection, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

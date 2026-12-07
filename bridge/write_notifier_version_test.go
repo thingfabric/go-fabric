@@ -88,7 +88,7 @@ func (s unchangedVerdictFan) MatterWrite(ctx context.Context, attrID datatype.At
 
 func newNotifyingFan(t *testing.T, dev *notifyingFanHost) *matterfan.Server {
 	t.Helper()
-	srv, err := matterfan.NewServer(matterfan.Config{
+	srv, err := matterfan.New(matterfan.Config{
 		Source:   dev,
 		Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 		Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -313,7 +313,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			port := &notifyingLevelPort{}
-			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)

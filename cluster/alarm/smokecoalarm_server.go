@@ -67,57 +67,57 @@ func alarming(a sdef.AlarmStateEnum) bool {
 	return a == sdef.AlarmStateWarning || a == sdef.AlarmStateCritical
 }
 
-// Optional names the optional attributes a host declares it serves.
-// Each one is a promise: the attribute joins AttributeList and reads
+// optSet is the set of optional attributes a host declares it serves
+// ([Config.Attributes]). Each one is a promise: the attribute joins AttributeList and reads
 // from the [sdef.State] the source reports.
-type Optional uint32
+type optSet uint32
 
 // Optional attributes. The event rows each one brings with it follow the
 // element: AlarmMuted / MuteEnded are "O" and ride with DeviceMuted, the
 // two Interconnect events are "[SMOKE]" / "[CO]" and ride with their
 // attribute while that feature is advertised.
 const (
-	// OptionalDeviceMuted serves DeviceMuted (0x4) and emits AlarmMuted
+	// optDeviceMuted serves DeviceMuted (0x4) and emits AlarmMuted
 	// and MuteEnded.
-	OptionalDeviceMuted Optional = 1 << iota
-	// OptionalInterconnectSmokeAlarm serves InterconnectSmokeAlarm (0x8)
+	optDeviceMuted optSet = 1 << iota
+	// optInterconnectSmokeAlarm serves InterconnectSmokeAlarm (0x8)
 	// and, with SMOKE, emits the InterconnectSmokeAlarm event.
-	OptionalInterconnectSmokeAlarm
-	// OptionalInterconnectCOAlarm serves InterconnectCoAlarm (0x9) and,
+	optInterconnectSmokeAlarm
+	// optInterconnectCOAlarm serves InterconnectCoAlarm (0x9) and,
 	// with CO, emits the InterconnectCoAlarm event.
-	OptionalInterconnectCOAlarm
-	// OptionalContaminationState serves ContaminationState (0xA);
+	optInterconnectCOAlarm
+	// optContaminationState serves ContaminationState (0xA);
 	// conformance "[SMOKE]", so it needs FeatureSmokeAlarm.
-	OptionalContaminationState
-	// OptionalSmokeSensitivityLevel serves the writable
+	optContaminationState
+	// optSmokeSensitivityLevel serves the writable
 	// SmokeSensitivityLevel (0xB); conformance "[SMOKE]", so it needs
 	// FeatureSmokeAlarm and a source implementing [sdef.SensitivitySetter].
-	OptionalSmokeSensitivityLevel
-	// OptionalExpiryDate serves ExpiryDate (0xC).
-	OptionalExpiryDate
-	// OptionalUnmounted serves Unmounted (0xD); conformance
+	optSmokeSensitivityLevel
+	// optExpiryDate serves ExpiryDate (0xC).
+	optExpiryDate
+	// optUnmounted serves Unmounted (0xD); conformance
 	// "[Rev >= v2]", optional at the revision matter.js HEAD ships.
-	OptionalUnmounted
+	optUnmounted
 )
 
-// optionalAttributes are the attributes each Optional bit declares.
+// optionalAttributes are the attributes each optSet bit declares.
 var optionalAttributes = []struct {
-	opt  Optional
+	opt  optSet
 	attr datatype.AttributeID
 }{
-	{OptionalDeviceMuted, sdef.AttrDeviceMuted},
-	{OptionalInterconnectSmokeAlarm, sdef.AttrInterconnectSmokeAlarm},
-	{OptionalInterconnectCOAlarm, sdef.AttrInterconnectCoAlarm},
-	{OptionalContaminationState, sdef.AttrContaminationState},
-	{OptionalSmokeSensitivityLevel, sdef.AttrSmokeSensitivityLevel},
-	{OptionalExpiryDate, sdef.AttrExpiryDate},
-	{OptionalUnmounted, sdef.AttrUnmounted},
+	{optDeviceMuted, sdef.AttrDeviceMuted},
+	{optInterconnectSmokeAlarm, sdef.AttrInterconnectSmokeAlarm},
+	{optInterconnectCOAlarm, sdef.AttrInterconnectCoAlarm},
+	{optContaminationState, sdef.AttrContaminationState},
+	{optSmokeSensitivityLevel, sdef.AttrSmokeSensitivityLevel},
+	{optExpiryDate, sdef.AttrExpiryDate},
+	{optUnmounted, sdef.AttrUnmounted},
 }
 
-// OptionalFor is the Optional set that serves attrIDs: each optional
+// optFor is the optSet that serves attrIDs: each optional
 // attribute among them sets its bit, every other id is ignored.
-func OptionalFor(attrIDs []datatype.AttributeID) Optional {
-	var o Optional
+func optFor(attrIDs []datatype.AttributeID) optSet {
+	var o optSet
 	for _, a := range optionalAttributes {
 		if slices.Contains(attrIDs, a.attr) {
 			o |= a.opt
@@ -186,8 +186,11 @@ type Config struct {
 	// Features is the FeatureMap. At least one of SMOKE and CO is
 	// required (conformance "O.a+").
 	Features sdef.Feature
-	// Optional lists the optional attributes served.
-	Optional Optional
+	// Attributes lists the optional attributes the server serves:
+	// DeviceMuted, InterconnectSmokeAlarm, InterconnectCoAlarm,
+	// ContaminationState, SmokeSensitivityLevel, ExpiryDate and Unmounted.
+	// Every other id is ignored.
+	Attributes []datatype.AttributeID
 	// ExpressedStatePriority overrides [DefaultExpressedStatePriority].
 	// Every entry must be a condition the server can evaluate.
 	ExpressedStatePriority []sdef.ExpressedStateEnum
@@ -199,7 +202,7 @@ type Server struct {
 
 	src      sdef.StateSource
 	features sdef.Feature
-	optional Optional
+	optional optSet
 	priority []sdef.ExpressedStateEnum
 	inst     *specserver.Elements
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
@@ -262,19 +265,19 @@ var (
 	ErrPriorityEntry = errors.New("alarm: ExpressedStatePriority names a condition this configuration cannot express")
 )
 
-// NewServer validates cfg against the cluster's conformance and returns
+// New validates cfg against the cluster's conformance and returns
 // the server.
-func NewServer(cfg Config) (*Server, error) {
+func New(cfg Config) (*Server, error) {
 	if err := spec.CheckFeatures(sdef.Definition, uint32(cfg.Features)); err != nil {
 		if errors.Is(err, spec.ErrUnknownFeature) {
 			return nil, fmt.Errorf("alarm: %w", err)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrNoAlarmFeature, err)
 	}
-	if cfg.Optional&(OptionalContaminationState|OptionalSmokeSensitivityLevel) != 0 && cfg.Features&sdef.FeatureSmokeAlarm == 0 {
+	if optFor(cfg.Attributes)&(optContaminationState|optSmokeSensitivityLevel) != 0 && cfg.Features&sdef.FeatureSmokeAlarm == 0 {
 		return nil, ErrOptionalNeedsSmoke
 	}
-	if cfg.Optional&OptionalSmokeSensitivityLevel != 0 {
+	if optFor(cfg.Attributes)&optSmokeSensitivityLevel != 0 {
 		if _, ok := cfg.Source.(sdef.SensitivitySetter); !ok {
 			return nil, ErrSensitivityNotWritable
 		}
@@ -283,7 +286,7 @@ func NewServer(cfg Config) (*Server, error) {
 		refresh:  make(chan struct{}, 1),
 		src:      cfg.Source,
 		features: cfg.Features,
-		optional: cfg.Optional,
+		optional: optFor(cfg.Attributes),
 		priority: DefaultExpressedStatePriority,
 		lastExpr: sdef.ExpressedStateNormal,
 	}
@@ -350,20 +353,20 @@ var (
 func instanceOptions(cfg Config) specserver.Selection {
 	opts := specserver.Selection{Features: uint32(cfg.Features)}
 	for _, o := range optionalAttributes {
-		if cfg.Optional&o.opt != 0 {
+		if optFor(cfg.Attributes)&o.opt != 0 {
 			opts.Attributes = append(opts.Attributes, o.attr)
 		}
 	}
 	if _, ok := cfg.Source.(sdef.SelfTester); ok {
 		opts.Commands = []datatype.CommandID{sdef.CmdSelfTestRequest}
 	}
-	if cfg.Optional&OptionalDeviceMuted != 0 {
+	if optFor(cfg.Attributes)&optDeviceMuted != 0 {
 		opts.Events = append(opts.Events, sdef.EventAlarmMuted, sdef.EventMuteEnded)
 	}
-	if cfg.Features&sdef.FeatureSmokeAlarm != 0 && cfg.Optional&OptionalInterconnectSmokeAlarm != 0 {
+	if cfg.Features&sdef.FeatureSmokeAlarm != 0 && optFor(cfg.Attributes)&optInterconnectSmokeAlarm != 0 {
 		opts.Events = append(opts.Events, sdef.EventInterconnectSmokeAlarm)
 	}
-	if cfg.Features&sdef.FeatureCoAlarm != 0 && cfg.Optional&OptionalInterconnectCOAlarm != 0 {
+	if cfg.Features&sdef.FeatureCoAlarm != 0 && optFor(cfg.Attributes)&optInterconnectCOAlarm != 0 {
 		opts.Events = append(opts.Events, sdef.EventInterconnectCoAlarm)
 	}
 	return opts
@@ -376,7 +379,7 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 	return &s.embedded
 }
 
-func (s *Server) has(o Optional) bool { return s.optional&o != 0 }
+func (s *Server) has(o optSet) bool { return s.optional&o != 0 }
 
 func (s *Server) hasFeature(f sdef.Feature) bool { return s.features&f != 0 }
 
@@ -391,9 +394,9 @@ func (s *Server) canExpress(e sdef.ExpressedStateEnum) bool {
 	case sdef.ExpressedStateCoAlarm:
 		return s.hasFeature(sdef.FeatureCoAlarm)
 	case sdef.ExpressedStateInterconnectSmoke:
-		return s.has(OptionalInterconnectSmokeAlarm)
+		return s.has(optInterconnectSmokeAlarm)
 	case sdef.ExpressedStateInterconnectCo:
-		return s.has(OptionalInterconnectCOAlarm)
+		return s.has(optInterconnectCOAlarm)
 	case sdef.ExpressedStateNormal, sdef.ExpressedStateBatteryAlert, sdef.ExpressedStateTesting, sdef.ExpressedStateHardwareFault,
 		sdef.ExpressedStateEndOfService, sdef.ExpressedStateInoperative:
 		return true
@@ -581,7 +584,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if err := s.veto.Check(ctx, attrID, spec.Stored(sdef.Definition.Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
-	setter, _ := s.src.(sdef.SensitivitySetter) // guaranteed by NewServer
+	setter, _ := s.src.(sdef.SensitivitySetter) // guaranteed by New
 	if err := setter.SetSmokeSensitivityLevel(ctx, level); err != nil {
 		return nil, fmt.Errorf("alarm: SmokeSensitivityLevel write: %w", err)
 	}
@@ -735,14 +738,14 @@ func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr sdef.Expresse
 	fieldless(sdef.EventHardwareFault, !prev.HardwareFaultAlert && cur.HardwareFaultAlert)
 	fieldless(sdef.EventEndOfService, prev.EndOfServiceAlert != sdef.EndOfServiceExpired && cur.EndOfServiceAlert == sdef.EndOfServiceExpired)
 	fieldless(sdef.EventSelfTestComplete, prev.TestInProgress && !cur.TestInProgress)
-	if s.has(OptionalDeviceMuted) {
+	if s.has(optDeviceMuted) {
 		fieldless(sdef.EventAlarmMuted, prev.DeviceMuted != sdef.MuteStateMuted && cur.DeviceMuted == sdef.MuteStateMuted)
 		fieldless(sdef.EventMuteEnded, prev.DeviceMuted == sdef.MuteStateMuted && cur.DeviceMuted == sdef.MuteStateNotMuted)
 	}
-	if s.hasFeature(sdef.FeatureSmokeAlarm) && s.has(OptionalInterconnectSmokeAlarm) {
+	if s.hasFeature(sdef.FeatureSmokeAlarm) && s.has(optInterconnectSmokeAlarm) {
 		severity(sdef.EventInterconnectSmokeAlarm, prev.InterconnectSmokeAlarm, cur.InterconnectSmokeAlarm)
 	}
-	if s.hasFeature(sdef.FeatureCoAlarm) && s.has(OptionalInterconnectCOAlarm) {
+	if s.hasFeature(sdef.FeatureCoAlarm) && s.has(optInterconnectCOAlarm) {
 		severity(sdef.EventInterconnectCoAlarm, prev.InterconnectCOAlarm, cur.InterconnectCOAlarm)
 	}
 	fieldless(sdef.EventAllClear, prevExpr != sdef.ExpressedStateNormal && curExpr == sdef.ExpressedStateNormal)

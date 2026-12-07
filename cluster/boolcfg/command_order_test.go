@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gatedEnableDelegate holds the first AlarmsEnabledChanged it hears until
@@ -52,7 +53,7 @@ func newGatedEnable(t *testing.T) (*boolcfg.Server, *gatedEnableDelegate) {
 	d := &gatedEnableDelegate{entered: make(chan struct{}), release: make(chan struct{})}
 	srv, err := boolcfg.New(boolcfg.Config{
 		Features:        def.FeatureVisual | def.FeatureAudible,
-		Optional:        boolcfg.OptionalAlarmsEnabled,
+		Attributes:      []datatype.AttributeID{def.AttrAlarmsEnabled},
 		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible,
 		AlarmsEnabled:   def.AlarmModeVisual | def.AlarmModeAudible,
 		Delegate:        d,

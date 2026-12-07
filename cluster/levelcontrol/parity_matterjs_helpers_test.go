@@ -104,7 +104,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 		}
 		l.color, tr.ColorTemperature, deviceType = color, color, deviceTypeColorTemperatureLight
 	}
-	l.srv = levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true, Transitions: tr})
+	l.srv = mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Lighting: true, Transitions: tr}))
 	servers = append(servers, l.srv)
 	if l.color != nil {
 		servers = append(servers, l.color)

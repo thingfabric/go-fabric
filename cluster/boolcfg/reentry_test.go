@@ -13,6 +13,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -49,7 +50,7 @@ func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 	srv, err := boolcfg.New(boolcfg.Config{
 		Features: def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress |
 			def.FeatureSensitivityLevel,
-		Optional:                   boolcfg.OptionalAlarmsEnabled | boolcfg.OptionalSensorFault,
+		Attributes:                 []datatype.AttributeID{def.AttrAlarmsEnabled, def.AttrSensorFault},
 		SupportedSensitivityLevels: 3,
 		AlarmsSupported:            def.AlarmModeVisual | def.AlarmModeAudible,
 		AlarmsEnabled:              def.AlarmModeVisual | def.AlarmModeAudible,

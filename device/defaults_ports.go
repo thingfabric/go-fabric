@@ -57,7 +57,7 @@ func init() {
 	}
 }
 
-// newFanControlServer is the module's FanControl server ([fan.NewServer])
+// newFanControlServer is the module's FanControl server ([fan.New])
 // on the declared StateSource and Stepper (fancontroldef.Declare), with
 // FanModeSequence, SpeedMax, RockSupport and WindSupport from the
 // declaration's Initial — matter.js's FanControlServer, whose state the
@@ -83,23 +83,23 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	if v, ok := consume8(b.initial, fandef.AttrWindSupport); ok {
 		cfg.WindSupport = fandef.WindBitmap(v)
 	}
-	return fan.NewServer(cfg)
+	return fan.New(cfg)
 }
 
 // newLevelControlPortServer is the module's LevelControl server on the
-// declared LevelSource ([levelcontrol.NewServer] with Config.Source), with
+// declared LevelSource ([levelcontrol.New] with a [levelcontrol.PortConfig]), with
 // the Lighting feature of the selection and the declaration's Transitions.
 // A transition couples to the endpoint's OnOff and ColorControl as the
 // held server does: a "with On/Off" command switches the OnOff server,
 // and the colour temperature follows the level (CoupleColorTempToLevel).
 func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.ClusterServer, error) {
-	cfg := levelcontrol.Config{
+	cfg := levelcontrol.PortConfig{
 		Source:   d.LevelSource,
 		Features: b.opts.Features, HasFeatures: true,
 	}
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
-		// The server couples to it under OO only ([levelcontrol.NewServer]),
+		// The server couples to it under OO only ([levelcontrol.New]),
 		// as the held server does.
 		if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 			t.OnOff = onOffOf(srv)
@@ -109,7 +109,7 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 		}
 		cfg.Transitions = t
 	}
-	return levelcontrol.NewServer(cfg), nil
+	return levelcontrol.New(cfg)
 }
 
 // nativeSource is the kit's [levelcontrol.NativeSource] on a declared

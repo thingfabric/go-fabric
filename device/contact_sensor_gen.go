@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

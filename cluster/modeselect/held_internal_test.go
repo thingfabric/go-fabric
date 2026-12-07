@@ -32,7 +32,7 @@ func (heldSource) SupportedModes() []msdef.ModeOptionStruct {
 // them — the peers a request or response check resolves — and nothing
 // else.
 func TestStoreReadsTheServersValues(t *testing.T) {
-	s := NewServer(Config{Source: heldSource{mode: 2}})
+	s := mustServer(New(Config{Source: heldSource{mode: 2}}))
 	src := modeSource{s}
 	for _, id := range []uint32{uint32(msdef.AttrDescription), uint32(msdef.AttrStandardNamespace), uint32(msdef.AttrSupportedModes), uint32(msdef.AttrCurrentMode)} {
 		want, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))

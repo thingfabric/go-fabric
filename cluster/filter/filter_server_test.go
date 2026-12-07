@@ -56,7 +56,8 @@ func full(t *testing.T, h *host) *filter.Server {
 	t.Helper()
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
 		Features:              hepa.FeatureCondition | hepa.FeatureWarning | hepa.FeatureReplacementProductList,
-		Optional:              filter.OptionalInPlaceIndicator | filter.OptionalLastChangedTime | filter.OptionalResetCondition,
+		Attributes:            []datatype.AttributeID{hepa.AttrInPlaceIndicator, hepa.AttrLastChangedTime},
+		Commands:              []datatype.CommandID{hepa.CmdResetCondition},
 		DegradationDirection:  hepa.DegradationDirectionDown,
 		ReplacementProducts:   products,
 		Initial:               filter.State{Condition: 40, ChangeIndication: hepa.ChangeIndicationWarning, InPlaceIndicator: true},
@@ -77,7 +78,7 @@ func TestNewRejects(t *testing.T) {
 		cfg  filter.Config
 		want error
 	}{
-		{"reset without resetter", filter.Config{Optional: filter.OptionalResetCondition}, filter.ErrNoResetter},
+		{"reset without resetter", filter.Config{Commands: []datatype.CommandID{hepa.CmdResetCondition}}, filter.ErrNoResetter},
 		{"unknown feature", filter.Config{Features: 1 << 3}, spec.ErrUnknownFeature},
 		{"direction", filter.Config{DegradationDirection: 2}, filter.ErrInvalidValue},
 		{"too many products", filter.Config{ReplacementProducts: slices.Repeat(products[:1], 6)}, filter.ErrInvalidValue},
@@ -255,7 +256,7 @@ func TestResetCondition(t *testing.T) {
 		t.Errorf("unknown command: %v", err)
 	}
 	up, err := filter.NewHepaFilterMonitoring(filter.Config{
-		Features: hepa.FeatureCondition, Optional: filter.OptionalResetCondition, Resetter: &host{},
+		Features: hepa.FeatureCondition, Commands: []datatype.CommandID{hepa.CmdResetCondition}, Resetter: &host{},
 		DegradationDirection: hepa.DegradationDirectionUp, Initial: filter.State{Condition: 80, ChangeIndication: hepa.ChangeIndicationCritical},
 	})
 	if err != nil {
@@ -264,7 +265,7 @@ func TestResetCondition(t *testing.T) {
 	if _, err := up.MatterInvoke(ctx, hepa.CmdResetCondition, nil); err != nil || up.State().Condition != 0 {
 		t.Errorf("an upward-degrading condition resets to 0: %+v %v", up.State(), err)
 	}
-	noCon, err := filter.NewHepaFilterMonitoring(filter.Config{Optional: filter.OptionalResetCondition, Resetter: &host{}})
+	noCon, err := filter.NewHepaFilterMonitoring(filter.Config{Commands: []datatype.CommandID{hepa.CmdResetCondition}, Resetter: &host{}})
 	if err != nil {
 		t.Fatal(err)
 	}

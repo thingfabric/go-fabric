@@ -90,8 +90,8 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 	js := pumpSnapshot(t)
 	d := &device{}
 	d.st.Capacity, d.st.Speed, d.st.LifetimeRunningHours, d.st.Power, d.st.LifetimeEnergyConsumed = i16(1), u16(1), u32(1), u32(1), u32(1)
-	srv, err := pump.NewServer(pump.Config{
-		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Optional: everyOptional | pump.OptionalAutomaticLimits,
+	srv, err := pump.New(pump.Config{
+		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Attributes: append(slices.Clone(everyOptional), automaticLimits...),
 		Limits: pump.Limits{
 			MaxPressure: i16(1), MaxSpeed: u16(1), MaxFlow: u16(1), MinConstPressure: i16(1), MaxConstPressure: i16(1),
 			MinCompPressure: i16(1), MaxCompPressure: i16(1), MinConstSpeed: u16(1), MaxConstSpeed: u16(1),
@@ -128,8 +128,8 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 	js := pumpSnapshot(t)
 	built := 0
 	for f := range pumpdef.Feature(1 << 7) {
-		for _, opt := range []pump.Optional{0, everyOptional, everyOptional | pump.OptionalAutomaticLimits} {
-			srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: f, Optional: opt})
+		for _, opt := range [][]datatype.AttributeID{nil, everyOptional, append(slices.Clone(everyOptional), automaticLimits...)} {
+			srv, err := pump.New(pump.Config{Source: &device{}, Features: f, Attributes: opt})
 			if err != nil {
 				continue
 			}
@@ -160,7 +160,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 		t.Fatal("no configuration built")
 	}
 	// "O.a+": no control feature at all is refused.
-	if _, err := pump.NewServer(pump.Config{Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
+	if _, err := pump.New(pump.Config{Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
 		t.Error("a pump without any control feature was accepted")
 	}
 }
@@ -182,7 +182,7 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 			want[e.ID] = contract.EventPriorityCritical
 		}
 	}
-	srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
+	srv, err := pump.New(pump.Config{Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
 	if err != nil {
 		t.Fatal(err)
 	}

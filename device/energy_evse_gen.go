@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	energyevsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	energyevsemodedef "thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

@@ -92,16 +92,19 @@ var (
 	_ contract.ChangeNotifier = (*Server)(nil)
 )
 
-// NewServer constructs a ModeSelect server over cfg.Source.
-func NewServer(cfg Config) *Server {
+// New constructs a ModeSelect server over cfg.Source.
+func New(cfg Config) (*Server, error) {
 	s := &Server{src: cfg.Source}
 	// The selection is the fixed one [instance] was built from.
-	srv := must(specserver.New(msdef.Definition, specserver.Selection{Features: featureMap}, specserver.Config{
+	srv, err := specserver.New(msdef.Definition, specserver.Selection{Features: featureMap}, specserver.Config{
 		Source:   modeSource{s},
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{msdef.CmdChangeToMode: s.changeToMode},
-	}))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("modeselect: %w", err)
+	}
 	s.held = specserver.NewSelfHeld(srv)
-	return s
+	return s, nil
 }
 
 // modeSource answers the store's reads of the four served attributes from

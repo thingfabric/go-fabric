@@ -23,7 +23,7 @@ import (
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for _, lighting := range []bool{false, true} {
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}, Lighting: lighting})
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}, Lighting: lighting}))
 		want := levelcontrol.FeatureOnOff
 		if lighting {
 			want |= levelcontrol.FeatureLighting
@@ -100,7 +100,7 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	}
 	for _, tc := range cases {
 		host := &fakeHost{}
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
 			t.Fatalf("%s: %v", tc.call, err)
 		}

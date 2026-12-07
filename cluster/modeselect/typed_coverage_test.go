@@ -25,7 +25,7 @@ import (
 func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	if err := srv.SetAttributes(nil); err != nil {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
@@ -45,7 +45,7 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got any
 	if err := srv.Handle(msdef.CmdChangeToMode, func(_ context.Context, fields any) (any, error) {
@@ -78,7 +78,7 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
@@ -89,7 +89,7 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error {
 		calls++
@@ -123,7 +123,7 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
-			srv := modeselect.NewServer(modeselect.Config{Source: src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode, tt.fields)
 			if err == nil {
 				t.Fatal("MatterInvoke accepted a malformed payload")
@@ -143,7 +143,7 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 
 	// A pointer to a request is accepted as the value.
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
 		&msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Errorf("MatterInvoke with a request pointer = %v", err)

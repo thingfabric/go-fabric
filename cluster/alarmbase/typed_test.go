@@ -24,7 +24,7 @@ func alarm[T any](v T) *T { return &v }
 func TestTypedAlarmBaseServer(t *testing.T) {
 	t.Parallel()
 	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.Config{
-		Features: uint32(dwa.FeatureReset), Supported: 0x3, Latch: 0x1, ModifyEnabledAlarms: true,
+		Features: uint32(dwa.FeatureReset), Supported: 0x3, Latch: 0x1, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms},
 	})
 	if err != nil {
 		t.Fatal(err)

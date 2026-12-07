@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	accountlogindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	applicationbasicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	applicationlauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"

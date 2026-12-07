@@ -110,7 +110,7 @@ func newServer(t *testing.T, cfg boolcfg.Config) (*boolcfg.Server, *emitter) {
 func full(d def.Delegate) boolcfg.Config {
 	return boolcfg.Config{
 		Features:                   def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress | def.FeatureSensitivityLevel | def.FeatureFaultEvents,
-		Optional:                   boolcfg.OptionalDefaultSensitivityLevel | boolcfg.OptionalAlarmsEnabled | boolcfg.OptionalSensorFault,
+		Attributes:                 []datatype.AttributeID{def.AttrDefaultSensitivityLevel, def.AttrAlarmsEnabled, def.AttrSensorFault},
 		SupportedSensitivityLevels: 3,
 		DefaultSensitivityLevel:    1,
 		AlarmsSupported:            def.AlarmModeVisual | def.AlarmModeAudible,

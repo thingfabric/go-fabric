@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/filter"
@@ -24,7 +25,7 @@ func TestResetConditionStampsLastChangedTime(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
-		Features: hepa.FeatureCondition, Optional: filter.OptionalLastChangedTime | filter.OptionalResetCondition,
+		Features: hepa.FeatureCondition, Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}, Commands: []datatype.CommandID{hepa.CmdResetCondition},
 		Resetter: &host{}, Clock: clk, Initial: filter.State{LastChangedTime: u32(5)},
 	})
 	if err != nil {

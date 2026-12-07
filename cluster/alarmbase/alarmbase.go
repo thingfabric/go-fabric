@@ -93,8 +93,10 @@ type Config struct {
 	Mask uint32
 	// State is the initial set of active alarms, a subset of Mask.
 	State uint32
-	// ModifyEnabledAlarms accepts the optional ModifyEnabledAlarms command.
-	ModifyEnabledAlarms bool
+	// Commands lists the optional commands the server accepts:
+	// ModifyEnabledAlarms (disallowed on RefrigeratorAlarm). A command the
+	// cluster does not define or disallows is refused.
+	Commands []datatype.CommandID
 	// Delegate is asked before a command changes Mask or State; optional.
 	Delegate Delegate
 	// Thresholds holds the TemperatureAlarm threshold attributes (in
@@ -245,10 +247,7 @@ func NewTemperatureAlarm(cfg Config) (*Server, error) {
 }
 
 func newServer(v variant, cfg Config) (*Server, error) {
-	opts := specserver.Selection{Features: cfg.Features}
-	if cfg.ModifyEnabledAlarms {
-		opts.Commands = []datatype.CommandID{dwa.CmdModifyEnabledAlarms}
-	}
+	opts := specserver.Selection{Features: cfg.Features, Commands: slices.Clone(cfg.Commands)}
 	initial := map[datatype.AttributeID]any{
 		dwa.AttrSupported: cfg.Supported,
 		dwa.AttrMask:      uint32(0),

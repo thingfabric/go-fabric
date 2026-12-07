@@ -50,7 +50,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			port := &movingLevelPort{notifyingLevelPort: &notifyingLevelPort{}}
 			port.level.Store(100)
-			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
@@ -73,7 +73,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			port := &movingLevelPort{notifyingLevelPort: &notifyingLevelPort{}}
 			port.level.Store(100)
-			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
 			d := notifyingAppDevice{appDevice: appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}}, hostNotifier: &port.hostNotifier}
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x0101]

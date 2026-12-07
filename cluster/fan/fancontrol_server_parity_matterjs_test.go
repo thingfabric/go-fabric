@@ -36,7 +36,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		half := uint8(50)
 		host := &device{st: fandef.State{FanMode: fandef.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
-		srv, err := fan.NewServer(fan.Config{Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+		srv, err := fan.New(fan.Config{Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}

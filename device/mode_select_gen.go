@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"

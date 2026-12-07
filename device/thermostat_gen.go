@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	energypreferencedef "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

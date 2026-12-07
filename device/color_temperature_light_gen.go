@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	colorcontroldef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

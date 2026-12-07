@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"

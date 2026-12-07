@@ -226,7 +226,7 @@ func TestModifyEnabledAlarms(t *testing.T) {
 	t.Parallel()
 	d := &delegate{}
 	srv, em := newDishwasher(t, alarmbase.Config{
-		Features: alarmbase.FeatureReset, ModifyEnabledAlarms: true, Delegate: d,
+		Features: alarmbase.FeatureReset, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d,
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -256,7 +256,7 @@ func TestModifyEnabledAlarms(t *testing.T) {
 
 func TestNilDelegateAccepts(t *testing.T) {
 	t.Parallel()
-	srv, _ := newDishwasher(t, alarmbase.Config{ModifyEnabledAlarms: true, Supported: inflow | drain, Mask: inflow})
+	srv, _ := newDishwasher(t, alarmbase.Config{Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Supported: inflow | drain, Mask: inflow})
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(drain)}); err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +379,7 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 	t.Parallel()
 	d := &delegate{err: contract.StatusError{Status: uint8(im.StatusBusy), Message: "cycle running"}}
 	srv, _ := newDishwasher(t, alarmbase.Config{
-		Features: alarmbase.FeatureReset, ModifyEnabledAlarms: true, Delegate: d,
+		Features: alarmbase.FeatureReset, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Delegate: d,
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

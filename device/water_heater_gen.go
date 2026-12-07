@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	waterheatermanagementdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"

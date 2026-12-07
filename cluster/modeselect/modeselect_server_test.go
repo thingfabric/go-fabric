@@ -76,7 +76,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	tests := []struct {
 		name   string
@@ -135,7 +135,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 func TestStandardNamespaceAbsentReadsAsNull(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: &fakeSource{}})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: &fakeSource{}}))
 	got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrStandardNamespace)
 	if !ok {
 		t.Fatal("MatterRead(StandardNamespace) returned ok=false")
@@ -151,7 +151,7 @@ func TestSupportedModesReadIsACopy(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 	modes, ok := got.(spec.List[msdef.ModeOptionStruct])
 	if !ok {
@@ -185,7 +185,7 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
-			srv := modeselect.NewServer(modeselect.Config{Source: src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
@@ -215,7 +215,7 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
 		msdef.ChangeToModeRequest{NewMode: 42})
@@ -239,7 +239,7 @@ func TestChangeToModeUnsupportedModeIsInvalidCommand(t *testing.T) {
 func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x07, nil)
 	if !errors.Is(err, im.ErrUnsupportedCommand) {
 		t.Fatalf("err = %v, want an UnsupportedCommand-typed error", err)
@@ -254,7 +254,7 @@ func TestUnknownCommandIsUnsupportedCommand(t *testing.T) {
 func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 
 	tests := []struct {
 		name   string
@@ -294,7 +294,7 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 func TestAdvertisedSurface(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	if got := srv.MatterDescribe().ID; got != 0x0050 {
 		t.Errorf("description ID = %#04x, want 0x0050", got)
 	}
@@ -340,7 +340,7 @@ func (n *notifyingSource) OnMatterValueChanged(cb func()) func() {
 func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	before := currentMode(srv)
 	if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: src.current}); err != nil {
 		t.Fatal(err)
@@ -389,7 +389,7 @@ func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := modeselect.NewServer(modeselect.Config{Source: tc.src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
 			fired := 0
 			defer srv.OnMatterValueChanged(func() { fired++ })()
 			if got := currentMode(srv); got != uint8(2) {
@@ -437,7 +437,7 @@ func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := modeselect.NewServer(modeselect.Config{Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})}))
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
@@ -471,7 +471,7 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 	t.Parallel()
 
 	src := &notifyingSource{fakeSource: coffeeSource()}
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 	if got := currentMode(srv); got != uint8(2) {
 		t.Fatalf("CurrentMode %v before the change, want 2", got)
 	}
@@ -511,7 +511,7 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := modeselect.NewServer(modeselect.Config{Source: tc.src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
 			unsub := srv.OnMatterValueChanged(func() { t.Error("callback fired without a notifying port") })
 			if unsub == nil {
 				t.Fatal("OnMatterValueChanged returned a nil unsubscribe")
@@ -528,7 +528,7 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{})
+	srv := mustServer(modeselect.New(modeselect.Config{}))
 	for _, attrID := range srv.MatterDescribe().Attributes {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {

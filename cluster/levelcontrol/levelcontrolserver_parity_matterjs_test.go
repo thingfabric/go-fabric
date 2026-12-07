@@ -90,9 +90,9 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 func testAnonymousClass(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	d := newDevice(1, true)
-	srv := struct{ *levelcontrol.Server }{levelcontrol.NewServer(levelcontrol.Config{
+	srv := struct{ *levelcontrol.Server }{mustServer(levelcontrol.New(levelcontrol.PortConfig{
 		Source: d, Lighting: true, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
-	})}
+	}))}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{
 		fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeDimmableLight), []contract.ClusterServer{srv}...),
 	}})

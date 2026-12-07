@@ -200,9 +200,9 @@ var (
 	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// NewServer validates cfg against the cluster's conformance and
+// New validates cfg against the cluster's conformance and
 // constraints and returns the server.
-func NewServer(cfg Config) (*Server, error) {
+func New(cfg Config) (*Server, error) {
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
@@ -435,7 +435,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		if err := veto(); err != nil {
 			return settings{}, false, err
 		}
-		setter, _ := s.src.(airflowSetter) // guaranteed by NewServer
+		setter, _ := s.src.(airflowSetter) // guaranteed by New
 		if err := setter.SetAirflowDirection(ctx, dir); err != nil {
 			return settings{}, false, fmt.Errorf("fan: AirflowDirection write: %w", err)
 		}
@@ -597,7 +597,7 @@ func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, v
 	if err := veto(); err != nil {
 		return false, err
 	}
-	setter, _ := s.src.(rockSetter) // guaranteed by NewServer
+	setter, _ := s.src.(rockSetter) // guaranteed by New
 	if err := setter.SetRockSetting(ctx, rock); err != nil {
 		return false, fmt.Errorf("fan: RockSetting write: %w", err)
 	}
@@ -615,7 +615,7 @@ func (s *Server) writeWindSetting(ctx context.Context, wind fandef.WindBitmap, v
 	if err := veto(); err != nil {
 		return false, err
 	}
-	setter, _ := s.src.(windSetter) // guaranteed by NewServer
+	setter, _ := s.src.(windSetter) // guaranteed by New
 	if err := setter.SetWindSetting(ctx, wind); err != nil {
 		return false, fmt.Errorf("fan: WindSetting write: %w", err)
 	}

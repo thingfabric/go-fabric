@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	switchclusterdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/datatype"

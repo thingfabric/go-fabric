@@ -117,7 +117,7 @@ func TestStepRequestForms(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &stepper{plainDevice: plainDevice{d: &device{}}}
-	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+	srv, err := fan.New(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

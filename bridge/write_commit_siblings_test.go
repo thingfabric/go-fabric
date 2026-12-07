@@ -72,7 +72,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 		if notifying {
 			src = dev
 		}
-		srv, err := matterfan.NewServer(matterfan.Config{
+		srv, err := matterfan.New(matterfan.Config{
 			Source:   src,
 			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,

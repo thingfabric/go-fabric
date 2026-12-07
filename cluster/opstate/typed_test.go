@@ -84,7 +84,9 @@ func TestTypedServer(t *testing.T) {
 	d := &device{}
 	rec := &recorder{}
 	srv := newWasher(t, d, func(cfg *opstate.Config) {
-		cfg.Phases, cfg.CountdownTime, cfg.OperationCompletion = []string{"wash", "rinse"}, true, true
+		cfg.Phases = []string{"wash", "rinse"}
+		cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+		cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
 		zero := uint8(0)
 		cfg.CurrentPhase = &zero
 	})

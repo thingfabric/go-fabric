@@ -68,7 +68,7 @@ func measureValve(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	var features valvedef.Feature
 	if with {
-		features = valvedef.Feature(valve.FeatureLevel | valve.FeatureTimeSync)
+		features = valvedef.Feature(valvedef.FeatureLevel | valvedef.FeatureTimeSync)
 	}
 	p := surface.Policies{Extensions: surface.NewExtensions(valve.Ahead.IDs()...)}
 	d, err := device.NewWaterValve(context.Background(), device.Options{StableKey: endpoint.StringKey("v"), Name: "v", Surface: p},

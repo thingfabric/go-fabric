@@ -51,49 +51,55 @@ import (
 // mandates this cluster and OnOff.
 const DeviceTypePump datatype.DeviceTypeID = 0x0303
 
-// Optional names the optional attributes a host declares it serves.
-type Optional uint32
+// optSet is the set of optional attributes a host declares it serves
+// ([Config.Attributes]).
+type optSet uint32
 
 // Optional attributes (all conformance "O").
 const (
-	OptionalPumpStatus Optional = 1 << iota
-	OptionalSpeed
-	// OptionalLifetimeRunningHours needs a [pumpdef.RunningHoursSetter] source.
-	OptionalLifetimeRunningHours
-	OptionalPower
-	// OptionalLifetimeEnergyConsumed needs an [pumpdef.EnergyConsumedSetter] source.
-	OptionalLifetimeEnergyConsumed
-	// OptionalControlMode needs a [pumpdef.ControlModeSetter] source.
-	OptionalControlMode
-	// OptionalAutomaticLimits serves, with AUTO, the Min/Max limit pairs
+	optPumpStatus optSet = 1 << iota
+	optSpeed
+	// optLifetimeRunningHours needs a [pumpdef.RunningHoursSetter] source.
+	optLifetimeRunningHours
+	optPower
+	// optLifetimeEnergyConsumed needs an [pumpdef.EnergyConsumedSetter] source.
+	optLifetimeEnergyConsumed
+	// optControlMode needs a [pumpdef.ControlModeSetter] source.
+	optControlMode
+	// optAutomaticLimits serves, with AUTO, the Min/Max limit pairs
 	// of every control feature that is not advertised — their
 	// conformance is "<feature>, [AUTO]".
-	OptionalAutomaticLimits
+	optAutomaticLimits
 )
 
-// optionalAttributes are the attributes each Optional bit declares.
+// optionalAttributes are the attributes each optSet bit declares.
 var optionalAttributes = []struct {
-	opt   Optional
+	opt   optSet
 	attrs []datatype.AttributeID
 }{
-	{OptionalPumpStatus, []datatype.AttributeID{pumpdef.AttrPumpStatus}},
-	{OptionalSpeed, []datatype.AttributeID{pumpdef.AttrSpeed}},
-	{OptionalLifetimeRunningHours, []datatype.AttributeID{pumpdef.AttrLifetimeRunningHours}},
-	{OptionalPower, []datatype.AttributeID{pumpdef.AttrPower}},
-	{OptionalLifetimeEnergyConsumed, []datatype.AttributeID{pumpdef.AttrLifetimeEnergyConsumed}},
-	{OptionalControlMode, []datatype.AttributeID{pumpdef.AttrControlMode}},
-	{OptionalAutomaticLimits, []datatype.AttributeID{
+	{optPumpStatus, []datatype.AttributeID{pumpdef.AttrPumpStatus}},
+	{optSpeed, []datatype.AttributeID{pumpdef.AttrSpeed}},
+	{optLifetimeRunningHours, []datatype.AttributeID{pumpdef.AttrLifetimeRunningHours}},
+	{optPower, []datatype.AttributeID{pumpdef.AttrPower}},
+	{optLifetimeEnergyConsumed, []datatype.AttributeID{pumpdef.AttrLifetimeEnergyConsumed}},
+	{optControlMode, []datatype.AttributeID{pumpdef.AttrControlMode}},
+	{optAutomaticLimits, []datatype.AttributeID{
 		pumpdef.AttrMinConstPressure, pumpdef.AttrMaxConstPressure, pumpdef.AttrMinCompPressure, pumpdef.AttrMaxCompPressure, pumpdef.AttrMinConstSpeed,
 		pumpdef.AttrMaxConstSpeed, pumpdef.AttrMinConstFlow, pumpdef.AttrMaxConstFlow, pumpdef.AttrMinConstTemp, pumpdef.AttrMaxConstTemp,
 	}},
 }
 
-// OptionalFor is the Optional set that serves attrIDs: an optional
-// attribute among them sets its bit (any one of the automatic limits sets
-// OptionalAutomaticLimits), every other id is ignored.
-func OptionalFor(attrIDs []datatype.AttributeID) Optional {
-	var o Optional
+// optFor is the optSet that serves attrIDs under features: an optional
+// attribute among them sets its bit, every other id is ignored. Any one of
+// the automatic limits sets optAutomaticLimits, with AUTO only: without
+// it a limit is its control feature's own ("<feature>, [AUTO]"), mandatory
+// with the feature and disallowed without.
+func optFor(features pumpdef.Feature, attrIDs []datatype.AttributeID) optSet {
+	var o optSet
 	for _, a := range optionalAttributes {
+		if a.opt == optAutomaticLimits && features&pumpdef.FeatureAutomatic == 0 {
+			continue
+		}
 		for _, id := range a.attrs {
 			if slices.Contains(attrIDs, id) {
 				o |= a.opt
@@ -125,8 +131,13 @@ type Limits struct {
 type Config struct {
 	Source   pumpdef.StateSource
 	Features pumpdef.Feature
-	Optional Optional
-	Limits   Limits
+	// Attributes lists the optional attributes the server serves:
+	// PumpStatus, Speed, LifetimeRunningHours, Power,
+	// LifetimeEnergyConsumed, ControlMode and, with AUTO, the limits of
+	// the control features not advertised (any one of them serves all).
+	// Every other id is ignored.
+	Attributes []datatype.AttributeID
+	Limits     Limits
 	// Events lists the optional events the host raises through
 	// [Server.Emit]; they make up EventList.
 	Events []datatype.EventID
@@ -138,7 +149,6 @@ var (
 	ErrNoControlMode   = errors.New("pump: at least one of PRSCONST, PRSCOMP, FLW, SPD and TEMP is required")
 	ErrUnknownFeature  = errors.New("pump: unknown FeatureMap bits")
 	ErrSetterMissing   = errors.New("pump: a writable optional attribute needs its setter on the source")
-	ErrAutoLimits      = errors.New("pump: OptionalAutomaticLimits needs the AUTO feature")
 	ErrUnknownEvent    = errors.New("pump: not a PumpConfigurationAndControl event")
 	ErrEventUndeclared = errors.New("pump: event not declared in Config.Events")
 )
@@ -177,9 +187,9 @@ var (
 	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// NewServer validates cfg against the cluster's conformance and returns
+// New validates cfg against the cluster's conformance and returns
 // the server.
-func NewServer(cfg Config) (*Server, error) {
+func New(cfg Config) (*Server, error) {
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
@@ -189,18 +199,15 @@ func NewServer(cfg Config) (*Server, error) {
 		}
 		return nil, fmt.Errorf("%w: %w", ErrNoControlMode, err)
 	}
-	if cfg.Optional&OptionalAutomaticLimits != 0 && cfg.Features&pumpdef.FeatureAutomatic == 0 {
-		return nil, ErrAutoLimits
-	}
 	for _, req := range []struct {
-		opt Optional
+		opt optSet
 		ok  bool
 	}{
-		{OptionalControlMode, implements[pumpdef.ControlModeSetter](cfg.Source)},
-		{OptionalLifetimeRunningHours, implements[pumpdef.RunningHoursSetter](cfg.Source)},
-		{OptionalLifetimeEnergyConsumed, implements[pumpdef.EnergyConsumedSetter](cfg.Source)},
+		{optControlMode, implements[pumpdef.ControlModeSetter](cfg.Source)},
+		{optLifetimeRunningHours, implements[pumpdef.RunningHoursSetter](cfg.Source)},
+		{optLifetimeEnergyConsumed, implements[pumpdef.EnergyConsumedSetter](cfg.Source)},
 	} {
-		if cfg.Optional&req.opt != 0 && !req.ok {
+		if optFor(cfg.Features, cfg.Attributes)&req.opt != 0 && !req.ok {
 			return nil, ErrSetterMissing
 		}
 	}
@@ -213,7 +220,7 @@ func NewServer(cfg Config) (*Server, error) {
 	}
 	opts := specserver.Selection{Features: uint32(cfg.Features), Events: cfg.Events}
 	for _, o := range optionalAttributes {
-		if cfg.Optional&o.opt != 0 {
+		if optFor(cfg.Features, cfg.Attributes)&o.opt != 0 {
 			opts.Attributes = append(opts.Attributes, o.attrs...)
 		}
 	}
@@ -461,13 +468,13 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	case pumpdef.AttrOperationMode:
 		err = s.src.SetOperationMode(ctx, pumpdef.OperationModeEnum(n)) //nolint:gosec // an enum8 per ValidateWrite
 	case pumpdef.AttrControlMode:
-		setter, _ := s.src.(pumpdef.ControlModeSetter)               // guaranteed by NewServer
+		setter, _ := s.src.(pumpdef.ControlModeSetter)               // guaranteed by New
 		err = setter.SetControlMode(ctx, pumpdef.ControlModeEnum(n)) //nolint:gosec // an enum8 per ValidateWrite
 	case pumpdef.AttrLifetimeRunningHours:
-		setter, _ := s.src.(pumpdef.RunningHoursSetter) // guaranteed by NewServer
+		setter, _ := s.src.(pumpdef.RunningHoursSetter) // guaranteed by New
 		err = setter.SetLifetimeRunningHours(ctx, counter(v))
 	default: // AttrLifetimeEnergyConsumed, the last writable attribute
-		setter, _ := s.src.(pumpdef.EnergyConsumedSetter) // guaranteed by NewServer
+		setter, _ := s.src.(pumpdef.EnergyConsumedSetter) // guaranteed by New
 		err = setter.SetLifetimeEnergyConsumed(ctx, counter(v))
 	}
 	if err != nil {

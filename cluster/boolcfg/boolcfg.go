@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -46,25 +47,16 @@ const (
 	MaxSupportedSensitivityLevels uint8 = 10
 )
 
-// Optional names the optional attributes a host serves.
-type Optional uint32
-
-// Optional attributes, the set chip's OptionalAttributesSet names
-// (BooleanStateConfigurationCluster.h:36-40).
-const (
-	// OptionalDefaultSensitivityLevel serves DefaultSensitivityLevel
-	// ("[SENSLVL]").
-	OptionalDefaultSensitivityLevel Optional = 1 << iota
-	// OptionalAlarmsEnabled serves AlarmsEnabled ("[VIS | AUD]").
-	OptionalAlarmsEnabled
-	// OptionalSensorFault serves SensorFault ("O").
-	OptionalSensorFault
-)
-
 // Config carries the construction parameters.
 type Config struct {
 	Features def.Feature
-	Optional Optional
+	// Attributes lists the optional attributes the server serves, the
+	// set chip's OptionalAttributesSet names
+	// (BooleanStateConfigurationCluster.h:36-40): DefaultSensitivityLevel
+	// ("[SENSLVL]", served with SENSLVL), AlarmsEnabled ("[VIS | AUD]",
+	// served with VIS or AUD) and SensorFault ("O"). Every other id is
+	// ignored.
+	Attributes []datatype.AttributeID
 	// SupportedSensitivityLevels is fixed (SENSLVL); clamped into
 	// [MinSupportedSensitivityLevels, MaxSupportedSensitivityLevels] as
 	// chip clamps it (.cpp:85-86).
@@ -162,13 +154,13 @@ func New(cfg Config) (*Server, error) {
 	}
 	var opts specserver.Selection
 	opts.Features = features
-	if cfg.Optional&OptionalDefaultSensitivityLevel != 0 && cfg.Features&def.FeatureSensitivityLevel != 0 {
+	if slices.Contains(cfg.Attributes, def.AttrDefaultSensitivityLevel) && cfg.Features&def.FeatureSensitivityLevel != 0 {
 		opts.Attributes = append(opts.Attributes, def.AttrDefaultSensitivityLevel)
 	}
-	if cfg.Optional&OptionalAlarmsEnabled != 0 && alarms {
+	if slices.Contains(cfg.Attributes, def.AttrAlarmsEnabled) && alarms {
 		opts.Attributes = append(opts.Attributes, def.AttrAlarmsEnabled)
 	}
-	if cfg.Optional&OptionalSensorFault != 0 {
+	if slices.Contains(cfg.Attributes, def.AttrSensorFault) {
 		opts.Attributes = append(opts.Attributes, def.AttrSensorFault)
 	}
 

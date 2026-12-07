@@ -25,7 +25,9 @@ func phasedWasher(t *testing.T) (*opstate.Server, *recorder) {
 	t.Helper()
 	rec := &recorder{}
 	srv := newWasher(t, &device{}, func(cfg *opstate.Config) {
-		cfg.Phases, cfg.CountdownTime, cfg.OperationCompletion = []string{"wash", "rinse"}, true, true
+		cfg.Phases = []string{"wash", "rinse"}
+		cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+		cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
 		zero := uint8(0)
 		cfg.CurrentPhase = &zero
 	})
@@ -110,7 +112,7 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	t.Parallel()
 
-	srv, err := opstate.NewOvenCavityServer(opstate.Config{
+	srv, err := opstate.NewOvenCavityOperationalState(opstate.Config{
 		Handler: &device{}, States: washerStates, State: opstate.StateStopped,
 	})
 	if err != nil {
@@ -221,12 +223,12 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 	cases := []struct {
 		name  string
 		build func(opstate.Config) (*opstate.Server, error)
-		cmds  opstate.Command
+		cmds  []datatype.CommandID
 		cmd   datatype.CommandID
 		want  string // the generated package's name
 	}{
-		{"rvc", opstate.NewRvcServer, opstate.CommandPause | opstate.CommandResume, opdef.CmdPause, "rvcoperationalstate."},
-		{"oven", opstate.NewOvenCavityServer, opstate.CommandStop | opstate.CommandStart, opdef.CmdStop, "ovencavityoperationalstate."},
+		{"rvc", opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, opdef.CmdPause, "rvcoperationalstate."},
+		{"oven", opstate.NewOvenCavityOperationalState, []datatype.CommandID{opdef.CmdStop, opdef.CmdStart}, opdef.CmdStop, "ovencavityoperationalstate."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -234,7 +236,7 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 			rec := &recorder{}
 			srv, err := c.build(opstate.Config{
 				Handler: &device{}, Commands: c.cmds, States: washerStates, State: opstate.StateRunning,
-				OperationCompletion: true,
+				Events: []datatype.EventID{opdef.EventOperationCompletion},
 			})
 			if err != nil {
 				t.Fatal(err)

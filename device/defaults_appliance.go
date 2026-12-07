@@ -44,9 +44,9 @@ import (
 func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) serverFactory {
 	return func(b defaultBuild) (contract.ClusterServer, error) {
 		cfg := alarmbase.Config{
-			Features:            b.opts.Features,
-			ModifyEnabledAlarms: slices.Contains(b.opts.Commands, dwadef.CmdModifyEnabledAlarms),
-			Delegate:            alarmDelegateOf(b.ports),
+			Features: b.opts.Features,
+			Commands: slices.Clone(b.opts.Commands),
+			Delegate: alarmDelegateOf(b.ports),
 		}
 		configFrom(&cfg, b.def, b.initial)
 		for _, id := range []datatype.AttributeID{
@@ -96,17 +96,7 @@ func alarmDelegateOf(ports any) alarmbase.Delegate {
 // BooleanStateConfiguration server without a delegate ([boolcfg.New]),
 // with the optional attributes the selection mandates.
 func newBooleanStateConfigurationServer(b defaultBuild) (contract.ClusterServer, error) {
-	var optional boolcfg.Optional
-	for id, o := range map[datatype.AttributeID]boolcfg.Optional{
-		bscdef.AttrDefaultSensitivityLevel: boolcfg.OptionalDefaultSensitivityLevel,
-		bscdef.AttrAlarmsEnabled:           boolcfg.OptionalAlarmsEnabled,
-		bscdef.AttrSensorFault:             boolcfg.OptionalSensorFault,
-	} {
-		if slices.Contains(b.opts.Attributes, id) {
-			optional |= o
-		}
-	}
-	cfg := boolcfg.Config{Features: bscdef.Feature(b.opts.Features), Optional: optional}
+	cfg := boolcfg.Config{Features: bscdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes)}
 	if d, ok := b.ports.(bscdef.Declare); ok && d.Delegate != nil {
 		cfg.Delegate = d.Delegate
 	}
@@ -132,18 +122,9 @@ func filterServer(build func(filter.Config) (*filter.Server, error)) serverFacto
 		if reset && resetter == nil {
 			return nil, notServed(filter.ErrNoResetter)
 		}
-		var optional filter.Optional
-		if reset {
-			optional |= filter.OptionalResetCondition
-		}
-		if slices.Contains(b.opts.Attributes, hepadef.AttrInPlaceIndicator) {
-			optional |= filter.OptionalInPlaceIndicator
-		}
-		if slices.Contains(b.opts.Attributes, hepadef.AttrLastChangedTime) {
-			optional |= filter.OptionalLastChangedTime
-		}
 		cfg := filter.Config{
-			Features: hepadef.Feature(b.opts.Features), Optional: optional, Resetter: resetter, LastChangedTimeWriter: writer,
+			Features: hepadef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes), Commands: slices.Clone(b.opts.Commands),
+			Resetter: resetter, LastChangedTimeWriter: writer,
 			Clock: b.clock,
 		}
 		configFrom(&cfg, b.def, b.initial)

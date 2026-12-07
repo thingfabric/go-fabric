@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// HeldConfig carries the construction parameters of [New]: a LevelControl
-// server that holds its level itself. It is the device layer's default for
+// HeldConfig carries the construction parameters of a LevelControl server
+// that holds its level itself ([New]). It is the device layer's default for
 // LevelControl. matter.js's server keeps its attributes in its behavior
 // state (packages/node/src/behaviors/level-control/LevelControlServer.ts:783-824
 // at db021da0, the State class with managedTransitionTimeHandling, :791).
@@ -73,12 +73,12 @@ type HeldConfig struct {
 	Clock clock.Clock
 }
 
-// New returns a server that holds its own level: the commands run on the
-// module's transition engine against the server's state. A host that owns
-// the level in its device builds the server over its port with
-// [NewServer] instead. matter.js sets the transitions up over its own state
-// in initialize (LevelControlServer.ts:113-147).
-func New(cfg HeldConfig) (*Server, error) {
+// newHeldServer returns a server that holds its own level: the commands
+// run on the module's transition engine against the server's state. A host
+// that owns the level in its device builds the server over its port with a
+// [PortConfig] instead. matter.js sets the transitions up over its own
+// state in initialize (LevelControlServer.ts:113-147).
+func newHeldServer(cfg HeldConfig) (*Server, error) {
 	if extra := cfg.Features &^ (FeatureOnOff | FeatureLighting); extra != 0 {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, extra)
 	}
@@ -135,6 +135,10 @@ func (s *Server) applyStartUpLevel() {
 // ErrFeatures is the refusal of a [HeldConfig] feature selection the
 // server does not serve.
 var ErrFeatures = errors.New("levelcontrol: feature selection not served")
+
+// ErrConfig is [New]'s refusal of a Config that is neither a
+// [HeldConfig] nor a [PortConfig] (a nil Config).
+var ErrConfig = errors.New("levelcontrol: Config is neither a HeldConfig nor a PortConfig")
 
 // heldLevel is the [lvldef.LevelSource] a held server keeps its state in: the
 // level the engine applies and the two writable attributes; the server

@@ -37,11 +37,11 @@ func TestSetIsOneCommit(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			srv, err := opstate.NewServer(opstate.Config{
-				States:        []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}},
-				State:         opstate.StateRunning,
-				CountdownTime: true,
-				Clock:         clocktest.New(time.Unix(0, 0)),
+			srv, err := opstate.NewOperationalState(opstate.Config{
+				States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}},
+				State:      opstate.StateRunning,
+				Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
+				Clock:      clocktest.New(time.Unix(0, 0)),
 			})
 			if err != nil {
 				t.Fatal(err)

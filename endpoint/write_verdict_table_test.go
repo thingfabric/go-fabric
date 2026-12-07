@@ -177,7 +177,7 @@ func verdictCases() []verdictCase {
 		}, valvedef.AttrDefaultOpenDuration, uint32(30)},
 		{"fan.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := fan.NewServer(fan.Config{Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
+			s, err := fan.New(fan.Config{Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
 			return must(t, s, err)
 		}, fandef.AttrFanMode, uint8(fandef.FanModeHigh)},
 		{"sensing.Occupancy", false, func(t *testing.T) contract.ClusterServer {
@@ -212,7 +212,7 @@ func verdictCases() []verdictCase {
 			t.Helper()
 			p := func(v int16) *int16 { return &v }
 			u := func(v uint16) *uint16 { return &v }
-			s, err := pump.NewServer(pump.Config{
+			s, err := pump.New(pump.Config{
 				Source:   &heldPump{},
 				Features: pumpdef.FeatureConstantSpeed,
 				Limits:   pump.Limits{MaxPressure: p(1000), MaxSpeed: u(3000), MinConstSpeed: u(500), MaxConstSpeed: u(2500)},
@@ -221,7 +221,7 @@ func verdictCases() []verdictCase {
 		}, pumpdef.AttrOperationMode, uint8(pumpdef.OperationModeMaximum)},
 		{"alarm.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := alarm.NewServer(alarm.Config{Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+			s, err := alarm.New(alarm.Config{Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}})
 			return must(t, s, err)
 		}, smokedef.AttrSmokeSensitivityLevel, uint8(smokedef.SensitivityLow)},
 		{"onoff.Server", false, func(t *testing.T) contract.ClusterServer {

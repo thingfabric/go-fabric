@@ -26,7 +26,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if f&fandef.FeatureAuto != 0 {
 			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
-		srv, err := fan.NewServer(fan.Config{
+		srv, err := fan.New(fan.Config{
 			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 10,
 			RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 		})
@@ -77,7 +77,7 @@ func (r *refusingDevice) ApplyFanSettings(ctx context.Context, p fandef.Patch) e
 // write instead of reporting success.
 func TestSetterRefusalReachesTheController(t *testing.T) {
 	t.Parallel()
-	srv, err := fan.NewServer(fan.Config{
+	srv, err := fan.New(fan.Config{
 		Source: &refusingDevice{}, Features: fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection,
 		Sequence: fandef.FanModeSequenceOffHigh, RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 	})

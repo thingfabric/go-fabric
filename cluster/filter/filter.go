@@ -44,20 +44,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Optional names the optional elements a host serves.
-type Optional uint32
-
-// Optional elements (all conformance "O").
-const (
-	// OptionalInPlaceIndicator serves InPlaceIndicator.
-	OptionalInPlaceIndicator Optional = 1 << iota
-	// OptionalLastChangedTime serves LastChangedTime, writable "RW VO".
-	OptionalLastChangedTime
-	// OptionalResetCondition accepts ResetCondition; it needs
-	// Config.Resetter.
-	OptionalResetCondition
-)
-
 // State is the cluster's changing state.
 type State struct {
 	// Condition is the remaining resource in percent (CON).
@@ -87,15 +73,21 @@ type LastChangedTimeWriter interface {
 // Config carries the construction parameters.
 type Config struct {
 	Features hepa.Feature
-	Optional Optional
+	// Attributes lists the optional attributes the server serves:
+	// InPlaceIndicator and LastChangedTime (writable "RW VO"); every other
+	// id is ignored.
+	Attributes []datatype.AttributeID
+	// Commands lists the optional commands the server accepts:
+	// ResetCondition, which needs a Resetter; every other id is ignored.
+	Commands []datatype.CommandID
 	// DegradationDirection is fixed (quality "F"); served with CON.
 	DegradationDirection hepa.DegradationDirectionEnum
 	// ReplacementProducts is fixed; served with REP, at most five.
 	ReplacementProducts []hepa.ReplacementProductStruct
 	// Initial is the state the server starts with.
 	Initial State
-	// Resetter carries out ResetCondition; required with
-	// OptionalResetCondition.
+	// Resetter carries out ResetCondition; required when Commands lists
+	// it.
 	Resetter Resetter
 	// LastChangedTimeWriter, optional, is told about a controller's write.
 	LastChangedTimeWriter LastChangedTimeWriter
@@ -106,7 +98,7 @@ type Config struct {
 
 // Configuration errors.
 var (
-	ErrNoResetter   = errors.New("filter: OptionalResetCondition needs a Resetter")
+	ErrNoResetter   = errors.New("filter: ResetCondition needs a Resetter")
 	ErrInvalidValue = errors.New("filter: value outside the cluster's model")
 )
 
@@ -155,13 +147,14 @@ func NewActivatedCarbonFilterMonitoring(cfg Config) (*Server, error) {
 
 func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 	opts := specserver.Selection{Features: uint32(cfg.Features)}
-	if cfg.Optional&OptionalInPlaceIndicator != 0 {
+	if slices.Contains(cfg.Attributes, hepa.AttrInPlaceIndicator) {
 		opts.Attributes = append(opts.Attributes, hepa.AttrInPlaceIndicator)
 	}
-	if cfg.Optional&OptionalLastChangedTime != 0 {
+	if slices.Contains(cfg.Attributes, hepa.AttrLastChangedTime) {
 		opts.Attributes = append(opts.Attributes, hepa.AttrLastChangedTime)
 	}
-	if cfg.Optional&OptionalResetCondition != 0 {
+	reset := slices.Contains(cfg.Commands, hepa.CmdResetCondition)
+	if reset {
 		if cfg.Resetter == nil {
 			return nil, ErrNoResetter
 		}
@@ -172,7 +165,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		sc.Sink = lastChangedSink{cfg.LastChangedTimeWriter}
 	}
 	s := &Server{cfg: cfg}
-	if cfg.Optional&OptionalResetCondition != 0 {
+	if reset {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
 	}
 	srv, err := specserver.New(def, opts, sc)

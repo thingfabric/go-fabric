@@ -63,7 +63,7 @@ func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	dev, oo := &lcRamp{}, &lcOnOff{}
 	oo.on.Store(true)
 	src := NewNativeSource(dev, oo, NativeConfig{Clock: fc})
-	srv := NewServer(Config{Source: src})
+	srv := mustServer(New(PortConfig{Source: src}))
 	ramp := func() {
 		t.Helper()
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevelWithOnOff,
@@ -196,7 +196,7 @@ func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
 // nothing, as its documentation says.
 func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	port := &lcPort{}
-	s := NewServer(Config{Source: port})
+	s := mustServer(New(PortConfig{Source: port}))
 	var reports atomic.Int32
 	s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
 	err := s.SetAttributes(map[datatype.AttributeID]any{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})

@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	relativehumiditymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	"thingfabric.dev/go-fabric/datatype"

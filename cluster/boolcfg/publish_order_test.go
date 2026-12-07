@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -22,7 +23,7 @@ import (
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{
-		Features: def.FeatureVisual | def.FeatureAudible, Optional: boolcfg.OptionalAlarmsEnabled,
+		Features: def.FeatureVisual | def.FeatureAudible, Attributes: []datatype.AttributeID{def.AttrAlarmsEnabled},
 		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible, AlarmsEnabled: def.AlarmModeVisual | def.AlarmModeAudible,
 	})
 	if err != nil {

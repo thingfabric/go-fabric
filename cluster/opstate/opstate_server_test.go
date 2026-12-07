@@ -114,7 +114,7 @@ var rvcStates = []opstate.StateEntry{
 	{ID: opstate.StateDocked},
 }
 
-const allBase = opstate.CommandPause | opstate.CommandStop | opstate.CommandStart | opstate.CommandResume
+var allBase = []datatype.CommandID{opdef.CmdPause, opdef.CmdStop, opdef.CmdStart, opdef.CmdResume}
 
 func newWasher(t *testing.T, d *device, mutate func(*opstate.Config)) *opstate.Server {
 	t.Helper()
@@ -122,7 +122,7 @@ func newWasher(t *testing.T, d *device, mutate func(*opstate.Config)) *opstate.S
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	srv, err := opstate.NewServer(cfg)
+	srv, err := opstate.NewOperationalState(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,8 +134,8 @@ func newWasher(t *testing.T, d *device, mutate func(*opstate.Config)) *opstate.S
 
 func newRvc(t *testing.T, d *device, st opstate.State) *opstate.Server {
 	t.Helper()
-	srv, err := opstate.NewRvcServer(opstate.Config{
-		Handler: d, Commands: opstate.CommandPause | opstate.CommandResume | opstate.CommandGoHome,
+	srv, err := opstate.NewRvcOperationalState(opstate.Config{
+		Handler: d, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, rvcdef.CmdGoHome},
 		States: rvcStates, State: st, DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 	})
 	if err != nil {
@@ -179,19 +179,19 @@ func TestNewServerRefusesInvalidConfigurations(t *testing.T) {
 		cfg  opstate.Config
 		want error
 	}{
-		{"GoHome on OperationalState", false, opstate.Config{Handler: d, Commands: opstate.CommandGoHome, States: washerStates}, opstate.ErrCommandNotAllowed},
-		{"Start on RvcOperationalState", true, opstate.Config{Handler: d, Commands: opstate.CommandStart | opstate.CommandStop, States: rvcStates}, opstate.ErrCommandNotAllowed},
-		{"commands without handler", false, opstate.Config{Commands: opstate.CommandStop, States: washerStates}, opstate.ErrNoHandler},
-		{"Pause without Resume", false, opstate.Config{Handler: d, Commands: opstate.CommandPause, States: washerStates}, opstate.ErrPauseResume},
-		{"Resume without Pause", false, opstate.Config{Handler: d, Commands: opstate.CommandResume, States: washerStates}, opstate.ErrPauseResume},
-		{"Start without Stop", false, opstate.Config{Handler: d, Commands: opstate.CommandStart, States: washerStates}, opstate.ErrStartNeedsStop},
+		{"GoHome on OperationalState", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{rvcdef.CmdGoHome}, States: washerStates}, opstate.ErrCommandNotAllowed},
+		{"Start on RvcOperationalState", true, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStart, opdef.CmdStop}, States: rvcStates}, opstate.ErrCommandNotAllowed},
+		{"commands without handler", false, opstate.Config{Commands: []datatype.CommandID{opdef.CmdStop}, States: washerStates}, opstate.ErrNoHandler},
+		{"Pause without Resume", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdPause}, States: washerStates}, opstate.ErrPauseResume},
+		{"Resume without Pause", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdResume}, States: washerStates}, opstate.ErrPauseResume},
+		{"Start without Stop", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStart}, States: washerStates}, opstate.ErrStartNeedsStop},
 		{"no Error state", false, opstate.Config{States: noErr}, opstate.ErrNoErrorState},
 		{"RVC state on OperationalState", false, opstate.Config{States: append(slices.Clone(washerStates), opstate.StateEntry{ID: opstate.StateDocked})}, opstate.ErrUnknownState},
 		{"reserved state", true, opstate.Config{States: append(slices.Clone(rvcStates), opstate.StateEntry{ID: 0x47})}, opstate.ErrUnknownState},
 		{"duplicate state", false, opstate.Config{States: append(slices.Clone(washerStates), opstate.StateEntry{ID: opstate.StateRunning})}, opstate.ErrDuplicateState},
 		{"long label", false, opstate.Config{States: append(slices.Clone(washerStates), opstate.StateEntry{ID: 0x81, Label: string(make([]byte, 65))})}, opstate.ErrTooLong},
-		{"Stop without Stopped", false, opstate.Config{Handler: d, Commands: opstate.CommandStop, States: []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError}, opstate.ErrStateMissing},
-		{"GoHome without SeekingCharger", true, opstate.Config{Handler: d, Commands: opstate.CommandGoHome, States: washerStates[:4]}, opstate.ErrStateMissing},
+		{"Stop without Stopped", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStop}, States: []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError}, opstate.ErrStateMissing},
+		{"GoHome without SeekingCharger", true, opstate.Config{Handler: d, Commands: []datatype.CommandID{rvcdef.CmdGoHome}, States: washerStates[:4]}, opstate.ErrStateMissing},
 		{"initial state not listed", false, opstate.Config{States: washerStates, State: opstate.StateError + 1}, opstate.ErrStateNotListed},
 		{"too many phases", false, opstate.Config{States: washerStates, Phases: make([]string, 33), CurrentPhase: new(uint8)}, opstate.ErrPhaseList},
 		{"long phase", false, opstate.Config{States: washerStates, Phases: []string{string(make([]byte, 65))}, CurrentPhase: new(uint8)}, opstate.ErrTooLong},
@@ -201,9 +201,9 @@ func TestNewServerRefusesInvalidConfigurations(t *testing.T) {
 		{"washer device type on RVC", true, opstate.Config{States: rvcStates, DeviceType: opstate.DeviceTypeLaundryWasher}, opstate.ErrDeviceType},
 	}
 	for _, tc := range cases {
-		build := opstate.NewServer
+		build := opstate.NewOperationalState
 		if tc.rvc {
-			build = opstate.NewRvcServer
+			build = opstate.NewRvcOperationalState
 		}
 		if _, err := build(tc.cfg); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
@@ -261,8 +261,8 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 
 	// A status-only cluster without commands, with CountdownTime, a
 	// washer device type that makes OperationCompletion mandatory.
-	quiet, err := opstate.NewServer(opstate.Config{
-		States: washerStates, CountdownTime: true, DeviceType: opstate.DeviceTypeLaundryWasher,
+	quiet, err := opstate.NewOperationalState(opstate.Config{
+		States: washerStates, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, DeviceType: opstate.DeviceTypeLaundryWasher,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -418,7 +418,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}
-	stopOnly, err := opstate.NewServer(opstate.Config{Handler: d, Commands: opstate.CommandStop, States: washerStates})
+	stopOnly, err := opstate.NewOperationalState(opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStop}, States: washerStates})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +571,7 @@ func TestOperationCompletion(t *testing.T) {
 	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); !errors.Is(err, opstate.ErrEventNotDeclared) {
 		t.Errorf("undeclared event: %v", err)
 	}
-	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.OperationCompletion = true })
+	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.Events = []datatype.EventID{opdef.EventOperationCompletion} })
 	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
 		t.Errorf("without an emitter: %v", err)
 	}
@@ -597,7 +597,7 @@ func TestCountdownTimeLimits(t *testing.T) {
 	if err := srv.SetCountdownTime(ptr(uint32(1))); !errors.Is(err, opstate.ErrCountdownTime) {
 		t.Errorf("CountdownTime not served: %v", err)
 	}
-	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.CountdownTime = true })
+	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime} })
 	if err := srv.SetCountdownTime(ptr(opstate.CountdownTimeMax + 1)); !errors.Is(err, opstate.ErrCountdownTime) {
 		t.Errorf("above 259200: %v", err)
 	}

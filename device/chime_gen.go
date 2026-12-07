@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"

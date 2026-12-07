@@ -36,27 +36,6 @@ func (n *notifyingDevice) fire() {
 	}
 }
 
-// TestOptionalForNamesTheOptionalBitsOfTheAttributes: each optional
-// attribute sets its own bit, every other id is ignored.
-func TestOptionalForNamesTheOptionalBitsOfTheAttributes(t *testing.T) {
-	t.Parallel()
-
-	if got := alarm.OptionalFor(nil); got != 0 {
-		t.Errorf("OptionalFor(nil) = %v, want 0", got)
-	}
-	got := alarm.OptionalFor([]datatype.AttributeID{
-		smokedef.AttrExpressedState, // mandatory: ignored
-		smokedef.AttrDeviceMuted, smokedef.AttrInterconnectSmokeAlarm, smokedef.AttrInterconnectCoAlarm,
-		smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel, smokedef.AttrExpiryDate, smokedef.AttrUnmounted,
-	})
-	if got != everyOptional {
-		t.Errorf("OptionalFor(all) = %v, want %v", got, everyOptional)
-	}
-	if got := alarm.OptionalFor([]datatype.AttributeID{smokedef.AttrExpiryDate, 0xFFFF}); got != alarm.OptionalExpiryDate {
-		t.Errorf("OptionalFor(ExpiryDate, unknown) = %v, want ExpiryDate", got)
-	}
-}
-
 // TestHostSetRefusesEveryAttribute: the state is the source's.
 func TestHostSetRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
@@ -116,7 +95,7 @@ func TestHandleReplacesSelfTestRequest(t *testing.T) {
 func TestEmitServedAndUnservedEvents(t *testing.T) {
 	t.Parallel()
 
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm})
+	srv, err := alarm.New(alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,10 +163,10 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 	t.Parallel()
 
 	nd := &notifyingDevice{device: &device{}}
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   nd,
-		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-		Optional: alarm.OptionalDeviceMuted,
+	srv, err := alarm.New(alarm.Config{
+		Source:     nd,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: []datatype.AttributeID{smokedef.AttrDeviceMuted},
 	})
 	if err != nil {
 		t.Fatal(err)

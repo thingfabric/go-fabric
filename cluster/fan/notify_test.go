@@ -25,7 +25,7 @@ func (n *notifyingDevice) OnMatterValueChanged(cb func()) func() {
 // change takes to a subscriber — and the change moves its data version.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingDevice{device: &device{}}
-	srv, err := fan.NewServer(fan.Config{Source: src})
+	srv, err := fan.New(fan.Config{Source: src})
 	if err != nil {
 		t.Fatal(err)
 	}

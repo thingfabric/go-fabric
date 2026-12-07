@@ -18,7 +18,7 @@ import (
 
 // NativeConfig carries the construction parameters of [NewNativeSource].
 type NativeConfig struct {
-	// Lighting matches [Config.Lighting] of the server the source is
+	// Lighting matches [PortConfig.Lighting] of the server the source is
 	// handed to: MinLevel is then 1, otherwise 0 (matter.js
 	// LevelControlServer.ts:89-91).
 	Lighting bool
@@ -90,7 +90,7 @@ var (
 // :558). Its SetOnOff applies OnLevel on switch-on, as [OnOff] says; the
 // host reads it from [NativeSource.OnLevel].
 //
-// The source is meant for the hand-off path ([Config.Transitions] nil):
+// The source is meant for the hand-off path ([PortConfig.Transitions] nil):
 // under the engine the server runs the commands itself and calls
 // MoveToLevel alone, which the source then forwards ungated as an
 // immediate ramp.

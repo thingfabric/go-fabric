@@ -47,18 +47,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// FeatureMap bits. TS carries conformance "desc" and constraint "0"; LVL
-// carries "O" and constraint "1" (element :24-25).
-const (
-	// FeatureTimeSync is the TS bit — the valve expresses AutoCloseTime
-	// against synchronized UTC time (resource :21-26), the node's Matter
-	// time ([Server.AttachMatterTime]).
-	FeatureTimeSync = uint32(valvedef.FeatureTimeSync)
-	// FeatureLevel is the LVL bit — the valve can be driven to a
-	// percentage of its range (resource :29-32); it needs a [valvedef.LevelSource].
-	FeatureLevel = uint32(valvedef.FeatureLevel)
-)
-
 // maxLevel is the full level, 100 %: the level of an Open without
 // TargetLevel and DefaultOpenLevel, and a level that complies with any
 // LevelStep (connectedhomeip kMaxLevelValuePercent).
@@ -82,10 +70,11 @@ type Config struct {
 	// (ValveStateChanged, ValveFault), which the host emits through the
 	// typed server's Emit.
 	Events []datatype.EventID
-	// Features is the FeatureMap: zero, [FeatureLevel] (the Source
-	// implements [valvedef.LevelSource]) and [FeatureTimeSync] (AutoCloseTime on the
+	// Features is the FeatureMap: zero, [valvedef.FeatureLevel] (LVL,
+	// conformance "O": the Source implements [valvedef.LevelSource]) and
+	// [valvedef.FeatureTimeSync] (TS, conformance "desc": AutoCloseTime on the
 	// node's Matter time).
-	Features uint32
+	Features valvedef.Feature
 	// Attributes are the optional attributes the server serves beyond the
 	// selection's mandatory ones: DefaultOpenLevel (the Source implements
 	// [valvedef.DefaultOpenLevelSource]) and LevelStep, both "[LVL]".
@@ -149,17 +138,17 @@ var (
 // hands the server as it joins the topology ([Server.AttachMatterTime]).
 func New(cfg Config) (*Server, error) {
 	s := &Server{src: cfg.Source}
-	if cfg.Features&^(FeatureLevel|FeatureTimeSync) != 0 {
+	if cfg.Features&^(valvedef.FeatureLevel|valvedef.FeatureTimeSync) != 0 {
 		return nil, fmt.Errorf("%w: FeatureMap 0x%X names an undefined feature", ErrSelection, cfg.Features)
 	}
-	if cfg.Features&FeatureLevel != 0 {
+	if cfg.Features&valvedef.FeatureLevel != 0 {
 		l, ok := cfg.Source.(valvedef.LevelSource)
 		if !ok {
 			return nil, fmt.Errorf("%w: Level needs a StateSource that implements valveconfigurationandcontrol.LevelSource", ErrSelection)
 		}
 		s.level = l
 	}
-	s.timeSync = cfg.Features&FeatureTimeSync != 0
+	s.timeSync = cfg.Features&valvedef.FeatureTimeSync != 0
 	if slices.Contains(cfg.Attributes, valvedef.AttrDefaultOpenLevel) {
 		d, ok := cfg.Source.(valvedef.DefaultOpenLevelSource)
 		if !ok {
@@ -176,7 +165,7 @@ func New(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
 		}
 	}
-	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: cfg.Features, Attributes: cfg.Attributes, Events: cfg.Events}, specserver.LocalRead(s), s.invoke)
+	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes, Events: cfg.Events}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSelection, err)
 	}

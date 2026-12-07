@@ -41,7 +41,7 @@ func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 func TestDefaultOpenLevelVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
 	host := newLevelHost()
-	srv := mustServer(valve.New(valve.Config{Source: host, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}}))
+	srv := mustServer(valve.New(valve.Config{Source: host, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}}))
 	refusal := errors.New("no")
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })

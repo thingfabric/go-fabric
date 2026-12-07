@@ -146,7 +146,7 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 		t.Errorf("MoveToLevel with ExecuteIfOff over a NativeSource invalidated the scene %d times, want 1", n)
 	}
 
-	host := levelcontrol.NewServer(levelcontrol.Config{Source: newDevice(100, false), Lighting: true})
+	host := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: newDevice(100, false), Lighting: true}))
 	host.SetScenes(port)
 	if err := invoke(t, host, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 		t.Fatal(err)

@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	commoditymeteringdef "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	electricalenergymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	electricalpowermeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"

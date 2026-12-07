@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	ethernetnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	networkcommissioningdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"

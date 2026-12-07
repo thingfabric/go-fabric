@@ -21,10 +21,10 @@ import (
 func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   d,
-		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-		Optional: everyOptional,
+	srv, err := alarm.New(alarm.Config{
+		Source:     d,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: everyOptional,
 	})
 	if err != nil {
 		t.Fatal(err)

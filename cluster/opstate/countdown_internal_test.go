@@ -28,7 +28,7 @@ import (
 // Datasource.ts:679-688), which OperationalStateServer declares none of.
 func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	t.Parallel()
-	srv, err := NewServer(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, CountdownTime: true})
+	srv, err := NewOperationalState(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}})
 	if err != nil {
 		t.Fatal(err)
 	}

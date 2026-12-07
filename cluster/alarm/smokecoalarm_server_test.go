@@ -104,19 +104,21 @@ func ids(evs []emitted) []datatype.EventID {
 	return out
 }
 
-const everyOptional = alarm.OptionalDeviceMuted | alarm.OptionalInterconnectSmokeAlarm |
-	alarm.OptionalInterconnectCOAlarm | alarm.OptionalContaminationState |
-	alarm.OptionalSmokeSensitivityLevel | alarm.OptionalExpiryDate | alarm.OptionalUnmounted
+// everyOptional lists every optional attribute the server serves.
+var everyOptional = []datatype.AttributeID{
+	smokedef.AttrDeviceMuted, smokedef.AttrInterconnectSmokeAlarm, smokedef.AttrInterconnectCoAlarm,
+	smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel, smokedef.AttrExpiryDate, smokedef.AttrUnmounted,
+}
 
 func newFull(t *testing.T, d *device) *alarm.Server {
 	t.Helper()
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   d,
-		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-		Optional: everyOptional,
+	srv, err := alarm.New(alarm.Config{
+		Source:     d,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: everyOptional,
 	})
 	if err != nil {
-		t.Fatalf("NewServer: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	return srv
 }
@@ -138,26 +140,26 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 		want error
 	}{
 		{"no feature", alarm.Config{Source: &device{}}, alarm.ErrNoAlarmFeature},
-		{"contamination without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Optional: alarm.OptionalContaminationState}, alarm.ErrOptionalNeedsSmoke},
-		{"sensitivity without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrOptionalNeedsSmoke},
-		{"sensitivity without setter", alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrSensitivityNotWritable},
+		{"contamination without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrContaminationState}}, alarm.ErrOptionalNeedsSmoke},
+		{"sensitivity without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}}, alarm.ErrOptionalNeedsSmoke},
+		{"sensitivity without setter", alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}}, alarm.ErrSensitivityNotWritable},
 		{"priority names CO without CO", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateCoAlarm}}, alarm.ErrPriorityEntry},
 		{"priority names Normal", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateNormal}}, alarm.ErrPriorityEntry},
 		{"priority names an unknown value", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{42}}, alarm.ErrPriorityEntry},
 	}
 	for _, tc := range cases {
-		if _, err := alarm.NewServer(tc.cfg); !errors.Is(err, tc.want) {
+		if _, err := alarm.New(tc.cfg); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
-	if _, err := alarm.NewServer(alarm.Config{Features: 1 << 5}); err == nil {
+	if _, err := alarm.New(alarm.Config{Features: 1 << 5}); err == nil {
 		t.Error("unknown feature bit accepted")
 	}
 }
 
 func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	t.Parallel()
-	smokeOnly, err := alarm.NewServer(alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm})
+	smokeOnly, err := alarm.New(alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +223,7 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	t.Parallel()
 	// matter.js SmokeCoAlarmBaseServer.initialize: everything Normal /
 	// false; the sensitivity reads Standard.
-	srv, err := alarm.NewServer(alarm.Config{Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm, Optional: alarm.OptionalContaminationState})
+	srv, err := alarm.New(alarm.Config{Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrContaminationState}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +279,7 @@ func TestExpressedStatePriority(t *testing.T) {
 
 	// A CO-only alarm never expresses SmokeAlarm or an interconnect it
 	// does not serve, whatever the host reports.
-	coOnly, err := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
+	coOnly, err := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +288,7 @@ func TestExpressedStatePriority(t *testing.T) {
 	}
 
 	// A manufacturer order replaces the default.
-	custom, err := alarm.NewServer(alarm.Config{
+	custom, err := alarm.New(alarm.Config{
 		Source: d, Features: smokedef.FeatureSmokeAlarm,
 		ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateBatteryAlert, smokedef.ExpressedStateSmokeAlarm},
 	})
@@ -338,7 +340,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 		t.Errorf("host failure surfaced as %v", err)
 	}
 	// Without the optional attribute the write path does not exist.
-	plain, _ := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
+	plain, _ := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
 	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
@@ -476,7 +478,7 @@ func TestRefreshWithoutEmitterAdvancesTheBaseline(t *testing.T) {
 func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
+	srv, err := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +506,7 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 
 func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 	t.Parallel()
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+	srv, err := alarm.New(alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}})
 	if err != nil {
 		t.Fatal(err)
 	}

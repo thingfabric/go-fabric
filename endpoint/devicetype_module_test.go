@@ -139,7 +139,7 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	servers := func(features colorcontrol.Feature) []contract.ClusterServer {
 		return []contract.ClusterServer{
 			lightingOnOff(),
-			levelcontrol.NewServer(levelcontrol.Config{Lighting: true}),
+			mustServer(levelcontrol.New(levelcontrol.PortConfig{Lighting: true})),
 			mustServer(lightcluster.New(lightcluster.Config{
 				Features: features, MinMireds: 153, MaxMireds: 500, InitialMireds: 300,
 			})),

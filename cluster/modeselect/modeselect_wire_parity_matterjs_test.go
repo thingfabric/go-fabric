@@ -64,7 +64,7 @@ func TestSupportedModesMatchMatterJS(t *testing.T) {
 				}
 				src.modes = append(src.modes, opt)
 			}
-			srv := modeselect.NewServer(modeselect.Config{Source: src})
+			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 			if !ok {
 				t.Fatal("SupportedModes not read")

@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	deviceenergymanagementdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	deviceenergymanagementmodedef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	"thingfabric.dev/go-fabric/datatype"

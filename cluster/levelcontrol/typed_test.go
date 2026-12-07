@@ -240,7 +240,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 // level is the port's, so the host's Set of CurrentLevel is refused.
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
-	s := lvldef.Wrap(levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}}))
+	s := lvldef.Wrap(mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
 	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(3))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}

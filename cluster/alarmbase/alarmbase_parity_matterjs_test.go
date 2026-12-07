@@ -48,7 +48,11 @@ func TestParityMatterJS_AlarmBaseServers(t *testing.T) {
 	} {
 		for _, f := range d.features {
 			for _, m := range d.modify {
-				srv, err := d.new(alarmbase.Config{Features: f, ModifyEnabledAlarms: m, Supported: 1, Latch: 1, Mask: 1, Thresholds: allThresholds})
+				cfg := alarmbase.Config{Features: f, Supported: 1, Latch: 1, Mask: 1, Thresholds: allThresholds}
+				if m {
+					cfg.Commands = []datatype.CommandID{dwa.CmdModifyEnabledAlarms}
+				}
+				srv, err := d.new(cfg)
 				if err != nil {
 					t.Fatalf("%s 0x%X modify=%v: %v", d.def.Name, f, m, err)
 				}
@@ -83,7 +87,7 @@ func TestParityMatterJS_AlarmBaseDisallowed(t *testing.T) {
 	if _, err := alarmbase.NewRefrigeratorAlarm(alarmbase.Config{Features: alarmbase.FeatureReset}); err == nil {
 		t.Error("RefrigeratorAlarm with Reset built")
 	}
-	if _, err := alarmbase.NewRefrigeratorAlarm(alarmbase.Config{ModifyEnabledAlarms: true}); err == nil {
+	if _, err := alarmbase.NewRefrigeratorAlarm(alarmbase.Config{Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}}); err == nil {
 		t.Error("RefrigeratorAlarm with ModifyEnabledAlarms built")
 	}
 	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: uint32(tma.FeatureOverTemperature | tma.FeatureOverCriticalAdjustable), Thresholds: allThresholds}); err == nil {

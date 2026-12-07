@@ -21,7 +21,7 @@ import (
 func TestUndecodableWriteEndsTheInteractionWithFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: &notifyingLevelPort{}})
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &notifyingLevelPort{}}))
 		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0101]
 

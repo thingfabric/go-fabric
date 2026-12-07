@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	jointfabricadministratordef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	jointfabricdatastoredef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"

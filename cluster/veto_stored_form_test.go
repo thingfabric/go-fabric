@@ -66,7 +66,7 @@ func (h *valveHost) SetDefaultOpenLevel(_ context.Context, p uint8) error {
 }
 
 func newValveServer() *valve.Server {
-	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
+	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
 	if err != nil {
 		panic(err)
 	}

@@ -97,7 +97,7 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 		if f&fandef.FeatureAuto != 0 {
 			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
-		srv, err := fan.NewServer(fan.Config{
+		srv, err := fan.New(fan.Config{
 			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 5,
 			RockSupport: fandef.RockRockRound, WindSupport: fandef.WindSleepWind,
 		})
@@ -171,7 +171,7 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 		}
 	}
 	for _, sm := range []uint8{0, 101} {
-		if _, err := fan.NewServer(fan.Config{Source: &device{}, Features: fandef.FeatureMultiSpeed, Sequence: fandef.FanModeSequenceOffHigh, SpeedMax: sm}); err == nil {
+		if _, err := fan.New(fan.Config{Source: &device{}, Features: fandef.FeatureMultiSpeed, Sequence: fandef.FanModeSequenceOffHigh, SpeedMax: sm}); err == nil {
 			t.Errorf("SpeedMax %d accepted against \"1 to 100\"", sm)
 		}
 	}
@@ -194,7 +194,7 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 		}
 	}
 	for _, f := range []fandef.Feature{fandef.FeatureRocking, fandef.FeatureWind, fandef.FeatureAirflowDirection} {
-		_, err := fan.NewServer(fan.Config{
+		_, err := fan.New(fan.Config{
 			Source: &device{}, DeviceType: fan.DeviceTypeExtractorHood, Features: f, Sequence: fandef.FanModeSequenceOffHigh,
 			RockSupport: fandef.RockRockRound, WindSupport: fandef.WindSleepWind,
 		})

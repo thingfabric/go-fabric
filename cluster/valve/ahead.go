@@ -3,7 +3,10 @@
 
 package valve
 
-import "thingfabric.dev/go-fabric/surface"
+import (
+	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/surface"
+)
 
 // Ahead declares the ValveConfigurationAndControl server's elements that
 // implement rows of the "Ahead of matter.js" register
@@ -21,5 +24,5 @@ import "thingfabric.dev/go-fabric/surface"
 // feature bits and the declaration; the row adds no further optional
 // element.
 var Ahead = surface.AheadSet{
-	"BD-chip-Valve-RulesInServer": {Features: FeatureLevel | FeatureTimeSync},
+	"BD-chip-Valve-RulesInServer": {Features: uint32(valvedef.FeatureLevel | valvedef.FeatureTimeSync)},
 }

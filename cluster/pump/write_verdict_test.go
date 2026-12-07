@@ -79,11 +79,11 @@ func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterPump{st: held}
-			srv, err := pump.NewServer(pump.Config{
+			srv, err := pump.New(pump.Config{
 				Source: host,
 				Features: pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic |
 					pumpdef.FeatureLocalOperation,
-				Optional: everyOptional,
+				Attributes: everyOptional,
 				Limits: pump.Limits{
 					MaxPressure: i16(1000), MaxSpeed: u16(3000),
 					MinConstPressure: i16(100), MaxConstPressure: i16(900),

@@ -58,7 +58,7 @@ func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterHost{fakeHost: &fakeHost{level: 50, levelKnown: true, onLevel: 100, onKnown: true}}
-			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
 			e := serve(t, srv)
 			v0 := e.version()
 			if changed, err := e.write(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || e.version() != v0 {

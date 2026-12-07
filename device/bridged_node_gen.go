@@ -7,6 +7,7 @@ package device
 
 import (
 	"context"
+
 	administratorcommissioningdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	bridgeddevicebasicinformationdef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	ecosysteminformationdef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"

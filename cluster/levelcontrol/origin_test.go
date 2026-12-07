@@ -87,7 +87,7 @@ func TestPortLevelControlOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 		d = newDevice(10, true)
-		return levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true})
+		return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Lighting: true}))
 	},
 		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()

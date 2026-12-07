@@ -75,7 +75,7 @@ func TestGeneratedRequestsByPointer(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	f := uint32(tma.FeatureReset | tma.FeatureOverTemperature)
-	temp, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: f, Supported: 0x1, Latch: 0x1, ModifyEnabledAlarms: true, Thresholds: allThresholds})
+	temp, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: f, Supported: 0x1, Latch: 0x1, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Thresholds: allThresholds})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,7 +19,7 @@
 // (notes/parity/by_design.md BD-Matter-LevelControl-NativeRamp).
 //
 // A device that cannot ramp turns on the module's transition engine with
-// [Config.Transitions]. The server then runs matter.js LevelControlServer
+// [PortConfig.Transitions]. The server then runs matter.js LevelControlServer
 // itself — MoveToLevel, Move, Step and Stop, their On/Off coupling, the
 // ExecuteIfOff gate, CoupleColorTempToLevel — on the transition engine of
 // [transition] (matter.js behavior/Transitions.ts), and the host receives
@@ -35,7 +35,7 @@
 // :65, :49-50), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O"
 // makes them mandatory at the revision served (:34-41; matter.js sets both
 // on every LevelControl, LevelControlServer.ts:114-120). With
-// [Config.Lighting] the server advertises the LT feature and adds the two
+// [PortConfig.Lighting] the server advertises the LT feature and adds the two
 // attributes LT makes mandatory, RemainingTime (0x1) and
 // StartUpCurrentLevel (0x4000) (element :33, :68-71); MinLevel is then 1.
 // Every other attribute is feature-gated or optional and is absent here,
@@ -132,7 +132,7 @@ const (
 // attribute, so advertising it promises nothing this server does not
 // serve — it says the four "with On/Off" commands act on a real OnOff
 // cluster, which is exactly what the port's four WithOnOff methods do.
-// LT is added with [Config.Lighting], together with the attributes it
+// LT is added with [PortConfig.Lighting], together with the attributes it
 // gates; FQ stays clear because this server serves none of its
 // attributes.
 const featureMap uint32 = FeatureOnOff
@@ -145,7 +145,7 @@ const (
 	OptionExecuteIfOff = uint8(lvldef.OptionsExecuteIfOff)
 	// OptionCoupleColorTempToLevel, when set, moves the ColorControl
 	// colour temperature along with the level. LT-gated: accepted with
-	// [Config.Lighting] only.
+	// [PortConfig.Lighting] only.
 	OptionCoupleColorTempToLevel = uint8(lvldef.OptionsCoupleColorTempToLevel)
 )
 
@@ -179,7 +179,7 @@ const optionsSupportedMask = OptionExecuteIfOff
 // other is a decision the host writes down; forgetting the coupling is
 // not something it can do by accident.
 //
-// Under [Config.Transitions] the server calls MoveToLevel alone, with
+// Under [PortConfig.Transitions] the server calls MoveToLevel alone, with
 // TransitionTime 0 and ExecuteIfOff forced, once per level it applies;
 // the other seven command methods are not called.
 //
@@ -245,8 +245,18 @@ func EffectiveOptions(attribute, mask, override uint8) uint8 {
 	return ((attribute &^ mask) | (override & mask)) & optionsSupportedMask
 }
 
-// Config carries the construction parameters for [Server].
-type Config struct {
+// Config is the construction parameters of [New], one of two variants
+// that exclude each other: [HeldConfig], a server that holds its level
+// itself, and [PortConfig], a server over the host's port. It is sealed:
+// no other package implements it.
+type Config interface{ levelConfig() }
+
+func (HeldConfig) levelConfig() {}
+func (PortConfig) levelConfig() {}
+
+// PortConfig carries the construction parameters of a [Server] over the
+// host's port ([New]).
+type PortConfig struct {
 	// Source is the level the server drives: a host's [lvldef.LevelSource] or the
 	// module's own ([NativeSource]). A nil Source makes every attribute
 	// read null and every command fail — the server never pretends to have
@@ -368,8 +378,23 @@ var (
 	_ contract.Lifecycle               = (*Server)(nil)
 )
 
-// NewServer constructs a LevelControl server over the host port in cfg.
-func NewServer(cfg Config) *Server {
+// New constructs a LevelControl server: one that holds its own level for
+// a [HeldConfig], one over the host's port for a [PortConfig]. A
+// configuration of neither variant — a nil Config — is refused with
+// [ErrConfig].
+func New(cfg Config) (*Server, error) {
+	switch c := cfg.(type) {
+	case HeldConfig:
+		return newHeldServer(c)
+	case PortConfig:
+		return newPortServer(c), nil
+	default:
+		return nil, ErrConfig
+	}
+}
+
+// newPortServer constructs a LevelControl server over the host port in cfg.
+func newPortServer(cfg PortConfig) *Server {
 	features := featureMap
 	if cfg.Lighting {
 		features |= FeatureLighting
@@ -646,7 +671,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 }
 
 // MatterWrite applies the writable attributes: Options and OnLevel
-// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [Config.Lighting].
+// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [PortConfig.Lighting].
 // The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
 // otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
 // OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the

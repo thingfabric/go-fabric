@@ -195,10 +195,10 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &smokeDevice{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
-		srv, err := matteralarm.NewServer(matteralarm.Config{
-			Source:   dev,
-			Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-			Optional: matteralarm.OptionalSmokeSensitivityLevel,
+		srv, err := matteralarm.New(matteralarm.Config{
+			Source:     dev,
+			Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+			Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -334,7 +334,7 @@ func TestFanControlOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &fanDevice{}
-		srv, err := matterfan.NewServer(matterfan.Config{
+		srv, err := matterfan.New(matterfan.Config{
 			Source:   dev,
 			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -511,7 +511,7 @@ func TestPumpOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &pumpDevice{}
-		srv, err := matterpump.NewServer(matterpump.Config{
+		srv, err := matterpump.New(matterpump.Config{
 			Source:   dev,
 			Features: pumpdef.FeatureConstantSpeed,
 			Limits:   matterpump.Limits{MaxSpeed: new(uint16)},

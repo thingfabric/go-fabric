@@ -88,7 +88,7 @@ type coupling struct {
 }
 
 // initEngine sets up the engine; manage makes its transitions gradual
-// (matter.js managedTransitionTimeHandling — [Config.Transitions] always
+// (matter.js managedTransitionTimeHandling — [PortConfig.Transitions] always
 // manages, [New] as its configuration says). matter.js
 // LevelControlServer #initializeTransitions: CurrentLevel between MinLevel
 // and MaxLevel, RemainingTime reported by hand.
