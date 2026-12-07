@@ -24,15 +24,20 @@ small client stack of its own (`node.Config.Client`).
 nothing about devices. Which data point becomes which attribute, which
 product maps to which device type, lives in the host behind the port
 contracts in [`contract`](https://github.com/thingfabric/go-fabric/tree/main/contract). `contract` imports the standard
-library only, so a host's types never leak into the module and the module's
-release cadence never leaks into the host.
+library and `datatype` (the typed Matter identifiers, a leaf package without
+imports) only, so a host's types never leak into the module and the module's
+release cadence never leaks into the host. A cluster server's whole contract
+is one interface — describe, read, write, invoke — with every further
+capability stated in its description or by a named interface
+([ADR 0036](adr/0036-the-server-contract.md)).
 
 **`bridge` is the composition root, `node` the facade over it.**
 `bridge` depends on every other device-side package and on no host type;
 the host hands it a topology through a `Snapshotter` callback. Every
 collaborator beyond its constructor arguments arrives through an
 `Attach…`/`Set…` call; `Start` refuses a bridge without a required port,
-before it binds a socket, and an optional port left unattached costs its
+before it binds a socket, from `Start` on a required port is fixed
+(`bridge.ErrRequiredPortFixed`), and an optional port left unattached costs its
 feature. The package doc of
 [`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go) lists every port in call order,
 required or optional, with what skipping an optional one costs. `node` does that wiring for you from one
@@ -53,6 +58,13 @@ transport/udp, transport/tcp   datagrams and framed streams
   → cluster/...                a contract.ClusterServer
   → the host                   through the cluster's host port
 ```
+
+The requester travels with the request as one `contract.Subject` — its auth
+mode (PASE, CASE, group), accessing fabric, node id and CATs: explicitly from
+the bridge's gates to `im.Dispatcher` and `im.ACLChecker`, and to a cluster
+server in its context (`contract.SubjectOf`). The zero value is no one and
+every gate refuses it; the node's own reads carry
+`contract.InternalSubject()`.
 
 Handshakes branch off before `im`: PASE (`secure/spake2`) while a
 commissioning window is open, CASE (`secure/sigma`) for operational
@@ -169,11 +181,17 @@ records the decision.
 | Time | `clock` (the time port every package reads), `clock/clocktest` (the test clock) |
 | Test support (public API) | `bridge/bridgetest`, `endpoint/endpointtest`, `surface/surfacetest`, `clock/clocktest`, `fabrictest` (in-process devices and controllers on an in-memory network) |
 
-Everything outside `internal/` is public API under the
-[deprecation window](https://github.com/thingfabric/go-fabric/blob/main/README.md#api-stability),
-in force again since 2026-11-18 with four consumers: an identifier
-`v0.23.0` marks is removable in `v0.25.0`, and every removal names its
-replacement in the [migration guide](guides/migrating-to-the-facade.md).
+Everything outside `internal/` is public API
+([README §API stability](https://github.com/thingfabric/go-fabric/blob/main/README.md#api-stability)).
+Until `v1.0.0` the deprecation window is suspended: a replaced identifier is
+removed in the release that replaces it, without an alias, the CHANGELOG
+announces the break with its migration, and the
+[migration guide](guides/migrating-to-the-facade.md) names the replacement.
+`internal/` holds the module-private seams — a resolver (form R) or a
+function variable the owning package installs once (form V), for what the facade, the test support and the
+module's own tests reach below a package's public surface
+([ADR 0035](adr/0035-module-private-seams.md)) —, the shared internals
+behind them and test support.
 The facade (`node/`, `device/`, `contract/`, the typed cluster packages,
 `controller/`) is built and reviewed to the principles of
 [ADR 0025](adr/0025-facade-design-principles.md); what stays public below

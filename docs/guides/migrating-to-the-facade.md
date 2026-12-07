@@ -67,6 +67,37 @@ give the reasons. The routes a host meets most:
 | `core.ArmFailSafeRequest`, `core.AddNOCRequest`, `core.KeySetWriteRequest` and the other `cluster/core` request structs | the generated requests (`gencommdef.ArmFailSafeRequest`, `opcredsdef.AddNocRequest`, `gkmdef.KeySetWriteRequest`, …) |
 | `bridge.Bridge.FailSafeExpired`, a host GeneralCommissioning server the bridge asserted on | the server implements `contract.GeneralCommissioningServer` (the fail-safe's and the completion's PASE session closers, the attempt tracker, the window's end and state); `AttachRootClusters` refuses one that does not, and attaches nothing |
 
+## Changed after v0.35.0: the server contract, the subject, the ports and one shape per form
+
+The second half of the wave released as v0.36.0 settles how a server, a
+port and a constructor look. The `[Unreleased]` section of the
+[CHANGELOG](../../CHANGELOG.md) names every break with its migration and
+the four known consumers' sites;
+[ADR 0036](../adr/0036-the-server-contract.md) gives the reasons for the
+server contract, [ADR 0035](../adr/0035-module-private-seams.md) for the
+seams that left `internal/`. The routes a host meets most:
+
+| Before | Now |
+| --- | --- |
+| `MatterClusterID()`, `MatterReportable()` and the optional capabilities a server implemented beside them (`MatterAttributes`, `MatterAcceptedCommands`, `MinWritePrivilege`, `TimedCommander`, …, each found by a type assertion) | `MatterDescribe() contract.ClusterDescription`, one value: the lists are the whole set (a left-out attribute answers `UNSUPPORTED_ATTRIBUTE` without a read), privileges can only be raised; `contract.ServerBase` embedded refuses writes and commands |
+| `MatterRead(attrID)`, and a fabric-filtered read through `contract.FabricScopedReader` (`MatterReadFiltered`) | `MatterRead(ctx, attrID)`: `contract.SubjectOf(ctx)` is the reader; a host's own read of a fabric-scoped attribute stamps `contract.WithSubject(ctx, contract.InternalSubject())`, without it it sees what a request without a fabric sees |
+| `MatterWrite(…) error` with `MatterWriteChanged(…) (bool, error)` (`contract.ChangeReportingWriter`) or `contract.ChangeNamingWriter` | `MatterWrite(ctx, attrID, value) (changed []datatype.AttributeID, err error)`: the attributes the write changed, none for the held value |
+| `contract.ClusterQuiescer` (`MatterQuiesce()`) | `contract.Lifecycle`: `MatterStart(ctx) error`, `MatterClose(ctx) error`; a close error at `Stop` is `ErrStopIncomplete` joined with it |
+| the accessing fabric, the FabricFiltered flag and the PASE state read from context stamps (`im.FabricFilterFromContext`, …) | one `contract.Subject` (`SubjectOf`, `AccessingFabric`, `IsPASE`, `FabricView`); the zero value is no one and every gate refuses it |
+| a bare `bridge.Bridge` that started without a port | `Start` refuses a missing required port (ACL lister or `endpoint.UnenforcedACL`, session lookup with its `SessionSubjectResolver`, session registry, ack tracker, subscription manager, CASE handler provider; group messaging with a Groups server), each error wrapping `bridge.ErrPortMissing`; the `Attach…` methods return `error`, `bridge.ErrRequiredPortFixed` from `Start` on; `bridgetest.AttachRequiredPortsUnenforcedACL` in a test |
+| `Node.Start` / `Node.Stop` that logged a failed step | `errors.Is(err, node.ErrStartIncomplete)` — the node runs —, `errors.Is(err, node.ErrStopIncomplete)` — the node is stopped, the next `Stop` closes its store |
+| `GeneralCommissioningConfig.OnCommissioningComplete`, `OpcredsConfig.OnFabricRemoved` / `OnFabricUpdated`, the replacing `Set…` hooks of the root servers | `GeneralCommissioning.OnCommissioningComplete(fn)`, `OperationalCredentials.OnFabricRemoved(fn)`, `OnFabricUpdated(fn)`, `OnFabricLeaving(fn)`, `OnAdminEntryInstalled(fn)`, each returning `stop`; the facade's own registration runs first. The fail-safe's consequences are a role, `GeneralCommissioningConfig.FailSafeContext` (`core.FailSafeContext`, `core.FailSafeControl`) |
+| `client.Hooks`, `controller.Config.HooksFor`, `topology.Changes` | `Registry.OnNode…` and `Node.On…` registrations, each returning `stop` |
+| `softwareupdate.New`, `softwareupdate.Manager` | `controller.Config.OTA` and `Controller.SoftwareUpdates()` (`controller.SoftwareUpdates`); the manager is `controller/internal/updates` |
+| `sigma.Identity.PrivateKey`, `attestation.Chain.DACKey`, `OpcredsConfig.DACPrivateKey` | `Identity.Signer`, `Chain.DACSigner`, `OpcredsConfig.DACSigner`, each a `crypto.Signer` (an `*ecdsa.PrivateKey` is one); `attestation.CheckSigner` refuses a key that is not P-256 |
+| the three NOC extractors and `VerifyAndExtractPubKey` | `sigma.PeerVerifier.Verify(noc, icac) (sigma.PeerIdentity, error)`: a NOC whose CATs do not decode fails the handshake |
+| `attestation.PAAStore` without a context, `Revocations` by assertion | `PAAStore` ctx-first with `IsRevoked`; embed `attestation.NoRevocationCheck` to say "no revocation check" |
+| `node.Store{Path}`, `{DB}`, `{Credentials, Endpoints}`; `Config.Advertiser`, `node.MDNS{Off}`; `node.Attestation{Files}`, `{Chain, CertificationDeclaration}`, `{Provider}`; `node.TimeSynchronization{Off}`, `{Config}` | the variants `node.StorePath`, `StoreDB`, `StorePorts`; `Network.MDNS` with `node.MDNSResponder`, `MDNSOff`, `MDNSAdvertiser`; `node.AttestationFromFiles`, `AttestationMaterial`, `AttestationProvider`; `node.TimeSynchronizationOff`, `TimeSynchronizationFeatures` |
+| a nil `OTAConfig.Applier` that installed in place | `node.ErrOTAApplierRequired`: the host's applier is required; `OTAConfig.CanConsent` (default false) says whether it can ask the user |
+| `NewServer`, `New…Server`, a panicking twin, positional parameters, `SetLogger` / `SetClock` after construction | `New<Cluster>(<Cluster>Config) (*T, error)` in every server package (`thermo.NewThermostat`, `core.NewIdentify(core.IdentifyConfig{…})`, …) |
+| `SetAttributes(map[datatype.AttributeID]any)` on a server | the typed server's `Set(patch)`; on a `specserver.Server` `SetAttributes(patch)`, `SetAttributesFrom(origin, patch)`, `SetAttributesKept(origin, patch, keep)` and the transaction `Begin()` (`Tx`); a wrapper that saves or emits around every store path sets `specserver.Config.AroundStore` |
+| an alias of a lower layer's type outside the facade (`fabrictest.ReadRequest`, `fabrictest.Privilege`, `handshake.PeerAddress`, `cluster.DataVersionTracker`, `cluster.AttrGlobal…`, `endpointtest.FakeStore`, …) | the type itself (`client.ReadPaths`, `store.Privilege`, `exchange.PeerAddress`, `contract.DataVersionTracker`, `spec.Attr…`, `endpoint/memstore.Store`); aliases remain in `node`, `controller`, `device` and `controller/client` only |
+
 ## Moved after v0.33.0: the server runtime to `cluster/specserver`
 
 `cluster/spec` is the model vocabulary alone; the server runtime — what a

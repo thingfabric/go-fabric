@@ -222,7 +222,7 @@ Defaults worth knowing:
 | --- | --- |
 | `Network.Listen` | `:5540` |
 | `Network.MDNS` | the node's own `mdns.Responder` (`mdns.NewResponder`), SRV target from the interface's MAC (on macOS the OS host name instead when mDNSResponder serves it for this host, otherwise the MAC-derived name as everywhere — [`by_design.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/by_design.md) L7-D03), every record 120 s, announced on matter.js's broadcast schedule (1 s doubling to 90 s, until a CASE connection or two days); `MDNSOff` publishes nothing (`mdns.NewNoop()`, nothing can discover the node), `MDNSAdvertiser` publishes through the host's, `MDNSResponder.HostName` sets an SRV target whose address records the OS responder publishes, `Interfaces` restricts it to the named host interfaces (the container filter still applies) |
-| `Store` | required; `StorePath` makes the node open that SQLite file (modernc.org/sqlite, foreign keys on, 5 s busy timeout) and `Stop` closes it |
+| `Store` | required, one of `StorePath`, `StoreDB` and `StorePorts` (`Config.Validate` refuses none); `StorePath` makes the node open that SQLite file (modernc.org/sqlite, foreign keys on, 5 s busy timeout) and `Stop` closes it |
 | `Attestation` | nil is the CSA test chain; `AttestationFromFiles` makes `New` load the vendor chain and fails when it does not load (files naming nothing keep the test chain); with `BlockCommissioningOnError` it runs on the test chain instead, commissioning refused, the error in `Node.AttestationError` |
 | `Health` | nil runs no probe; set, it runs from `Start` to `Stop` every `Interval` (0 is 30 s), `Node.OnHealthSample` receives every verdict, `Node.Health` returns the last one |
 | `DeviceTypeValidation` | matter.js's warn mode |
@@ -602,7 +602,11 @@ settings key.
 ## Stopping
 
 `Node.Run(ctx)` starts the node, waits for `ctx` to end, and stops it with a
-5-second budget. `Node.Stop` runs the shutdown in a fixed order:
+5-second budget. A `Start` that fails closed in a step after the bridge's
+start returns `node.ErrStartIncomplete` joined with the steps' errors: the
+node runs and counts as started, and `Run` logs it (`node.start_incomplete`)
+and keeps running; a host that calls `Start` itself decides with
+`errors.Is`. `Node.Stop` runs the shutdown in a fixed order:
 
 1. the OTA requestor stops;
 2. the operational time is stored and the ShutDown event is emitted;
@@ -617,7 +621,10 @@ settings key.
 7. the advertiser closes, and the store the node opened for
    `StorePath`.
 
-`Stop` is idempotent and safe without `Start`. A stopped node does not
+`Stop` is idempotent and safe without `Start`. A `Stop` whose bounded wait
+was cut short returns `node.ErrStopIncomplete`: the node is stopped, but the
+store it opened for `StorePath` stays open, and the next `Stop` closes it.
+A stopped node does not
 restart: `Start` after `Stop` returns `node.ErrStopped`, and so do
 `OpenOwnWindow`, `OpenBasicWindow` and `CloseWindow` from the moment `Stop`
 begins. To restart, build a new node on the same store. The bridge under
@@ -630,7 +637,7 @@ reapers start in `Start`. Call `Stop` on every node that `New` returned,
 including one you never started: it releases what `New` opened.
 The quickstart does this on its error paths.
 
-*Source: `node/node.go` (`ErrStopped`), `node/node.go` (`Node.Stop`, `Node.Run`), `node/node.go` (the `Node` struct, `New`), `bridge/bridge.go` (`Bridge.Stop`).*
+*Source: `node/node.go` (`ErrStopped`, `ErrStartIncomplete`, `ErrStopIncomplete`), `node/node.go` (`Node.Stop`, `Node.Run`), `node/node.go` (the `Node` struct, `New`), `bridge/bridge.go` (`Bridge.Stop`).*
 
 ## What the reference daemon adds
 

@@ -51,7 +51,7 @@ A host names none of the packages below for these:
 | PowerSource on a bridged device | `powersourcedef.Declare{Features: …, Initial: …}` on any device type that does not list it: BridgedNode allows PowerSource under the condition `BridgedPowerSourceInfo`, which the device then states; `Device.PowerSource()` is the typed server, its EndpointList names the device's own endpoint, and a part refuses it |
 | A PowerSource's EndpointList | a declared PowerSource names its own endpoint unless `powersourcedef.Declare{Initial: Patch{EndpointList: …}}` names others; Status, Description, BatChargeLevel, BatReplaceability and WiredCurrentType take matter.js's defaults |
 | ContentControl | `contentcontroldef.Declare{ContentControl: port}` (Enable/Disable, each feature's commands a further interface of the port) |
-| ClosureControl's host state | `closurecontroldef.Server.Set(Patch{MainState, CurrentErrorList, OverallCurrentState})`: the typed Set reaches the server's own setters (MainState Error with a list raises OperationalError, Disengaged the EngageStateChanged event); `closure.ControlServer`'s `SetCurrentPosition`, `SetMainState`, `SetErrorList` and `ReportError` stay its server methods on `cluster/wire` types |
+| ClosureControl's host state | `closurecontroldef.Server.Set(Patch{MainState, CurrentErrorList, OverallCurrentState})`: the typed Set reaches the server's own setters (MainState Error with a list raises OperationalError, Disengaged the EngageStateChanged event); `closure.ControlServer`'s `SetCurrentPosition`, `SetMainState`, `SetErrorList` and `ReportError` stay its server methods, on the generated `closurecontroldef` types |
 | The EV charger | the kit's `energy.EvseServer` is the EnergyEvse default: a state machine whose hardware inputs (`SetHardwareState`, `SetFault`, the hardware limits, `ReportRFID`, `DiagnosticsComplete`) and `Close` are `energyevsedef.Server.Host()`, the attributes it computes refused by `Set`; a charger with an `EvseHost` is `cluster/energy.NewEnergyEvse` mounted with `energyevsedef.Declare{HostServer: …}` (seam), and `Host()` reaches it too, since it is the kit's type |
 | A kit server's own methods | `<cluster>def.Server.Host()`: the methods of the kit's server that `Set`, `Get` and the typed handlers do not reach, as the cluster's `Host` interface ([Host ports](ports.md#clusterdefhost-the-kit-servers-host-methods)); nil over a server that does not implement it |
 | ContentAppObserver (seam) | CastingVideoClient serves it optionally, as matter.js's `casting-video-client.ts` lists it, through the generated `contentappobserverdef.Declare`; `cluster/media.NewContentAppObserver` through `device.HostServer` is the seam for the hand-written server (matter.js's ContentApp lists the cluster as a client, `ObserverClient`) |
@@ -96,10 +96,13 @@ endpoints behind `Config.Snapshotter`. The facade's own ports are listed in
 order, required or optional, with what a skip of an optional one costs
 ([`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go)).
 
-**Costs.** The facade attaches every port in the documented order. An
-`Attach…` call replaces what the facade attached for that port, and with
-it the facade's wiring behind it — the fabric fan-out, the window
-semantics, the persistence the facade threads through. Four events are
+**Costs.** The facade attaches every port in the documented order, at
+`node.New`. Before `Node.Start` an `Attach…` call replaces what the facade
+attached for that port, and with it the facade's wiring behind it — the
+fabric fan-out, the window semantics, the persistence the facade threads
+through. From `Node.Start` on the required ports and the commissioning
+window are fixed: their `Attach…` returns `bridge.ErrRequiredPortFixed` and
+changes nothing. Four events are
 the exception: `OperationalCredentials.OnFabricRemoved` and
 `OnFabricUpdated`, `GeneralCommissioning.OnCommissioningComplete` and the
 window's `OnTransition` take any number of callbacks, in registration
@@ -114,7 +117,7 @@ itself instead of `node.New` takes over the whole order: `Bridge.Start`
 refuses to run until every required port is attached (the error names
 each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister` replaces, on a running bridge at once; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
 
 ## `endpoint`
 
