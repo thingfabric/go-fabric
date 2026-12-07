@@ -22,12 +22,12 @@ import (
 
 // ledgerURLClient is the client of the download of a URL a ledger record
 // names, for the ledger client c: dcl's guarded download client
-// (dclseam.LedgerURLClient).
-func ledgerURLClient(c *dcl.Client) *http.Client { return dclseam.LedgerURLClient(c) }
+// (dclseam.Client.LedgerURLClient).
+func ledgerURLClient(c *dcl.Client) *http.Client { return dclseam.Of(c).LedgerURLClient() }
 
 // httpClient is the client of a request to a URL the host configured, for
-// the ledger client c (dclseam.HTTPClient).
-func httpClient(c *dcl.Client) *http.Client { return dclseam.HTTPClient(c) }
+// the ledger client c (dclseam.Client.HTTPClient).
+func httpClient(c *dcl.Client) *http.Client { return dclseam.Of(c).HTTPClient() }
 
 // withTimeout is the client with another request timeout — the per-call
 // DclClient.Options of matter.js (DclClient.ts:424-428): a copy of c, its
