@@ -77,7 +77,7 @@ func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Mes
 		// node, which has no CASE subject either (provider.go's
 		// PeerAddress asks the same).
 		if x.Session().FabricIndex() == 0 || x.Session().PeerNodeID() == 0 {
-			r.log.Debug("matter.controller.interaction.served_request_without_fabric", slog.Int("opcode", int(first.Opcode)))
+			r.log.Debug("matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
 			r.sendStatus(ctx, m, im.StatusUnsupportedAccess)
 			x.Close()
 			return

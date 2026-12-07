@@ -19,8 +19,8 @@ import (
 // fabric's entries. Each test reads both, so an empty fixture cannot pass
 // for the first.
 
-// TestAccessControlReadWithoutSubjectShowsNoEntry: Acl read with a bare
-// context is empty.
+// TestAccessControlReadWithoutSubjectShowsNoEntry: Acl and Extension read
+// with a bare context are empty.
 func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 	t.Parallel()
 	storeFake := &listingACLStore{aclStoreWithEntries{entries: []mstore.ACLEntry{
@@ -41,6 +41,21 @@ func TestAccessControlReadWithoutSubjectShowsNoEntry(t *testing.T) {
 	}
 	if got := v.([]core.AccessControlEntryStruct); len(got) != 0 {
 		t.Fatalf("Acl read without a subject = %+v, want no entry", got)
+	}
+	// Extension: one entry, written on fabric 1.
+	case1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xCAFE, FabricFiltered: true})
+	if _, err := ac.MatterWrite(case1, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}); err != nil {
+		t.Fatalf("Extension write on fabric 1: %v", err)
+	}
+	if v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !ok || len(v.([]core.AccessControlExtensionEntry)) != 1 {
+		t.Fatalf("local Extension read = %v (%v), want the written entry", v, ok)
+	}
+	v, ok = ac.MatterRead(context.Background(), 0x0001)
+	if !ok {
+		t.Fatal("Extension read without a subject: ok=false, want an empty list")
+	}
+	if got := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
+		t.Fatalf("Extension read without a subject = %+v, want no entry", got)
 	}
 }
 

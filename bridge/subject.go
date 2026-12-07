@@ -36,7 +36,10 @@ func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered boo
 		// or no peer node: nothing says it is CASE. matter.js refuses a
 		// node subject without a fabric (FabricAccessControl.ts:337-341
 		// at db91886c), connectedhomeip leaves the descriptor at kNone
-		// (src/access/SubjectDescriptor.h:35-36 at 6170af84).
+		// (src/access/SubjectDescriptor.h:35-36 at 6170af84). A peer node
+		// id of 0 is matter.js's PASE branch (FabricAccessControl.ts:320-327),
+		// which the PASE resolver answers here; refusing it on a session
+		// that is not PASE is this module's rule, stricter than matter.js.
 		return contract.Subject{}
 	}
 	s.LocalNodeID = b.localNodeIDFor(sessionID, s.Fabric)
