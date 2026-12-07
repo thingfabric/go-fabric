@@ -2098,6 +2098,12 @@ func isGlobalAttribute(id datatype.AttributeID) bool { return id >= 0xFFF8 && id
 // always fabric-filtered (InteractionServer.ts:484-489, ListManager.ts:609-620,
 // AttributeWriteResponse.ts:437-449 at db021da0).
 //
+// The node itself ([contract.InternalSubject]) stays the node itself: its
+// append reads every fabric's entries whole — a server reads them so for
+// it ([contract.Subject.FabricView]), whatever the FabricFiltered set
+// here — and writes the whole list back with the new element, so no other
+// fabric's entry is lost.
+//
 // An attribute whose value is not a list — a slice other than an octet
 // string — answers INVALID_ACTION. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:436-443 at

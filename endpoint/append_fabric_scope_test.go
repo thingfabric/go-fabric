@@ -78,7 +78,8 @@ func (s *appendScopeServer) MatterDescribe() contract.ClusterDescription {
 
 // appendScopeReader is an appendScopeServer whose read honours the
 // fabric filter (contract.ClusterDescription.FilteredRead): its filtered
-// read returns the accessing fabric's entries.
+// read returns the accessing fabric's entries, and the node itself reads
+// every entry (contract.Subject.FabricView), as the core servers do.
 type appendScopeReader struct{ *appendScopeServer }
 
 func (r appendScopeReader) MatterDescribe() contract.ClusterDescription {
@@ -88,7 +89,7 @@ func (r appendScopeReader) MatterDescribe() contract.ClusterDescription {
 }
 
 func (r appendScopeReader) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
-	filtered, fabric := contract.SubjectOf(ctx).FabricFiltered, contract.SubjectOf(ctx).Fabric
+	fabric, filtered, _ := contract.SubjectOf(ctx).FabricView()
 	v, ok := r.appendScopeServer.MatterRead(ctx, attr)
 	if !ok || !filtered {
 		return v, ok
@@ -189,6 +190,45 @@ func TestListAppendHandsTheServerTheWritersEntries(t *testing.T) {
 		}
 		if got, want := srv.written, []plainEntry{{9, 2}}; !slices.Equal(got.([]plainEntry), want) {
 			t.Errorf("MatterWrite was handed %+v, want %+v", got, want)
+		}
+	})
+}
+
+// TestLocalListAppendKeepsEveryFabricsEntries: a list-append write by the
+// node itself (contract.InternalSubject) reads the list as the node itself
+// does — every fabric's entries whole — and writes it back with the new
+// element: no other fabric's entry is lost. A peer's append is the
+// writer's entries only (TestListAppendHandsTheServerTheWritersEntries).
+func TestLocalListAppendKeepsEveryFabricsEntries(t *testing.T) {
+	t.Parallel()
+	path := concreteAttrPath(2, appendScopeCluster, appendScopeAttr)
+	path.ListAppend = true
+	write := func(srv *appendScopeServer, as contract.ClusterServer, item any) any {
+		t.Helper()
+		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{as}}}))
+		res := d.Write(context.Background(), contract.InternalSubject(), path, im.AttributeValue{Value: item})
+		if len(res) != 1 || res[0].Status != im.StatusSuccess {
+			t.Fatalf("local append: %+v, want Success", res)
+		}
+		srv.mu.Lock()
+		defer srv.mu.Unlock()
+		if len(srv.writes) != 1 {
+			t.Fatalf("MatterWrite ran %d times, want once", len(srv.writes))
+		}
+		return srv.writes[0]
+	}
+	t.Run("entries that encode themselves", func(t *testing.T) {
+		t.Parallel()
+		srv := &appendScopeServer{list: []ownedEntry{{1, 1}, {2, 2}, {3, 1}}}
+		if got, want := write(srv, srv, []ownedEntry{{9, 2}}), []ownedEntry{{1, 1}, {2, 2}, {3, 1}, {9, 2}}; !slices.Equal(got.([]ownedEntry), want) {
+			t.Errorf("MatterWrite was handed %+v, want every entry and the new one %+v", got, want)
+		}
+	})
+	t.Run("a filtered reader", func(t *testing.T) {
+		t.Parallel()
+		srv := &appendScopeServer{list: []plainEntry{{1, 1}, {2, 2}}}
+		if got, want := write(srv, appendScopeReader{srv}, []plainEntry{{9, 2}}), []plainEntry{{1, 1}, {2, 2}, {9, 2}}; !slices.Equal(got.([]plainEntry), want) {
+			t.Errorf("MatterWrite was handed %+v, want every entry and the new one %+v", got, want)
 		}
 	})
 }
