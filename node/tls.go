@@ -87,7 +87,7 @@ func orFive(v uint8) uint8 {
 }
 
 // buildTLS builds the root's two TLS servers of cfg.TLS.
-func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (*TLSCertificateManagementServer, *TLSClientManagementServer, error) {
+func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (cm *TLSCertificateManagementServer, cl *TLSClientManagementServer, err error) {
 	if cfg.CertificatePort == nil {
 		return nil, nil, errNoCertificatePort
 	}

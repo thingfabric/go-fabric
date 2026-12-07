@@ -132,8 +132,8 @@ var bleRoute = route.BLE("aa:bb:cc:dd:ee:ff")
 func newTestManager(t *testing.T, cfg Config) (*Manager, *fakeConn, *fakeClock) {
 	t.Helper()
 	conn := newFakeConn()
-	clock := newFakeClock()
-	cfg.Clock = clock
+	clk := newFakeClock()
+	cfg.Clock = clk
 	if cfg.Rand == nil {
 		cfg.Rand = func() float64 { return 0.5 }
 	}
@@ -142,7 +142,7 @@ func newTestManager(t *testing.T, cfg Config) (*Manager, *fakeConn, *fakeClock) 
 		t.Fatal(err)
 	}
 	t.Cleanup(m.Close)
-	return m, conn, clock
+	return m, conn, clk
 }
 
 // decoded is a datagram split into its headers.

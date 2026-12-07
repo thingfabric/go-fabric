@@ -263,7 +263,7 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 			if fp, ok := foreign(obj.Pkg()); ok {
 				out = append(out, facadeRef{Package: rel, Where: where, Type: fp + "." + obj.Name()})
 			}
-			for i := 0; args != nil && i < args.Len(); i++ {
+			for i := range args.Len() {
 				walk(where, args.At(i), seen)
 			}
 		}
@@ -289,30 +289,30 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 			case *types.Chan:
 				walk(where, t.Elem(), seen)
 			case *types.Signature:
-				for i := 0; i < t.Params().Len(); i++ {
+				for i := range t.Params().Len() {
 					walk(where, t.Params().At(i).Type(), seen)
 				}
-				for i := 0; i < t.Results().Len(); i++ {
+				for i := range t.Results().Len() {
 					walk(where, t.Results().At(i).Type(), seen)
 				}
 			case *types.Struct:
-				for i := 0; i < t.NumFields(); i++ {
+				for i := range t.NumFields() {
 					f := t.Field(i)
 					if f.Exported() && f.Pkg() != nil && f.Pkg().Path() == self {
 						walk(where+"."+f.Name(), f.Type(), seen)
 					}
 				}
 			case *types.Interface:
-				for i := 0; i < t.NumExplicitMethods(); i++ {
+				for i := range t.NumExplicitMethods() {
 					if m := t.ExplicitMethod(i); m.Exported() {
 						walk(where+"."+m.Name(), m.Type(), seen)
 					}
 				}
-				for i := 0; i < t.NumEmbeddeds(); i++ {
+				for i := range t.NumEmbeddeds() {
 					walk(where, t.EmbeddedType(i), seen)
 				}
 			case *types.Union:
-				for i := 0; i < t.Len(); i++ {
+				for i := range t.Len() {
 					walk(where, t.Term(i).Type(), seen)
 				}
 			case *types.TypeParam:
@@ -338,12 +338,12 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 				continue
 			}
 			if tp := nt.TypeParams(); tp != nil {
-				for i := 0; i < tp.Len(); i++ {
+				for i := range tp.Len() {
 					walk(name, tp.At(i).Constraint(), map[types.Type]bool{})
 				}
 			}
 			walk(name, nt.Underlying(), map[types.Type]bool{})
-			for i := 0; i < nt.NumMethods(); i++ {
+			for i := range nt.NumMethods() {
 				if m := nt.Method(i); m.Exported() {
 					walk(name+"."+m.Name(), m.Type(), map[types.Type]bool{})
 				}
@@ -396,7 +396,7 @@ func TestFacadeSignaturesNameNoLowerType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pkgs []*types.Package
+	pkgs := make([]*types.Package, 0, len(loaded))
 	for _, p := range loaded {
 		for _, e := range p.Errors {
 			t.Errorf("load %s: %v", p.PkgPath, e)

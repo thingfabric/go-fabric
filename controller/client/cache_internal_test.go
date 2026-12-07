@@ -104,9 +104,9 @@ func stored(t *testing.T, st Store, ep datatype.EndpointNumber, cluster datatype
 	return nil, nil, false
 }
 
-func newTestPersister(st Store, interval time.Duration, clock clock.Clock) (*persister, *sync.Mutex) {
+func newTestPersister(st Store, interval time.Duration, clk clock.Clock) (*persister, *sync.Mutex) {
 	var image sync.Mutex
-	return &persister{store: st, nodeID: "n", interval: interval, clock: clock, log: slog.New(slog.DiscardHandler), image: &image}, &image
+	return &persister{store: st, nodeID: "n", interval: interval, clock: clk, log: slog.New(slog.DiscardHandler), image: &image}, &image
 }
 
 // TestCacheWriteThrough: without an interval every externalSet is written
@@ -149,8 +149,8 @@ func TestCacheWriteThrough(t *testing.T) {
 func TestCacheBuffered(t *testing.T) {
 	t.Parallel()
 	st := &failingStore{}
-	clock := newManualClock()
-	p, image := newTestPersister(st, 5*time.Second, clock)
+	clk := newManualClock()
+	p, image := newTestPersister(st, 5*time.Second, clk)
 	image.Lock()
 	a := newCache(p, 1, 6, nil, nil)
 	b := newCache(p, 2, 6, nil, nil)
@@ -158,19 +158,19 @@ func TestCacheBuffered(t *testing.T) {
 	b.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(false))}, nil)
 	a.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(false))}, nil)
 	image.Unlock()
-	if clock.armed() != 1 {
-		t.Fatalf("%d timers armed, want one per node", clock.armed())
+	if clk.armed() != 1 {
+		t.Fatalf("%d timers armed, want one per node", clk.armed())
 	}
 	if _, _, ok := stored(t, st, 1, 6); ok {
 		t.Fatal("written before the flush")
 	}
 	st.setFail(true)
-	clock.Advance(5 * time.Second)
-	if _, _, ok := stored(t, st, 1, 6); ok || clock.armed() != 1 {
-		t.Fatalf("a failed flush wrote, or was not re-armed (%d timers)", clock.armed())
+	clk.Advance(5 * time.Second)
+	if _, _, ok := stored(t, st, 1, 6); ok || clk.armed() != 1 {
+		t.Fatalf("a failed flush wrote, or was not re-armed (%d timers)", clk.armed())
 	}
 	st.setFail(false)
-	clock.Advance(5 * time.Second)
+	clk.Advance(5 * time.Second)
 	values, version, ok := stored(t, st, 1, 6)
 	if !ok || values[0].El.Bool || version == nil || *version != 1 {
 		t.Fatalf("after the retry: %v version %v", values, version)
@@ -179,8 +179,8 @@ func TestCacheBuffered(t *testing.T) {
 		t.Fatal("the second cache was not flushed")
 	}
 	saves := st.saves
-	clock.Advance(5 * time.Second)
-	if st.saves != saves || clock.armed() != 0 {
+	clk.Advance(5 * time.Second)
+	if st.saves != saves || clk.armed() != 0 {
 		t.Fatal("a clean flush wrote again or re-armed")
 	}
 	image.Lock()
@@ -198,11 +198,11 @@ func TestCacheBuffered(t *testing.T) {
 	image.Lock()
 	a.externalSet(map[datatype.AttributeID]*spec.Node{2: ptr(uintNode(3))}, nil)
 	image.Unlock()
-	if clock.armed() != 0 {
+	if clk.armed() != 0 {
 		t.Fatal("a stopped persister armed its timer")
 	}
 	p.restart()
-	if clock.armed() != 1 {
+	if clk.armed() != 1 {
 		t.Fatal("restart did not re-arm for the pending change")
 	}
 }
@@ -230,8 +230,8 @@ func (s *blockingStore) Save(nodeID string, ep datatype.EndpointNumber, cluster 
 func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	t.Parallel()
 	st := &blockingStore{entered: make(chan struct{}), release: make(chan struct{})}
-	clock := newManualClock()
-	p, image := newTestPersister(st, 5*time.Second, clock)
+	clk := newManualClock()
+	p, image := newTestPersister(st, 5*time.Second, clk)
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
 	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true))}, nil)
@@ -239,7 +239,7 @@ func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	advanced := make(chan struct{})
 	go func() {
 		defer close(advanced)
-		clock.Advance(5 * time.Second) // the timer's flush, held in Save
+		clk.Advance(5 * time.Second) // the timer's flush, held in Save
 	}()
 	<-st.entered
 	stopped := make(chan struct{})
@@ -258,7 +258,7 @@ func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	if _, _, ok := stored(t, st, 1, 6); !ok {
 		t.Fatal("the flush did not write")
 	}
-	if clock.armed() != 0 {
+	if clk.armed() != 0 {
 		t.Fatal("a timer stayed armed after stop")
 	}
 }
@@ -390,20 +390,20 @@ func (b *gatedStore) Save(node string, ep datatype.EndpointNumber, cluster datat
 func TestFlushesAreSerialised(t *testing.T) {
 	t.Parallel()
 	st := &gatedStore{entered: make(chan struct{}, 4), release: make(chan struct{})}
-	clock := newManualClock()
-	p, image := newTestPersister(st, time.Minute, clock)
+	clk := newManualClock()
+	p, image := newTestPersister(st, time.Minute, clk)
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
 	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true))}, nil)
 	image.Unlock()
-	if clock.Pending() != 1 {
-		t.Fatalf("%d timers armed, want 1", clock.Pending())
+	if clk.Pending() != 1 {
+		t.Fatalf("%d timers armed, want 1", clk.Pending())
 	}
 	first := make(chan struct{})
 	go func() { p.flush(); close(first) }()
 	<-st.entered // the first flush is writing v1
-	if clock.Pending() != 0 {
-		t.Fatalf("%d timers armed after the direct flush, want 0", clock.Pending())
+	if clk.Pending() != 0 {
+		t.Fatalf("%d timers armed after the direct flush, want 0", clk.Pending())
 	}
 	image.Lock()
 	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(false))}, nil)

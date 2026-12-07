@@ -176,7 +176,7 @@ func RegisterPeerSubscription(c *Interaction, id uint32) (*Subscription, error) 
 // with that failure recorded. The seam of ClientSubscriptionHandlerTest.ts:186-197
 // at db91886c, where the wait fails after the handler was blocked; a Go
 // shutdown would end the wait itself (BlockNewActivity cancels the reads).
-func BlockAtReportEnd(c clock.Clock) (clock clock.Clock, arm func(*Subscriptions)) {
+func BlockAtReportEnd(c clock.Clock) (clk clock.Clock, arm func(*Subscriptions)) {
 	b := &reportEndBlocker{Clock: c}
 	return b, func(r *Subscriptions) { b.reg.Store(r) }
 }
