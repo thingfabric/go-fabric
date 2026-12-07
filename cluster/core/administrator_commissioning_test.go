@@ -211,12 +211,12 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 func TestAdmComm_Write_ReturnsErrorForEveryAttr(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	// The three served attributes are read-only; FeatureMap and
-	// ClusterRevision are the dispatcher's, not served by the definition.
+	// The three served attributes are read-only, and so are FeatureMap and
+	// ClusterRevision: a global is UNSUPPORTED_WRITE, as on the wire.
 	for attrID, want := range map[uint32]im.StatusCode{
 		uint32(admCommAttrWindow): im.StatusUnsupportedWrite, uint32(admCommAttrFabric): im.StatusUnsupportedWrite,
 		uint32(admCommAttrVendor):  im.StatusUnsupportedWrite,
-		uint32(admCommAttrFeatMap): im.StatusUnsupportedAttribute, uint32(admCommAttrRev): im.StatusUnsupportedAttribute,
+		uint32(admCommAttrFeatMap): im.StatusUnsupportedWrite, uint32(admCommAttrRev): im.StatusUnsupportedWrite,
 	} {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()

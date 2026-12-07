@@ -127,7 +127,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("WindowCovering Mode, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
+			srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 			if err != nil {
 				t.Fatal(err)
 			}

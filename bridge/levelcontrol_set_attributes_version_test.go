@@ -41,7 +41,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				clk := clocktest.New(time.Unix(5000, 0))
 				l10 := uint8(10)
 				srv, err := levelcontrol.New(levelcontrol.HeldConfig{
-					Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clk,
+					Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clk,
 					CurrentLevel: &l10, ManageTransitions: managed,
 				})
 				if err != nil {

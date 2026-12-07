@@ -163,7 +163,7 @@ func TestDescriptor_WriteReturnsError(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for attrID, want := range map[uint32]im.StatusCode{
 		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0x0002: im.StatusUnsupportedWrite,
-		0x0003: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
+		0x0003: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedWrite,
 	} {
 		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {

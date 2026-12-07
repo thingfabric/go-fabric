@@ -88,7 +88,7 @@ func TestTimeSync_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
 	for attrID, want := range map[uint32]im.StatusCode{
-		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
+		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedWrite,
 	} {
 		_, err := ts.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {

@@ -31,12 +31,12 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 	// TestWindowCoveringDevice: Lift, Tilt, PositionAwareLift,
 	// PositionAwareTilt, TiltBlindLift, InteriorVenetianBlind.
 	liftTilt := cover.Config{
-		FeatureMap: cover.ServedLiftTiltFeatureMap, Type: uint8(wcdef.TypeTiltBlindLift),
+		Features: cover.ServedLiftTiltFeatures, Type: uint8(wcdef.TypeTiltBlindLift),
 		EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 	}
 	// TiltOnlyWindowCoveringDevice.
 	tiltOnly := cover.Config{
-		FeatureMap: cover.ServedTiltFeatureMap, Type: uint8(wcdef.TypeTiltBlindTiltOnly),
+		Features: cover.ServedTiltFeatures, Type: uint8(wcdef.TypeTiltBlindTiltOnly),
 		EndProductType: uint8(wcdef.EndProductTypeTiltOnlyInteriorBlind),
 	}
 

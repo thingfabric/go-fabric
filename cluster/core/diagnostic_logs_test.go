@@ -102,10 +102,13 @@ func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	for _, attrID := range []uint32{0x0000, 0xFFFD, 0xBEEF} {
+	// A global is UNSUPPORTED_WRITE, as on the wire.
+	for attrID, want := range map[uint32]im.StatusCode{
+		0x0000: im.StatusUnsupportedAttribute, 0xFFFD: im.StatusUnsupportedWrite, 0xBEEF: im.StatusUnsupportedAttribute,
+	} {
 		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
-			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
+		if specserver.StatusOf(err) != want {
+			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
 	}
 }
