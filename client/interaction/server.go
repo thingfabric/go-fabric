@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -72,7 +73,7 @@ type ServerConfig struct {
 type server struct {
 	cfg ServerConfig
 	log *slog.Logger
-	clk exchange.Clock
+	clk clock.Clock
 }
 
 // Serve installs cfg: from now on a ReadRequest, WriteRequest,

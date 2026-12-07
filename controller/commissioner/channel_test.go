@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -62,7 +63,7 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer udp.Close()
-	c := &Commissioner{ctx: Context{Exchanges: udp, Clock: exchange.SystemClock{}}, log: discard()}
+	c := &Commissioner{ctx: Context{Exchanges: udp, Clock: clock.System{}}, log: discard()}
 	_, err = c.Commission(context.Background(), Options{Fabric: fabric, Passcode: 20202021, Channel: b, Timeout: 200 * time.Millisecond})
 	if err == nil {
 		t.Fatal("PASE over a silent channel succeeded")

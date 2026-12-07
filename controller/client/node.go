@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -32,7 +32,7 @@ type Node struct {
 	all     *registryObservers
 	owner   *Registry
 	log     *slog.Logger
-	clock   exchange.Clock
+	clock   clock.Clock
 	rand    func() float64
 	store   Store
 	persist *persister
@@ -164,7 +164,7 @@ func newNode(cfg Config) (*Node, error) {
 	}
 	n.log = n.log.With(slog.String("node", cfg.ID))
 	if n.clock == nil {
-		n.clock = exchange.SystemClock{}
+		n.clock = clock.System{}
 	}
 	if n.rand == nil {
 		n.rand = mrand.Float64

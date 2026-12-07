@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/thread"
@@ -606,7 +607,7 @@ func (f *flow) withChannelDropFallbackConnect(action func() (netcomm.ConnectNetw
 // step's return, but never behind the expiry, which cancels and awaits it
 // first (awaitArmInterval).
 type armInterval struct {
-	timer    exchange.Timer
+	timer    clock.Timer
 	stopped  bool
 	cancel   context.CancelFunc
 	inflight sync.WaitGroup

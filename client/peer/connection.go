@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -216,7 +217,7 @@ type retention struct {
 	addr   discovery.Address
 	since  time.Time
 	reason string
-	timer  exchange.Timer
+	timer  clock.Timer
 }
 
 // initiateConnection starts the peer's connection process unless one

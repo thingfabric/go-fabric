@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // Config configures a [Node].
@@ -54,7 +54,7 @@ type Config struct {
 	// Logger receives the diagnostics; nil discards them.
 	Logger *slog.Logger
 	// Clock paces the store's flush; nil is the system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Rand returns the jitter draw in [0, 1) of the subscription ceiling;
 	// nil is math/rand/v2.Float64.
 	Rand func() float64

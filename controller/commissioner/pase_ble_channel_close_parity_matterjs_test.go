@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
@@ -144,7 +145,7 @@ func channelCommissioner(t *testing.T) (*Commissioner, *Fabric) {
 		t.Fatal(err)
 	}
 	t.Cleanup(udpMgr.Close)
-	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: exchange.SystemClock{}}, log: discard()}, fabric
+	return &Commissioner{ctx: Context{Exchanges: udpMgr, Clock: clock.System{}}, log: discard()}, fabric
 }
 
 // commissionOverForwarding commissions a node on loopback over a

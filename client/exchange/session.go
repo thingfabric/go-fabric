@@ -72,7 +72,7 @@ type Session struct {
 	inbound bool
 	// lifetime closes an inbound session [inboundUnsecuredLifetime] after
 	// it was opened; guarded by the manager's mu.
-	lifetime Timer
+	lifetime clock.Timer
 
 	// mu guards the session's mutable state: every field below it (route,
 	// parameters, timestamps, the open exchanges, closed, peerLost,

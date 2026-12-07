@@ -85,8 +85,8 @@ type Config struct {
 	// and the timing of our own retransmissions. Nil is
 	// [DefaultLocalParameters].
 	LocalParameters *sessionparams.Parameters
-	// Clock is the time source; nil is [SystemClock].
-	Clock Clock
+	// Clock is the time source; nil is [clock.System].
+	Clock clock.Clock
 	// Rand returns the MRP jitter draw in [0, 1); nil is math/rand/v2.Float64.
 	Rand func() float64
 	// Logger receives debug diagnostics; nil is slog.Default().
@@ -119,7 +119,7 @@ type Config struct {
 // concurrent use.
 type Manager struct {
 	conn     Conn
-	clock    Clock
+	clock    clock.Clock
 	rand     func() float64
 	log      *slog.Logger
 	local    sessionparams.Parameters
@@ -235,7 +235,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		m.local = *cfg.LocalParameters
 	}
 	if m.clock == nil {
-		m.clock = SystemClock{}
+		m.clock = clock.System{}
 	}
 	m.inflight = inflight.Of(m.clock)
 	if m.rand == nil {

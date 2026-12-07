@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -55,7 +56,7 @@ type Context struct {
 	Logger *slog.Logger
 	// Clock paces the connection process and the address monitor; nil is
 	// the system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Rand returns the jitter draw in [0, 1) of a Busy delay; nil is
 	// math/rand/v2.Float64.
 	Rand func() float64
@@ -80,7 +81,7 @@ type Context struct {
 type Set struct {
 	ctx   Context
 	log   *slog.Logger
-	clock exchange.Clock
+	clock clock.Clock
 	rand  func() float64
 
 	// networks is [Context].Networks or the default profiles.
@@ -113,7 +114,7 @@ func NewSet(c Context) (*Set, error) {
 		s.log = slog.Default()
 	}
 	if s.clock == nil {
-		s.clock = exchange.SystemClock{}
+		s.clock = clock.System{}
 	}
 	if s.rand == nil {
 		s.rand = rand.Float64

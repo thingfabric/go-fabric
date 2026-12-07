@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
@@ -258,7 +259,7 @@ const testNode datatype.NodeID = 0x1234
 var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // harnessNetworks are the default profiles with "unknown" the fast one.
-func harnessNetworks(clk exchange.Clock) *NetworkProfiles {
+func harnessNetworks(clk clock.Clock) *NetworkProfiles {
 	t := DefaultTemplates()
 	t.Unknown = t.Fast
 	return NewNetworkProfiles(clk, &t, slog.New(slog.DiscardHandler))

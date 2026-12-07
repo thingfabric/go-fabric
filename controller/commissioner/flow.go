@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -1033,7 +1034,7 @@ func (f *flow) boundAfterCancel(ctx context.Context, end context.CancelFunc) (st
 	var (
 		mu      sync.Mutex
 		stopped bool
-		timer   exchange.Timer
+		timer   clock.Timer
 	)
 	unwatch := context.AfterFunc(ctx, func() {
 		mu.Lock()

@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
@@ -60,7 +61,7 @@ type Context struct {
 	Logger *slog.Logger
 	// Clock paces the PASE connection and the failsafe; nil is the system
 	// clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Rand is the randomness of the nonces and the node ids; nil is
 	// crypto/rand.
 	Rand io.Reader
@@ -284,7 +285,7 @@ func New(c Context) (*Commissioner, error) {
 		c.Logger = slog.New(slog.DiscardHandler)
 	}
 	if c.Clock == nil {
-		c.Clock = exchange.SystemClock{}
+		c.Clock = clock.System{}
 	}
 	if c.Rand == nil {
 		c.Rand = rand.Reader

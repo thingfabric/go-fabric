@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -37,7 +38,7 @@ func newFakeClock() *fakeClock { return &fakeClock{Fake: clocktest.New(time.Unix
 // a deadline that is set only afterwards and the timer never fires — the
 // stress job's "send did not return" of TestNextTimeoutIsMaxPeerResponseTime
 // (#306, nightly 2026-10-31), recorded before the arm until then.
-func (c *fakeClock) AfterFunc(d time.Duration, f func()) Timer {
+func (c *fakeClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 	t := c.Fake.AfterFunc(d, f)
 	c.mu.Lock()
 	c.started = append(c.started, d)

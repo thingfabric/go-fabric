@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -827,10 +828,10 @@ func TestDefaultsAndAccessors(t *testing.T) {
 			t.Fatalf("LocalParameters = %+v", m.LocalParameters())
 		}
 		fired := make(chan struct{})
-		if (SystemClock{}).Now().IsZero() {
+		if (clock.System{}).Now().IsZero() {
 			t.Fatal("SystemClock.Now is zero")
 		}
-		SystemClock{}.AfterFunc(time.Millisecond, func() { close(fired) })
+		clock.System{}.AfterFunc(time.Millisecond, func() { close(fired) })
 		<-fired
 		own := sessionparams.Parameters{SessionIdleInterval: 1000}
 		custom, err := NewManager(newFakeConn(), Config{LocalParameters: &own})

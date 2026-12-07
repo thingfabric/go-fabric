@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // ListeningMeter accumulates the time a [Central]'s radio scanned, which
@@ -17,7 +17,7 @@ import (
 // the radio stopped or can no longer scan. It is safe for concurrent use;
 // the zero value is not usable, use [NewListeningMeter].
 type ListeningMeter struct {
-	clock exchange.Clock
+	clock clock.Clock
 
 	// mu guards running, since and total.
 	mu      sync.Mutex
@@ -27,9 +27,9 @@ type ListeningMeter struct {
 }
 
 // NewListeningMeter returns a meter on clk; nil is the system clock.
-func NewListeningMeter(clk exchange.Clock) *ListeningMeter {
+func NewListeningMeter(clk clock.Clock) *ListeningMeter {
 	if clk == nil {
-		clk = exchange.SystemClock{}
+		clk = clock.System{}
 	}
 	return &ListeningMeter{clock: clk}
 }

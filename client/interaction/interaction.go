@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -89,7 +90,7 @@ type Interaction struct {
 	provider Provider
 	subs     *Subscriptions
 	log      *slog.Logger
-	clock    exchange.Clock
+	clock    clock.Clock
 	rand     func() float64
 	// network is [Config].Network, #network (ClientInteraction.ts:252 at
 	// b25ed960).
@@ -147,7 +148,7 @@ type Config struct {
 	Logger *slog.Logger
 	// Clock paces the sustained subscriptions' retries; nil is the
 	// system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Rand returns the retry jitter draw in [0, 1); nil is
 	// math/rand/v2.Float64.
 	Rand func() float64
@@ -186,7 +187,7 @@ func Bind(p Provider, cfg Config) *Interaction {
 		c.log = slog.Default()
 	}
 	if c.clock == nil {
-		c.clock = exchange.SystemClock{}
+		c.clock = clock.System{}
 	}
 	if c.rand == nil {
 		c.rand = mrand.Float64

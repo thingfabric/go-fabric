@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -120,7 +120,7 @@ type waiter struct {
 // ScannerOptions are a [Scanner]'s clock and logger; the zero value is
 // the system clock and no log.
 type ScannerOptions struct {
-	Clock  exchange.Clock
+	Clock  clock.Clock
 	Logger *slog.Logger
 }
 
@@ -130,7 +130,7 @@ type ScannerOptions struct {
 // the last. It is safe for concurrent use.
 type Scanner struct {
 	client Central
-	clock  exchange.Clock
+	clock  clock.Clock
 	log    *slog.Logger
 
 	// scans serializes the client's scan transitions in the order they
@@ -182,7 +182,7 @@ func (q *scanQueue) enqueue() func() {
 // callback.
 func NewScanner(client Central, opts ScannerOptions) *Scanner {
 	if opts.Clock == nil {
-		opts.Clock = exchange.SystemClock{}
+		opts.Clock = clock.System{}
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)

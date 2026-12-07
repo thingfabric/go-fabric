@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
@@ -104,7 +104,7 @@ func stored(t *testing.T, st Store, ep datatype.EndpointNumber, cluster datatype
 	return nil, nil, false
 }
 
-func newTestPersister(st Store, interval time.Duration, clock exchange.Clock) (*persister, *sync.Mutex) {
+func newTestPersister(st Store, interval time.Duration, clock clock.Clock) (*persister, *sync.Mutex) {
 	var image sync.Mutex
 	return &persister{store: st, nodeID: "n", interval: interval, clock: clock, log: slog.New(slog.DiscardHandler), image: &image}, &image
 }
