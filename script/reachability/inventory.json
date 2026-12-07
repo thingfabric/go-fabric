@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11151,
-  "initializers": 384,
+  "entry_points": 11161,
+  "initializers": 385,
   "entry_packages": [
     ".",
     "bdx",
@@ -205,6 +205,7 @@
     "controller/commissioner",
     "controller/dcl",
     "controller/dcl/snapshot",
+    "controller/internal/updates",
     "controller/softwareupdate",
     "controller/topology",
     "datatype",
@@ -308,9 +309,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27658,
-    "reachable": 21471,
-    "whitelisted": 6167,
+    "total_exported": 27709,
+    "reachable": 21515,
+    "whitelisted": 6174,
     "unreachable": 20
   },
   "by_package": [
@@ -400,7 +401,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3412,
+      "line": 3451,
       "kind": "method"
     },
     {
@@ -414,7 +415,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 780,
+      "line": 758,
       "kind": "method"
     },
     {
@@ -456,14 +457,14 @@
       "package": "controller/client",
       "identifier": "ICDClient.OnAvailableChanged",
       "file": "controller/client/icd.go",
-      "line": 406,
+      "line": 416,
       "kind": "method"
     },
     {
       "package": "controller/client",
       "identifier": "ICDClient.OnRegistered",
       "file": "controller/client/icd.go",
-      "line": 392,
+      "line": 396,
       "kind": "method"
     },
     {
@@ -760,7 +761,7 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 438
+      "line": 446
     },
     {
       "package": "bridge",
@@ -1187,14 +1188,14 @@
       "identifier": "TestAttachSubscriptionManagerAfterStopWiresNoHostListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 292
+      "line": 294
     },
     {
       "package": "bridge",
       "identifier": "TestAttachSubscriptionManagerDuringStartIsWired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 345
+      "line": 347
     },
     {
       "package": "bridge",
@@ -6885,7 +6886,7 @@
       "identifier": "TestReassembleStraddlingARestartKeepsTheNewRunsListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 243
+      "line": 245
     },
     {
       "package": "bridge",
@@ -8475,6 +8476,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
       "line": 259
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestStopReportsAWaitCutShort",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/lifecycle_race_test.go",
+      "line": 381
     },
     {
       "package": "bridge",
@@ -10914,6 +10922,13 @@
     },
     {
       "package": "client/exchange",
+      "identifier": "TestRouteChangedReachesEveryObserver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/address_test.go",
+      "line": 169
+    },
+    {
+      "package": "client/exchange",
       "identifier": "TestSealRefusesSecuredExtensions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/seal_refusal_test.go",
@@ -11568,7 +11583,7 @@
       "identifier": "TestAdoptSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 170
+      "line": 171
     },
     {
       "package": "client/peer",
@@ -11589,14 +11604,14 @@
       "identifier": "TestCloseDeleteAndDisconnect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 231
+      "line": 233
     },
     {
       "package": "client/peer",
       "identifier": "TestCloseSweepsSessionsAfterWorkers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 312
+      "line": 314
     },
     {
       "package": "client/peer",
@@ -11666,7 +11681,7 @@
       "identifier": "TestContextPeerRemoved",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/diag_seams_test.go",
-      "line": 176
+      "line": 174
     },
     {
       "package": "client/peer",
@@ -11695,6 +11710,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/connection_test.go",
       "line": 464
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestEventsReachEveryObserverOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/observer_test.go",
+      "line": 110
     },
     {
       "package": "client/peer",
@@ -11806,7 +11828,7 @@
       "identifier": "TestInitiateConnectionWithLiveSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 281
+      "line": 283
     },
     {
       "package": "client/peer",
@@ -11960,7 +11982,7 @@
       "identifier": "TestMonitorAllProbesFail",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/monitor_test.go",
-      "line": 173
+      "line": 174
     },
     {
       "package": "client/peer",
@@ -11974,14 +11996,14 @@
       "identifier": "TestMonitorScheduledByAServiceChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/monitor_test.go",
-      "line": 244
+      "line": 245
     },
     {
       "package": "client/peer",
       "identifier": "TestMonitorSessionSuspect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/monitor_test.go",
-      "line": 203
+      "line": 204
     },
     {
       "package": "client/peer",
@@ -11995,7 +12017,7 @@
       "identifier": "TestMonitorSuspectCheckDoesNotTakeAnAddressChangeResult",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/monitor_test.go",
-      "line": 286
+      "line": 287
     },
     {
       "package": "client/peer",
@@ -12044,7 +12066,7 @@
       "identifier": "TestNewestSessionActivityParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 341
+      "line": 343
     },
     {
       "package": "client/peer",
@@ -12058,14 +12080,14 @@
       "identifier": "TestObserve",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/observer_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "client/peer",
       "identifier": "TestObserveEstablishmentUnresponsive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/observer_test.go",
-      "line": 81
+      "line": 80
     },
     {
       "package": "client/peer",
@@ -12317,14 +12339,14 @@
       "identifier": "TestProvenHostAbsentFallbackNotRetired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 141
+      "line": 142
     },
     {
       "package": "client/peer",
       "identifier": "TestProvenHostAbsentTriesTheOperationalAddressFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 58
+      "line": 59
     },
     {
       "package": "client/peer",
@@ -12338,7 +12360,7 @@
       "identifier": "TestProvenHostNewAddressFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 110
+      "line": 111
     },
     {
       "package": "client/peer",
@@ -12359,7 +12381,7 @@
       "identifier": "TestReachabilityVerifiedOncePerRun",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/diag_seams_test.go",
-      "line": 93
+      "line": 91
     },
     {
       "package": "client/peer",
@@ -12415,21 +12437,21 @@
       "identifier": "TestServiceChangeUpdatesDiscoveryData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 131
+      "line": 132
     },
     {
       "package": "client/peer",
       "identifier": "TestSessionMoveCarriesOperationalAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/monitor_test.go",
-      "line": 267
+      "line": 268
     },
     {
       "package": "client/peer",
       "identifier": "TestSessionParametersPreferTheReport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
-      "line": 211
+      "line": 213
     },
     {
       "package": "client/peer",
@@ -12443,7 +12465,7 @@
       "identifier": "TestShiftRanksTheFallbackFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/proven_host_residuals_test.go",
-      "line": 181
+      "line": 182
     },
     {
       "package": "client/peer",
@@ -12860,6 +12882,20 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestAccessControlEnsureEntry",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/access_control_ensure_test.go",
+      "line": 87
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestAccessControlEnsureEntryUnderAControllerWrite",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/access_control_ensure_test.go",
+      "line": 141
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestAccessControlEventHookReadsAclDuringAWriteP8G",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/acl_read_hook_p8g_test.go",
@@ -12905,7 +12941,7 @@
       "identifier": "TestAccessControlLocalEntryMarksItsFabricA1",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/acl_held_c5a_test.go",
-      "line": 93
+      "line": 92
     },
     {
       "package": "cluster/core",
@@ -13133,10 +13169,17 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestFacadeSlotsRunBeforeTheHosts",
+      "identifier": "TestFabricHookPanicIsContained",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/facade_seam_internal_test.go",
-      "line": 18
+      "line": 45
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestFabricHooksAddInRegistrationOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/facade_seam_internal_test.go",
+      "line": 20
     },
     {
       "package": "cluster/core",
@@ -20759,14 +20802,14 @@
       "identifier": "ArmerObserver",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/export_ota_test.go",
-      "line": 15
+      "line": 16
     },
     {
       "package": "controller",
       "identifier": "ArmerSessionOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 21
+      "line": 22
     },
     {
       "package": "controller",
@@ -20780,49 +20823,49 @@
       "identifier": "HoldBDXReceive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 40
+      "line": 41
     },
     {
       "package": "controller",
       "identifier": "OTAProviderDone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 51
+      "line": 52
     },
     {
       "package": "controller",
       "identifier": "ObserveArmer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "controller",
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1199
+      "line": 1201
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1195
+      "line": 1197
     },
     {
       "package": "controller",
       "identifier": "PeerSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 30
+      "line": 31
     },
     {
       "package": "controller",
       "identifier": "ServedRequestsBlocked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
-      "line": 61
+      "line": 62
     },
     {
       "package": "controller",
@@ -20864,7 +20907,7 @@
       "identifier": "TestCameraPortRefusalTrace",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 198
+      "line": 175
     },
     {
       "package": "controller",
@@ -20878,14 +20921,7 @@
       "identifier": "TestControllerMetricsHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 219
-    },
-    {
-      "package": "controller",
-      "identifier": "TestDiagHooksChain",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/diagnostics_internal_test.go",
-      "line": 125
+      "line": 196
     },
     {
       "package": "controller",
@@ -21015,6 +21051,13 @@
     },
     {
       "package": "controller",
+      "identifier": "TestTraceConnectionStates",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/diagnostics_internal_test.go",
+      "line": 126
+    },
+    {
+      "package": "controller",
       "identifier": "TestTraceEscapesControlCharacters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/trace_printable_internal_test.go",
@@ -21025,7 +21068,7 @@
       "identifier": "TestTraceOTAStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 175
+      "line": 150
     },
     {
       "package": "controller",
@@ -21047,6 +21090,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/trust_internal_test.go",
       "line": 20
+    },
+    {
+      "package": "controller",
+      "identifier": "UpdateManager",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/export_ota_test.go",
+      "line": 66
     },
     {
       "package": "controller",
@@ -21536,7 +21586,7 @@
       "identifier": "Signal",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/camera/service.go",
-      "line": 85
+      "line": 80
     },
     {
       "package": "controller/camera",
@@ -21732,7 +21782,7 @@
       "identifier": "TestDeviceIOImageParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 382
+      "line": 391
     },
     {
       "package": "controller/camera",
@@ -21855,6 +21905,13 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestNewInEveryOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/node_reports_internal_test.go",
+      "line": 49
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestNewRawSessionCloseWindowLeavesNoEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
@@ -21865,14 +21922,7 @@
       "identifier": "TestNewRefusesASecondServiceOverOneController",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/service_per_controller_internal_test.go",
-      "line": 21
-    },
-    {
-      "package": "controller/camera",
-      "identifier": "TestNewRefusesReportsInUse",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/camera/reports_internal_test.go",
-      "line": 96
+      "line": 20
     },
     {
       "package": "controller/camera",
@@ -21963,7 +22013,7 @@
       "identifier": "TestProviderDeviceParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 239
+      "line": 248
     },
     {
       "package": "controller/camera",
@@ -22053,15 +22103,8 @@
       "package": "controller/camera",
       "identifier": "TestReportsForgetDeletedNode",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/camera/reports_internal_test.go",
-      "line": 72
-    },
-    {
-      "package": "controller/camera",
-      "identifier": "TestReportsInstallIsIdempotent",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/camera/reports_internal_test.go",
-      "line": 55
+      "file": "controller/camera/node_reports_internal_test.go",
+      "line": 19
     },
     {
       "package": "controller/camera",
@@ -23440,7 +23483,7 @@
       "identifier": "TestNodeLifecycleSeededParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/node_lifecycle_seeded_parity_matterjs_internal_test.go",
-      "line": 132
+      "line": 134
     },
     {
       "package": "controller/client",
@@ -23566,7 +23609,7 @@
       "identifier": "TestParityMatterJS_ClientEventNotificationDelayed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 546
+      "line": 545
     },
     {
       "package": "controller/client",
@@ -23832,98 +23875,98 @@
       "identifier": "TestStructureAttributeListAndFeatures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 378
+      "line": 377
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureBridge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 229
+      "line": 228
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 519
+      "line": 518
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureHookPanics",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 617
+      "line": 616
     },
     {
       "package": "controller/client",
       "identifier": "TestStructurePartsCycleRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 708
+      "line": 709
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureReload",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 439
+      "line": 438
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureRetractedClaim",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 690
+      "line": 691
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureRootListErases",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 303
+      "line": 302
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureServerList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 340
+      "line": 339
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureTree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 259
+      "line": 258
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureUnknownCompositionWaits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 279
+      "line": 278
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureVersionAndFabricFilter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 413
+      "line": 412
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureVersionFilters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 639
+      "line": 640
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureWalksEndOnACycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 781
+      "line": 782
     },
     {
       "package": "controller/client",
@@ -25683,165 +25726,613 @@
       "line": 164
     },
     {
+      "package": "controller/internal/updates",
+      "identifier": "TestAnnouncementsCloseCancelsItsLifetime",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/announcements_close_internal_test.go",
+      "line": 15
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestCheckPolicyDefaultChecksEvery24Hours",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_policy_test.go",
+      "line": 58
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestCheckPolicyEvery",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_policy_test.go",
+      "line": 72
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestCheckPolicyEveryRefusesNonPositive",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_policy_test.go",
+      "line": 83
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestCheckPolicyOnRequestOnly",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_policy_test.go",
+      "line": 102
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsCloseWaitsForASave",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 563
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsExpiredRetentionNotRestored",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 238
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsFailedKeepsItsRetention",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 204
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsGivenBeforeStartWin",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 373
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsLoadFailureSavesNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 356
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsNodeRemovedDropsTheStoredConsent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 275
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsNotSavedAfterClose",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 547
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsOlderSnapshotNeverOverwritesANewer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 524
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsReachedVersionNotRestored",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 311
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsRemovedBeforeStartNotRestored",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 484
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsRemovedNotRestored",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 257
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsSaveFailureRetriedByTheNextOperation",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 435
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsSavedOncePerChangeOffTheLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 328
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestConsentsSurviveARestart",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/consents_test.go",
+      "line": 179
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerAdmissionFailsAnAppliedUpdateParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 206
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1021
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerAppliedUpdateAfterResubscriptionParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+      "line": 252
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerAppliedUpdateNodeGoneParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
+      "line": 300
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerApplyFailureOnStartUpParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+      "line": 188
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerApplyOfTheTokenParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 683
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerAttemptsUnderTheManagerLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 348
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerBDXCancelOfRemovedConsentsParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1131
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerBDXLivenessParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
+      "line": 139
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerCancelledResetsForRetryParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+      "line": 142
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerChangeEmitsItsOwnEvents",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1374
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerCleanupPurgesTestImagesParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+      "line": 298
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerCloseAbortsTheAnnouncement",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 476
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerCloseCancelsAndWaitsForTheTimersCheck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 74
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerConsentParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 300
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerConsentRemovalEndsTheApplyRightParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 163
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerConsentRemovalKeepsAnApplyingUpdate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 495
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerConsentRequiredOverrideParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1289
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerDelegatedOfferParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1194
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerDelegatesConsentOnlyWhenOnParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 516
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerErrNoNodeIsNotApplicable",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1493
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerFailedApplyKeepsArmedParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
+      "line": 273
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerFailedUpdateParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 361
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerForceRunsTheQueueFirstParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1470
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerForgetsNodesThatLeft",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 126
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerGoneNodeConsentReported",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1507
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerInitialCheckReportsItsFailures",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 107
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerLocalImagesOwnGate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/local_images_gate_test.go",
+      "line": 17
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerNodeDeleted",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 259
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 300
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerOfferParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 113
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerOffersOnlyServableStoredImages",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/images_checksum_test.go",
+      "line": 18
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerPresenceAsOfTheRun",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1339
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerProductCheckQueuesParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1407
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerQueueEndsParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 392
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerQueuePhasesParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 744
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerQueueRunWithAnUpdateInProgress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 390
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerRemovedConsentDisarmsParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 1166
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 247
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerScriptedDiscontinueParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 439
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerSettersReadUnderTheLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 165
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerStalledAfterApplyDelayParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+      "line": 160
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 437
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerStoredImageSelectionParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_reconcile_parity_matterjs_test.go",
+      "line": 239
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerSuppressNextStartUpParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+      "line": 208
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerUpdateAppliedBranchesParity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
+      "line": 291
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestNoteAttestedIdentity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/attested_identity_test.go",
+      "line": 20
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveAppliedUpdate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 96
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveCheckFinished",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 230
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveEveryObserverGetsEveryEvent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 297
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveFailedApply",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 214
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveQueuedTargetReplaced",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 165
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveQueuedUpdateSequence",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 129
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveRemovedConsent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 191
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestObserveUnsubscribe",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 248
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestProductCheckErrorNamesTheProductAndItsNodes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_error_test.go",
+      "line": 20
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestProductCheckErrorsWalksTheJoin",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_error_test.go",
+      "line": 39
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestQueryUpdatesNamesTheFailedProducts",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/check_error_test.go",
+      "line": 59
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestQueryUpdatesReturnsTheProductFailures",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/manager_lifecycle_test.go",
+      "line": 230
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestScriptedApplyUpdate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/script_parity_matterjs_test.go",
+      "line": 166
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestScriptedProviderWithoutHooksIsUnwrapped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/script_parity_matterjs_test.go",
+      "line": 99
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestScriptedQueryImage",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/script_parity_matterjs_test.go",
+      "line": 125
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestUpdateEventKindNames",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/observe_test.go",
+      "line": 278
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestValidatePeerDetailsWithoutNodeIsUnchanged",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/attested_identity_test.go",
+      "line": 73
+    },
+    {
       "package": "controller/softwareupdate",
       "identifier": "ConsentState",
       "reason": "auto-whitelist:pattern=type-alias",
-      "file": "controller/softwareupdate/manager.go",
-      "line": 182
+      "file": "controller/softwareupdate/types.go",
+      "line": 145
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "Peer",
       "reason": "auto-whitelist:pattern=type-alias",
-      "file": "controller/softwareupdate/manager.go",
-      "line": 33
+      "file": "controller/softwareupdate/types.go",
+      "line": 17
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "QueryImageRequest",
       "reason": "auto-whitelist:pattern=type-alias",
-      "file": "controller/softwareupdate/manager.go",
-      "line": 998
+      "file": "controller/softwareupdate/types.go",
+      "line": 148
     },
     {
       "package": "controller/softwareupdate",
       "identifier": "Status",
       "reason": "auto-whitelist:pattern=type-alias",
-      "file": "controller/softwareupdate/manager.go",
-      "line": 38
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestAnnouncementsCloseCancelsItsLifetime",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/announcements_close_internal_test.go",
-      "line": 15
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestCheckPolicyDefaultChecksEvery24Hours",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_policy_test.go",
-      "line": 57
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestCheckPolicyEvery",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_policy_test.go",
-      "line": 71
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestCheckPolicyEveryRefusesNonPositive",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_policy_test.go",
-      "line": 82
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestCheckPolicyOnRequestOnly",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_policy_test.go",
-      "line": 101
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsCloseWaitsForASave",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 562
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsExpiredRetentionNotRestored",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 237
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsFailedKeepsItsRetention",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 203
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsGivenBeforeStartWin",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 372
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsLoadFailureSavesNothing",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 355
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsNodeRemovedDropsTheStoredConsent",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 274
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsNotSavedAfterClose",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 546
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsOlderSnapshotNeverOverwritesANewer",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 523
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsReachedVersionNotRestored",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 310
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsRemovedBeforeStartNotRestored",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 483
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsRemovedNotRestored",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 256
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsSaveFailureRetriedByTheNextOperation",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 434
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsSavedOncePerChangeOffTheLock",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 327
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestConsentsSurviveARestart",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/consents_test.go",
-      "line": 178
+      "file": "controller/softwareupdate/types.go",
+      "line": 22
     },
     {
       "package": "controller/softwareupdate",
@@ -25939,7 +26430,7 @@
       "identifier": "TestImagesProvenanceNamesItsBytes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_checksum_test.go",
-      "line": 295
+      "line": 253
     },
     {
       "package": "controller/softwareupdate",
@@ -26048,328 +26539,6 @@
     },
     {
       "package": "controller/softwareupdate",
-      "identifier": "TestManagerAdmissionFailsAnAppliedUpdateParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 205
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1016
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerAppliedUpdateAfterResubscriptionParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-      "line": 246
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerAppliedUpdateNodeGoneParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_bdx_parity_matterjs_test.go",
-      "line": 299
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerApplyFailureOnStartUpParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-      "line": 184
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerApplyOfTheTokenParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 678
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerAttemptsUnderTheManagerLock",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 347
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerBDXCancelOfRemovedConsentsParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1126
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerBDXLivenessParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_bdx_parity_matterjs_test.go",
-      "line": 138
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerCancelledResetsForRetryParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-      "line": 138
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerChangeEmitsItsOwnEvents",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1369
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerCleanupPurgesTestImagesParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-      "line": 292
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerCloseAbortsTheAnnouncement",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 471
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerCloseCancelsAndWaitsForTheTimersCheck",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 73
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerConsentParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 295
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerConsentRemovalEndsTheApplyRightParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 162
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerConsentRemovalKeepsAnApplyingUpdate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 494
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerConsentRequiredOverrideParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1284
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerDelegatedOfferParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1189
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerDelegatesConsentOnlyWhenOnParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 515
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerErrNoNodeIsNotApplicable",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1483
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerFailedApplyKeepsArmedParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_bdx_parity_matterjs_test.go",
-      "line": 272
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerFailedUpdateParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 356
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerForceRunsTheQueueFirstParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1460
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerForgetsNodesThatLeft",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 125
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerGoneNodeConsentReported",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1497
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerInitialCheckReportsItsFailures",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 106
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerLocalImagesOwnGate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/local_images_gate_test.go",
-      "line": 15
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerNodeDeleted",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 256
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 297
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerOfferParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 111
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerOffersOnlyServableStoredImages",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/images_checksum_test.go",
-      "line": 254
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerPresenceAsOfTheRun",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1334
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerProductCheckQueuesParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1400
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerQueueEndsParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 387
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerQueuePhasesParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 739
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerQueueRunWithAnUpdateInProgress",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 389
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerRemovedConsentDisarmsParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 1161
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 246
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerScriptedDiscontinueParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 434
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerSettersReadUnderTheLock",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 164
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerStalledAfterApplyDelayParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-      "line": 156
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 436
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerStoredImageSelectionParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_reconcile_parity_matterjs_test.go",
-      "line": 234
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerSuppressNextStartUpParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_parity_matterjs_test.go",
-      "line": 204
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestManagerUpdateAppliedBranchesParity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/provider_attempts_parity_matterjs_test.go",
-      "line": 290
-    },
-    {
-      "package": "controller/softwareupdate",
       "identifier": "TestMemoryBlobsDoesNotStream",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_stream_test.go",
@@ -26384,129 +26553,10 @@
     },
     {
       "package": "controller/softwareupdate",
-      "identifier": "TestNoteAttestedIdentity",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/attested_identity_test.go",
-      "line": 20
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveAppliedUpdate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 88
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveCheckFinished",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 222
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveFailedApply",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 206
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveQueuedTargetReplaced",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 157
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveQueuedUpdateSequence",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 121
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveRemovedConsent",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 183
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestObserveUnsubscribe",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 240
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestProductCheckErrorNamesTheProductAndItsNodes",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_error_test.go",
-      "line": 19
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestProductCheckErrorsWalksTheJoin",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_error_test.go",
-      "line": 38
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestQueryUpdatesNamesTheFailedProducts",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/check_error_test.go",
-      "line": 58
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestQueryUpdatesReturnsTheProductFailures",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/manager_lifecycle_test.go",
-      "line": 229
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestScriptedApplyUpdate",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/script_parity_matterjs_test.go",
-      "line": 147
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestScriptedProviderWithoutHooksIsUnwrapped",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/script_parity_matterjs_test.go",
-      "line": 94
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestScriptedQueryImage",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/script_parity_matterjs_test.go",
-      "line": 106
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestUpdateEventKindNames",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/observe_test.go",
-      "line": 270
-    },
-    {
-      "package": "controller/softwareupdate",
       "identifier": "TestUpdateInfoFromURLReadsTheHeaderOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_header_url_test.go",
       "line": 23
-    },
-    {
-      "package": "controller/softwareupdate",
-      "identifier": "TestValidatePeerDetailsWithoutNodeIsUnchanged",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/softwareupdate/attested_identity_test.go",
-      "line": 73
     },
     {
       "package": "controller/topology",
@@ -26580,20 +26630,6 @@
     },
     {
       "package": "controller/topology",
-      "identifier": "TestChangesInstall",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/topology/service_internal_test.go",
-      "line": 482
-    },
-    {
-      "package": "controller/topology",
-      "identifier": "TestChangesInstallDeleted",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/topology/service_internal_test.go",
-      "line": 531
-    },
-    {
-      "package": "controller/topology",
       "identifier": "TestNetworkTypeAndThresholds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/build_internal_test.go",
@@ -26604,14 +26640,14 @@
       "identifier": "TestServiceBorderRouters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 739
+      "line": 697
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 416
+      "line": 415
     },
     {
       "package": "controller/topology",
@@ -26625,21 +26661,21 @@
       "identifier": "TestServiceDebounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 133
+      "line": 132
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceDebounceBoundsABurst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 154
+      "line": 153
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 173
+      "line": 172
     },
     {
       "package": "controller/topology",
@@ -26653,91 +26689,91 @@
       "identifier": "TestServiceObservers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 457
+      "line": 456
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceOverlappingRebuildsKeepTheNewerGraph",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 831
+      "line": 789
     },
     {
       "package": "controller/topology",
       "identifier": "TestServicePeriodic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 211
+      "line": 210
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshConcurrency",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 304
+      "line": 303
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshDeadline",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 332
+      "line": 331
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshFanOut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 224
+      "line": 223
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshShared",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 357
+      "line": 356
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSnapshotMovesTheGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 783
+      "line": 741
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceChanged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 607
+      "line": 565
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 669
+      "line": 627
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceMerges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 586
+      "line": 544
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceNotRead",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 625
+      "line": 583
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceRemove",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 653
+      "line": 611
     },
     {
       "package": "controller/topology",
@@ -26745,6 +26781,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/build_internal_test.go",
       "line": 395
+    },
+    {
+      "package": "controller/topology",
+      "identifier": "TestWatchNodes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/topology/service_internal_test.go",
+      "line": 481
     },
     {
       "package": "controller/topology",
@@ -35956,7 +35999,7 @@
       "identifier": "AttachedBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 110
+      "line": 113
     },
     {
       "package": "node",
@@ -35991,7 +36034,7 @@
       "identifier": "BeforeStartBindingSync",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 106
+      "line": 109
     },
     {
       "package": "node",
@@ -36005,7 +36048,7 @@
       "identifier": "CallbacksDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 122
+      "line": 125
     },
     {
       "package": "node",
@@ -36026,14 +36069,14 @@
       "identifier": "CommissionerReachReports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 52
+      "line": 55
     },
     {
       "package": "node",
       "identifier": "CommissionerReachSign",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 33
+      "line": 36
     },
     {
       "package": "node",
@@ -36110,42 +36153,42 @@
       "identifier": "FabricUpdated",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 100
+      "line": 103
     },
     {
       "package": "node",
       "identifier": "FailSafeHookCommit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 77
+      "line": 80
     },
     {
       "package": "node",
       "identifier": "FailSafeHookExpiry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 79
+      "line": 82
     },
     {
       "package": "node",
       "identifier": "FailSafeHookStarting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 78
+      "line": 81
     },
     {
       "package": "node",
       "identifier": "FailSafeHooksForTest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/export_test.go",
-      "line": 86
+      "line": 89
     },
     {
       "package": "node",
       "identifier": "FloodCallbacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 114
+      "line": 117
     },
     {
       "package": "node",
@@ -36166,7 +36209,7 @@
       "identifier": "HasCASEIdentity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 93
+      "line": 96
     },
     {
       "package": "node",
@@ -36334,7 +36377,7 @@
       "identifier": "OnReopenCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 70
+      "line": 73
     },
     {
       "package": "node",
@@ -36369,28 +36412,28 @@
       "identifier": "Reassemble",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 20
+      "line": 23
     },
     {
       "package": "node",
       "identifier": "Reassemblies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 45
+      "line": 48
     },
     {
       "package": "node",
       "identifier": "RemoveFabricBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 25
+      "line": 28
     },
     {
       "package": "node",
       "identifier": "ReopenPending",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 90
+      "line": 93
     },
     {
       "package": "node",
@@ -36453,7 +36496,14 @@
       "identifier": "SetAfterFailedReassembly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 17
+      "line": 20
+    },
+    {
+      "package": "node",
+      "identifier": "SetGroupSendAddr",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 16
     },
     {
       "package": "node",
@@ -36985,7 +37035,7 @@
       "identifier": "TestLateHandlerKeeperDoesNotRaceStop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
-      "line": 133
+      "line": 135
     },
     {
       "package": "node",
@@ -36999,7 +37049,7 @@
       "identifier": "TestLocalOperateEntrySkipsAFabricAnAddNOCHasNotCommitted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/local_acl_pending_internal_test.go",
-      "line": 21
+      "line": 22
     },
     {
       "package": "node",
@@ -37090,7 +37140,7 @@
       "identifier": "TestReopenPendingAtStopArmsNoWindow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
-      "line": 78
+      "line": 80
     },
     {
       "package": "node",
@@ -37244,7 +37294,7 @@
       "identifier": "TestStopEndsAReopenWaitingOnTheLifetime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/stop_keepers_internal_test.go",
-      "line": 183
+      "line": 185
     },
     {
       "package": "node",
@@ -37356,7 +37406,7 @@
       "identifier": "WithoutFailSafeHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 83
+      "line": 86
     },
     {
       "package": "schema",
