@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/failsafetest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -152,10 +153,7 @@ func TestStartRequiresTheSessionSubjectResolver(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
-		if err != nil {
-			t.Fatal(err)
-		}
+		gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
 		if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
 			t.Fatal(err)
 		}
