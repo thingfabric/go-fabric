@@ -25,7 +25,8 @@ type ACLEntry struct {
 	// [AuthModePASE], [AuthModeCASE] or [AuthModeGroup]. It is the auth
 	// mode a [Subject] carries, as connectedhomeip's access-control entry
 	// and its subject descriptor share one AuthMode
-	// (src/access/AccessControl.h:136, :142 at 6170af84). [AuthModeNone]
+	// (src/access/AccessControl.h:136, :142 and
+	// src/access/SubjectDescriptor.h:36 at 6170af84). [AuthModeNone]
 	// and [AuthModeInternal] name no entry. On the wire it is the
 	// AccessControlEntryAuthModeEnum, whose values differ from these
 	// constants; a server converts at its encoding.

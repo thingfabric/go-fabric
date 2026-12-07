@@ -171,3 +171,55 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		}
 	}
 }
+
+// TestAccessControlEnsureEntryRefusesAnInvalidEntry (#713, Fable low): an
+// entry whose auth mode names no access control entry (none, internal, a
+// value beyond group) or whose privilege is outside View (1) to
+// Administer (5) is refused with an error before anything is read or
+// stored: the list and the DataVersion stay as they were.
+func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	r := newEnsureRig(t)
+	valid := contractACLEntry(operateEntry(r.committed, 1, 0x0029))
+	before, err := r.st.ListACL(ctx, r.committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v0 := r.a.MatterDataVersion()
+	invalid := map[string]func(e *contract.ACLEntry){
+		"auth mode none":     func(e *contract.ACLEntry) { e.AuthMode = contract.AuthModeNone },
+		"auth mode internal": func(e *contract.ACLEntry) { e.AuthMode = contract.AuthModeInternal },
+		"auth mode unknown":  func(e *contract.ACLEntry) { e.AuthMode = contract.AuthModeGroup + 1 },
+		"privilege 0":        func(e *contract.ACLEntry) { e.Privilege = 0 },
+		"privilege 6":        func(e *contract.ACLEntry) { e.Privilege = 6 },
+	}
+	for name, mutate := range invalid {
+		e := valid
+		mutate(&e)
+		if added, err := r.a.EnsureEntry(ctx, e); err == nil || added {
+			t.Errorf("%s: EnsureEntry = %v, %v; want refused with an error", name, added, err)
+		}
+	}
+	after, err := r.st.ListACL(ctx, r.committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) || r.a.MatterDataVersion() != v0 {
+		t.Fatalf("a refused entry changed the ACL (%+v -> %+v) or the DataVersion", before, after)
+	}
+	// Each privilege and each entry auth mode passes the check (Group with
+	// Administer, which a controller's write refuses, is left unpinned).
+	for _, m := range []contract.AuthMode{contract.AuthModePASE, contract.AuthModeCASE, contract.AuthModeGroup} {
+		for p := uint8(contract.PrivilegeView); p <= contract.PrivilegeAdminister; p++ {
+			if m == contract.AuthModeGroup && p == contract.PrivilegeAdminister {
+				continue
+			}
+			e := valid
+			e.AuthMode, e.Privilege = m, p
+			if _, err := r.a.EnsureEntry(ctx, e); err != nil {
+				t.Errorf("auth mode %v privilege %d refused: %v", m, p, err)
+			}
+		}
+	}
+}

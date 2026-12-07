@@ -1629,6 +1629,11 @@ func aclAdminFromContext(ctx context.Context) (adminNode *datatype.NodeID, admin
 // AccessControlServer.ts, which emits the event itself for the entry it
 // adds on fabric creation. TC-ACL-2.5/2.6/2.9 read it back.
 //
+// The entry's auth mode is written to the event as its wire value; an
+// auth mode that names no entry (contract.AuthModeNone,
+// contract.AuthModeInternal) has none and is reported as 0. AddNOC
+// reports AuthModeCASE.
+//
 // A clear of the index's stored Extension that a removed fabric's drop
 // owes is retried first: the new fabric must not load it as its own at
 // the next start (review II, R2-C2-store-1004). A setting the store could
@@ -1687,7 +1692,9 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // AddNOC has not committed (store.FabricPendingAdd): its ACL is AddNOC's
 // until the commit; both answer (false, nil). A store that cannot list
 // fabrics answers an error and stores nothing (fail closed). An entry
-// without a valid fabric index is refused. Equal is equal as a written
+// without a valid fabric index, with an auth mode other than PASE, CASE
+// or Group, or with a privilege outside View (1) to Administer (5) is
+// refused before the lock, and nothing is stored. Equal is equal as a written
 // list compares entries (privilege, auth mode, subjects, targets; position
 // and id ignored).
 //
@@ -1704,6 +1711,14 @@ func (a *AccessControl) EnsureEntry(ctx context.Context, entry contract.ACLEntry
 	fabric := entry.FabricIndex
 	if !fabric.IsValid() {
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: fabric index %d is not valid", fabric)
+	}
+	switch entry.AuthMode {
+	case contract.AuthModePASE, contract.AuthModeCASE, contract.AuthModeGroup:
+	default:
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: auth mode %v names no access control entry", entry.AuthMode)
+	}
+	if entry.Privilege < contract.PrivilegeView || entry.Privilege > contract.PrivilegeAdminister {
+		return false, fmt.Errorf("core: AccessControl.EnsureEntry: privilege %d is not a Matter privilege", entry.Privilege)
 	}
 	added, err = a.ensureEntryLocked(ctx, storeACLEntry(entry))
 	if added {

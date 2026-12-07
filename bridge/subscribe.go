@@ -748,7 +748,9 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 }
 
 // subjectAccess is what [Bridge.subjectReadsNothing] remembers of one
-// subscription between its reports.
+// subscription between its reports. The remembered ACLs are compared by
+// the entries' content, not by the stored rows' ids: a rewrite with the
+// same content is the same ACL (#713).
 type subjectAccess struct {
 	mu sync.Mutex
 	// passed: the subject last read a path of the subscription under
