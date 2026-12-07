@@ -396,3 +396,13 @@ func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.
 func (s *CommodityPriceServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] CommodityPriceServer wraps, whose lifecycle a type assertion on CommodityPriceServer
+// would not otherwise find (decision A35).
+func (s *CommodityPriceServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] CommodityPriceServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *CommodityPriceServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

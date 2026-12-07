@@ -34,6 +34,13 @@
 // [exceptions] with its reason. The list is exact: a new type with timers
 // and no MatterClose fails, and so does an entry that no longer needs
 // one.
+//
+// A second rule holds over the whole module (decision A35): a cluster
+// server (a type with MatterDescribe) that wraps another — holds it by a
+// named field, a contract.ClusterServer or a server type with MatterClose
+// — has a MatterClose of its own, since the bridge finds a lifecycle by a
+// type assertion on the server it mounts. Embedding promotes the inner
+// server's methods and passes. The exceptions are [wrapperExceptions].
 package quiescecheck
 
 import (
@@ -42,6 +49,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -95,6 +103,7 @@ var timerFuncs = map[string]map[string]bool{
 type typeFacts struct {
 	timers  []string // file:line of each timer the type's methods arm
 	quiesce bool     // declares MatterClose
+	serves  bool     // declares MatterDescribe: a cluster server
 	holds   []string // "dir.Type" keys of its field types under the walked tree
 	embeds  []string // "dir.Type" keys of its embedded types under the walked tree
 }
@@ -208,6 +217,9 @@ func analyze(base, root, modPrefix string) (map[string]*typeFacts, error) {
 				facts := get(key)
 				if d.Recv != nil && d.Name.Name == "MatterClose" {
 					facts.quiesce = true
+				}
+				if d.Recv != nil && d.Name.Name == "MatterDescribe" {
+					facts.serves = true
 				}
 				// A clock adapter's AfterFunc that hands the call on is a
 				// clock, not a timer user.
@@ -343,6 +355,101 @@ func violations(types map[string]*typeFacts, exceptions map[string]string) []str
 	return out
 }
 
+// promoted reports whether key has the fact has, declared or promoted
+// from a type it embeds.
+func promoted(types map[string]*typeFacts, key string, has func(*typeFacts) bool, seen map[string]bool) bool {
+	f := types[key]
+	if f == nil || seen[key] {
+		return false
+	}
+	seen[key] = true
+	if has(f) {
+		return true
+	}
+	for _, k := range f.embeds {
+		if promoted(types, k, has, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// clusterServerKey is the "dir.Type" key of the contract's server
+// interface: a field of that type holds a server whose lifecycle the
+// holder cannot know syntactically.
+const clusterServerKey = "contract.ClusterServer"
+
+// wrapperExceptions are the cluster servers that hold another server by a
+// named field and have no MatterClose, keyed "dir.Type", with the reason
+// the held server's lifecycle is not theirs to forward.
+var wrapperExceptions = map[string]string{
+	"cluster/core.Groupcast": "holds the root's GroupKeyManagement server (Config.GroupKeyManagement), a sibling the bridge mounts and closes itself, not a wrapped one",
+}
+
+// wrapperViolations holds the wrapper rule (review W4/B6, Fable L2,
+// decision A35): the bridge finds a server's lifecycle by a type
+// assertion on the server it mounts (bridge/bridge.go reconcileServer),
+// so a cluster server that wraps another — holds it by a named field, a
+// contract.ClusterServer or a server type with MatterClose — and has no
+// MatterClose of its own hides the inner one's: its timers run on after
+// the wrapper left the topology. Embedding promotes the methods and is not
+// flagged. Such a wrapper forwards contract.Lifecycle, or is an entry of
+// exceptions with the reason it need not; the list is exact.
+func wrapperViolations(types map[string]*typeFacts, exceptions map[string]string) []string {
+	serves := func(f *typeFacts) bool { return f.serves }
+	closes := func(f *typeFacts) bool { return f.quiesce }
+	var out []string
+	for _, key := range slices.Sorted(maps.Keys(types)) {
+		if !promoted(types, key, serves, map[string]bool{}) || promoted(types, key, closes, map[string]bool{}) {
+			if _, excepted := exceptions[key]; excepted {
+				out = append(out, key+" is a wrapper exception but no longer needs one: delete the entry")
+			}
+			continue
+		}
+		var wrapped []string
+		for _, k := range types[key].holds {
+			if k == clusterServerKey || (promoted(types, k, serves, map[string]bool{}) && promoted(types, k, closes, map[string]bool{})) {
+				wrapped = append(wrapped, k)
+			}
+		}
+		_, excepted := exceptions[key]
+		switch {
+		case len(wrapped) > 0 && !excepted:
+			out = append(out, fmt.Sprintf("%s wraps %s by a named field and has no MatterClose: forward contract.Lifecycle to it, embed it, or add a wrapper exception with the reason", key, strings.Join(slices.Compact(slices.Sorted(slices.Values(wrapped))), ", ")))
+		case len(wrapped) == 0 && excepted:
+			out = append(out, key+" is a wrapper exception but no longer needs one: delete the entry")
+		}
+	}
+	for key := range exceptions {
+		if _, ok := types[key]; !ok {
+			out = append(out, fmt.Sprintf("wrapper exception %s names no type under the walked tree: delete the entry", key))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestWrappersKeepTheLifecycle holds the wrapper rule over the module.
+func TestWrappersKeepTheLifecycle(t *testing.T) {
+	t.Parallel()
+	types, err := analyze(repoRoot, repoRoot, modulePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	servers := 0
+	for _, f := range types {
+		if f.serves {
+			servers++
+		}
+	}
+	if servers < 50 {
+		t.Fatalf("%d types with MatterDescribe in the module: the walk broke", servers)
+	}
+	for _, v := range wrapperViolations(types, wrapperExceptions) {
+		t.Error(v)
+	}
+}
+
 // TestTimerTypesQuiesce holds the rule of the package documentation over
 // cluster/.
 func TestTimerTypesQuiesce(t *testing.T) {
@@ -386,5 +493,29 @@ func TestTheGuardSeesEachGap(t *testing.T) {
 	}
 	if !slices.Equal(flagged, want) {
 		t.Errorf("flagged %v, want %v:\n%s", flagged, want, strings.Join(got, "\n"))
+	}
+}
+
+// TestTheWrapperRuleSeesAHiddenLifecycle holds the wrapper rule to the
+// fixture under testdata/gaps/wrapper: a server holding another by a named
+// field without MatterClose is flagged; one that forwards MatterClose, one
+// that embeds the inner server, and the inner server itself are not.
+func TestTheWrapperRuleSeesAHiddenLifecycle(t *testing.T) {
+	t.Parallel()
+	types, err := analyze("testdata", filepath.Join("testdata", "gaps"), "fixture/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := wrapperViolations(types, nil)
+	flagged := make([]string, 0, len(got))
+	for _, v := range got {
+		key, _, _ := strings.Cut(v, " ")
+		flagged = append(flagged, key)
+	}
+	if want := []string{"gaps/wrapper.Hiding"}; !slices.Equal(flagged, want) {
+		t.Errorf("flagged %v, want %v:\n%s", flagged, want, strings.Join(got, "\n"))
+	}
+	if got := wrapperViolations(types, map[string]string{"gaps/wrapper.Forwarding": "stale"}); !slices.Contains(got, "gaps/wrapper.Forwarding is a wrapper exception but no longer needs one: delete the entry") {
+		t.Errorf("a stale wrapper exception is not reported: %v", got)
 	}
 }

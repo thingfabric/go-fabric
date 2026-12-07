@@ -398,3 +398,17 @@ func (e statusError) Error() string { return e.msg }
 
 // MatterStatusCode implements [im.StatusCodeError].
 func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] WaterHeaterManagementServer wraps, whose lifecycle a type assertion on WaterHeaterManagementServer
+// would not otherwise find (decision A35).
+func (s *WaterHeaterManagementServer) MatterStart(ctx context.Context) error {
+	return s.srv.MatterStart(ctx)
+}
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] WaterHeaterManagementServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *WaterHeaterManagementServer) MatterClose(ctx context.Context) error {
+	return s.srv.MatterClose(ctx)
+}

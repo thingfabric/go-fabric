@@ -1350,3 +1350,13 @@ func (a *AvStream) MatterWrite(ctx context.Context, attrID datatype.AttributeID,
 func (a *AvStream) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] AvStream wraps, whose lifecycle a type assertion on AvStream
+// would not otherwise find (decision A35).
+func (a *AvStream) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] AvStream wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (a *AvStream) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

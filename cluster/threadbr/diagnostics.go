@@ -489,3 +489,13 @@ func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID datatype.Com
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ tnd.Host = (*DiagnosticsServer)(nil)
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] DiagnosticsServer wraps, whose lifecycle a type assertion on DiagnosticsServer
+// would not otherwise find (decision A35).
+func (s *DiagnosticsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] DiagnosticsServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *DiagnosticsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

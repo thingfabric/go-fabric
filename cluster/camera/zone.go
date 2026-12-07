@@ -750,3 +750,13 @@ func (z *Zones) SetEndpoint(endpoint datatype.EndpointNumber) {
 	z.mu.Unlock()
 	z.SelfHeld.SetEndpoint(endpoint) // the store's EmitEvent, the typed Record<Event>
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Zones wraps, whose lifecycle a type assertion on Zones
+// would not otherwise find (decision A35).
+func (z *Zones) MatterStart(ctx context.Context) error { return z.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Zones wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (z *Zones) MatterClose(ctx context.Context) error { return z.srv.MatterClose(ctx) }

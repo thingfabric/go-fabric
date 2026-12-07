@@ -412,3 +412,13 @@ type uintList[T spec.Unsigned] []T
 func (l uintList[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutList(spec.PutUint[T])(enc, tag, []T(l))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] MicrowaveServer wraps, whose lifecycle a type assertion on MicrowaveServer
+// would not otherwise find (decision A35).
+func (s *MicrowaveServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] MicrowaveServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *MicrowaveServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

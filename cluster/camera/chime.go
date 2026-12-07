@@ -284,3 +284,13 @@ func portError(what string, err error) error {
 	}
 	return spec.Errorf(im.StatusFailure, "camera: %s refused: %v", what, err)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Chime wraps, whose lifecycle a type assertion on Chime
+// would not otherwise find (decision A35).
+func (c *Chime) MatterStart(ctx context.Context) error { return c.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Chime wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (c *Chime) MatterClose(ctx context.Context) error { return c.srv.MatterClose(ctx) }

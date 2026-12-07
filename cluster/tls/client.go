@@ -563,3 +563,13 @@ func (m *ClientManagement) MatterWrite(ctx context.Context, attrID datatype.Attr
 func (m *ClientManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &m.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] ClientManagement wraps, whose lifecycle a type assertion on ClientManagement
+// would not otherwise find (decision A35).
+func (m *ClientManagement) MatterStart(ctx context.Context) error { return m.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] ClientManagement wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (m *ClientManagement) MatterClose(ctx context.Context) error { return m.srv.MatterClose(ctx) }

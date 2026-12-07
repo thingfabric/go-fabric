@@ -404,3 +404,13 @@ func (s *Server) MatterTimeChanged() {}
 // LastChangedTime as it was, as connectedhomeip does when
 // GetClock_RealTimeMS fails (:379-384).
 func (s *Server) RequiresMatterTime() bool { return false }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
+// would not otherwise find (decision A35).
+func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Server wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

@@ -298,3 +298,13 @@ func (s *WiFiManagementServer) MatterDescribe() contract.ClusterDescription {
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ wdef.Host = (*WiFiManagementServer)(nil)
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] WiFiManagementServer wraps, whose lifecycle a type assertion on WiFiManagementServer
+// would not otherwise find (decision A35).
+func (s *WiFiManagementServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] WiFiManagementServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *WiFiManagementServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

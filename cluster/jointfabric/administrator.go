@@ -670,3 +670,13 @@ func (a *Administrator) MatterWrite(ctx context.Context, attrID datatype.Attribu
 func (a *Administrator) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Administrator wraps, whose lifecycle a type assertion on Administrator
+// would not otherwise find (decision A35).
+func (a *Administrator) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Administrator wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (a *Administrator) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

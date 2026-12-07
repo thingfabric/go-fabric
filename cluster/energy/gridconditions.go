@@ -208,3 +208,13 @@ func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.
 func (s *GridConditionsServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] GridConditionsServer wraps, whose lifecycle a type assertion on GridConditionsServer
+// would not otherwise find (decision A35).
+func (s *GridConditionsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] GridConditionsServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *GridConditionsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

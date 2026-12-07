@@ -375,3 +375,23 @@ func nullable(p *uint8) any {
 	}
 	return *p
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] DryerServer wraps, whose lifecycle a type assertion on DryerServer
+// would not otherwise find (decision A35).
+func (s *DryerServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] DryerServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *DryerServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] WasherServer wraps, whose lifecycle a type assertion on WasherServer
+// would not otherwise find (decision A35).
+func (s *WasherServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] WasherServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *WasherServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }
