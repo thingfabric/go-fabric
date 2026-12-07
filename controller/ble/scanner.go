@@ -706,11 +706,6 @@ func (s *Scanner) nextRound(ctx context.Context, id discovery.Identifier, end ti
 	return news, s.addWaiterLocked(id), expired, stop
 }
 
-// CommissionedIdentity identifies a commissioned device independently of
-// the transport that discovered it: [discovery.CommissionedIdentity], the
-// commissioner's (commissioner.CommissionedScanner).
-type CommissionedIdentity = discovery.CommissionedIdentity
-
 // ForgetCommissioned forgets the records of a device that was
 // commissioned: its advertisement described a commissioning window that is
 // now closed. peripheralAddresses are the BLE addresses it was reached
@@ -720,7 +715,7 @@ type CommissionedIdentity = discovery.CommissionedIdentity
 // again is discovered again. Mirrors matter.js
 // packages/protocol/src/common/BleScanner.ts:298-320 (forgetCommissionedDevice)
 // and :116-122 (matchesVendorProduct).
-func (s *Scanner) ForgetCommissioned(peripheralAddresses []string, identity *CommissionedIdentity) {
+func (s *Scanner) ForgetCommissioned(peripheralAddresses []string, identity *discovery.CommissionedIdentity) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, addr := range peripheralAddresses {
