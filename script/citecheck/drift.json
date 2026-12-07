@@ -64,7 +64,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 84,
+    "line": 80,
     "citation": "BindingManager.ts:333",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "forAddress",
@@ -73,7 +73,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 515,
+    "line": 511,
     "citation": "BindingManager.ts:147-157",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "sourceEndpoint",
@@ -82,7 +82,7 @@
   },
   {
     "file": "binding/manager.go",
-    "line": 594,
+    "line": 590,
     "citation": "BindingManager.ts:513-520",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "#scheduleGroupRecheck",
@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1907,
+    "line": 1902,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2160,
+    "line": 2155,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2167,
+    "line": 2162,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2205,
+    "line": 2200,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3277,
+    "line": 3272,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -291,7 +291,7 @@
   },
   {
     "file": "bridge/interaction_protocol_parity_matterjs_test.go",
-    "line": 197,
+    "line": 198,
     "citation": "InteractionProtocolTest.ts:2135-2147",
     "resolved": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
     "at": "db021da0",
@@ -433,7 +433,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 56,
+    "line": 57,
     "citation": "MessageExchange.ts:1272-1273",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "suppressPeerLoss",
@@ -442,7 +442,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 81,
+    "line": 82,
     "citation": "MessageExchange.ts:1289-1295",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "peerAdditionalMrpDelay",
@@ -451,7 +451,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 167,
+    "line": 168,
     "citation": "MessageExchange.ts:134-148",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "ExchangeReceiveOptions",
@@ -460,7 +460,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 402,
+    "line": 403,
     "citation": "MessageExchange.ts:410-413",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "retransmissionCount",
@@ -469,7 +469,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 429,
+    "line": 430,
     "citation": "MessageExchange.ts:376-378",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "considerClosed",
@@ -478,7 +478,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 447,
+    "line": 448,
     "citation": "MessageExchange.ts:376-378",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "considerClosed",
@@ -487,7 +487,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 669,
+    "line": 670,
     "citation": "MessageExchange.ts:812-818",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#endAckWait",
@@ -496,7 +496,7 @@
   },
   {
     "file": "client/exchange/exchange.go",
-    "line": 694,
+    "line": 695,
     "citation": "MessageExchange.ts:987-997",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#endAckWait",
@@ -505,7 +505,7 @@
   },
   {
     "file": "client/exchange/exchange_test.go",
-    "line": 244,
+    "line": 245,
     "citation": "MessageExchange.ts:662-665",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "StatusReport",
@@ -514,7 +514,7 @@
   },
   {
     "file": "client/exchange/exchange_test.go",
-    "line": 401,
+    "line": 402,
     "citation": "MessageExchange.ts:834-860",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "PeerMessageMissingError",
@@ -685,7 +685,16 @@
   },
   {
     "file": "client/handshake/resumption.go",
-    "line": 65,
+    "line": 45,
+    "citation": "PeerConnection.ts:681-685",
+    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
+    "identifier": "NoSharedTrustRoots",
+    "nearest": 751,
+    "occurrences": 1
+  },
+  {
+    "file": "client/handshake/resumption.go",
+    "line": 59,
     "citation": "session/SessionManager.ts:468-480",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecord",
@@ -694,7 +703,7 @@
   },
   {
     "file": "client/handshake/resumption.go",
-    "line": 66,
+    "line": 60,
     "citation": "PeerConnection.ts:681-685",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "NoSharedTrustRoots",
@@ -703,7 +712,7 @@
   },
   {
     "file": "client/handshake/server_establishing_test.go",
-    "line": 188,
+    "line": 187,
     "citation": "CaseServer.ts:204-211",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -750,7 +759,7 @@
   },
   {
     "file": "client/interaction/interaction.go",
-    "line": 49,
+    "line": 50,
     "citation": "InteractionMessenger.ts:186-190",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "MatterFlowError",
@@ -759,7 +768,7 @@
   },
   {
     "file": "client/interaction/interaction.go",
-    "line": 59,
+    "line": 60,
     "citation": "ControllerCommissioningFlow.ts:519-523",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "identifier": "StatusResponseError",
@@ -768,7 +777,7 @@
   },
   {
     "file": "client/interaction/interaction.go",
-    "line": 61,
+    "line": 62,
     "citation": "InteractionMessenger.ts:201-214",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "ReceivedStatusResponseError",
@@ -777,7 +786,7 @@
   },
   {
     "file": "client/interaction/interaction.go",
-    "line": 473,
+    "line": 474,
     "citation": "InteractionMessenger.ts:148-161",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -975,7 +984,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 27,
+    "line": 28,
     "citation": "InteractionServer.ts:302-304",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "db021da0",
@@ -985,7 +994,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 216,
+    "line": 217,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "db021da0",
@@ -1104,7 +1113,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1767,
+    "line": 1768,
     "citation": "PeerConnection.ts:674-696",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -1113,7 +1122,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1811,
+    "line": 1812,
     "citation": "SessionManager.ts:468-480",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecord",
@@ -1122,7 +1131,7 @@
   },
   {
     "file": "client/peer/observer.go",
-    "line": 76,
+    "line": 75,
     "citation": "Peer.ts:190-195",
     "resolved": "packages/protocol/src/peer/Peer.ts",
     "at": "db91886c",
@@ -1142,21 +1151,12 @@
   },
   {
     "file": "client/peer/set.go",
-    "line": 43,
+    "line": 44,
     "citation": "session/SessionManager.ts:404-409",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "fabricFor",
     "nearest": 499,
     "occurrences": 2
-  },
-  {
-    "file": "client/peer/store.go",
-    "line": 88,
-    "citation": "PeerConnection.ts:681-685",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "NoSharedTrustRoots",
-    "nearest": 751,
-    "occurrences": 1
   },
   {
     "file": "cluster/attribute_changes.go",
@@ -1241,7 +1241,7 @@
   },
   {
     "file": "cluster/core/descriptor_test.go",
-    "line": 264,
+    "line": 263,
     "citation": "DescriptorServer.ts:241-250",
     "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
     "identifier": "#serverList",
@@ -1381,7 +1381,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_parity_matterjs_test.go",
-    "line": 348,
+    "line": 347,
     "citation": "window-covering-cluster.element.ts:72",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "GoToLiftPercentage",
@@ -2250,7 +2250,7 @@
   },
   {
     "file": "controller/client/registry.go",
-    "line": 425,
+    "line": 426,
     "citation": "CommissioningClient.ts:685-714",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#bindPeer",
@@ -2259,7 +2259,7 @@
   },
   {
     "file": "controller/client/registry_test.go",
-    "line": 303,
+    "line": 302,
     "citation": "CommissioningClient.ts:349-371",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "RemoveFabric",
@@ -2268,7 +2268,7 @@
   },
   {
     "file": "controller/client/registry_test.go",
-    "line": 360,
+    "line": 359,
     "citation": "CommissioningClient.ts:353-357",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "OperationalCredentials",
@@ -2333,7 +2333,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 211,
+    "line": 212,
     "citation": "ControllerCommissioner.ts:740-746",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "CommissionResult",
@@ -2342,7 +2342,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 455,
+    "line": 456,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -2351,7 +2351,7 @@
   },
   {
     "file": "controller/commissioner/connection.go",
-    "line": 352,
+    "line": 353,
     "citation": "ControllerCommissioner.ts:481-485",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "NoResponseTimeoutError",
@@ -2469,7 +2469,7 @@
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 158,
+    "line": 159,
     "citation": "OtaTest.ts:1660-1691",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "queuedUpdates",
@@ -2478,7 +2478,7 @@
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 187,
+    "line": 188,
     "citation": "OtaTest.ts:1693-1752",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "#onSoftwareVersionChanged",
@@ -2487,7 +2487,7 @@
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 296,
+    "line": 297,
     "citation": "OtaTest.ts:2772-2817",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "#cleanupObsoleteUpdates",
@@ -2614,7 +2614,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 638,
+    "line": 637,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2624,7 +2624,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1198,
+    "line": 1197,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -3024,7 +3024,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 51,
+    "line": 47,
     "citation": "packages/node/src/node/ServerNode.ts:107-127",
     "resolved": "packages/node/src/node/ServerNode.ts",
     "identifier": "commissioning",
@@ -3033,7 +3033,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 55,
+    "line": 51,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3043,7 +3043,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 96,
+    "line": 92,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "db91886c",
@@ -3053,7 +3053,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 291,
+    "line": 287,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3073,7 +3073,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1988,
+    "line": 1986,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3511,7 +3511,7 @@
   },
   {
     "file": "secure/sigma/protocol.go",
-    "line": 353,
+    "line": 354,
     "citation": "NodeSession.ts:437",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "logNew",
@@ -3520,7 +3520,7 @@
   },
   {
     "file": "secure/sigma/protocol.go",
-    "line": 388,
+    "line": 389,
     "citation": "MRP.ts:129",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "identifier": "retransmissionIntervalOf",
