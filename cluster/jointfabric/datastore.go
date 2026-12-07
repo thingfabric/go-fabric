@@ -994,7 +994,7 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 // admitted.
 func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
 	subject := contract.SubjectOf(ctx)
-	fabric, request := subject.Fabric, !subject.IsInternal()
+	fabric, _, request := subject.FabricView()
 	if !request || (attrID >= 0xFFF8 && attrID <= 0xFFFD) {
 		return true
 	}

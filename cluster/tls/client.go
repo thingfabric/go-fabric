@@ -514,7 +514,7 @@ func (m *ClientManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 // fabric's.
 func (m *ClientManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	fabric, remote := subject.Fabric, !subject.IsInternal()
+	fabric, _, remote := subject.FabricView()
 	if !remote || attrID != tcldef.AttrProvisionedEndpoints {
 		return m.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}

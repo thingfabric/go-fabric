@@ -875,7 +875,7 @@ func (c *CertificateManagement) readPlain(attrID datatype.AttributeID) (any, boo
 // (TLSCertificateManagementCluster.cpp:102-171).
 func (c *CertificateManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)
-	fabric, remote := subject.Fabric, !subject.IsInternal()
+	fabric, _, remote := subject.FabricView()
 	if !remote || (attrID != tcmdef.AttrProvisionedRootCertificates && attrID != tcmdef.AttrProvisionedClientCertificates) {
 		return c.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
