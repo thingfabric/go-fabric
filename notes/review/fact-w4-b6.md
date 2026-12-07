@@ -269,3 +269,74 @@ nicht, die nicht über die Expansion gehen. Ersatz für den Satzteil nach dem Te
 > default delegate; no DSTTableEmpty at startup: chip clears the DST list and emits the event when the stored list
 > does not load (`:348-351`, `ClearDSTOffset` `:824-828`), here a list that does not load reads empty without an
 > event.
+
+## A42 — chips `Startup` und DSTTableEmpty: wann `LoadDSTOffset` scheitert
+
+connectedhomeip `6170af8461b10b1766044122ac83332c6d00ab20` (`git rev-parse HEAD` in `../connectedhomeip`), go-fabric
+`56b049d74` (`wave-bc2`). Nur gelesen, nichts ausgeführt. Pfade unter `src/app/clusters/time-synchronization-server/`,
+wo nicht anders genannt.
+
+### Gelesen
+
+- **Der Weg.** `Startup` (`TimeSynchronizationCluster.cpp:333-353`): `LoadDSTOffset() != CHIP_NO_ERROR` →
+  `ClearDSTOffset()` (`:348-351`). `LoadDSTOffset` (`:818-822`) ist `InitDSTOffset` + `TimeSyncDataProvider::LoadDSTOffset`;
+  der Delegate (`DefaultTimeSyncDelegate`) ist nicht beteiligt (`grep LoadDSTOffset` im Verzeichnis trifft nur Cluster und
+  Provider). `ClearDSTOffset` (`:824-830`): Liste leer, Schlüssel gelöscht, `EmitDSTTableEmptyEvent`; kein
+  `NotifyAttributeChanged`. Das Ereignis entsteht nur mit Feature TZ und einem Events-Generator (`:101-111`).
+- **Wann der Load scheitert** (`TimeSyncDataProvider.cpp:182-214`): (a) `Load` (`:189` → `:221-228`) gibt den Fehler von
+  `SyncGetKeyValue` unverändert weiter — für einen fehlenden Schlüssel `CHIP_ERROR_PERSISTED_STORAGE_VALUE_NOT_FOUND`
+  (Vertrag `src/lib/core/CHIPPersistentStorageDelegate.h:66`), sonst `BUFFER_TOO_SMALL` (`:67`) oder ein Speicherfehler;
+  (b) der Wert ist kein TLV-Array, hat mehr Einträge als die Liste fasst (`:198-199`), ein Eintrag dekodiert nicht
+  (`:204`) oder es folgt etwas nach dem Array (`:207-210`). Es gibt keinen Sonderfall „nicht gefunden = leer" im Load —
+  nur im `Clear` (`:230-239`).
+- **Erststart: ja, der Load scheitert.** Belegt durch chips eigenen Test: `TestDSTOffsetEmpty`
+  (`src/app/tests/TestTimeSyncDataProvider.cpp:258-268`) erwartet auf frischem Speicher
+  `CHIP_ERROR_PERSISTED_STORAGE_VALUE_NOT_FOUND` von `LoadDSTOffset`.
+- **Nicht nur der Erststart.** chip speichert nie eine leere Liste: `SetDSTOffset` mit null Einträgen ruft
+  `ClearDSTOffset` (`:761-764`), das Ablaufen des letzten Eintrags ebenso (`:986-990`), und `ClearDSTOffset` löscht den
+  Schlüssel (`:827` → `TimeSyncDataProvider.cpp:216-219`). Also: „Schlüssel fehlt" ≙ „Liste leer", und **chip sendet mit
+  TZ bei jedem Start, an dem die DST-Liste leer ist, ein DSTTableEmpty** — plus bei einem nicht dekodierbaren Wert, der
+  dabei gelöscht wird. Der Generator steht zu dem Zeitpunkt: `EventManagement::Init` (`src/app/server/Server.cpp:506`)
+  läuft vor `SetDataModelProvider` (`:530`), das die Cluster startet (Kommentar `:515-521`). Abgeleitet aus dem Code,
+  nicht an einer laufenden chip-App beobachtet.
+- **Tests.** Kein Fall erwartet das Startereignis, keiner schließt es aus.
+  `tests/TestTimeSynchronizationCluster.cpp`: Ereignisse werden nur in `SetTrustedTimeSourceTest` geprüft (`:386`,
+  `:403`, `:411`), dort mit Feature TSC allein (`:367`) — ohne TZ entsteht das Ereignis nicht (`:104`), das
+  „kein Ereignis" bei `:386` sagt also nichts über den Start; die zwei TZ-Fälle (`:161`, `:323`) lesen keine Ereignisse.
+  `DSTTableEmpty` kommt unter `src/python_testing` und `src/app/tests/suites` nur in `TC_TIMESYNC_2_10.py` vor: der Fall
+  abonniert erst in Schritt 4 (`:93-98`, nach SetTimeZone/SetDSTOffset) und wartet zweimal auf *ein* Ereignis (`:105-106`,
+  `:121-123`), ohne Zählung und ohne „kein Ereignis"-Erwartung. Ob ein Ereignis aus dem Priming den Callback erreicht,
+  der erst nach `ReadEvent` gesetzt wird (`:97-98`), habe ich nicht gelesen — unverifiziert; in keinem Fall macht ein
+  Startereignis den Fall rot, ein fehlendes auch nicht (Schritt 5 löst eines aus).
+- **Go** (`cluster/core/time_synchronization_features.go`): `loadLocked` (`:175-198`) lässt die Liste leer, wenn nichts
+  gespeichert ist, der Store scheitert oder der Wert nicht dekodiert (`load` `:259-276`), und wenn `loadedDSTOffset` sie
+  verwirft (`:221-231`); nichts wird gesendet, nichts gelöscht. Anders als chip speichert Go die geleerte Liste als `[]`
+  (`clearDSTOffsetLocked` `:401-410`) — ein Start danach lädt erfolgreich eine leere Liste. `MatterStart` (`:644-657`)
+  rechnet nur über `settleLocked` ab, das ohne UTC nichts tut (`:526-530`) und bei leerer Liste nichts sendet.
+
+### Verdikt: chip folgen (medium)
+
+matter.js hat keine Serverlogik (Register `BD-chip-TimeSynchronization-Features`), also entscheidet chip, und chips
+beobachtbares Verhalten ist eindeutig und in sich stimmig: der Knoten meldet bei jedem Start, dass er keine DST-Offsets
+hat — das Signal, auf das ein Administrator mit SetDSTOffset antwortet; es ist kein Erststart-Artefakt, weil chip „leer"
+nie anders als durch den fehlenden Schlüssel darstellt.
+
+Die Bedingung für Go, in beobachtbaren Begriffen statt in chips Speicherform:
+
+> Beim Start des Servers (`MatterStart`/`runLocked`, einmal je Start — nicht in `ensureLoadedLocked`, das laut A41 nichts
+> scharf schaltet), mit Feature TZ: ist die DST-Liste nach dem Laden leer — nichts gespeichert, kein Store, `[]`
+> gespeichert, Store-Fehler, nicht dekodierbar oder von `loadedDSTOffset` verworfen —, dann DSTTableEmpty; unabhängig
+> davon, ob der Knoten UTC hat (chips `Startup` fragt keine Zeit ab). Kein Attributbericht (`:824-830` meldet keinen).
+
+Zwei Punkte für den Implementierer:
+
+1. Die Gleichsetzung „Go lädt `[]`" ≙ „chips Schlüssel fehlt" ist aus `:761-764`/`:827` gelesen, keine Annahme; sie ist
+   der Grund, warum die Bedingung „leer nach dem Laden" heißt und nicht „Load scheitert".
+2. Ein Doppelereignis mit der Startabrechnung entsteht nicht: `settleLocked` sendet nur, wenn eine nicht leere Liste
+   abläuft, die Startregel nur bei leerer Liste. Offen (nicht gelesen, Entscheidung des Implementierers): ob Go im
+   verworfenen/nicht dekodierbaren Fall wie chip auch den gespeicherten Wert ersetzt (chip löscht ihn, `:827`).
+
+Der `by_design`-Satz „no DSTTableEmpty at startup: …" (`notes/parity/by_design.md:6981-6983`) entfällt mit der Umsetzung;
+bis dahin stimmt er, sollte aber „when the stored list does not load" um „— which includes no stored list, so at every
+start with an empty DST list" ergänzen. Eine Lücke bleibt in jedem Fall bei chip selbst: der TODO `:109-110`
+(Wiederholung des Ereignisses nach frühestens einer Stunde, chip-Issue 27200) ist dort nicht umgesetzt; nichts zu spiegeln.
