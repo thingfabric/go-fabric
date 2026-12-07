@@ -1427,7 +1427,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 906,
+    "line": 895,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1786,7 +1786,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1276,
+    "line": 1265,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1796,7 +1796,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1560,
+    "line": 1549,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1805,7 +1805,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1702,
+    "line": 1691,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",

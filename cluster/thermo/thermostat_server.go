@@ -497,7 +497,7 @@ func resolveFeatures(features uint32) (uint32, error) {
 	return features, nil
 }
 
-// New constructs the cluster. AUTO is silently cleared from the feature
+// NewThermostat constructs the cluster. AUTO is silently cleared from the feature
 // set when HEAT+COOL are not both present. A selection with neither HEAT
 // nor COOL — which matter.js's FeatureSelectionErrors refuses, HEAT and
 // COOL being "AUTO, O.a+" (thermostat-cluster.element.ts) — or naming a

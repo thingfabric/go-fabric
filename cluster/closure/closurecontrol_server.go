@@ -209,7 +209,7 @@ func DerivedFeatureMap(cfg ControlConfig) uint32 {
 	return uint32(closuredef.FeaturePositioning) | cfg.FeatureMap&servable(cfg.Mover)
 }
 
-// New constructs a [ControlServer] from cfg. A cfg.FeatureMap other than
+// NewControl constructs a [ControlServer] from cfg. A cfg.FeatureMap other than
 // zero and the one [DerivedFeatureMap] derives is refused with
 // [ErrFeatureMap], naming each capability feature whose interface the
 // Mover lacks: advertising it would list attributes, commands or events

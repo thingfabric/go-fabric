@@ -1430,13 +1430,13 @@ type ConcentrationConfig struct {
 
 // bind binds c to def and src's selection; a selection the definition
 // refuses is the definition's error.
-func (c *concentrationServer) bind(src contract.FloatMeasurementSource, def *spec.Cluster, unit uint8) error {
+func (s *concentrationServer) bind(src contract.FloatMeasurementSource, def *spec.Cluster, unit uint8) error {
 	sel := concentrationSelectionOf(src)
 	inst, err := concInstance(def, sel)
 	if err != nil {
 		return err
 	}
-	c.src, c.clusterID, c.unit, c.sel, c.inst = src, def.ID, unit, sel, inst
+	s.src, s.clusterID, s.unit, s.sel, s.inst = src, def.ID, unit, sel, inst
 	return nil
 }
 

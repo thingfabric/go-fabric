@@ -251,9 +251,6 @@ func EffectiveOptions(attribute, mask, override uint8) uint8 {
 // no other package implements it.
 type Config interface{ levelConfig() }
 
-func (HeldConfig) levelConfig() {}
-func (PortConfig) levelConfig() {}
-
 // PortConfig carries the construction parameters of a [Server] over the
 // host's port ([New]).
 type PortConfig struct {
@@ -290,6 +287,9 @@ type PortConfig struct {
 	// reads 0.
 	Transitions *Transitions
 }
+
+func (HeldConfig) levelConfig() {}
+func (PortConfig) levelConfig() {}
 
 // Server implements [contract.ClusterServer] for LevelControl (0x0008).
 type Server struct {
