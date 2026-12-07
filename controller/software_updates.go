@@ -5,6 +5,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
@@ -18,7 +19,24 @@ import (
 // controller's: it observes the nodes, serves the provider and runs its
 // queue, and nothing of that is the host's to call. [Controller.SoftwareUpdates]
 // returns it.
+//
+// Once the controller's Close has begun, the methods that change the
+// manager's state or start a check — AddUpdateConsent, ForceUpdate,
+// RemoveConsent, QueryUpdates and CheckForUpdates — change nothing and
+// return the controller's closed error ([ErrConfiguration]), where they
+// reported a success the closed manager no longer kept; that includes a
+// call from an [SoftwareUpdates.Observe] callback delivering an event
+// Close left queued. HasConsent and QueuedUpdates read what is left.
 type SoftwareUpdates struct{ m *updates.Manager }
+
+// closed answers the manager's [updates.ErrClosed] with the controller's
+// closed error; any other error passes through.
+func closed(err error) error {
+	if errors.Is(err, updates.ErrClosed) {
+		return errClosed
+	}
+	return err
+}
 
 // Observe calls fn with every [softwareupdate.UpdateEvent] from now on,
 // until the returned stop is called; stop is idempotent, and no event is
@@ -55,7 +73,8 @@ func (s *SoftwareUpdates) Observe(fn func(softwareupdate.UpdateEvent)) (stop fun
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at db91886c
 // (addUpdateConsent).
 func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p softwareupdate.Peer, t softwareupdate.Target) (bool, error) {
-	return s.m.AddUpdateConsent(ctx, p, t)
+	queued, err := s.m.AddUpdateConsent(ctx, p, t)
+	return queued, closed(err)
 }
 
 // ForceUpdate replaces the node's consent as [SoftwareUpdates.AddUpdateConsent]
@@ -78,7 +97,7 @@ func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p softwareupdate
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524 at db91886c
 // (forceUpdate).
 func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p softwareupdate.Peer, t softwareupdate.Target) error {
-	return s.m.ForceUpdate(ctx, p, t)
+	return closed(s.m.ForceUpdate(ctx, p, t))
 }
 
 // RemoveConsent removes the node's consent for version, or for any
@@ -97,12 +116,13 @@ func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p softwareupdate.Peer
 // updateFailed is not reported again for an update whose failure it
 // reported. For 0, a transfer of the node is cancelled in every case but an
 // applying update. A consent left after an update was cancelled with its
-// transfer is queued again.
+// transfer is queued again. After the controller's Close began it
+// removes nothing and returns the closed error.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723 at db91886c
 // (removeConsent).
-func (s *SoftwareUpdates) RemoveConsent(p softwareupdate.Peer, version uint32) {
-	s.m.RemoveConsent(p, version)
+func (s *SoftwareUpdates) RemoveConsent(p softwareupdate.Peer, version uint32) error {
+	return closed(s.m.RemoveConsent(p, version))
 }
 
 // HasConsent reports a consent of the node, for version when it is not 0;
@@ -127,7 +147,8 @@ func (s *SoftwareUpdates) HasConsent(p softwareupdate.Peer, version uint32) bool
 // caller that treats any error as fatal discards the updates found
 // besides (review II, R2-P6-err-1912).
 func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, error) {
-	return s.m.QueryUpdates(ctx, only, includeStored)
+	out, err := s.m.QueryUpdates(ctx, only, includeStored)
+	return out, closed(err)
 }
 
 // QueuedUpdates is a snapshot of the update queue. A failed update is not
@@ -148,4 +169,6 @@ func (s *SoftwareUpdates) QueuedUpdates() []softwareupdate.PendingUpdate { retur
 // those products (errors.Join), as [SoftwareUpdates.QueryUpdates] returns them,
 // and is nil only when every product's check succeeded (review II,
 // R2-P6-err-1912).
-func (s *SoftwareUpdates) CheckForUpdates(ctx context.Context) error { return s.m.CheckForUpdates(ctx) }
+func (s *SoftwareUpdates) CheckForUpdates(ctx context.Context) error {
+	return closed(s.m.CheckForUpdates(ctx))
+}

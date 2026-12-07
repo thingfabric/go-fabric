@@ -124,7 +124,8 @@ func (m *Manager) scriptedApplyUpdate(ctx context.Context, op mattercore.OTAPeer
 			version, ok := m.attempts.AppliedVersionOf(op, req.UpdateToken, req.NewVersion)
 			m.mu.Unlock()
 			if ok {
-				m.RemoveConsent(p, version) //nolint:contextcheck // as matter.js, the consent change is not bound to the command
+				// A closed manager (ErrClosed) keeps nothing to remove.
+				_ = m.RemoveConsent(p, version) //nolint:contextcheck // as matter.js, the consent change is not bound to the command
 			}
 		}
 		if scripted && script.Action == provdef.ApplyUpdateActionProceed && script.DelayedActionTime != nil {

@@ -307,6 +307,13 @@ var (
 	errAnnouncementAborted = errors.New("updates: the announcement was aborted")
 )
 
+// ErrClosed is the error of a consent change or an update check asked of
+// a manager after [Manager.Close] began: the closed manager stores and
+// announces nothing more, so the call fails where it would have reported
+// a success nothing kept (decision A9). The facade answers it with the
+// controller's closed error.
+var ErrClosed = errors.New("updates: the update manager is closed")
+
 // queueEntry is UpdateQueueEntry (SoftwareUpdateManager.ts:134-144 at
 // db91886c).
 type queueEntry struct {
@@ -619,6 +626,16 @@ func (m *Manager) Close() {
 	m.work.Wait()
 	m.saves.Wait()
 	m.obs.close()
+}
+
+// closedErr is [ErrClosed] when Close has begun, nil otherwise.
+func (m *Manager) closedErr() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return ErrClosed
+	}
+	return nil
 }
 
 // goWork runs fn on a goroutine Close waits for, unless closed.
@@ -1648,6 +1665,9 @@ func (m *Manager) storedModes() softwareupdate.ModeSet {
 // CheckForUpdates is [controller.SoftwareUpdates].CheckForUpdates, whose documentation states
 // the contract.
 func (m *Manager) CheckForUpdates(ctx context.Context) error {
+	if err := m.closedErr(); err != nil {
+		return err
+	}
 	return m.checkForUpdates(ctx)
 }
 
@@ -1712,6 +1732,9 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 // QueryUpdates is [controller.SoftwareUpdates].QueryUpdates, whose documentation states
 // the contract.
 func (m *Manager) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, error) {
+	if err := m.closedErr(); err != nil {
+		return nil, err
+	}
 	return m.queryUpdatesAndReport(ctx, only, includeStored)
 }
 
@@ -2110,6 +2133,9 @@ func (m *Manager) logAnnouncement(ctx context.Context, p softwareupdate.Peer, er
 // ForceUpdate is [controller.SoftwareUpdates].ForceUpdate, whose documentation states
 // the contract.
 func (m *Manager) ForceUpdate(_ context.Context, p softwareupdate.Peer, t softwareupdate.Target) error {
+	if err := m.closedErr(); err != nil {
+		return err
+	}
 	if err := assertTarget(t); err != nil {
 		return err
 	}
@@ -2125,6 +2151,10 @@ func (m *Manager) ForceUpdate(_ context.Context, p softwareupdate.Peer, t softwa
 		return fmt.Errorf("%w: %s runs version %d, not below the target %d", softwareupdate.ErrNotApplicable, peerString(p), running, t.TargetSoftwareVersion)
 	}
 	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ErrClosed
+	}
 	gone := m.readPresenceLocked()
 	transfers := m.bdxSessionForLocked(p) != nil
 	if transfers {
@@ -2206,6 +2236,9 @@ func (m *Manager) TransferOptionsFor(p softwareupdate.Peer) softwareupdate.Trans
 // AddUpdateConsent is [controller.SoftwareUpdates].AddUpdateConsent, whose documentation states
 // the contract.
 func (m *Manager) AddUpdateConsent(_ context.Context, p softwareupdate.Peer, t softwareupdate.Target) (bool, error) {
+	if err := m.closedErr(); err != nil {
+		return false, err
+	}
 	if err := assertTarget(t); err != nil {
 		return false, err
 	}
@@ -2215,6 +2248,10 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p softwareupdate.Peer, t s
 	}
 	running, known := m.softwareVersionOf(p)
 	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return false, ErrClosed
+	}
 	e := m.storeConsentLocked(p, t, endpoint, applicable, running, known)
 	m.unlock()
 	return e != nil, nil
@@ -2261,9 +2298,13 @@ func (m *Manager) HasConsent(p softwareupdate.Peer, version uint32) bool {
 
 // RemoveConsent is [controller.SoftwareUpdates].RemoveConsent, whose documentation states
 // the contract.
-func (m *Manager) RemoveConsent(p softwareupdate.Peer, version uint32) {
+func (m *Manager) RemoveConsent(p softwareupdate.Peer, version uint32) error {
 	removesAll := version == 0
 	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ErrClosed
+	}
 	m.rememberRemovedLocked(p, version)
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
@@ -2304,7 +2345,7 @@ func (m *Manager) RemoveConsent(p softwareupdate.Peer, version uint32) {
 	}
 	m.unlock()
 	if !cancelTransfer {
-		return
+		return nil
 	}
 	m.closeTransfer(p)
 	if cancelled != nil {
@@ -2312,6 +2353,7 @@ func (m *Manager) RemoveConsent(p softwareupdate.Peer, version uint32) {
 		m.queueUpdateLocked(cancelled.peer, cancelled.endpoint, cancelled.VendorID, cancelled.ProductID)
 		m.unlock()
 	}
+	return nil
 }
 
 // NodeDeleted forgets the node at p at once, when it left the registry

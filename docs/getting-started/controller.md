@@ -940,7 +940,10 @@ whose check fails is passed over; its failure joins the returned error
 as a `*softwareupdate.ProductCheckError` naming the product and its nodes,
 which `softwareupdate.ProductCheckErrors` lists; the error is nil only when
 every product's check succeeded, while the updates found for the others are
-still returned), `QueuedUpdates` shows the queue. The provider is the controller itself: the
+still returned), `QueuedUpdates` shows the queue. Once the controller's
+`Close` has begun, the five that change or check return the controller's
+closed error (wrapping `controller.ErrConfiguration`) and change nothing.
+The provider is the controller itself: the
 OTA provider server sits at `controller.OTAProviderEndpoint` of the
 controller's own endpoint tree, served as RootNodeID over the sessions the
 controller holds (matter.js's provider on the controller's node), and the
