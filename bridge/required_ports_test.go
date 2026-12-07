@@ -290,6 +290,34 @@ func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 	}
 }
 
+// paseUnknownToFabric resolves one session as PASE and has a fabric
+// resolver that does not know it: FabricFor answers (0, false), as a host
+// lookup whose two resolvers disagree would.
+type paseUnknownToFabric struct{ paseWithoutFabric }
+
+func (paseUnknownToFabric) FabricFor(datatype.SessionID) (datatype.FabricIndex, bool) {
+	return 0, false
+}
+
+// TestSessionSubjectRefusesAFabricTheResolverDoesNotKnow pins the low of
+// the F1 read (notes/review/fact-f1-f3.md §2): a PASE session whose wired
+// fabric resolver does not know it has no subject — its fabric is
+// FabricIndexUnresolvable, not the 0 of a PASE session before AddNOC.
+func TestSessionSubjectRefusesAFabricTheResolverDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id datatype.SessionID = 0x0B0B
+	if err := b.AttachSessionLookup(paseUnknownToFabric{paseWithoutFabric{id: id}}); err != nil {
+		t.Fatal(err)
+	}
+	if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
+		t.Fatalf("subject of a PASE session its fabric resolver does not know = %+v, want the zero subject", s)
+	}
+}
+
 // TestStartRequiresGroupMessagingWithAGroupsServer pins the conditional
 // port: once the assembled topology serves a Groups cluster, Start
 // requires group messaging, before it binds a socket; attached, it starts.

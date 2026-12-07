@@ -3320,9 +3320,10 @@ func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.C
 // resolveSessionFabric maps an active SessionID to its operational
 // FabricIndex via the [SessionFabricResolver] optional capability.
 // Answers 0 for sessionID 0 (the unsecured channel) and for a session
-// the resolver reports as unknown or without a fabric (a PASE session
-// before AddNOC), and [endpointpkg.FabricIndexUnresolvable] when the
-// wired SessionLookup has no working resolver at all.
+// the resolver reports without a fabric (a PASE session before AddNOC),
+// and [endpointpkg.FabricIndexUnresolvable] when the wired SessionLookup
+// has no working resolver at all or its resolver does not know the
+// session.
 //
 // Used by Subscribe to scope per-fabric subscription quotas correctly,
 // and by any other fabric-aware path that doesn't have a richer
@@ -3348,7 +3349,14 @@ func (b *Bridge) resolveSessionFabric(sessionID datatype.SessionID) datatype.Fab
 		// (`authMode === Pase && isCommissioning`).
 		return endpointpkg.FabricIndexUnresolvable
 	}
-	idx, _ := resolver.FabricFor(sessionID)
+	idx, ok := resolver.FabricFor(sessionID)
+	if !ok {
+		// The resolver does not know the session: its fabric is not
+		// known either. Fabric 0 would read as "PASE before AddNOC" on a
+		// session the PASE resolver names, the claim [Bridge.sessionSubject]
+		// refuses to make for a fabric it cannot resolve.
+		return endpointpkg.FabricIndexUnresolvable
+	}
 	return idx
 }
 

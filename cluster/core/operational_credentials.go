@@ -769,9 +769,9 @@ func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 // OperationalCredentialsCluster.cpp:341 (CSRRequest), :472 (AddNOC),
 // :760 (AddTrustedRootCertificate) at 6170af84 —
 // `IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`, FailSafeContext.h:76-79.
-// matter.js checks the armed state only (OperationalCredentialsServer.ts:602-604,
-// the DeviceCommissioner's one failsafeContext; Ahead-of-matter.js row
-// in notes/parity/by_design.md). There is no unguarded case: chip's guard
+// matter.js checks the armed state only (OperationalCredentialsServer.ts:603-605
+// at db91886c, the DeviceCommissioner's one failsafeContext;
+// Ahead-of-matter.js row in notes/parity/by_design.md). There is no unguarded case: chip's guard
 // is unconditional, and the control is required at construction (review
 // II, W2-sec-06; #64).
 func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {

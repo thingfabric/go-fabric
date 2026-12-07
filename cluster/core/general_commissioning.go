@@ -1135,7 +1135,7 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 // after the commit's hold and this cluster's lock are released.
 func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit func(ctx context.Context) error) (resp any, hooks func(), err error) {
 	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
-	// GeneralCommissioningServer.ts:216-265:
+	// GeneralCommissioningServer.ts:219-269 at db91886c:
 	//   1. Reject PASE (and Group) sessions with InvalidAuthentication.
 	//   2. Reject when no fail-safe is armed → NoFailSafe.
 	//   3. Reject when the requesting CASE fabric does not match the
@@ -1177,8 +1177,8 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	}
 	// Plain equality, as both references have it — chip
 	// FailSafeContext.h:92-96 MatchesFabricIndex, matter.js
-	// GeneralCommissioningServer.ts:242-247, where an undefined associated
-	// fabric never matches.
+	// GeneralCommissioningServer.ts:240-246 at db91886c, where an undefined
+	// associated fabric never matches.
 	//
 	// This used to read `g.failSafeFabricIndex != 0 && ...`, tolerating a
 	// window armed over PASE (which stamps fabric 0) so that a first pairing
@@ -1538,7 +1538,9 @@ func (g *GeneralCommissioning) FailSafeFabric() (fabricIndex datatype.FabricInde
 // port, for the subject s of a command: armed, and armed for the fabric
 // s holds a fail-safe from ([failSafeHolder]) — a PASE session before
 // AddNOC matches a window armed over PASE. A subject that holds none, and
-// a nil port, read as disarmed.
+// a nil port, read as disarmed. Stricter than connectedhomeip for a group
+// subject, which chip judges by its fabric alone (FailSafeContext.h:76-79
+// at 6170af84): a group holds no fail-safe here.
 func FailSafeArmedFor(failSafe func() (datatype.FabricIndex, bool), s contract.Subject) bool {
 	accessing, ok := failSafeHolder(s)
 	if failSafe == nil || !ok {
@@ -1559,7 +1561,7 @@ func FailSafeArmedFor(failSafe func() (datatype.FabricIndex, bool), s contract.S
 // (A-4 of the PR 2 review). On the wire every subject
 // with fabric 0 is PASE (bridge sessionSubject refuses any other without
 // a fabric, the dispatcher's CheckACL a CASE or group one): the answers
-// a peer gets are those of the fabric comparison before.
+// a PASE or CASE peer gets are those of the fabric comparison before.
 func failSafeHolder(s contract.Subject) (datatype.FabricIndex, bool) {
 	fabric, _ := s.AccessingFabric()
 	switch s.AuthMode {

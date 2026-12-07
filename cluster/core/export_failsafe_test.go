@@ -365,3 +365,9 @@ func NewAdministratorCommissioningForTest(cfg AdministratorCommissioningConfig) 
 	}
 	return a
 }
+
+// ErrGencommArmFabricUnsettled exposes errGencommArmFabricUnsettled to the
+// external tests: the error an arm from a fabric's session gets when the
+// new fail-safe context removed that fabric or could not settle its row,
+// which the Interaction Model answers as FAILURE.
+var ErrGencommArmFabricUnsettled = errGencommArmFabricUnsettled

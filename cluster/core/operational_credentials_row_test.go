@@ -16,6 +16,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -718,8 +719,8 @@ func TestRow_RefusedArmLeavesThePendingRow(t *testing.T) {
 	}
 	windowOpen.Store(false)
 	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
-	if err == nil && resp.(core.ArmFailSafeResponse).ErrorCode == core.CommissioningErrorOK {
-		t.Errorf("ArmFailSafe over fabric %d answered OK although its start removed that fabric", idx)
+	if !errors.Is(err, core.ErrGencommArmFabricUnsettled) {
+		t.Errorf("ArmFailSafe over fabric %d whose start removed that fabric = %+v, %v; want FAILURE (errGencommArmFabricUnsettled)", idx, resp, err)
 	}
 	if n := starts.Load(); n != 1 {
 		t.Errorf("the arm with no window open ran FailSafeStarting %d time(s), want once", n)
