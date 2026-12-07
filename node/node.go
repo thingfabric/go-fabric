@@ -32,7 +32,6 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
@@ -542,10 +541,10 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	n.root.OperationalCredentials.OnFabricUpdated(n.observedFabricUpdated)
 	// The node drops a removed fabric's state from every server itself
 	// (dropFabricState); the bridge's own drop stands aside.
-	facadeSlot(facadeseam.OwnFabricState(n.br), "bridge fabric state")
+	ownFabricState(n.br)
 	// A run-time rollback's owed event is acknowledged behind the
 	// ObserveAsync hooks it queued, as one delivered at start.
-	facadeSlot(facadeseam.SetOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent), "OperationalCredentials owed fabric event")
+	setOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent)
 	n.root.OperationalCredentials.OnFabricChanged(n.observedFabricChanged)
 
 	n.wireEventsUTC()
@@ -2110,13 +2109,4 @@ func (n *Node) checkDataModelTest() error {
 		return fmt.Errorf("node: %w", err)
 	}
 	return nil
-}
-
-// facadeSlot fails loudly when a facade seam did not take its handler: the
-// seam's setter is handed the server it serves, so false is a wiring
-// defect of this package, not a runtime condition.
-func facadeSlot(ok bool, what string) {
-	if !ok {
-		panic("node: the facade's slot of the " + what + " hook was not set")
-	}
 }
