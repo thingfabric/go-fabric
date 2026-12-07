@@ -538,3 +538,59 @@ func TestStopReportsAServerCloseError(t *testing.T) {
 		t.Error("Stop did not close the server")
 	}
 }
+
+// TestAttachRootClustersAfterStartReconcilesTheReplacedServers pins
+// finding A-6 of the PR 2 review: an AttachRootClusters on a running
+// bridge closes the root servers it replaced — no topology serves them any
+// more, so Stop would not — and starts the ones it put on the root; a
+// server it keeps is started again, never closed.
+func TestAttachRootClustersAfterStartReconcilesTheReplacedServers(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	serveInMemory(t, b)
+	old, kept, fresh := &quiesceCounter{}, &quiesceCounter{}, &quiesceCounter{}
+	mustAttachRoot(t, b, []contract.ClusterServer{old, kept})
+	skipRequiredPortCheck(b)
+	if err := b.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+	mustAttachRoot(t, b, []contract.ClusterServer{kept, fresh})
+	if n := old.quiesced.Load(); n != 1 {
+		t.Errorf("the replaced server was closed %d time(s), want once", n)
+	}
+	if n := kept.quiesced.Load(); n != 0 {
+		t.Errorf("the kept server was closed %d time(s), want none", n)
+	}
+	if n := fresh.started.Load(); n != 1 {
+		t.Errorf("the new server was started %d time(s), want once", n)
+	}
+	if err := b.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	if n := old.quiesced.Load(); n != 1 {
+		t.Errorf("Stop closed the replaced server again: %d closes", n)
+	}
+	if n := fresh.quiesced.Load(); n != 1 {
+		t.Errorf("Stop closed the new server %d time(s), want once", n)
+	}
+}
+
+// TestAttachRootClustersBeforeStartStartsNothing: before Start the attach
+// reconciles nothing — Start does.
+func TestAttachRootClustersBeforeStartStartsNothing(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	q := &quiesceCounter{}
+	mustAttachRoot(t, b, []contract.ClusterServer{q})
+	mustAttachRoot(t, b, []contract.ClusterServer{&quiesceCounter{}})
+	if q.started.Load() != 0 || q.quiesced.Load() != 0 {
+		t.Fatalf("an attach before Start started (%d) or closed (%d) a server", q.started.Load(), q.quiesced.Load())
+	}
+}

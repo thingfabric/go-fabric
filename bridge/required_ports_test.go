@@ -183,6 +183,113 @@ type lookupOnly struct{}
 
 func (lookupOnly) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
+// paseWithoutFabric resolves one session as PASE and resolves no fabric:
+// a lookup without a SessionFabricResolver.
+type paseWithoutFabric struct{ id datatype.SessionID }
+
+func (paseWithoutFabric) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
+
+func (l paseWithoutFabric) IsPASE(id datatype.SessionID) (pase, ok bool) {
+	return id == l.id, id == l.id
+}
+
+func (paseWithoutFabric) SubjectFor(datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+	return 0, nil, false
+}
+
+// TestStartRequiresTheSessionFabricAndPASEResolvers pins finding A-1 of
+// the PR 2 review: the session lookup must resolve a session's fabric and
+// say whether it is PASE, as it must resolve the subject. Start refuses a
+// lookup that cannot — an OperationalSessionLookup without
+// WithFabricResolver or WithPASEResolver, a lookup without FabricFor or
+// IsPASE — with ErrSessionFabricResolverMissing and
+// ErrSessionPASEResolverMissing, each an ErrPortMissing, before it binds a
+// socket.
+func TestStartRequiresTheSessionFabricAndPASEResolvers(t *testing.T) {
+	t.Parallel()
+	get := func(datatype.SessionID) (*channel.Session, bool) { return nil, false }
+	subject := func(datatype.SessionID) (datatype.NodeID, []uint32, bool) { return 0, nil, false }
+	fabric := func(datatype.SessionID) (datatype.FabricIndex, bool) { return 0, false }
+	pase := func(datatype.SessionID) (bool, bool) { return false, false }
+	for _, c := range []struct {
+		name    string
+		lookup  bridge.SessionLookup
+		want    []error
+		notWant []error
+	}{
+		{
+			"an adapter with the subject resolver alone",
+			bridge.NewOperationalSessionLookup(get).WithSubjectResolver(subject),
+			[]error{bridge.ErrSessionFabricResolverMissing, bridge.ErrSessionPASEResolverMissing},
+			[]error{bridge.ErrSessionSubjectResolverMissing},
+		},
+		{
+			"an adapter without WithPASEResolver",
+			bridge.NewOperationalSessionLookup(get).WithSubjectResolver(subject).WithFabricResolver(fabric),
+			[]error{bridge.ErrSessionPASEResolverMissing},
+			[]error{bridge.ErrSessionFabricResolverMissing, bridge.ErrSessionSubjectResolverMissing},
+		},
+		{
+			"an adapter without WithFabricResolver",
+			bridge.NewOperationalSessionLookup(get).WithSubjectResolver(subject).WithPASEResolver(pase),
+			[]error{bridge.ErrSessionFabricResolverMissing},
+			[]error{bridge.ErrSessionPASEResolverMissing, bridge.ErrSessionSubjectResolverMissing},
+		},
+		{
+			"a lookup without FabricFor",
+			paseWithoutFabric{},
+			[]error{bridge.ErrSessionFabricResolverMissing},
+			[]error{bridge.ErrSessionPASEResolverMissing, bridge.ErrSessionSubjectResolverMissing},
+		},
+		{
+			"a lookup with no resolver",
+			lookupOnly{},
+			[]error{bridge.ErrSessionFabricResolverMissing, bridge.ErrSessionSubjectResolverMissing, bridge.ErrSessionPASEResolverMissing},
+			nil,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newPortRig(t)
+			if err := r.b.AttachSessionLookup(c.lookup); err != nil {
+				t.Fatal(err)
+			}
+			r.refused(t, c.want[0])
+			err := r.b.Start(t.Context())
+			for _, w := range c.want {
+				if !errors.Is(err, w) {
+					t.Errorf("Start = %v, lacks %v", err, w)
+				}
+			}
+			for _, w := range c.notWant {
+				if errors.Is(err, w) {
+					t.Errorf("Start = %v, names %v, which the lookup has", err, w)
+				}
+			}
+		})
+	}
+}
+
+// TestSessionSubjectRefusesAnUnresolvableFabric pins the other half of
+// A-1: a session whose fabric the lookup cannot resolve has no subject,
+// PASE or not — not a PASE subject on FabricIndexUnresolvable, which the
+// fail-safe would take as its owner and every fabric-scoped server as a
+// fabric.
+func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
+	t.Parallel()
+	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id datatype.SessionID = 0x0A0A
+	if err := b.AttachSessionLookup(paseWithoutFabric{id: id}); err != nil {
+		t.Fatal(err)
+	}
+	if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
+		t.Fatalf("subject of a PASE session with no resolvable fabric = %+v, want the zero subject", s)
+	}
+}
+
 // TestStartRequiresGroupMessagingWithAGroupsServer pins the conditional
 // port: once the assembled topology serves a Groups cluster, Start
 // requires group messaging, before it binds a socket; attached, it starts.
@@ -303,5 +410,68 @@ func TestCommissioningWindowIsFixedFromStart(t *testing.T) {
 	}
 	if got := r.b.CommissioningWindow(); got != w {
 		t.Fatalf("window after the refused attaches = %p, want the one attached before Start %p", got, w)
+	}
+}
+
+// TestStartRefusesARootGeneralCommissioningTheSnapshotPublished pins
+// finding A-3 of the PR 2 review: a GeneralCommissioning server the
+// snapshot puts on the root, not AttachRootClusters, holds no
+// commissioning-sessions port of the bridge — its fail-safe would close no
+// PASE session — and Start refuses the topology with
+// ErrRootGeneralCommissioningUnattached, an ErrPortMissing, before it binds
+// a socket. The same server attached through AttachRootClusters starts.
+func TestStartRefusesARootGeneralCommissioningTheSnapshotPublished(t *testing.T) {
+	t.Parallel()
+	for _, attach := range []bool{false, true} {
+		name := "published by the snapshot"
+		if attach {
+			name = "attached through AttachRootClusters"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
+			opened := 0
+			snap := func(ctx context.Context) (*endpoint.Topology, error) {
+				topo, err := emptySnapshotter(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if !attach {
+					topo.FindByID(0).PublishClusterServers([]contract.ClusterServer{gc})
+				}
+				return topo, nil
+			}
+			b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{
+				OpenListener: func() (*udp.Listener, error) {
+					opened++
+					return udp.New(udp.Config{LocalAddr: "127.0.0.1:0"})
+				},
+			}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = b.Stop(context.Background()) })
+			if _, err := bridgetest.AttachRequiredPortsUnenforcedACL(b); err != nil {
+				t.Fatal(err)
+			}
+			if attach {
+				if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err = b.Start(t.Context())
+			if attach {
+				if err != nil {
+					t.Fatalf("Start: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, bridge.ErrRootGeneralCommissioningUnattached) || !errors.Is(err, bridge.ErrPortMissing) {
+				t.Fatalf("Start = %v, want ErrRootGeneralCommissioningUnattached (an ErrPortMissing)", err)
+			}
+			if opened != 0 {
+				t.Fatalf("Start opened %d listener(s) before it refused", opened)
+			}
+		})
 	}
 }

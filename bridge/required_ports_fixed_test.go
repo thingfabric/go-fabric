@@ -26,6 +26,10 @@ func (*missLookup) SubjectFor(datatype.SessionID) (datatype.NodeID, []uint32, bo
 	return 0, nil, false
 }
 
+func (*missLookup) FabricFor(datatype.SessionID) (datatype.FabricIndex, bool) { return 0, false }
+
+func (*missLookup) IsPASE(datatype.SessionID) (pase, ok bool) { return false, false }
+
 // TestRequiredPortsAreFixedOnceStarted pins owner decision C-O9 for the
 // bridge's required ports: once Start has begun, each Attach of a required
 // port — a replacement and a removal (nil) alike — returns

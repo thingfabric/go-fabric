@@ -68,10 +68,15 @@
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys. It must resolve a CASE
-//     session's peer node and CATs as well ([SessionSubjectResolver];
-//     [ErrSessionSubjectResolverMissing]): without the subject a session
-//     that is not PASE is no one, and every request on it is refused.
+//     a datagram's session id into its keys. It must resolve a session's
+//     fabric ([SessionFabricResolver]; [ErrSessionFabricResolverMissing]),
+//     a CASE session's peer node and CATs ([SessionSubjectResolver];
+//     [ErrSessionSubjectResolverMissing]) and whether a session is PASE
+//     ([SessionPASEResolver]; [ErrSessionPASEResolverMissing]) as well:
+//     without the fabric no session has a subject, without the peer node a
+//     session that is not PASE is no one, and without the PASE mode no
+//     commissioning session is one — every request on such a session is
+//     refused.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -153,7 +158,11 @@
 //     (its fail-safe and its CommissioningComplete could not close the
 //     PASE sessions), or when OperationalCredentials and AccessControl are
 //     both served and either lacks AdminEntrySource / AdminEntryReporter
-//     (the Administer entry AddNOC installs would never be reported). A concrete-endpoint read
+//     (the Administer entry AddNOC installs would never be reported). A
+//     GeneralCommissioning server the snapshot puts on the root comes
+//     through it too: Start and a Reassemble refuse a root that serves one
+//     no AttachRootClusters set replaced
+//     ([ErrRootGeneralCommissioningUnattached]). A concrete-endpoint read
 //     then returns UnsupportedCluster, but a wildcard read — what a
 //     commissioner actually sends — silently skips the endpoint
 //     (endpoint/dispatcher.go, readAt: a wildcard endpoint without the
@@ -346,6 +355,17 @@ var (
 	// Without it no CASE session names its peer node, and every request on
 	// one is refused as from no one.
 	ErrSessionSubjectResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionSubjectResolver", ErrPortMissing)
+	// ErrSessionFabricResolverMissing: the attached session lookup does not
+	// resolve a session's fabric ([SessionFabricResolver]; for an
+	// [OperationalSessionLookup], no [OperationalSessionLookup.WithFabricResolver]).
+	// Without it no session has a subject, and every request is refused.
+	ErrSessionFabricResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionFabricResolver", ErrPortMissing)
+	// ErrSessionPASEResolverMissing: the attached session lookup does not
+	// say whether a session is PASE ([SessionPASEResolver]; for an
+	// [OperationalSessionLookup], no [OperationalSessionLookup.WithPASEResolver]).
+	// Without it no commissioning session has a subject, and commissioning
+	// fails.
+	ErrSessionPASEResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionPASEResolver", ErrPortMissing)
 	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
 	// Without it no session closes on CloseSession, the bridge learns of no
 	// close, and commissioning stops at the attestation step.
@@ -364,6 +384,15 @@ var (
 	// Without it every group message is dropped, unanswered. Required
 	// only with a Groups server.
 	ErrGroupMessagingMissing = fmt.Errorf("%w: AttachGroupMessaging (a Groups server is assembled)", ErrPortMissing)
+	// ErrRootGeneralCommissioningUnattached: the topology Start or a
+	// Reassemble assembles serves a GeneralCommissioning server on the root
+	// that did not come through [Bridge.AttachRootClusters] — the snapshot
+	// published it — so it holds no [contract.CommissioningSessions] port of
+	// this bridge. Without it the fail-safe's end closes no PASE session (the
+	// implicit Administer grant outlives the fail-safe), CommissioningComplete
+	// ends neither the window nor the PASE sessions, and a CASE arm is not
+	// refused while a window is open.
+	ErrRootGeneralCommissioningUnattached = fmt.Errorf("%w: AttachRootClusters (a GeneralCommissioning server is assembled on the root)", ErrPortMissing)
 	// ErrRequiredPortFixed is returned by the Attach call of a required
 	// port — AttachACLLister, AttachSessionLookup, AttachSessionRegistry,
 	// AttachAckTracker, AttachSubscriptionManager,
@@ -1202,7 +1231,8 @@ func (b *Bridge) requiredPortFixedLocked() bool {
 
 // missingRequiredPorts returns, joined, the error of every required port
 // not attached: the ACL lister ([endpoint.UnenforcedACL] counts as one),
-// the session lookup and its subject resolver, the session registry, the ACK tracker, the
+// the session lookup and its fabric, subject and PASE resolvers, the
+// session registry, the ACK tracker, the
 // subscription manager and the CASE handler provider. nil when all are.
 func (b *Bridge) missingRequiredPorts() error {
 	b.mu.RLock()
@@ -1216,8 +1246,16 @@ func (b *Bridge) missingRequiredPorts() error {
 	}
 	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
 		missing = append(missing, ErrSessionLookupMissing)
-	} else if !subjectResolutionWired(b.sessions) {
-		missing = append(missing, ErrSessionSubjectResolverMissing)
+	} else {
+		if !fabricResolutionWired(b.sessions) {
+			missing = append(missing, ErrSessionFabricResolverMissing)
+		}
+		if !subjectResolutionWired(b.sessions) {
+			missing = append(missing, ErrSessionSubjectResolverMissing)
+		}
+		if !paseResolutionWired(b.sessions) {
+			missing = append(missing, ErrSessionPASEResolverMissing)
+		}
 	}
 	if b.sessionRegistry == nil {
 		missing = append(missing, ErrSessionRegistryMissing)
@@ -1252,6 +1290,31 @@ func (b *Bridge) missingGroupMessaging(topo *endpoint.Topology) error {
 			if srv != nil && srv.MatterDescribe().ID == groupsdef.ClusterID {
 				return ErrGroupMessagingMissing
 			}
+		}
+	}
+	return nil
+}
+
+// unattachedRootGeneralCommissioning returns
+// [ErrRootGeneralCommissioningUnattached] when topo's root serves a
+// GeneralCommissioning server and attached is false — no
+// [Bridge.AttachRootClusters] set replaced the snapshot's root servers, so
+// the server holds no port of this bridge; nil otherwise, and nil while a
+// test lifted the required-port check.
+func (b *Bridge) unattachedRootGeneralCommissioning(topo *endpoint.Topology, attached bool) error {
+	b.mu.RLock()
+	unchecked := b.requiredPortsUnchecked
+	b.mu.RUnlock()
+	if attached || unchecked || topo == nil {
+		return nil
+	}
+	root := topo.FindByID(0)
+	if root == nil {
+		return nil
+	}
+	for _, srv := range endpoint.ClusterServers(root) {
+		if srv != nil && srv.MatterDescribe().ID == generalCommissioningClusterID {
+			return ErrRootGeneralCommissioningUnattached
 		}
 	}
 	return nil
@@ -1455,8 +1518,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 //
 // Returns [ErrNotStarted] when the bridge has not been [Start]ed, and
 // [ErrGroupMessagingMissing] when the new topology serves a Groups
-// cluster and no group messaging is attached; the served topology stays
-// then.
+// cluster and no group messaging is attached, and
+// [ErrRootGeneralCommissioningUnattached] when its root serves a
+// GeneralCommissioning server that did not come through
+// [Bridge.AttachRootClusters]; the served topology stays then.
 //
 // Concurrent Reassembles run one at a time from the snapshot to the swap:
 // the one whose snapshot is taken later is installed later, so the live
@@ -1693,6 +1758,12 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// whose devices appear after Start), the topology is refused and the
 	// served one stays (C3 L5).
 	if err := b.missingGroupMessaging(topology); err != nil {
+		return fmt.Errorf("bridge: assemble: %w", err)
+	}
+	// A GeneralCommissioning server the snapshot put on the root, not
+	// AttachRootClusters: it holds no commissioning-sessions port, so the
+	// topology is refused as one without group messaging is.
+	if err := b.unattachedRootGeneralCommissioning(topology, len(rootClusters) > 0); err != nil {
 		return fmt.Errorf("bridge: assemble: %w", err)
 	}
 	if err := b.validateDeviceTypes(topology); err != nil {
@@ -2622,12 +2693,27 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	} else {
 		setPartsListProvider(cp, b.rootPartsList)
 	}
+	var replaced []contract.ClusterServer
+	running := b.servedTopology != nil
+	runCtx := b.handlerCtx
 	if b.topology != nil {
 		if root := b.topology.FindByID(0); root != nil {
+			replaced = root.AttachedClusterServers()
 			root.PublishClusterServers(cp)
 		}
 	}
 	b.mu.Unlock()
+	// On a running bridge the servers this attach took off the root are
+	// closed and the ones it put there started, as a Reassemble that swaps
+	// them does ([Bridge.reconcileQuiescers]): a replaced server's timer
+	// would otherwise run on past Stop, which closes only what the
+	// topology serves. Before Start, Start reconciles; after Stop nothing
+	// runs. No ctx reaches this call: it runs on the run's context without
+	// its cancellation, so the closes wait for their servers' own work as
+	// long as it takes, as the attach did not bound them before either.
+	if running && runCtx != nil {
+		b.logLifecycle(b.reconcileWith(context.WithoutCancel(runCtx), reconcilable(replaced, 0), b.Topology()))
+	}
 	return nil
 }
 
@@ -3101,6 +3187,13 @@ func closedBefore(ctx context.Context, ch <-chan struct{}) bool {
 // topology changed while it acted: whichever swap or Stop changed it last
 // leaves each server it touched as that topology serves it.
 func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.Topology) error {
+	return b.reconcileWith(ctx, nil, touched...)
+}
+
+// reconcileWith is [Bridge.reconcileQuiescers] over extra as well — servers
+// no topology holds any more, such as the root servers an
+// [Bridge.AttachRootClusters] replaced on the live topology — judged first.
+func (b *Bridge) reconcileWith(ctx context.Context, extra []reconciledServer, touched ...*endpoint.Topology) error {
 	var errs []error
 	for {
 		b.mu.RLock()
@@ -3111,8 +3204,13 @@ func (b *Bridge) reconcileQuiescers(ctx context.Context, touched ...*endpoint.To
 			at[srv.server] = uint16(srv.endpoint)
 		}
 		done := map[contract.ClusterServer]bool{}
+		lists := make([][]reconciledServer, 0, 1+len(touched))
+		lists = append(lists, extra)
 		for _, topo := range touched {
-			for _, r := range reconciled(topo) {
+			lists = append(lists, reconciled(topo))
+		}
+		for _, list := range lists {
+			for _, r := range list {
 				srv := r.server
 				if done[srv] {
 					continue
@@ -3191,12 +3289,20 @@ func reconciled(topo *endpoint.Topology) []reconciledServer {
 		if ep == nil {
 			continue
 		}
-		for _, srv := range endpoint.ClusterServers(ep) {
-			_, lives := srv.(contract.Lifecycle)
-			_, receives := srv.(contract.EventReceiver)
-			if (lives || receives) && comparableValue(srv) {
-				out = append(out, reconciledServer{srv, ep.ID})
-			}
+		out = append(out, reconcilable(endpoint.ClusterServers(ep), ep.ID)...)
+	}
+	return out
+}
+
+// reconcilable lists the servers among servers, on endpoint id, that
+// [reconciled] lists.
+func reconcilable(servers []contract.ClusterServer, id datatype.EndpointNumber) []reconciledServer {
+	var out []reconciledServer
+	for _, srv := range servers {
+		_, lives := srv.(contract.Lifecycle)
+		_, receives := srv.(contract.EventReceiver)
+		if (lives || receives) && comparableValue(srv) {
+			out = append(out, reconciledServer{srv, id})
 		}
 	}
 	return out

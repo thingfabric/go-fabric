@@ -195,6 +195,18 @@ func (l paseResolvingLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
 	return id == datatype.SessionID(l.id), id == datatype.SessionID(l.id)
 }
 
+// FabricFor answers the PASE session before AddNOC — no fabric — and
+// asks the wrapped lookup for every other session.
+func (l paseResolvingLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+	if id == datatype.SessionID(l.id) {
+		return 0, true
+	}
+	if r, ok := l.SessionLookup.(SessionFabricResolver); ok {
+		return r.FabricFor(id)
+	}
+	return 0, false
+}
+
 // markPASE wraps b's session lookup so sessionID resolves as a PASE
 // session.
 func markPASE(b *Bridge, sessionID datatype.SessionID) {

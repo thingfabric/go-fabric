@@ -242,10 +242,11 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 			if err != nil {
 				t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)
 			}
-			// A Subscribe without KeepSubscriptions replaces the peer's earlier
-			// one: one subscription after each case.
-			if n := mgr.Active(); n != 1 {
-				t.Errorf("case %d: mgr.Active() = %d, want 1", i, n)
+			// The session is PASE before AddNOC — no fabric — so a Subscribe
+			// without KeepSubscriptions replaces nothing (teardownForSubscribe,
+			// ReplaceSessionDuplicate): one more subscription after each case.
+			if n := mgr.Active(); n != i+1 {
+				t.Errorf("case %d: mgr.Active() = %d, want %d", i, n, i+1)
 			}
 			if got := c.sentCount(); got != tc.chunks+1 {
 				t.Errorf("case %d: %d datagrams sent, want %d priming chunk(s) and the SubscribeResponse", i, got, tc.chunks)

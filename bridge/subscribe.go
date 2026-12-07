@@ -3336,14 +3336,9 @@ func (b *Bridge) resolveSessionFabric(sessionID datatype.SessionID) datatype.Fab
 	b.mu.RUnlock()
 
 	resolver, ok := sessions.(SessionFabricResolver)
-	if ok {
-		// An adapter can carry FabricFor and still have no resolver behind
-		// it, in which case it answers (0, false) for everything.
-		if r, reports := sessions.(interface{ FabricResolutionWired() bool }); reports && !r.FabricResolutionWired() {
-			ok = false
-		}
-	}
-	if !ok {
+	// An adapter can carry FabricFor and still have no resolver behind
+	// it, in which case it answers (0, false) for everything.
+	if !ok || !fabricResolutionWired(sessions) {
 		// The bridge cannot name this session's fabric. FabricIndexUnresolvable
 		// says "not known", and the ACL gates deny it — whether or not an ACL
 		// lister is attached (review 2026-11 W2-sec-03): only a PASE session
@@ -3394,6 +3389,34 @@ func subjectResolutionWired(sessions SessionLookup) bool {
 	return true
 }
 
+// fabricResolutionWired is [subjectResolutionWired] for a session's
+// fabric: sessions implements [SessionFabricResolver], and an adapter that
+// reports its wiring ([OperationalSessionLookup.FabricResolutionWired])
+// has the closure behind it.
+func fabricResolutionWired(sessions SessionLookup) bool {
+	if _, ok := sessions.(SessionFabricResolver); !ok {
+		return false
+	}
+	if r, reports := sessions.(interface{ FabricResolutionWired() bool }); reports {
+		return r.FabricResolutionWired()
+	}
+	return true
+}
+
+// paseResolutionWired is [subjectResolutionWired] for a session's PASE
+// mode: sessions implements [SessionPASEResolver], and an adapter that
+// reports its wiring ([OperationalSessionLookup.PASEResolutionWired]) has
+// the closure behind it.
+func paseResolutionWired(sessions SessionLookup) bool {
+	if _, ok := sessions.(SessionPASEResolver); !ok {
+		return false
+	}
+	if r, reports := sessions.(interface{ PASEResolutionWired() bool }); reports {
+		return r.PASEResolutionWired()
+	}
+	return true
+}
+
 // localNodeIDFor returns this node's operational node id on the session's
 // accessing fabric — the session's local node id — or 0 for a session
 // without a fabric, as matter.js EventReadResponse.ts:68 takes
@@ -3432,7 +3455,7 @@ func (b *Bridge) resolveSessionPASE(sessionID datatype.SessionID) bool {
 	sessions := b.sessions
 	b.mu.RUnlock()
 	resolver, ok := sessions.(SessionPASEResolver)
-	if !ok {
+	if !ok || !paseResolutionWired(sessions) {
 		return false
 	}
 	pase, _ := resolver.IsPASE(sessionID)
