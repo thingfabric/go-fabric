@@ -36,7 +36,7 @@ func measureClosure(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	features := ccldef.FeaturePositioning
 	if with {
-		features |= ccldef.Feature(closure.AheadFeatures) &^ ccldef.FeatureInstantaneous
+		features |= closure.AheadFeatures &^ ccldef.FeatureInstantaneous
 	}
 	p := surface.Policies{Extensions: surface.NewExtensions(closure.Ahead.IDs()...)}
 	d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("cc"), Name: "cc", Surface: p},
