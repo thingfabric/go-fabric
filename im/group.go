@@ -74,8 +74,10 @@ func HandleGroupInvokeRequest(ctx context.Context, d GroupDispatcher, subject co
 
 // HandleGroupInvoke runs an InvokeRequest that arrived as a group
 // message. subject is the message's Group subject ([contract.AuthModeGroup]:
-// its fabric and group); any other subject — the zero value above all — is
-// refused with UnsupportedAccess and nothing runs. timedRequired reports a
+// its fabric and group); for any other subject — the zero value above all
+// — nothing runs and the report is Success with Processed false, as for a
+// group invoke none of whose paths passes (connectedhomeip
+// src/app/CommandHandlerImpl.cpp:696-738 at 6170af84). timedRequired reports a
 // command whose model access requires a timed interaction; may be nil.
 //
 // Mirrors matter.js InteractionServer.handleInvokeRequest for a group
@@ -105,7 +107,10 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		return GroupInvokeReport{Status: StatusInvalidAction} // "Wildcard path must not be used with multiple invokes"
 	}
 	// A subject that is no group's — the zero subject above all — is
-	// processed as nothing: no path is judged and nothing runs.
+	// processed as nothing: no path is judged, nothing runs, and the status
+	// is Success, which no wire carries (a group message is not answered).
+	// connectedhomeip ends a group invoke whose paths all fail with
+	// Success (src/app/CommandHandlerImpl.cpp:696-738 at 6170af84).
 	if !subject.IsGroup() || len(req.Invokes) == 0 {
 		return GroupInvokeReport{Status: StatusSuccess}
 	}
@@ -166,8 +171,8 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 
 // HandleGroupWriteRequest runs a WriteRequest that arrived as a group
 // message. subject is the message's Group subject, as for
-// [HandleGroupInvoke]; any other subject is refused with UnsupportedAccess
-// and nothing is written.
+// [HandleGroupInvoke]; for any other subject nothing is written and the
+// status is Success, as for [HandleGroupInvoke].
 //
 // Mirrors matter.js InteractionServer.handleWriteRequest for a group
 // session and AttributeWriteResponse.process / #processWildcard /
@@ -249,7 +254,8 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		return StatusInvalidAction
 	}
 	// A subject that is no group's — the zero subject above all — writes
-	// nothing: no path is judged and nothing is written.
+	// nothing: no path is judged, nothing is written, and the status is
+	// Success, as for a group invoke ([HandleGroupInvoke]).
 	if !subject.IsGroup() {
 		return StatusSuccess
 	}
