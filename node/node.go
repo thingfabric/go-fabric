@@ -53,9 +53,10 @@ var ErrStopped = errors.New("node: stopped")
 // bridge's start failed closed: the stored fabrics could not be listed or
 // a fabric's CASE identity did not load (the node is then not opened for
 // commissioning, and a fabric whose identity did not load is not
-// reachable over CASE), the ICD did not enter active mode, or the group
-// send socket did not open ([groups.Manager.Sender] answers
-// groups.ErrNoInterface). The node runs and counts as started — Stop
+// reachable over CASE), the ICD did not enter active mode, or — with a
+// Groups server assembled — the group send socket did not open
+// ([groups.Manager.Sender] answers groups.ErrNoInterface; without one the
+// failure is only logged). The node runs and counts as started — Stop
 // takes it down; [Node.Run] logs the error and keeps running (review
 // #110).
 var ErrStartIncomplete = errors.New("node: start incomplete: the node runs, but steps failed closed")
@@ -186,7 +187,10 @@ type Node struct {
 	endpoints EndpointState
 	// groupTx is the socket group messages leave through (groupsend.go).
 	groupTx *udp.Listener
-	client  *clientStack
+	// groupSendAddr overrides the group send socket's bind address
+	// (groupSendAddr) in a test; empty binds the default.
+	groupSendAddr string
+	client        *clientStack
 	// peerClient is the peer path's own client stack when client is nil
 	// (client.go, peerStack).
 	peerClient peerClient

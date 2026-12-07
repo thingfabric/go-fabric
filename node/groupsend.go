@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -26,18 +28,44 @@ const groupSendAddr = "[::]:0"
 // GroupSession.ts:185-195 at db021da0). matter.js sends from its
 // operational socket; the bridge keeps that socket to itself, so the node
 // sends from one of its own. Without IPv6 no socket opens, and Sender
-// answers groups.ErrNoInterface, and the error is returned for
-// [Node.Start]'s [ErrStartIncomplete]. Called by Start with the lifecycle
-// slot held.
+// answers groups.ErrNoInterface. The failure is logged; it is returned for
+// [Node.Start]'s [ErrStartIncomplete] only when the served topology
+// assembles a Groups server, whose group commands then reach no group
+// (owner decision 2026-12-07). Called by Start with the lifecycle slot
+// held, after the bridge started.
 func (n *Node) startGroupSender() error {
-	l, err := udp.New(udp.Config{LocalAddr: groupSendAddr, Logger: n.logger})
+	addr := groupSendAddr
+	if n.groupSendAddr != "" {
+		addr = n.groupSendAddr
+	}
+	l, err := udp.New(udp.Config{LocalAddr: addr, Logger: n.logger})
 	if err != nil {
 		n.logger.Warn("matter.groups.send_socket", slog.Any("err", err))
-		return fmt.Errorf("node: the group send socket: %w", err)
+		if !n.servesGroups() {
+			return nil
+		}
+		return fmt.Errorf("node: the group send socket, with a Groups server assembled: %w", err)
 	}
 	n.groupTx = l
 	n.groups.SetTransport(l)
 	return nil
+}
+
+// servesGroups reports whether the topology the bridge serves assembles a
+// Groups server on any endpoint.
+func (n *Node) servesGroups() bool {
+	topo := n.br.Topology()
+	if topo == nil {
+		return false
+	}
+	for _, ep := range topo.Endpoints {
+		for _, srv := range endpoint.ClusterServers(ep) {
+			if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // stopGroupSender detaches and closes the group send socket. Called by

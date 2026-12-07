@@ -12,6 +12,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
+// SetGroupSendAddr makes n's Start bind its group send socket at addr.
+func SetGroupSendAddr(n *Node, addr string) { n.groupSendAddr = addr }
+
 // SetAfterFailedReassembly runs f in a batch whose reassembly failed,
 // before its work is parked.
 func SetAfterFailedReassembly(a *Aggregator, f func()) { a.afterFailedReassembly = f }
