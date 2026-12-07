@@ -709,7 +709,7 @@ func (d rootDeps) timeSynchronization(cfg *Config, gd *mattercore.GeneralDiagnos
 		c := *tc
 		c.Store, c.Logger = d.st, cmp.Or(c.Logger, d.logger)
 		var err error
-		if ts, err = mattercore.NewTimeSynchronizationWith(c); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
+		if ts, err = mattercore.NewTimeSynchronizationWith(c); err != nil {
 			return nil, fmt.Errorf("time synchronization: %w", err)
 		}
 	}

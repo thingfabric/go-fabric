@@ -154,6 +154,9 @@ func (t *TimeSynchronization) adoptLocked(at time.Time, gran timesyncdef.Granula
 	if before.source != src && t.instance().Serves(timesyncdef.AttrTimeSource) {
 		p.changed(timesyncdef.AttrTimeSource)
 	}
+	// The transitions lie at other distances from the new UTC.
+	t.settledAt = 0
+	t.armTransitionLocked()
 }
 
 // AttachTimePeerReader gives the server the node's reader of the trusted
@@ -186,6 +189,13 @@ func (t *TimeSynchronization) peerReader() TimePeerReader {
 // time (SetTrustedTimeSource, :571-593). ctx bounds every attempt until
 // [TimeSynchronization.Stop]; the attempts run in their own goroutine.
 func (t *TimeSynchronization) Start(ctx context.Context) {
+	// The attempts read the trusted time source and DefaultNTP: the stored
+	// state is loaded first, when MatterStart has not loaded it yet.
+	t.mu.Lock()
+	if !t.loaded {
+		t.loadLocked(ctx)
+	}
+	t.mu.Unlock()
 	t.client.mu.Lock()
 	if t.client.ctx != nil {
 		t.client.mu.Unlock()

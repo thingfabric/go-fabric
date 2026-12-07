@@ -102,6 +102,9 @@ func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 	}
 	_ = srv.MatterDropFabric(context.Background(), 2)
 	re, _ := core.NewTimeSynchronizationWith(cfg)
+	if err := re.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if got, ok := re.TrustedTimeSource(); !ok || got.FabricIndex != 1 {
 		t.Errorf("after a restart the source is %+v (%v), want fabric 1's", got, ok)
 	}

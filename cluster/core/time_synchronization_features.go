@@ -12,7 +12,9 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -146,10 +148,11 @@ type timeSyncState struct {
 	ntpServer     bool
 }
 
-// NewTimeSynchronizationWith returns the server with cfg's features, its
-// stored state loaded as chip's Startup loads it (:333-353): the trusted
-// time source, the time zones (else the one default entry, offset 0) and
-// the DST offsets (else none).
+// NewTimeSynchronizationWith returns the server with cfg's features. It
+// does no I/O: [TimeSynchronization.MatterStart] loads the stored state,
+// as chip's Startup does (:333-353); until then the server serves the
+// defaults — no trusted time source, the one default time zone (offset 0)
+// and no DST offsets.
 func NewTimeSynchronizationWith(cfg TimeSynchronizationConfig) (*TimeSynchronization, error) {
 	known := timesyncdef.FeatureTimeZone | timesyncdef.FeatureNtpClient | timesyncdef.FeatureNtpServer | timesyncdef.FeatureTimeSyncClient
 	if cfg.Features&^known != 0 {
@@ -162,7 +165,14 @@ func NewTimeSynchronizationWith(cfg TimeSynchronizationConfig) (*TimeSynchroniza
 	t := &TimeSynchronization{inst: inst, cfg: cfg}
 	t.state.ntpServer = cfg.NTPServerAvailable
 	t.state.timeZone = defaultTimeZone()
-	ctx := context.Background()
+	return t, nil
+}
+
+// loadLocked loads the stored state as chip's Startup loads it
+// (:333-353): the trusted time source, the time zones (else the one
+// default entry, offset 0) and the DST offsets (else none). t.mu is held.
+func (t *TimeSynchronization) loadLocked(ctx context.Context) {
+	t.loaded = true
 	// A cleared source is stored as JSON null, which decodes to no
 	// source, not to a zero one.
 	var tts *timesyncdef.TrustedTimeSourceStruct
@@ -184,7 +194,6 @@ func NewTimeSynchronizationWith(cfg TimeSynchronizationConfig) (*TimeSynchroniza
 	if ok := t.load(ctx, timeSyncKeyDSTOffset, &dst); ok {
 		t.state.dstOffset = t.loadedDSTOffset(dst)
 	}
-	return t, nil
 }
 
 // loadedTimeZone holds a stored TimeZone list to SetTimeZone's rules: cut
@@ -418,47 +427,239 @@ func (t *TimeSynchronization) dstStatusEvent(p *pending, active bool) {
 	p.event(func() { t.emit(timesyncdef.EventDstStatus, timesyncdef.DstStatusEvent{DstOffsetActive: active}) })
 }
 
-// localTime is chip's GetLocalTime (:874-911): UTC with the active time
-// zone's offset and, when the first DST offset has started, its offset;
-// null without a DST list. It may emit TimeZoneStatus and DSTStatus.
-//
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
+// localTime is the LocalTime attribute: chip's GetLocalTime (:874-911)
+// answered from memory — UTC with the active time zone's offset and, when
+// the first DST offset has started, its offset; null without a DST list.
+// It reads what chip's read would answer at this instant
+// ([TimeSynchronization.localTimeAtLocked]) and changes nothing: the
+// transitions chip settles in the read — the lists cut and stored, the
+// TimeZoneStatus, DSTStatus and DSTTableEmpty events — are the transition
+// timer's ([TimeSynchronization.settleLocked], decision A37).
 func (t *TimeSynchronization) localTime() (uint64, bool) {
-	ctx := context.Background()
-	var p pending
 	t.mu.Lock()
-	v, ok := t.localTimeLocked(ctx, &p)
-	t.mu.Unlock()
-	t.flush(contract.OriginHostSet, &p)
-	return v, ok
+	defer t.mu.Unlock()
+	return t.localTimeAtLocked()
 }
 
-func (t *TimeSynchronization) localTimeLocked(ctx context.Context, p *pending) (uint64, bool) {
-	state := t.updateDSTOffsetStateLocked(ctx, p)
-	if state == timeStateInvalid {
-		return 0, false
-	}
+// localTimeAtLocked is [TimeSynchronization.settleLocked]'s value without
+// its effects: the DST and time-zone states it would settle, computed on
+// copies (dstOffsetAt, timeZoneOffsetAt). t.mu is held.
+func (t *TimeSynchronization) localTimeAtLocked() (uint64, bool) {
 	now, ok := t.chipEpochMicros()
 	if !ok {
 		return 0, false
 	}
+	state, dst := dstOffsetAt(t.state.dstOffset, now)
+	if state == timeStateInvalid || len(t.state.timeZone) == 0 || len(dst) == 0 {
+		return 0, false
+	}
+	tzOffset := timeZoneOffsetAt(t.state.timeZone, now)
+	var dstOffset int64
+	if first := dst[0]; first.ValidStarting <= now {
+		dstOffset = int64(first.Offset)
+	}
+	rem := now % 1_000_000
+	sec := int64(now/1_000_000) + tzOffset + dstOffset //nolint:gosec // seconds since 2000 fit int64
+	return uint64(sec)*1_000_000 + rem, true           //nolint:gosec // a local time after the epoch
+}
+
+// dstOffsetAt is [TimeSynchronization.updateDSTOffsetStateLocked]'s
+// outcome at now without its effects: the state it answers and the list
+// it leaves — the expired entries dropped, an entry expired before the
+// next starts at offset 0, none after the last one expired. dst is not
+// changed.
+func dstOffsetAt(dst []timesyncdef.DSTOffsetStruct, now uint64) (timeState, []timesyncdef.DSTOffsetStruct) {
+	if len(dst) == 0 {
+		return timeStateInvalid, dst
+	}
+	active, stopped := 0, true
+	for i := range dst {
+		if dst[i].ValidStarting <= now {
+			active, stopped = i, false
+		}
+	}
+	if stopped {
+		return timeStateStopped, dst
+	}
+	cur := dst[active]
+	if cur.Offset == 0 && cur.ValidUntil.Null {
+		return timeStateStopped, dst
+	}
+	if !cur.ValidUntil.Null && cur.ValidUntil.Value <= now {
+		if active+1 >= len(dst) {
+			return timeStateInvalid, nil
+		}
+		out := slices.Clone(dst)
+		previous := out[active].Offset
+		out[active].Offset = 0
+		if previous == 0 {
+			return timeStateStopped, out
+		}
+		return timeStateChanged, out
+	}
+	if active > 0 {
+		return timeStateChanged, dst[active:]
+	}
+	return timeStateActive, dst
+}
+
+// timeZoneOffsetAt is the offset of the time zone
+// [TimeSynchronization.updateTimeZoneStateLocked] leaves active at now:
+// the last entry whose validAt has passed, else the first.
+func timeZoneOffsetAt(tz []timesyncdef.TimeZoneStruct, now uint64) int64 {
+	active := 0
+	for i := range tz {
+		if tz[i].ValidAt != 0 && tz[i].ValidAt <= now {
+			active = i
+		}
+	}
+	return int64(tz[active].Offset)
+}
+
+// settleLocked is what chip's GetLocalTime does besides answering
+// (:874-911): the DST offset state updated — expired entries dropped and
+// stored, the table cleared with DSTTableEmpty when the last expired —
+// the time-zone state updated and stored with TimeZoneStatus, and
+// DSTStatus when the DST state changed. The transition timer runs it.
+// t.mu is held.
+func (t *TimeSynchronization) settleLocked(ctx context.Context, p *pending) {
+	now, ok := t.chipEpochMicros()
+	if !ok {
+		return
+	}
+	// Settled up to now whatever the states answer: a transition chip's
+	// read would leave standing (an empty DST list keeps the time zones
+	// unsettled) is not fired again.
+	t.settledAt = now
+	state := t.updateDSTOffsetStateLocked(ctx, p)
+	if state == timeStateInvalid {
+		return
+	}
 	if t.updateTimeZoneStateLocked(ctx) == timeStateChanged {
 		t.timeZoneStatusEventLocked(p)
 	}
-	if len(t.state.timeZone) == 0 || len(t.state.dstOffset) == 0 {
-		return 0, false
+	if len(t.state.timeZone) == 0 || len(t.state.dstOffset) == 0 || state != timeStateChanged {
+		return
 	}
-	tzOffset := int64(t.state.timeZone[0].Offset)
 	var dstOffset int64
 	if dst := t.state.dstOffset[0]; dst.ValidStarting <= now {
 		dstOffset = int64(dst.Offset)
 	}
-	rem := now % 1_000_000
-	sec := int64(now/1_000_000) + tzOffset + dstOffset //nolint:gosec // seconds since 2000 fit int64
-	if state == timeStateChanged {
-		t.dstStatusEvent(p, dstOffset != 0)
+	t.dstStatusEvent(p, dstOffset != 0)
+}
+
+// transitionMaxWait bounds the transition timer's wait: a transition
+// further away is re-evaluated after it, so no duration overflows and a
+// clock that jumped is read again.
+const transitionMaxWait = 24 * time.Hour
+
+// nextTransitionAtLocked is the earliest instant, in Matter epoch
+// microseconds, after the last settling (settledAt) at which a state
+// settleLocked reads moves: a time zone's validAt, a DST offset's
+// validStarting or validUntil; false when there is none. It may lie
+// before now: a transition the lists or a new UTC left behind.
+func (t *TimeSynchronization) nextTransitionAtLocked() (uint64, bool) {
+	var next uint64
+	found := false
+	consider := func(at uint64) {
+		if at > t.settledAt && (!found || at < next) {
+			next, found = at, true
+		}
 	}
-	return uint64(sec)*1_000_000 + rem, true //nolint:gosec // a local time after the epoch
+	for i := range t.state.timeZone {
+		if at := t.state.timeZone[i].ValidAt; at != 0 {
+			consider(at)
+		}
+	}
+	for i := range t.state.dstOffset {
+		consider(t.state.dstOffset[i].ValidStarting)
+		if u := t.state.dstOffset[i].ValidUntil; !u.Null {
+			consider(u.Value)
+		}
+	}
+	return next, found
+}
+
+// armTransitionLocked sets the transition timer to the next transition
+// ([TimeSynchronization.nextTransitionAtLocked]), replacing the one set;
+// none while the server is not started or the node has no UTC. It runs at
+// MatterStart, after SetTimeZone, SetDSTOffset and every change of the
+// node's UTC, and after each firing. t.mu is held.
+func (t *TimeSynchronization) armTransitionLocked() {
+	if t.transition != nil {
+		t.transition.Stop()
+		t.transition = nil
+	}
+	if !t.started {
+		return
+	}
+	now, ok := t.chipEpochMicros()
+	if !ok {
+		return
+	}
+	next, ok := t.nextTransitionAtLocked()
+	if !ok {
+		return
+	}
+	var wait time.Duration // a transition left behind is settled at once
+	if next > now {
+		wait = transitionMaxWait
+		if d := next - now; d < uint64(transitionMaxWait/time.Microsecond) {
+			wait = time.Duration(d) * time.Microsecond //nolint:gosec // below transitionMaxWait
+		}
+	}
+	t.transition = clock.Or(t.clock.Load()).AfterFunc(wait, t.onTransition)
+}
+
+// onTransition is the transition timer's work: it settles the state at
+// the instant it fires — read again, not trusted from the wait — under
+// the server's own context, and sets the timer to the next transition.
+func (t *TimeSynchronization) onTransition() {
+	var p pending
+	t.mu.Lock()
+	if !t.started {
+		t.mu.Unlock()
+		return
+	}
+	t.settleLocked(t.lifeCtx, &p)
+	t.armTransitionLocked()
+	t.mu.Unlock()
+	t.flush(contract.OriginHostSet, &p)
+}
+
+// MatterStart implements [contract.Lifecycle]: the first start loads the
+// stored state, as chip's Startup does (:333-353); every start settles
+// what passed while the server was not running and sets the transition
+// timer. Idempotent while started.
+func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
+	var p pending
+	t.mu.Lock()
+	if t.started {
+		t.mu.Unlock()
+		return nil
+	}
+	if !t.loaded {
+		t.loadLocked(ctx)
+	}
+	t.started = true
+	t.life.Start()
+	t.lifeCtx, _ = t.life.Detach(ctx) // life.Close ends it
+	t.settleLocked(t.lifeCtx, &p)
+	t.armTransitionLocked()
+	t.mu.Unlock()
+	t.flush(contract.OriginHostSet, &p)
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: the transition timer is
+// stopped, and a firing that already began finds the server closed. The
+// next MatterStart sets it again; the loaded state stays.
+func (t *TimeSynchronization) MatterClose(ctx context.Context) error {
+	t.mu.Lock()
+	t.started = false
+	t.armTransitionLocked()
+	t.mu.Unlock()
+	return t.life.Close(ctx)
 }
 
 // readFeatureLocked reads the features' attributes (:250-331); false for
@@ -694,6 +895,8 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	var p pending
 	t.mu.Lock()
 	defer func() {
+		t.settledAt = 0
+		t.armTransitionLocked()
 		t.mu.Unlock()
 		t.flush(contract.OriginFrom(ctx), &p)
 	}()
@@ -794,6 +997,8 @@ func (t *TimeSynchronization) handleSetDSTOffset(ctx context.Context, fields any
 	var p pending
 	t.mu.Lock()
 	defer func() {
+		t.settledAt = 0
+		t.armTransitionLocked()
 		t.mu.Unlock()
 		t.flush(contract.OriginFrom(ctx), &p)
 	}()

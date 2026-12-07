@@ -6962,6 +6962,29 @@ from the request constraint before chip's RESOURCE_EXHAUSTED check
 default delegate; no DSTTableEmpty at startup, since the emitter attaches
 after construction.
 
+Transitions by timer, not in the read (decision A37, W4/B6 Fable
+reading). chip settles the time-zone and DST transitions in the LocalTime
+read (`:306-315` → `GetLocalTime` `:874-911`): `UpdateDSTOffsetState`
+(`:951-1007`) cuts and stores the list (`StoreDSTOffset` `:1002`) or clears
+it (`ClearDSTOffset` `:988`, store and DSTTableEmpty `:824-828`),
+`UpdateTimeZoneState` (`:913-949`) cuts and stores the time zones
+(`StoreTimeZone` `:944`), and the read emits TimeZoneStatus and DSTStatus
+(`:889`, `:908`); it has no timer, so outside the read only the commands
+move the state, and a transition is noticed and reported at the next
+LocalTime read. Here the LocalTime read answers what chip's read answers
+at that instant from memory and changes nothing; the stored state loads
+at `MatterStart`, as chip loads it at `Startup` (`:333-353`), not in the
+constructor; and a timer under the server's own context does the
+bookkeeping chip's read does — the cut, the store and the three events —
+set at `MatterStart` to the next `validAt`, `validStarting` or
+`validUntil`, set again after `SetTimeZone`, `SetDSTOffset` and every
+change of the node's UTC (`SetUTCTime`, the time client), re-evaluated
+when it fires, and stopped by `MatterClose`. The difference from chip is
+the moment only: the events come at the transition, never later than
+chip's read would bring them. Transitions passed while the server did not
+run are settled at `MatterStart`, before the bridge attaches the event
+emitter, so they store but emit nothing (the startup edge above).
+
 The node's UTC is a served source (owner decision 2026-11-06, phase 39,
 replacing the decision of 2026-10-28 that SetUTCTime answers chip's
 statuses without setting the clock): every server, with or without
@@ -9696,7 +9719,7 @@ The update attempts of one fabric's requestors are capped at 16 running attempts
 
 ### BD-chip-TimeSync-StateBeforePersist — a time-zone or DST transition moves the state before it is stored, as connectedhomeip
 
-Under the Ahead row of `BD-chip-TimeSynchronization-Features`. On the read path a time-zone or DST transition moves the state before it is stored, and a failed store leaves the stored list behind and the transition unreported, as connectedhomeip moves the state first and answers kInvalid on a failed store (`src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:936`, `:940-945` time zone — `StoreTimeZone` `:944`; `:998-1004` DST — `StoreDSTOffset` `:1002`, at `6170af84`). Kept: chip's order (`cluster/core/time_synchronization_features.go`). Review II, R2-P6-store-1266.
+Under the Ahead row of `BD-chip-TimeSynchronization-Features`. On the transition path (chip's read path; here the transition timer, decision A37) a time-zone or DST transition moves the state before it is stored, and a failed store leaves the stored list behind and the transition unreported, as connectedhomeip moves the state first and answers kInvalid on a failed store (`src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:936`, `:940-945` time zone — `StoreTimeZone` `:944`; `:998-1004` DST — `StoreDSTOffset` `:1002`, at `6170af84`). Kept: chip's order (`cluster/core/time_synchronization_features.go`). Review II, R2-P6-store-1266.
 
 Review II, run 4 (R4-store-4152, R4-store-4151): SetTrustedTimeSource reports its change only once the store took it, as connectedhomeip (`src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:571-593`, `NotifyAttributeChangedIfSuccess` `:592`; `src/app/server-cluster/DefaultServerCluster.cpp:135-144`), and as there memory moves first and a refused store still answers SUCCESS (`TimeSynchronizationCluster.cpp:575`, `:1138-1158`). At a fabric's removal chip clears the removed fabric's source and ignores the store error (`:1020-1028`), all at `6170af84`; here a refused store stays owed — `MatterHeldFabrics` keeps listing the fabric and the next drop stores again — so a restart does not load the removed fabric's source, the module's own (`cluster/core/time_synchronization_features.go`). Pinned by `TestSetTrustedTimeSourceRefusedStoreReportsNothing`, `TestTimeSyncDropRefusedStoreStaysOwed`.
 

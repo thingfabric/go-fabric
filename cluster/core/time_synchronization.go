@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
 // TimeSynchronization is the Matter TimeSynchronization cluster (0x0038).
@@ -44,11 +45,25 @@ type TimeSynchronization struct {
 	// configuration.
 	inst *specserver.Elements
 	cfg  TimeSynchronizationConfig
-	// mu guards state.
+	// mu guards state, loaded, started, transition and lifeCtx.
 	mu      sync.Mutex
 	state   timeSyncState
 	changes cluster.AttributeChanges
 	events  specserver.Events
+	// loaded is set once MatterStart loaded the stored state; started
+	// while the server runs, between MatterStart and MatterClose.
+	loaded, started bool
+	// transition is the timer of the next time-zone or DST transition
+	// ([TimeSynchronization.armTransitionLocked]); lifeCtx, the server's
+	// own context from life, is the context its work runs under.
+	transition clock.Timer
+	life       serverlife.Life
+	lifeCtx    context.Context
+	// settledAt is the instant, in Matter epoch microseconds, the last
+	// settleLocked ran at: a transition at or before it is settled. A
+	// change of the lists or of the node's UTC resets it to 0, so a
+	// transition it left behind is settled at once.
+	settledAt uint64
 }
 
 // SetClock sets the clock the node's UTC runs on; nil is [clock.System].
@@ -177,6 +192,7 @@ var (
 	_ contract.EventReceiver           = (*TimeSynchronization)(nil)
 	_ contract.AttributeChangeNotifier = (*TimeSynchronization)(nil)
 	_ contract.FabricScopedState       = (*TimeSynchronization)(nil)
+	_ contract.Lifecycle               = (*TimeSynchronization)(nil)
 )
 
 // MatterRead implements [contract.ClusterServer]. UTCTime is

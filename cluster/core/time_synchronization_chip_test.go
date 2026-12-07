@@ -143,6 +143,12 @@ func tsServer(t *testing.T, cfg core.TimeSynchronizationConfig) (*core.TimeSynch
 	srv.SetClock(clk)
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
+	// Started as the bridge starts a mounted server: the stored state
+	// loads and the transition timer runs on clk.
+	if err := srv.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
 	return srv, rec, clk
 }
 
