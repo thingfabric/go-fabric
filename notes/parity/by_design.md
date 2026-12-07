@@ -1863,6 +1863,18 @@ implementation wave.
 
 ---
 
+### BD-Matter-NonPASEZeroNodeIsNoOne — a session that is not PASE and names no peer node is no one
+
+**Go path:** `bridge/subject.go` — `sessionSubject`; `internal/caseauth/caseauth.go` — `IsCASE`; `client/interaction/handler.go` — the refusal of a session without a CASE subject.
+
+**matter.js:** a peer node id of 0 is the PASE branch of the subject resolution (`packages/protocol/src/action/server/FabricAccessControl.ts:320-327` at db91886c); a node subject without a fabric is refused (`:337-341`). A non-PASE session with node id 0 does not arise there as a separate case.
+
+**Go:** a session that the PASE resolver does not answer as PASE and that names no fabric in 1..254 or no peer node (node id 0) becomes the zero `contract.Subject` — no one — and every gate refuses it (`BD-Matter-MissingSubjectIsNoOne`). The fabric condition mirrors matter.js; the node-id condition outside PASE is this module's rule, stricter than matter.js, in line with connectedhomeip leaving the descriptor at `kNone` (`src/access/SubjectDescriptor.h:35-36` at 6170af84).
+
+**Rationale:** an operational CASE session always carries a non-zero peer node id; a session that claims to be CASE without one is malformed, and treating it as a CASE subject would match ACEs with an empty subject list instead of refusing it — the stricter rule keeps the security path fail-closed. Owner decision 2026-12-07 (wizard, B7 N3).
+
+---
+
 ### BD-Matter-ChunkedWriteAuthorizedOnce — a chunked list write is authorized once, against the ACL it began with
 
 **Go path:** `im/write.go` — `HandleWriteRequest` (`lastWritten`, `WriteTransaction`); `bridge/exchange_routing.go` — `writeTransaction`.

@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1888,
+    "line": 1892,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2141,
+    "line": 2145,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2148,
+    "line": 2152,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2186,
+    "line": 2190,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3193,
+    "line": 3211,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1194,
+    "line": 1196,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -1325,7 +1325,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 353,
+    "line": 368,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -1334,7 +1334,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 511,
+    "line": 526,
     "citation": "OperationalCredentialsServer.ts:247-252",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "identifier": "addNoc",
@@ -3073,7 +3073,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1960,
+    "line": 1973,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
