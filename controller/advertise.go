@@ -40,7 +40,7 @@ type Advertise struct {
 // port, through adv (mdns.NewResponder when nil, then closed by
 // [Controller.Close]). The instance id is 8 random bytes, as matter.js's
 // MdnsAdvertiser.createInstanceId (MdnsAdvertiser.ts:102-104).
-func (c *Controller) advertise(ctx context.Context, a Advertise, adv mdns.Advertiser, vendor datatype.VendorID) error {
+func (c *Controller) advertise(ctx context.Context, a Advertise, adv Advertiser, vendor datatype.VendorID) error {
 	adv = c.openAdvertiser(adv)
 	if a.VendorID == 0 {
 		a.VendorID = vendor
@@ -63,7 +63,7 @@ func (c *Controller) advertise(ctx context.Context, a Advertise, adv mdns.Advert
 // openAdvertiser is the controller's advertiser: adv when given, else a
 // responder of its own that Close closes (mdns.NewResponder); opened once
 // for every record the controller publishes.
-func (c *Controller) openAdvertiser(adv mdns.Advertiser) mdns.Advertiser {
+func (c *Controller) openAdvertiser(adv Advertiser) Advertiser {
 	if c.adv != nil {
 		return c.adv
 	}

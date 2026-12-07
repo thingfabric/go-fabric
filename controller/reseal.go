@@ -36,7 +36,7 @@ import (
 // may write the file: a running controller holds the old sealer. db must
 // carry the schemas a New applied. There is no unseal: the way back to a
 // clear database is a restore or a factory reset ([Controller.Erase]).
-func Reseal(ctx context.Context, db *sql.DB, old, next store.Sealer) error {
+func Reseal(ctx context.Context, db *sql.DB, old, next Sealer) error {
 	if old == nil || next == nil {
 		return errors.New("controller: Reseal: nil Sealer")
 	}

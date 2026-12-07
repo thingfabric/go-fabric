@@ -8,10 +8,8 @@ import (
 	"errors"
 	"time"
 
-	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
@@ -49,7 +47,7 @@ type OTAConfig struct {
 	// in-memory store without ledgers, which finds only the images the
 	// host stores in it — a local one is offered only with
 	// AllowLocalImages, a test-net one only with AllowTestImages.
-	Images *softwareupdate.Images
+	Images *OTAImages
 	// AllowTestImages, AllowLocalImages, UpdateCheck,
 	// AnnounceAsDefaultProvider, AnnouncementInterval, MaxBDXBlockSize,
 	// BDXAdditionalMrpDelay and ApplyDelay are the manager's. AllowTestImages offers test-net images,
@@ -57,7 +55,7 @@ type OTAConfig struct {
 	// [softwareupdate.ModeLocal]; neither implies the other.
 	AllowTestImages           bool
 	AllowLocalImages          bool
-	UpdateCheck               softwareupdate.CheckPolicy
+	UpdateCheck               OTACheckPolicy
 	AnnounceAsDefaultProvider bool
 	AnnouncementInterval      time.Duration
 	MaxBDXBlockSize           uint16
@@ -73,7 +71,7 @@ type OTAConfig struct {
 	// consent needs consent for; nil answers Unknown, which declines. The
 	// manager's events — an update available, applying, done or failed,
 	// each status the provider reports — reach [SoftwareUpdates.Observe].
-	RequestConsent func(ctx context.Context, p exchange.PeerAddress, req otasoftwareupdateprovider.QueryImageRequest, d softwareupdate.AvailableDetails) (core.OTAConsentState, time.Duration)
+	RequestConsent func(ctx context.Context, p client.PeerAddress, req otasoftwareupdateprovider.QueryImageRequest, d OTAAvailableDetails) (OTAConsentState, time.Duration)
 }
 
 // openOTA builds the update manager and the provider server, which
@@ -87,7 +85,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	mgr, err := updates.New(updates.Config{
 		Registry: c.reg, Images: images, FabricIndex: c.fabricIndex(), ProviderNodeID: c.fabric.RootNodeID, ProviderEndpoint: OTAProviderEndpoint,
 		VendorID: c.fabric.RootVendorID, Armer: c.armer,
-		SessionID: func(p exchange.PeerAddress) (datatype.SessionID, bool) {
+		SessionID: func(p client.PeerAddress) (datatype.SessionID, bool) {
 			peers := c.live.peers.Load()
 			if peers == nil {
 				return 0, false
@@ -158,7 +156,7 @@ func (c *Controller) SoftwareUpdates() *SoftwareUpdates {
 
 // BDX is the provider's BDX responder, the transfers a node downloads an
 // image through; nil without [Config.OTA] and once Close has begun.
-func (c *Controller) BDX() *bdx.Responder {
+func (c *Controller) BDX() *BDXResponder {
 	st, _ := c.open()
 	return st.bdx
 }
@@ -166,7 +164,7 @@ func (c *Controller) BDX() *bdx.Responder {
 // otaNodeDeleted hands the update manager's NodeDeleted for p to a
 // goroutine Close waits for, within its ctx (otaHandoffs); nothing once
 // Close began to close the manager.
-func (c *Controller) otaNodeDeleted(p exchange.PeerAddress) {
+func (c *Controller) otaNodeDeleted(p client.PeerAddress) {
 	m := c.ota.Load()
 	if m == nil {
 		return
@@ -191,7 +189,7 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 		// as handlePeerShutdown with that session does
 		// (RebootResubscribeArmer.ts:156-159, SessionManager.ts:722-735 at
 		// db91886c) — whatever their creation times.
-		ClosePeerSessionsRegisteredBefore: func(p exchange.PeerAddress, keep peer.ArmerSession) {
+		ClosePeerSessionsRegisteredBefore: func(p client.PeerAddress, keep peer.ArmerSession) {
 			mgr := c.live.mgr.Load()
 			as, ok := keep.(armerSession)
 			if mgr == nil || !ok {
@@ -216,12 +214,12 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 		// The armer's timers run on the clock's goroutines, which Close does
 		// not wait for: each reads the component it reaches from live and
 		// skips once Close cleared it (review II, R2-P6-conc-2305).
-		PeerLost: func(p exchange.PeerAddress) {
+		PeerLost: func(p client.PeerAddress) {
 			if mgr := c.live.mgr.Load(); mgr != nil {
 				mgr.HandlePeerLossBefore(p, errRebootReturnTimeout, nil)
 			}
 		},
-		CloseSubscriptions: func(p exchange.PeerAddress) {
+		CloseSubscriptions: func(p client.PeerAddress) {
 			if subs := c.live.subs.Load(); subs != nil {
 				subs.CloseForPeer(p)
 			}
@@ -276,8 +274,8 @@ type armerSession struct {
 	c *Controller
 }
 
-func (a armerSession) Peer() exchange.PeerAddress {
-	return exchange.PeerAddress{FabricIndex: a.s.FabricIndex(), NodeID: a.s.PeerNodeID()}
+func (a armerSession) Peer() client.PeerAddress {
+	return client.PeerAddress{FabricIndex: a.s.FabricIndex(), NodeID: a.s.PeerNodeID()}
 }
 func (a armerSession) Initiator() bool      { return a.c.initiated(a.s) }
 func (a armerSession) CreatedAt() time.Time { return a.s.CreatedAt() }
