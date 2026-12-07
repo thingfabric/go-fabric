@@ -27,25 +27,25 @@ func TestFurtherConcentrationServers(t *testing.T) {
 		mk   func(contract.FloatMeasurementSource) contract.ClusterServer
 	}{
 		{"CO", 0x040C, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewCOConcentrationServer(f)
+			return mustServer(measurement.NewCOConcentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 		{"NO2", 0x0413, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewNO2ConcentrationServer(f)
+			return mustServer(measurement.NewNO2Concentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 		{"Ozone", 0x0415, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewOzoneConcentrationServer(f)
+			return mustServer(measurement.NewOzoneConcentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 		{"Formaldehyde", 0x042B, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewFormaldehydeConcentrationServer(f)
+			return mustServer(measurement.NewFormaldehydeConcentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 		{"PM1", 0x042C, 4, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewPM1ConcentrationServer(f)
+			return mustServer(measurement.NewPM1Concentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 		{"TVOC", 0x042E, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewTVOCConcentrationServer(f)
+			return mustServer(measurement.NewTVOCConcentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 		{"Radon", 0x042F, 7, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return measurement.NewRadonConcentrationServer(f)
+			return mustServer(measurement.NewRadonConcentration(measurement.ConcentrationConfig{Source: f}))
 		}},
 	}
 	for _, tc := range cases {

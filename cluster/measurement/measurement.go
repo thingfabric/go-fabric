@@ -18,6 +18,7 @@ package measurement
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -107,7 +108,7 @@ const (
 	// "BAT" (unconditionally mandatory once the BAT feature is set);
 	// BatPercentRemaining above is conformance "[BAT]" (optional even
 	// with BAT set) — only advertised by [PowerSourceServer] instances
-	// constructed via [NewPowerSourceServerFromFloat].
+	// constructed via [BatteryPercentRemaining].
 	attrPwrWiredCurrentType     = psdef.AttrWiredCurrentType // WIRED: mandatory, quality F
 	attrPwrBatChargeLevel       = psdef.AttrBatChargeLevel
 	attrPwrBatReplacementNeeded = psdef.AttrBatReplacementNeeded
@@ -271,9 +272,15 @@ type TemperatureServer struct {
 	src contract.FloatMeasurementSource
 }
 
-// NewTemperatureServer wraps src.
-func NewTemperatureServer(src contract.FloatMeasurementSource) *TemperatureServer {
-	return &TemperatureServer{src: src}
+// TemperatureConfig carries the construction parameters of [NewTemperature].
+type TemperatureConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewTemperature wraps cfg.Source.
+func NewTemperature(cfg TemperatureConfig) (*TemperatureServer, error) {
+	return &TemperatureServer{src: cfg.Source}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -362,9 +369,15 @@ type HumidityServer struct {
 // Compile-time assertion: HumidityServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*HumidityServer)(nil)
 
-// NewHumidityServer constructs a HumidityServer backed by src.
-func NewHumidityServer(src contract.FloatMeasurementSource) *HumidityServer {
-	return &HumidityServer{src: src}
+// HumidityConfig carries the construction parameters of [NewHumidity].
+type HumidityConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewHumidity constructs a HumidityServer backed by cfg.Source.
+func NewHumidity(cfg HumidityConfig) (*HumidityServer, error) {
+	return &HumidityServer{src: cfg.Source}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -445,9 +458,15 @@ type IlluminanceServer struct {
 // Compile-time assertion: IlluminanceServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*IlluminanceServer)(nil)
 
-// NewIlluminanceServer constructs an IlluminanceServer backed by src.
-func NewIlluminanceServer(src contract.FloatMeasurementSource) *IlluminanceServer {
-	return &IlluminanceServer{src: src}
+// IlluminanceConfig carries the construction parameters of [NewIlluminance].
+type IlluminanceConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewIlluminance constructs an IlluminanceServer backed by cfg.Source.
+func NewIlluminance(cfg IlluminanceConfig) (*IlluminanceServer, error) {
+	return &IlluminanceServer{src: cfg.Source}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -536,9 +555,15 @@ type PressureServer struct {
 // Compile-time assertion: PressureServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*PressureServer)(nil)
 
-// NewPressureServer constructs a PressureServer backed by src.
-func NewPressureServer(src contract.FloatMeasurementSource) *PressureServer {
-	return &PressureServer{src: src}
+// PressureConfig carries the construction parameters of [NewPressure].
+type PressureConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewPressure constructs a PressureServer backed by cfg.Source.
+func NewPressure(cfg PressureConfig) (*PressureServer, error) {
+	return &PressureServer{src: cfg.Source}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -643,9 +668,15 @@ type BooleanStateServer struct {
 // Compile-time assertion: BooleanStateServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*BooleanStateServer)(nil)
 
-// NewBooleanStateServer constructs a BooleanStateServer backed by src.
-func NewBooleanStateServer(src contract.BoolMeasurementSource) *BooleanStateServer {
-	return &BooleanStateServer{src: src}
+// BooleanStateConfig carries the construction parameters of [NewBooleanState].
+type BooleanStateConfig struct {
+	// Source is the reading the server projects.
+	Source contract.BoolMeasurementSource
+}
+
+// NewBooleanState constructs a BooleanStateServer backed by cfg.Source.
+func NewBooleanState(cfg BooleanStateConfig) (*BooleanStateServer, error) {
+	return &BooleanStateServer{src: cfg.Source}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -742,9 +773,15 @@ var (
 	_ contract.ClusterDataVersion = (*OccupancySensingServer)(nil)
 )
 
-// NewOccupancySensingServer constructs an OccupancySensingServer backed by src.
-func NewOccupancySensingServer(src contract.BoolMeasurementSource) *OccupancySensingServer {
-	return &OccupancySensingServer{src: src}
+// OccupancySensingConfig carries the construction parameters of [NewOccupancySensing].
+type OccupancySensingConfig struct {
+	// Source is the reading the server projects.
+	Source contract.BoolMeasurementSource
+}
+
+// NewOccupancySensing constructs an OccupancySensingServer backed by cfg.Source.
+func NewOccupancySensing(cfg OccupancySensingConfig) (*OccupancySensingServer, error) {
+	return &OccupancySensingServer{src: cfg.Source}, nil
 }
 
 // OccupancyFeatures is the OccupancySensing FeatureMap of a selection:
@@ -930,18 +967,23 @@ func (s *ElectricalPowerServer) inst() *specserver.Elements {
 // Compile-time assertion: ElectricalPowerServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*ElectricalPowerServer)(nil)
 
-// NewElectricalPowerServer wraps src. Voltage / ActiveCurrent / Frequency
-// read as null — use [NewElectricalPowerServerFromReadings] for a source that
-// carries them.
-func NewElectricalPowerServer(src contract.FloatMeasurementSource) *ElectricalPowerServer {
-	return &ElectricalPowerServer{src: src, dc: directCurrent(src)}
+// ElectricalPowerConfig carries the construction parameters of
+// [NewElectricalPower].
+type ElectricalPowerConfig struct {
+	// Source is the ActivePower reading; a source that states direct
+	// current ([contract.ElectricalCurrentSource]) makes the server DIRC.
+	Source contract.FloatMeasurementSource
+	// Readings, when set, answers Voltage, ActiveCurrent and Frequency —
+	// a consolidated electrical group, usually the Source itself; without
+	// it the three read as null.
+	Readings contract.ElectricalReadings
 }
 
-// NewElectricalPowerServerFromReadings wraps a consolidated electrical group,
-// so all four ElectricalPowerMeasurement readings the host provides reach
-// the cluster instead of only ActivePower.
-func NewElectricalPowerServerFromReadings(r ElectricalReadingsSource) *ElectricalPowerServer {
-	return &ElectricalPowerServer{src: r, readings: r, dc: directCurrent(r)}
+// NewElectricalPower wraps cfg.Source, and cfg.Readings when set, so all
+// four ElectricalPowerMeasurement readings the host provides reach the
+// cluster.
+func NewElectricalPower(cfg ElectricalPowerConfig) (*ElectricalPowerServer, error) {
+	return &ElectricalPowerServer{src: cfg.Source, readings: cfg.Readings, dc: directCurrent(cfg.Source)}, nil
 }
 
 // ElectricalReadingsSource is a consolidated electrical group: the typed
@@ -1130,9 +1172,15 @@ type ElectricalEnergyServer struct {
 // Compile-time assertion: ElectricalEnergyServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*ElectricalEnergyServer)(nil)
 
-// NewElectricalEnergyServer wraps src.
-func NewElectricalEnergyServer(src contract.FloatMeasurementSource) *ElectricalEnergyServer {
-	return &ElectricalEnergyServer{src: src}
+// ElectricalEnergyConfig carries the construction parameters of [NewElectricalEnergy].
+type ElectricalEnergyConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewElectricalEnergy wraps cfg.Source.
+func NewElectricalEnergy(cfg ElectricalEnergyConfig) (*ElectricalEnergyServer, error) {
+	return &ElectricalEnergyServer{src: cfg.Source}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -1275,12 +1323,21 @@ type AirQualityServer struct {
 // Compile-time assertion: AirQualityServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*AirQualityServer)(nil)
 
-// NewAirQualityServer constructs an AirQualityServer that grades src's
-// readings on the guideline scale for class, into the grades src's
-// [contract.ConcentrationSelection] serves.
-func NewAirQualityServer(class contract.MeasurementClass, src contract.FloatMeasurementSource) *AirQualityServer {
-	levels := concentrationSelectionOf(src).AirQuality
-	return &AirQualityServer{src: src, class: class, levels: levels, inst: airQualityInsts[levels]}
+// AirQualityConfig carries the construction parameters of
+// [NewAirQuality].
+type AirQualityConfig struct {
+	// Class is the pollutant whose guideline scale grades the readings.
+	Class contract.MeasurementClass
+	// Source is the concentration reading the server grades.
+	Source contract.FloatMeasurementSource
+}
+
+// NewAirQuality constructs an AirQualityServer that grades cfg.Source's
+// readings on the guideline scale for cfg.Class, into the grades the
+// source's [contract.ConcentrationSelection] serves.
+func NewAirQuality(cfg AirQualityConfig) (*AirQualityServer, error) {
+	levels := concentrationSelectionOf(cfg.Source).AirQuality
+	return &AirQualityServer{src: cfg.Source, class: cfg.Class, levels: levels, inst: airQualityInsts[levels]}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -1363,10 +1420,24 @@ type concentrationServer struct {
 	inst      *specserver.Elements
 }
 
-// newConcentrationServer binds def to src's selection.
-func newConcentrationServer(src contract.FloatMeasurementSource, def *spec.Cluster, unit uint8) concentrationServer {
+// ConcentrationConfig carries the construction parameters of the ten
+// concentration servers ([NewCO2Concentration] and its siblings).
+type ConcentrationConfig struct {
+	// Source is the concentration reading, with the selection it states
+	// ([contract.ConcentrationSelectionSource]).
+	Source contract.FloatMeasurementSource
+}
+
+// bind binds c to def and src's selection; a selection the definition
+// refuses is the definition's error.
+func (c *concentrationServer) bind(src contract.FloatMeasurementSource, def *spec.Cluster, unit uint8) error {
 	sel := concentrationSelectionOf(src)
-	return concentrationServer{src: src, clusterID: def.ID, unit: unit, sel: sel, inst: concInstance(def, sel)}
+	inst, err := concInstance(def, sel)
+	if err != nil {
+		return err
+	}
+	c.src, c.clusterID, c.unit, c.sel, c.inst = src, def.ID, unit, sel, inst
+	return nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -1470,9 +1541,14 @@ type CO2ConcentrationServer struct{ concentrationServer }
 // Compile-time assertion: CO2ConcentrationServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*CO2ConcentrationServer)(nil)
 
-// NewCO2ConcentrationServer constructs a CO2ConcentrationServer backed by src.
-func NewCO2ConcentrationServer(src contract.FloatMeasurementSource) *CO2ConcentrationServer {
-	return &CO2ConcentrationServer{newConcentrationServer(src, co2def.Definition, concUnitPPM)}
+// NewCO2Concentration constructs a CO2ConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewCO2Concentration(cfg ConcentrationConfig) (*CO2ConcentrationServer, error) {
+	s := &CO2ConcentrationServer{}
+	if err := s.bind(cfg.Source, co2def.Definition, concUnitPPM); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // PM25ConcentrationServer projects a [contract.FloatMeasurementSource]
@@ -1484,9 +1560,14 @@ type PM25ConcentrationServer struct{ concentrationServer }
 // Compile-time assertion: PM25ConcentrationServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*PM25ConcentrationServer)(nil)
 
-// NewPM25ConcentrationServer constructs a PM25ConcentrationServer backed by src.
-func NewPM25ConcentrationServer(src contract.FloatMeasurementSource) *PM25ConcentrationServer {
-	return &PM25ConcentrationServer{newConcentrationServer(src, pm25def.Definition, concUnitMicroGramPerCubicMeter)}
+// NewPM25Concentration constructs a PM25ConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewPM25Concentration(cfg ConcentrationConfig) (*PM25ConcentrationServer, error) {
+	s := &PM25ConcentrationServer{}
+	if err := s.bind(cfg.Source, pm25def.Definition, concUnitMicroGramPerCubicMeter); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // PM10ConcentrationServer projects a [contract.FloatMeasurementSource]
@@ -1498,9 +1579,14 @@ type PM10ConcentrationServer struct{ concentrationServer }
 // Compile-time assertion: PM10ConcentrationServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*PM10ConcentrationServer)(nil)
 
-// NewPM10ConcentrationServer constructs a PM10ConcentrationServer backed by src.
-func NewPM10ConcentrationServer(src contract.FloatMeasurementSource) *PM10ConcentrationServer {
-	return &PM10ConcentrationServer{newConcentrationServer(src, pm10def.Definition, concUnitMicroGramPerCubicMeter)}
+// NewPM10Concentration constructs a PM10ConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, error) {
+	s := &PM10ConcentrationServer{}
+	if err := s.bind(cfg.Source, pm10def.Definition, concUnitMicroGramPerCubicMeter); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // --- PowerSource (0x002F) — battery or mains --------------------------
@@ -1510,8 +1596,8 @@ func NewPM10ConcentrationServer(src contract.FloatMeasurementSource) *PM10Concen
 // [contract.FloatMeasurementSource] (a derived battery-percentage
 // sensor, e.g. OperatingVoltageLevelSensor) onto a battery-flavoured
 // Matter PowerSource cluster. A server instance wraps exactly one of
-// the two — see [NewPowerSourceServer] and
-// [NewPowerSourceServerFromFloat].
+// the two — see [BatteryChargeLevel] and
+// [BatteryPercentRemaining].
 //
 // Bool source drives BatChargeLevel (conformance BAT, mandatory):
 //
@@ -1525,12 +1611,12 @@ func NewPM10ConcentrationServer(src contract.FloatMeasurementSource) *PM10Concen
 // — matter.js power-source-cluster.element.ts:68-71, id 0xc, uint8,
 // constraint "max 200", quality "X Q"): the source's 0-100 percentage
 // is converted to Matter's half-percent units (0..200) and only
-// advertised by instances built via [NewPowerSourceServerFromFloat] —
+// advertised by instances built via [BatteryPercentRemaining] —
 // a bool-source instance omits the attribute entirely rather than
 // reporting null forever, matching the optional conformance.
 //
 // A mains-powered device's source states [contract.PowerSourceSelection]
-// Wired ([NewWiredPowerSourceServer]): the Wired feature in place of
+// Wired ([WiredSupply]): the Wired feature in place of
 // Battery, as the model's "O.a" admits one of the two per cluster
 // (power-source-cluster.element.ts:24-25 at db91886c). It serves no
 // battery reading; its current type and its Description "Mains power" are
@@ -1545,7 +1631,7 @@ type PowerSourceServer struct {
 	cluster.DataVersionTracker
 	src      contract.BoolMeasurementSource
 	floatSrc contract.FloatMeasurementSource
-	// wired is a mains-powered source ([NewWiredPowerSourceServer]):
+	// wired is a mains-powered source ([WiredSupply]):
 	// feature WIRED, current its WiredCurrentType.
 	wired   bool
 	current contract.WiredCurrent
@@ -1562,27 +1648,65 @@ type PowerSourceServer struct {
 // Compile-time assertion: PowerSourceServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*PowerSourceServer)(nil)
 
-// NewPowerSourceServer wraps a boolean low-battery source. Serves
-// BatChargeLevel; BatPercentRemaining is not advertised (optional
-// conformance [BAT] — a bool source has no percentage to report).
-func NewPowerSourceServer(src contract.BoolMeasurementSource) *PowerSourceServer {
-	return &PowerSourceServer{src: src}
+// PowerSourceConfig carries the construction parameters of
+// [NewPowerSource].
+type PowerSourceConfig struct {
+	// Supply is what powers the device: [BatteryChargeLevel],
+	// [BatteryPercentRemaining] or [WiredSupply].
+	Supply PowerSupply
 }
 
-// NewPowerSourceServerFromFloat wraps a derived battery-percentage
-// source (e.g. OperatingVoltageLevelSensor). Serves BatPercentRemaining
-// from it; BatChargeLevel still reports OK — there is no boolean
-// low-battery signal to derive Warning from, mirroring MatterRead's
-// no-observation fallback for the bool path.
-func NewPowerSourceServerFromFloat(src contract.FloatMeasurementSource) *PowerSourceServer {
-	return &PowerSourceServer{floatSrc: src}
+// PowerSupply is the power a [PowerSourceServer] reports, one of three
+// variants that exclude each other: [BatteryChargeLevel],
+// [BatteryPercentRemaining] and [WiredSupply]. It is sealed: no other
+// package implements it.
+type PowerSupply interface{ powerSupply() }
+
+// BatteryChargeLevel is a battery with a boolean low-battery signal: the
+// server serves BatChargeLevel; BatPercentRemaining is not advertised
+// (optional conformance [BAT] — a bool source has no percentage to
+// report).
+type BatteryChargeLevel struct {
+	Source contract.BoolMeasurementSource
 }
 
-// NewWiredPowerSourceServer is a mains-powered device's power source: the
-// Wired feature, WiredCurrentType from current (AC for the zero value, as
+// BatteryPercentRemaining is a battery with a derived percentage (e.g. an
+// OperatingVoltageLevelSensor): the server serves BatPercentRemaining from
+// it; BatChargeLevel still reports OK — there is no boolean low-battery
+// signal to derive Warning from, mirroring MatterRead's no-observation
+// fallback for the bool path.
+type BatteryPercentRemaining struct {
+	Source contract.FloatMeasurementSource
+}
+
+// WiredSupply is a mains-powered device's power source: the Wired
+// feature, WiredCurrentType from Current (AC for the zero value, as
 // matter.js defaults it), Description "Mains power".
-func NewWiredPowerSourceServer(current contract.WiredCurrent) *PowerSourceServer {
-	return &PowerSourceServer{wired: true, current: current}
+type WiredSupply struct {
+	Current contract.WiredCurrent
+}
+
+func (BatteryChargeLevel) powerSupply()      {}
+func (BatteryPercentRemaining) powerSupply() {}
+func (WiredSupply) powerSupply()             {}
+
+// ErrNoSupply is [NewPowerSource]'s refusal of a configuration without a
+// Supply.
+var ErrNoSupply = errors.New("measurement: PowerSource needs a Supply")
+
+// NewPowerSource constructs the PowerSource server of cfg.Supply;
+// [ErrNoSupply] without one.
+func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
+	switch s := cfg.Supply.(type) {
+	case BatteryChargeLevel:
+		return &PowerSourceServer{src: s.Source}, nil
+	case BatteryPercentRemaining:
+		return &PowerSourceServer{floatSrc: s.Source}, nil
+	case WiredSupply:
+		return &PowerSourceServer{wired: true, current: s.Current}, nil
+	default:
+		return nil, ErrNoSupply
+	}
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
@@ -1658,7 +1782,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 			return nil, false
 		}
 		// s.src is nil on a float-constructed instance (see
-		// [NewPowerSourceServerFromFloat]) — there is no boolean low-battery
+		// [BatteryPercentRemaining]) — there is no boolean low-battery
 		// signal to derive Warning from, so it falls back to OK the same
 		// way an unobserved bool source does.
 		if s.src == nil {
@@ -1799,8 +1923,15 @@ type PowerTopologyServer struct {
 // Compile-time assertion: PowerTopologyServer satisfies MatterClusterDataVersion.
 var _ contract.ClusterDataVersion = (*PowerTopologyServer)(nil)
 
-// NewPowerTopologyServer returns the NODE-topology server.
-func NewPowerTopologyServer() *PowerTopologyServer { return &PowerTopologyServer{} }
+// PowerTopologyConfig carries the construction parameters of
+// [NewPowerTopology]; the server serves the NODE topology and takes
+// nothing yet.
+type PowerTopologyConfig struct{}
+
+// NewPowerTopology returns the NODE-topology server.
+func NewPowerTopology(PowerTopologyConfig) (*PowerTopologyServer, error) {
+	return &PowerTopologyServer{}, nil
+}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *PowerTopologyServer) MatterDataVersion() datatype.DataVersion { return s.Current() }

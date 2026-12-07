@@ -31,7 +31,7 @@ const (
 
 func TestTemperatureServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewTemperatureServer(fakeFloat{val: 22, obs: true})
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 22, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: want ok=true")
@@ -43,7 +43,7 @@ func TestTemperatureServer_MatterRead_FeatureMap(t *testing.T) {
 
 func TestTemperatureServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewTemperatureServer(fakeFloat{val: 22, obs: true})
+	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 22, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: want ok=true")
@@ -57,7 +57,7 @@ func TestTemperatureServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestHumidityServer_MatterRead_MinMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
+	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // attrMinMeasuredValue
 	if !ok || v == nil {
 		t.Fatalf("MinMeasuredValue: got (%v, %v)", v, ok)
@@ -66,7 +66,7 @@ func TestHumidityServer_MatterRead_MinMeasuredValue(t *testing.T) {
 
 func TestHumidityServer_MatterRead_MaxMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
+	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002) // attrMaxMeasuredValue
 	if !ok || v == nil {
 		t.Fatalf("MaxMeasuredValue: got (%v, %v)", v, ok)
@@ -75,7 +75,7 @@ func TestHumidityServer_MatterRead_MaxMeasuredValue(t *testing.T) {
 
 func TestHumidityServer_MatterRead_Tolerance(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
+	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003) // attrTolerance
 	if !ok || v == nil {
 		t.Fatalf("Tolerance: got (%v, %v)", v, ok)
@@ -84,7 +84,7 @@ func TestHumidityServer_MatterRead_Tolerance(t *testing.T) {
 
 func TestHumidityServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
+	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("FeatureMap: got (%v, %v)", v, ok)
@@ -93,7 +93,7 @@ func TestHumidityServer_MatterRead_FeatureMap(t *testing.T) {
 
 func TestHumidityServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewHumidityServer(fakeFloat{val: 50, obs: true})
+	s := mustServer(measurement.NewHumidity(measurement.HumidityConfig{Source: fakeFloat{val: 50, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -104,7 +104,7 @@ func TestHumidityServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestIlluminanceServer_MatterRead_MinMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewIlluminanceServer(fakeFloat{val: 100, obs: true})
+	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 100, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok || v == nil {
 		t.Fatalf("MinMeasuredValue: got (%v, %v)", v, ok)
@@ -113,7 +113,7 @@ func TestIlluminanceServer_MatterRead_MinMeasuredValue(t *testing.T) {
 
 func TestIlluminanceServer_MatterRead_MaxMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewIlluminanceServer(fakeFloat{val: 100, obs: true})
+	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 100, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok || v == nil {
 		t.Fatalf("MaxMeasuredValue: got (%v, %v)", v, ok)
@@ -122,7 +122,7 @@ func TestIlluminanceServer_MatterRead_MaxMeasuredValue(t *testing.T) {
 
 func TestIlluminanceServer_MatterRead_Tolerance(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewIlluminanceServer(fakeFloat{val: 100, obs: true})
+	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 100, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003) // attrTolerance
 	if !ok || v == nil {
 		t.Fatalf("Tolerance: got (%v, %v)", v, ok)
@@ -131,7 +131,7 @@ func TestIlluminanceServer_MatterRead_Tolerance(t *testing.T) {
 
 func TestIlluminanceServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewIlluminanceServer(fakeFloat{val: 100, obs: true})
+	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 100, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("FeatureMap: got (%v, %v)", v, ok)
@@ -140,7 +140,7 @@ func TestIlluminanceServer_MatterRead_FeatureMap(t *testing.T) {
 
 func TestIlluminanceServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewIlluminanceServer(fakeFloat{val: 100, obs: true})
+	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 100, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -152,7 +152,7 @@ func TestIlluminanceServer_MatterRead_ClusterRevision(t *testing.T) {
 // luxToMatter; ensure MatterRead doesn't panic.
 func TestIlluminanceServer_MatterRead_NearZeroLux(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewIlluminanceServer(fakeFloat{val: 0.0001, obs: true})
+	s := mustServer(measurement.NewIlluminance(measurement.IlluminanceConfig{Source: fakeFloat{val: 0.0001, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("near-zero lux: want ok=true")
@@ -164,7 +164,7 @@ func TestIlluminanceServer_MatterRead_NearZeroLux(t *testing.T) {
 
 func TestPressureServer_MatterRead_MinMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok || v == nil {
 		t.Fatalf("MinMeasuredValue: got (%v, %v)", v, ok)
@@ -173,7 +173,7 @@ func TestPressureServer_MatterRead_MinMeasuredValue(t *testing.T) {
 
 func TestPressureServer_MatterRead_MaxMeasuredValue(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok || v == nil {
 		t.Fatalf("MaxMeasuredValue: got (%v, %v)", v, ok)
@@ -182,7 +182,7 @@ func TestPressureServer_MatterRead_MaxMeasuredValue(t *testing.T) {
 
 func TestPressureServer_MatterRead_Tolerance(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003) // attrTolerance
 	if !ok || v == nil {
 		t.Fatalf("Tolerance: got (%v, %v)", v, ok)
@@ -191,7 +191,7 @@ func TestPressureServer_MatterRead_Tolerance(t *testing.T) {
 
 func TestPressureServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("FeatureMap: got (%v, %v)", v, ok)
@@ -200,7 +200,7 @@ func TestPressureServer_MatterRead_FeatureMap(t *testing.T) {
 
 func TestPressureServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -209,7 +209,7 @@ func TestPressureServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestPressureServer_MatterRead_Unknown(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 1013.25, obs: true}}))
 	_, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x9999)
 	if ok {
 		t.Fatal("unknown attr: want ok=false")
@@ -220,7 +220,7 @@ func TestPressureServer_MatterRead_Unknown(t *testing.T) {
 // returns (nil, true) from MatterRead for the measured value attribute.
 func TestPressureServer_MatterRead_Unobserved(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 0, obs: false})
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 0, obs: false}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // attrMeasuredValue
 	if !ok || v != nil {
 		t.Fatalf("unobserved: want (nil, true), got (%v, %v)", v, ok)
@@ -230,7 +230,7 @@ func TestPressureServer_MatterRead_Unobserved(t *testing.T) {
 // hPaToMatter: overflow/underflow paths via extreme pressures.
 func TestPressureServer_MatterRead_VeryHighPressure(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: 400000, obs: true}) // way above int16 max
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: 400000, obs: true}})) // way above int16 max
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("very high pressure: want ok=true")
@@ -240,7 +240,7 @@ func TestPressureServer_MatterRead_VeryHighPressure(t *testing.T) {
 
 func TestPressureServer_MatterRead_VeryLowPressure(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPressureServer(fakeFloat{val: -400000, obs: true}) // way below int16 min
+	s := mustServer(measurement.NewPressure(measurement.PressureConfig{Source: fakeFloat{val: -400000, obs: true}})) // way below int16 min
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("very low pressure: want ok=true")
@@ -252,7 +252,7 @@ func TestPressureServer_MatterRead_VeryLowPressure(t *testing.T) {
 
 func TestBooleanStateServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: true, obs: true})
+	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("FeatureMap: got (%v, %v)", v, ok)
@@ -263,7 +263,7 @@ func TestBooleanStateServer_MatterRead_FeatureMap(t *testing.T) {
 // server advertises, makes it mandatory ("CHGEVENT, O").
 func TestBooleanStateServer_MatterEvents(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: true, obs: true})
+	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
 	if got := s.MatterDescribe().Events; len(got) != 1 || got[0] != booldef.EventStateChange {
 		t.Fatalf("description Events = %v, want [StateChange]", got)
 	}
@@ -271,7 +271,7 @@ func TestBooleanStateServer_MatterEvents(t *testing.T) {
 
 func TestBooleanStateServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: true, obs: true})
+	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -280,7 +280,7 @@ func TestBooleanStateServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestBooleanStateServer_MatterRead_Unknown(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: true, obs: true})
+	s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: true, obs: true}}))
 	_, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x9999)
 	if ok {
 		t.Fatal("unknown attr: want ok=false")
@@ -291,7 +291,7 @@ func TestBooleanStateServer_MatterRead_Unknown(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_Unobserved(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: false})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: false, obs: false}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // attrOccupancy, not nullable
 	if !ok || v != uint8(0) {
 		t.Fatalf("unobserved: want (0, true), got (%v, %v)", v, ok)
@@ -300,7 +300,7 @@ func TestOccupancySensingServer_MatterRead_Unobserved(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_OccupancySensorType(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // attrOccupancySensorType
 	if !ok || v == nil {
 		t.Fatalf("OccupancySensorType: got (%v, %v)", v, ok)
@@ -309,7 +309,7 @@ func TestOccupancySensingServer_MatterRead_OccupancySensorType(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_OccupancySensorBmp(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002) // attrOccupancySensorBmp
 	if !ok || v == nil {
 		t.Fatalf("OccupancySensorBmp: got (%v, %v)", v, ok)
@@ -318,7 +318,7 @@ func TestOccupancySensingServer_MatterRead_OccupancySensorBmp(t *testing.T) {
 
 func TestOccupancySensingServer_MatterRead_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalClusterRevision)
 	if !ok || v == nil {
 		t.Fatalf("ClusterRevision: got (%v, %v)", v, ok)
@@ -327,7 +327,7 @@ func TestOccupancySensingServer_MatterRead_ClusterRevision(t *testing.T) {
 
 func TestOccupancySensingServer_MatterWrite_ReadOnly(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, nil); err == nil {
 		t.Error("MatterWrite: want non-nil error")
 	}
@@ -335,7 +335,7 @@ func TestOccupancySensingServer_MatterWrite_ReadOnly(t *testing.T) {
 
 func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
@@ -344,7 +344,7 @@ func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 
 func TestOccupancySensingServer_MatterReportable_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	if len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("description Reportable: want non-empty")
 	}
@@ -352,7 +352,7 @@ func TestOccupancySensingServer_MatterReportable_NonEmpty(t *testing.T) {
 
 func TestOccupancySensingServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	if len(s.MatterDescribe().Attributes) == 0 {
 		t.Error("description Attributes: want non-empty")
 	}
@@ -362,7 +362,7 @@ func TestOccupancySensingServer_MatterAttributes_NonEmpty(t *testing.T) {
 
 func TestCO2ConcentrationServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 400, obs: true})
+	s := mustServer(measurement.NewCO2Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 400, obs: true}}))
 	if len(s.MatterDescribe().Attributes) == 0 {
 		t.Error("CO2ConcentrationServer.description Attributes: want non-empty")
 	}
@@ -370,7 +370,7 @@ func TestCO2ConcentrationServer_MatterAttributes_NonEmpty(t *testing.T) {
 
 func TestPM25ConcentrationServer_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPM25ConcentrationServer(fakeFloat{val: 10, obs: true})
+	s := mustServer(measurement.NewPM25Concentration(measurement.ConcentrationConfig{Source: fakeFloat{val: 10, obs: true}}))
 	if len(s.MatterDescribe().Attributes) == 0 {
 		t.Error("PM25ConcentrationServer.description Attributes: want non-empty")
 	}
@@ -383,7 +383,7 @@ func TestPM25ConcentrationServer_MatterAttributes_NonEmpty(t *testing.T) {
 // the returned value is false (default safe state) with ok=true.
 func TestPowerSourceServer_MatterRead_BatReplacementNeeded_Unobserved(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: false})
+	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery, val: false, obs: false}}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F) // attrPwrBatReplacementNeeded
 	if !ok {
 		t.Fatal("BatReplacementNeeded unobserved: want ok=true")
@@ -407,7 +407,7 @@ func TestPowerSourceServer_MatterRead_BatReplacementNeeded_Unobserved(t *testing
 // from the FeatureMap.
 func TestOccupancySensingServer_MatterRead_FeatureMap(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
+	s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrGlobalFeatureMap)
 	if !ok || v == nil {
 		t.Fatalf("OccupancySensing FeatureMap: got (%v, %v)", v, ok)
@@ -432,7 +432,7 @@ func TestOccupancySensingServer_MatterRead_FeatureMap(t *testing.T) {
 
 func TestElectricalPowerServer_MatterRead_NumberOfMeasurementTypes(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500, obs: true})
+	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))
 	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // attrElPwrNumberOfMeasurementTypes
 	if !ok || v == nil {
 		t.Fatalf("NumberOfMeasurementTypes: got (%v, %v)", v, ok)
@@ -443,7 +443,7 @@ func TestElectricalPowerServer_MatterRead_NumberOfMeasurementTypes(t *testing.T)
 
 func TestElectricalPowerServer_MatterRead_Unknown(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500, obs: true})
+	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))
 	_, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x9999)
 	if ok {
 		t.Fatal("unknown attr: want ok=false")
@@ -452,7 +452,7 @@ func TestElectricalPowerServer_MatterRead_Unknown(t *testing.T) {
 
 func TestElectricalEnergyServer_MatterRead_Unknown(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 100, obs: true})
+	s := mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: fakeFloat{val: 100, obs: true}}))
 	_, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x9999)
 	if ok {
 		t.Fatal("unknown attr: want ok=false")
@@ -467,7 +467,7 @@ func TestElectricalEnergyServer_MatterRead_Unknown(t *testing.T) {
 // other measurement types implemented by this server").
 func TestElectricalPowerAccuracyPerServedType(t *testing.T) {
 	t.Parallel()
-	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500, obs: true})
+	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
 	list, ok := v.([]measurement.AccuracyStruct)
 	if !ok {

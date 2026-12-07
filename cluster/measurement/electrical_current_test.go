@@ -42,7 +42,7 @@ func TestElectricalPowerCurrentKind(t *testing.T) {
 		{"AC", acReadings{}, epmdef.FeatureAlternatingCurrent, 2, true},
 		{"DC", dcReadings{}, epmdef.FeatureDirectCurrent, 1, false},
 	} {
-		for _, s := range []*ElectricalPowerServer{NewElectricalPowerServerFromReadings(c.src), NewElectricalPowerServer(c.src)} {
+		for _, s := range []*ElectricalPowerServer{mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src, Readings: c.src})), mustServer(NewElectricalPower(ElectricalPowerConfig{Source: c.src}))} {
 			if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap); fm != uint32(c.feature) {
 				t.Errorf("%s: FeatureMap %v, want %d", c.name, fm, c.feature)
 			}

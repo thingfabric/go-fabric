@@ -177,7 +177,7 @@ func TestBooleanStateServerMeetsTheDetectorDeviceTypes(t *testing.T) {
 	for name, dt := range map[string]uint16{"WaterLeakDetector": 0x0043, "WaterFreezeDetector": 0x0041, "RainSensor": 0x0044} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			server := measurement.NewBooleanStateServer(measurementSource{contract.MeasurementContact})
+			server := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: measurementSource{contract.MeasurementContact}}))
 			wantKinds(t, bridgedViolations(t, Spec{
 				StableKey: StringKey(name), DeviceType: datatype.DeviceTypeID(dt), FriendlyName: name,
 				Source: deviceTypeSource{dt: datatype.DeviceTypeID(dt), servers: []contract.ClusterServer{server}},

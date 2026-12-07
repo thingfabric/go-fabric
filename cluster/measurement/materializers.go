@@ -41,19 +41,29 @@ import (
 
 func init() {
 	setMaterializer(contract.MeasurementTemperature, floatServer(
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewTemperatureServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewTemperature(TemperatureConfig{Source: f}))
+		},
 	))
 	setMaterializer(contract.MeasurementHumidity, floatServer(
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewHumidityServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewHumidity(HumidityConfig{Source: f}))
+		},
 	))
 	setMaterializer(contract.MeasurementIlluminance, floatServer(
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewIlluminanceServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewIlluminance(IlluminanceConfig{Source: f}))
+		},
 	))
 	setMaterializer(contract.MeasurementPressure, floatServer(
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewPressureServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPressure(PressureConfig{Source: f}))
+		},
 	))
 	setMaterializer(contract.MeasurementFlow, floatServer(
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewFlowServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewFlow(FlowConfig{Source: f}))
+		},
 	))
 
 	// The air-quality classes return two servers: the concentration
@@ -63,25 +73,35 @@ func init() {
 	// its rating thresholds from which pollutant it reports on.
 	setMaterializer(contract.MeasurementCO2, airQualityServers(
 		contract.MeasurementCO2,
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewCO2ConcentrationServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewCO2Concentration(ConcentrationConfig{Source: f}))
+		},
 	))
 	setMaterializer(contract.MeasurementPM25, airQualityServers(
 		contract.MeasurementPM25,
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewPM25ConcentrationServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPM25Concentration(ConcentrationConfig{Source: f}))
+		},
 	))
 	setMaterializer(contract.MeasurementPM10, airQualityServers(
 		contract.MeasurementPM10,
-		func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewPM10ConcentrationServer(f) },
+		func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPM10Concentration(ConcentrationConfig{Source: f}))
+		},
 	))
 	concentrationMaterializers() // the seven further concentration kinds (concentration.go)
 
 	booleanState := boolServer(
-		func(b contract.BoolMeasurementSource) contract.ClusterServer { return NewBooleanStateServer(b) },
+		func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewBooleanState(BooleanStateConfig{Source: b}))
+		},
 	)
 	setMaterializer(contract.MeasurementContact, booleanState)
 	setMaterializer(contract.MeasurementLeak, booleanState)
 	setMaterializer(contract.MeasurementOccupancy, boolServer(
-		func(b contract.BoolMeasurementSource) contract.ClusterServer { return NewOccupancySensingServer(b) },
+		func(b contract.BoolMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewOccupancySensing(OccupancySensingConfig{Source: b}))
+		},
 	))
 
 	setMaterializer(contract.MeasurementBattery, powerSourceServers)
@@ -95,24 +115,41 @@ func init() {
 // shape yields no cluster: the class says what the reading means, the
 // interface says whether it can be read at all, and only both together
 // make an endpoint honest.
-func floatServer(build func(contract.FloatMeasurementSource) contract.ClusterServer) contract.MeasurementMaterializer {
+func floatServer(build func(f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
 	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
 		f, ok := src.(contract.FloatMeasurementSource)
 		if !ok {
 			return nil
 		}
-		return []contract.ClusterServer{build(f)}
+		srv, err := build(f)
+		if err != nil {
+			return nil
+		}
+		return []contract.ClusterServer{srv}
 	}
 }
 
+// served is a constructor's server as a [contract.ClusterServer]: a
+// refused configuration is no server, never a typed nil.
+func served[T contract.ClusterServer](srv T, err error) (contract.ClusterServer, error) {
+	if err != nil {
+		return nil, err
+	}
+	return srv, nil
+}
+
 // boolServer is floatServer's counterpart for the boolean classes.
-func boolServer(build func(contract.BoolMeasurementSource) contract.ClusterServer) contract.MeasurementMaterializer {
+func boolServer(build func(b contract.BoolMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
 	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
 		b, ok := src.(contract.BoolMeasurementSource)
 		if !ok {
 			return nil
 		}
-		return []contract.ClusterServer{build(b)}
+		srv, err := build(b)
+		if err != nil {
+			return nil
+		}
+		return []contract.ClusterServer{srv}
 	}
 }
 
@@ -120,13 +157,21 @@ func boolServer(build func(contract.BoolMeasurementSource) contract.ClusterServe
 // concentration cluster, AirQuality first: the ServerList the assembler
 // derives preserves the order, and the AirQuality cluster is the one the
 // device type requires (R2-P6-doc-1464: the comment named the reverse).
-func airQualityServers(class contract.MeasurementClass, build func(contract.FloatMeasurementSource) contract.ClusterServer) contract.MeasurementMaterializer {
+func airQualityServers(class contract.MeasurementClass, build func(f contract.FloatMeasurementSource) (contract.ClusterServer, error)) contract.MeasurementMaterializer {
 	return func(src any, _ contract.MeasurementContext) []contract.ClusterServer {
 		f, ok := src.(contract.FloatMeasurementSource)
 		if !ok {
 			return nil
 		}
-		return []contract.ClusterServer{NewAirQualityServer(class, f), build(f)}
+		aq, err := NewAirQuality(AirQualityConfig{Class: class, Source: f})
+		if err != nil {
+			return nil
+		}
+		conc, err := build(f)
+		if err != nil {
+			return nil
+		}
+		return []contract.ClusterServer{aq, conc}
 	}
 }
 
@@ -150,17 +195,18 @@ func powerSourceServers(src any, mc contract.MeasurementContext) []contract.Clus
 	if ss, ok := src.(contract.PowerSourceSelectionSource); ok {
 		sel = ss.MatterPowerSourceSelection()
 	}
-	var ps *PowerSourceServer
+	var supply PowerSupply
 	switch s := src.(type) {
 	case contract.BoolMeasurementSource:
-		ps = NewPowerSourceServer(s)
+		supply = BatteryChargeLevel{Source: s}
 	case contract.FloatMeasurementSource:
-		ps = NewPowerSourceServerFromFloat(s)
+		supply = BatteryPercentRemaining{Source: s}
 	}
 	if sel.Wired {
-		ps = NewWiredPowerSourceServer(sel.WiredCurrent)
+		supply = WiredSupply{Current: sel.WiredCurrent}
 	}
-	if ps == nil {
+	ps, err := NewPowerSource(PowerSourceConfig{Supply: supply})
+	if err != nil {
 		return nil
 	}
 	ps.replaceability = sel.BatteryReplaceability
@@ -240,12 +286,21 @@ func electricalSensorServers(src any, _ contract.MeasurementContext) []contract.
 	if !ok {
 		return nil
 	}
-	servers := []contract.ClusterServer{
-		NewElectricalPowerServerFromReadings(r),
-		NewPowerTopologyServer(),
+	power, err := NewElectricalPower(ElectricalPowerConfig{Source: r, Readings: r})
+	if err != nil {
+		return nil
 	}
+	topology, err := NewPowerTopology(PowerTopologyConfig{})
+	if err != nil {
+		return nil
+	}
+	servers := []contract.ClusterServer{power, topology}
 	if r.HasEnergy() {
-		servers = append(servers, NewElectricalEnergyServer(energyOf{r}))
+		energy, err := NewElectricalEnergy(ElectricalEnergyConfig{Source: energyOf{r}})
+		if err != nil {
+			return nil
+		}
+		servers = append(servers, energy)
 	}
 	return servers
 }

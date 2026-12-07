@@ -48,7 +48,7 @@ func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 	t.Parallel()
 	src := &soilStub{limits: demoSoilLimits()}
-	srv := NewSoilMeasurementServer(src)
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: src}))
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasurementLimits)
 	got, isStruct := v.(soildef.MeasurementAccuracyStruct)
 	if !ok || !isStruct || got.MinMeasuredValue != 10 || got.MaxMeasuredValue != 90 || len(got.AccuracyRanges) != 1 {
@@ -76,7 +76,7 @@ func TestSoilMeasurementReadsLimitsAsGiven(t *testing.T) {
 func TestSoilMeasurementMeasuredValueFollowsChipBounds(t *testing.T) {
 	t.Parallel()
 	src := &soilStub{limits: demoSoilLimits()}
-	srv := NewSoilMeasurementServer(src)
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: src}))
 	read := func() any {
 		t.Helper()
 		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)
@@ -114,7 +114,7 @@ func TestSoilMeasurementMeasuredValueFollowsChipBounds(t *testing.T) {
 
 func TestSoilMeasurementIsReadOnlyAndHasNoCommands(t *testing.T) {
 	t.Parallel()
-	srv := NewSoilMeasurementServer(&soilStub{limits: demoSoilLimits()})
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: &soilStub{limits: demoSoilLimits()}}))
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue, uint8(1)); err == nil {
 		t.Error("write accepted")
 	}

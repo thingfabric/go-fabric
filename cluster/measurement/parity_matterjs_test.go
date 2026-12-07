@@ -88,7 +88,7 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 // power-source.element.ts), including EndpointList (0x001F).
 func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	t.Parallel()
-	srv := NewPowerSourceServer(stubBoolSrc(false))
+	srv := mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))
 	attrs := make(map[uint32]bool, len(srv.MatterDescribe().Attributes))
 	for _, id := range srv.MatterDescribe().Attributes {
 		attrs[uint32(id)] = true
@@ -229,19 +229,19 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 		name string
 		srv  listingServer
 	}{
-		{"PowerSource", NewPowerSourceServer(stubBoolSrc(false))},
-		{"ElectricalEnergyMeasurement", NewElectricalEnergyServer(stubFloatSrc(0))},
-		{"ElectricalPowerMeasurement", NewElectricalPowerServer(stubFloatSrc(0))},
+		{"PowerSource", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))},
+		{"ElectricalEnergyMeasurement", mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: stubFloatSrc(0)}))},
+		{"ElectricalPowerMeasurement", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: stubFloatSrc(0)}))},
 		// The concentration selections (contract.ConcentrationSelection):
 		// the numeric reading alone, every feature, the levels alone, and
 		// MED closed onto LEV.
-		{"CO2/MEA", NewCO2ConcentrationServer(stubFloatSrc(0))},
-		{"CO2/all", NewCO2ConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{
+		{"CO2/MEA", mustServer(NewCO2Concentration(ConcentrationConfig{Source: stubFloatSrc(0)}))},
+		{"CO2/all", mustServer(NewCO2Concentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{
 			Level: true, MediumLevel: true, CriticalLevel: true, Peak: true, Average: true,
-		}})},
-		{"PM10/LEV", NewPM10ConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{Level: true}})},
-		{"Radon/PEA", NewRadonConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{Peak: true}})},
-		{"TVOC/AVG+MED", NewTVOCConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{Average: true, MediumLevel: true}})},
+		}}}))},
+		{"PM10/LEV", mustServer(NewPM10Concentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Level: true}}}))},
+		{"Radon/PEA", mustServer(NewRadonConcentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Peak: true}}}))},
+		{"TVOC/AVG+MED", mustServer(NewTVOCConcentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Average: true, MediumLevel: true}}}))},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

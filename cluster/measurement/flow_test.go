@@ -44,7 +44,7 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := NewFlowServer(flowSrc{value: tc.m3h, observed: true})
+			srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: tc.m3h, observed: true}}))
 			got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 			if !ok {
 				t.Fatal("MeasuredValue ok = false")
@@ -59,8 +59,8 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 	t.Parallel()
 	for name, srv := range map[string]*FlowServer{
-		"unobserved": NewFlowServer(flowSrc{value: 3, observed: false}),
-		"nil source": NewFlowServer(nil),
+		"unobserved": mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 3, observed: false}})),
+		"nil source": mustServer(NewFlow(FlowConfig{Source: nil})),
 	} {
 		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 		if !ok || got != nil {
@@ -71,7 +71,7 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 
 func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	t.Parallel()
-	srv := NewFlowServer(flowSrc{value: 1, observed: true})
+	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
 	want := map[datatype.AttributeID]any{
 		attrMinMeasuredValue:              uint16(0),
 		attrMaxMeasuredValue:              uint16(65534),
@@ -101,7 +101,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 
 func TestFlowServerIsReadOnlyAndCommandless(t *testing.T) {
 	t.Parallel()
-	srv := NewFlowServer(flowSrc{})
+	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{}}))
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue, uint64(1)); !errors.Is(err, errReadOnly) {
 		t.Errorf("MatterWrite err = %v, want errReadOnly", err)
 	}

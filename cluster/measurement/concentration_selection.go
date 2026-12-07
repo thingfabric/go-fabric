@@ -16,6 +16,7 @@ package measurement
 // values the application supplies.
 
 import (
+	"fmt"
 	"math"
 	"sync"
 
@@ -95,16 +96,19 @@ var concInsts sync.Map // concInstKey → *specserver.Elements
 // concInstance is def bound to the selection's features. Every closed
 // selection is one the definition admits: MED and CRI come with LEV, PEA
 // and AVG with MEA.
-func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) *specserver.Elements {
+func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) (*specserver.Elements, error) {
 	key := concInstKey{def.ID, concentrationFeatures(sel)}
 	if v, ok := concInsts.Load(key); ok {
 		if inst, isInst := v.(*specserver.Elements); isInst {
-			return inst
+			return inst, nil
 		}
 	}
-	inst := mustInstance(def, specserver.Selection{Features: key.features})
+	inst, err := specserver.NewElements(def, specserver.Selection{Features: key.features})
+	if err != nil {
+		return nil, fmt.Errorf("measurement: %w", err)
+	}
 	concInsts.Store(key, inst)
-	return inst
+	return inst, nil
 }
 
 // concentrationReadingsOf is the source's [contract.ConcentrationReadings];

@@ -5,6 +5,7 @@ package measurement
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -87,10 +88,25 @@ var (
 	_ contract.ClusterDataVersion = (*SoilMeasurementServer)(nil)
 )
 
-// NewSoilMeasurementServer constructs a SoilMeasurementServer backed by
-// src, with the limits src states.
-func NewSoilMeasurementServer(src SoilMoistureSource) *SoilMeasurementServer {
-	return &SoilMeasurementServer{src: src, limits: src.MatterSoilMoistureLimits()}
+// SoilMeasurementConfig carries the construction parameters of
+// [NewSoilMeasurement].
+type SoilMeasurementConfig struct {
+	// Source is the reading the server projects, with the limits it
+	// states.
+	Source SoilMoistureSource
+}
+
+// ErrNoSoilSource is [NewSoilMeasurement]'s refusal of a configuration
+// without a Source: the limits are the source's.
+var ErrNoSoilSource = errors.New("measurement: SoilMeasurement needs a Source")
+
+// NewSoilMeasurement constructs a SoilMeasurementServer backed by
+// cfg.Source, with the limits it states; [ErrNoSoilSource] without one.
+func NewSoilMeasurement(cfg SoilMeasurementConfig) (*SoilMeasurementServer, error) {
+	if cfg.Source == nil {
+		return nil, ErrNoSoilSource
+	}
+	return &SoilMeasurementServer{src: cfg.Source, limits: cfg.Source.MatterSoilMoistureLimits()}, nil
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -189,5 +205,9 @@ func soilServer(src any, _ contract.MeasurementContext) []contract.ClusterServer
 	if !ok {
 		return nil
 	}
-	return []contract.ClusterServer{NewSoilMeasurementServer(s)}
+	srv, err := NewSoilMeasurement(SoilMeasurementConfig{Source: s})
+	if err != nil {
+		return nil
+	}
+	return []contract.ClusterServer{srv}
 }

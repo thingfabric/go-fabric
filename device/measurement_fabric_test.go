@@ -299,8 +299,8 @@ func TestMeasurementRefusals(t *testing.T) {
 		"declared too":  {device.Measurement(src), tmdef.Declare{}},
 		"two sources":   {device.Measurement(src), device.Measurement(floatReading{contract.MeasurementHumidity, 1})},
 		"two batteries": {device.Measurement(boolReading{class: contract.MeasurementBattery}), device.Measurement(boolReading{class: contract.MeasurementBattery})},
-		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: measurement.NewTemperatureServer(src)}},
-		"opting it in":  {device.Measurement(src), device.HostServer(measurement.NewTemperatureServer(src))},
+		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src}))}},
+		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src})))},
 	} {
 		if _, err := device.NewTemperatureSensor(context.Background(), opts, decls...); !errors.Is(err, device.ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)

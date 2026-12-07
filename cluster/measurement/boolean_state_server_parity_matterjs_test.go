@@ -27,7 +27,7 @@ func TestBooleanStateServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("enables the ChangeEvent feature by default", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewBooleanStateServer(fakeBool{class: contract.MeasurementContact, val: false, obs: true})
+		s := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: fakeBool{class: contract.MeasurementContact, val: false, obs: true}}))
 		fm, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 		if v, isU32 := fm.(uint32); !ok || !isU32 || v&uint32(booldef.FeatureChangeEvent) == 0 {
 			t.Errorf("FeatureMap %v, want ChangeEvent set", fm)

@@ -59,9 +59,15 @@ var (
 	_ contract.ClusterDataVersion = (*FlowServer)(nil)
 )
 
-// NewFlowServer constructs a FlowServer backed by src.
-func NewFlowServer(src contract.FloatMeasurementSource) *FlowServer {
-	return &FlowServer{src: src}
+// FlowConfig carries the construction parameters of [NewFlow].
+type FlowConfig struct {
+	// Source is the reading the server projects.
+	Source contract.FloatMeasurementSource
+}
+
+// NewFlow constructs a FlowServer backed by cfg.Source.
+func NewFlow(cfg FlowConfig) (*FlowServer, error) {
+	return &FlowServer{src: cfg.Source}, nil
 }
 
 // FlowRevision returns the FlowMeasurement cluster revision from the

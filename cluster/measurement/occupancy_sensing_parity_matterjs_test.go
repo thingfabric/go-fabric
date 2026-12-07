@@ -40,7 +40,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// it.
 	t.Run("instantiates", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewOccupancySensingServer(src)
+		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src}))
 		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrOccupancySensorType); !ok || v != uint8(occdef.OccupancySensorTypeEnumPir) {
 			t.Errorf("OccupancySensorType %v, %v, want Pir", v, ok)
 		}
@@ -49,7 +49,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// :25-31.
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewOccupancySensingServer(src)
+		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: src}))
 		if slices.Contains(s.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
@@ -63,7 +63,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// emits on each change.
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
 		t.Parallel()
-		s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true})
+		s := mustServer(measurement.NewOccupancySensing(measurement.OccupancySensingConfig{Source: fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}}))
 		fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 		if fm != uint32(occdef.FeaturePassiveInfrared|occdef.FeatureOccupancyEvent) {
 			t.Errorf("FeatureMap %v, want PassiveInfrared|OccupancyEvent", fm)
