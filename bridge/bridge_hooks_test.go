@@ -11,6 +11,7 @@ package bridge_test
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -126,14 +127,30 @@ func TestBridge_CommissioningWindow_RoundTrip(t *testing.T) {
 	}
 }
 
-func TestBridge_AttachCommissioningWindow_Nil_Detaches(t *testing.T) {
+// TestBridge_AttachCommissioningWindow_IsOnce (Fable W7 C6 H2'): the
+// window is attached once — the same window again is a no-op, another
+// window or nil is refused — and the first one stays.
+func TestBridge_AttachCommissioningWindow_IsOnce(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
+	if err := b.AttachCommissioningWindow(nil); !errors.Is(err, bridge.ErrNilCommissioningWindow) {
+		t.Fatalf("nil before any window: %v, want ErrNilCommissioningWindow", err)
+	}
 	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
-	b.AttachCommissioningWindow(w)
-	b.AttachCommissioningWindow(nil)
-	if got := b.CommissioningWindow(); got != nil {
-		t.Errorf("after nil attach, CommissioningWindow should be nil, got %p", got)
+	if err := b.AttachCommissioningWindow(w); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AttachCommissioningWindow(w); err != nil {
+		t.Fatalf("the same window again: %v, want nil", err)
+	}
+	if err := b.AttachCommissioningWindow(bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})); !errors.Is(err, bridge.ErrCommissioningWindowAttached) {
+		t.Fatalf("another window: %v, want ErrCommissioningWindowAttached", err)
+	}
+	if err := b.AttachCommissioningWindow(nil); !errors.Is(err, bridge.ErrNilCommissioningWindow) {
+		t.Fatalf("nil: %v, want ErrNilCommissioningWindow", err)
+	}
+	if got := b.CommissioningWindow(); got != w {
+		t.Errorf("CommissioningWindow() = %p after the refused attaches, want the first %p", got, w)
 	}
 }
 

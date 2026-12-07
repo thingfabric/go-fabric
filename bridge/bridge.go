@@ -190,6 +190,9 @@
 //     without the node facade detaches its acceptor when its window
 //     closes, or PASE stays open after the window (review II,
 //     R2-P6-doc-0311).
+//     The window is attached once: the same window again is a no-op,
+//     another one or nil is refused, and from Start on the call returns
+//     ErrRequiredPortFixed.
 //
 // Group communication — needed by any node with a Groups server, which
 // a node with lights or plugs has:
@@ -370,6 +373,16 @@ var (
 	// [Bridge.AttachCommissioningWindow] answers it too: the window is
 	// optional, but fixed from Start on like a required port.
 	ErrRequiredPortFixed = errors.New("bridge: a required port cannot be replaced or removed once Start has begun")
+
+	// ErrCommissioningWindowAttached is what
+	// [Bridge.AttachCommissioningWindow] answers for a window other than
+	// the one attached already; the attached one stays.
+	ErrCommissioningWindowAttached = errors.New("bridge: a commissioning window is attached already; it is not replaced")
+
+	// ErrNilCommissioningWindow is what [Bridge.AttachCommissioningWindow]
+	// answers for nil: an attached window is not detached.
+	ErrNilCommissioningWindow = errors.New("bridge: AttachCommissioningWindow: nil window")
+
 	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
 	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
 	// socket's port, which a listener the host opened does not give it.
@@ -2442,62 +2455,83 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 // [Bridge.WithdrawCommissioning], which take their parameters as
 // arguments rather than from this tracker.
 //
-// Pass nil to detach. From [Bridge.Start] on the window is fixed, as a
-// required port is: the call returns [ErrRequiredPortFixed] and changes
-// nothing, so no caller that reaches the running bridge detaches the
-// window GeneralCommissioning's CASE-steal guard, the end of the window
-// after CommissioningComplete and the attempt count read (Fable W6 H2).
+// The window is attached once, as GeneralCommissioning's
+// CommissioningSessions port is: the same window again is a no-op that
+// touches nothing, another window — or nil — is refused
+// ([ErrCommissioningWindowAttached], [ErrNilCommissioningWindow]) and the
+// first stays. From [Bridge.Start] on every call returns
+// [ErrRequiredPortFixed] and changes nothing. So no caller that reaches
+// the bridge replaces or detaches the window GeneralCommissioning's
+// CASE-steal guard, the end of the window after CommissioningComplete,
+// the attempt count and AdministratorCommissioning read (Fable W6 H2,
+// W7 C6 H2'), and a refused call never takes the session owner from the
+// window attached already (Fable W7 C6 N1).
 func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	b.mu.RLock()
 	fixed := b.requiredPortFixedLocked()
+	attached := b.commissioningWindow
 	b.mu.RUnlock()
-	if fixed {
+	switch {
+	case fixed:
 		return ErrRequiredPortFixed
+	case w == nil:
+		return ErrNilCommissioningWindow
+	case attached == w:
+		return nil
+	case attached != nil:
+		return ErrCommissioningWindowAttached
 	}
-	if w != nil {
-		w.SetClock(b.clk())
-		w.setLogger(b.logger)
-		// The bridge owns the sessions: a revoke of its window closes
-		// the PASE sessions, whether or not the host wired a
-		// [PaseSessionCloser] (pase_close.go).
-		w.setSessionOwner(b.closePASESessionsOnRevoke)
-	}
-	b.mu.Lock()
-	if b.requiredPortFixedLocked() {
-		b.mu.Unlock()
-		if w != nil {
-			w.setSessionOwner(nil) // Start began since the check above
+	// Wire the window before it is published, so no reader of the bridge
+	// sees it without its clock, logger and session owner. A call that
+	// loses the claim below undoes this only on a window that is not the
+	// attached one.
+	w.SetClock(b.clk())
+	w.setLogger(b.logger)
+	// The bridge owns the sessions: a revoke of its window closes the
+	// PASE sessions, whether or not the host wired a [PaseSessionCloser]
+	// (pase_close.go).
+	w.setSessionOwner(b.closePASESessionsOnRevoke)
+	// A window that opens, times out, is revoked or ends with a
+	// commissioning changes WindowStatus, AdminFabricIndex and
+	// AdminVendorId; subscribers learn of it like of any attribute change
+	// (matter.js AdministratorCommissioningServer sets the state, whose
+	// $Changed reports it). TC-CADMIN-1.3 step 9 waits for WindowStatus to
+	// fall back to WindowNotOpen on its subscription.
+	w.setStateChanged(func() {
+		mgr := b.subscriptionManagerLocked()
+		if mgr == nil {
+			return
 		}
-		return ErrRequiredPortFixed
+		for _, attr := range []uint32{0x0000, 0x0001, 0x0002} {
+			mgr.OnAttributeChanged(im.ConcreteAttributePath{
+				Endpoint: 0, Cluster: admincommdef.ClusterID, Attribute: datatype.AttributeID(attr),
+				HasEndpoint: true, HasCluster: true, HasAttribute: true,
+			})
+		}
+	})
+	b.mu.Lock()
+	var err error
+	switch {
+	case b.requiredPortFixedLocked():
+		err = ErrRequiredPortFixed // Start began since the check above
+	case b.commissioningWindow == w:
+		// A concurrent attach of the same window won: nothing to undo.
+		b.mu.Unlock()
+		return nil
+	case b.commissioningWindow != nil:
+		err = ErrCommissioningWindowAttached
+	default:
+		b.commissioningWindow = w
+		b.attemptWindow.Store(w)
+		b.mu.Unlock()
+		return nil
 	}
-	previous := b.commissioningWindow
-	b.commissioningWindow = w
-	b.attemptWindow.Store(w)
 	b.mu.Unlock()
-	if previous != nil && previous != w {
-		previous.setSessionOwner(nil)
-	}
-	if w != nil {
-		// A window that opens, times out, is revoked or ends with a
-		// commissioning changes WindowStatus, AdminFabricIndex and
-		// AdminVendorId; subscribers learn of it like of any attribute
-		// change (matter.js AdministratorCommissioningServer sets the
-		// state, whose $Changed reports it). TC-CADMIN-1.3 step 9 waits for
-		// WindowStatus to fall back to WindowNotOpen on its subscription.
-		w.setStateChanged(func() {
-			mgr := b.subscriptionManagerLocked()
-			if mgr == nil {
-				return
-			}
-			for _, attr := range []uint32{0x0000, 0x0001, 0x0002} {
-				mgr.OnAttributeChanged(im.ConcreteAttributePath{
-					Endpoint: 0, Cluster: admincommdef.ClusterID, Attribute: datatype.AttributeID(attr),
-					HasEndpoint: true, HasCluster: true, HasAttribute: true,
-				})
-			}
-		})
-	}
-	return nil
+	// w is not the attached window (that case returned above): undo the
+	// wiring on it alone.
+	w.setSessionOwner(nil)
+	w.setStateChanged(nil)
+	return err
 }
 
 // CommissioningWindow returns the attached window tracker or nil
