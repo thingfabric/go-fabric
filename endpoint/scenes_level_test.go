@@ -48,7 +48,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	}
 	lvl := uint8(100)
 	level, err := levelcontrol.New(levelcontrol.HeldConfig{
-		Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, CurrentLevel: &lvl,
+		Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl,
 		OnOff: levelOnOff{light}, Bridged: true,
 	})
 	if err != nil {

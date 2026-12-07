@@ -58,7 +58,7 @@ func TestOffDuringAWithOnOffFadeEndsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(10, false)
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: d, Lighting: true,
+			Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: laggingOnOff{d}},
 		}))
 		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(20))}); err != nil {

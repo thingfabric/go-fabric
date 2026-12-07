@@ -203,7 +203,7 @@ func (r *reports) snapshot() (levels []uint8, times []uint16) {
 // engineServer is a Lighting LevelControl server with the engine over d.
 func engineServer(d *device, ct levelcontrol.ColorTemperatureCoupling) *levelcontrol.Server {
 	return mustServer(levelcontrol.New(levelcontrol.PortConfig{
-		Source: d, Lighting: true,
+		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 		Transitions: &levelcontrol.Transitions{OnOff: d, ColorTemperature: ct},
 	}))
 }
@@ -742,8 +742,8 @@ func TestColorTemperatureCoupling(t *testing.T) {
 func TestLightingSurface(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := newDevice(50, true)
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Lighting: true}))
-	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != levelcontrol.FeatureOnOff|levelcontrol.FeatureLighting {
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(lvldef.FeatureOnOff|lvldef.FeatureLighting) {
 		t.Errorf("FeatureMap = %v, want OO|LT", v)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrMinLevel); v != uint8(1) {
@@ -885,7 +885,7 @@ func TestRatedMoveAtANullLevel(t *testing.T) {
 		{false, lvldef.MoveModeDown, uint8(1)},
 		{true, lvldef.MoveModeUp, nil},
 	} {
-		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, ManageTransitions: tc.managed})
+		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, ManageTransitions: tc.managed})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -897,7 +897,7 @@ func TestRatedMoveAtANullLevel(t *testing.T) {
 		}
 		_ = srv.MatterClose(context.Background())
 	}
-	srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting})
+	srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

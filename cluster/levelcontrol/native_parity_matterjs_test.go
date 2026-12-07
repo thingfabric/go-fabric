@@ -209,7 +209,11 @@ func nativeServer(level uint8, on, lighting bool, cfg levelcontrol.NativeConfig)
 	d := &rampDevice{level: level, known: true, on: on}
 	cfg.Lighting = lighting
 	d.src = levelcontrol.NewNativeSource(d, d, cfg)
-	return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Lighting: lighting})), d
+	features := lvldef.FeatureOnOff
+	if lighting {
+		features |= lvldef.FeatureLighting
+	}
+	return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: features})), d
 }
 
 func wantLog(t *testing.T, d *rampDevice, want ...string) {
@@ -692,7 +696,7 @@ func TestNativeSourceMover(t *testing.T) {
 	d := &rampDevice{level: 100, known: true, on: true}
 	m := &moverDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(m, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Lighting: true}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	for _, cmd := range []datatype.CommandID{lvldef.CmdMove, lvldef.CmdMoveWithOnOff} {
 		if _, err := srv.MatterInvoke(ctx, cmd, forCommand(cmd, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))})); err != nil {
 			t.Fatalf("Move %#x through a NativeMover: %v", cmd, err)
@@ -741,7 +745,7 @@ func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	d := &rampDevice{level: 100, known: true, on: true}
 	s := &slowReportDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(s, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Lighting: true}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff(1, 0): %v", err)
 	}
@@ -805,7 +809,7 @@ func TestNativeSourceSwitcher(t *testing.T) {
 	d := &rampDevice{level: 1, known: true, on: false}
 	sw := &switcherDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(sw, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Lighting: true}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 80, TransitionTime: nullable(u16(10))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff from off: %v", err)
 	}
@@ -831,7 +835,7 @@ func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	d := &rampDevice{level: 100, known: true, on: true}
 	s := &slowReportDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(s, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Lighting: true}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(1))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff(1, 0.1 s): %v", err)
 	}

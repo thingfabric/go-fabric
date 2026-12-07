@@ -23,18 +23,18 @@ import (
 // state (packages/node/src/behaviors/level-control/LevelControlServer.ts:783-824
 // at db021da0, the State class with managedTransitionTimeHandling, :791).
 type HeldConfig struct {
-	// Features is the FeatureMap: [FeatureOnOff] and [FeatureLighting],
+	// Features is the FeatureMap: [lvldef.FeatureOnOff] and [lvldef.FeatureLighting],
 	// each optional (matter.js's LevelControlServer without features is a
 	// device type's LevelControl that couples to no OnOff, a speaker's
-	// volume); [FeatureFrequency] is not served ([ErrFeatures]).
-	Features uint32
+	// volume); [lvldef.FeatureFrequency] is not served ([ErrFeatures]).
+	Features lvldef.Feature
 	// CurrentLevel, OnLevel and Options are the values the server starts
 	// with; a nil level is null (matter.js's default for both).
 	CurrentLevel, OnLevel *uint8
 	Options               uint8
 	// StartUpCurrentLevel is the StartUpCurrentLevel the server starts
 	// with — the host's persisted value (quality N); nil is null. With
-	// [FeatureLighting] it is applied to CurrentLevel at start-up — 0 is
+	// [lvldef.FeatureLighting] it is applied to CurrentLevel at start-up — 0 is
 	// MinLevel, null keeps CurrentLevel, any other value is the level —
 	// unless the boot reason is SoftwareUpdateCompleted or the server is
 	// Bridged (matter.js LevelControlServer.ts:222-245).
@@ -58,7 +58,7 @@ type HeldConfig struct {
 	// [transition.DefaultStepInterval].
 	StepInterval time.Duration
 	// OnOff is the On/Off cluster on the same endpoint, as
-	// [Transitions.OnOff]; without [FeatureOnOff] the server couples to
+	// [Transitions.OnOff]; without [lvldef.FeatureOnOff] the server couples to
 	// none (matter.js `this.features.onOff`, LevelControlServer.ts:141,
 	// :558, :729-735). When it also reports its changes
 	// ([contract.AttributeChangeNotifier]), the server follows it: OnOff
@@ -79,8 +79,8 @@ type HeldConfig struct {
 // [PortConfig] instead. matter.js sets the transitions up over its own
 // state in initialize (LevelControlServer.ts:113-147).
 func newHeldServer(cfg HeldConfig) (*Server, error) {
-	if extra := cfg.Features &^ (FeatureOnOff | FeatureLighting); extra != 0 {
-		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, extra)
+	if extra := cfg.Features &^ servedFeatures; extra != 0 {
+		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	h := &heldLevel{options: cfg.Options}
 	h.level, h.levelKnown = levelOf(cfg.CurrentLevel)
@@ -98,7 +98,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 		}
 	}
 	onOff := cfg.OnOff
-	if cfg.Features&FeatureOnOff == 0 {
+	if cfg.Features&lvldef.FeatureOnOff == 0 {
 		onOff = nil
 	}
 	s.initEngine(Transitions{
@@ -132,8 +132,9 @@ func (s *Server) applyStartUpLevel() {
 	s.held.mu.Unlock()
 }
 
-// ErrFeatures is the refusal of a [HeldConfig] feature selection the
-// server does not serve.
+// ErrFeatures is the refusal of a feature selection the server does not
+// serve: FQ in either variant, or a [PortConfig] with NoFeatures beside a
+// non-zero Features.
 var ErrFeatures = errors.New("levelcontrol: feature selection not served")
 
 // ErrConfig is [New]'s refusal of a Config that is neither a

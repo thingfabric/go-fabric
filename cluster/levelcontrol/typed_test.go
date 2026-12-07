@@ -54,7 +54,7 @@ func (o *typedOnOff) OnAttributeChange(cb func(contract.Change)) func() {
 
 func heldServer(t *testing.T, onOff *typedOnOff) (typed *lvldef.Server, srv *levelcontrol.Server) {
 	t.Helper()
-	cfg := levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
+	cfg := levelcontrol.HeldConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
 	if onOff != nil {
 		cfg.OnOff = onOff
 	}
@@ -261,7 +261,7 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 			t.Parallel()
 			l10 := uint8(10)
 			srv, err := levelcontrol.New(levelcontrol.HeldConfig{
-				Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
+				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
 				CurrentLevel: &l10, ManageTransitions: managed,
 			})
 			if err != nil {

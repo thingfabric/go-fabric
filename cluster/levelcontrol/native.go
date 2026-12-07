@@ -18,7 +18,7 @@ import (
 
 // NativeConfig carries the construction parameters of [NewNativeSource].
 type NativeConfig struct {
-	// Lighting matches [PortConfig.Lighting] of the server the source is
+	// Lighting matches the [lvldef.FeatureLighting] of the server the source is
 	// handed to: MinLevel is then 1, otherwise 0 (matter.js
 	// LevelControlServer.ts:89-91).
 	Lighting bool

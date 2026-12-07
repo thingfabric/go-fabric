@@ -35,7 +35,7 @@
 // :65, :49-50), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O"
 // makes them mandatory at the revision served (:34-41; matter.js sets both
 // on every LevelControl, LevelControlServer.ts:114-120). With
-// [PortConfig.Lighting] the server advertises the LT feature and adds the two
+// LT in its Features the server advertises the LT feature and adds the two
 // attributes LT makes mandatory, RemainingTime (0x1) and
 // StartUpCurrentLevel (0x4000) (element :33, :68-71); MinLevel is then 1.
 // Every other attribute is feature-gated or optional and is absent here,
@@ -111,31 +111,16 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// FeatureMap bits, named so a later projection has the verified bit
-// positions rather than a guess. The element gives each one as a
-// constraint, which is the bit index (element :24-26).
-const (
-	// FeatureOnOff is the OO bit — this cluster is coupled to an OnOff
-	// cluster on the same endpoint. Conformance "O", default 1 (:24).
-	FeatureOnOff = uint32(lvldef.FeatureOnOff)
-	// FeatureLighting is the LT bit — the lighting profile, which adds
-	// RemainingTime and StartUpCurrentLevel. Conformance "O" (:25).
-	FeatureLighting = uint32(lvldef.FeatureLighting)
-	// FeatureFrequency is the FQ bit — a frequency axis alongside the
-	// level one. Conformance "P" (:26).
-	FeatureFrequency = uint32(lvldef.FeatureFrequency)
-)
-
-// featureMap is what this server advertises by default: OO alone.
+// defaultFeatures is what this server advertises by default: OO alone.
 //
 // OO is the element's own default (default 1, :24) and it gates no
 // attribute, so advertising it promises nothing this server does not
 // serve — it says the four "with On/Off" commands act on a real OnOff
 // cluster, which is exactly what the port's four WithOnOff methods do.
-// LT is added with [PortConfig.Lighting], together with the attributes it
+// LT is added with [PortConfig.Features], together with the attributes it
 // gates; FQ stays clear because this server serves none of its
 // attributes.
-const featureMap uint32 = FeatureOnOff
+const defaultFeatures = lvldef.FeatureOnOff
 
 // OptionsBitmap bits (element :127-130). ExecuteIfOff carries
 // conformance "LT | OO" and CoupleColorTempToLevel carries "LT".
@@ -145,12 +130,12 @@ const (
 	OptionExecuteIfOff = uint8(lvldef.OptionsExecuteIfOff)
 	// OptionCoupleColorTempToLevel, when set, moves the ColorControl
 	// colour temperature along with the level. LT-gated: accepted with
-	// [PortConfig.Lighting] only.
+	// [lvldef.FeatureLighting] only.
 	OptionCoupleColorTempToLevel = uint8(lvldef.OptionsCoupleColorTempToLevel)
 )
 
 // optionsSupportedMask is the set of Options bits that are conformant
-// under [featureMap]: ExecuteIfOff exists under "LT | OO" and OO is
+// under [defaultFeatures]: ExecuteIfOff exists under "LT | OO" and OO is
 // advertised; CoupleColorTempToLevel needs LT ([Server.optionsMask]). A
 // write carrying any other bit is refused rather than stored, because a
 // stored bit would be read back as a capability the cluster does not
@@ -259,28 +244,28 @@ type PortConfig struct {
 	// read null and every command fail — the server never pretends to have
 	// moved a device it cannot reach.
 	Source lvldef.LevelSource
-	// Lighting advertises the LT feature: MinLevel 1, RemainingTime,
-	// StartUpCurrentLevel and the CoupleColorTempToLevel option
-	// (level-control.element.ts:25, :33, :68-71, :127-130). A light needs
-	// it — every lighting device type marks LT mandatory. This server
+	// Features is the FeatureMap the server advertises: OO and LT, each
+	// optional, so every subset conforms; zero selects OO alone
+	// ([defaultFeatures]), NoFeatures none; [lvldef.FeatureFrequency] is
+	// not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
+	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
+	// option (level-control.element.ts:25, :33, :68-71, :127-130). A light
+	// needs it — every lighting device type marks LT mandatory. This server
 	// keeps StartUpCurrentLevel itself and reports it, but does not apply
 	// it: the level is the host's port's, and a host that powers up its
 	// device applies the value itself. The server that holds its own
 	// level ([New]) applies it at start-up unless it is bridged, as
 	// matter.js skips start-up behaviour only on an endpoint an Aggregator
 	// owns (LevelControlServer.ts:222-245, [HeldConfig.StartUpCurrentLevel]).
-	Lighting bool
-	// Features, with HasFeatures, is the FeatureMap the server advertises
-	// — OO and LT, each optional, so every subset conforms — in place of
-	// OO with Lighting above: a device kit's selection, which matter.js's
-	// LevelControlServer starts empty: it is LevelControlBaseServer.with()
-	// (LevelControlServer.ts:865), and a defined feature list, the empty
-	// one included, is applied as the selection (packages/node/src/
-	// behavior/cluster/ClusterBehaviorType.ts:75-76, `features !==
-	// undefined` → applyFeatureSelection). LT then decides the Lighting
-	// surface.
-	Features    uint32
-	HasFeatures bool
+	Features lvldef.Feature
+	// NoFeatures selects no feature — a device kit's empty selection, which
+	// matter.js's LevelControlServer starts with: it is
+	// LevelControlBaseServer.with() (LevelControlServer.ts:865), and a
+	// defined feature list, the empty one included, is applied as the
+	// selection (packages/node/src/behavior/cluster/ClusterBehaviorType.ts:75-76,
+	// `features !== undefined` → applyFeatureSelection). Beside a non-zero
+	// Features it is refused ([ErrFeatures]).
+	NoFeatures bool
 	// Transitions, when non-nil, runs the module's transition engine
 	// instead of forwarding the commands (see the package doc). Nil keeps
 	// the hand-off path, where the host ramps natively and RemainingTime
@@ -296,7 +281,7 @@ type Server struct {
 	src      source
 	lighting bool
 	// featureBits is the advertised FeatureMap: OO, and LT with lighting.
-	featureBits uint32
+	featureBits lvldef.Feature
 	inst        *specserver.Elements
 
 	// held is the server's own state when [New] built it; nil over a
@@ -387,20 +372,23 @@ func New(cfg Config) (*Server, error) {
 	case HeldConfig:
 		return newHeldServer(c)
 	case PortConfig:
-		return newPortServer(c), nil
+		return newPortServer(c)
 	default:
 		return nil, ErrConfig
 	}
 }
 
 // newPortServer constructs a LevelControl server over the host port in cfg.
-func newPortServer(cfg PortConfig) *Server {
-	features := featureMap
-	if cfg.Lighting {
-		features |= FeatureLighting
+func newPortServer(cfg PortConfig) (*Server, error) {
+	if cfg.NoFeatures && cfg.Features != 0 {
+		return nil, fmt.Errorf("%w: NoFeatures beside Features 0x%X", ErrFeatures, uint32(cfg.Features))
 	}
-	if cfg.HasFeatures {
-		features = cfg.Features & (featureMap | FeatureLighting)
+	if extra := cfg.Features &^ servedFeatures; extra != 0 {
+		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
+	}
+	features := cfg.Features
+	if features == 0 && !cfg.NoFeatures {
+		features = defaultFeatures
 	}
 	s := newServer(sourceOf(cfg.Source), features)
 	if cfg.Transitions != nil {
@@ -411,24 +399,27 @@ func newPortServer(cfg PortConfig) *Server {
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:558
 		// at db021da0 (`const coupleOnOff = this.features.onOff && withOnOff && …`)
 		// and :729-736 (`#optionsAllowExecution`).
-		if features&FeatureOnOff == 0 {
+		if features&lvldef.FeatureOnOff == 0 {
 			t.OnOff = nil
 		}
 		s.initEngine(t, true)
 	} else if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel()
 	}
-	return s
+	return s, nil
 }
+
+// servedFeatures are the features either variant serves: OO and LT.
+const servedFeatures = lvldef.FeatureOnOff | lvldef.FeatureLighting
 
 // newServer is a server over src advertising features — OO and LT, each
 // optional: every subset is a conformant selection, so the instance has
 // nothing to refuse. MinLevel and MaxLevel are "Rev >= v7, O": served at
 // the revision advertised.
-func newServer(src source, features uint32) *Server {
-	s := &Server{src: src, lighting: features&FeatureLighting != 0, featureBits: features}
+func newServer(src source, features lvldef.Feature) *Server {
+	s := &Server{src: src, lighting: features&lvldef.FeatureLighting != 0, featureBits: features}
 	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
-		Features:   features,
+		Features:   uint32(features),
 		Attributes: []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel},
 	})
 	return s
@@ -458,7 +449,7 @@ func (s *Server) optionsMask() uint8 {
 }
 
 // features is the advertised FeatureMap.
-func (s *Server) features() uint32 { return s.featureBits }
+func (s *Server) features() lvldef.Feature { return s.featureBits }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
 // forwarding the host port's own notifier. CurrentLevel carries quality "N ... Q"
@@ -671,7 +662,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 }
 
 // MatterWrite applies the writable attributes: Options and OnLevel
-// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [PortConfig.Lighting].
+// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [lvldef.FeatureLighting].
 // The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
 // otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
 // OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the

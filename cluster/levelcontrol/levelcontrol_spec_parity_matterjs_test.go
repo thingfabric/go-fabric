@@ -22,13 +22,9 @@ import (
 // (spectest.CheckServer).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for _, lighting := range []bool{false, true} {
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}, Lighting: lighting}))
-		want := levelcontrol.FeatureOnOff
-		if lighting {
-			want |= levelcontrol.FeatureLighting
-		}
-		spectest.CheckServer(t, srv, lvldef.Definition, want)
+	for _, want := range []lvldef.Feature{lvldef.FeatureOnOff, lvldef.FeatureOnOff | lvldef.FeatureLighting} {
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}, Features: want}))
+		spectest.CheckServer(t, srv, lvldef.Definition, uint32(want))
 	}
 }
 

@@ -88,7 +88,7 @@ func TestPortLevelControlOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 		d = newDevice(10, true)
-		return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Lighting: true}))
+		return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	},
 		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
@@ -133,7 +133,7 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: ptr(uint8(10))})
+		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, CurrentLevel: ptr(uint8(10))})
 		if err != nil {
 			t.Fatal(err)
 		}

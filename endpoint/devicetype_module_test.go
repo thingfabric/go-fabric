@@ -15,6 +15,7 @@ import (
 	lightcluster "thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -139,7 +140,7 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	servers := func(features colorcontrol.Feature) []contract.ClusterServer {
 		return []contract.ClusterServer{
 			lightingOnOff(),
-			mustServer(levelcontrol.New(levelcontrol.PortConfig{Lighting: true})),
+			mustServer(levelcontrol.New(levelcontrol.PortConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting})),
 			mustServer(lightcluster.New(lightcluster.Config{
 				Features: features, MinMireds: 153, MaxMireds: 500, InitialMireds: 300,
 			})),

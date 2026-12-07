@@ -209,7 +209,7 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 		{
 			name:   "FeatureMap advertises OO alone",
 			attrID: cluster.AttrGlobalFeatureMap,
-			want:   levelcontrol.FeatureOnOff,
+			want:   uint32(lvldef.FeatureOnOff),
 		},
 		{
 			name:   "ClusterRevision comes from the generated snapshot",
@@ -1017,7 +1017,7 @@ func TestReportsOnlyAChange(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	lvl := uint8(100)
 	srv, err := levelcontrol.New(levelcontrol.HeldConfig{
-		Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, CurrentLevel: &lvl,
+		Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl,
 		OnOff: offSwitch{},
 	})
 	if err != nil {

@@ -163,7 +163,7 @@ func verdictCases() []verdictCase {
 		}, ccdef.AttrOptions, uint8(1)},
 		{"levelcontrol.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff})
+			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontroldef.FeatureOnOff})
 			return must(t, s, err)
 		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {

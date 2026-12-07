@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/cluster/servicearea"
@@ -335,7 +334,7 @@ func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv, err := newLevelControlPortServer(defaultBuild{
-		opts: specserver.Selection{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting},
+		opts: specserver.Selection{Features: uint32(lvldef.FeatureOnOff | lvldef.FeatureLighting)},
 		sibling: func(id datatype.ClusterID) contract.ClusterServer {
 			if id == ccdef.ClusterID {
 				return cc
