@@ -24,7 +24,7 @@ import (
 // The manager's queue cases of matter.js's OtaTest
 // (packages/node/test/behaviors/ota/OtaTest.ts at 862ad75f) that set the
 // queue entry's state directly (su.internal.updateQueue[0]) and feed the
-// manager its inputs (onOtaStatusChange, the startUp, the resubscription)
+// manager its inputs (#reportAttemptStatus, the startUp, the resubscription)
 // rather than drive a device to them: the same here, on the manager's
 // own fields. The cases that run a device are the controller's
 // (controller/ota_parity_matterjs_test.go).
@@ -138,7 +138,7 @@ func statusPtr(s softwareupdate.Status) *softwareupdate.Status { return &s }
 
 // TestManagerCancelledResetsForRetryParity: a Cancelled status (a BDX
 // interruption) resets the entry for a retry and reports no failure —
-// OtaTest.ts:1349-1401, onOtaStatusChange (SoftwareUpdateManager.ts:1253-1321).
+// OtaTest.ts:1349-1401, #reportAttemptStatus (SoftwareUpdateManager.ts:2021-2050 at db91886c).
 func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

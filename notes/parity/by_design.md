@@ -1060,17 +1060,18 @@ default subscription, `CommissioningClient.ts:343-361`), which the module
 reports as `Subscribe` 21.1 from `client.Registry.Commission`. It is never
 skipped, and as in matter.js a failed step is the last report.
 `softwareupdate.Manager.Observe` mirrors the four events of
-`SoftwareUpdateManager.ts:1420-1438` (`updateAvailable` :886, `updateApplying`
-:1317, `updateDone` :829/:1279, `updateFailed` :878/:1123) and adds two the
-host needs to drive a UI and matter.js does not emit: `consent_changed`
-(AddUpdateConsent / RemoveConsent) and `check_finished` (the end of
-QueryUpdates, with the per-product errors it logged and passed over). Both
-are marked Go-only in the doc comments. Two more are Go-only too:
-`queued`, where `#queueUpdate` (`:892-920`) adds an entry or gives a queued
-one a new target, and `transfer_started`, at the entry's first `Downloading`
-as `#reportAttemptStatus` records it (`SoftwareUpdateManager.ts:2021-2050`
-at `db91886c`), which the provider reports when the
-node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:308-327`).
+`SoftwareUpdateManager.ts:2280-2309` at `db91886c` (`updateAvailable` :1258,
+`updateApplying` :2047, `updateDone` and `updateFailed` through `#dequeue`
+:529-537 from :1128 and from :494/:1162/:1710, `updateFailed` also :1165) and
+adds two the host needs to drive a UI and matter.js does not emit:
+`consent_changed` (AddUpdateConsent / RemoveConsent) and `check_finished` (the
+end of QueryUpdates, with the per-product errors it logged and passed over).
+Both are marked Go-only in the doc comments. Three more are Go-only too:
+`queued`, where `#queueUpdate` (`:1266-1293`) adds an entry or gives a queued
+one a new target, `transfer_started`, at the entry's first `Downloading` as
+`#reportAttemptStatus` records it (`:2021-2050`), which the provider reports
+when the node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:271-279`),
+and `status` (BD-Matter-OTAManager-UpdateStatusEvent).
 Pinned by
 `controller/pair_progress_test.go` and `controller/internal/updates/observe_test.go`.
 
@@ -9967,7 +9968,7 @@ matter.js runs `#triggerQueuedUpdate` inside the change and reads `#peerOf` at t
 
 ### BD-Matter-OTAManager-UpdateStatusEvent — every status of an attempt is reported as its own event, which matter.js does not emit
 
-matter.js's update manager has four events: `updateAvailable`, `updateApplying`, `updateDone` and `updateFailed` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2285`, `:2298`, `:2301`, `:2309` at `db91886c`); it has no status event and no `onOtaStatusChange` (no hit in the checkout at the pin). `#reportAttemptStatus` (`:2021-2050`) logs the change, sets the status on the attempt, returns while `suppressUpdates` is set, and emits only at `Applying`, once (`if (!wasApplying)`), as `updateApplying`. The Go manager reports every status in addition as `softwareupdate.UpdateStatus` (`controller/softwareupdate/events.go`): `reportAttemptStatusLocked` queues it before the `suppress` check, `updateAppliedLocked` reports `Done` with the version from NotifyUpdateApplied, and `postStatusLocked` posts it (`controller/internal/updates/manager.go`); it is delivered as every event is, never on the path that received the node's message. Why: a host that drives a UI needs each step of the transfer, which matter.js's four events do not carry. Pinned by `controller:TestOTAPushFromTheController` (the status sequence of a pushed update). Replaces `BD-Matter-OTAManager-LegacyStatusPhase`, whose `Manager.OnStatusChange` and attempt-less phase the module no longer has.
+matter.js's update manager has four events: `updateAvailable`, `updateApplying`, `updateDone` and `updateFailed` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2285`, `:2298`, `:2301`, `:2309` at `db91886c`); it has no status event and no `onOtaStatusChange` (no hit in the checkout at the pin). `#reportAttemptStatus` (`:2021-2050`) logs the change, sets the status on the attempt, returns while `suppressUpdates` is set or when no queued update is linked to the attempt (`:2028-2034`), and emits one event only, `updateApplying`, when a linked attempt becomes `Applying` and was not `Applying` before (`:2046-2048`). The Go manager reports every status it records in addition as `softwareupdate.UpdateStatus` (`controller/softwareupdate/events.go`): `reportAttemptStatusLocked` queues it before the `suppress` check, `updateAppliedLocked` reports `Done` with the version from NotifyUpdateApplied, and `postStatusLocked` posts it (`controller/internal/updates/manager.go`); it is delivered as every event is, never on the path that received the node's message. Why: a host that drives a UI needs each step of the transfer, which matter.js's four events do not carry. Pinned by `controller:TestOTAPushFromTheController` (the status sequence of a pushed update). Replaces `BD-Matter-OTAManager-LegacyStatusPhase`, whose `Manager.OnStatusChange` and attempt-less phase the module no longer has.
 
 ### BD-Matter-OTAManager-ConsentsPersist — the update manager's consents survive a restart
 

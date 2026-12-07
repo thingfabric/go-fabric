@@ -123,10 +123,16 @@ func (s *Set) OnDisconnected(fn func(p *Peer)) (stop func()) {
 }
 
 // OnSessionMigrated registers fn for every move of a session the address
-// monitor made to another of its peer's addresses: subscriptions still
-// target the old address for the peer's reports, so matter.js closes them
-// to be re-established (PeerAddressMonitor.ts:244-246,
-// ClientSubscriptions.closeForPeer) — interaction.Subscriptions.CloseForPeer.
+// monitor made to another of its peer's addresses. matter.js closes the
+// peer's subscriptions after such a move, to be re-established
+// (PeerAddressMonitor.ts:243-246 at db91886c,
+// ClientSubscriptions.closeForPeer, ClientSubscriptions.ts:163-171); the
+// reason its comment gives is the peer's side: the peer still sends its
+// reports to the address it holds for this client, and the new
+// subscription hands it the current one. Nothing on this side targets
+// an address — a subscription is registered by its peer and its id — so
+// the close serves the peer's reports alone; the controller does it
+// with interaction.Subscriptions.CloseForPeer.
 func (s *Set) OnSessionMigrated(fn func(addr handshake.PeerAddress)) (stop func()) {
 	return s.events.sessionMigrated.Add(fn)
 }
