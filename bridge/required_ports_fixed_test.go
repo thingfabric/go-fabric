@@ -12,6 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -82,6 +84,35 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 		}
 		if !unchanged() {
 			t.Fatalf("%s after Start changed the port", a.name)
+		}
+	}
+}
+
+// TestTypedNilPortIsNotAttached pins that a typed nil pointer passed as a
+// port — (*store.Store)(nil), (*operational.Manager)(nil),
+// (*PerExchangeCaseProvider)(nil) — is
+// no port: the Attach does not call into it (it would panic) and Start
+// names the port missing.
+func TestTypedNilPortIsNotAttached(t *testing.T) {
+	t.Parallel()
+	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range []error{
+		b.AttachACLLister((*store.Store)(nil)),
+		b.AttachSessionLookup((*missLookup)(nil)),
+		b.AttachSessionRegistry((*operational.Manager)(nil)),
+		b.AttachCaseHandlerProvider((*PerExchangeCaseProvider)(nil)),
+	} {
+		if err != nil {
+			t.Fatalf("attach of a typed nil: %v", err)
+		}
+	}
+	err = b.Start(context.Background())
+	for _, want := range []error{ErrACLListerMissing, ErrSessionLookupMissing, ErrSessionRegistryMissing, ErrCaseHandlerProviderMissing} {
+		if !errors.Is(err, want) {
+			t.Errorf("Start = %v, lacks %v", err, want)
 		}
 	}
 }

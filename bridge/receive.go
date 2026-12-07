@@ -100,7 +100,7 @@ func (b *Bridge) AttachSessionLookup(lookup SessionLookup) error {
 	if b.requiredPortFixedLocked() {
 		return ErrRequiredPortFixed
 	}
-	if lookup == nil {
+	if isNilPort(lookup) {
 		b.sessions = noopSessionLookup{}
 		return nil
 	}

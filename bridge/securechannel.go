@@ -255,6 +255,9 @@ func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) error {
 		b.mu.Unlock()
 		return ErrRequiredPortFixed
 	}
+	if isNilPort(p) {
+		p = nil
+	}
 	prevStop := b.caseEvictStop
 	b.caseEvictStop = nil
 	b.caseProviderGen++
@@ -2910,6 +2913,9 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if b.requiredPortFixedLocked() {
 		b.mu.Unlock()
 		return ErrRequiredPortFixed
+	}
+	if isNilPort(reg) {
+		reg = nil
 	}
 	prevStop := b.registryCloseStop
 	b.registryCloseStop = nil

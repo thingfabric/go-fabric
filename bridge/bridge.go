@@ -274,6 +274,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -322,7 +323,8 @@ var (
 	// ErrPortMissing is what every required port's error wraps: [Bridge.Start]
 	// refuses a bridge without a port it cannot serve correctly without,
 	// before it binds a socket, and returns one error per missing port,
-	// joined. errors.Is matches the port's own error and this one.
+	// joined. errors.Is matches the port's own error and this one. A typed
+	// nil pointer passed as a port counts as no port.
 	ErrPortMissing = errors.New("bridge: a required port is not attached")
 	// ErrACLListerMissing: no [Bridge.AttachACLLister]. Without it every
 	// operational request is denied; a deployment that means to run
@@ -1119,6 +1121,22 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		return nil, err
 	}
 	return br, nil
+}
+
+// isNilPort reports whether a port an interface carries is absent: a nil
+// interface, or a typed nil — a nil pointer, map, slice, func or channel
+// such as (*operational.Manager)(nil) — which an Attach treats as no port
+// rather than calling into it.
+func isNilPort(port any) bool {
+	if port == nil {
+		return true
+	}
+	switch v := reflect.ValueOf(port); v.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan, reflect.Interface:
+		return v.IsNil()
+	default:
+		return false
+	}
 }
 
 // requiredPortFixedLocked reports whether the required ports are fixed:
@@ -2341,6 +2359,9 @@ func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 	if b.requiredPortFixedLocked() {
 		b.mu.Unlock()
 		return ErrRequiredPortFixed
+	}
+	if isNilPort(l) {
+		l = nil
 	}
 	b.aclLister = l
 	// The live dispatcher too (nil before the first assembly): before, a
