@@ -3,9 +3,9 @@
 A node keeps its state behind a port, `store.Port`. The shipped backend is
 SQLite: the `store` package works on a `*sql.DB` it is handed — the host
 opens the database, picks the driver and owns the handle, or the node opens
-it for `Config.Store.Path` — and embeds the DDL its queries are written
+it for `node.StorePath` — and embeds the DDL its queries are written
 against and applies it. `store.OpenSQLite` is the module's opener (the
-pure-Go driver and its pragmas), which `Config.Store.Path` and
+pure-Go driver and its pragmas), which `node.StorePath` and
 `controller.OpenDB` use; `store.New` itself never opens a database. The second backend, `store/memstore`,
 keeps the same state in memory. This page describes the port and what a
 backend of a host's own must guarantee, then lists what SQLite stores
@@ -38,11 +38,11 @@ wires every consumer, holds a `store.Port`.
 
 **Two implementations.**
 
-- `store.New(db)`, SQLite. `Config.Store.Path` and `Config.Store.DB` build
-  it; `Config.Store.Credentials` takes one you built. The factory reset
+- `store.New(db)`, SQLite. `node.StorePath` and `node.StoreDB` build
+  it; their `Credentials` takes one you built. The factory reset
   erases the stores the node used — an override as it is, whether the node
   still runs or was stopped before. An endpoint-store override
-  (`Config.Store.Endpoints`) is erased row by row and not scrubbed: when it
+  (the variant's `Endpoints`) is erased row by row and not scrubbed: when it
   keeps its records in a database file of the host's own, scrubbing that
   file is the host's (`store.Scrub`).
 - `memstore.New()` (`store/memstore`), in memory, for tests and for a small
@@ -51,7 +51,7 @@ wires every consumer, holds a `store.Port`.
   again. Pair it with the in-memory endpoint store:
 
 ```go
-cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()} // epmem: endpoint/memstore
+cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()} // epmem: endpoint/memstore
 ```
 
 `fabrictest` devices run on these two by default; `fabrictest.Options`'s
@@ -171,8 +171,8 @@ db, err := sql.Open("sqlite", "file:node.db?_pragma=foreign_keys(1)&_pragma=busy
 - Both pragmas go in the DSN. A pragma set with a statement applies to
   one pooled connection only.
 
-`Config.Store.Path` has the node open a file with exactly this DSN
-(modernc.org/sqlite) and close it on `Stop`; `Config.Store.DB` takes a
+`node.StorePath` has the node open a file with exactly this DSN
+(modernc.org/sqlite) and close it on `Stop`; `node.StoreDB` takes a
 handle you opened.
 
 `node.New` applies the device schemas (`store.Apply` and

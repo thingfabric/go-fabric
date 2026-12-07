@@ -178,7 +178,7 @@ type OpenWindowParams struct {
 	// from 900 s to 172 800 s (48 h) per Matter §11.19.8.1 — matching
 	// chip CommissioningWindowManager.cpp::MaxCommissioningTimeout().
 	// The server sets this field itself before calling OpenWindow: true
-	// when its FabricCounter ([AdministratorCommissioning.SetFabricCounter])
+	// when its FabricCounter ([AdministratorCommissioningConfig].FabricCounter)
 	// answers 0. Both open paths refuse a session without a fabric first,
 	// so it is true only when the counter does not count the session's
 	// fabric. Defaults to false (commissioned), which applies the standard

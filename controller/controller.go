@@ -161,7 +161,7 @@ type Config struct {
 	// device — and the database then holds one per node.
 	KeepOnboardingCodes bool
 	// Sealer seals the secrets of the controller's database at rest
-	// (opt-in, off by default), the same sealer node.Store.Sealer takes;
+	// (opt-in, off by default), the same sealer node.StorePath.Sealer and node.StoreDB.Sealer take;
 	// [NewAESGCMSealer] builds the module's own.
 	// New opens the store with store.NewSealed and the node registry with
 	// sqlstore.NewSealed: what is sealed is the CA (controller.ca, with

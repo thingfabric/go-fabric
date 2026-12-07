@@ -21,8 +21,8 @@
 // stays here is the host's own: its device models and the servers whose
 // rules need a host port (fleet*.go), the out-of-band test controls
 // (control.go), the OTA applier (ota.go) and the operator's banner. The
-// node opens its SQLite file (node.Store.Path), builds its DNS-SD
-// advertiser (shaped by Network.MDNS),
+// node opens its SQLite file (node.StorePath), builds its DNS-SD
+// advertiser (the module's responder, or none with node.MDNSOff),
 // loads a vendor attestation chain (node.AttestationFromFiles) and runs the
 // health probe (node.Config.Health); it names none of mdns, secure/* or
 // bridge for them, and it lists its endpoints through the facade too
@@ -118,7 +118,7 @@ type flags struct {
 func parseFlags() flags {
 	var f flags
 	flag.StringVar(&f.dbPath, "db", "reference-bridge.db", "SQLite file holding fabrics, credentials and endpoint numbers")
-	flag.StringVar(&f.sealKey, "seal-key", "", "seal the secrets of --db under a key outside it (node.Store.Sealer, AES-256-GCM): file:<path> holding 64 hex digits, created with a new random key when missing; every later start needs it; see sealkey.go")
+	flag.StringVar(&f.sealKey, "seal-key", "", "seal the secrets of --db under a key outside it (node.StorePath.Sealer, AES-256-GCM): file:<path> holding 64 hex digits, created with a new random key when missing; every later start needs it; see sealkey.go")
 	flag.StringVar(&f.listen, "listen", ":5540", "UDP listen address for Matter traffic")
 	flag.StringVar(&f.tcp, "tcp", "true", "Matter TCP: true (accept and open connections), false, or incoming / outgoing comma-separated; incoming listens on the UDP port, both are advertised in the operational T key")
 	flag.StringVar(&f.label, "label", "go-fabric reference bridge", "operator-visible bridge name (BasicInformation.NodeLabel)")
@@ -303,7 +303,7 @@ type dumpEnv struct {
 // one composition run() starts and --dump-surface reports. dump, when set,
 // replaces the store and the OTA directory and disables mDNS.
 func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32, discriminator uint16, tcpConfig node.TCPConfig, dump *dumpEnv) (*node.Node, *fleet, error) { //nolint:funlen // the composition root: one sequential pass, readable top to bottom
-	// The node opens --db itself (node.Store.Path) and builds its
+	// The node opens --db itself (node.StorePath) and builds its
 	// advertiser: the module's mDNS responder (mdns.NewResponder), which
 	// publishes and answers the subtype records too — the
 	// `_L<discriminator>._sub` browse every commissioner filtering by

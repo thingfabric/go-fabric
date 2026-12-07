@@ -21,7 +21,7 @@ import (
 const sealKeySize = 32
 
 // openSealKey is --seal-key: nil without it (the database is protected by
-// its file alone), else the sealer node.Store.Sealer seals the node's
+// its file alone), else the sealer node.StorePath.Sealer seals the node's
 // store with — the wiring docs/security.md ("Sealing at rest")
 // recommends (R2-P6-sec-2604). "file:<path>" names a file holding the
 // 32-byte key as 64 hex digits; a missing file is created with a new

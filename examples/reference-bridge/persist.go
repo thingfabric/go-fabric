@@ -9,7 +9,7 @@ import (
 	"strconv"
 )
 
-// The node opens the daemon's SQLite file itself (node.Store.Path: the
+// The node opens the daemon's SQLite file itself (node.StorePath: the
 // pure-Go modernc.org/sqlite driver, foreign keys on — the module's
 // cascade-delete on fabric removal is a schema-level FOREIGN KEY — and a
 // busy timeout, so a contended endpoint-id allocation waits rather than

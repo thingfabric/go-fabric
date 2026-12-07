@@ -14,7 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	_ "modernc.org/sqlite" // the device's SQLite stores with Options.StoreOnDisk (node.Store.DB)
+	_ "modernc.org/sqlite" // the device's SQLite stores with Options.StoreOnDisk (node.StoreDB)
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"

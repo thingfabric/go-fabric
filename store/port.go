@@ -343,7 +343,8 @@ type Eraser interface {
 }
 
 // Port is the whole persistence port: every area. [Store] and
-// store/memstore implement it; node.Config.Store.Credentials takes one.
+// store/memstore implement it; the Credentials of node.StorePath,
+// node.StoreDB and node.StorePorts take one.
 type Port interface {
 	Eraser
 	Fabrics

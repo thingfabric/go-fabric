@@ -596,7 +596,7 @@ func (c *Controller) traceOTAStatus(ev softwareupdate.UpdateEvent) {
 // [mdns.CodeNoOperationalNames] when a commissioned node waits for device
 // discovery and the DNS-SD cache holds none of the commissioned nodes'
 // operational records. The controller has no interface allow-list (the
-// node's MDNS.Interfaces), so mdns.DiagnoseInterfaces is not called.
+// node's MDNSResponder.Interfaces), so mdns.DiagnoseInterfaces is not called.
 // Errors come first, the order otherwise stable — the order of
 // node.Node.DiagnoseMDNS. It asks the DNS-SD cache: it must not be called
 // from a callback the cache runs.

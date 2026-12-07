@@ -196,8 +196,8 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
   matter.js's default), and `IndoorOnly` comes with no other value;
 - `Network.WiFi`, when set, has its `Driver`, its `Reporter` or both;
 - `Network.TCP.MaxInboundConnections` is not negative;
-- every name in `Network.MDNS.Interfaces` is non-empty and named once, and
-  `Network.MDNS.HostName`, when set, is one DNS label of at most 40 bytes;
+- every name in `node.MDNSResponder.Interfaces` is non-empty and named once, and
+  its `HostName`, when set, is one DNS label of at most 40 bytes;
 - `OTA.Dir` is set when `OTA` is, and `OTA.HTTPSMaxImageSize`,
   `HTTPSIdleTimeout` and `AnnouncedUpdateQueryDelay` are not negative;
 - `TLS.CertificatePort` is set when `TLS` is, and each `TLS` capacity is

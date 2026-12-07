@@ -10,7 +10,7 @@ import (
 )
 
 // DiagnoseInterfaces checks an allow-list of host interface names — the
-// interfaces a host restricted its advertiser to (node.MDNS.Interfaces) —
+// interfaces a host restricted its advertiser to (node.MDNSResponder.Interfaces) —
 // against the host's interfaces now: a name no interface carries, a name
 // [DefaultInterfaceFilter] keeps out (a container or virtualisation
 // bridge stays filtered when named), and a name whose interface carries

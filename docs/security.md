@@ -23,7 +23,7 @@ Two facts govern everything below:
    credentials ([what the store holds in clear](#what-the-store-holds-in-clear)). A
    device's store and the controller's seal them when the host hands it a
    sealer whose key lives outside the database (`store.NewSealed`,
-   `node.Store.Sealer`, `controller.Config.Sealer`; [sealing at
+   `node.StorePath.Sealer` and `node.StoreDB.Sealer`, `controller.Config.Sealer`; [sealing at
    rest](#sealing-at-rest)); without one the database is protected by
    nothing beyond the file. File location, permissions and the sealing key
    are the host's.
@@ -93,7 +93,7 @@ bytes may remain in the file until `store.Scrub` of it succeeds, which the
 host can run again once the reader is gone. Copies the module does not see — the
 flash controller's wear-levelled blocks, file-system snapshots, the free
 blocks of a deleted journal, backups — are outside what it can promise.
-An endpoint store the host supplies (`node.Config.Store.Endpoints`) on a
+An endpoint store the host supplies (the `Endpoints` of `node.StorePath`, `node.StoreDB` or `node.StorePorts`) on a
 database file of its own is erased row by row and not scrubbed: scrubbing
 that file is the host's (`store.Scrub`).
 
@@ -152,14 +152,14 @@ key set row of the wrong length left by an earlier release is left out of
 `ListGroupKeySets`, so the fabric's other key sets stay usable. Migration v10's `Down` refuses a database
 that holds a sealed row.
 
-Wiring: set `node.Store.Sealer` beside `Path` or `DB` — the node applies
+Wiring: set `Sealer` in `node.StorePath` or `node.StoreDB` — the node applies
 the schema, opens its credential store with `store.NewSealed` and `New`
 returns its error. A host that imports the facade only fills it with
 `node.NewAESGCMSealer(key)` (AES-256-GCM, the store's sealer) and tells a
 wrong key from a missing sealer with `errors.Is(err, node.ErrUnseal)` and
 `node.ErrNoSealer`, the store's errors. A host that builds the store itself applies the schema
 (`store.Apply`), calls `store.NewSealed` and hands the store over as
-`node.Store{DB: db, Credentials: sealed}` (then without `Sealer`). A wrong
+`node.StoreDB{DB: db, Credentials: sealed}` (then without `Sealer`). A wrong
 key fails `store.NewSealed`, and with it `New`, with `store.ErrUnseal`
 before anything is written: `NewSealed` opens the canary first — on a
 database the first `NewSealed` has not marked yet, one sealed value the

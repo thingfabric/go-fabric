@@ -23,7 +23,7 @@ the facade leaves to the host on its accessors: the test event triggers
 `node.OTAConfig.Applier`), the providers that name endpoints by StableKey
 (`fleet_node.go`), the banner and the topology listing. The node builds
 its own DNS-SD advertiser with the subtype responder (a nil
-`node.Config.Advertiser`). `fleet.go` `endpoints` builds the devices:
+`node.Config.Network.MDNS`). `fleet.go` `endpoints` builds the devices:
 
 - a device type's **default servers** where the module holds the state,
   declared through each cluster's typed `Declare` (`onoffdef.Declare{Initial}`,
@@ -365,14 +365,14 @@ a restart — every commissioned controller loses every accessory, or worse,
 silently rebinds an accessory to a different device that inherited its
 number.
 
-So this example persists, and it does so with one setting: `node.Store.Path`
+So this example persists, and it does so with one setting: `node.StorePath`
 names the SQLite file (`--db`), and the node does the rest.
 
 - **The node opens the file** (`modernc.org/sqlite`, already a direct
   requirement of `go-fabric`, foreign keys and a busy timeout on, a new
   file created `0600` — it holds the operational private keys) and closes
   it on `Stop`. A host with its own handle or migration tool hands the node
-  that instead (`node.Store.DB`).
+  that instead (`node.StoreDB`).
 - **The module owns the DDL.** The node applies the device store's and the
   endpoint store's embedded schemas on every boot, so a schema change
   arrives with the dependency bump and this example writes no SQL.
@@ -390,7 +390,7 @@ names the SQLite file (`--db`), and the node does the rest.
   volatile — Matter treats them so.
 - **Sealing at rest is opt-in: `--seal-key file:<path>`.** Without it the
   file's `0600` mode is all that protects the keys in it. With it the node
-  opens the file sealed (`node.Store.Sealer` with `store.NewAESGCMSealer`,
+  opens the file sealed (`node.StorePath.Sealer` with `store.NewAESGCMSealer`,
   [`docs/security.md`, "Sealing at rest"](../../docs/security.md#sealing-at-rest)):
   the operational keys, the resumption secrets, the group keys and the
   other secrets of the store's list are sealed under a 32-byte key kept in
