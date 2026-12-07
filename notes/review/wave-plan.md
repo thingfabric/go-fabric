@@ -355,3 +355,18 @@ Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, 
 - **W4 abgeschlossen** (bc2e91b83: ci, ci-net, race, surface grün).
 - **B7-Zwischenstand (Implementierer, angenommen):** lokaler Akteur explizit `AuthModeInternal`/`InternalSubject()`, fehlender Stempel = geschlossen (Folge: Host-`MatterRead` auf fabric-scoped Attribut ohne `InternalSubject` sieht die eingeschränkte Sicht — CHANGELOG-Migration); IM-Gates lehnen `Internal` ab; `Timed`/`LargeMessage` immer bekannt; Timed-Write im Endpoint-Dispatcher nur für Peers; `LocalNodeID` immer verglichen; Gruppen-Handler mit Nicht-Gruppen-Subjekt → `UnsupportedAccess`; `MaxPayload` setzt `client/interaction` aus der Session; List-Append lokal liest die ganze Liste; Bridge-Interna tragen das Subjekt bis zur im-Grenze im ctx. ADR-0032-[U]: Stelle ist Context Z. 47 (`im.WithLargeMessageSession`).
 - **A43 (A42, Implementierer)** Nicht ladbarer gespeicherter DST-Wert bleibt gespeichert (chip löscht `:827`) — beobachtbar gleich, Start ohne Schreibzugriff — Umkehr: `save([])` im Startzweig. Startereignis bei jedem `started` false→true (auch nach `MatterClose`); vor den Ereignissen des ersten Kommandos. In by_design vermerkt.
+
+### Angenommene Entscheidungen W5 B7 (IM-Subject, Endstand `bc-w5-b7` fd375f0b6; Fable-Lesung `fact-w5-b7.md` offen)
+
+- **A44 (lokaler Akteur)** Optionen: implizit voll / explizit `AuthModeInternal`. Wahl: explizit `contract.InternalSubject()`; fehlender Stempel = eingeschränkte Sicht (fail-closed, eine Lesart). Migration im CHANGELOG (`contract.WithSubject(ctx, contract.InternalSubject())` bzw. `d.Read(ctx, contract.InternalSubject(), path)`). Umkehr: hoch, Hosts haben migriert.
+- **A45 (Internal an IM-Gates)** abgewiesen — ein Netzweg läuft nie als der Knoten selbst. Umkehr: gering.
+- **A46 (Timed/LargeMessage)** stets angegeben; Endpoint-Timed-Write-Check nur für Peers — vorher ließ ein unbekannter Zustand Large-Message-Befehle durch. Umkehr: mittel.
+- **A47 (LocalNodeID)** immer verglichen, kein ungestempelter Pfad mehr. Umkehr: gering.
+- **A48 (Gruppen-Handler, Nicht-Gruppen-Subjekt)** Endstand: SUCCESS ohne Verarbeitung wie bisher (Zwischenstand nannte `UnsupportedAccess` — Fable Frage 4 entscheidet). Umkehr: gering.
+- **A49 (MaxPayload)** aus `client/interaction` `requestSubject` (`server.go:220`); Helfer `im.WithMaxPayloadSize` entfällt (Zitat `MessageExchange.ts:465-469` bleibt in `bridge/ota_provider_link.go`, `bridge/reply.go`). Umkehr: gering.
+- **A50 (lokaler List-Append)** liest die ganze Liste. Umkehr: gering.
+- **A51 (Bridge-Interna)** tragen den Subject im ctx, an der im-Grenze explizit übergeben. Umkehr: mittel.
+- **A52 (Capabilities)** `im.Dispatcher` bettet die Pflicht-Capabilities ein, Deny-all-Fallback entfernt; `AuthorizingWriter`/`Invoker` für Unicast optional (Wildcard-Write scheitert ohne sie sichtbar fail-closed), über `im.GroupDispatcher` Pflicht — Gruppennachricht an Dispatcher ohne Gruppenfähigkeit ist ein Compile-Fehler. Umkehr: gering (Embed).
+- **A53 (Testhilfe)** `paritytest.Dispatcher`/`DispatcherCapabilities` in `internal/paritytest` statt neuem internem Paket (keine README-/docscheck-Erweiterung). Umkehr: gering.
+- **A54 (Snapshots)** citecheck Off-Pin 3192 → 3184 (entfernte Kontext-Stempel); reachability 20 bleibt, zwei Interfaces durch echten Test erreicht. ADR 0032 [U] Z. 46/163 zeigen auf `contract.Subject.LargeMessage`.
+- Konsumenten (loom @62595cf9: 6 Testtreffer — `CheckACL`, `Dispatcher().Read`, `im.FabricFilterFromContext`, `im.WithFabricFilter`; go-ha2fabric @6bc53a0, go-fabric-ui @316c50c, go-fabric-server @8a76538: 0).
