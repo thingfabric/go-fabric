@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11161,
+  "entry_points": 11162,
   "initializers": 385,
   "entry_packages": [
     ".",
@@ -309,9 +309,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27709,
+    "total_exported": 27711,
     "reachable": 21515,
-    "whitelisted": 6174,
+    "whitelisted": 6176,
     "unreachable": 20
   },
   "by_package": [
@@ -20816,7 +20816,7 @@
       "identifier": "CloseBegun",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_test.go",
-      "line": 9
+      "line": 13
     },
     {
       "package": "controller",
@@ -20844,14 +20844,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1201
+      "line": 1215
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1197
+      "line": 1211
     },
     {
       "package": "controller",
@@ -20859,6 +20859,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_ota_test.go",
       "line": 31
+    },
+    {
+      "package": "controller",
+      "identifier": "PeerSubscriptions",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/export_test.go",
+      "line": 34
     },
     {
       "package": "controller",
@@ -20876,10 +20883,17 @@
     },
     {
       "package": "controller",
+      "identifier": "SessionMigrated",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/export_test.go",
+      "line": 30
+    },
+    {
+      "package": "controller",
       "identifier": "SetTCPListen",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/export_test.go",
-      "line": 18
+      "line": 22
     },
     {
       "package": "controller",
