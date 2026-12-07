@@ -20,15 +20,15 @@ import (
 // Positioning (closure-control.element.ts: VT and PD add a position, PT a
 // MainState value, MO an event, IS withdraws Stop and MovementCompleted;
 // LT, SP and CL on a mover with their interface).
-var servable = []uint32{
-	uint32(closuredef.FeatureVentilation),
-	uint32(closuredef.FeaturePedestrian),
-	uint32(closuredef.FeatureProtection),
-	uint32(closuredef.FeatureManuallyOperable),
-	uint32(closuredef.FeatureInstantaneous),
-	uint32(closuredef.FeatureMotionLatching),
-	uint32(closuredef.FeatureSpeed),
-	uint32(closuredef.FeatureCalibration),
+var servable = []closuredef.Feature{
+	closuredef.FeatureVentilation,
+	closuredef.FeaturePedestrian,
+	closuredef.FeatureProtection,
+	closuredef.FeatureManuallyOperable,
+	closuredef.FeatureInstantaneous,
+	closuredef.FeatureMotionLatching,
+	closuredef.FeatureSpeed,
+	closuredef.FeatureCalibration,
 }
 
 // TestServerMatchesTheGeneratedDefinition holds every FeatureMap the server
@@ -40,44 +40,44 @@ var servable = []uint32{
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for subset := range 1 << len(servable) {
-		fm := uint32(closuredef.FeaturePositioning)
+		fm := closuredef.FeaturePositioning
 		for i, f := range servable {
 			if subset&(1<<i) != 0 {
 				fm |= f
 			}
 		}
-		if fm&uint32(closuredef.FeatureSpeed) != 0 && fm&uint32(closuredef.FeatureInstantaneous) != 0 {
+		if fm&closuredef.FeatureSpeed != 0 && fm&closuredef.FeatureInstantaneous != 0 {
 			continue
 		}
-		cfg := closure.ControlConfig{FeatureMap: fm, Mover: &fullMover{modes: bothLatchModes}}
+		cfg := closure.ControlConfig{Features: fm, Mover: &fullMover{modes: bothLatchModes}}
 		srv, err := closure.NewControl(cfg)
 		if err != nil {
 			t.Fatalf("FeatureMap 0x%X: %v", fm, err)
 		}
-		if got := closure.DerivedFeatureMap(cfg); got != fm {
-			t.Errorf("DerivedFeatureMap(0x%X) = 0x%X", fm, got)
+		if got := closure.DerivedFeatures(cfg); got != fm {
+			t.Errorf("DerivedFeatures(0x%X) = 0x%X", fm, got)
 		}
-		spectest.CheckServer(t, srv, closuredef.Definition, fm)
+		spectest.CheckServer(t, srv, closuredef.Definition, uint32(fm))
 	}
-	spectest.CheckServer(t, mustServer(closure.NewControl(closure.ControlConfig{})), closuredef.Definition, closure.PositioningVentilationFeatureMap)
+	spectest.CheckServer(t, mustServer(closure.NewControl(closure.ControlConfig{})), closuredef.Definition, uint32(closure.PositioningVentilationFeatures))
 }
 
 // TestFeatureMapIsDerivedFromWhatTheServerServes pins the refusal: a
 // FeatureMap naming a feature whose elements the server does not serve —
 // LT, SP and CL on a mover without their interface — or leaving out
-// Positioning, fails construction with ErrFeatureMap instead of
+// Positioning, fails construction with ErrFeatures instead of
 // advertising attributes, commands or events nobody answers.
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	t.Parallel()
-	for _, fm := range []uint32{
-		uint32(closuredef.FeatureMotionLatching),
-		uint32(closuredef.FeatureVentilation), // no Positioning
-		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureSpeed),
-		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureCalibration),
-		uint32(closuredef.FeaturePositioning) | 1<<9, // undefined
+	for _, fm := range []closuredef.Feature{
+		closuredef.FeatureMotionLatching,
+		closuredef.FeatureVentilation, // no Positioning
+		closuredef.FeaturePositioning | closuredef.FeatureSpeed,
+		closuredef.FeaturePositioning | closuredef.FeatureCalibration,
+		closuredef.FeaturePositioning | 1<<9, // undefined
 	} {
-		if _, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
-			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
+		if _, err := closure.NewControl(closure.ControlConfig{Features: fm}); !errors.Is(err, closure.ErrFeatures) {
+			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatures", fm, err)
 		}
 	}
 }

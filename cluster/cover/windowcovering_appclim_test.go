@@ -24,7 +24,7 @@ func TestTravelStaysInsideTheRangeAfterAHostPosition(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = time.Second
-		s := mustServer(cover.New(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
+		s := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestMatterCloseEndsATravel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = time.Second
-		s := mustServer(cover.New(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
+		s := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		q, ok := any(s).(contract.Lifecycle)
 		if !ok {
 			t.Fatal("WindowCoveringServer has no MatterClose: its step timer outlives the bridge's use of it")
@@ -93,8 +93,8 @@ func TestMatterCloseEndsATravel(t *testing.T) {
 func TestNewRefusesAnInitialPositionAboveTheRange(t *testing.T) {
 	t.Parallel()
 	for _, cfg := range []cover.Config{
-		{FeatureMap: 0b101, InitialPositionPercent100ths: 12000},
-		{Type: 7, EndProductType: 9, FeatureMap: 0b10010, InitialTiltPositionPercent100ths: 10001}, // tilt only
+		{Features: 0b101, InitialPositionPercent100ths: 12000},
+		{Type: 7, EndProductType: 9, Features: 0b10010, InitialTiltPositionPercent100ths: 10001}, // tilt only
 	} {
 		if _, err := cover.New(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("New(%+v) = %v, want specserver.ErrInvalidValue", cfg, err)
@@ -103,9 +103,9 @@ func TestNewRefusesAnInitialPositionAboveTheRange(t *testing.T) {
 	// Without the position-aware feature, or with an unknown position, the
 	// value is not served and not judged.
 	for _, cfg := range []cover.Config{
-		{FeatureMap: 0b1, InitialPositionPercent100ths: 12000},
-		{FeatureMap: 0b101, InitialPositionPercent100ths: 12000, InitialPositionUnknown: true},
-		{FeatureMap: 0b101, InitialPositionPercent100ths: 10000},
+		{Features: 0b1, InitialPositionPercent100ths: 12000},
+		{Features: 0b101, InitialPositionPercent100ths: 12000, InitialPositionUnknown: true},
+		{Features: 0b101, InitialPositionPercent100ths: 10000},
 	} {
 		if _, err := cover.New(cfg); err != nil {
 			t.Errorf("New(%+v) = %v, want a server", cfg, err)

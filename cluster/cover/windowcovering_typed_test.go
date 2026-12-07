@@ -22,7 +22,7 @@ func ptrOf[T any](v T) *T { return &v }
 // lift at 50 %, no Mover) under its typed server.
 func typedCovering(t *testing.T) *wcdef.Server {
 	t.Helper()
-	srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap, InitialPositionPercent100ths: 5000})
+	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures, InitialPositionPercent100ths: 5000})
 	if err != nil {
 		t.Fatal(err)
 	}

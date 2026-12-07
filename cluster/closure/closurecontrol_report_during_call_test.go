@@ -80,10 +80,10 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			newServer := func(t *testing.T, features uint32) (*closure.ControlServer, *reportingMover) {
+			newServer := func(t *testing.T, features closuredef.Feature) (*closure.ControlServer, *reportingMover) {
 				t.Helper()
 				m := &reportingMover{async: async}
-				srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: uint32(closuredef.FeaturePositioning) | features, Mover: m})
+				srv, err := closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning | features, Mover: m})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -138,20 +138,20 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			for _, rc := range []struct {
 				name     string
 				cmd      datatype.CommandID
-				features uint32
+				features closuredef.Feature
 				report   func(*closure.ControlServer)
 				want     closuredef.MainStateEnum
 			}{
 				{"MoveTo: ReportError", closuredef.CmdMoveTo, 0, func(s *closure.ControlServer) {
 					s.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorBlockedBySensor})
 				}, closuredef.MainStateError},
-				{"MoveTo: SetEngaged(false)", closuredef.CmdMoveTo, uint32(closuredef.FeatureManuallyOperable), func(s *closure.ControlServer) {
+				{"MoveTo: SetEngaged(false)", closuredef.CmdMoveTo, closuredef.FeatureManuallyOperable, func(s *closure.ControlServer) {
 					s.SetEngaged(false)
 				}, closuredef.MainStateDisengaged},
-				{"Calibrate: ReportError", closuredef.CmdCalibrate, uint32(closuredef.FeatureCalibration), func(s *closure.ControlServer) {
+				{"Calibrate: ReportError", closuredef.CmdCalibrate, closuredef.FeatureCalibration, func(s *closure.ControlServer) {
 					s.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorBlockedBySensor})
 				}, closuredef.MainStateError},
-				{"Calibrate: SetEngaged(false)", closuredef.CmdCalibrate, uint32(closuredef.FeatureCalibration) | uint32(closuredef.FeatureManuallyOperable), func(s *closure.ControlServer) {
+				{"Calibrate: SetEngaged(false)", closuredef.CmdCalibrate, closuredef.FeatureCalibration | closuredef.FeatureManuallyOperable, func(s *closure.ControlServer) {
 					s.SetEngaged(false)
 				}, closuredef.MainStateDisengaged},
 			} {
@@ -184,7 +184,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			})
 			t.Run("MoveTo Latch: the latch reported", func(t *testing.T) {
 				t.Parallel()
-				srv, m := newServer(t, uint32(closuredef.FeatureMotionLatching))
+				srv, m := newServer(t, closuredef.FeatureMotionLatching)
 				latched := true
 				m.report = func() { srv.SetCurrentLatch(&latched) }
 				invoke(t, srv, closuredef.CmdMoveTo, closuredef.MoveToRequest{Latch: &latched})
@@ -205,7 +205,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			})
 			t.Run("Calibrate: Stopped", func(t *testing.T) {
 				t.Parallel()
-				srv, m := newServer(t, uint32(closuredef.FeatureCalibration))
+				srv, m := newServer(t, closuredef.FeatureCalibration)
 				m.report = func() {
 					srv.SetMainState(closuredef.MainStateCalibrating)
 					srv.SetMainState(closuredef.MainStateStopped)
@@ -242,7 +242,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			})
 			t.Run("Calibrate: no report", func(t *testing.T) {
 				t.Parallel()
-				srv, _ := newServer(t, uint32(closuredef.FeatureCalibration))
+				srv, _ := newServer(t, closuredef.FeatureCalibration)
 				invoke(t, srv, closuredef.CmdCalibrate, nil)
 				if got := mainState(t, srv); got != closuredef.MainStateCalibrating {
 					t.Errorf("MainState %d, want Calibrating (4)", got)

@@ -71,7 +71,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			return newWith(DoorLockType(), testOptions("dl"), withFeatures(0x0101, uint32(lockdef.FeatureUnbolting)))
 		}, (*lock.DoorLockServer)(nil)},
 		{0x0102, func() (*Device, error) {
-			return newWith(WindowCoveringType(), testOptions("wc"), withFeatures(0x0102, cover.ServedFeatureMap))
+			return newWith(WindowCoveringType(), testOptions("wc"), withFeatures(0x0102, uint32(cover.ServedFeatures)))
 		}, (*cover.WindowCoveringServer)(nil)},
 		{0x0201, func() (*Device, error) {
 			return newWith(ThermostatType(), testOptions("th"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT))

@@ -38,11 +38,11 @@ func (r *recordingEmitter) ids() []datatype.EventID {
 	return out
 }
 
-func newEmittingServer(t *testing.T, featureMap uint32) (*closure.ControlServer, *recordingEmitter, *recordingHandlers) {
+func newEmittingServer(t *testing.T, featureMap closuredef.Feature) (*closure.ControlServer, *recordingEmitter, *recordingHandlers) {
 	t.Helper()
 	h := &recordingHandlers{}
 	cfg := h.config()
-	cfg.FeatureMap = featureMap
+	cfg.Features = featureMap
 	srv := ready(mustServer(closure.NewControl(cfg)))
 	rec := &recordingEmitter{}
 	srv.SetMatterEventEmitter(rec)
@@ -67,8 +67,8 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 		t.Errorf("generated commands = %v, want none", got)
 	}
 	// ManuallyOperable adds EngageStateChanged and nothing else.
-	mo := mustServer(closure.NewControl(closure.ControlConfig{FeatureMap: uint32(closuredef.FeaturePositioning) |
-		uint32(closuredef.FeatureManuallyOperable)}))
+	mo := mustServer(closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning |
+		closuredef.FeatureManuallyOperable}))
 	if got := mo.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
 		t.Errorf("PS+MO events = %v", got)
 	}
@@ -80,12 +80,12 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	// it derives a different FeatureMap and refuses them (the owner's
 	// decision recorded in ADR 0013: the server derives FeatureMap from what
 	// it serves).
-	for _, fm := range []uint32{
-		uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureCalibration) | uint32(closuredef.FeatureManuallyOperable),
-		uint32(closuredef.FeatureMotionLatching) | uint32(closuredef.FeatureInstantaneous),
+	for _, fm := range []closuredef.Feature{
+		closuredef.FeaturePositioning | closuredef.FeatureCalibration | closuredef.FeatureManuallyOperable,
+		closuredef.FeatureMotionLatching | closuredef.FeatureInstantaneous,
 	} {
-		if _, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm}); !errors.Is(err, closure.ErrFeatureMap) {
-			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
+		if _, err := closure.NewControl(closure.ControlConfig{Features: fm}); !errors.Is(err, closure.ErrFeatures) {
+			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatures", fm, err)
 		}
 	}
 }
@@ -141,7 +141,7 @@ func TestClosureControlEvents(t *testing.T) {
 // emits it and moves MainState in and out of Disengaged.
 func TestClosureControlEngageState(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning)|uint32(closuredef.FeatureManuallyOperable))
+	srv, rec, _ := newEmittingServer(t, closuredef.FeaturePositioning|closuredef.FeatureManuallyOperable)
 	srv.SetEngaged(false)
 	srv.SetEngaged(false)
 	srv.SetEngaged(true)

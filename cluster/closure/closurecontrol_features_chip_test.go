@@ -72,18 +72,18 @@ func (m *fullMover) SetSpeed(_ context.Context, sp closuredef.ThreeLevelAutoEnum
 func (m *fullMover) Calibrate(context.Context) error { return m.record("calibrate") }
 
 const (
-	fPS = uint32(closuredef.FeaturePositioning)
-	fLT = uint32(closuredef.FeatureMotionLatching)
-	fIS = uint32(closuredef.FeatureInstantaneous)
-	fSP = uint32(closuredef.FeatureSpeed)
-	fCL = uint32(closuredef.FeatureCalibration)
+	fPS = closuredef.FeaturePositioning
+	fLT = closuredef.FeatureMotionLatching
+	fIS = closuredef.FeatureInstantaneous
+	fSP = closuredef.FeatureSpeed
+	fCL = closuredef.FeatureCalibration
 )
 
 const bothLatchModes = closuredef.LatchControlModesRemoteLatching | closuredef.LatchControlModesRemoteUnlatching
 
-func newFeatured(t *testing.T, fm uint32, m *fullMover) *closure.ControlServer {
+func newFeatured(t *testing.T, fm closuredef.Feature, m *fullMover) *closure.ControlServer {
 	t.Helper()
-	s, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm, Mover: m})
+	s, err := closure.NewControl(closure.ControlConfig{Features: fm, Mover: m})
 	if err != nil {
 		t.Fatalf("NewControl(0x%X): %v", fm, err)
 	}
@@ -107,27 +107,27 @@ func moveTo(pos *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.T
 }
 
 // TestClosureControlCapabilityRefusalNamesTheInterface: a declared LT, SP
-// or CL on a mover without the interface is ErrFeatureMap naming it — the
+// or CL on a mover without the interface is ErrFeatures naming it — the
 // brief's port rule; Speed with Instantaneous is the definition's
 // conformance refusal (chip's constructor dies on it,
 // ClosureControlCluster.cpp:49-53).
 func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 	t.Parallel()
-	for fm, iface := range map[uint32]string{
+	for fm, iface := range map[closuredef.Feature]string{
 		fPS | fLT: "closurecontrol.Latcher",
 		fPS | fSP: "closurecontrol.SpeedMover",
 		fPS | fCL: "closurecontrol.Calibrator",
 	} {
-		_, err := closure.NewControl(closure.ControlConfig{FeatureMap: fm, Mover: &recordingHandlers{}})
-		if !errors.Is(err, closure.ErrFeatureMap) || !strings.Contains(err.Error(), iface) {
-			t.Errorf("FeatureMap 0x%X on a plain Mover: %v, want ErrFeatureMap naming %s", fm, err, iface)
+		_, err := closure.NewControl(closure.ControlConfig{Features: fm, Mover: &recordingHandlers{}})
+		if !errors.Is(err, closure.ErrFeatures) || !strings.Contains(err.Error(), iface) {
+			t.Errorf("FeatureMap 0x%X on a plain Mover: %v, want ErrFeatures naming %s", fm, err, iface)
 		}
 	}
-	if _, err := closure.NewControl(closure.ControlConfig{FeatureMap: fPS | fSP | fIS, Mover: &fullMover{}}); err == nil {
+	if _, err := closure.NewControl(closure.ControlConfig{Features: fPS | fSP | fIS, Mover: &fullMover{}}); err == nil {
 		t.Error("Speed with Instantaneous accepted, want the conformance refusal")
 	}
-	s, err := closure.NewControl(closure.ControlConfig{FeatureMap: fPS | fLT | fSP | fCL, Mover: &fullMover{}})
-	if err != nil || s.FeatureMap() != fPS|fLT|fSP|fCL {
+	s, err := closure.NewControl(closure.ControlConfig{Features: fPS | fLT | fSP | fCL, Mover: &fullMover{}})
+	if err != nil || s.FeatureMap() != uint32(fPS|fLT|fSP|fCL) {
 		t.Fatalf("PS|LT|SP|CL on a full mover: %v, FeatureMap %v", err, s)
 	}
 }
@@ -187,7 +187,7 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	}
 	// SetupRequired is a starting state too (chip :655).
 	sr := &fullMover{}
-	s2, _ := closure.NewControl(closure.ControlConfig{FeatureMap: fPS | fCL, Mover: sr})
+	s2, _ := closure.NewControl(closure.ControlConfig{Features: fPS | fCL, Mover: sr})
 	if got := invokeStatus(t, s2, closuredef.CmdCalibrate, nil); got != im.StatusSuccess {
 		t.Errorf("Calibrate in SetupRequired = %v", got)
 	}

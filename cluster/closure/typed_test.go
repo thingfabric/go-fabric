@@ -111,7 +111,7 @@ func TestControlTyped(t *testing.T) {
 // Disengaged and back moves the engage state and emits EngageStateChanged.
 func TestControlEngage(t *testing.T) {
 	t.Parallel()
-	srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: closure.PositioningVentilationFeatureMap | uint32(closuredef.FeatureManuallyOperable)})
+	srv, err := closure.NewControl(closure.ControlConfig{Features: closure.PositioningVentilationFeatures | closuredef.FeatureManuallyOperable})
 	if err != nil {
 		t.Fatal(err)
 	}

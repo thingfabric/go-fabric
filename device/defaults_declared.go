@@ -199,8 +199,8 @@ func newClosureControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	if d.Mover == nil {
 		return nil, notServed(fmt.Errorf("closurecontrol: %w", errNoPort))
 	}
-	srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: b.opts.Features, Mover: d.Mover})
-	if errors.Is(err, closure.ErrFeatureMap) {
+	srv, err := closure.NewControl(closure.ControlConfig{Features: ccldef.Feature(b.opts.Features), Mover: d.Mover})
+	if errors.Is(err, closure.ErrFeatures) {
 		return nil, notServed(err)
 	}
 	return srv, err

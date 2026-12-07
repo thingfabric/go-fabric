@@ -70,7 +70,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 // and nothing reaches the emitter.
 func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap})
+	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}

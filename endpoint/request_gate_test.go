@@ -85,7 +85,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT}))
 	}
 	covering := func() contract.ClusterServer {
-		return newOr(cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)}))
+		return newOr(cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift}))
 	}
 	fanServer := func() contract.ClusterServer {
 		return newOr(fan.New(fan.Config{Features: fandef.FeatureStep, Source: fanState{}}))

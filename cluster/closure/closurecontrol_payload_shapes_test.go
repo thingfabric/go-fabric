@@ -52,8 +52,8 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	if got := srv.MatterDescribe().ID; got != closuredef.ClusterID {
 		t.Errorf("description ID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
 	}
-	if got := srv.FeatureMap(); got != closure.PositioningVentilationFeatureMap {
-		t.Errorf("FeatureMap = 0x%X, want 0x%X", got, closure.PositioningVentilationFeatureMap)
+	if got := srv.FeatureMap(); got != uint32(closure.PositioningVentilationFeatures) {
+		t.Errorf("FeatureMap = 0x%X, want 0x%X", got, uint32(closure.PositioningVentilationFeatures))
 	}
 	// The same value must reach a controller through the global
 	// attribute, not only through the Go accessor.
@@ -61,8 +61,8 @@ func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap): ok = false")
 	}
-	if raw != closure.PositioningVentilationFeatureMap {
-		t.Errorf("MatterRead(FeatureMap) = %v, want 0x%X", raw, closure.PositioningVentilationFeatureMap)
+	if raw != uint32(closure.PositioningVentilationFeatures) {
+		t.Errorf("MatterRead(FeatureMap) = %v, want 0x%X", raw, uint32(closure.PositioningVentilationFeatures))
 	}
 }
 

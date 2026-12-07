@@ -55,7 +55,7 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m := &blockingMover{entered: make(chan struct{}), release: make(chan struct{})}
-		srv, err := closure.NewControl(closure.ControlConfig{FeatureMap: uint32(closuredef.FeaturePositioning), Mover: m})
+		srv, err := closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning, Mover: m})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -17,7 +17,7 @@ import (
 // hands the command back to it.
 func TestHandleNilHandsTheCommandBack(t *testing.T) {
 	t.Parallel()
-	srv, _, h := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
+	srv, _, h := newEmittingServer(t, closuredef.FeaturePositioning)
 	srv.SetMainState(closuredef.MainStateMoving) // so the server's own Stop reaches the mover
 	var ran []string
 	if err := srv.Handle(closuredef.CmdStop, func(context.Context, any) (any, error) { ran = append(ran, "Handle"); return nil, nil }); err != nil {

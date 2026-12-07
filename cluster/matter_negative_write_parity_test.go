@@ -131,7 +131,7 @@ func newWindowCoveringServer() *cover.WindowCoveringServer {
 	return mustServer(cover.New(cover.Config{
 		Type:           0,
 		EndProductType: 0,
-		FeatureMap:     0x05, // LF (bit 0) + PA_LF (bit 2)
+		Features:       0x05, // LF (bit 0) + PA_LF (bit 2)
 	}))
 }
 
@@ -746,7 +746,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
 			} {
-				return mustServer(cover.New(cover.Config{FeatureMap: 0x05, Mover: refusingMover{}}))
+				return mustServer(cover.New(cover.Config{Features: 0x05, Mover: refusingMover{}}))
 			},
 			cmdID:      wcdef.CmdUpOrOpen,
 			wantStatus: im.StatusFailure,

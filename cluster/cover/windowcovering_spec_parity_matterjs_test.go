@@ -24,17 +24,17 @@ import (
 // TL | PA_TL and both.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ cfg, want uint32 }{
-		{0, cover.ServedFeatureMap},
-		{cover.ServedFeatureMap, cover.ServedFeatureMap},
-		{cover.ServedTiltFeatureMap, cover.ServedTiltFeatureMap},
-		{cover.ServedLiftTiltFeatureMap, cover.ServedLiftTiltFeatureMap},
+	for _, c := range []struct{ cfg, want wcdef.Feature }{
+		{0, cover.ServedFeatures},
+		{cover.ServedFeatures, cover.ServedFeatures},
+		{cover.ServedTiltFeatures, cover.ServedTiltFeatures},
+		{cover.ServedLiftTiltFeatures, cover.ServedLiftTiltFeatures},
 	} {
-		srv, err := cover.New(cover.Config{Type: uint8(wcdef.TypeUnknown), EndProductType: uint8(wcdef.EndProductTypeUnknown), FeatureMap: c.cfg})
+		srv, err := cover.New(cover.Config{Type: uint8(wcdef.TypeUnknown), EndProductType: uint8(wcdef.EndProductTypeUnknown), Features: c.cfg})
 		if err != nil {
 			t.Fatalf("FeatureMap 0x%X: %v", c.cfg, err)
 		}
-		spectest.CheckServer(t, srv, wcdef.Definition, c.want)
+		spectest.CheckServer(t, srv, wcdef.Definition, uint32(c.want))
 	}
 }
 
@@ -42,15 +42,15 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // server serves — every combination of Lift and Tilt, each with or
 // without its position-aware feature, as matter.js's WindowCoveringServer
 // branches per feature (WindowCoveringServer.ts:123-141 at db91886c) —
-// and the refusal of the rest with ErrFeatureMap: AbsolutePosition, a position-aware
+// and the refusal of the rest with ErrFeatures: AbsolutePosition, a position-aware
 // feature without its axis, no axis.
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 	t.Parallel()
-	lf, tl := uint32(wcdef.FeatureLift), uint32(wcdef.FeatureTilt)
-	palf, patl := uint32(wcdef.FeaturePositionAwareLift), uint32(wcdef.FeaturePositionAwareTilt)
+	lf, tl := wcdef.FeatureLift, wcdef.FeatureTilt
+	palf, patl := wcdef.FeaturePositionAwareLift, wcdef.FeaturePositionAwareTilt
 	tiltType := uint8(wcdef.TypeTiltBlindLift)
-	for _, fm := range []uint32{lf, lf | palf, tl, tl | patl, lf | tl, lf | palf | tl, lf | tl | patl, lf | palf | tl | patl} {
-		cfg := cover.Config{FeatureMap: fm}
+	for _, fm := range []wcdef.Feature{lf, lf | palf, tl, tl | patl, lf | tl, lf | palf | tl, lf | tl | patl, lf | palf | tl | patl} {
+		cfg := cover.Config{Features: fm}
 		switch {
 		case fm&lf != 0 && fm&tl != 0:
 			cfg.Type, cfg.EndProductType = tiltType, uint8(wcdef.EndProductTypeInteriorBlind)
@@ -61,14 +61,14 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 			t.Errorf("FeatureMap 0x%X: %v", fm, err)
 		}
 	}
-	for _, fm := range []uint32{
+	for _, fm := range []wcdef.Feature{
 		palf,
 		lf | patl,
 		tl | palf,
-		cover.ServedLiftTiltFeatureMap | 1<<3, // AbsolutePosition (bit 3)
+		cover.ServedLiftTiltFeatures | 1<<3, // AbsolutePosition (bit 3), not in the generated Feature set
 	} {
-		if _, err := cover.New(cover.Config{FeatureMap: fm, Type: tiltType}); !errors.Is(err, cover.ErrFeatureMap) {
-			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatureMap", fm, err)
+		if _, err := cover.New(cover.Config{Features: fm, Type: tiltType}); !errors.Is(err, cover.ErrFeatures) {
+			t.Errorf("FeatureMap 0x%X: New error %v, want ErrFeatures", fm, err)
 		}
 	}
 }
@@ -82,7 +82,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 // db021da0).
 func TestLiftWithoutPositionAwareness(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift)})
+	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift})
 	if err != nil {
 		t.Fatal(err)
 	}

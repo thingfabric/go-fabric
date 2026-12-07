@@ -48,8 +48,8 @@ func operationalStatus(global, lift, tilt uint8) uint8 { return global | lift<<2
 func createTiltBlindLift(t *testing.T) *cover.WindowCoveringServer {
 	t.Helper()
 	srv, err := cover.New(cover.Config{
-		FeatureMap: cover.ServedLiftTiltFeatureMap,
-		Type:       uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
+		Features: cover.ServedLiftTiltFeatures,
+		Type:     uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 		InitialPositionPercent100ths: 5000, InitialTiltPositionPercent100ths: 5000,
 		MoveStep: time.Second, Clock: clocktest.New(time.Unix(0, 0)),
 	})
@@ -99,8 +99,8 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 		t.Parallel()
 		// shutter, WindowCoveringServerTest.ts:113-116.
 		shutter := cover.Config{Type: uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeSwingingShutter)}
-		with := func(c cover.Config, features uint32) cover.Config {
-			c.FeatureMap = features
+		with := func(c cover.Config, features wcdef.Feature) cover.Config {
+			c.Features = features
 			return c
 		}
 		for _, c := range []struct {
@@ -108,15 +108,15 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			cfg  cover.Config
 			ok   bool
 		}{
-			{"accepts a shutter that lifts", with(shutter, uint32(wcdef.FeatureLift)), true},
-			{"accepts a shutter that tilts", with(shutter, uint32(wcdef.FeatureTilt)), true},
+			{"accepts a shutter that lifts", with(shutter, wcdef.FeatureLift), true},
+			{"accepts a shutter that tilts", with(shutter, wcdef.FeatureTilt), true},
 			{"rejects a shutter that lifts and tilts", cover.Config{
-				FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeatureTilt),
-				Type:       uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
+				Features: wcdef.FeatureLift | wcdef.FeatureTilt,
+				Type:     uint8(wcdef.TypeShutter), EndProductType: uint8(wcdef.EndProductTypeInteriorVenetianBlind),
 			}, false},
 			{"rejects an end product that only lifts on a covering that lifts and tilts", cover.Config{
-				FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeatureTilt),
-				Type:       uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeRollerShade),
+				Features: wcdef.FeatureLift | wcdef.FeatureTilt,
+				Type:     uint8(wcdef.TypeTiltBlindLift), EndProductType: uint8(wcdef.EndProductTypeRollerShade),
 			}, false},
 		} {
 			t.Run(c.name, func(t *testing.T) {

@@ -18,7 +18,7 @@
 // windowcovering, ADR 0013): ids, revision, the attribute and command
 // lists, the write statuses and checks and the privileges. The FeatureMap
 // names the axes the server serves — Lift, Tilt or both, each with or
-// without its position-aware feature ([ServedFeatureMap], Lift with
+// without its position-aware feature ([ServedFeatures], Lift with
 // PositionAwareLift, is the default) — and is not taken on trust: a
 // FeatureMap with AbsolutePosition, or a position-aware feature without
 // its axis, is refused at construction. An axis without its
@@ -49,30 +49,30 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ServedFeatureMap is the default FeatureMap the server serves: Lift and
+// ServedFeatures is the default feature set the server serves: Lift and
 // PositionAwareLift (0x05). Its attributes are exactly those the
 // selection makes mandatory — TargetPositionLiftPercent100ths and
 // CurrentPositionLiftPercent100ths are "LF & PA_LF" — plus the optional
 // CurrentPositionLiftPercentage ("[LF & PA_LF]") and SafetyStatus ("O").
 // Lift without PositionAwareLift disallows the two position attributes;
-// the server serves that selection too ([Config.FeatureMap]), without
+// the server serves that selection too ([Config.Features]), without
 // them.
-const ServedFeatureMap = uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)
+const ServedFeatures = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift
 
-// ServedTiltFeatureMap is the tilt-only FeatureMap: Tilt and
+// ServedTiltFeatures is the tilt-only feature set: Tilt and
 // PositionAwareTilt (0x12), with TargetPositionTiltPercent100ths and
 // CurrentPositionTiltPercent100ths ("TL & PA_TL"), the optional
 // CurrentPositionTiltPercentage and GoToTiltPercentage.
-const ServedTiltFeatureMap = uint32(wcdef.FeatureTilt | wcdef.FeaturePositionAwareTilt)
+const ServedTiltFeatures = wcdef.FeatureTilt | wcdef.FeaturePositionAwareTilt
 
-// ServedLiftTiltFeatureMap serves both axes (0x17): a lift+tilt blind
+// ServedLiftTiltFeatures serves both axes (0x17): a lift+tilt blind
 // (Type TiltBlindLift, 8).
-const ServedLiftTiltFeatureMap = ServedFeatureMap | ServedTiltFeatureMap
+const ServedLiftTiltFeatures = ServedFeatures | ServedTiltFeatures
 
-// ErrFeatureMap reports a Config.FeatureMap the server does not serve:
+// ErrFeatures reports a Config.Features the server does not serve:
 // one without Lift or Tilt, with AbsolutePosition, or with a
 // position-aware feature without its axis.
-var ErrFeatureMap = errors.New("cover: FeatureMap names features this server does not serve")
+var ErrFeatures = errors.New("cover: Features names features this server does not serve")
 
 // servableFeatures are the features the server serves.
 const servableFeatures = uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)
@@ -176,11 +176,11 @@ type Config struct {
 	// EndProductType is the Matter WindowCovering EndProductType
 	// attribute value (enum8).
 	EndProductType uint8
-	// FeatureMap is the Matter FeatureMap: Lift and/or Tilt, each with or
-	// without its position-aware feature; zero selects [ServedFeatureMap].
+	// Features is the Matter FeatureMap: Lift and/or Tilt, each with or
+	// without its position-aware feature; zero selects [ServedFeatures].
 	// AbsolutePosition, or a position-aware feature without its axis, is
 	// refused by [New].
-	FeatureMap uint32
+	Features wcdef.Feature
 	// InitialPositionPercent100ths is the starting value for
 	// CurrentPositionLiftPercent100ths and
 	// TargetPositionLiftPercent100ths (0 = fully open, 10000 = fully
@@ -347,9 +347,9 @@ func (s *WindowCoveringServer) OnAttributeChange(cb func(change contract.Change)
 	return s.changes.OnAttributeChange(cb)
 }
 
-// New constructs a [WindowCoveringServer] from cfg. A cfg.FeatureMap
+// New constructs a [WindowCoveringServer] from cfg. A cfg.Features
 // without Lift or Tilt, with AbsolutePosition, or with PositionAwareLift
-// (PositionAwareTilt) but not Lift (Tilt) is refused with [ErrFeatureMap]:
+// (PositionAwareTilt) but not Lift (Tilt) is refused with [ErrFeatures]:
 // advertising it would list attributes or commands the server does not
 // serve, or break the features' conformance (PA_LF "LF", PA_TL "TL",
 // window-covering-cluster.element.ts at db91886c). A Mover together with
@@ -359,15 +359,15 @@ func (s *WindowCoveringServer) OnAttributeChange(cb func(change contract.Change)
 // [specserver.ErrInvalidValue] (R2-P6-err-1562), as a host's report is held to
 // the attribute's "max 10000".
 func New(cfg Config) (*WindowCoveringServer, error) {
-	features := cfg.FeatureMap
+	features := uint32(cfg.Features)
 	if features == 0 {
-		features = ServedFeatureMap
+		features = uint32(ServedFeatures)
 	}
 	lift, tilt := uint32(wcdef.FeatureLift), uint32(wcdef.FeatureTilt)
 	paLift, paTilt := uint32(wcdef.FeaturePositionAwareLift), uint32(wcdef.FeaturePositionAwareTilt)
 	if features&^servableFeatures != 0 || features&(lift|tilt) == 0 ||
 		(features&paLift != 0 && features&lift == 0) || (features&paTilt != 0 && features&tilt == 0) {
-		return nil, fmt.Errorf("%w: 0x%X, the server serves Lift (0x1) and/or Tilt (0x2), each optionally position-aware (0x4, 0x10)", ErrFeatureMap, cfg.FeatureMap)
+		return nil, fmt.Errorf("%w: 0x%X, the server serves Lift (0x1) and/or Tilt (0x2), each optionally position-aware (0x4, 0x10)", ErrFeatures, uint32(cfg.Features))
 	}
 	if cfg.Mover != nil && cfg.MoveStep != 0 {
 		return nil, fmt.Errorf("%w: MoveStep %s", ErrMoverWithMoveStep, cfg.MoveStep)

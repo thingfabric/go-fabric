@@ -156,7 +156,7 @@ func verdictCases() []verdictCase {
 			return must(t, s, err)
 		}, boolcfgdef.AttrCurrentSensitivityLevel, uint8(2)},
 		{"cover.WindowCoveringServer", false, func(*testing.T) contract.ClusterServer {
-			return mustServer(cover.New(cover.Config{FeatureMap: 0b101}))
+			return mustServer(cover.New(cover.Config{Features: 0b101}))
 		}, wcdef.AttrMode, uint8(1)},
 		{"light.ColorControlServer", false, func(*testing.T) contract.ClusterServer {
 			return mustServer(lightpkg.New(lightpkg.Config{}))

@@ -22,7 +22,7 @@ import (
 // endpoint's emitter, and a host handler takes a command.
 func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
+	srv, rec, _ := newEmittingServer(t, closuredef.FeaturePositioning)
 	srv.SetEndpoint(3)
 	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: true}); err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 // MatterWrite too; MoveTo and Calibrate are timed, Stop is not.
 func TestClosureWritesAndTimedCommands(t *testing.T) {
 	t.Parallel()
-	ctrl, _, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
+	ctrl, _, _ := newEmittingServer(t, closuredef.FeaturePositioning)
 	dim := newDimension(t, chipPanel(&panel{}))
 	for _, tc := range []struct {
 		name string

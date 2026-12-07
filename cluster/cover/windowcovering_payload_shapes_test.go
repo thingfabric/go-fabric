@@ -21,7 +21,7 @@ func newLiftServer() *cover.WindowCoveringServer {
 	return mustServer(cover.New(cover.Config{
 		Type:                         0,
 		EndProductType:               0,
-		FeatureMap:                   0b101, // Lift + PositionAwareLift
+		Features:                     0b101, // Lift + PositionAwareLift
 		InitialPositionPercent100ths: 0,
 	}))
 }
@@ -92,7 +92,7 @@ func TestWindowCoveringGoToLiftPercentageRejectsAPayloadItCannotRead(t *testing.
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			srv := mustServer(cover.New(cover.Config{
-				FeatureMap:                   0b101,
+				Features:                     0b101,
 				InitialPositionPercent100ths: 2500,
 			}))
 			if _, err := srv.MatterInvoke(

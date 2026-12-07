@@ -89,7 +89,7 @@ func readPositions(srv *cover.WindowCoveringServer, tilt bool) (current, percent
 // type) whose two axes start without a known position.
 func unknownCovering(t *testing.T, cfg cover.Config) *cover.WindowCoveringServer {
 	t.Helper()
-	cfg.FeatureMap = cover.ServedLiftTiltFeatureMap
+	cfg.Features = cover.ServedLiftTiltFeatures
 	cfg.Type, cfg.EndProductType = uint8(wcdef.TypeTiltBlindLift), uint8(wcdef.EndProductTypeInteriorVenetianBlind)
 	cfg.InitialPositionUnknown, cfg.InitialTiltPositionUnknown = true, true
 	srv, err := cover.New(cfg)
@@ -206,7 +206,7 @@ func TestParityMatterJS_WindowCoveringUnknownPosition(t *testing.T) {
 
 	t.Run("a zero initial position is a position", func(t *testing.T) {
 		t.Parallel()
-		srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap})
+		srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
 		if err != nil {
 			t.Fatal(err)
 		}

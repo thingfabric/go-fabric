@@ -444,7 +444,7 @@ func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]datatype.Attr
 // matter.js's WindowCoveringServer without a handleMovement of its own; a
 // declared Mover (windowcoveringdef.Declare) moves the device.
 func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := cover.Config{FeatureMap: b.opts.Features, Clock: b.clock}
+	cfg := cover.Config{Features: wcdef.Feature(b.opts.Features), Clock: b.clock}
 	if d, ok := b.ports.(wcdef.Declare); ok && d.Mover != nil {
 		cfg.Mover = d.Mover
 	}
@@ -469,7 +469,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 		cfg.InitialTiltPositionUnknown = true
 	}
 	srv, err := cover.New(cfg)
-	if errors.Is(err, cover.ErrFeatureMap) {
+	if errors.Is(err, cover.ErrFeatures) {
 		return nil, notServed(err)
 	}
 	return srv, err

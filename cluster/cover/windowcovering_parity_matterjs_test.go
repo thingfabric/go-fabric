@@ -150,7 +150,7 @@ func TestWindowCoveringServer_MandatoryAttributeRead(t *testing.T) {
 	srv := mustServer(cover.New(cover.Config{
 		Type:                         0,
 		EndProductType:               0,
-		FeatureMap:                   0x05, // LF | PA_LF
+		Features:                     0x05, // LF | PA_LF
 		InitialPositionPercent100ths: 5000,
 	}))
 
@@ -425,14 +425,14 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
 
-	const featureMap uint32 = 0x05 // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:15,17
-	srv := mustServer(cover.New(cover.Config{FeatureMap: featureMap}))
+	const featureMap = wcdef.FeatureLift | wcdef.FeaturePositionAwareLift // LF (bit 0) + PA_LF (bit 2), window-covering-cluster.element.ts:15,17
+	srv := mustServer(cover.New(cover.Config{Features: featureMap}))
 
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cluster.AttrGlobalFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap (0xFFFC): ok=false — the dispatcher does not synthesise it, so the read answers UnsupportedAttribute")
 	}
-	if got, isU32 := v.(uint32); !isU32 || got != featureMap {
+	if got, isU32 := v.(uint32); !isU32 || got != uint32(featureMap) {
 		t.Errorf("FeatureMap = %v (%T), want uint32 0x%02X", v, v, featureMap)
 	}
 
@@ -481,7 +481,7 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := mustServer(cover.New(cover.Config{FeatureMap: 0x05}))
+	srv := mustServer(cover.New(cover.Config{Features: 0x05}))
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdGoToLiftPercentage, fields); err != nil {
 		t.Fatalf("GoToLiftPercentage(%T): %v", fields, err)
 	}
@@ -506,7 +506,7 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 // data-model sweep — the server implemented no command lister.
 func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	lift := mustServer(cover.New(cover.Config{FeatureMap: 1 | 1<<2}))
+	lift := mustServer(cover.New(cover.Config{Features: 1 | 1<<2}))
 	if got, want := lift.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF|PA_LF AcceptedCommandList = %v, want %v", got, want)
 	}
@@ -514,7 +514,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	// "LF & PA_LF, [LF]", optional there, and matter.js's server implements
 	// it for every axis (WindowCoveringServer.ts:576-596 at db91886c;
 	// W3-club1-04).
-	plain := mustServer(cover.New(cover.Config{FeatureMap: 1}))
+	plain := mustServer(cover.New(cover.Config{Features: 1}))
 	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF AcceptedCommandList = %v, want %v", got, want)
 	}
@@ -542,7 +542,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv := mustServer(cover.New(cover.Config{FeatureMap: 0x05}))
+	srv := mustServer(cover.New(cover.Config{Features: 0x05}))
 	var notes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	status := func() uint8 {

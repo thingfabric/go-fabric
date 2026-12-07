@@ -24,7 +24,7 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	t.Parallel()
 	m := &reportingMover{}
 	srv, err := closure.NewControl(closure.ControlConfig{
-		FeatureMap: uint32(closuredef.FeaturePositioning) | uint32(closuredef.FeatureMotionLatching), Mover: m,
+		Features: closuredef.FeaturePositioning | closuredef.FeatureMotionLatching, Mover: m,
 	})
 	if err != nil {
 		t.Fatal(err)
