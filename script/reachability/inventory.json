@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11162,
+  "entry_points": 11174,
   "initializers": 385,
   "entry_packages": [
     ".",
@@ -309,9 +309,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27711,
-    "reachable": 21515,
-    "whitelisted": 6176,
+    "total_exported": 27742,
+    "reachable": 21540,
+    "whitelisted": 6182,
     "unreachable": 20
   },
   "by_package": [
@@ -401,7 +401,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3451,
+      "line": 3609,
       "kind": "method"
     },
     {
@@ -712,21 +712,21 @@
       "identifier": "BenchmarkBuildInitialReportWildcard",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bench_test.go",
-      "line": 78
+      "line": 79
     },
     {
       "package": "bridge",
       "identifier": "BenchmarkChunkInitialReportWildcard",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bench_test.go",
-      "line": 141
+      "line": 142
     },
     {
       "package": "bridge",
       "identifier": "BenchmarkEncodeReportData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bench_test.go",
-      "line": 111
+      "line": 112
     },
     {
       "package": "bridge",
@@ -761,7 +761,7 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 446
+      "line": 475
     },
     {
       "package": "bridge",
@@ -769,6 +769,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/export_test.go",
       "line": 12
+    },
+    {
+      "package": "bridge",
+      "identifier": "SkipRequiredPortCheck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/export_test.go",
+      "line": 23
     },
     {
       "package": "bridge",
@@ -873,14 +880,14 @@
       "identifier": "TestAckPump_ExpediteDuplicateAck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 549
+      "line": 550
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 609
+      "line": 610
     },
     {
       "package": "bridge",
@@ -915,7 +922,7 @@
       "identifier": "TestAckPump_PeerAckLeavesTheAckTheBridgeOwes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 628
+      "line": 629
     },
     {
       "package": "bridge",
@@ -929,7 +936,7 @@
       "identifier": "TestAckPump_SleepsWhileIdle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 703
+      "line": 704
     },
     {
       "package": "bridge",
@@ -943,14 +950,14 @@
       "identifier": "TestAckPump_TimedRequestWakesThePump",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 734
+      "line": 735
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_TrackedMessageWakesThePump",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 722
+      "line": 723
     },
     {
       "package": "bridge",
@@ -1006,7 +1013,7 @@
       "identifier": "TestAlwaysFailingValueIsNoChangeW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 527
+      "line": 528
     },
     {
       "package": "bridge",
@@ -1090,7 +1097,7 @@
       "identifier": "TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_close_rollback_test.go",
-      "line": 213
+      "line": 212
     },
     {
       "package": "bridge",
@@ -1126,6 +1133,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_helpers_test.go",
       "line": 625
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAttachCaseHandlerProviderWiresTheEvictionObserver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/case_provider_attach_test.go",
+      "line": 16
     },
     {
       "package": "bridge",
@@ -1178,31 +1192,45 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestAttachSessionRegistryObservesClosesInRegistrationOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/session_registry_observer_test.go",
+      "line": 59
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAttachSessionRegistryReleasesItsObserver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/session_registry_observer_test.go",
+      "line": 98
+    },
+    {
+      "package": "bridge",
       "identifier": "TestAttachSessionRegistry_SelfWiresManagerHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 111
+      "line": 152
     },
     {
       "package": "bridge",
       "identifier": "TestAttachSubscriptionManagerAfterStopWiresNoHostListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 294
+      "line": 298
     },
     {
       "package": "bridge",
       "identifier": "TestAttachSubscriptionManagerDuringStartIsWired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 347
+      "line": 352
     },
     {
       "package": "bridge",
       "identifier": "TestAttachedDescriptorGetsTheLivePartsList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 181
+      "line": 183
     },
     {
       "package": "bridge",
@@ -1482,7 +1510,7 @@
       "identifier": "TestBindSessionRouteNeverSwitchesTransport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 438
+      "line": 439
     },
     {
       "package": "bridge",
@@ -2259,7 +2287,7 @@
       "identifier": "TestChunkInvokeResponseRunsTheWriterOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 411
+      "line": 412
     },
     {
       "package": "bridge",
@@ -2532,7 +2560,7 @@
       "identifier": "TestCloseSessionNeedsGeneralSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 951
+      "line": 949
     },
     {
       "package": "bridge",
@@ -3708,7 +3736,7 @@
       "identifier": "TestDiagnosticEventsRecordSessionAndDiscoveryKinds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 502
+      "line": 543
     },
     {
       "package": "bridge",
@@ -4149,7 +4177,7 @@
       "identifier": "TestEmitEventWithAPayloadThatCannotBeEncodedW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 450
+      "line": 451
     },
     {
       "package": "bridge",
@@ -4464,14 +4492,14 @@
       "identifier": "TestFailedStartLeavesNoHostListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 118
+      "line": 119
     },
     {
       "package": "bridge",
       "identifier": "TestFailedStartTakesItsAssemblyBack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 320
+      "line": 324
     },
     {
       "package": "bridge",
@@ -4499,7 +4527,7 @@
       "identifier": "TestFailingResponseInAChunkedBatchW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 558
+      "line": 559
     },
     {
       "package": "bridge",
@@ -4814,7 +4842,7 @@
       "identifier": "TestHandleCase_SigmaRejectSendsStatusReport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 812
+      "line": 810
     },
     {
       "package": "bridge",
@@ -4828,14 +4856,14 @@
       "identifier": "TestHandlePase_ErrorPath_InvokesStatusReport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 912
+      "line": 910
     },
     {
       "package": "bridge",
       "identifier": "TestHandlePase_MissingHandler_NoStatusReport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 934
+      "line": 932
     },
     {
       "package": "bridge",
@@ -4954,7 +4982,7 @@
       "identifier": "TestHandshakeHoldNeedsAConnection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 600
+      "line": 601
     },
     {
       "package": "bridge",
@@ -5038,21 +5066,21 @@
       "identifier": "TestHostEncoderFailureCostsItsCommandW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 348
+      "line": 349
     },
     {
       "package": "bridge",
       "identifier": "TestHostEncoderFailureCostsItsPathOnReadW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 231
+      "line": 232
     },
     {
       "package": "bridge",
       "identifier": "TestHostEncoderFailureCostsItsPathOnSubscribeW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 266
+      "line": 267
     },
     {
       "package": "bridge",
@@ -5087,7 +5115,7 @@
       "identifier": "TestInboundCloseSessionStatusReport_ClosesSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 134
+      "line": 175
     },
     {
       "package": "bridge",
@@ -5150,7 +5178,7 @@
       "identifier": "TestInitiatedExchangeReceivePeerLoss",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/peer_loss_registration_test.go",
-      "line": 171
+      "line": 174
     },
     {
       "package": "bridge",
@@ -5948,7 +5976,7 @@
       "identifier": "TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_window_closed_test.go",
-      "line": 116
+      "line": 119
     },
     {
       "package": "bridge",
@@ -6284,14 +6312,14 @@
       "identifier": "TestPeerLossCapabilityOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/peer_loss_registration_test.go",
-      "line": 121
+      "line": 124
     },
     {
       "package": "bridge",
       "identifier": "TestPeerLossWithoutAFabricClosesOnlyItsSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/peer_loss_test.go",
-      "line": 394
+      "line": 395
     },
     {
       "package": "bridge",
@@ -6305,7 +6333,7 @@
       "identifier": "TestPeerSessionAddressIsTheNewestSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/icd_newest_session_test.go",
-      "line": 36
+      "line": 37
     },
     {
       "package": "bridge",
@@ -6816,7 +6844,7 @@
       "identifier": "TestReadEventWhosePayloadFailsAtReportTimeW625",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/value_isolation_test.go",
-      "line": 492
+      "line": 493
     },
     {
       "package": "bridge",
@@ -6858,7 +6886,7 @@
       "identifier": "TestReassembleOverlappingStopLeavesNoHostListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 143
+      "line": 145
     },
     {
       "package": "bridge",
@@ -6872,7 +6900,7 @@
       "identifier": "TestReassembleQueuedAcrossStopTakesNoSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 437
+      "line": 443
     },
     {
       "package": "bridge",
@@ -6886,7 +6914,7 @@
       "identifier": "TestReassembleStraddlingARestartKeepsTheNewRunsListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 245
+      "line": 248
     },
     {
       "package": "bridge",
@@ -6900,7 +6928,7 @@
       "identifier": "TestReassembleWaitsForTheAssemblyUntilItsContextEnds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 137
+      "line": 138
     },
     {
       "package": "bridge",
@@ -6914,14 +6942,14 @@
       "identifier": "TestReboundSessionMovesItsConnectionCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 559
+      "line": 560
     },
     {
       "package": "bridge",
       "identifier": "TestReceiveOverReliableServesUnsecuredDropsGroup",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 411
+      "line": 412
     },
     {
       "package": "bridge",
@@ -7366,6 +7394,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestRequiredPortsAreFixedOnceStarted",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/required_ports_fixed_test.go",
+      "line": 29
+    },
+    {
+      "package": "bridge",
       "identifier": "TestResetPaseFailures_KeepsUnsecuredWindows",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/receive_unsecured_dup_test.go",
@@ -7460,7 +7495,7 @@
       "identifier": "TestResolveSessionPeerAddr_FallbackChain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 280
+      "line": 321
     },
     {
       "package": "bridge",
@@ -7488,7 +7523,7 @@
       "identifier": "TestResumeBindsTheSessionItsSigma1Established",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1013
+      "line": 1011
     },
     {
       "package": "bridge",
@@ -7698,7 +7733,7 @@
       "identifier": "TestRouteHelpers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 512
+      "line": 513
     },
     {
       "package": "bridge",
@@ -7838,14 +7873,14 @@
       "identifier": "TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 469
+      "line": 510
     },
     {
       "package": "bridge",
       "identifier": "TestSendCloseSessionReport_WireShapeMatchesMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 176
+      "line": 217
     },
     {
       "package": "bridge",
@@ -8125,7 +8160,7 @@
       "identifier": "TestSigma1StepKeepsWhatItTook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1118
+      "line": 1116
     },
     {
       "package": "bridge",
@@ -8181,7 +8216,7 @@
       "identifier": "TestSigma3EstablisherNamesTheStepsSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1101
+      "line": 1099
     },
     {
       "package": "bridge",
@@ -8223,7 +8258,7 @@
       "identifier": "TestSigma3StepKeepsTheParamsItTook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_test.go",
-      "line": 1083
+      "line": 1081
     },
     {
       "package": "bridge",
@@ -8468,21 +8503,21 @@
       "identifier": "TestStopLeavesNoPASECloseTimer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 355
+      "line": 360
     },
     {
       "package": "bridge",
       "identifier": "TestStopOfAnUnstartedBridgeClosesWhatItHolds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 259
+      "line": 262
     },
     {
       "package": "bridge",
       "identifier": "TestStopReportsAWaitCutShort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 381
+      "line": 387
     },
     {
       "package": "bridge",
@@ -8524,21 +8559,21 @@
       "identifier": "TestStopWithDoneContextTearsDown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_race_test.go",
-      "line": 180
+      "line": 182
     },
     {
       "package": "bridge",
       "identifier": "TestStop_DrainsSessionsGracefully",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 320
+      "line": 361
     },
     {
       "package": "bridge",
       "identifier": "TestStop_SessionCloseBudgetCapsShutdown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 408
+      "line": 449
     },
     {
       "package": "bridge",
@@ -8573,7 +8608,7 @@
       "identifier": "TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 407
+      "line": 412
     },
     {
       "package": "bridge",
@@ -8776,63 +8811,63 @@
       "identifier": "TestSubscriptionResumption_DisabledRecordsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 938
+      "line": 939
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_FabricRemovalForgetsRows",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 967
+      "line": 968
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 818
+      "line": 819
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_PeerReplacingSubscriptionForgetsIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 987
+      "line": 988
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_PeerThatSubscribesIsSkipped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 892
+      "line": 893
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_RestartEndToEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 723
+      "line": 724
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_RestartEndToEndWithMRP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 733
+      "line": 734
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_SilentPeerStopsThatPeersLoop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 1016
+      "line": 1017
     },
     {
       "package": "bridge",
       "identifier": "TestSubscriptionResumption_UnreachablePeerIsDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_resume_e2e_test.go",
-      "line": 854
+      "line": 855
     },
     {
       "package": "bridge",
@@ -8916,14 +8951,14 @@
       "identifier": "TestTCPConnClosedWhenLastSessionGoes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 282
+      "line": 283
     },
     {
       "package": "bridge",
       "identifier": "TestTCPConnectionDropEvictsBoundSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 257
+      "line": 258
     },
     {
       "package": "bridge",
@@ -8944,7 +8979,7 @@
       "identifier": "TestTCPInboundCloseSessionClosesConn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 334
+      "line": 335
     },
     {
       "package": "bridge",
@@ -8958,14 +8993,14 @@
       "identifier": "TestTCPListenerSharesUDPPortAndAdvertisesT",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 367
+      "line": 368
     },
     {
       "package": "bridge",
       "identifier": "TestTCPRequestRepliedOnSameConnWithoutMRP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 226
+      "line": 227
     },
     {
       "package": "bridge",
@@ -9021,14 +9056,14 @@
       "identifier": "TestTickOutboundReliable_NilListener",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 514
+      "line": 515
     },
     {
       "package": "bridge",
       "identifier": "TestTickOutboundReliable_RetransmitEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 627
+      "line": 669
     },
     {
       "package": "bridge",
@@ -9077,14 +9112,14 @@
       "identifier": "TestTriggerSessionReannounce_NoEventAfterStop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 443
+      "line": 484
     },
     {
       "package": "bridge",
       "identifier": "TestTriggerSessionReannounce_ReconnectEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 600
+      "line": 642
     },
     {
       "package": "bridge",
@@ -9092,6 +9127,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_claim_test.go",
       "line": 170
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestTypedNilPortIsNotAttached",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/required_ports_fixed_test.go",
+      "line": 96
     },
     {
       "package": "bridge",
@@ -9273,7 +9315,7 @@
       "identifier": "TestUnsecuredStandaloneAckCarriesOneNodeID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 749
+      "line": 750
     },
     {
       "package": "bridge",
@@ -9308,7 +9350,7 @@
       "identifier": "TestUnsolicitedReportOverTCPHasNoMRP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 487
+      "line": 488
     },
     {
       "package": "bridge",
@@ -30231,7 +30273,7 @@
       "identifier": "TestAirQualitySensorMountsEveryConcentrationCluster",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_test.go",
-      "line": 376
+      "line": 393
     },
     {
       "package": "examples/reference-bridge",
@@ -30308,7 +30350,7 @@
       "identifier": "TestBridgedDevicesServeTheNodesVendorName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_test.go",
-      "line": 334
+      "line": 351
     },
     {
       "package": "examples/reference-bridge",
@@ -30322,7 +30364,7 @@
       "identifier": "TestButtonPressWiringThroughTheDeviceLayer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_test.go",
-      "line": 404
+      "line": 421
     },
     {
       "package": "examples/reference-bridge",
@@ -31113,7 +31155,7 @@
       "identifier": "TestSmokeAlarmHasItsPowerSourcePart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_test.go",
-      "line": 351
+      "line": 368
     },
     {
       "package": "examples/reference-bridge",
