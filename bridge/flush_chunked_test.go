@@ -53,6 +53,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				defer cancel()
 				nw := newTestNet()
 				serveOn(t, b, nw)
+				skipRequiredPortCheck(b)
 				if err := b.Start(ctx); err != nil {
 					t.Fatalf("Start: %v", err)
 				}

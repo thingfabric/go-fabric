@@ -41,6 +41,7 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 					t.Fatalf("New: %v", err)
 				}
 				serveInMemory(t, b)
+				skipRequiredPortCheck(b)
 				if err := b.Start(context.Background()); err != nil {
 					t.Fatalf("Start: %v", err)
 				}

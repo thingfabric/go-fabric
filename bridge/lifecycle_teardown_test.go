@@ -99,6 +99,7 @@ func TestReassembleInstallsTheNewestSnapshot(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -151,6 +152,7 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -227,6 +229,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 						if !afterStart {
 							attach()
 						}
+						skipRequiredPortCheck(b)
 						if err := b.Start(context.Background()); err != nil {
 							t.Fatalf("Start: %v", err)
 						}
@@ -285,6 +288,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 					t.Fatalf("OpenOwnWindow: %v", err)
 				}
 				if failedStart {
+					skipRequiredPortCheck(b)
 					if err := b.Start(ctx); err == nil {
 						t.Fatal("Start on a refused listener succeeded")
 					}
@@ -326,6 +330,7 @@ func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 	q := &quiesceCounter{}
 	mustAttachRoot(t, b, []contract.ClusterServer{q})
 	b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationWarn)
+	skipRequiredPortCheck(b)
 	if err := b.Start(context.Background()); err == nil {
 		t.Fatal("Start on a refused listener succeeded")
 	}
@@ -412,6 +417,7 @@ func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -451,6 +457,7 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}

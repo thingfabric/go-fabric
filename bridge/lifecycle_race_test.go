@@ -79,6 +79,7 @@ func TestStopDuringStartWaitsForIt(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		started := make(chan error, 1)
+		skipRequiredPortCheck(b)
 		go func() { started <- b.Start(ctx) }()
 		<-snap.entered
 
@@ -128,6 +129,7 @@ func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+	skipRequiredPortCheck(b)
 	if err := b.Start(t.Context()); err == nil {
 		t.Fatal("Start on a busy port succeeded; the test needs it to fail after the assembly")
 	}
@@ -191,6 +193,7 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 		}
 		serveInMemory(t, b)
 		socket := useOwnedSocket(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatalf("run %d: Start: %v", i, err)
 		}
@@ -275,6 +278,7 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 		if err := b.Stop(ctx); err != nil {
 			t.Fatalf("Stop: %v", err)
 		}
+		skipRequiredPortCheck(b)
 		if err := b.Start(ctx); !errors.Is(err, ErrStopped) {
 			t.Fatalf("the second Start = %v, want ErrStopped", err)
 		}
@@ -300,6 +304,7 @@ func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 			t.Fatal(err)
 		}
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -356,6 +361,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 		st := &heldLoadStore{memSubscriptionStore: newMemSubscriptionStore(), entered: make(chan struct{}), release: make(chan struct{})}
 		b.AttachSubscriptionStore(st)
 		started := make(chan error, 1)
+		skipRequiredPortCheck(b)
 		go func() { started <- b.Start(t.Context()) }()
 		<-st.entered
 		if got := snap.src.live.Load(); got != 0 {
@@ -387,6 +393,7 @@ func TestStopReportsAWaitCutShort(t *testing.T) {
 	}
 	serveInMemory(t, b)
 	socket := useOwnedSocket(t, b)
+	skipRequiredPortCheck(b)
 	if err := b.Start(t.Context()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

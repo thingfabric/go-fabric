@@ -48,6 +48,7 @@ func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}
@@ -95,6 +96,7 @@ func TestWithdrawFabric_NeverAnnounced_NoPanic(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: unexpected error: %v", err)
 		}

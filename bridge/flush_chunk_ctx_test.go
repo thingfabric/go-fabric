@@ -41,6 +41,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 		defer testCancel()
 		nw := newTestNet()
 		serveOn(t, b, nw)
+		skipRequiredPortCheck(b)
 		if err := b.Start(testCtx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}

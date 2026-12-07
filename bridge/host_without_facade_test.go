@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -89,8 +90,17 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		return e.IsPASE(), true
 	}))
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+	// The subscription manager, whose sessions' subscriptions end with the
+	// session: registered before the attach, its observer runs before the
+	// bridge's (node/security.go wires the same order).
+	subs := subscription.NewManager(subscription.Config{Clock: r.clk}, nil)
+	b.AttachSubscriptionManager(subs)
+	sessions.OnSessionClose(subs.CloseSession)
 	r.closed = make(chan uint16, 16)
 	b.AttachSessionRegistry(signallingRegistry{Manager: sessions, closed: r.closed})
+	// A CASE provider refusing every handshake until a test configures one
+	// that answers (a nil factory resolves no handler).
+	b.AttachCaseHandlerProvider(bridge.NewPerExchangeCaseProvider(nil))
 	if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
 		t.Fatal(err)
 	}

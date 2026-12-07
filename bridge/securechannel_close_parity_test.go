@@ -614,6 +614,7 @@ func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventA
 	serveOn(t, b, n)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

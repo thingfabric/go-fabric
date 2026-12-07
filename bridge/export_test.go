@@ -16,3 +16,8 @@ func SetOpenListener(b *Bridge, open func() (*udp.Listener, error)) bool {
 	b.cfg.OpenListener = open
 	return true
 }
+
+// SkipRequiredPortCheck lets b start without its required ports, for the
+// tests that drive a part of the bridge a port they do not attach never
+// reaches ([skipRequiredPortCheck]).
+func SkipRequiredPortCheck(b *Bridge) { skipRequiredPortCheck(b) }

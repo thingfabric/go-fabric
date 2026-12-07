@@ -293,6 +293,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -328,6 +329,36 @@ var (
 	// host that closes or erases a store the handlers write decides
 	// knowing that.
 	ErrStopIncomplete = errors.New("bridge: stop incomplete: a goroutine of the run may still be running")
+
+	// ErrPortMissing is what every required port's error wraps: [Bridge.Start]
+	// refuses a bridge without a port it cannot serve correctly without,
+	// before it binds a socket, and returns one error per missing port,
+	// joined. errors.Is matches the port's own error and this one.
+	ErrPortMissing = errors.New("bridge: a required port is not attached")
+	// ErrACLListerMissing: no [Bridge.AttachACLLister]. Without it every
+	// operational request is denied; a deployment that means to run
+	// unguarded attaches [endpoint.UnenforcedACL].
+	ErrACLListerMissing = fmt.Errorf("%w: AttachACLLister", ErrPortMissing)
+	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
+	// every encrypted datagram is dropped.
+	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
+	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
+	// Without it no session closes on CloseSession, the bridge learns of no
+	// close, and commissioning stops at the attestation step.
+	ErrSessionRegistryMissing = fmt.Errorf("%w: AttachSessionRegistry", ErrPortMissing)
+	// ErrAckTrackerMissing: no [Bridge.AttachAckTracker]. Without it the
+	// bridge neither acknowledges nor retransmits.
+	ErrAckTrackerMissing = fmt.Errorf("%w: AttachAckTracker", ErrPortMissing)
+	// ErrSubscriptionManagerMissing: no [Bridge.AttachSubscriptionManager].
+	// Without it a Subscribe primes and no report ever follows.
+	ErrSubscriptionManagerMissing = fmt.Errorf("%w: AttachSubscriptionManager", ErrPortMissing)
+	// ErrCaseHandlerProviderMissing: no [Bridge.AttachCaseHandlerProvider].
+	// Without it every CASE handshake is refused.
+	ErrCaseHandlerProviderMissing = fmt.Errorf("%w: AttachCaseHandlerProvider", ErrPortMissing)
+	// ErrGroupMessagingMissing: no [Bridge.AttachGroupMessaging] while the
+	// assembled topology serves a Groups cluster. Without it every group
+	// message is dropped, unanswered. Required only with a Groups server.
+	ErrGroupMessagingMissing = fmt.Errorf("%w: AttachGroupMessaging (a Groups server is assembled)", ErrPortMissing)
 	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
 	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
 	// socket's port, which a listener the host opened does not give it.
@@ -1033,6 +1064,10 @@ type Bridge struct {
 	// (bdx_responder.go).
 	bdx bdxRouting
 
+	// requiredPortsUnchecked, set by tests only, lets Start run without
+	// the required ports ([ErrPortMissing]). Guarded by mu.
+	requiredPortsUnchecked bool
+
 	// chunkStatusResponseTimeoutOverride pins the per-chunk
 	// StatusResponse wait bound ([Bridge.chunkStatusResponseTimeout])
 	// for tests that must not sit through the derived MRP worst case;
@@ -1088,6 +1123,61 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		return nil, err
 	}
 	return br, nil
+}
+
+// missingRequiredPorts returns, joined, the error of every required port
+// not attached: the ACL lister ([endpoint.UnenforcedACL] counts as one),
+// the session lookup, the session registry, the ACK tracker, the
+// subscription manager and the CASE handler provider. nil when all are.
+func (b *Bridge) missingRequiredPorts() error {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.requiredPortsUnchecked {
+		return nil
+	}
+	var missing []error
+	if b.aclLister == nil {
+		missing = append(missing, ErrACLListerMissing)
+	}
+	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
+		missing = append(missing, ErrSessionLookupMissing)
+	}
+	if b.sessionRegistry == nil {
+		missing = append(missing, ErrSessionRegistryMissing)
+	}
+	if b.ackTracker == nil {
+		missing = append(missing, ErrAckTrackerMissing)
+	}
+	if b.subManager == nil {
+		missing = append(missing, ErrSubscriptionManagerMissing)
+	}
+	if b.caseProvider == nil {
+		missing = append(missing, ErrCaseHandlerProviderMissing)
+	}
+	return errors.Join(missing...)
+}
+
+// missingGroupMessaging returns [ErrGroupMessagingMissing] when the
+// assembled topology serves a Groups cluster on some endpoint and no group
+// messaging is attached; nil otherwise.
+func (b *Bridge) missingGroupMessaging() error {
+	b.mu.RLock()
+	topo := b.topology
+	_, detached := b.groupMessaging.(noopGroupMessaging)
+	attached := b.groupMessaging != nil && !detached
+	unchecked := b.requiredPortsUnchecked
+	b.mu.RUnlock()
+	if attached || unchecked || topo == nil {
+		return nil
+	}
+	for _, ep := range topo.Endpoints {
+		for _, srv := range endpoint.ClusterServers(ep) {
+			if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+				return ErrGroupMessagingMissing
+			}
+		}
+	}
+	return nil
 }
 
 // seedCounters starts the unsecured message counter and the exchange-id
@@ -1162,14 +1252,14 @@ func (b *Bridge) Start(ctx context.Context) error {
 		}
 	}()
 
-	// Access control is NOT checked here. The daemon this module was
-	// extracted from attaches its session lookup after Start returns, which
-	// is a legitimate order the bridge supports — so a start-time check
-	// refuses correct wiring while still missing anything attached later.
-	// The question is asked where it is answered instead, in
-	// resolveSessionFabric: a session whose fabric cannot be named resolves
-	// to endpoint.FabricIndexUnresolvable rather than to 0, and CheckACL
-	// denies that instead of reading it as commissioning traffic.
+	// The required ports (ErrPortMissing), before anything is assembled
+	// or bound: a bridge without one would bind its socket, publish and
+	// answer — wrongly. The PASE provider is not among them: it is
+	// attached while a commissioning window is open and detached when it
+	// closes, so a commissioned node starts without one on purpose.
+	if err := b.missingRequiredPorts(); err != nil {
+		return err
+	}
 
 	// The live PartsList of the root and the Aggregator, unless the host
 	// attached its own (review II, R2-P5-apinode-13).
@@ -1178,6 +1268,12 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// --- Topology assembly ---
 	if err := b.reassembleLocked(ctx, nil); err != nil {
 		return fmt.Errorf("bridge: initial topology: %w", err)
+	}
+
+	// Group messaging is required once the assembled topology serves a
+	// Groups cluster; still before the socket is bound.
+	if err := b.missingGroupMessaging(); err != nil {
+		return err
 	}
 
 	// --- UDP listener, and the TCP listener on its port ---

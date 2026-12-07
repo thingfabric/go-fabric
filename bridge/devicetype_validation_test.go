@@ -67,6 +67,7 @@ func TestDeviceTypeValidationWarnByDefault(t *testing.T) {
 			t.Fatalf("violations before Start: %v", got)
 		}
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start refused a topology in warn mode: %v", err)
 		}
@@ -99,6 +100,7 @@ func TestDeviceTypeValidationModes(t *testing.T) {
 		strict.SetDeviceTypeValidation(endpoint.DeviceTypeValidationStrict)
 		var refusal *endpoint.DeviceTypeConformanceError
 		serveInMemory(t, strict)
+		bridge.SkipRequiredPortCheck(strict)
 		if err := strict.Start(context.Background()); !errors.As(err, &refusal) {
 			t.Errorf("strict Start = %v, want a refusal", err)
 		}
@@ -107,6 +109,7 @@ func TestDeviceTypeValidationModes(t *testing.T) {
 		stopBridge(t, off)
 		off.SetDeviceTypeValidation(endpoint.DeviceTypeValidationOff)
 		serveInMemory(t, off)
+		bridge.SkipRequiredPortCheck(off)
 		if err := off.Start(context.Background()); err != nil {
 			t.Fatalf("off Start = %v", err)
 		}
@@ -193,6 +196,7 @@ func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 		}
 		stopBridge(t, b)
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(context.Background()); err != nil {
 			t.Fatalf("Start refused a topology in warn mode: %v", err)
 		}

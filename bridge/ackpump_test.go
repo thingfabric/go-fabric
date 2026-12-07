@@ -482,6 +482,7 @@ func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		socket := useOwnedSocketOn(t, b, newTestNet())
+		skipRequiredPortCheck(b)
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatalf("Start: %v", err)
 		}

@@ -121,6 +121,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		nw := serveInMemory(t, b)
 		startCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
+		skipRequiredPortCheck(b)
 		if err := b.Start(startCtx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}

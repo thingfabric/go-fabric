@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package bridge_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/transport/udp"
+)
+
+// portRig is a bridge with every required port attached
+// (bridgetest.AttachRequiredPorts) whose UDP listener comes from a factory
+// that counts its calls: a Start that binds no socket never calls it.
+type portRig struct {
+	b      *bridge.Bridge
+	opened int
+}
+
+func newPortRig(t *testing.T) *portRig {
+	t.Helper()
+	r := &portRig{}
+	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{
+		OpenListener: func() (*udp.Listener, error) {
+			r.opened++
+			return udp.New(udp.Config{LocalAddr: "127.0.0.1:0"})
+		},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bridgetest.AttachRequiredPorts(b); err != nil {
+		t.Fatal(err)
+	}
+	r.b = b
+	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+	return r
+}
+
+// refused asserts that Start failed with want (and ErrPortMissing) and
+// left no socket bound and no topology installed.
+func (r *portRig) refused(t *testing.T, want error) {
+	t.Helper()
+	err := r.b.Start(t.Context())
+	if !errors.Is(err, want) || !errors.Is(err, bridge.ErrPortMissing) {
+		t.Fatalf("Start = %v, want %v (an ErrPortMissing)", err, want)
+	}
+	if r.opened != 0 {
+		t.Fatalf("Start opened %d listener(s) before it refused", r.opened)
+	}
+	if r.b.LocalAddr() != "" || r.b.Topology() != nil {
+		t.Fatalf("a refused Start left a listener (%q) or a topology behind", r.b.LocalAddr())
+	}
+}
+
+// TestStartRefusesAMissingRequiredPort pins the required ports of
+// Bridge.Start: without any one of them Start fails with that port's error,
+// before it binds a socket; with all of them it starts. The PASE provider
+// is not one of them — a commissioned node starts without it.
+func TestStartRefusesAMissingRequiredPort(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		detach func(b *bridge.Bridge)
+		want   error
+	}{
+		{"ACLLister", func(b *bridge.Bridge) { b.AttachACLLister(nil) }, bridge.ErrACLListerMissing},
+		{"SessionLookup", func(b *bridge.Bridge) { b.AttachSessionLookup(nil) }, bridge.ErrSessionLookupMissing},
+		{"SessionRegistry", func(b *bridge.Bridge) { b.AttachSessionRegistry(nil) }, bridge.ErrSessionRegistryMissing},
+		{"AckTracker", func(b *bridge.Bridge) { b.AttachAckTracker(nil) }, bridge.ErrAckTrackerMissing},
+		{"SubscriptionManager", func(b *bridge.Bridge) { b.AttachSubscriptionManager(nil) }, bridge.ErrSubscriptionManagerMissing},
+		{"CaseHandlerProvider", func(b *bridge.Bridge) { b.AttachCaseHandlerProvider(nil) }, bridge.ErrCaseHandlerProviderMissing},
+	}
+	for _, c := range cases {
+		t.Run("without "+c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newPortRig(t)
+			c.detach(r.b)
+			r.refused(t, c.want)
+		})
+	}
+
+	t.Run("without all of them, every one is named", func(t *testing.T) {
+		t.Parallel()
+		r := newPortRig(t)
+		for _, c := range cases {
+			c.detach(r.b)
+		}
+		err := r.b.Start(t.Context())
+		for _, c := range cases {
+			if !errors.Is(err, c.want) {
+				t.Errorf("Start = %v, lacks %v", err, c.want)
+			}
+		}
+	})
+
+	t.Run("with all of them, and no PASE provider", func(t *testing.T) {
+		t.Parallel()
+		r := newPortRig(t)
+		if err := r.b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		if r.opened != 1 {
+			t.Fatalf("listener opened %d times, want 1", r.opened)
+		}
+	})
+}
+
+// TestStartRequiresGroupMessagingWithAGroupsServer pins the conditional
+// port: once the assembled topology serves a Groups cluster, Start
+// requires group messaging, before it binds a socket; attached, it starts.
+func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
+	t.Parallel()
+	withGroups := func(t *testing.T) (*portRig, *groups.Manager) {
+		t.Helper()
+		mgr, err := groups.NewManager(memstore.New(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv, err := core.NewGroups(0, mgr, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := newPortRig(t)
+		if err := r.b.AttachRootClusters([]contract.ClusterServer{srv}); err != nil {
+			t.Fatal(err)
+		}
+		return r, mgr
+	}
+
+	t.Run("refused without it", func(t *testing.T) {
+		t.Parallel()
+		r, _ := withGroups(t)
+		r.refused(t, bridge.ErrGroupMessagingMissing)
+	})
+	t.Run("started with it", func(t *testing.T) {
+		t.Parallel()
+		r, mgr := withGroups(t)
+		r.b.AttachGroupMessaging(mgr)
+		if err := r.b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+	})
+	t.Run("not required without a Groups server", func(t *testing.T) {
+		t.Parallel()
+		r := newPortRig(t)
+		if err := r.b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+	})
+}

@@ -41,6 +41,7 @@ func TestStopWaitsForTheSessionReannounce(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		skipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatal(err)
 		}

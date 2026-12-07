@@ -60,6 +60,7 @@ func TestBridge_SetOnReassembled_CalledAfterReassemble(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -87,6 +88,7 @@ func TestBridge_SetOnReassembled_NilClearsHook(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		serveInMemory(t, b)
+		bridge.SkipRequiredPortCheck(b)
 		if err := b.Start(ctx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}
@@ -258,6 +260,7 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 			}
 			b.AttachAggregatorClusters([]contract.ClusterServer{agg})
 			serveInMemory(t, b)
+			bridge.SkipRequiredPortCheck(b)
 			if err := b.Start(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -293,6 +296,7 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 				t.Fatal("AttachRootPartsListProvider refused a mounted Descriptor")
 			}
 			serveInMemory(t, b)
+			bridge.SkipRequiredPortCheck(b)
 			if err := b.Start(context.Background()); err != nil {
 				t.Fatal(err)
 			}

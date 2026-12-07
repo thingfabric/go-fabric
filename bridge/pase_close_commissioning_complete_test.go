@@ -119,6 +119,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		defer cancel()
 		nw := newTestNet()
 		serveOn(t, b, nw)
+		skipRequiredPortCheck(b)
 		if err := b.Start(startCtx); err != nil {
 			t.Fatalf("Start: %v", err)
 		}

@@ -129,6 +129,7 @@ func startOnLogged(t *testing.T, n *memnet.Network, snap Snapshotter, adv mdns.A
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	skipRequiredPortCheck(b)
 	if err := b.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

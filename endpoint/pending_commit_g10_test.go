@@ -13,6 +13,7 @@ import (
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -75,6 +76,9 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 	}
 	b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bridgetest.AttachRequiredPorts(b); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

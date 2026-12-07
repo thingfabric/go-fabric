@@ -73,18 +73,20 @@ type SessionLookup interface {
 	Lookup(sessionID datatype.SessionID) (*channel.Session, bool)
 }
 
-// noopSessionLookup is the default when the bridge starts without a
-// session manager — every Lookup misses, so encrypted datagrams are
-// dropped with [ErrSessionMissing]. Sufficient for a listener-only
-// smoke test (no commissioner can complete CASE without the
-// operational manager).
+// noopSessionLookup is the detached state of the session lookup — before
+// [Bridge.AttachSessionLookup] and after AttachSessionLookup(nil): every
+// Lookup misses, so an encrypted datagram is dropped with
+// [ErrSessionMissing] (fails closed). [Bridge.Start] refuses a bridge in
+// this state ([ErrSessionLookupMissing]); a lookup detached from a running
+// bridge drops every encrypted datagram from then on.
 type noopSessionLookup struct{}
 
 func (noopSessionLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
 // AttachSessionLookup wires a session lookup into the bridge after
-// construction. Calling this twice replaces the previous lookup.
-// Pass nil to revert to the no-op.
+// construction, a port [Bridge.Start] requires ([ErrSessionLookupMissing]).
+// Calling this twice replaces the previous lookup. Pass nil to detach:
+// every encrypted datagram is dropped from then on.
 //
 // Wiring is post-construction (rather than a New parameter) because
 // the operational manager itself needs the bridge's UDP listener to

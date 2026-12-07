@@ -610,6 +610,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	subs.Start(ctx)
+	skipRequiredPortCheck(br)
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
