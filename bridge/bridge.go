@@ -2052,24 +2052,6 @@ func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Unlock()
 }
 
-// FabricSessionCloser is the optional capability of a [SessionRegistry]
-// to close every session of one fabric (operational.Manager.CloseFabric).
-// [Bridge.EmitFabricRemovedContext] closes a removed fabric's sessions
-// through it; a registry without it leaves them open until each closes
-// another way.
-type FabricSessionCloser interface {
-	CloseFabric(fabricIndex datatype.FabricIndex)
-}
-
-// FabricSessionExceptCloser is the optional capability of a
-// [SessionRegistry] to close every session of one fabric but one
-// (operational.Manager.CloseFabricExcept). [Bridge.CloseFabricSessionsExcept]
-// closes the other sessions of a fabric whose NOC UpdateNOC replaced
-// through it; a registry without it leaves them open.
-type FabricSessionExceptCloser interface {
-	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID)
-}
-
 // EmitFabricLeavingContext flushes the subscriptions of a fabric that is
 // about to be removed — what they owe goes to the wire now, before the
 // fabric's rows and with them its ACL go — so the Leave event the node
@@ -2115,9 +2097,9 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // carry the NOCResponse, is closed once the command's response is out,
 // without a CloseSession. Outside a command every session of the fabric
 // is told and closed at once. Without the close a controller whose fabric
-// is gone kept being answered on it (TC-CADMIN-1.15 step 12). Needs a
-// [SessionRegistry] that can close by fabric (the operational manager
-// does).
+// is gone kept being answered on it (TC-CADMIN-1.15 step 12). The close
+// runs through [SessionRegistry.CloseFabric]; without an attached
+// registry there is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:447-457 at
 // db021da0 `leave(currentExchange)` (OperationalCredentialsServer.ts:425
@@ -2138,14 +2120,13 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	closer, ok := reg.(FabricSessionCloser)
-	if !ok {
+	if reg == nil {
 		return
 	}
 	invoking := mattercore.InvokeSessionIDFromContext(ctx)
 	b.closeFabricSessionsGracefully(reg, fabricIndex, invoking)
 	closeNow := func() {
-		closer.CloseFabric(fabricIndex)
+		reg.CloseFabric(fabricIndex)
 		// An event of a session that closed itself while the response
 		// was out (the peer's CloseSession, a TCP drop) was recorded
 		// with the removed index after emitFabricRemoved forgot it
@@ -2162,9 +2143,9 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datat
 // CloseSession before its keys go. The host calls it after UpdateNOC
 // rotated the fabric's operational identity, with the session that
 // carried the command as exceptSessionID so the NOCResponse still
-// reaches the wire. Needs a [SessionRegistry] that can close a fabric but
-// one session (operational.Manager.CloseFabricExcept); without one it
-// does nothing.
+// reaches the wire. The close runs through
+// [SessionRegistry.CloseFabricExcept]; without an attached registry there
+// is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:432-439 at
 // db021da0 `replaced(currentExchange)` (OperationalCredentialsServer.ts:373):
@@ -2180,12 +2161,11 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
-	closer, ok := reg.(FabricSessionExceptCloser)
-	if !ok {
+	if reg == nil {
 		return
 	}
 	b.notifyFabricSessionsClosing(fabricIndex, exceptSessionID)
-	closer.CloseFabricExcept(fabricIndex, exceptSessionID)
+	reg.CloseFabricExcept(fabricIndex, exceptSessionID)
 }
 
 // CloseFabricSessionsAfterUpdate is the session teardown of UpdateNOC:
@@ -2228,17 +2208,15 @@ func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex
 }
 
 // closeFabricSessionsGracefully tells every live session of fabricIndex
-// but invoking with a CloseSession and, when the registry can, closes
-// them at once; without that capability they close with the rest of the
-// fabric in the caller's CloseFabric.
+// but invoking with a CloseSession and closes them at once
+// ([SessionRegistry.CloseFabricExcept]); with no invoking session they
+// close with the rest of the fabric in the caller's CloseFabric.
 func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex datatype.FabricIndex, invoking datatype.SessionID) {
 	b.notifyFabricSessionsClosing(fabricIndex, invoking)
 	if invoking == 0 {
 		return // the caller's CloseFabric closes them all at once
 	}
-	if closer, ok := reg.(FabricSessionExceptCloser); ok {
-		closer.CloseFabricExcept(fabricIndex, invoking)
-	}
+	reg.CloseFabricExcept(fabricIndex, invoking)
 }
 
 // notifyFabricSessionsClosing sends a CloseSession on every live secure

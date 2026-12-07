@@ -2801,11 +2801,12 @@ const stopSessionCloseBudget = 2500 * time.Millisecond
 // manager: the session lifecycle actions the Secure-Channel wire path initiates —
 // closing a single session on an inbound CloseSession StatusReport, and
 // draining every session gracefully at shutdown — the closes the bridge
-// observes, and the three session operations commissioning cannot do
-// without. Backed by `secure/operational.Manager` via
+// observes, the fabric-wide closes a RemoveFabric and an UpdateNOC need,
+// and the three session operations commissioning cannot do without.
+// Backed by `secure/operational.Manager` via
 // [Bridge.AttachSessionRegistry]; tests substitute a fake. The optional
 // capabilities a registry may add are their own interfaces:
-// [FabricSessionCloser], [FabricSessionExceptCloser], [PeerSessionLister],
+// [PeerSessionLister],
 // [NewestPeerSessionFinder], [PeerActivityReader], [PeerLossOrder],
 // [PASESessionIDLister], [SessionCounter], [GracefulCloseNotifierSetter],
 // [ReannounceTriggerSetter], [PASECloseNotifierSetter] and
@@ -2819,6 +2820,16 @@ type SessionRegistry interface {
 	// closes all sessions. Notifications stop once deadline passes;
 	// local teardown always completes. Returns the sessions closed.
 	CloseAllGraceful(deadline time.Time) int
+	// CloseFabric closes every session of one fabric
+	// (operational.Manager.CloseFabric). [Bridge.EmitFabricRemovedContext]
+	// ends a removed fabric's sessions through it; a registry that kept
+	// them open would keep answering a controller whose fabric is gone.
+	CloseFabric(fabricIndex datatype.FabricIndex)
+	// CloseFabricExcept closes every session of one fabric but
+	// exceptSessionID (operational.Manager.CloseFabricExcept; 0 keeps
+	// none). [Bridge.CloseFabricSessionsExcept] ends the other sessions of
+	// a fabric whose NOC UpdateNOC replaced through it.
+	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID)
 	SessionCloseObservable
 	// AttestationChallengeFor names the attestation challenge of a
 	// session (operational.Manager.AttestationChallengeFor), false when it
@@ -2842,8 +2853,6 @@ type SessionRegistry interface {
 // optional capability the bridge asks a registry for.
 var _ interface {
 	SessionRegistry
-	FabricSessionCloser
-	FabricSessionExceptCloser
 	PeerSessionLister
 	NewestPeerSessionFinder
 	PeerActivityReader

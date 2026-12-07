@@ -143,18 +143,28 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 	})
 }
 
-// TestCloseFabricSessionsExcept_WithoutCapability: a registry that cannot
-// close by fabric leaves the sessions alone and sends nothing.
-func TestCloseFabricSessionsExcept_WithoutCapability(t *testing.T) {
+// TestFabricSessionClosesRunThroughTheRegistry: the fabric-wide closes
+// are required methods of a [SessionRegistry] (decision A8), so a
+// RemoveFabric and an UpdateNOC reach the registry on every bridge — the
+// removed fabric through CloseFabric, the rotated one through
+// CloseFabricExcept with the kept session — and fabric 0 (PASE) is never
+// told.
+func TestFabricSessionClosesRunThroughTheRegistry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		reg := &fakeSessionRegistry{}
+		reg := &fabricClosingRegistry{}
 		b.AttachSessionRegistry(reg)
-		b.CloseFabricSessionsExcept(1, 0)
-		b.EmitFabricRemovedContext(context.Background(), 1)
+		b.CloseFabricSessionsExcept(1, 7)
+		b.EmitFabricRemovedContext(context.Background(), 2)
+		if got := reg.exceptCloses(); len(got) != 1 || got[0] != [2]uint16{1, 7} {
+			t.Fatalf("CloseFabricExcept calls %v, want [[1 7]]", got)
+		}
+		if got := reg.closedFabrics(); len(got) != 1 || got[0] != 2 {
+			t.Fatalf("CloseFabric calls %v, want [2]", got)
+		}
 		if got := reg.closedSessions(); len(got) != 0 {
-			t.Fatalf("sessions closed without the capability: %v", got)
+			t.Fatalf("single sessions closed: %v, want none", got)
 		}
 		b.notifyFabricSessionsClosing(0, 0) // fabric 0 (PASE) is never told
 	})

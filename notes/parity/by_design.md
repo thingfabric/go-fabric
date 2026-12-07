@@ -3079,21 +3079,6 @@ Go's mutex-and-context model has no cross-cluster transaction
 (`:267-308`, on the `Clock` seam) is dropped by `MatterQuiesce`, as a
 stopped matter.js timer would be.
 
-### BD-Matter-SessionClosed-HostCall — a host wiring its own session registry calls `Bridge.SessionClosed`
-
-matter.js's ExchangeManager observes every session removal itself and
-closes a TCP channel whose last session went (`ExchangeManager.ts:739-746`,
-`:770-778` at `db021da0`). The bridge learns of a close through
-`operational.Manager.SetOnSessionClose`, a single callback the host owns;
-the inbound and outbound CloseSession paths close the connection by
-themselves, every other close (fabric removal, NOC rotation, the idle
-reaper, peer loss) reaches the connection count only through
-`Bridge.SessionClosed`, which `node/security.go` calls next to the
-subscription manager's close. A host that wires the registry itself and
-omits the call keeps an idle TCP connection open until the peer closes it
-(`bridge/bridge.go` package doc names the port). Retire when the manager
-takes more than one observer (report U, question 1).
-
 ### BD-Matter-FabricClose-CloseSessionRegardlessOfExchanges — every other routed session of a removed or rotated fabric gets a CloseSession
 
 matter.js `Fabric.leave` / `replaced` run `initiateClose` on every session

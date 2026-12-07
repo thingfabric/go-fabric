@@ -41,9 +41,14 @@ import (
 )
 
 // registryDefaults is the inert part of a [SessionRegistry] a test fake
-// embeds: no close observation, no attestation challenge, no adoption, no
-// session listing. A fake that needs one of them defines its own.
+// embeds: no fabric-wide close, no close observation, no attestation
+// challenge, no adoption, no session listing. A fake that needs one of
+// them defines its own.
 type registryDefaults struct{}
+
+func (registryDefaults) CloseFabric(datatype.FabricIndex) {}
+
+func (registryDefaults) CloseFabricExcept(datatype.FabricIndex, datatype.SessionID) {}
 
 func (registryDefaults) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
 
@@ -106,6 +111,12 @@ func (f *fakeSessionRegistry) OnSessionClose(fn func(datatype.SessionID)) (stop 
 	f.mu.Unlock()
 	return func() {}
 }
+
+// CloseFabric closes nothing: the fake holds no sessions by fabric.
+func (f *fakeSessionRegistry) CloseFabric(datatype.FabricIndex) {}
+
+// CloseFabricExcept closes nothing, as CloseFabric.
+func (f *fakeSessionRegistry) CloseFabricExcept(datatype.FabricIndex, datatype.SessionID) {}
 
 // AttestationChallengeFor names none: the fake holds no session keys.
 func (f *fakeSessionRegistry) AttestationChallengeFor(datatype.SessionID) ([]byte, bool) {
