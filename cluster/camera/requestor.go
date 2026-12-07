@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // EarlySignalHoldTime is how long a signal for an untracked session waits,
@@ -347,7 +346,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]wrdef.WebRTCSessi
 		r.recheckLocked()
 		r.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(r.srv, origin, map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct](next)}, keep); err != nil {
+	if err := setAttributesStored(r.srv, origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil

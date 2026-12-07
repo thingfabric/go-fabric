@@ -4,19 +4,16 @@
 package specserver
 
 import (
-	"fmt"
-
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 func init() {
-	specseam.SetAttributesStored = func(server any, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error {
-		s, ok := server.(*Server)
-		if !ok {
-			return fmt.Errorf("specserver: SetAttributesStored on %T, not a *specserver.Server", server)
-		}
-		return s.setAttributesStored(nil, origin, values, stored)
-	}
+	specseam.SetAttributesStored = setAttributesStoredFor
+}
+
+// setAttributesStoredFor is the Set with a stored step the camera servers
+// keep their session tables with (internal/specseam.SetAttributesStored).
+func setAttributesStoredFor(s *Server, origin contract.Origin, patch Patch, stored func()) error {
+	return s.setAttributesStored(nil, origin, patch.AttributeValues(), stored)
 }

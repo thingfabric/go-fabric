@@ -21,19 +21,15 @@
 // (cluster/specserver tx_stored_order_test.go).
 package specseam
 
-import (
-	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
-)
-
-// SetAttributesStored is server's (a *specserver.Server, threaded through
-// as any because this package must not import cluster/specserver)
-// SetAttributesFrom(origin, values) with stored, when not nil, run once
-// the values are stored and before any change listener is told; a Set
-// the server refuses runs nothing. stored runs under the server's lock —
-// in the hold that stores the values and queues their notification, so
-// the order holds for a Set that joins an open controller write's commit
-// too — and must not call the server. A server that is not a
-// *specserver.Server is an error. Set by cluster/specserver's init; nil
-// until that package is linked.
-var SetAttributesStored func(server any, origin contract.Origin, values map[datatype.AttributeID]any, stored func()) error
+// SetAttributesStored is func(server *specserver.Server, origin
+// contract.Origin, patch specserver.Patch, stored func()) error, in form V:
+// held as any because cluster/specserver imports this package to install
+// it, its function type asserted once by each consumer at its own package
+// initialisation. It is the server's SetAttributesFrom(origin, patch) with
+// stored, when not nil, run once the values are stored and before any
+// change listener is told; a Set the server refuses runs nothing. stored
+// runs under the server's lock — in the hold that stores the values and
+// queues their notification, so the order holds for a Set that joins an
+// open controller write's commit too — and must not call the server. Set
+// by cluster/specserver's init; nil until that package is linked.
+var SetAttributesStored any

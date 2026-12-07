@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // TestSetAttributesStoredInsideAnOpenWindowW2B6 (N1, decision 689): a Set
@@ -61,7 +60,7 @@ func TestSetAttributesStoredInsideAnOpenWindowW2B6(t *testing.T) {
 		}
 		storedDone.Store(true)
 	}
-	if err := specseam.SetAttributesStored(srv, contract.OriginHostSet, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(41)}, stored); err != nil {
+	if err := setAttributesStored(srv, contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, stored); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-writeDone; err != nil {

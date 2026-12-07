@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // MaxSessionID is the highest WebRTC session id (chip
@@ -353,7 +352,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]wpdef.WebRTCSessio
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(p.srv, origin, map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct](next)}, keep); err != nil {
+	if err := setAttributesStored(p.srv, origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
