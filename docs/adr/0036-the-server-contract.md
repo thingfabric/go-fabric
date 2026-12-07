@@ -128,7 +128,7 @@ documented duty to stop it (ADR 0026 principle 5) and an optional
   peer node is no one (`BD-Matter-NonPASEZeroNodeIsNoOne`). The read side
   is matter.js's: an attribute the cluster does not have answers
   UNSUPPORTED_ATTRIBUTE before any state is read
-  (`AttributeReadResponse.ts:264-267`), and a listed attribute whose read
+  (`AttributeReadResponse.ts:263-266`), and a listed attribute whose read
   fails answers FAILURE, as matter.js and connectedhomeip do, matter.js for
   the interaction and connectedhomeip and this module for the path
   (`notes/review/fact-w4-b6.md` §2, A27, A34); a wildcard read skips a
