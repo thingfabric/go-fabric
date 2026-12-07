@@ -306,7 +306,7 @@ const citecheckDriftRatchet = 399
 // 3184 after B7 (IM-Subject): the context-stamp helpers of im/fabric_context.go
 // and their comments were removed, with the db021da0 lines they carried; no
 // citation moved off the pin.
-const citecheckOffPinRatchet = 3182
+const citecheckOffPinRatchet = 3179
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

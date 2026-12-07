@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 11946 |
-| Go files citing | 1908 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3495 |
+| Citations | 11950 |
+| Go files citing | 1909 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3499 |
 | Resolved: unique suffix | 246 |
 | Resolved: unique basename | 8205 |
-| Checked at their own `at <sha>`, the pin | 2244 |
-| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3182 |
+| Checked at their own `at <sha>`, the pin | 2254 |
+| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3179 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 679 |
-| Drift-checked (the sentence names a name the file contains) | 5388 |
-| Hard-checked only | 6558 |
+| Drift-checked (the sentence names a name the file contains) | 5391 |
+| Hard-checked only | 6559 |
 | **Hard errors** | 0 |
 | **Drift** | 399 |
 
@@ -30,7 +30,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | `9892fa39` | 2 | 0 |
 | `b25ed960` | 663 | 12 |
 | `d87d1de4` | 2 | 0 |
-| `db021da0` | 2398 | 180 |
+| `db021da0` | 2395 | 180 |
 | `e812bd07` | 1 | 0 |
 
 ## Counted, not ratcheted
@@ -42,9 +42,9 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 609 |
 | … checked at another matter.js commit | 319 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3187 |
+| A bare line part after a .ts citation or after no file (not checked) | 3190 |
 | A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1825 |
-| … naming a commit that is no matter.js commit | 886 |
+| … naming a commit that is no matter.js commit | 888 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
 | chip commit | chip citations |
