@@ -5,6 +5,7 @@ package core_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -131,5 +133,45 @@ func TestTimeSyncUsableWithoutMatterStart(t *testing.T) {
 	clk.Advance(time.Hour)
 	if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventDstTableEmpty) {
 		t.Errorf("events %v after the offset ended, want DSTTableEmpty", ids)
+	}
+}
+
+// TestTimeSyncDropBeforeStartRemovesTheStoredSource (decision A41): the
+// node reconciles the fabric state while it assembles a topology, before
+// the bridge starts the servers (node/client.go:586, :598). A drop of the
+// stored trusted time source's fabric before any start or command loads
+// the store first, so the source is removed — in the store too, and still
+// after a later MatterStart.
+func TestTimeSyncDropBeforeStartRemovesTheStoredSource(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	raw, err := json.Marshal(tsdef.TrustedTimeSourceStruct{FabricIndex: 2, NodeId: 0x1234, Endpoint: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &dstRefusingSettings{m: map[string]string{"timesync.trusted_time_source": string(raw)}}
+	srv, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetClock(clocktest.New(tsNow))
+	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
+	if held := srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{2}) {
+		t.Errorf("held %v before any start, want [2] from the store", held)
+	}
+	if err := srv.MatterDropFabric(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.MatterStart(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if tts, ok := srv.TrustedTimeSource(); ok {
+		t.Errorf("TrustedTimeSource %+v after the drop and MatterStart, want none", tts)
+	}
+	if v, _, _ := st.GetSetting(ctx, "timesync.trusted_time_source"); v != "null" {
+		t.Errorf("stored source %q after the drop, want null", v)
+	}
+	if held := srv.MatterHeldFabrics(); len(held) != 0 {
+		t.Errorf("held %v after the drop, want none", held)
 	}
 }

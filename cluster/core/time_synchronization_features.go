@@ -656,6 +656,18 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 	return nil
 }
 
+// ensureLoadedLocked loads the stored state when nothing loaded it yet —
+// for the fabric-state reconcile (MatterHeldFabrics, MatterDropFabric),
+// which the node runs while it assembles a topology, before the bridge
+// starts the servers (node/client.go:586, :598; decision A41). It arms
+// nothing: that topology may never be served, and a server it is not is
+// never closed. t.mu is held.
+func (t *TimeSynchronization) ensureLoadedLocked(ctx context.Context) {
+	if !t.loaded {
+		t.loadLocked(ctx)
+	}
+}
+
 // runLocked makes the server run on its first use, as [contract.Lifecycle]
 // asks of a server used without MatterStart — a host or a test without a
 // bridge — and after MatterClose: the stored state is loaded once, so a
@@ -665,9 +677,7 @@ func (t *TimeSynchronization) MatterStart(ctx context.Context) error {
 // cancellation (life.Close ends it). A later MatterStart finds the server
 // running and leaves it as it is. t.mu is held.
 func (t *TimeSynchronization) runLocked(ctx context.Context) {
-	if !t.loaded {
-		t.loadLocked(ctx)
-	}
+	t.ensureLoadedLocked(ctx)
 	if t.started {
 		return
 	}
@@ -783,6 +793,7 @@ func (t *TimeSynchronization) fabricRemoved(ctx context.Context, fabricIndex dat
 	}
 	var p pending
 	t.mu.Lock()
+	t.ensureLoadedLocked(ctx)
 	served := t.state.trusted != nil && t.state.trusted.FabricIndex == fabricIndex
 	if !served && t.state.storedTrusted != fabricIndex {
 		t.mu.Unlock()
@@ -826,6 +837,7 @@ func (t *TimeSynchronization) MatterHeldFabrics() []datatype.FabricIndex {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.ensureLoadedLocked(context.Background()) //nolint:contextcheck // the interface carries no context; a load is a short store read
 	var out []datatype.FabricIndex
 	if t.state.trusted != nil {
 		out = append(out, t.state.trusted.FabricIndex)
