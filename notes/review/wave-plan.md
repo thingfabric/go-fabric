@@ -274,3 +274,22 @@ statt je Paket ein Warm-up.
   B9; by_design-Kandidaten B2 (DCL-Fetch-Fehler getrennt von Not-Found; fail-closed bei ctx) und B3 (Reannounce nur
   Ereignis; `advertiser_failed` evtl. Ahead-Zeile) → Fable in B9; **Host-Migration:** go-fabric-server
   `controllerapi/camera_events.go:168` (`svc.Release` gibt jetzt `error`).
+- **W2 Lows integriert** (L1, L4, L2, L6 aus `fact-w1-security.md`; 7880c7315). Offen für die Fix-Runde vor dem
+  Release: L3 (Signer.Public gegen NOC/DAC, `node/root.go`), L4-NodeID-Bereich, L5 (`NewInitiator` ohne Bindung —
+  API-Frage), L7 (`secure/operational`/`bridge`), L9–L11 (`controller/dcl`, `controller/attestation`; L11 Owner-Frage),
+  L8 → B9 (Fable, Zitat-Pins).
+- **Owner 2026-12-07 zu B5:** die drei Config-Hook-Felder (`GeneralCommissioningConfig.OnCommissioningComplete`,
+  `OpcredsConfig.OnFabricRemoved/OnFabricUpdated`) entfallen, nur `On…(fn) (stop)`; fehlender Group-Send-Socket ist
+  `ErrStartIncomplete` nur mit assembliertem Groups-Server; nach `ErrStopIncomplete` bleibt der eigene Store offen, der
+  Fehler sagt es, der nächste `Stop` schließt ihn. Konsumenten migrieren auf `errors.Is(err, node.ErrStartIncomplete)`
+  in derselben Welle (loom `matter_runtime.go:210`, `daemon_matter.go:589`; server `internal/daemon/run.go:1000`;
+  ha2fabric `cmd/ha2fabric/nodes.go:145`).
+- **Koordinator zu C2:** `internal/controllerseam` bleibt top-level (chiptool muss importieren; B8 prüft die Form);
+  `UpdateExistsFor`/`TransferOptionsFor` nicht in der Fassade (kein Host-Bedarf).
+- **Fable B5** (`fact-w2-b5.md`): 0 high/medium, 9 low (L1 Listen-Append liest vor `writeMu`, L6 UpdateNOC-Emit unter
+  `nocMu`, L7 Fenster-/PASE-Abbau hinter Host-Callbacks, L8 Rollback-Panic quittiert geschuldetes Ereignis, …) → Fix-
+  Runde vor dem Release. by_design-Fakten für B9 in der Notiz (EnsureEntry-Gleichheit, Panic-Containment ≠ matter.js
+  `Observable.ts:357-362`, ErrStartIncomplete braucht eigenen Read). Pin-Nachzug `Observable.ts:55,:70` (db021da0) → B9.
+- **Host-Migration C2:** go-fabric-ui (`client.Hooks` 15, `HooksFor` 6, `.SoftwareUpdates()` 7, `softwareupdate.*` 7,
+  `topology.Changes` 2), go-fabric-server (`client.Hooks` 2, `HooksFor` 11, `.SoftwareUpdates()` 6, `camera.Reports` 2,
+  `softwareupdate.*` 1, `topology.Changes` 7).
