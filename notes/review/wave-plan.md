@@ -313,3 +313,27 @@ Je Zeile: Frage — Wahl — Grund — Umkehrkosten.
 - **A13 (A8)** Nil-Registry bleibt in `EmitFabricRemovedContext`/`CloseFabricSessionsExcept` ein No-op — ohne Registry gibt es keine Session; nach `Start` ist sie fest (A3) — Umkehr: intern.
 - **A14 (C3 L5)** Ein `Reassemble` mit Groups-Server ohne GroupMessaging scheitert mit `ErrGroupMessagingMissing` und behält die servierte Topologie — gleiches Verhalten wie `Start`, sichtbar statt still — Umkehr: zurück zum Log.
 - **A15 (A8)** `BD-Matter-SessionClosed-HostCall` aus `by_design.md` entfernt — Retire-Bedingung (Manager nimmt mehrere Beobachter, C3) erfüllt.
+
+### Angenommene Entscheidungen PR 2 (W4 B6 Server-Vertrag)
+
+Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, #116, Abweichungen).
+
+- **A16** `ClusterDescription.ID` ersetzt `MatterClusterID` — ein Wert für den Dispatcher — gering.
+- **A17** Beschreibung zur Laufzeit aus `specserver.Elements` statt `clustergen`-generiert (weicht von [D] ab) — eine Quelle, kein zweiter Generatorpfad — mittel. *Fable urteilt.*
+- **A18** Listen der Beschreibung autoritativ: nicht gelistet → UNSUPPORTED_ATTRIBUTE ohne Server-Read (Verschärfung) — gering. *Fable urteilt.*
+- **A19** Privileg-Maps nur als Anhebung `max(Schema, Map)`; Timed-Kommandos als Vereinigung mit `schema.IsTimedInvoke` — keine Lockerung möglich — gering.
+- **A20** `ReadAccess` als func-Feld der Beschreibung (Prüfung zur Anfragezeit) — gering.
+- **A21** Notifier, `EventReceiver`, `ClusterDataVersion` bleiben benannte Interfaces (Fehlen scheitert sichtbar; E21-Ausnahme) — gering.
+- **A22** `contract.ServerBase` (UNSUPPORTED_WRITE/UNSUPPORTED_COMMAND) wie [D] — gering.
+- **A23** Lifecycle `MatterStart`/`MatterClose` statt `Start`/`Close` (weicht von [D] ab) — ein Host-eigenes `Close(ctx) error` würde sonst ungewollt gerufen — gering. *Fable urteilt.*
+- **A24** `internal/serverlife.Life` als servereigener Kontext der #14-Server — gering.
+- **A25** Lifecycle-Fehler: bei `Stop` in `ErrStopIncomplete`, bei Reassembly Warn-Log `matter.bridge.server_lifecycle_failed` — gering.
+- **A26** `FabricScopedReader` geht in `MatterRead(ctx)` auf (B-O2); List-Append-Vertrauen über `ClusterDescription.FilteredRead` (sonst still gelockert) — mittel.
+- **A27** `(nil,false)` auf fabric-scoped Attribut → FAILURE für jeden Server — *Fable urteilt gegen matter.js/chip.*
+- **A28** Geschwister-/Conformance-Reads über `specserver.LocalRead` als lokaler Akteur — gering.
+- **A29** `device.New(ctx)`: ctx reist über `defaultBuild.ctx` zu den Factories — kein Umbau aller Factory-Signaturen — gering.
+- **A30** `Fire*` → `error`, `switch.ErrEventNotServed`; Position wird trotzdem angewendet — gering.
+- **A31** Scenes (#116) laden in `MatterStart`, Read ohne Store-I/O; nach gescheitertem Start scheitert der Read bis zum nächsten Start — gering.
+- **A32** BLE-ctx nur für `contract.BLEConnection` und btp-accept; `controller/ble.Connection` unverändert — gering.
+- **A33** `quiescecheck` prüft `MatterClose` (WithoutCancel als Auslöser verworfen: 15 Fehltreffer) — gering.
+- **Angehalten:** #116 TimeSynchronization (LocalTime-Read mit Buchführung wie chip `GetLocalTime`) → Fable-Verdikt.
