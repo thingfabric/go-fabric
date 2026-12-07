@@ -69,7 +69,8 @@ func TestAttachSessionRegistryObservesClosesInRegistrationOrder(t *testing.T) {
 		mu.Unlock()
 	}
 	id := r.open(t)
-	r.mgr.OnSessionClose(func(got datatype.SessionID) {
+	var observable SessionCloseObservable = r.mgr
+	observable.OnSessionClose(func(got datatype.SessionID) {
 		if got == id && r.routed(id) {
 			record("before:route-held")
 		}
