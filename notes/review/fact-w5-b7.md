@@ -243,3 +243,131 @@ Verhaltensänderungen, die **nur lokale Aufrufer** treffen (kein Netzweg), siehe
 
 Fragen 1-3: none. Frage 4: vertretbar (L4). Frage 5: M1, L5, L6. Frage 6: matter.js-Stelle vorhanden
 (`AccessControl.ts:203-209`, `:38-42`); Eintrag als Abweichung der Form, nicht des Verhaltens.
+
+## Nachlese (Fixes `fd375f0b6..116b5d17c`, gelesen am HEAD `116b5d17c`)
+
+Gelesen: nur der Diff der genannten Pfade plus die Aufrufer, die er berührt. **Nichts ausgeführt** (kein Test, kein
+chip-tool). „Gemessen" = an der Zeile gelesen; „gefolgert" und „nicht geprüft" stehen so da. Referenzen: matter.js
+`db91886c` (= HEAD `../matter.js`), connectedhomeip `6170af84` (= HEAD `../connectedhomeip`).
+
+Kurzurteil: **M1, L1–L7 geschlossen. Kein neues fail-open. Ein neuer medium (N1, fail-closed-Regression auf dem
+CASE-Netzweg für Hosts ohne Subject-Resolver, aus dem L2-Fix), zwei low (N2, N3), eine Notiz (N4).**
+
+### Frage 1 — sind die Befunde geschlossen?
+
+| ID | Urteil | Beleg (gemessen) |
+| --- | --- | --- |
+| M1 | geschlossen | `contract/subject.go:152-168` `FabricView`: Internal → `(0,false,false)`, Peer → `(Fabric, FabricFiltered, true)`, sonst `(0,true,true)`. Umgestellt: `cluster/core/access_control.go:761, 768`, `binding.go:300`, `operational_credentials.go:1452`, `group_key_management.go:883`, `groupcast.go:365`, `scenes_management.go:852`, `icd_management.go:944`, `messages.go:251`, `ecosystem_information.go:138`, `ota_software_update_requestor.go:503`, `cluster/camera/{provider.go:874, pushtransport.go:1098, requestor.go:410}`. Tests `cluster/core/missing_subject_read_test.go` (Acl, Binding, Fabrics, NOCs, CurrentFabricIndex, je mit Internal-Gegenprobe), `contract/subject_test.go:66-92`. Doc `contract/subject.go:184-190` und CHANGELOG-Migration stimmen jetzt mit dem Code. Rest: N2, N4. |
+| L1 | geschlossen | `im/zero_subject_test.go:25` führt `InternalSubject()` in der Fallliste von Read/Write/Invoke/Gruppe/Events (`:29-107`); `bridge/zero_subject_test.go:36-53` für `readResultAuthorizer`, `withReadAuthority`, `readDenialStatus`. |
+| L2 | geschlossen (mit Nebenwirkung N1) | `bridge/subject.go:34-41`; `internal/caseauth/caseauth.go:24` `Fabric.IsValid()` (`datatype/datatype.go:50`: 1..254); Tests `bridge/zero_subject_test.go:74`, `caseauth_test.go:30`. |
+| L3 | geschlossen | `client/interaction/handler.go:79`; der Verweis auf `provider.go` trifft (`client/interaction/provider.go:161-166`). Jede CASE-Sitzung der Client-Seite setzt `PeerNodeID` (`client/handshake/case.go:190, 199, 262, 331`, `server.go:372, 478, 549`) — gefolgert: keine gültige CASE-Sitzung wird abgewiesen. |
+| L4 | geschlossen (Mindestvariante: Kommentare, Code bleibt Success) | `im/group.go:77-80, 109-113, 174-175, 256-258`. Zitat siehe Frage 3. |
+| L5 | geschlossen durch Test | `bridge/subscribe_reads_nothing_test.go` `TestSubjectReadsNothingCountsNoPathOfAnotherNode` (konkret und Wildcard, mit Kontrolle). `notServed` selbst ist unverändert; dass der Test grün ist, habe ich nicht ausgeführt. |
+| L6 | geschlossen | Kommentar `endpoint/dispatcher.go:2101-2105`, Test `endpoint/append_fabric_scope_test.go` `TestLocalListAppendKeepsEveryFabricsEntries`. Durch `FabricView` gilt es jetzt auch für die Server, die vorher `subject.FabricFiltered` roh lasen (Groupcast, Scenes, GroupKeyManagement, AuxiliaryACL): Internal bleibt ungefiltert, was immer `appendListValue` setzt. |
+| L7 | geschlossen | `contract/subject.go:84` → `Subject.ts:40-45`; am Pin gelesen (`packages/protocol/src/action/server/Subject.ts:40-45`, Interface `Group`). |
+
+### Frage 2 — neues fail-open, Regression auf einem Netzweg, leere interne Lesung?
+
+**Kein fail-open** (gemessen): alle drei Änderungen an der Subject-Bildung verengen (`sessionSubject` gibt häufiger das
+Null-Subject, `IsCASE` weist 255 ab, der Client-Handler weist NodeID 0 ab); `FabricView` zeigt keinem Subject mehr als
+vorher.
+
+**PASE bleibt** (gemessen): `bridge/subject.go:30-34` — die Prüfung steht hinter `!s.IsPASE()`; eine PASE-Sitzung mit
+Fabric 0 (vor AddNOC) und NodeID 0 behält `AuthModePASE`. `FabricView` gibt für PASE `(Fabric, FabricFiltered, true)`,
+also dasselbe Tripel wie vor dem Fix; der AddNOC-Pfad liest `SubjectOf(ctx).Fabric` roh
+(`operational_credentials.go:790, 952, 1125, 2002`), unberührt.
+
+**Gültige CASE-Sitzung über `node`** (gemessen): `node/security.go:635-647` verdrahtet Fabric- und Subject-Resolver;
+der Subject-Resolver liefert `entry.Session.PeerNodeID()`, das der Sitzungsmanager aus dem Handshake setzt
+(`secure/operational/manager.go:1338, 1506, 2246`). Gefolgert: ≠ 0 für jede etablierte CASE-Sitzung, auch die
+wiederaufgenommene. Die vier Konsumenten bauen kein eigenes `SessionLookup` (grep `NewOperationalSessionLookup`,
+`WithSubjectResolver`, `SubjectFor(`: kein Treffer in `openccu-loom` @ `62595cf9`, `go-ha2fabric` @ `6bc53a0`,
+`go-fabric-ui` @ `316c50c`, `go-fabric-server` @ `8a76538`) — sie sind nicht betroffen.
+
+- **N1 — medium (fail-closed-Regression auf dem CASE-Netzweg; gelesen, nicht ausgeführt).**
+  `SessionSubjectResolver` ist eine **optionale** Fähigkeit des `SessionLookup` (`bridge/handlers.go:1618-1627`:
+  „Returning (_, _, false) … the ACL gate then matches only ACEs whose Subjects list is empty"; ebenso
+  `bridge/subscribe.go:3359-3366`). Ohne sie liefert `resolveSessionSubject` `(0, nil)`
+  (`bridge/subscribe.go:3375-3378`; `OperationalSessionLookup.SubjectFor` ohne Closure `bridge/handlers.go:1797-1800`),
+  und seit dem L2-Fix macht `bridge/subject.go:34` daraus das Null-Subject: **jede** CASE-Anfrage einer solchen Bridge
+  wird mit UNSUPPORTED_ACCESS abgewiesen. Vor dem Fix lief sie als CASE mit NodeID 0 und traf die ACEs mit leerer
+  Subject-Liste — das dokumentierte Verhalten. Betroffen, gemessen: `bridge/bridgetest/ports.go:54-72`
+  (`AttachRequiredPortsUnenforcedACL`, öffentliche API, „wired as a host without the node facade wires them") verdrahtet
+  Fabric- und PASE-Resolver, **keinen** Subject-Resolver — mit diesen Ports wird jetzt keine CASE-Anfrage mehr bedient,
+  obwohl `UnenforcedACL` „grants every operational request" verspricht (`ports.go:33-35`). Ebenso jeder Host mit
+  eigenem `SessionLookup` ohne die Fähigkeit. Kein Test deckt es: die Aufrufer des Helfers
+  (`bridge/required_ports_test.go`, `bridge/bridgetest/*_test.go`, `endpoint/pending_commit_g10_test.go`) — ob einer
+  eine CASE-Anfrage fährt, **nicht geprüft**. Im CHANGELOG nicht genannt (der Diff ändert dort nur die M1-Zeile).
+  Fix (beste Form): die Fähigkeit wird Pflicht — `Start` weist ein `SessionLookup` ohne verdrahteten Subject-Resolver
+  mit einem `ErrPortMissing`-Fehler ab (wie `FabricResolutionWired`, `bridge/subscribe.go:3342`), der Fehler fällt
+  dann beim Start an und nicht als stille Verweigerung jeder Anfrage; `bridgetest/ports.go` verdrahtet
+  `WithSubjectResolver`; die Doc-Kommentare `handlers.go:1618-1624`, `:1701-1704`, `subscribe.go:3359-3366` und die
+  Portliste in `bridge/bridge.go` sagen „Pflicht"; CHANGELOG-Zeile (Bruch für Hosts mit eigenem Lookup); ein Test
+  „CASE-Read über `AttachRequiredPortsUnenforcedACL` wird bedient". Mindestens: Helfer verdrahten, Kommentare und
+  CHANGELOG richtigstellen. Eine Pflicht-Port-Entscheidung ist keine Lockerung, also keine Owner-Frage; sie gehört
+  unter „Angenommene Entscheidungen".
+- Status auf dem Netzweg für die neu als Null-Subject geführten Sitzungen (Fabric 0/255 ohne PASE): vorher
+  UNSUPPORTED_ACCESS aus `checkSubjectACL`, jetzt UNSUPPORTED_ACCESS aus `!IsPeer()` an denselben Gates
+  (`im/fabric_context.go:36-41`) — gefolgert gleich; je Gate nicht einzeln nachgerechnet.
+
+**Interne Lesungen** (gemessen, grep `readScoped(|readFabrics(|matterReadWithCtx(|auxiliaryACLRead(` und
+`context.Background()` in den umgestellten Servern): Der Fix ändert nur das Tripel für Subjects, die weder Peer noch
+Internal sind, und dort nur `filtered` (false → true) — `request` war für das Null-Subject schon vorher true. Die
+bare-Kontext-Aufrufer der betroffenen Funktionen sind umgestellt: `group_key_management.go:272`
+(`dropMappingsToKeySet0`, einziger Aufrufer von `readFabrics` außerhalb von `matterReadWithCtx`), `:733` (`readPlain`),
+`scenes_management.go:818` (`readPlain`). `loadHeld`/`markTableHeld` (`group_key_management.go:269, 273, 281-313`)
+listen über den Store, nicht über `readFabrics`. `access_control.go:696, 720` (`localListRead`, `auxiliaryACLRead(…,
+true)`), `groupcast.go:356`, `ecosystem_information.go:132` gehen mit festen Argumenten am Subject vorbei.
+`general_diagnostics.go:548` liest `.Fabric` roh (0), unverändert. Die übrigen `context.Background()`-Stellen
+(`MatterDropFabric`, `removeScenesFor…`, `fabricRemoved`, `settleOwed…`) rufen keine der umgestellten Lesungen —
+gefolgert aus der Aufruferliste, die Rümpfe nicht einzeln gelesen. **Keine fälschlich leere interne Lesung gefunden.**
+Nicht geprüft: Aufrufer außerhalb von `cluster/core` und `cluster/camera`, die `MatterRead` eines dieser Server mit
+bloßem Kontext rufen (der grep über `.MatterRead(` im Nicht-Test-Code zeigt nur Durchreichungen des eigenen ctx und
+`endpoint/dispatcher.go:1106, 2117`, beide gestempelt).
+
+- **N2 — low.** „Every server reads that view through one method" (CHANGELOG-Migration; `contract/subject.go:152-153`
+  „the one reading every server applies") stimmt nicht ganz: `cluster/tls/certificates.go:878`,
+  `cluster/tls/client.go:517` und `cluster/jointfabric/datastore.go:997` lesen weiter `subject.Fabric,
+  !subject.IsInternal()` roh. Für den bloßen Kontext ist das Ergebnis gleich (Fabric 0 → kein Eintrag bzw.
+  `admits(ctx, 0)`); nur ein handgebautes `Subject{Fabric: n}` ohne AuthMode sähe dort Fabric n, wo `FabricView` 0
+  sagt (`contract/subject_test.go:84`, Fall „none with a fabric"). Kein Netzweg. Fix: die drei Stellen auf
+  `FabricView` stellen, oder den Satz auf „die Kern- und Kamera-Server" verengen.
+
+### Frage 3 — by_design, Kommentare, Zitate
+
+Alle am Pin nachgelesen, alle treffen (gemessen):
+
+| Zitat im Diff | Am Pin |
+| --- | --- |
+| `bridge/subject.go:37-38` matter.js `FabricAccessControl.ts:337-341` | `:337` `else if (Subject.isNode(subject))`, `:339-341` wirft „Case session must be associated with a fabric" |
+| `bridge/subject.go:39` chip `SubjectDescriptor.h:35-36` | `:35` „Holds AuthMode of subject(s), kNone if no access.", `:36` `AuthMode authMode = AuthMode::kNone;` |
+| `im/group.go:80, 113` chip `CommandHandlerImpl.cpp:696-738` | Schleife über die Mappings, `:718-722` „keep trying the rest of the paths", `:738` `return Status::Success;` |
+| `contract/subject.go:84` `Subject.ts:40-45` | Interface `Group` (`kind`, `id`, `hasValidMapping`, `endpoints`) |
+| `by_design.md` `AccessControl.ts:38-42`, `:203-209` | `hasLocalActor` … `session?.subject === undefined`; Kommentar wörtlich „A local actor session has no authenticated subject and access controls are bypassed", Typ `:206-209` |
+| `by_design.md` chip `SubjectDescriptor.h:35-36`, `AuthMode.h:31` | wie oben; `:31` `kInternalDeviceAccess = 1 << 4, // Not part of an external interaction` |
+
+Der Eintrag `BD-Matter-MissingSubjectIsNoOne` (`notes/parity/by_design.md:1854-1862`) entspricht dem Vorschlag aus §6:
+Abweichung der Form, Verhalten des lokalen Akteurs gespiegelt, Grund fail-open des Nullwerts; die Leseseite ist mit
+M1 jetzt wahr. Der L4-Kommentar gibt die Notiz richtig wieder (chip endet mit Success, keine Referenz modelliert den
+Fall).
+
+- **N3 — low (Kommentar).** `bridge/subject.go:35-39` begründet beide Bedingungen (kein Fabric, kein Peer-Knoten) mit
+  zwei Zitaten, die nur die erste tragen. Für NodeID 0 sagt matter.js etwas anderes: `subject.id ===
+  UNSPECIFIED_NODE_ID` ist dort der PASE-Zweig (`FabricAccessControl.ts:320-327`, §2 dieser Notiz). Dass go-fabric
+  PASE aus der Sitzung liest und NodeID 0 ohne PASE abweist, ist strenger und richtig, aber kein „wie matter.js".
+  Fix: ein Halbsatz „the missing peer node is this module's own condition: matter.js reads node id 0 as the PASE
+  subject (:320-327), here PASE comes from the session".
+- **N4 — Notiz.** Der Log-Schlüssel `matter.controller.interaction.served_request_without_fabric`
+  (`client/interaction/handler.go:80`) deckt jetzt auch „ohne Peer-Knoten". Kein Extension-Fall in
+  `missing_subject_read_test.go` (gleicher Zweig wie Acl, `access_control.go:764-768`); GroupKeyMap, Scenes,
+  Groupcast, ICD, Messages ohne eigenen Bare-Kontext-Test — durch `contract/subject_test.go` an der einen Stelle
+  gehalten.
+
+### Befundliste Nachlese
+
+| ID | Stelle | Schwere | Kurz |
+| --- | --- | --- | --- |
+| N1 | `bridge/subject.go:34`, `bridge/handlers.go:1618-1627, 1797-1800`, `bridge/bridgetest/ports.go:54-72` | medium | L2-Fix macht den optionalen Subject-Resolver faktisch zur Pflicht: ohne ihn wird jede CASE-Anfrage abgewiesen (fail-closed); Testhelfer, Doc und CHANGELOG sagen es nicht |
+| N2 | `cluster/tls/certificates.go:878`, `cluster/tls/client.go:517`, `cluster/jointfabric/datastore.go:997`, CHANGELOG | low | „every server … one method" stimmt für drei Stellen nicht; kein Netzweg |
+| N3 | `bridge/subject.go:35-39` | low | Zitate tragen nur die Fabric-Bedingung; NodeID 0 ist bei matter.js der PASE-Zweig |
+| N4 | `client/interaction/handler.go:80`, `missing_subject_read_test.go` | Notiz | Log-Schlüssel, Extension-Testfall |
