@@ -82,3 +82,19 @@ Wizard of 2026-10-11 (owner):
 - Scope statements updated: concept §0 sentence 1, F.1 (TCP row), F.4 (OTA
   row), `docs/matterjs-comparison.md` rows for TCP/BDX and the OTA
   requestor, `docs/feature-scope.md` (since replaced by `docs/architecture.md`).
+
+## Amendment of 2026-12-07 — no default applier
+
+Wave v0.36.0, review finding E19, owner decision C-O8. The node has no
+installing default for decision 3's port: `node.OTAConfig.Applier` is
+mandatory, and `node.New` fails with `node.ErrOTAApplierRequired` (wrapped
+in `ErrInvalidConfig`) for an OTA requestor without it, rather than mount
+one that could download an image and never install it. The in-place
+applier the node used to build is removed; the reference daemon keeps its
+own (`examples/reference-bridge/ota.go`). matter.js has no installing
+default either and fails when it applies, not when it is built; the
+difference is `BD-Matter-OTARequestor-ApplierRequired` in
+`notes/parity/by_design.md`. The consent switch is a field,
+`OTAConfig.CanConsent`, false by default (matter.js's `canConsent`), so
+the test harness needs no seam to set it. ADR 0021 (the provider side) is
+unchanged.

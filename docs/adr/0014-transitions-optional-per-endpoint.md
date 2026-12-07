@@ -80,3 +80,20 @@ the bridge's reporting rules.
   a server feature, not an engine change. *(Since done: the server serves
   XY, HS, EHUE and CL on the same engine, with no engine change beyond
   exporting `AddWithOverflow`.)*
+
+## Amendment of 2026-12-07 — decision 4's capabilities are the description and the lifecycle
+
+Wave v0.36.0, review finding E11 and [ADR 0036](./0036-the-server-contract.md).
+The two optional contract capabilities decision 4 names are gone. The
+attributes a server reports by itself are a field of its description,
+`contract.ClusterDescription.SelfReported`, which the bridge reads to
+leave them out of a command's before/after comparison;
+`SelfReportedAttributeLister` is removed. Stopping a server's timers when
+it leaves the topology and on `Stop` is `contract.Lifecycle`:
+`MatterClose(ctx) error` ends the work and waits for it, and the bridge
+reports an unfinished wait as `ErrStopIncomplete`; `ClusterQuiescer` and
+`MatterQuiesce` are removed. The behaviour decision 4 describes is
+unchanged: under the engine the server reports its quieter attributes by
+the Q rules, and a server that leaves the topology leaves no timer
+behind (LevelControl's and ColorControl's `MatterClose` stop the engine
+and every quieter).

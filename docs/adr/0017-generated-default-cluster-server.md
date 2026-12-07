@@ -122,3 +122,22 @@ either.
   `ConcentrationMeasurement`, `ResourceMonitoring`, `AlarmBase`, `Label`
   directories without a server file). Those bases are read before the
   first family migrates; `cluster/modebase` already carries ModeBase's.
+
+## Amendment of 2026-12-07 — one contract instead of the optional interfaces
+
+Wave v0.36.0, review finding E11 and [ADR 0036](./0036-the-server-contract.md).
+The Decision's "every optional contract interface the dispatcher consults"
+(`ClusterAttributeLister`, `ClusterCommandLister`, `ClusterEventLister`,
+the three privilege interfaces, `FabricScopedReader`) is gone: a server
+states what it is in one value, `ClusterServer.MatterDescribe()
+contract.ClusterDescription`, and reads by its reader's context
+(`MatterRead(ctx, attrID)`). The default server keeps its role:
+`cluster/specserver.Server` derives the description from its generated
+definition and feature selection at run time
+(`specserver.Elements`, decision A17 of the wave), every list of which is
+authoritative. Its writes name what they changed (`MatterWrite` returns
+`changed []datatype.AttributeID`); `AttributeChangeNotifier` and
+`ClusterDataVersion` stay named capabilities, because their absence fails
+visibly (ADR 0036 decision 4). A host sets a generated server's values
+through the cluster's generated `Patch` (`SetAttributes(Patch)`,
+`Begin() *Tx`), never through a map (ADR 0033, amendments of 2026-12-07).

@@ -183,3 +183,16 @@ note `peer`, Shape 2).
   `Peer.ts:440-448`) — with the bridge's dispatcher, gates and request
   facts. The remainder (no subscription, no events in a read, no session id)
   is an open point of this shape; the single session layer closes it.
+
+## Amendment of 2026-12-07 — the request facts are one subject
+
+Wave v0.36.0, review finding E10, [ADR 0036](./0036-the-server-contract.md)
+decision 5. The request facts this ADR found in the context — the
+accessing fabric, the fabric filter, timed, the Large Message session —
+are fields of one value, `contract.Subject`, an explicit parameter of
+`im`'s handlers, `im.Dispatcher` and `ACLChecker`, and reach a cluster
+server as `contract.SubjectOf(ctx)`. The Large Message gate reads
+`contract.Subject.LargeMessage` (Consequences above); the maximum payload
+of the request's exchange is `Subject.MaxPayload`, which the client
+stack's server sets from its session (`im.WithMaxPayloadSize` is removed).
+The two stacks of decision 1 state the same subject.

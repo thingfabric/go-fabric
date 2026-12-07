@@ -139,6 +139,8 @@ nav:
           - "ADR 0032 — The device side's peer path: established on client/, reused where the session lives, composed in node": adr/0032-the-device-sides-peer-path.md
           - "ADR 0033 — cluster/spec split: the model vocabulary stays, the server runtime moves to cluster/specserver": adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md
           - "ADR 0034 — One transport seam: one StatusReport, one handshake reply, one set of session intervals, one resolver, one carrier, a checking encoder, typed transport ids": adr/0034-one-transport-seam.md
+          - "ADR 0035 — Module-private seams: one form, four groups public": adr/0035-module-private-seams.md
+          - "ADR 0036 — The server contract: one write, one description, capabilities by rule": adr/0036-the-server-contract.md
       - Glossary: reference/glossary.md
       - Device types: reference/device-types.md
       - Specification levels: reference/spec-levels.md

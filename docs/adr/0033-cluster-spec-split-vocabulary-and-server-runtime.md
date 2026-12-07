@@ -422,3 +422,34 @@ needed because "store through a Tx, keep the copy, commit" does not hold
 the order while a write's window is open
 (`cluster/specserver/tx_stored_order_test.go`); the two forms hold it
 there by measurement (`kept_window_test.go`).
+
+## Amendment of 2026-12-07 — the transaction and the store reaction are public API
+
+Wave v0.36.0, PR B (B4) and W8c (decision A78). Two more steps of the
+runtime leave `internal/`:
+
+- **The host set as a transaction.** `(*specserver.Server).Begin() *Tx`
+  collects a host set — `Tx.SetAttributes(origin, Patch)`,
+  `Tx.SetAttributesKept`, `Tx.MarkChanged`, `Tx.MarkQuietChanged` — and
+  `Tx.Commit` tells it once: the data version advanced once, before any
+  listener is told, then one change per origin. A server outside
+  `cluster/` that touches several attributes in one set has the module's
+  own servers' means.
+- **The reaction around every store.** `specserver.Config.AroundStore`,
+  set once at construction, runs around every path that stores attribute
+  values — `Set`, `SetAttributes`, `SetAttributesFrom`,
+  `SetAttributesKept`, `Tx.SetAttributes`, `Tx.SetAttributesKept` and
+  `MatterWrite` — once per call, with a `store` continuation it calls at
+  most once (not calling it refuses the call). A server that wraps a
+  `Server` sets it instead of shadowing the store methods, so no store
+  path, the embedded field's included, passes the reaction by; the
+  thermostat UI's KeypadLockout save and HeldBooleanState's StateChange
+  event are the module's two users. A hook after the store alone was the
+  alternative; it carries neither a save that must succeed first and may
+  refuse nor the serialisation of a store with its event.
+
+With these and the keep step above, `internal/specseam` is gone, and the
+Context's list of the runtime's imports (`internal/specseam`) and decision
+6's crossing seam read as history: the vocabulary helpers the runtime
+needs still cross through `internal/vocabseam`, in the asserted-once form
+of [ADR 0035](./0035-module-private-seams.md) decision 2.

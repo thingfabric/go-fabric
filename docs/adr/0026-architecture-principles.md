@@ -204,3 +204,30 @@ audit's known questions are the edges named in the context above.
   imports of `device` and `endpoint` are read in that wave.
 - A principle that proves wrong is changed in this ADR with the date and
   the reason, never worked around in a wave.
+
+## Amendment of 2026-12-07 — principle 2 fails at Start, principle 5 is a capability
+
+Wave v0.36.0, review findings E2 and E3, owner decisions C-O7 and A3.
+
+- **Principle 2.** A composition root refuses to run without its required
+  collaborators. `bridge.Bridge.Start` fails before it binds a socket when
+  one of the six required ports is missing — the ACL lister (or an
+  explicit `endpoint.UnenforcedACL`), the session lookup with its subject
+  resolver, the session registry, the ack tracker, the subscription
+  manager and the CASE handler provider, and group messaging when a
+  Groups server is assembled — each with its own error wrapping
+  `ErrPortMissing`; from `Start` on an `Attach…` of a required port
+  returns `ErrRequiredPortFixed`. The PASE provider stays a per-window
+  attachment of the facade. The old reasoning that a port may arrive after
+  `Start` is reversed; no known consumer relied on it.
+- **Principle 5.** "Stop is synchronous" is enforced, not documented per
+  server: a cluster server with work beyond a request implements
+  `contract.Lifecycle` (`MatterStart`, `MatterClose`), the bridge calls it
+  as servers enter and leave the topology, and an unfinished wait is
+  `ErrStopIncomplete` at the host; `node.Node.Start` and `Stop` report
+  incomplete work as `ErrStartIncomplete` / `ErrStopIncomplete`, and a
+  node whose stop was incomplete keeps its own store open until the next
+  `Stop` closes it (owner, 2026-12-07). Every type with a `Close` takes a
+  context, waits for its own work and reports what stayed open
+  ([ADR 0036](./0036-the-server-contract.md) decision 4).
+  `script/quiescecheck` holds the servers with timers to it.

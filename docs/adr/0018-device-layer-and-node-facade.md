@@ -232,3 +232,36 @@ either (:590-591). One shape applies: the components as parts.
 - The comparison's §6 row moves from partial to at parity for the
   responder role; the concept's Appendix F.3 lists the device types that
   stay out (camera, media, infrastructure, the eleven controller types).
+
+## Amendment of 2026-12-07 — decision 5: the facade's escape hatch reads, it does not replace
+
+Wave v0.36.0, review finding E12, owner decision C-O9. Decision 5's last
+sentence — "the facade exposes the bridge and the root cluster set for a
+host that needs a port the facade does not cover" — stays, with a
+guarantee it lacked: what the facade wired cannot be replaced through
+either.
+
+- **`Node.Root()`** keeps its typed server fields; the root servers lose
+  every setter that replaced a hook the facade wired. A host adds its own
+  observers beside the facade's (`GeneralCommissioning.OnCommissioningComplete`,
+  `OperationalCredentials.OnFabricRemoved`, `OnFabricUpdated`,
+  `OnFabricLeaving`, each `On…(fn) (stop func())`); the facade's runs
+  first and cannot be removed. The fail-safe is a role the node gives
+  `GeneralCommissioning` at construction (`core.FailSafeContext`), and its
+  operations are a control only the node holds (`*core.FailSafeControl`);
+  a GeneralCommissioning or OperationalCredentials server built without
+  them fails its constructor.
+- **`Node.Bridge()`** stays `*bridge.Bridge`. The ports the facade wires
+  are fixed from `Start` on: an `Attach…` of a required port answers
+  `bridge.ErrRequiredPortFixed`; the commissioning sessions are one port,
+  `contract.CommissioningSessions`, attached once; the commissioning
+  window and AdministratorCommissioning's window controller are attached
+  once.
+- A second view type per server (`RootView`, `BridgeView`) was the
+  alternative (owner decision C-O9 (b)): it would also guard against a
+  setter added later, at the price of about twenty wrappers and a break
+  for every reading host; the review of every root server's setters in
+  this wave (`notes/review/fact-w6-c4.md`, `fact-w7-c6.md`) holds the
+  guarantee instead.
+
+PR D of the wave amends decision 4 and the device layer separately (E17).
