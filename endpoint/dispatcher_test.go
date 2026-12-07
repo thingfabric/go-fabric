@@ -1094,6 +1094,23 @@ func TestSynthesizeGlobalRead_EventList_ReturnsUnsupported(t *testing.T) {
 	}
 }
 
+// TestReadOneListedWithoutValueFails: a listed attribute that is not a
+// global and whose server answers (nil, false) is a failed read — FAILURE
+// (decision A34) — on a request and without one; an attribute the
+// description leaves out stays UNSUPPORTED_ATTRIBUTE, unread.
+func TestReadOneListedWithoutValueFails(t *testing.T) {
+	t.Parallel()
+	srv := &fakeServerFull{id: 0xFFF1_FC40, readOK: false}
+	for _, ctx := range []context.Context{context.Background(), im.WithFabricFilter(context.Background(), true, 1)} {
+		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0010)); r.Status != im.StatusFailure {
+			t.Errorf("listed attribute: status = %v, want FAILURE", r.Status)
+		}
+		if r := readOne(ctx, nil, srv, makeConcretePath(2, 0xFFF1_FC40, 0x0020)); r.Status != im.StatusUnsupportedAttribute {
+			t.Errorf("unlisted attribute: status = %v, want UNSUPPORTED_ATTRIBUTE", r.Status)
+		}
+	}
+}
+
 // TestReadOne_SynthesizeGlobal verifies that cluster.AttrGlobalAcceptedCommandList
 // is synthesised when MatterRead returns (nil, false).
 func TestReadOne_SynthesizeGlobal(t *testing.T) {

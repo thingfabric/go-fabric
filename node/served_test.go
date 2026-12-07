@@ -218,8 +218,9 @@ func (l *listedServer) MatterDescribe() contract.ClusterDescription {
 
 // TestReadClusterReportsFailedAttributes (issue #396): ReadCluster returns
 // every attribute the wildcard read reports, in its order, and a failed
-// one with its status and no value, while ReadAttribute keeps returning
-// the failure as its error. A controller's wildcard read of the same
+// one with its status and no value — FAILURE for a listed attribute the
+// server has no value for (decision A34) — while ReadAttribute keeps
+// returning the failure as its error. A controller's wildcard read of the same
 // cluster reports the same values and no status: a status answers a fully
 // concrete path only (review II, R2-P4-imread-03; matter.js
 // AttributeReadResponse.ts:419-424 at db021da0 skips an attribute without
@@ -256,8 +257,8 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	if served == nil || served.Status != 0 || served.Value != uint8(7) {
 		t.Fatalf("readable attribute %+v", served)
 	}
-	if failed == nil || failed.Status != uint8(im.StatusUnsupportedAttribute) || failed.Value != nil {
-		t.Fatalf("unreadable attribute %+v, want status UNSUPPORTED_ATTRIBUTE without a value", failed)
+	if failed == nil || failed.Status != uint8(im.StatusFailure) || failed.Value != nil {
+		t.Fatalf("unreadable attribute %+v, want status FAILURE without a value", failed)
 	}
 	if _, err := n.ReadAttribute(ctx, num, cluster, unreadable); err == nil {
 		t.Fatal("ReadAttribute of the unreadable attribute succeeded")
@@ -289,7 +290,7 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 			facadeStatus[uint32(v.Attribute)] = v.Status
 		}
 	}
-	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusUnsupportedAttribute) {
+	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusFailure) {
 		t.Fatalf("facade values %v statuses %v, wire values %v statuses %v", facadeValues, facadeStatus, wireValues, wireStatus)
 	}
 }

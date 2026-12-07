@@ -1057,7 +1057,9 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // matter.js InteractionServer.ts #executeReadInteraction →
 // #prepareOnlineContext(…, isFabricFiltered) (:306-326 at 862ad75f). The
 // server's (nil, false) on a request for a fabric-scoped attribute is a
-// failed scoped read ([fabricScopedReadFailed]).
+// failed scoped read ([fabricScopedReadFailed]); on any other listed
+// attribute that is not a global it is a failed read too, answered
+// FAILURE.
 //
 // On a request, the value of a fabric-scoped attribute carries its scope
 // ([fabricScopeFor]): the dispatcher scopes every fabric-scoped attribute
@@ -1096,6 +1098,19 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 	// AcceptedCommandList can override).
 	if synth, synthOK := synthesizeGlobalRead(srv, path.Attribute); synthOK {
 		return im.ReadResult{Path: path, Value: im.AttributeValue{Value: synth}, Status: im.StatusSuccess, DataVersion: dv, HasDataVersion: hasDV}
+	}
+	if !isGlobalAttribute(path.Attribute) {
+		// The description lists the attribute and the server has no value
+		// for it: the read failed, the attribute exists (decision A34).
+		// chip encodes a failed ReadAttribute of an attribute its metadata
+		// holds as that path's status (src/app/reporting/Engine.cpp:184,
+		// :498 at 6170af84), a non-IM error as Status::Failure
+		// (src/protocols/interaction_model/StatusCode.cpp:62); matter.js
+		// answers a read that throws with Status.Failure
+		// (packages/protocol/src/interaction/InteractionMessenger.ts:426-459
+		// at db91886c). Neither answers UNSUPPORTED_ATTRIBUTE for an
+		// attribute that exists.
+		return im.ReadResult{Path: path, Status: im.StatusFailure}
 	}
 	return im.ReadResult{Path: path, Status: im.StatusUnsupportedAttribute}
 }
