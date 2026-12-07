@@ -89,14 +89,23 @@ func (m *Manager) bdxSessionStarted(s *bdx.ServerSession, scope string) {
 // which carries the same value, was reported already. Without an observer
 // it does nothing.
 //
+// Only the peer's running transfer reports — the one QueuedUpdates reads
+// (bdxSessionForLocked), so Transferred is the value it reports — and the
+// final value of a transfer while no other runs: the responder ends a
+// finished session before it reports the end (bdx ServerSession.finished).
+// A late report of a session a retry replaced is dropped, so the counters
+// of two sessions never mix.
+//
 // The decision and the queueing of the event are one step under m.mu,
 // where the entry's state is known: a change that reports the update
 // applying or failed — or dequeues it — either comes first, and then the
 // progress is dropped, or comes after, and then its own event, emitted
 // once that change ends, is queued after the progress. Under m.mu nothing
-// runs but the entry lookup, the throttle check and emit's append to the
-// observers' queue, which takes their own lock and never blocks; the
-// session's length is read before.
+// runs but the entry lookup, the running transfer's lookup (the
+// responder's lock, which m.mu precedes wherever the manager reads it),
+// the throttle check and emit's append to the observers' queue, which
+// takes their own lock and never blocks; the session's length is read
+// before.
 func (m *Manager) transferProgress(p exchange.PeerAddress, t bdxTransfer, transferred uint64, final bool) {
 	if m.obs.count.Load() == 0 {
 		return
@@ -111,6 +120,9 @@ func (m *Manager) transferProgress(p exchange.PeerAddress, t bdxTransfer, transf
 	e := m.entryOfLocked(p)
 	if e == nil || !e.transferStarted || e.progressEnded || e.phase.state != phaseProgress || e.phase.applying() {
 		return
+	}
+	if cur := m.bdxSessionForLocked(p); cur != t && (!final || cur != nil) {
+		return // not the peer's running transfer
 	}
 	now := m.clock.Now()
 	sent := !e.progressAt.IsZero()

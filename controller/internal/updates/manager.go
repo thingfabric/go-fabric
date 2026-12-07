@@ -329,8 +329,10 @@ type queueEntry struct {
 	// also after an attempt moved it past announcing.
 	announcement *announcement
 	// transferStarted is whether [UpdateTransferStarted] was emitted for
-	// the entry; a reset leaves it, so a retry does not emit it again.
-	// Go-only: matter.js keeps no such mark.
+	// the entry's update; a reset leaves it, so a retry of the same update
+	// does not emit it again. A new update clears it with the other marks
+	// (newUpdateLocked): a target the entry takes (#retarget), or a new
+	// consent to its failed update. Go-only: matter.js keeps no such mark.
 	transferStarted bool
 	// progressAt is when [UpdateTransferProgress] was last emitted for the
 	// entry, zero before the first, and progressLast the value it
@@ -338,8 +340,8 @@ type queueEntry struct {
 	progressAt   time.Time
 	progressLast uint64
 	// progressEnded is set once the entry reported [UpdateApplying] or
-	// [UpdateFailed]: no [UpdateTransferProgress] follows. A target the
-	// entry takes afterwards (#retarget) is a new update and clears it.
+	// [UpdateFailed]: no [UpdateTransferProgress] follows. A new update
+	// clears it (newUpdateLocked).
 	progressEnded bool
 }
 
@@ -1184,9 +1186,25 @@ func (m *Manager) retargetLocked(e *queueEntry) {
 	m.log.Info("ota.manager.retarget", slog.String("node", peerString(e.peer)),
 		slog.Uint64("from", uint64(e.TargetSoftwareVersion)), slog.Uint64("to", uint64(c.TargetSoftwareVersion)))
 	e.TargetSoftwareVersion = c.TargetSoftwareVersion
-	e.progressEnded, e.progressAt = false, time.Time{}
 	m.abortAnnouncementLocked(e)
 	e.phase = &updatePhase{state: phaseQueued}
+	m.newUpdateLocked(e, true)
+}
+
+// newUpdateLocked starts a new report cycle of the entry's Go-only events:
+// the marks of [UpdateTransferStarted] and [UpdateTransferProgress] are
+// cleared, so the next Downloading reports the transfer started again and
+// its progress follows, and queued reports [UpdateQueued]. An entry whose
+// attempt applies keeps progressEnded, so no progress follows its
+// [UpdateApplying]. m.mu is held.
+func (m *Manager) newUpdateLocked(e *queueEntry, queued bool) {
+	e.transferStarted, e.progressAt, e.progressLast = false, time.Time{}, 0
+	if !e.phase.applying() {
+		e.progressEnded = false
+	}
+	if !queued {
+		return
+	}
 	p, t := e.peer, e.Target
 	m.post = append(m.post, func() { m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateQueued, Peer: p, Target: t}) })
 }
@@ -2285,7 +2303,12 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p exchange.PeerAddress, t 
 // consent for a version at or below the one the node runs (running, when
 // known) is not stored. It returns the peer's queue entry, nil when nothing
 // was queued. A stored consent reports [UpdateConsentChanged] (Go-only).
-// m.mu is held.
+// The new consent carries no failedAt, so a consent to the version whose
+// update failed begins a new update: its failure is reported again
+// (#failUpdate), and the entry starts a new report cycle (newUpdateLocked)
+// — with [UpdateQueued] when it waits, without when the node already
+// retries the update on its own (phaseProgress), whose next Downloading
+// reports [UpdateTransferStarted]. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625 at db91886c
 // (#storeConsent).
@@ -2295,12 +2318,20 @@ func (m *Manager) storeConsentLocked(p exchange.PeerAddress, t softwareupdate.Ta
 			slog.Uint64("running", uint64(running)), slog.Uint64("target", uint64(t.TargetSoftwareVersion)))
 		return nil
 	}
+	old := m.consents[p]
 	m.consents[p] = &consent{Target: t, peer: p}
 	m.consentsDirty = true
 	m.touchLocked(p)
 	m.postConsentChangedLocked(p, t, true)
 	m.scheduleExpiryLocked()
 	if e := m.entryOfLocked(p); e != nil {
+		if old != nil && !old.failedAt.IsZero() && old.TargetSoftwareVersion == e.TargetSoftwareVersion &&
+			t.TargetSoftwareVersion == e.TargetSoftwareVersion {
+			// A new consent to the failed update (SoftwareUpdateManager.ts:1604-1611
+			// at db91886c): a version the entry changes to is a new update
+			// in retargetLocked already.
+			m.newUpdateLocked(e, e.phase.state != phaseProgress)
+		}
 		m.retargetLocked(e)
 	}
 	if !applicable {

@@ -63,13 +63,15 @@ const (
 	// UpdateQueued: an update entered the queue (#queueUpdate)
 	// — a consent that queues, ForceUpdate, or a check that found an
 	// update with a consent held — or a queued entry not yet in progress
-	// took a different target; not when a periodic check queues the same
-	// target again. Go-only.
+	// took a different target, or a new consent to the version whose
+	// update failed made the waiting entry a new update; not when a
+	// periodic check queues the same target again. Go-only.
 	UpdateQueued
 	// UpdateTransferStarted: the node began downloading the image — the
-	// entry's first Downloading status, which the provider reports when
+	// update's first Downloading status, which the provider reports when
 	// the node's BDX session starts; a retry's new session does not
-	// report it again. Go-only.
+	// report it again. A new update — a different target, or a new
+	// consent after the update failed — reports it again. Go-only.
 	UpdateTransferStarted
 	// UpdateStatus: the provider reported a status of a node's update
 	// attempt — every status, and Done with the version a node's
@@ -84,9 +86,11 @@ const (
 	// with the newest value; the transfer's final value is reported though
 	// it falls inside the second, so the count reaches its end before
 	// UpdateApplying. Reported after the update's TransferStarted and never
-	// after its Applying, Done or Failed. A retry's new transfer reports
-	// from its own counter, so Transferred may fall below the value last
-	// reported; no other mark tells the retry. Go-only.
+	// after its Applying, Done or Failed; only the node's running transfer
+	// reports, so a late report of a transfer a retry replaced is dropped.
+	// A retry's new transfer reports from its own counter, so Transferred
+	// may fall below the value last reported; no other mark tells the
+	// retry. Go-only.
 	UpdateTransferProgress
 )
 

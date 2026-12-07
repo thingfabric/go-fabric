@@ -4,8 +4,11 @@
 package updates
 
 import (
+	"bytes"
 	"context"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -60,6 +63,7 @@ func TestTransferProgressThrottle(t *testing.T) {
 		l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged)
 		transferring(t, r)
 		f := &fakeTransfer{}
+		r.withTransfer(f)
 		step := func(d time.Duration, v uint64) {
 			r.clock.Advance(d)
 			r.m.transferProgress(testPeer, f, v, false)
@@ -95,6 +99,7 @@ func TestTransferProgressFinalOnce(t *testing.T) {
 		l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged)
 		transferring(t, r)
 		f := &fakeTransfer{}
+		r.withTransfer(f)
 		r.m.transferProgress(testPeer, f, 0, false)
 		r.clock.Advance(2 * time.Second)
 		r.m.transferProgress(testPeer, f, 900, false)
@@ -150,6 +155,7 @@ func TestTransferProgressOrder(t *testing.T) {
 		r := newManagerRig(t, nil)
 		l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged)
 		f := &fakeTransfer{}
+		r.withTransfer(f)
 		consentTo(t, r.m, testTarget(2))
 		r.m.transferProgress(testPeer, f, 10, false) // queued, not transferring
 		a := reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
@@ -180,23 +186,28 @@ func TestTransferProgressOrder(t *testing.T) {
 
 // TestTransferProgressRetry: a retry's new session reports from its own
 // counter, below the value last reported, without a second
-// transfer_started.
+// transfer_started; a late report of the cancelled session is dropped,
+// before the retry's Downloading and after it (review B-4).
 func TestTransferProgressRetry(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		r := newManagerRig(t, nil)
 		l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged)
 		first := transferring(t, r)
-		f := &fakeTransfer{}
+		f, retry := &fakeTransfer{}, &fakeTransfer{}
+		r.withTransfer(f)
 		r.m.transferProgress(testPeer, f, 0, false)
 		r.clock.Advance(time.Second)
 		r.m.transferProgress(testPeer, f, 2048, false)
 		providerPorts{r.m}.ReportAttemptStatus(first, mattercore.OTAUpdateCancelled)
 		r.clock.Advance(time.Second)
 		r.m.transferProgress(testPeer, f, 3072, false) // the cancelled session's late report
+		r.withTransfer(retry)
 		reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
 		r.clock.Advance(time.Second)
-		r.m.transferProgress(testPeer, f, 1024, false)
+		r.m.transferProgress(testPeer, f, 4096, false) // late again, the retry in progress
+		r.m.transferProgress(testPeer, f, 4096, true)
+		r.m.transferProgress(testPeer, retry, 1024, false)
 		evs := settled(t, l, 5)
 		want := []string{"queued", "transfer_started", "transfer_progress", "transfer_progress", "transfer_progress"}
 		if got := kinds(evs); !slices.Equal(got, want) {
@@ -218,6 +229,7 @@ func TestTransferProgressAfterTheEnd(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newManagerRig(t, nil)
 			l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged)
+			r.withTransfer(&fakeTransfer{})
 			transferring(t, r)
 			if err := r.m.RemoveConsent(testPeer, 0); err != nil {
 				t.Fatal(err)
@@ -234,6 +246,8 @@ func TestTransferProgressAfterTheEnd(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newManagerRig(t, nil)
 			l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged)
+			f := &fakeTransfer{}
+			r.withTransfer(f)
 			transferring(t, r)
 			r.m.mu.Lock()
 			r.m.failUpdateLocked(r.m.entryOfLocked(testPeer))
@@ -241,8 +255,8 @@ func TestTransferProgressAfterTheEnd(t *testing.T) {
 			// The node retries the failed update on its own: its attempt
 			// links the entry again, and still nothing is reported.
 			reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
-			r.m.transferProgress(testPeer, &fakeTransfer{}, 100, false)
-			r.m.transferProgress(testPeer, &fakeTransfer{}, 200, true)
+			r.m.transferProgress(testPeer, f, 100, false)
+			r.m.transferProgress(testPeer, f, 200, true)
 			if got, want := kinds(settled(t, l, 3)), []string{"queued", "transfer_started", "failed"}; !slices.Equal(got, want) {
 				t.Fatalf("events %v, want %v", got, want)
 			}
@@ -293,7 +307,11 @@ func TestTransferProgressThroughTheProvider(t *testing.T) {
 	if q.ImageUri == nil {
 		t.Fatalf("no offer: %+v", q)
 	}
-	download(t, r, 7, *q.ImageUri)
+	fd, _, err := bdx.ParseBdxURI(*q.ImageUri)
+	if err != nil {
+		t.Fatal(err)
+	}
+	download(t, r.bdx, 7, fd)
 	evs := l.await(t, 3)
 	if got, want := kinds(evs), []string{"transfer_started", "transfer_progress", "transfer_progress"}; !slices.Equal(got, want) {
 		t.Fatalf("events %v, want %v", got, want)
@@ -309,21 +327,18 @@ func TestTransferProgressThroughTheProvider(t *testing.T) {
 	}
 }
 
-// download runs the requestor's receiver-driven download of uri on
-// sessionID to its BlockAckEof and waits for the responder to end it.
-func download(t *testing.T, r *attemptRig, sessionID datatype.SessionID, uri string) {
+// download runs the requestor's receiver-driven download of fd from
+// responder on sessionID to its BlockAckEof and waits for the responder
+// to end it.
+func download(t *testing.T, responder *bdx.Responder, sessionID datatype.SessionID, fd bdx.FileDesignator) {
 	t.Helper()
-	fd, _, err := bdx.ParseBdxURI(uri)
-	if err != nil {
-		t.Fatal(err)
-	}
 	a, b := make(chan bdx.Message, 64), make(chan bdx.Message, 64)
 	req, resp := &attemptPipe{in: a, out: b}, &attemptPipe{in: b, out: a}
 	init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: fd}.Encode()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r.bdx.HandleExchange(context.Background(), bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID, SessionID: sessionID},
+		responder.HandleExchange(context.Background(), bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID, SessionID: sessionID},
 			bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
 	ctx := context.Background()
@@ -350,5 +365,176 @@ func download(t *testing.T, r *attemptRig, sessionID datatype.SessionID, uri str
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the responder did not end the transfer")
+	}
+}
+
+// TestTransferProgressNewUpdateAfterFail: a consent given after the update
+// failed begins a new update, which reports queued, transfer_started and
+// its progress again — to a new version (review B-1, #retarget) and to the
+// failed version itself (review B-2: the consent carries no failedAt,
+// SoftwareUpdateManager.ts:1604-1611 at db91886c, so its failure is
+// reported again).
+func TestTransferProgressNewUpdateAfterFail(t *testing.T) {
+	t.Parallel()
+	for name, version := range map[string]uint32{"new version": 3, "same version": 2} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				r := newManagerRig(t, nil)
+				l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged, softwareupdate.UpdateStatus)
+				f := &fakeTransfer{}
+				r.withTransfer(f)
+				transferring(t, r)
+				r.m.transferProgress(testPeer, f, 100, false)
+				r.m.mu.Lock()
+				r.m.failUpdateLocked(r.m.entryOfLocked(testPeer))
+				r.m.unlock()
+				consentTo(t, r.m, testTarget(version))
+				r.m.transferProgress(testPeer, f, 150, false) // queued again, not transferring
+				reportStatus(t, r, version, mattercore.OTAUpdateDownloading)
+				r.clock.Advance(time.Second)
+				r.m.transferProgress(testPeer, f, 200, false)
+				r.m.mu.Lock()
+				r.m.failUpdateLocked(r.m.entryOfLocked(testPeer))
+				r.m.unlock()
+				r.m.transferProgress(testPeer, f, 300, true) // after the failure
+				evs := settled(t, l, 8)
+				want := []string{"queued", "transfer_started", "transfer_progress", "failed", "queued", "transfer_started", "transfer_progress", "failed"}
+				if got := kinds(evs); !slices.Equal(got, want) {
+					t.Fatalf("events %v, want %v", got, want)
+				}
+				if got := progressOf(evs); !slices.Equal(got, []uint64{100, 200}) {
+					t.Fatalf("progress %v, want [100 200]", got)
+				}
+				for _, e := range evs[4:] {
+					if e.Target != testTarget(version) {
+						t.Errorf("%s with target %+v, want version %d", e.Kind, e.Target, version)
+					}
+				}
+			})
+		})
+	}
+}
+
+// TestTransferProgressConsentWhileTheNodeRetries: a consent to the failed
+// version that comes while the node retries the update on its own
+// (phaseProgress) reports no queued — the update is not waiting — and the
+// running transfer stays silent; the node's next transfer reports
+// transfer_started and its progress (decision F3-2).
+func TestTransferProgressConsentWhileTheNodeRetries(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := newManagerRig(t, nil)
+		l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged, softwareupdate.UpdateStatus)
+		f, next := &fakeTransfer{}, &fakeTransfer{}
+		r.withTransfer(f)
+		transferring(t, r)
+		r.m.mu.Lock()
+		r.m.failUpdateLocked(r.m.entryOfLocked(testPeer))
+		r.m.unlock()
+		retry := reportStatus(t, r, 2, mattercore.OTAUpdateDownloading) // the node retries on its own
+		r.m.transferProgress(testPeer, f, 100, false)
+		consentTo(t, r.m, testTarget(2))
+		r.clock.Advance(time.Second)
+		r.m.transferProgress(testPeer, f, 200, false) // the running transfer
+		providerPorts{r.m}.ReportAttemptStatus(retry, mattercore.OTAUpdateCancelled)
+		r.withTransfer(next)
+		reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
+		r.clock.Advance(time.Second)
+		r.m.transferProgress(testPeer, next, 300, false)
+		evs := settled(t, l, 5)
+		want := []string{"queued", "transfer_started", "failed", "transfer_started", "transfer_progress"}
+		if got := kinds(evs); !slices.Equal(got, want) {
+			t.Fatalf("events %v, want %v", got, want)
+		}
+		if got := progressOf(evs); !slices.Equal(got, []uint64{300}) {
+			t.Fatalf("progress %v, want [300]", got)
+		}
+	})
+}
+
+// imageStorage serves one image under every name.
+type imageStorage []byte
+
+func (s imageStorage) Open(context.Context, string) (bdx.Blob, error) {
+	return bytes.NewReader(s), nil
+}
+
+// TestTransferProgressFollowerLetsGo: Close and a SetBDX with another
+// responder take the manager's listener off the responder it followed, so
+// a later session there is not followed (review B-3). The listener is a
+// counting one in the follower's place, the one SetBDX installs.
+func TestTransferProgressFollowerLetsGo(t *testing.T) {
+	t.Parallel()
+	for name, leave := range map[string]func(*Manager){
+		"Close":  (*Manager).Close,
+		"SetBDX": func(m *Manager) { m.SetBDX(bdx.NewResponder(nil)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newManagerRig(t, nil)
+			responder := bdx.NewResponder(nil)
+			peer := bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID}
+			if !responder.EnablePeerForScope(peer, otaScope, imageStorage(bytes.Repeat([]byte{0x42}, 1500)), bdx.ScopeConfig{}) {
+				t.Fatal("the scope was not enabled")
+			}
+			var followed atomic.Int32
+			r.m.progress.follow(responder, func(*bdx.ServerSession, string) { followed.Add(1) }, nil)
+			fd := bdx.FileDesignator(otaScope + "/image")
+			download(t, responder, 7, fd)
+			if n := followed.Load(); n != 1 {
+				t.Fatalf("followed %d sessions, want 1", n)
+			}
+			leave(r.m)
+			download(t, responder, 8, fd)
+			if n := followed.Load(); n != 1 {
+				t.Fatalf("followed %d sessions after %s, want 1", n, name)
+			}
+		})
+	}
+}
+
+// TestTransferProgressQueuedUnderTheLock: the progress is queued for the
+// observers under m.mu, so a failure that runs while it is queued comes
+// after it (review B-5). The hook runs inside emit: it finds m.mu held and
+// starts the failure, which waits for the lock; were the progress emitted
+// after m.mu is released, the failure would run inside the hook's wait and
+// report failed before the progress.
+func TestTransferProgressQueuedUnderTheLock(t *testing.T) {
+	t.Parallel()
+	r := newManagerRig(t, nil)
+	l := observeExcept(t, r.m, softwareupdate.UpdateConsentChanged, softwareupdate.UpdateStatus)
+	f := &fakeTransfer{}
+	r.withTransfer(f)
+	failed := make(chan struct{})
+	var once sync.Once
+	r.onEvent(func(ev softwareupdate.UpdateEvent) {
+		if ev.Kind != softwareupdate.UpdateTransferProgress {
+			return
+		}
+		once.Do(func() {
+			if r.m.mu.TryLock() {
+				r.m.mu.Unlock()
+				t.Error("transfer_progress emitted without m.mu held")
+			}
+			go func() {
+				defer close(failed)
+				r.m.mu.Lock()
+				r.m.failUpdateLocked(r.m.entryOfLocked(testPeer))
+				r.m.unlock()
+			}()
+			select {
+			case <-failed:
+			case <-time.After(20 * time.Millisecond):
+			}
+		})
+	})
+	transferring(t, r)
+	r.m.transferProgress(testPeer, f, 100, false)
+	<-failed
+	r.m.transferProgress(testPeer, f, 200, true) // after the failure
+	want := []string{"queued", "transfer_started", "transfer_progress", "failed"}
+	if got := kinds(l.await(t, 4)); !slices.Equal(got, want) {
+		t.Fatalf("events %v, want %v", got, want)
 	}
 }
