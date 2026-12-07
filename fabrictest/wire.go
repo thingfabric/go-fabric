@@ -42,7 +42,7 @@ func run(ctx context.Context, p *Pair, fn func(ctx context.Context) error) error
 }
 
 // connect returns the controller's interaction with the pair's device
-// (internal/fabrictestseam.Connect),
+// (internal/fabrictestseam.Pair.Connect),
 // opening a CASE session first when the peer holds none —
 // node-helpers.ts interaction.connect (:370), which creates a secure
 // session on the node.

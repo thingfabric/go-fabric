@@ -1520,7 +1520,7 @@ func (p *thermostatPair) write(ctx context.Context, t *testing.T, attr datatype.
 // writeAll sends one Write of reqs from the pair's controller.
 func (p *thermostatPair) writeAll(ctx context.Context, t *testing.T, reqs []interaction.WriteRequest) {
 	t.Helper()
-	ia, err := fabrictestseam.Connect(ctx, p.pair)
+	ia, err := fabrictestseam.PairOf(p.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

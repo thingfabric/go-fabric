@@ -210,7 +210,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		mark := log.mark()
 		cp.run(t, func(ctx context.Context) error {
 			addr, _ := cp.node.PeerAddress()
-			fabrictestseam.Peers(cp.pair.Controller).Get(addr).Disconnect(ctx, context.Canceled)
+			fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr).Disconnect(ctx, context.Canceled)
 			return nil
 		})
 		cp.eventually(t, "a transition", func() bool { return len(log.since(mark)) > 0 })

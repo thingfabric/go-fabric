@@ -116,11 +116,11 @@ func blockRetransmissionGap(t *testing.T, margin time.Duration) time.Duration {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
-		s, err := fabrictestseam.Peer(pair).Connect(ctx, peer.ConnectOptions{})
+		s, err := fabrictestseam.PairOf(pair).Peer().Connect(ctx, peer.ConnectOptions{})
 		if err != nil {
 			return err
 		}
-		x, err := fabrictestseam.Exchanges(ctl).Initiate(s, bdx.ProtocolID, exchange.Options{})
+		x, err := fabrictestseam.ControllerOf(ctl).Exchanges().Initiate(s, bdx.ProtocolID, exchange.Options{})
 		if err != nil {
 			return err
 		}

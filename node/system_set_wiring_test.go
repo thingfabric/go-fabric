@@ -139,7 +139,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 			{Path: cmdPath(ep, 0x0006, 0x00), CommandRef: 1, HasCommandRef: true},
 			{Path: cmdPath(ep, 0x0006, 0x01), CommandRef: 2, HasCommandRef: true},
 		}})
-		msg, err := fabrictestseam.Exchange(parityCtx(t), p, im.OpcodeInvokeRequest, batch)
+		msg, err := fabrictestseam.PairOf(p).Exchange(parityCtx(t), im.OpcodeInvokeRequest, batch)
 		if err != nil {
 			t.Fatal(err)
 		}

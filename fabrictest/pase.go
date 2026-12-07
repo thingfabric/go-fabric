@@ -16,7 +16,7 @@ import (
 // PASE establishes a PASE session from the controller to d with d's
 // passcode — the session a commissioner holds before AddNOC, with no
 // fabric — and returns a pair whose wire helpers speak over it and which
-// has no peer (internal/fabrictestseam.PASESession is the session). It is
+// has no peer (internal/fabrictestseam.Pair.PASESession is the session). It is
 // the session matter.js's tests build with
 // ProtocolMocks.NodeSession({ fabric: undefined }) (CommandInvokeResponseTest.ts
 // "refuses a fabric-scoped command over a PASE session"), established

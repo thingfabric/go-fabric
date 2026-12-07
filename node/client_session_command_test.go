@@ -82,7 +82,7 @@ func controllerOnClientSession(t *testing.T) (p *fabrictest.Pair, ctlAddr handsh
 				opened[s.ID()] = true
 			}
 		}
-		for _, s := range fabrictestseam.Peer(p).Sessions() {
+		for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 			if !s.IsClosed() && !opened[s.PeerSessionID()] {
 				return false
 			}

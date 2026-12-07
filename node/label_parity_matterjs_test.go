@@ -117,7 +117,7 @@ func (lp *labelPair) path(cluster datatype.ClusterID) im.ConcreteAttributePath {
 func (lp *labelPair) write(t *testing.T, cluster datatype.ClusterID, value spec.Encodable, chunkLists bool) interaction.WriteStatuses {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, lp.pair)
+	ia, err := fabrictestseam.PairOf(lp.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

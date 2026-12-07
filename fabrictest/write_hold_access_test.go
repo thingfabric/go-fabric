@@ -71,7 +71,7 @@ func refusedChunkedWriteHoldsNothing(t *testing.T, demote func(ctx context.Conte
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := fabrictestseam.Exchange(ctx, a, im.OpcodeWriteRequest, payload)
+		m, err := fabrictestseam.PairOf(a).Exchange(ctx, im.OpcodeWriteRequest, payload)
 		if err != nil {
 			t.Fatalf("chunk of %#x/%#x: %v", p.Cluster, p.Attribute, err)
 		}

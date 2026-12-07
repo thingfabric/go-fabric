@@ -190,7 +190,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []im.StatusCode {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, q)
+	ia, err := fabrictestseam.PairOf(q).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []tdef.ScheduleStruct) []im.ConcreteAttributePath {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, p.pair)
+	ia, err := fabrictestseam.PairOf(p.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

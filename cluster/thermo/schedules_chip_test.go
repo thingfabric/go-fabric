@@ -306,7 +306,7 @@ func chipThermostat(t *testing.T, edit ...func(*thermo.ThermostatConfig)) *therm
 func (p *thermostatPair) chipWrite(t *testing.T, q *fabrictest.Pair, list []tdef.ScheduleStruct) im.StatusCode {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, q)
+	ia, err := fabrictestseam.PairOf(q).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

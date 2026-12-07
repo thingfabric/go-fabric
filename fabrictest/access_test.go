@@ -56,11 +56,11 @@ func TestExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fabrictestseam.Exchange(ctx, site.UncommissionedPair(fabrictest.PairOptions{}), im.OpcodeReadRequest, payload); !errors.Is(err, fabrictest.ErrNotCommissioned) {
+	if _, err := fabrictestseam.PairOf(site.UncommissionedPair(fabrictest.PairOptions{})).Exchange(ctx, im.OpcodeReadRequest, payload); !errors.Is(err, fabrictest.ErrNotCommissioned) {
 		t.Fatalf("Exchange on an uncommissioned pair: %v", err)
 	}
 	p := site.CommissionedPair(fabrictest.PairOptions{})
-	msg, err := fabrictestseam.Exchange(ctx, p, im.OpcodeReadRequest, payload)
+	msg, err := fabrictestseam.PairOf(p).Exchange(ctx, im.OpcodeReadRequest, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestExchange(t *testing.T) {
 		t.Fatalf("answer opcode 0x%02x, %d bytes", msg.Opcode, len(msg.Payload))
 	}
 	// A message the device cannot decode is answered with a StatusResponse.
-	msg, err = fabrictestseam.Exchange(ctx, p, im.OpcodeReadRequest, []byte{0xAB})
+	msg, err = fabrictestseam.PairOf(p).Exchange(ctx, im.OpcodeReadRequest, []byte{0xAB})
 	if err != nil || msg.Opcode != im.OpcodeStatusResponse {
 		t.Fatalf("answer to garbage: %+v, %v", msg, err)
 	}
@@ -83,13 +83,13 @@ func TestControllerPASE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Commissioned() || fabrictestseam.PASESession(p) == nil || fabrictestseam.Interaction(p) == nil {
+	if p.Commissioned() || fabrictestseam.PairOf(p).PASESession() == nil || fabrictestseam.PairOf(p).Interaction() == nil {
 		t.Fatalf("PASE pair %+v", p)
 	}
 	if d, err := fabrictest.Read(ctx, p, rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)); err != nil || d.Value.El.String == "" {
 		t.Fatalf("read over PASE: %+v, %v", d, err)
 	}
-	if ix, err := fabrictestseam.Connect(ctx, p); err != nil || ix != fabrictestseam.Interaction(p) {
+	if ix, err := fabrictestseam.PairOf(p).Connect(ctx); err != nil || ix != fabrictestseam.PairOf(p).Interaction() {
 		t.Fatalf("Connect over PASE: %v", err)
 	}
 }

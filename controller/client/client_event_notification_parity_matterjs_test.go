@@ -248,7 +248,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		})
 		// matter.js closes the device's sessions; the port loses the
 		// underlying subscription on the controller (as TestLiveClientNode).
-		subs := fabrictestseam.Subscriptions(sp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(sp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())
 		if err := sp.site.Eventually(parityCtx(t), "the replacement subscription", func() bool {
 			mu.Lock()

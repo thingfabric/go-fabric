@@ -253,7 +253,7 @@ func wantStatus(t *testing.T, err error, status im.StatusCode) {
 // assignment, REPLACE-ALL and one append per preset (interaction.Write
 // chunks lists by default).
 func (p *thermostatPair) writePresets(ctx context.Context, q *fabrictest.Pair, presets []tdef.PresetStruct) (interaction.WriteStatuses, error) {
-	ia, err := fabrictestseam.Connect(ctx, q)
+	ia, err := fabrictestseam.PairOf(q).Connect(ctx)
 	if err != nil {
 		return nil, err
 	}

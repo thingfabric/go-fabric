@@ -316,7 +316,7 @@ func TestServerNodeParity(t *testing.T) {
 		if err := p.Device.Restart(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fabrictestseam.Connect(ctx, p); err != nil {
+		if _, err := fabrictestseam.PairOf(p).Connect(ctx); err != nil {
 			t.Fatal(err)
 		}
 		got, err := fabrictest.Read(ctx, p, label)

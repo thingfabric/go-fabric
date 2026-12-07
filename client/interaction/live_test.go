@@ -114,7 +114,7 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 		Controller: fabrictest.ControllerOptions{FabricID: liveFabricID, NodeID: liveController, Label: "live", Logger: regLog},
 		Commission: fabrictest.CommissionOptions{NodeID: liveNode, Edit: func(o *commissioner.Options) { o.OnAttestationFailure = attestation.Accept() }},
 	})
-	lv := &live{site: site, pair: pair, reg: fabrictestseam.Subscriptions(pair.Controller), peer: fabrictestseam.Peer(pair), c: fabrictestseam.Interaction(pair)}
+	lv := &live{site: site, pair: pair, reg: fabrictestseam.ControllerOf(pair.Controller).Subscriptions(), peer: fabrictestseam.PairOf(pair).Peer(), c: fabrictestseam.PairOf(pair).Interaction()}
 	ep, ok := pair.Device.EndpointOf("plug:1")
 	if !ok {
 		t.Fatal("the plug has no endpoint")

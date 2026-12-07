@@ -50,7 +50,7 @@ func (cp *clientPair) toggle(t *testing.T, n *client.Node) error {
 // subscriptionID is the id of the controller's underlying subscription of
 // the pair's peer, 0 (NoSubscription) without one.
 func (cp *clientPair) subscriptionID() uint32 {
-	for _, s := range fabrictestseam.Subscriptions(cp.pair.Controller).Active() {
+	for _, s := range fabrictestseam.ControllerOf(cp.pair.Controller).Subscriptions().Active() {
 		return s.ID()
 	}
 	return interaction.NoSubscription
@@ -125,7 +125,7 @@ func TestClientConnectivityParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		// toggle(undefined, { connectionTimeout: Minutes(5) })
-		fabrictestseam.Peers(cp.pair.Controller).SetTiming(peer.Timing{DefaultConnectionTimeout: 5 * time.Minute})
+		fabrictestseam.ControllerOf(cp.pair.Controller).Peers().SetTiming(peer.Timing{DefaultConnectionTimeout: 5 * time.Minute})
 		if err := cp.toggle(t, cp.node); err != nil {
 			t.Fatalf("the command after the device came back: %v", err)
 		}

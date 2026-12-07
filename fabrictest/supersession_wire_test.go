@@ -27,7 +27,7 @@ var errDroppedOnController = errors.New("test: dropped on the controller")
 // dropSessionsOnController closes the controller's sessions with the
 // device without a CloseSession on the wire: the device keeps them.
 func dropSessionsOnController(p *fabrictest.Pair) {
-	for _, s := range fabrictestseam.Peer(p).Sessions() {
+	for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 		s.HandlePeerLoss(errDroppedOnController)
 	}
 }
@@ -80,7 +80,7 @@ func awaitDeviceSessionState(ctx context.Context, t *testing.T, site *fabrictest
 // once the device lists it.
 func newestListed(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) uint16 {
 	t.Helper()
-	newest := fabrictestseam.Peer(p).NewestSession().PeerSessionID()
+	newest := fabrictestseam.PairOf(p).Peer().NewestSession().PeerSessionID()
 	awaitDeviceSessionState(ctx, t, site, p, "the newest session on the device", func(m map[uint16][]uint32) bool {
 		_, ok := m[uint16(newest)]
 		return ok

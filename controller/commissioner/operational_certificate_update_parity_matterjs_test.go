@@ -227,7 +227,7 @@ func (p *ocuPair) dev() *node.Node { return p.pair.Device.Node() }
 // peer is the controller's peer of the device.
 func (p *ocuPair) peer() *peer.Peer {
 	p.t.Helper()
-	pr := fabrictestseam.Peers(p.pair.Controller).Get(*p.node.Record().PeerAddress)
+	pr := fabrictestseam.ControllerOf(p.pair.Controller).Peers().Get(*p.node.Record().PeerAddress)
 	if pr == nil {
 		p.t.Fatal("no peer")
 	}

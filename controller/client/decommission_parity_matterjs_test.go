@@ -168,7 +168,7 @@ func TestDecommissionParity(t *testing.T) {
 			t.Fatalf("decommission: %v, want PeerUnresponsiveError", err)
 		}
 		addr, _ := cp.node.PeerAddress()
-		if cp.pair.Controller.Registry().Size() != 1 || fabrictestseam.Peers(cp.pair.Controller).Get(addr) == nil || !cp.node.IsCommissioned() {
+		if cp.pair.Controller.Registry().Size() != 1 || fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr) == nil || !cp.node.IsCommissioned() {
 			t.Fatal("the node or its peer was not kept")
 		}
 	}
@@ -199,7 +199,7 @@ func TestDecommissionParity(t *testing.T) {
 		if err != nil || !called {
 			t.Fatalf("decommission: %v (patch called %v)", err, called)
 		}
-		if cp.pair.Controller.Registry().Size() != 0 || fabrictestseam.Peers(cp.pair.Controller).Get(addr) != nil {
+		if cp.pair.Controller.Registry().Size() != 0 || fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr) != nil {
 			t.Fatal("the node or its peer was kept")
 		}
 	})
@@ -223,7 +223,7 @@ func TestDecommissionParity(t *testing.T) {
 			t.Fatalf("decommission: %v", err)
 		}
 		cp.advance(t, 5*time.Second)
-		if reg.Size() != 0 || fabrictestseam.Peers(cp.pair.Controller).Get(addr) != nil || cp.node.IsCommissioned() {
+		if reg.Size() != 0 || fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr) != nil || cp.node.IsCommissioned() {
 			t.Fatal("the node or its peer was kept")
 		}
 	})

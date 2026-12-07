@@ -758,7 +758,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		// is replaced at once, as matter.js replaces it (review II,
 		// R2-P6-fsm-2110: an earlier loss waits that interval).
 		fp.advance(t, 8*advanceStep) // 16 s
-		subs := fabrictestseam.Subscriptions(fp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(fp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())
 		fp.eventually(t, "the subscription replaced", func() bool { return s.Active() && s.ID() != old })
 		fp.advance(t, advanceStep)

@@ -193,12 +193,12 @@ func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 	t.Run("closing one interaction leaves the subscriptions of another to the same peer open", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		subs := fabrictestseam.Subscriptions(cp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(cp.pair.Controller).Subscriptions()
 		before := subs.Active()
 		if len(before) == 0 {
 			t.Fatal("no active subscription")
 		}
-		pr := fabrictestseam.Peers(cp.pair.Controller).Get(*cp.node.Record().PeerAddress)
+		pr := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(*cp.node.Record().PeerAddress)
 		if pr == nil {
 			t.Fatal("no peer")
 		}

@@ -82,7 +82,7 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 		t.Parallel()
 		site, p, _, ep := pairWithPlug(t, fabrictest.Options{})
 		ctx := testContext(t)
-		pr := fabrictestseam.Peer(p)
+		pr := fabrictestseam.PairOf(p).Peer()
 		old := pr.NewestSession()
 		if old == nil {
 			t.Fatal("no session after commissioning")
@@ -140,12 +140,12 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 			if !old.IsPeerLost() {
 				t.Fatal("the session the device lost was not dropped")
 			}
-			pr := fabrictestseam.Peer(p)
+			pr := fabrictestseam.PairOf(p).Peer()
 			s := pr.NewestSession()
 			if s == nil || s == old {
 				t.Fatalf("the subscription reported on %v, want a new session", s)
 			}
-			if !fabrictestseam.Peers(p.Controller).Initiated(s) {
+			if !fabrictestseam.ControllerOf(p.Controller).Peers().Initiated(s) {
 				t.Fatal("the new session is not the controller's: the device re-established a subscription it did not persist")
 			}
 		})
@@ -163,12 +163,12 @@ func TestControllerRecoversFromASilentRestart(t *testing.T) {
 			waitPersistedSubscription(ctx, t, site, p)
 			restartSilently(ctx, t, site, p)
 			waitOnReported(ctx, t, site, p, pl, ep, reports)
-			pr := fabrictestseam.Peer(p)
+			pr := fabrictestseam.PairOf(p).Peer()
 			s := pr.NewestSession()
 			if s == nil || s == old {
 				t.Fatalf("the subscription reported on %v, want a new session", s)
 			}
-			if fabrictestseam.Peers(p.Controller).Initiated(s) {
+			if fabrictestseam.ControllerOf(p.Controller).Peers().Initiated(s) {
 				t.Fatal("the new session is the controller's, want the one the restarted device opened to re-establish its subscription")
 			}
 			if old.IsPeerLost() || old.IsClosed() {
@@ -194,7 +194,7 @@ func subscribedPair(t *testing.T) subscribed {
 	t.Helper()
 	site, p, pl, ep := pairWithPlug(t, fabrictest.Options{})
 	ctx := testContext(t)
-	old := fabrictestseam.Peer(p).NewestSession()
+	old := fabrictestseam.PairOf(p).Peer().NewestSession()
 	if old == nil {
 		t.Fatal("no session after commissioning")
 	}

@@ -89,7 +89,7 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		Configure: func(cfg *node.Config) { cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}} },
 	})
 	var root *endpoint.Endpoint
-	for _, ep := range fabrictestseam.Endpoints(d) {
+	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.IsRoot() {
 			root = ep
 		}
@@ -135,7 +135,7 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		t.Fatal("the camera is not served")
 	}
 	var push *camera.PushTransport
-	for _, ep := range fabrictestseam.Endpoints(d) {
+	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.ID == num {
 			push, _ = serverOn(ep, padef.ClusterID).(*camera.PushTransport)
 		}

@@ -118,7 +118,7 @@ func TestClientEventNotificationLocalParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		old := s.ID()
-		subs := fabrictestseam.Subscriptions(sp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(sp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())
 		if err := sp.site.Eventually(parityCtx(t), "the resubscription", func() bool { return s.Active() && s.ID() != old }); err != nil {
 			t.Fatal(err)

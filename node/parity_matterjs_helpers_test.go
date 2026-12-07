@@ -217,7 +217,7 @@ func rawWrite(t *testing.T, m *mockPair, req im.WriteRequest) rawAnswer[im.Write
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg, err := fabrictestseam.Exchange(parityCtx(t), m.pair, im.OpcodeWriteRequest, b)
+	msg, err := fabrictestseam.PairOf(m.pair).Exchange(parityCtx(t), im.OpcodeWriteRequest, b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func encodeInvoke(t *testing.T, req im.InvokeRequest) []byte {
 // InvokeResponse or the status of a StatusResponse in its place.
 func rawInvoke(t *testing.T, p *fabrictest.Pair, req im.InvokeRequest) rawAnswer[im.InvokeResponse] {
 	t.Helper()
-	msg, err := fabrictestseam.Exchange(parityCtx(t), p, im.OpcodeInvokeRequest, encodeInvoke(t, req))
+	msg, err := fabrictestseam.PairOf(p).Exchange(parityCtx(t), im.OpcodeInvokeRequest, encodeInvoke(t, req))
 	if err != nil {
 		t.Fatal(err)
 	}
