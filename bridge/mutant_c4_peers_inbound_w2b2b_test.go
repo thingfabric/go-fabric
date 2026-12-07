@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -171,7 +172,7 @@ func TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b(t *testing.T) {
 	unset := unstartedBridgeW2B2b(t)
 	set, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{
 		Listen:           "127.0.0.1:0",
-		SessionIntervals: SessionIntervals{Active: mrp.SessionActiveIntervalDefault},
+		SessionIntervals: sessionparams.Intervals{Active: mrp.SessionActiveIntervalDefault},
 	}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)

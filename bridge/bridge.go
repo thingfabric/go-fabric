@@ -492,13 +492,8 @@ type Config struct {
 	// ([Bridge.SetICDAdvertisement]). Mirrors matter.js
 	// DeviceAdvertiser.ts:361-364, which advertises the session manager's
 	// intervals unless the ICD provider governs them.
-	SessionIntervals SessionIntervals
+	SessionIntervals sessionparams.Intervals
 }
-
-// SessionIntervals are a node's MRP intervals ([Config.SessionIntervals]):
-// matter.js's one SessionIntervals for both roles,
-// [sessionparams.Intervals].
-type SessionIntervals = sessionparams.Intervals
 
 // Bridge owns the live Matter runtime: the assembled topology, the
 // dispatcher routing IM Read/Write/Invoke into cluster servers, the

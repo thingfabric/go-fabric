@@ -67,8 +67,9 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    `Validate`, `Resolved` and `Apply`, is the session intervals of either
    role, as matter.js's one `SessionIntervals`
    (`packages/protocol/src/session/SessionIntervals.ts:11-34`, the defaults
-   `:45-49`); `node.SessionIntervals`, `bridge.SessionIntervals` and
-   `controller.SessionIntervals` are aliases of it. The active threshold is
+   `:45-49`); `node.SessionIntervals` and `controller.SessionIntervals`,
+   the two facades' names, are aliases of it, and the bridge names it
+   directly. The active threshold is
    bounded at 65535 ms as matter.js bounds it (`:63`;
    `session/SessionManager.ts:63-69`); the idle and active intervals are
    unbounded there (`:59-62`). The module's own refusals — a negative
