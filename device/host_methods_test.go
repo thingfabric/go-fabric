@@ -210,7 +210,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_tnd.ClusterID):   {kit: kitOf[*threadbr.DiagnosticsServer](), host: hostOf[h_tnd.Host](h_tnd.Wrap)},
 	uint32(h_chime.ClusterID): {kit: kitOf[*camera.Chime](), host: hostOf[h_chime.Host](h_chime.Wrap), covered: []string{"Enabled", "SelectedChime"}},
 	uint32(h_av.ClusterID): {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](h_av.Wrap), covered: []string{
-		"MovementState", "NextPresetID", "Position", "Presets", "SetPanMax", "SetPanMin", "SetPosition", "SetTiltMax", "SetTiltMin", "SetZoomMax", "Streams",
+		"MovementState", "NextPresetID", "Position", "Presets", "SetPosition", "Streams",
 	}},
 	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](h_cs.Wrap), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
 	uint32(h_zm.ClusterID): {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](h_zm.Wrap), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},

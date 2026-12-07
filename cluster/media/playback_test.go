@@ -321,26 +321,24 @@ func TestPlaybackOptionalCommands(t *testing.T) {
 	}
 }
 
-// TestPlaybackSetStateAndEvent: a device-side change is checked and
+// TestPlaybackSetAttributesAndEvent: a device-side change is checked and
 // reported; StateChanged goes to the stamped endpoint at info priority.
-func TestPlaybackSetStateAndEvent(t *testing.T) {
+func TestPlaybackSetAttributesAndEvent(t *testing.T) {
 	t.Parallel()
 	srv, _ := newPlayer(t)
 	got := changes(t, srv)
-	st := srv.State()
-	st.CurrentState = mpdef.PlaybackStateBuffering
-	if err := srv.SetState(st); err != nil {
+	if err := srv.SetAttributes(mpdef.Patch{CurrentState: new(mpdef.PlaybackStateBuffering)}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(*got, []datatype.AttributeID{mpdef.AttrCurrentState}) {
 		t.Errorf("reported %v", *got)
 	}
-	st.CurrentState = 9 // no PlaybackStateEnum value
-	if err := srv.SetState(st); !errors.Is(err, specserver.ErrInvalidValue) {
-		t.Errorf("SetState out of range: %v", err)
+	// 9 is no PlaybackStateEnum value.
+	if err := srv.SetAttributes(mpdef.Patch{CurrentState: new(mpdef.PlaybackStateEnum(9))}); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("SetAttributes out of range: %v", err)
 	}
 	if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(mpdef.PlaybackStateBuffering) {
-		t.Errorf("CurrentState %v after a refused SetState", v)
+		t.Errorf("CurrentState %v after a refused SetAttributes", v)
 	}
 	ev := &emitted{}
 	srv.SetMatterEventEmitter(ev)

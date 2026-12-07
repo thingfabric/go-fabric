@@ -396,48 +396,6 @@ func (a *AvSettings) NextPresetID() uint8 {
 	return a.currentPresetID
 }
 
-// The limit setters, chip's SetTiltMin … SetZoomMax
-// (CameraAvSettingsUserLevelManagementLogic.cpp:334-407): the attribute
-// needs its feature ([specserver.ErrNotServed]) and a value within its
-// constraint ([specserver.ErrInvalidValue]); an unchanged value is no change.
-
-// SetPanMin sets PanMin (MPAN, -180 to 0).
-func (a *AvSettings) SetPanMin(v int16) error { return a.setLimit(avdef.AttrPanMin, v) }
-
-// SetPanMax sets PanMax (MPAN, 1 to 180).
-func (a *AvSettings) SetPanMax(v int16) error { return a.setLimit(avdef.AttrPanMax, v) }
-
-// SetTiltMin sets TiltMin (MTILT, -180 to 0).
-func (a *AvSettings) SetTiltMin(v int16) error { return a.setLimit(avdef.AttrTiltMin, v) }
-
-// SetTiltMax sets TiltMax (MTILT, 1 to 180).
-func (a *AvSettings) SetTiltMax(v int16) error { return a.setLimit(avdef.AttrTiltMax, v) }
-
-// SetZoomMax sets ZoomMax (MZOOM, 2 to 100).
-func (a *AvSettings) SetZoomMax(v uint8) error { return a.setLimit(avdef.AttrZoomMax, v) }
-
-func (a *AvSettings) setLimit(attrID datatype.AttributeID, v any) error {
-	checked, err := a.CheckSet(attrID, v, nil)
-	if err != nil {
-		return err
-	}
-	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
-		switch attrID {
-		case avdef.AttrPanMin:
-			a.panMin, _ = checked.(int16)
-		case avdef.AttrPanMax:
-			a.panMax, _ = checked.(int16)
-		case avdef.AttrTiltMin:
-			a.tiltMin, _ = checked.(int16)
-		case avdef.AttrTiltMax:
-			a.tiltMax, _ = checked.(int16)
-		case avdef.AttrZoomMax:
-			a.zoomMax, _ = checked.(uint8)
-		}
-		return []datatype.AttributeID{attrID}
-	})
-}
-
 // The DPTZ streams the host announces, chip's AddMoveCapableVideoStream …
 // RemoveMoveCapableVideoStream (CameraAvSettingsUserLevelManagementLogic.cpp:
 // 466-591): the streams that can move digitally, each with its viewport.
@@ -849,7 +807,10 @@ func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, err
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change.
-// The limits follow their setters, MPTZPosition [AvSettings.SetPosition],
+// The limits (PanMin … ZoomMax) are chip's SetPanMin … SetZoomMax
+// (CameraAvSettingsUserLevelManagementLogic.cpp:334-407): each needs its
+// feature ([specserver.ErrNotServed]) and a value within its constraint
+// ([specserver.ErrInvalidValue]). MPTZPosition follows [AvSettings.SetPosition],
 // MPTZPresets and DPTZStreams replace the lists; MaxPresets is fixed and
 // MovementState follows the movement ([specserver.ErrNotHeld]). MPTZPresets
 // holds at most MaxPresets presets ([specserver.ErrInvalidValue]). All or

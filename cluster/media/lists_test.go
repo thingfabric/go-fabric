@@ -121,11 +121,6 @@ func TestAudioOutputConstruction(t *testing.T) {
 	if _, err := media.NewOutputs(media.OutputsConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
-	// A state the port leaves without its list fails the command and
-	// commits nothing.
-	if err := srv.SetState(outputdef.State{}); !errors.Is(err, media.ErrMissingState) {
-		t.Errorf("SetState without OutputList: %v", err)
-	}
 }
 
 // --- MediaInput --------------------------------------------------------

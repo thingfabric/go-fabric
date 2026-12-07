@@ -36,9 +36,7 @@ func (p *platform) known(a *launcherdef.ApplicationStruct) bool {
 }
 
 func (p *platform) status(s basicdef.ApplicationStatusEnum) {
-	st := p.app.State()
-	st.Status = s
-	_ = p.app.SetState(st)
+	_ = p.app.SetAttributes(basicdef.Patch{Status: &s})
 }
 
 func (p *platform) LaunchApp(_ context.Context, st *launcherdef.State, req launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {

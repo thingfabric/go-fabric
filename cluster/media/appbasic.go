@@ -57,7 +57,7 @@ func (st AppBasicState) clone() AppBasicState {
 
 // AppBasicConfig carries the construction parameters of an
 // ApplicationBasic server. The cluster has no commands: its state is the
-// host's, set with SetState (the content app's Status as it starts, hides
+// host's, set with SetAttributes (the content app's Status as it starts, hides
 // and stops).
 type AppBasicConfig struct {
 	// Attributes lists the optional attributes served: AttrVendorName,
