@@ -26,7 +26,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/store"
@@ -189,7 +188,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	// TESTING ONLY (internal/nodeseam.UseSpecificationVersion); 0, every
 	// release node's value, leaves the server's own.
-	coreseam.SetSpecificationVersion(basicInfo, cfg.specificationVersion)
+	setSpecificationVersion(basicInfo, cfg.specificationVersion)
 	r.BasicInformation = basicInfo
 
 	r.bootReason = startBootReason(ctx, d, basicInfo)

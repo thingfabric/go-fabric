@@ -12,11 +12,18 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/node"
 )
+
+// observeICDRegistrations is cluster/core's hook (internal/coreseam, form
+// V), asserted once at the test package's initialisation.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var observeICDRegistrations = coreseam.ObserveICDRegistrations.(func(*core.ICDManagement, func(register bool) error))
 
 // icdCommands counts the RegisterClient and UnregisterClient commands the
 // device's ICDManagement server receives and refuses RegisterClient while
@@ -32,7 +39,11 @@ type icdCommands struct {
 func (p *icdPair) countICDCommands(t *testing.T) *icdCommands {
 	t.Helper()
 	c := &icdCommands{}
-	if !coreseam.ObserveICDRegistrations(p.device().Root().ICDManagement, func(register bool) error {
+	srv := p.device().Root().ICDManagement
+	if srv == nil {
+		t.Fatal("the device has no ICDManagement server")
+	}
+	observeICDRegistrations(srv, func(register bool) error {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if register {
@@ -44,9 +55,7 @@ func (p *icdPair) countICDCommands(t *testing.T) *icdCommands {
 		}
 		c.unregistrations++
 		return nil
-	}) {
-		t.Fatal("the device has no ICDManagement server")
-	}
+	})
 	return c
 }
 
