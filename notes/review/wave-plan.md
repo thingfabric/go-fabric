@@ -352,3 +352,4 @@ Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, 
 - **A41 (TimeSync, Beobachtung des Implementierers)** `MatterHeldFabrics`/`MatterDropFabric` laden bei Bedarf, damit ein Drop vor dem ersten Start die TTS der entfernten Fabric entfernt — gering.
 - **Fable Nachlese 2:** A39/A40 halten (Leitung überspringt über `im.AttributeExpansion`); zwei Textkorrekturen (Wildcard-Absatz um laufende Berichte ergänzt; „no DSTTableEmpty at startup" mit neuem Grund zurück).
 - **A42 (Fix-Runde)** Ob TimeSync beim Start wie chip eine nicht ladbare DST-Liste leert und DSTTableEmpty sendet (`TimeSynchronizationCluster.cpp:348-351`, `:824-828`) — erst lesen, wann chips `LoadDSTOffset` scheitert (auch ohne gespeicherten Wert?); bis dahin dokumentierte Abweichung. Tendenz: chip folgen (matter.js hat keine Serverlogik).
+- **W4 abgeschlossen** (bc2e91b83: ci, ci-net, race, surface grün).
