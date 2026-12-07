@@ -955,8 +955,9 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess); Binding.MatterWrite does the same.
 func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabric datatype.FabricIndex) (datatype.FabricIndex, error) {
-	subject := contract.SubjectOf(ctx)
-	fabric, request := subject.Fabric, !subject.IsInternal()
+	// The accessing fabric is a peer's only: a subject that is neither a
+	// peer nor the node itself has none (contract.Subject.FabricView).
+	fabric, _, request := contract.SubjectOf(ctx).FabricView()
 	if !request {
 		fabric = entryFabric
 	}

@@ -66,7 +66,7 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 		// under the context of the command that runs the reload, and that
 		// command's node is no administrator of the changed fabric (review
 		// II, R2-P7-acl-01).
-		if s := contract.SubjectOf(changeCtx); batched && !s.IsInternal() && s.Fabric == fabric {
+		if f, _, request := contract.SubjectOf(changeCtx).FabricView(); batched && request && f == fabric {
 			if a.auxDeferred == nil {
 				a.auxDeferred = make(map[datatype.FabricIndex]context.Context)
 			}
@@ -236,7 +236,7 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 	}
 	var accessing datatype.FabricIndex
 	if actor != nil {
-		accessing = contract.SubjectOf(actor).Fabric
+		accessing, _, _ = contract.SubjectOf(actor).FabricView()
 	}
 	for _, fabric := range changed {
 		if !slices.Contains(known, fabric) {
@@ -285,8 +285,7 @@ func requestFabricOf(actor context.Context) (datatype.FabricIndex, bool) {
 	if actor == nil {
 		return 0, false
 	}
-	subject := contract.SubjectOf(actor)
-	f, request := subject.Fabric, !subject.IsInternal()
+	f, _, request := contract.SubjectOf(actor).FabricView()
 	return f, request && f != 0
 }
 

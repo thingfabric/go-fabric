@@ -413,8 +413,9 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), status: err}
 	}
-	subject := contract.SubjectOf(ctx)
-	fabric, request := subject.Fabric, !subject.IsInternal()
+	// The accessing fabric is a peer's only: a subject that is neither a
+	// peer nor the node itself has none (contract.Subject.FabricView).
+	fabric, _, request := contract.SubjectOf(ctx).FabricView()
 	if request && fabric == 0 {
 		return false, bindingStatusError{code: im.StatusUnsupportedAccess, msg: "core: Binding is fabric-scoped; the session has no fabric"}
 	}

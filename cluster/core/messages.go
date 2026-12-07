@@ -297,8 +297,9 @@ func (m *Messages) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 	if !m.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("core: Messages: command 0x%02X is not supported", cmdID)
 	}
-	subject := contract.SubjectOf(ctx)
-	fabric, request := subject.Fabric, !subject.IsInternal()
+	// The accessing fabric is a peer's only: a subject that is neither a
+	// peer nor the node itself has none (contract.Subject.FabricView).
+	fabric, _, request := contract.SubjectOf(ctx).FabricView()
 	if request && fabric == 0 {
 		// The commands are fabric-scoped ("F O", messages.element.ts:67,
 		// :84), as Binding refuses a write without a fabric.
