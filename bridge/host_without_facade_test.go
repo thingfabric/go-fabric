@@ -82,6 +82,12 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 			return 0, false
 		}
 		return e.FabricIndex(), true
+	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+		e, err := sessions.Get(id)
+		if err != nil || e == nil || e.Session == nil {
+			return 0, nil, false
+		}
+		return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
 	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {

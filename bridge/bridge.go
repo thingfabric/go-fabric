@@ -68,7 +68,10 @@
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys.
+//     a datagram's session id into its keys. It must resolve a CASE
+//     session's peer node and CATs as well ([SessionSubjectResolver];
+//     [ErrSessionSubjectResolverMissing]): without the subject a session
+//     that is not PASE is no one, and every request on it is refused.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -334,6 +337,12 @@ var (
 	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
 	// every encrypted datagram is dropped.
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
+	// ErrSessionSubjectResolverMissing: the attached session lookup does not
+	// resolve a session's subject ([SessionSubjectResolver]; for an
+	// [OperationalSessionLookup], no [OperationalSessionLookup.WithSubjectResolver]).
+	// Without it no CASE session names its peer node, and every request on
+	// one is refused as from no one.
+	ErrSessionSubjectResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionSubjectResolver", ErrPortMissing)
 	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
 	// Without it no session closes on CloseSession, the bridge learns of no
 	// close, and commissioning stops at the attestation step.
@@ -1179,7 +1188,7 @@ func (b *Bridge) requiredPortFixedLocked() bool {
 
 // missingRequiredPorts returns, joined, the error of every required port
 // not attached: the ACL lister ([endpoint.UnenforcedACL] counts as one),
-// the session lookup, the session registry, the ACK tracker, the
+// the session lookup and its subject resolver, the session registry, the ACK tracker, the
 // subscription manager and the CASE handler provider. nil when all are.
 func (b *Bridge) missingRequiredPorts() error {
 	b.mu.RLock()
@@ -1193,6 +1202,8 @@ func (b *Bridge) missingRequiredPorts() error {
 	}
 	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
 		missing = append(missing, ErrSessionLookupMissing)
+	} else if !subjectResolutionWired(b.sessions) {
+		missing = append(missing, ErrSessionSubjectResolverMissing)
 	}
 	if b.sessionRegistry == nil {
 		missing = append(missing, ErrSessionRegistryMissing)

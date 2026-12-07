@@ -36,7 +36,8 @@ type RequiredPorts struct {
 // production one — a host copying it runs without ACL enforcement; a host
 // attaches its stored ACL (the node facade attaches its store). The other
 // ports are wired as a host without the node facade wires them: an
-// operational.Manager as the session lookup and the session registry, an
+// operational.Manager as the session lookup — resolving each session's
+// fabric, peer subject and PASE mode — and the session registry, an
 // ACK tracker, a subscription manager whose subscriptions end with their
 // session (registered before the registry, so its close observer runs
 // before the bridge's), and a CASE provider that refuses every handshake.
@@ -63,6 +64,12 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 			return 0, false
 		}
 		return e.FabricIndex(), true
+	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+		e, err := sessions.Get(id)
+		if err != nil || e == nil || e.Session == nil {
+			return 0, nil, false
+		}
+		return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
 	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {

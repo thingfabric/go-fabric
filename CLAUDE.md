@@ -89,7 +89,7 @@ every collaborator beyond the three constructor arguments arrives through an
 `Attach…`/`Set…` call afterwards, because the host's wiring has real
 chicken-and-egg cycles (the session manager needs the listener, the bridge
 needs the manager). Six ports are required — the ACL lister (or an explicit
-`endpoint.UnenforcedACL`), the session lookup, the session registry, the ack
+`endpoint.UnenforcedACL`), the session lookup (with its subject resolver), the session registry, the ack
 tracker, the subscription manager and the CASE handler provider, plus group
 messaging when a Groups server is assembled: `Start` refuses a missing one
 with its own error (each wraps `ErrPortMissing`) before it binds a socket, and from `Start` on an

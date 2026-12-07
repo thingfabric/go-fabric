@@ -12,9 +12,13 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -115,6 +119,71 @@ func TestStartRefusesAMissingRequiredPort(t *testing.T) {
 		}
 	})
 }
+
+// TestStartRequiresTheSessionSubjectResolver pins decision A55: the
+// session lookup must resolve a CASE session's peer subject. Start refuses
+// a lookup that cannot — an OperationalSessionLookup without
+// WithSubjectResolver, a lookup without SubjectFor — with
+// ErrSessionSubjectResolverMissing, before it binds a socket; the
+// helper's lookup resolves it, and a CASE read on it is served.
+func TestStartRequiresTheSessionSubjectResolver(t *testing.T) {
+	t.Parallel()
+	for name, lookup := range map[string]bridge.SessionLookup{
+		"an adapter without WithSubjectResolver": bridge.NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }),
+		"a lookup without SubjectFor":            lookupOnly{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newPortRig(t)
+			if err := r.b.AttachSessionLookup(lookup); err != nil {
+				t.Fatal(err)
+			}
+			r.refused(t, bridge.ErrSessionSubjectResolverMissing)
+		})
+	}
+
+	t.Run("the helper's lookup, a CASE read served", func(t *testing.T) {
+		t.Parallel()
+		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ports, err := bridgetest.AttachRequiredPortsUnenforcedACL(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.AttachRootClusters([]contract.ClusterServer{gc}); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		e, err := ports.Sessions.OpenFromSigma(1, 0x10, 0x20, sigma.SessionKeys{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		subject := bridge.SessionSubject(b, e.SessionID)
+		if subject.AuthMode != contract.AuthModeCASE || subject.Fabric != 1 || subject.NodeID != 0x20 {
+			t.Fatalf("subject = %+v, want CASE on fabric 1 for node 0x20", subject)
+		}
+		// GeneralCommissioning's Breadcrumb on the root endpoint.
+		path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0030, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		resp := im.HandleReadRequest(context.Background(), b.Dispatcher(), subject, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{path}})
+		if len(resp.Reports) != 1 || resp.Reports[0].IsStatus {
+			t.Fatalf("reports %+v, want Breadcrumb's value", resp.Reports)
+		}
+	})
+}
+
+// lookupOnly is a session lookup with no capability beyond Lookup.
+type lookupOnly struct{}
+
+func (lookupOnly) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
 // TestStartRequiresGroupMessagingWithAGroupsServer pins the conditional
 // port: once the assembled topology serves a Groups cluster, Start

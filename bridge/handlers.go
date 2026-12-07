@@ -1615,13 +1615,17 @@ type SessionActivityMarker interface {
 	MarkActiveTx(sessionID datatype.SessionID)
 }
 
-// SessionSubjectResolver is an optional capability a [SessionLookup]
-// can implement so the bridge can resolve the requesting peer subject
-// (operational NodeID + CASE Authenticated Tags) of an active CASE
-// session. Used by the IM dispatcher's ACL gate to evaluate
-// per-subject ACEs (Matter §9.10.5.6). Returning (_, _, false) signals
-// "session not known" — the ACL gate then matches only ACEs whose
-// Subjects list is empty (the fabric-wide wildcard).
+// SessionSubjectResolver is a capability the [SessionLookup] must have
+// ([ErrSessionSubjectResolverMissing]): it resolves the requesting peer
+// subject (operational NodeID + CASE Authenticated Tags) of an active
+// CASE session, which the IM dispatcher's ACL gate evaluates per-subject
+// ACEs against (Matter §9.10.5.6). A session that is not PASE and whose
+// peer node it does not name has no subject ([Bridge] refuses every
+// request on it): returning (_, _, false) — "session not known" — or a
+// NodeID of 0 denies the session, it never falls back to the fabric-wide
+// entries. An [OperationalSessionLookup] has it once
+// [OperationalSessionLookup.WithSubjectResolver] supplied the closure
+// ([OperationalSessionLookup.SubjectResolutionWired]).
 type SessionSubjectResolver interface {
 	SubjectFor(sessionID datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool)
 }
@@ -1689,6 +1693,15 @@ func (l *OperationalSessionLookup) FabricResolutionWired() bool {
 	return l != nil && l.fabricFor != nil
 }
 
+// SubjectResolutionWired reports whether a subject-resolver closure was
+// supplied ([OperationalSessionLookup.WithSubjectResolver]). The adapter
+// carries SubjectFor unconditionally, so the type assertion says nothing;
+// [Bridge.Start] asks this, as the bridge asks
+// [OperationalSessionLookup.FabricResolutionWired] for the fabric.
+func (l *OperationalSessionLookup) SubjectResolutionWired() bool {
+	return l != nil && l.subjectFor != nil
+}
+
 // FabricFor implements [SessionFabricResolver]. Returns (0, false)
 // when the adapter was built without a fabric resolver closure.
 func (l *OperationalSessionLookup) FabricFor(sessionID datatype.SessionID) (datatype.FabricIndex, bool) {
@@ -1698,8 +1711,8 @@ func (l *OperationalSessionLookup) FabricFor(sessionID datatype.SessionID) (data
 	return l.fabricFor(sessionID)
 }
 
-// WithSubjectResolver wires the optional SubjectFor side of the
-// adapter. Pass a closure returning `(peerNodeID, peerCATs, true)`
+// WithSubjectResolver wires the SubjectFor side of the adapter, which
+// [Bridge.Start] requires ([ErrSessionSubjectResolverMissing]). Pass a closure returning `(peerNodeID, peerCATs, true)`
 // for known CASE sessions and `(0, nil, false)` for unknown ones.
 // Returns the receiver so callers can chain.
 func (l *OperationalSessionLookup) WithSubjectResolver(subjectFor func(sessionID datatype.SessionID) (datatype.NodeID, []uint32, bool)) *OperationalSessionLookup {

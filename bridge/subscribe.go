@@ -3373,11 +3373,25 @@ func (b *Bridge) resolveSessionSubject(sessionID datatype.SessionID) (nodeID dat
 	sessions := b.sessions
 	b.mu.RUnlock()
 	resolver, ok := sessions.(SessionSubjectResolver)
-	if !ok {
+	if !ok || !subjectResolutionWired(sessions) {
 		return 0, nil
 	}
 	nodeID, cats, _ = resolver.SubjectFor(sessionID)
 	return nodeID, cats
+}
+
+// subjectResolutionWired reports whether sessions resolves a session's
+// subject: it implements [SessionSubjectResolver], and an adapter that
+// reports its wiring ([OperationalSessionLookup.SubjectResolutionWired])
+// has the closure behind it.
+func subjectResolutionWired(sessions SessionLookup) bool {
+	if _, ok := sessions.(SessionSubjectResolver); !ok {
+		return false
+	}
+	if r, reports := sessions.(interface{ SubjectResolutionWired() bool }); reports {
+		return r.SubjectResolutionWired()
+	}
+	return true
 }
 
 // localNodeIDFor returns this node's operational node id on the session's
