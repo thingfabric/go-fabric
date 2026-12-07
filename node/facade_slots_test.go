@@ -5,11 +5,17 @@ package node_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -95,3 +101,73 @@ func before(s []string, a, b string) bool {
 	}
 	return ia >= 0 && ib >= 0 && ia < ib
 }
+
+// TestHostCannotReplaceTheFacadesFailSafe (#108, #64, #135): what the
+// facade wires into the root's commissioning servers is no slot a host can
+// replace. At compile time: neither GeneralCommissioning nor
+// OperationalCredentials has an exported Set… or Attach… method that takes
+// a hook (a func or an interface) other than the once-only
+// AttachCommissioningSessions, and no exported method hands out the
+// fail-safe's control. At run time: the bridge's CommissioningSessions port
+// stays attached when a host attaches its own, and the facade's rollback
+// still runs — the fail-safe a host's port would have closed nothing for
+// is rolled back and the bridge's port closes the PASE sessions.
+func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
+	t.Parallel()
+	control := reflect.TypeFor[*mattercore.FailSafeControl]()
+	for _, typ := range []reflect.Type{reflect.TypeFor[*mattercore.GeneralCommissioning](), reflect.TypeFor[*mattercore.OperationalCredentials]()} {
+		for m := range typ.Methods() {
+			for i := range m.Type.NumOut() {
+				if m.Type.Out(i) == control {
+					t.Errorf("%s.%s hands out the fail-safe's control", typ.Elem().Name(), m.Name)
+				}
+			}
+			if !strings.HasPrefix(m.Name, "Set") && !strings.HasPrefix(m.Name, "Attach") {
+				continue
+			}
+			if m.Name == "AttachCommissioningSessions" {
+				continue // attached once (contract.ErrCommissioningSessionsAttached)
+			}
+			for i := 1; i < m.Type.NumIn(); i++ {
+				if k := m.Type.In(i).Kind(); k == reflect.Func || k == reflect.Interface {
+					t.Errorf("%s.%s takes a %s: a setter that replaces a hook", typ.Elem().Name(), m.Name, m.Type.In(i))
+				}
+			}
+		}
+	}
+
+	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
+	gc := n.Root().GeneralCommissioning
+	host := &hostSessions{}
+	if err := gc.AttachCommissioningSessions(host); !errors.Is(err, contract.ErrCommissioningSessionsAttached) {
+		t.Fatalf("a host's CommissioningSessions port: %v, want ErrCommissioningSessionsAttached", err)
+	}
+	// The facade's role and the bridge's port are still the server's: a
+	// CASE arm and its expiry over ArmFailSafe(0) reach the bridge's
+	// closer, never the host's.
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	for _, seconds := range []uint16{60, 0} {
+		raw, err := gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+		if resp, ok := raw.(mattercore.ArmFailSafeResponse); err != nil || !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {
+			t.Fatalf("ArmFailSafe(%d) = %#v, %v; want OK", seconds, raw, err)
+		}
+	}
+	if gc.FailSafeArmed() {
+		t.Fatal("ArmFailSafe(0) left the fail-safe armed")
+	}
+	if host.closes != 0 {
+		t.Fatalf("the host's port closed sessions %d time(s); the bridge's port is the one attached", host.closes)
+	}
+}
+
+// hostSessions is a host's own CommissioningSessions port.
+type hostSessions struct{ closes int }
+
+func (h *hostSessions) CloseFailSafeSessions(context.Context) []datatype.SessionID {
+	h.closes++
+	return nil
+}
+func (*hostSessions) TrackFailSafeAttempt(context.Context, bool) {}
+func (*hostSessions) EndCommissioning()                          {}
+func (*hostSessions) CommissioningWindowOpen() bool              { return false }
+func (*hostSessions) CloseCommissioningSessions()                {}
