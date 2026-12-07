@@ -21,8 +21,8 @@ import (
 func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommissioning) {
 	t.Helper()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
-	w := bridge.NewCommissioningWindow()
-	w.SetFailSafeExpirer(gcRole.Control())
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w.SetFailSafeExpirerForTest(gcRole.Control())
 	return w, gc
 }
 

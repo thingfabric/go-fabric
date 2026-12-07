@@ -46,7 +46,7 @@ func newUnstartedBridge(t *testing.T) *Bridge {
 // returning the window for status assertions.
 func openedWindow(t *testing.T, b *Bridge) *CommissioningWindow {
 	t.Helper()
-	w := NewCommissioningWindow()
+	w := NewCommissioningWindow(CommissioningWindowConfig{})
 	b.AttachCommissioningWindow(w)
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
@@ -167,7 +167,7 @@ func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 	w := openedWindow(t, b)
 	expirer := &countingFailSafeExpirer{}
 	closer := &countingPaseCloser{}
-	w.SetFailSafeExpirer(expirer)
+	w.SetFailSafeExpirerForTest(expirer)
 	w.SetPaseSessionCloser(closer)
 
 	for range paseMaxErrors {

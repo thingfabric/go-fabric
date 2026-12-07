@@ -301,3 +301,67 @@ func SetFixedFailSafe(c *FailSafeControl, fabric datatype.FabricIndex, armed boo
 // ReplaceFailSafeForTest replaces o's fail-safe control, for the tests
 // that move the window mid-test.
 func (o *OperationalCredentials) ReplaceFailSafeForTest(c *FailSafeControl) { o.failSafe = c }
+
+// Close is the fail-safe's close for the tests that close the server
+// directly ([FailSafeControl.Close] is the role's).
+func (g *GeneralCommissioning) Close(ctx context.Context) error { return g.close(ctx) }
+
+// PrepareFreshFailSafe, CommitFailSafe, OnFailSafeExpiry and
+// ClearPendingState reach the fail-safe operations of an
+// OperationalCredentials server directly, for the tests that drive them
+// without a role ([FailSafeControl.PrepareCredentials],
+// [FailSafeControl.CommitCredentials], [FailSafeControl.RollBackCredentials]
+// are the role's).
+func (o *OperationalCredentials) PrepareFreshFailSafe(ctx context.Context) []datatype.FabricIndex {
+	return o.prepareFreshFailSafe(ctx)
+}
+
+func (o *OperationalCredentials) CommitFailSafe(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+	o.commitFailSafe(ctx, complete)
+}
+
+func (o *OperationalCredentials) OnFailSafeExpiry(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	o.onFailSafeExpiry(ctx, fabricIndex)
+}
+
+func (o *OperationalCredentials) ClearPendingState() {
+	_ = o.prepareFreshFailSafe(context.Background())
+}
+
+// SetControllerForTest, SetIsFailSafeArmedForTest,
+// SetVendorIDResolverForTest and SetFabricCounterForTest replace what the
+// configuration and the one attach fix, for the tests that swap them on
+// one server.
+func (a *AdministratorCommissioning) SetControllerForTest(c WindowController) {
+	a.mu.Lock()
+	a.controller = c
+	a.mu.Unlock()
+}
+
+func (a *AdministratorCommissioning) SetIsFailSafeArmedForTest(fn func() bool) {
+	a.mu.Lock()
+	a.isFailSafeArmed = fn
+	a.mu.Unlock()
+}
+
+func (a *AdministratorCommissioning) SetVendorIDResolverForTest(r VendorIDResolver) {
+	a.mu.Lock()
+	a.vendorResolver = r
+	a.mu.Unlock()
+}
+
+func (a *AdministratorCommissioning) SetFabricCounterForTest(fc FabricCounter) {
+	a.mu.Lock()
+	a.fabricCounter = fc
+	a.mu.Unlock()
+}
+
+// NewAdministratorCommissioningForTest is [NewAdministratorCommissioning]
+// for a test that cannot take its error: it panics on one.
+func NewAdministratorCommissioningForTest(cfg AdministratorCommissioningConfig) *AdministratorCommissioning {
+	a, err := NewAdministratorCommissioning(cfg)
+	if err != nil {
+		panic(err)
+	}
+	return a
+}

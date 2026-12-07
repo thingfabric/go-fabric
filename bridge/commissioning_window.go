@@ -204,7 +204,7 @@ type CommissioningWindow struct {
 	failSafeChecker FailSafeChecker
 
 	// failSafeExpirer, when non-nil, expires the PASE-armed fail-safe on
-	// RevokeWindow ([SetFailSafeExpirer]); nil in unit-test setups that do
+	// RevokeWindow ([CommissioningWindowConfig].FailSafeExpirer); nil in unit-test setups that do
 	// not exercise the fail-safe path.
 	failSafeExpirer FailSafeExpirer
 
@@ -229,29 +229,26 @@ type CommissioningWindow struct {
 // A window already open keeps the timer it was opened with.
 func (w *CommissioningWindow) SetClock(c clock.Clock) { w.clock.Store(c) }
 
-// NewCommissioningWindow returns a fresh, closed window.
-func NewCommissioningWindow() *CommissioningWindow {
-	return &CommissioningWindow{}
+// CommissioningWindowConfig is a commissioning window's link to the
+// node's fail-safe, fixed at construction: no setter replaces it, so no
+// caller that reaches the window through the bridge detaches the guard of
+// an open or the expiry of a revoke (wave v0.36.0, A66).
+type CommissioningWindowConfig struct {
+	// FailSafeChecker is consulted at the start of every [OpenWindow]:
+	// while it reports an armed fail-safe, OpenWindow returns
+	// [core.ErrAdmCommBusy] rather than opening a second window over the
+	// commissioning in progress. nil skips the check — a window without a
+	// GeneralCommissioning server beside it.
+	FailSafeChecker FailSafeChecker
+	// FailSafeExpirer is what [RevokeWindow] expires a PASE-armed
+	// fail-safe through. nil expires nothing.
+	FailSafeExpirer FailSafeExpirer
 }
 
-// SetFailSafeChecker wires (or clears, when nil) the guard consulted at
-// the start of every [OpenWindow] call. When the checker reports an armed
-// FailSafe, OpenWindow returns [core.ErrAdmCommBusy] rather than opening
-// a second window that would overwrite the active commissioning session.
-// Safe to call concurrently with [OpenWindow].
-func (w *CommissioningWindow) SetFailSafeChecker(c FailSafeChecker) {
-	w.mu.Lock()
-	w.failSafeChecker = c
-	w.mu.Unlock()
-}
-
-// SetFailSafeExpirer wires (or clears, when nil) what RevokeWindow
-// expires the PASE-armed fail-safe through. Safe to call concurrently
-// with [OpenWindow].
-func (w *CommissioningWindow) SetFailSafeExpirer(e FailSafeExpirer) {
-	w.mu.Lock()
-	w.failSafeExpirer = e
-	w.mu.Unlock()
+// NewCommissioningWindow returns a fresh, closed window linked to the
+// fail-safe as cfg says.
+func NewCommissioningWindow(cfg CommissioningWindowConfig) *CommissioningWindow {
+	return &CommissioningWindow{failSafeChecker: cfg.FailSafeChecker, failSafeExpirer: cfg.FailSafeExpirer}
 }
 
 // SetPaseSessionCloser wires (or clears, when nil) the hook called at

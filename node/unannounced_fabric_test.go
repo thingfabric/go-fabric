@@ -62,7 +62,7 @@ func TestFailedAddNOCIsNotReportedAsRemoved(t *testing.T) {
 	}
 	// The fail-safe's end (the commissioner's failure handling may have
 	// ended it already, while the removal was still refused).
-	n.Root().OperationalCredentials.OnFailSafeExpiry(context.Background(), 0)
+	node.RollBackCredentials(context.Background(), n, 0)
 	if fabrics, err := n.FabricInfos(context.Background()); err != nil || len(fabrics) != 0 {
 		t.Fatalf("fabrics after the fail-safe's end: %+v, %v; want none", fabrics, err)
 	}

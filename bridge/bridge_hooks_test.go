@@ -119,7 +119,7 @@ func TestBridge_CommissioningWindow_RoundTrip(t *testing.T) {
 	if b.CommissioningWindow() != nil {
 		t.Fatal("CommissioningWindow() should be nil before attach")
 	}
-	w := bridge.NewCommissioningWindow()
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 	b.AttachCommissioningWindow(w)
 	if got := b.CommissioningWindow(); got != w {
 		t.Errorf("CommissioningWindow(): want %p, got %p", w, got)
@@ -129,7 +129,7 @@ func TestBridge_CommissioningWindow_RoundTrip(t *testing.T) {
 func TestBridge_AttachCommissioningWindow_Nil_Detaches(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
-	w := bridge.NewCommissioningWindow()
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 	b.AttachCommissioningWindow(w)
 	b.AttachCommissioningWindow(nil)
 	if got := b.CommissioningWindow(); got != nil {

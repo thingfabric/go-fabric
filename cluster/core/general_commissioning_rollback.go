@@ -16,10 +16,10 @@ import (
 //
 // Every path that ends a fail-safe with its expiry hook — the watcher,
 // the wire disarm, ExpireFailSafe — disarms under g.mu and runs the hook
-// (OperationalCredentials.OnFailSafeExpiry: the rollback of a pending
+// (FailSafeControl.RollBackCredentials: the rollback of a pending
 // AddNOC / UpdateNOC) after releasing it. An arm in that gap used to see
 // a disarmed fail-safe and fire the fresh-arm hook
-// (OperationalCredentials.ClearPendingState), which dropped the pending
+// (FailSafeControl.PrepareCredentials), which dropped the pending
 // NOC before the rollback read it: the uncommitted fabric stayed. Now the
 // rollback is recorded as in flight under the lock it disarms with, and an
 // arm settles first: it waits for every rollback in flight, and expires a
@@ -77,7 +77,7 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 	}
 }
 
-// startFailSafeLocked runs onFailSafeStarting when an arm finds the
+// startFailSafeLocked runs the role's FailSafeStarting when an arm finds the
 // fail-safe disarmed, before the arm is judged and recorded (an arm
 // refused afterwards, as a CASE arm while a window is open is, has run it
 // too), counted as a rollback in flight — an arm on
@@ -89,8 +89,8 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 // fail-safe armed for it (review II, R2-P2-dr-noc-04). With forSession, an
 // arm from sessFabric's session that the rollback removed, or whose row it
 // could not roll back and left pending (review II, R2-P2-rr-dev-01), is
-// errGencommArmFabricUnsettled. Nothing runs when the fail-safe is armed or no
-// hook is wired; a closed server, before the hook or after it, is
+// errGencommArmFabricUnsettled. Nothing runs when the fail-safe is armed; a
+// closed server, before the role's start or after it, is
 // errGencommClosed. Caller holds g.mu; it is held again on return, and
 // released in between.
 func (g *GeneralCommissioning) startFailSafeLocked(ctx context.Context, sessFabric datatype.FabricIndex, forSession bool) error {
@@ -184,7 +184,7 @@ var errGencommArmRolledBack = errors.New("core: GeneralCommissioning: the fail-s
 var errGencommArmFabricUnsettled = errors.New("core: GeneralCommissioning: the arming fabric's row was pending; the new fail-safe context removed the fabric or could not settle its row")
 
 // errGencommClosed answers an arm once the server is closed
-// ([GeneralCommissioning.Close]): the node is stopping, and a fail-safe
+// ([FailSafeControl.Close]): the node is stopping, and a fail-safe
 // armed then would outlive the expiry its stop ran. The IM layer answers
 // it as FAILURE.
 var errGencommClosed = errors.New("core: GeneralCommissioning: closed, the node is stopping")

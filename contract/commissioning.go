@@ -59,7 +59,10 @@ func CommissioningSessionFromContext(ctx context.Context) CommissioningSession {
 // ([CommissioningSessions]); the server keeps the first port it is given
 // for its lifetime — the same port again is a no-op, another one is
 // [ErrCommissioningSessionsAttached] — so no later caller detaches what
-// closes the commissioning channel's sessions.
+// closes the commissioning channel's sessions. "The same" is equality of
+// the two interface values: a port of a type that is not comparable (a
+// struct with a func, slice or map field) is never the same, so pass a
+// pointer, as the bridge does.
 type GeneralCommissioningServer interface {
 	AttachCommissioningSessions(s CommissioningSessions) error
 }

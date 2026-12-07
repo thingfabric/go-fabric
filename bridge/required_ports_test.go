@@ -280,3 +280,28 @@ func TestARefusedStartLeavesThePortsAttachable(t *testing.T) {
 		t.Fatalf("attach after Start = %v, want ErrRequiredPortFixed", err)
 	}
 }
+
+// TestCommissioningWindowIsFixedFromStart (Fable W6 H2): the commissioning
+// window is optional, but from Start on it is fixed as a required port
+// is — neither detached nor replaced — so GeneralCommissioning's CASE-steal
+// guard, the end of the window after CommissioningComplete and the
+// attempt count keep reading the window the node wired.
+func TestCommissioningWindowIsFixedFromStart(t *testing.T) {
+	t.Parallel()
+	r := newPortRig(t)
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	if err := r.b.AttachCommissioningWindow(w); err != nil {
+		t.Fatalf("attach before Start: %v", err)
+	}
+	if err := r.b.Start(t.Context()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	for _, other := range []*bridge.CommissioningWindow{nil, bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})} {
+		if err := r.b.AttachCommissioningWindow(other); !errors.Is(err, bridge.ErrRequiredPortFixed) {
+			t.Fatalf("attach %p after Start = %v, want ErrRequiredPortFixed", other, err)
+		}
+	}
+	if got := r.b.CommissioningWindow(); got != w {
+		t.Fatalf("window after the refused attaches = %p, want the one attached before Start %p", got, w)
+	}
+}

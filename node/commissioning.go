@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -107,34 +106,25 @@ type commissioningHost struct {
 // wireCommissioningWindow builds the window, gives it to the bridge and the
 // cluster, and installs the hooks. Called once the session manager and the
 // configured PASE provider exist.
-func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store.Fabrics) {
-	window := bridge.NewCommissioningWindow()
-	h.br.AttachCommissioningWindow(window)
-	admin := h.root.AdministratorCommissioning
-	admin.SetController(window)
-	admin.SetIsFailSafeArmed(h.root.GeneralCommissioning.FailSafeArmed)
-	admin.SetVendorIDResolver(func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
-		rec, err := st.GetFabric(ctx, fabricIndex)
-		if err != nil {
-			return 0
-		}
-		return rec.VendorID
+func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store.Fabrics) error {
+	// The window's link to the fail-safe is its configuration; the window
+	// and AdministratorCommissioning's controller are attached once.
+	window := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{
+		FailSafeChecker: h.root.GeneralCommissioning,
+		FailSafeExpirer: h.root.failSafe,
 	})
-	h.fabrics = &fabricCountCache{
-		list: func(ctx context.Context) (int, error) {
-			recs, err := st.ListFabrics(ctx)
-			return len(recs), err
-		},
-		armed: h.root.GeneralCommissioning.FailSafeArmed,
+	if err := h.br.AttachCommissioningWindow(window); err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
 	}
+	if err := h.root.AdministratorCommissioning.AttachWindowController(window); err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
+	}
+	h.fabrics = h.root.fabrics
 	fabrics := h.fabrics.count
-	admin.SetFabricCounter(fabrics)
 	window.SetFabricCounter(fabrics)
 	h.br.SetFabricCounter(fabrics)
 	h.fabricCount = fabrics
 
-	window.SetFailSafeChecker(h.root.GeneralCommissioning)
-	window.SetFailSafeExpirer(h.root.failSafe)
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
 	window.SetPaseVerifierInstaller(h)
@@ -155,6 +145,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 			h.reopenIfDecommissioned(ctx, st) //nolint:contextcheck // as above
 		}
 	})
+	return nil
 }
 
 // transition is the facade's handling of a window transition: the PASE

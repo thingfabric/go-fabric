@@ -32,3 +32,18 @@ func SkipRequiredPortCheck(b *Bridge) { skipRequiredPortCheck(b) }
 func SessionSubject(b *Bridge, sessionID datatype.SessionID) contract.Subject {
 	return b.sessionSubject(sessionID, true)
 }
+
+// SetFailSafeCheckerForTest and SetFailSafeExpirerForTest replace the
+// window's link to the fail-safe that its construction fixes
+// ([CommissioningWindowConfig]), for the tests that swap it on one window.
+func (w *CommissioningWindow) SetFailSafeCheckerForTest(c FailSafeChecker) {
+	w.mu.Lock()
+	w.failSafeChecker = c
+	w.mu.Unlock()
+}
+
+func (w *CommissioningWindow) SetFailSafeExpirerForTest(e FailSafeExpirer) {
+	w.mu.Lock()
+	w.failSafeExpirer = e
+	w.mu.Unlock()
+}

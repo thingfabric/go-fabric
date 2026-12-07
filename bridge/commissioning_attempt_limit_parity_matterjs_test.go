@@ -59,13 +59,19 @@ func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900,
 	})
-	r := &attemptRig{b: b, gc: gc, fs: gcRole.Control(), w: NewCommissioningWindow(), ac: core.NewAdministratorCommissioning(), m: &recordingMetrics{}}
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &attemptRig{b: b, gc: gc, fs: gcRole.Control(), w: NewCommissioningWindow(CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()}), ac: ac, m: &recordingMetrics{}}
 	b.AttachMetrics(r.m)
 	mustAttachRoot(t, b, []contract.ClusterServer{gc})
-	r.w.SetFailSafeChecker(gc)
-	r.w.SetFailSafeExpirer(gcRole.Control())
-	b.AttachCommissioningWindow(r.w)
-	r.ac.SetController(r.w)
+	if err := b.AttachCommissioningWindow(r.w); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ac.AttachWindowController(r.w); err != nil {
+		t.Fatal(err)
+	}
 	return r
 }
 
@@ -342,7 +348,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			}
 			// node.Node's stop: the server closes, then the fail-safe
 			// expires (DeviceCommissioner.ts:361-374 closes the window first).
-			if err := r.gc.Close(context.Background()); err != nil {
+			if err := r.fs.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			r.fs.ExpireFailSafe(context.Background())

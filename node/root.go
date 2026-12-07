@@ -100,6 +100,10 @@ type RootClusters struct {
 	// expiries, the PASE arm and the terms reset are the node's, no
 	// method of a server a host reaches.
 	failSafe *mattercore.FailSafeControl
+	// fabrics is the node's count of its fabrics (fabricCountCache),
+	// AdministratorCommissioning's FabricCounter, shared with the
+	// commissioning window and the bridge.
+	fabrics *fabricCountCache
 	// bootReason is the GeneralDiagnostics BootReason of this start
 	// (startBootReason).
 	bootReason uint8
@@ -244,7 +248,6 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
-	role.opCreds = r.OperationalCredentials
 
 	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
 	if cfg.OTA != nil {
@@ -297,7 +300,29 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("root descriptor: %w", err)
 	}
-	r.AdministratorCommissioning = mattercore.NewAdministratorCommissioningWith(mattercore.AdministratorCommissioningConfig{BasicCommissioning: cfg.Commissioning.BasicCommissioning})
+	// The node's count of its fabrics, shared by AdministratorCommissioning,
+	// the commissioning window and the bridge (wireCommissioningWindow).
+	r.fabrics = &fabricCountCache{
+		list: func(ctx context.Context) (int, error) {
+			recs, err := d.st.ListFabrics(ctx)
+			return len(recs), err
+		},
+		armed: generalCom.FailSafeArmed,
+	}
+	if r.AdministratorCommissioning, err = mattercore.NewAdministratorCommissioning(mattercore.AdministratorCommissioningConfig{
+		BasicCommissioning: cfg.Commissioning.BasicCommissioning,
+		FailSafeArmed:      generalCom.FailSafeArmed,
+		VendorIDResolver: func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
+			rec, err := d.st.GetFabric(ctx, fabricIndex)
+			if err != nil {
+				return 0
+			}
+			return rec.VendorID
+		},
+		FabricCounter: r.fabrics.count,
+	}); err != nil {
+		return nil, fmt.Errorf("administrator commissioning: %w", err)
+	}
 	if r.TimeSynchronization, err = d.timeSynchronization(cfg, r.GeneralDiagnostics); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
 		return nil, err
 	}
@@ -784,8 +809,6 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole
 type failSafeRole struct {
 	// ctl is the fail-safe's control, bound by NewGeneralCommissioning.
 	ctl *mattercore.FailSafeControl
-	// opCreds is the root's OperationalCredentials.
-	opCreds *mattercore.OperationalCredentials
 	// wifi is the root's Wi-Fi NetworkCommissioning; nil without Wi-Fi.
 	wifi *mattercore.WiFiNetworkCommissioning
 	// participants are the topology's fail-safe participants (failsafe.go).
@@ -801,25 +824,26 @@ var _ mattercore.FailSafeContext = (*failSafeRole)(nil)
 func (r *failSafeRole) BindFailSafe(c *mattercore.FailSafeControl) { r.ctl = c }
 
 // FailSafeStarting implements [mattercore.FailSafeContext]:
-// OperationalCredentials.PrepareFreshFailSafe.
+// OperationalCredentials' pending state, through the control
+// (FailSafeControl.PrepareCredentials).
 func (r *failSafeRole) FailSafeStarting(ctx context.Context) []datatype.FabricIndex {
 	if r.without.has(failSafeHookStarting) {
 		return nil
 	}
-	return r.opCreds.PrepareFreshFailSafe(ctx)
+	return r.ctl.PrepareCredentials(ctx)
 }
 
 // FailSafeCommit implements [mattercore.FailSafeContext]: the Wi-Fi network
 // list, when the node has one, then the fabric row
-// (OperationalCredentials.CommitFailSafe).
+// (FailSafeControl.CommitCredentials).
 func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	switch {
 	case r.without.has(failSafeHookCommit):
 		complete(nil)
 	case r.wifi != nil:
-		wifiFailSafeCommit(r.opCreds, r.wifi)(ctx, complete)
+		wifiFailSafeCommit(r.ctl, r.wifi)(ctx, complete)
 	default:
-		r.opCreds.CommitFailSafe(ctx, complete)
+		r.ctl.CommitCredentials(ctx, complete)
 	}
 }
 
@@ -829,7 +853,7 @@ func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit 
 func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSafeExpiry) {
 	fi := expiredFabric(e)
 	if !r.without.has(failSafeHookExpiry) {
-		r.opCreds.OnFailSafeExpiry(ctx, fi)
+		r.ctl.RollBackCredentials(ctx, fi)
 	}
 	if r.participants != nil {
 		r.participants(ctx, fi)
@@ -856,9 +880,9 @@ func expiredFabric(e mattercore.FailSafeExpiry) datatype.FabricIndex {
 
 // failSafeHooks names the paths of the node's fail-safe role
 // (failSafeRole) that clear the pending credential state:
-// CommissioningComplete's commit (CommitFailSafe, through
+// CommissioningComplete's commit (CommitCredentials, through
 // wifiFailSafeCommit on a Wi-Fi node), a fresh fail-safe's start
-// (PrepareFreshFailSafe) and the fail-safe's expiry (OnFailSafeExpiry).
+// (PrepareCredentials) and the fail-safe's expiry (RollBackCredentials).
 // Config.withoutFailSafeHooks, TESTING ONLY, leaves the named ones out.
 type failSafeHooks uint8
 
@@ -874,9 +898,9 @@ func (h failSafeHooks) has(hook failSafeHooks) bool { return h&hook != 0 }
 // node: the network list is stored, then the fabric row committed; a
 // fabric commit that fails writes the committed list back (review II,
 // R2-P2-store-01).
-func wifiFailSafeCommit(opCreds *mattercore.OperationalCredentials, wifiNC *mattercore.WiFiNetworkCommissioning) func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+func wifiFailSafeCommit(ctl *mattercore.FailSafeControl, wifiNC *mattercore.WiFiNetworkCommissioning) func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	return func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
-		opCreds.CommitFailSafe(ctx, func(commitFabric func(ctx context.Context) error) {
+		ctl.CommitCredentials(ctx, func(commitFabric func(ctx context.Context) error) {
 			complete(func(ctx context.Context) error {
 				restore, err := wifiNC.StoreNetworks(ctx)
 				if err != nil {

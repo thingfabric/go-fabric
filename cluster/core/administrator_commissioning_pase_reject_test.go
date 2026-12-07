@@ -48,7 +48,7 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 		t.Parallel()
 		ac := newAdmComm()
 		ctrl := &fakeWindowController{}
-		ac.SetController(ctrl)
+		ac.SetControllerForTest(ctrl)
 
 		// A bare context carries no fabric filter, so
 		// im.FabricFilterFromContext reports FabricIndex 0 — the PASE case.
@@ -66,7 +66,7 @@ func TestPin_OpenWindow_PaseReject(t *testing.T) {
 		t.Parallel()
 		ac := newAdmComm()
 		ctrl := &fakeWindowController{}
-		ac.SetController(ctrl)
+		ac.SetControllerForTest(ctrl)
 
 		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params()); err != nil {

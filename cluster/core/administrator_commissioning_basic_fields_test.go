@@ -30,7 +30,7 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	} {
 		ac := newBasicAdmComm()
 		ctrl := &fakeWindowController{}
-		ac.SetController(ctrl)
+		ac.SetControllerForTest(ctrl)
 		if _, err := ac.MatterInvoke(ctx, admCommCmdOpenBasicWindow, fields); err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -44,7 +44,7 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 		"nil params pointer":  (*core.OpenWindowParams)(nil),
 	} {
 		ac := newBasicAdmComm()
-		ac.SetController(&fakeWindowController{})
+		ac.SetControllerForTest(&fakeWindowController{})
 		if _, err := ac.MatterInvoke(ctx, admCommCmdOpenBasicWindow, fields); specserver.StatusOf(err) != im.StatusInvalidCommand {
 			t.Errorf("%s: %v, want InvalidCommand", name, err)
 		}

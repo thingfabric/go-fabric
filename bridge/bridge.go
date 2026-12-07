@@ -367,6 +367,8 @@ var (
 	// AttachCaseHandlerProvider — once [Bridge.Start] has begun: the run
 	// keeps the port Start checked, neither replaced nor removed; the call
 	// changes nothing. A failed Start gives the ports back to the host.
+	// [Bridge.AttachCommissioningWindow] answers it too: the window is
+	// optional, but fixed from Start on like a required port.
 	ErrRequiredPortFixed = errors.New("bridge: a required port cannot be replaced or removed once Start has begun")
 	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
 	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
@@ -2440,8 +2442,18 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 // [Bridge.WithdrawCommissioning], which take their parameters as
 // arguments rather than from this tracker.
 //
-// Pass nil to detach.
-func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
+// Pass nil to detach. From [Bridge.Start] on the window is fixed, as a
+// required port is: the call returns [ErrRequiredPortFixed] and changes
+// nothing, so no caller that reaches the running bridge detaches the
+// window GeneralCommissioning's CASE-steal guard, the end of the window
+// after CommissioningComplete and the attempt count read (Fable W6 H2).
+func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
+	b.mu.RLock()
+	fixed := b.requiredPortFixedLocked()
+	b.mu.RUnlock()
+	if fixed {
+		return ErrRequiredPortFixed
+	}
 	if w != nil {
 		w.SetClock(b.clk())
 		w.setLogger(b.logger)
@@ -2451,6 +2463,13 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 		w.setSessionOwner(b.closePASESessionsOnRevoke)
 	}
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		if w != nil {
+			w.setSessionOwner(nil) // Start began since the check above
+		}
+		return ErrRequiredPortFixed
+	}
 	previous := b.commissioningWindow
 	b.commissioningWindow = w
 	b.attemptWindow.Store(w)
@@ -2478,6 +2497,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 			}
 		})
 	}
+	return nil
 }
 
 // CommissioningWindow returns the attached window tracker or nil
@@ -2524,9 +2544,12 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // implement [AdminEntrySource] and [AdminEntryReporter], which the bridge
 // connects so the Administer entry AddNOC installs is reported as an ACL
 // change — one registration of the bridge's, replaced by a later attach;
-// one that does not is an error too. On an error nothing is attached:
+// one that does not is an error too. On an error no server is published:
 // every capability check runs before the first server is touched, and the
-// port is attached before anything else is wired.
+// port is attached before anything else is wired. With several
+// GeneralCommissioning servers among servers the port is attached to each
+// in turn, so a refusal by a later one leaves the earlier ones holding
+// the port (Fable W6 R2).
 func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
 	gcs, err := rootGeneralCommissioning(cp)

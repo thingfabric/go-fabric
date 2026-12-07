@@ -130,14 +130,14 @@ type OperationalCredentials struct {
 	// UpdateFabricLabel from its LabelConflict check to its write
 	// (R4-conc-4053), SetVIDVerificationStatement from its read of the
 	// fabric to its write (R3-conc-3056), the
-	// fail-safe's commit ([OperationalCredentials.CommitFailSafe]) and
-	// its rollback ([OperationalCredentials.OnFailSafeExpiry]): a fail-safe
+	// fail-safe's commit ([FailSafeControl.CommitCredentials]) and
+	// its rollback ([FailSafeControl.RollBackCredentials]): a fail-safe
 	// that ends while a NOC command is between its fail-safe check and its
 	// last write waits for the command and then rolls its row back (review
 	// II, R2-P1-core-03), and a removal never lands between a command's
 	// writes. matter.js runs all of them on one thread. It is taken before
 	// GeneralCommissioning's lock, never under it — CommissioningComplete
-	// takes it first, through CommitFailSafe — and before mu. Hooks that
+	// takes it first, through commitFailSafe — and before mu. Hooks that
 	// report a removal or an update of the rollback and of RemoveFabric run
 	// after it is released.
 	nocMu sync.Mutex
@@ -246,8 +246,8 @@ func (o *OperationalCredentials) OnFabricRemoved(fn func(ctx context.Context, fa
 // the leaving event, the flush of every session's subscriptions, then the
 // delete (packages/protocol/src/fabric/Fabric.ts:447-457 at db021da0;
 // BasicInformationServer.ts:175, :186-188 emits Leave on it). A fail-safe's
-// revert of an AddNOC deletes without leaving (FailsafeContext.ts:271-274,
-// :310) and does not run it.
+// revert of an AddNOC deletes without leaving (FailsafeContext.ts:276-279,
+// :313-315 at db91886c) and does not run it.
 //
 // Delivery, panic policy and order are [OperationalCredentials.OnFabricRemoved]'s:
 // inline, in registration order, the node facade's callback first; a
@@ -586,9 +586,9 @@ type OpcredsConfig struct {
 	// installation before a rollback's removal of it (review II,
 	// R4-conc-4054, decision 660): it must not call
 	// [OperationalCredentials.RemoveFabric],
-	// [OperationalCredentials.PrepareFreshFailSafe],
-	// [OperationalCredentials.CommitFailSafe] or
-	// [OperationalCredentials.OnFailSafeExpiry], which take that lock and
+	// [FailSafeControl.PrepareCredentials],
+	// [FailSafeControl.CommitCredentials] or
+	// [FailSafeControl.RollBackCredentials], which take that lock and
 	// would wait for it forever.
 	OnFabricInstalled func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)
 	// FailSafe is the control of the node's fail-safe ([FailSafeControl]),
@@ -609,8 +609,9 @@ type OpcredsConfig struct {
 	// "Successful operation of [AddNOC] SHALL also re-arm the fail-safe in
 	// such a way that the new fabric is the failsafe fabric." Both
 	// references do it inside the cluster — chip
-	// OperationalCredentialsCluster.cpp:526 SetAddNocCommandInvoked and
-	// matter.js FailsafeContext.ts:252-260 — and both can therefore keep
+	// OperationalCredentialsCluster.cpp:558 SetAddNocCommandInvoked at
+	// 6170af84 and matter.js packages/protocol/src/common/
+	// FailsafeContext.ts:255-264 at db91886c — and both can therefore keep
 	// CommissioningComplete's ownership check as plain equality.
 	FailSafe *FailSafeControl
 	// OnFabricWithdraw, when non-nil, receives the (compressedID,
@@ -620,9 +621,9 @@ type OpcredsConfig struct {
 	// From UpdateNOC it runs under the server's NOC lock, as
 	// OnFabricInstalled does (review II, R4-conc-4054, decision 660): it
 	// must not call [OperationalCredentials.RemoveFabric],
-	// [OperationalCredentials.PrepareFreshFailSafe],
-	// [OperationalCredentials.CommitFailSafe] or
-	// [OperationalCredentials.OnFailSafeExpiry]. Its run for a rolled-back
+	// [FailSafeControl.PrepareCredentials],
+	// [FailSafeControl.CommitCredentials] or
+	// [FailSafeControl.RollBackCredentials]. Its run for a rolled-back
 	// UpdateNOC comes after the lock is released.
 	OnFabricWithdraw func(ctx context.Context, compressedID [8]byte, nodeID datatype.NodeID)
 	// Logger receives the server's diagnostics; nil is slog.Default().
@@ -680,6 +681,12 @@ func NewOperationalCredentials(s StoreFacade, cfg OpcredsConfig) (*OperationalCr
 	}
 	if err := o.rollbackPendingAtStart(ctx); err != nil {
 		return nil, fmt.Errorf("core: OperationalCredentials: roll back the commissioning a restart interrupted: %w", err)
+	}
+	// The control starts, commits and rolls back this server's pending
+	// state: the role reaches it there, a host through the node's root
+	// does not (Fable W6 H1).
+	if err := cfg.FailSafe.bindCredentials(o); err != nil {
+		return nil, err
 	}
 	return o, nil
 }
@@ -761,9 +768,9 @@ func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 // `IsFailSafeArmed(commandObj->GetAccessingFabricIndex())`, FailSafeContext.h:76-79.
 // matter.js checks the armed state only (OperationalCredentialsServer.ts:602-604,
 // the DeviceCommissioner's one failsafeContext; Ahead-of-matter.js row
-// in notes/parity/by_design.md). Nil port: always — chip's guard is
-// unconditional, and the control is required at construction (review II,
-// W2-sec-06; #64).
+// in notes/parity/by_design.md). There is no unguarded case: chip's guard
+// is unconditional, and the control is required at construction (review
+// II, W2-sec-06; #64).
 func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 	accessing := contract.SubjectOf(ctx).Fabric
 	return !FailSafeArmedFor(o.failSafe.FailSafeFabric, accessing)
@@ -781,9 +788,9 @@ func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 // From UpdateNOC the callbacks run under the server's NOC lock, as
 // OnFabricInstalled does (review II, R4-conc-4054, decision 660): they
 // must not call [OperationalCredentials.RemoveFabric],
-// [OperationalCredentials.PrepareFreshFailSafe],
-// [OperationalCredentials.CommitFailSafe] or
-// [OperationalCredentials.OnFailSafeExpiry]. Their run for a rolled-back
+// [FailSafeControl.PrepareCredentials],
+// [FailSafeControl.CommitCredentials] or
+// [FailSafeControl.RollBackCredentials]. Their run for a rolled-back
 // UpdateNOC comes after the lock is released.
 //
 // Delivery, panic policy and order are [OperationalCredentials.OnFabricRemoved]'s:
@@ -828,19 +835,15 @@ func (o *OperationalCredentials) clearPendingState() {
 	o.pendingFabric = 0
 }
 
-// ClearPendingState resets all FailSafe-window-scoped state on this
-// OpCreds instance. Called by GeneralCommissioning every time
-// ArmFailSafe arms (or re-arms) the FailSafe window — Matter §11.10.6.2
-// + matter.js OperationalCredentialsServer.ts requires the
-// FailSafeContext to surface a fresh state for every new commissioning
-// attempt, so Apple's multi-admin "SystemCommissioner" flow (a second
-// csrRequest is the server's reading of + AddTrustedRootCertificate + AddNOC sequence on the same
-// CASE session after the iPhone fabric has been installed) does not
-// trip on stale `pendingFabric` / `pendingTrustRoot` state carried from
-// the previous arm.
-//
-// Acquires the cluster lock so callers do not need to coordinate with
-// the read-side. Safe to invoke even when no pending state exists.
+// prepareFreshFailSafe resets the fail-safe-scoped state of this server
+// for a fresh fail-safe ([FailSafeControl.PrepareCredentials], the role's
+// [FailSafeContext].FailSafeStarting): Matter §11.10.6.2 and matter.js
+// OperationalCredentialsServer.ts require a fresh fail-safe context for
+// every commissioning attempt, so Apple's multi-admin "SystemCommissioner"
+// flow (a second CSRRequest + AddTrustedRootCertificate + AddNOC on the
+// same CASE session after the iPhone fabric is installed) does not trip
+// on the pendingFabric / pendingTrustRoot of the previous arm. It takes
+// the cluster lock itself.
 //
 // A row still pending when a fresh fail-safe starts is no NOC command's
 // of the new one: an earlier end could not roll it back. It is rolled back
@@ -848,26 +851,15 @@ func (o *OperationalCredentials) clearPendingState() {
 // guard, its conflict check and an UpdateNOC's prior values see the table
 // as it is once that landed (review II, R2-P1-rw-01) — and reported as the
 // fail-safe's end reports it. One that does not land stays pending for the
-// next end, CommissioningComplete's commit or the next start.
-//
-// The node runs it before the arm is recorded, as
-// [OperationalCredentials.PrepareFreshFailSafe]; called as the post-arm
-// hook its rollback can remove
-// the fabric the fail-safe was just armed for.
-func (o *OperationalCredentials) ClearPendingState() {
-	_ = o.PrepareFreshFailSafe(context.Background())
-}
-
-// PrepareFreshFailSafe is [OperationalCredentials.ClearPendingState] for
-// [FailSafeContext].FailSafeStarting: it runs before a fresh arm
-// is recorded and returns the fabrics a fail-safe must not be armed for —
+// next end, CommissioningComplete's commit or the next start. It runs
+// before the arm is recorded and returns the fabrics a fail-safe must not be armed for —
 // those whose pending AddNOC it rolled back, which it removed (review II,
 // R2-P2-dr-noc-04), and those whose pending row it could not roll back,
 // which stay pending: an arm for one would arm a fail-safe over a row no
 // NOC command of it wrote, which its CommissioningComplete could not
 // truthfully complete (review II, R2-P2-rr-dev-01). The arm of such a
 // fabric's administrator arms nothing.
-func (o *OperationalCredentials) PrepareFreshFailSafe(ctx context.Context) (removedFabrics []datatype.FabricIndex) {
+func (o *OperationalCredentials) prepareFreshFailSafe(ctx context.Context) (removedFabrics []datatype.FabricIndex) {
 	o.nocMu.Lock()
 	o.mu.Lock()
 	o.clearPendingState()
@@ -881,8 +873,9 @@ func (o *OperationalCredentials) PrepareFreshFailSafe(ctx context.Context) (remo
 	return append(removedFabrics, unsettled...)
 }
 
-// CommitFailSafe is the durable commit of CommissioningComplete
-// ([FailSafeContext].FailSafeCommit). It runs complete with the
+// commitFailSafe is the durable commit of CommissioningComplete
+// ([FailSafeControl.CommitCredentials], the role's
+// [FailSafeContext].FailSafeCommit). It runs complete with the
 // NOC commands, RemoveFabric and the fail-safe's rollback held off, and
 // hands it commit: CommitFabric of the row this fail-safe's AddNOC or
 // UpdateNOC wrote, in one atomic write — the last fallible write of the
@@ -894,7 +887,7 @@ func (o *OperationalCredentials) PrepareFreshFailSafe(ctx context.Context) (remo
 // remove it — and the CSR key and pending root go. Mirrors matter.js
 // FailsafeContext.completeCommission, which persists the fabric and
 // closes the context (FailsafeContext.ts:141-143, :155 at db021da0).
-func (o *OperationalCredentials) CommitFailSafe(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+func (o *OperationalCredentials) commitFailSafe(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	var added, updated []store.FabricRecord
 	o.nocMu.Lock()
 	complete(func(ctx context.Context) error {
@@ -906,7 +899,7 @@ func (o *OperationalCredentials) CommitFailSafe(ctx context.Context, complete fu
 	o.reportRolledBack(ctx, added, updated)
 }
 
-// commitLocked is CommitFailSafe's commit; nocMu is held. It returns the
+// commitLocked is commitFailSafe's commit; nocMu is held. It returns the
 // other rows it rolled back, for reportRolledBack.
 //
 // It commits pendingFabric's row and, when that is not the accessing
@@ -948,15 +941,16 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	return added, updated, nil
 }
 
-// OnFailSafeExpiry is the explicit cluster-level FailSafe-expiry handler.
+// onFailSafeExpiry is the cluster-level fail-safe expiry handler
+// ([FailSafeControl.RollBackCredentials]).
 // When the FailSafe ends without a CommissioningComplete — its timer, a
 // disarm — the fail-safe context goes (the CSR key, the pending root,
 // pendingFabric) and every fabric row the store lists as pending is rolled
 // back (owner decision 36).
 //
-// The node's [FailSafeContext].FailSafeExpired calls it. It is also safe to call from any other expiry path — it is idempotent
-// and acquires its own lock.
-func (o *OperationalCredentials) OnFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) {
+// The node's [FailSafeContext].FailSafeExpired reaches it through the
+// control. It is idempotent and acquires its own lock.
+func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) {
 	o.lockNOCForRollback()
 	o.mu.Lock()
 	o.clearPendingState()

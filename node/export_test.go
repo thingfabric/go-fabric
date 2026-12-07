@@ -128,3 +128,11 @@ func FloodCallbacks(n *Node, k int) {
 // CallbacksDropped is the number of callbacks n's queue dropped at its
 // bound.
 func CallbacksDropped(n *Node) uint64 { return n.callbacks.Dropped() }
+
+// RollBackCredentials runs OperationalCredentials' part of the fail-safe's
+// expiry through the node's control (FailSafeControl.RollBackCredentials),
+// as the role does, for the tests that roll the pending state back without
+// arming a fail-safe.
+func RollBackCredentials(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) {
+	n.root.failSafe.RollBackCredentials(ctx, fabricIndex)
+}

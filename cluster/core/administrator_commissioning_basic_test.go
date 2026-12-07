@@ -28,7 +28,7 @@ import (
 // PASE server from the node's own passcode, DeviceCommissioner.ts:130-137).
 
 func newBasicAdmComm() *core.AdministratorCommissioning {
-	return core.NewAdministratorCommissioningWith(core.AdministratorCommissioningConfig{BasicCommissioning: true})
+	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{BasicCommissioning: true})
 }
 
 func TestAdmComm_Basic_FeatureMapAdvertisesBC(t *testing.T) {
@@ -50,8 +50,8 @@ func TestAdmComm_Basic_OpenBasicWindow_ForwardsABasicWindow(t *testing.T) {
 	t.Parallel()
 	ac := newBasicAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
-	ac.SetVendorIDResolver(func(context.Context, datatype.FabricIndex) datatype.VendorID { return 0xFFF1 })
+	ac.SetControllerForTest(ctrl)
+	ac.SetVendorIDResolverForTest(func(context.Context, datatype.FabricIndex) datatype.VendorID { return 0xFFF1 })
 	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenBasicWindow, admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 180}); err != nil {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)
@@ -68,21 +68,21 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 	req := admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 180}
 	// Over PASE (no fabric): PAKEParameterError, as OpenCommissioningWindow answers.
 	ac := newBasicAdmComm()
-	ac.SetController(&fakeWindowController{})
+	ac.SetControllerForTest(&fakeWindowController{})
 	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenBasicWindow, req); !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Errorf("over PASE: %v, want ErrAdmCommPakeParameter", err)
 	}
 	// An administrator's open enhanced window: Busy
 	// (AdministratorCommissioningServerTest.ts:457-463 at db021da0).
 	ac = newBasicAdmComm()
-	ac.SetController(&fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2}})
+	ac.SetControllerForTest(&fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2}})
 	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("window open: %v, want ErrAdmCommBusy", err)
 	}
 	// An armed fail-safe: Busy.
 	ac = newBasicAdmComm()
-	ac.SetController(&fakeWindowController{})
-	ac.SetIsFailSafeArmed(func() bool { return true })
+	ac.SetControllerForTest(&fakeWindowController{})
+	ac.SetIsFailSafeArmedForTest(func() bool { return true })
 	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("fail-safe armed: %v, want the Busy failure", err)
 	}
@@ -92,7 +92,7 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 	}
 	// Malformed fields: InvalidCommand.
 	ac = newBasicAdmComm()
-	ac.SetController(&fakeWindowController{})
+	ac.SetControllerForTest(&fakeWindowController{})
 	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), admCommCmdOpenBasicWindow, "not a request"); specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Errorf("malformed fields: %v, want InvalidCommand", err)
 	}

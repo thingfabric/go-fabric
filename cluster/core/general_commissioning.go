@@ -335,18 +335,19 @@ type FailSafeExpiry struct {
 // port again is a no-op, another port — or nil — is
 // [contract.ErrCommissioningSessionsAttached] resp. an error, and the
 // attached one stays, so no later caller detaches the close of the
-// commissioning channel's sessions.
+// commissioning channel's sessions. A port of a type that is not
+// comparable is never the same port: a second attach of one is refused.
 func (g *GeneralCommissioning) AttachCommissioningSessions(s contract.CommissioningSessions) error {
 	if s == nil {
 		return errors.New("core: GeneralCommissioning: AttachCommissioningSessions: nil port")
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	switch g.sessions {
-	case nil:
+	switch {
+	case g.sessions == nil:
 		g.sessions = s
 		return nil
-	case s:
+	case samePort(g.sessions, s):
 		return nil
 	default:
 		return contract.ErrCommissioningSessionsAttached
@@ -391,11 +392,14 @@ type expiryHook func(ctx context.Context, fabricIndex datatype.FabricIndex) (clo
 // and calls the result without it.
 func (g *GeneralCommissioning) failSafeExpiryHooksLocked(e FailSafeExpiry) expiryHook {
 	role, sessions := g.failSafeCtx, g.sessions
-	return func(ctx context.Context, _ datatype.FabricIndex) []datatype.SessionID {
-		role.FailSafeExpired(ctx, e)
+	return func(ctx context.Context, _ datatype.FabricIndex) (closed []datatype.SessionID) {
+		// The sessions close even when the role panics — its participants
+		// are host code — so no PASE session keeps its implicit Administer
+		// past the fail-safe's end (Fable W6 R3). The panic goes on after.
 		if sessions != nil {
-			return sessions.CloseFailSafeSessions(ctx)
+			defer func() { closed = sessions.CloseFailSafeSessions(ctx) }()
 		}
+		role.FailSafeExpired(ctx, e)
 		return nil
 	}
 }
@@ -701,7 +705,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		// path the timeout fires: chip's GeneralCommissioningCluster.cpp:429-432
 		// (ForceFailSafeTimerExpiry) routes into FailSafeContext.cpp:66-76,
 		// which performs the full cleanup (RevertPendingOpCerts + drop the
-		// pending fabric). Without firing onFailSafeExpired here a disarm
+		// pending fabric). Without the role's FailSafeExpired here a disarm
 		// would leak a half-installed NOC: AddNOC's pending fabric is never
 		// rolled back, so a re-pair attempt collides with the orphaned entry.
 		wasArmed, expiredFabric, expiry := g.failSafeArmed, g.failSafeFabricIndex, g.expiryLocked()
@@ -737,7 +741,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 			g.dataVersion.Bump()
 		}
 		// Release the cluster lock before firing the hook so
-		// OpCreds.OnFailSafeExpiry (which acquires its own lock to perform
+		// OperationalCredentials' rollback (FailSafeControl.RollBackCredentials, which acquires its own lock to perform
 		// the AddNOC rollback) runs without our mutex held — matching the
 		// timeout path in watchFailSafeExpiry.
 		var hook func(ctx context.Context, fabricIndex datatype.FabricIndex)
@@ -814,9 +818,9 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	g.startFailSafeWatchLocked(ctx, g.failSafeFabricIndex, g.failSafeExpiresAt)
 	// A new fail-safe context started before the arm was recorded
 	// (startFailSafeLocked, the role's FailSafeStarting), as matter.js
-	// GeneralCommissioningServer.ts:90-100 at db021da0 creates a new
-	// ServerNodeFailsafeContext for an arm while disarmed and extends the
-	// one in force otherwise.
+	// GeneralCommissioningServer.ts:90-116 at db91886c extends the one in
+	// force (:90-95) and otherwise creates a new ServerNodeFailsafeContext
+	// (:101-107) and begins the timed commissioning (:113).
 	g.mu.Unlock()
 	unlocked = true
 	return ArmFailSafeResponse{ErrorCode: CommissioningErrorOK}, nil
@@ -852,7 +856,7 @@ func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fab
 	go g.watchFailSafeExpiry(ctx, fabricIndex, w)
 }
 
-// Close ends the fail-safe's expiry watcher and waits for every expiry
+// close ends the fail-safe's expiry watcher and waits for every expiry
 // rollback in flight — OperationalCredentials' rollback, the participants',
 // the PASE close — until it returns or ctx ends, which is the error; from
 // then on no deadline expires the fail-safe. The node calls it when it
@@ -863,8 +867,10 @@ func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fab
 // calls it alone leaves uncommitted is rolled back by the next start. From
 // Close on no arm is taken — ArmFailSafe and the internal arms answer
 // FAILURE — so the node closes the server before it expires the fail-safe
-// at its stop. It may be called again after an error.
-func (g *GeneralCommissioning) Close(ctx context.Context) error {
+// at its stop. It may be called again after an error. The role reaches it
+// through [FailSafeControl.Close]; it is no method a host reaches through
+// the node's root (Fable W6 H3).
+func (g *GeneralCommissioning) close(ctx context.Context) error {
 	g.mu.Lock()
 	g.closed = true
 	g.stopFailSafeWatchLocked()
@@ -900,7 +906,7 @@ func (g *GeneralCommissioning) stopFailSafeWatchLocked() {
 }
 
 // watchFailSafeExpiry blocks until w's timer fires (or w is stopped, or
-// ctx is cancelled) and fires onFailSafeExpired iff the fail-safe is
+// ctx is cancelled) and runs the expiry (the role's FailSafeExpired) iff the fail-safe is
 // still armed and due at that moment. Runs in the one goroutine
 // [GeneralCommissioning.startFailSafeWatchLocked] starts per window.
 func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIndex datatype.FabricIndex, w *failSafeWatch) {
@@ -1027,7 +1033,7 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 	// The durable commit holds off what it must not interleave with — the
 	// NOC commands, RemoveFabric, the fail-safe's rollback — before this
 	// cluster's lock is taken, so the lock order is the commit's, then
-	// g.mu (OperationalCredentials.CommitFailSafe).
+	// g.mu (FailSafeControl.CommitCredentials).
 	//
 	// A window past its deadline whose watcher has not run yet is expired
 	// first, its rollback run by this command, as an arm does
@@ -1225,8 +1231,8 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	if seconds == 0 {
 		// A zero-second arm is a DISARM request, a pure state reset: it
 		// does NOT run the arm logic below (now+0 is immediately expired,
-		// so watchFailSafeExpiry would fire onFailSafeExpired at once) and
-		// does NOT fire onFailSafeExpired — a caller inside that hook would
+		// so watchFailSafeExpiry would run the expiry at once) and does NOT
+		// run the role's FailSafeExpired — a caller inside that hook would
 		// otherwise re-enter it without end. The wire
 		// ArmFailSafe(ExpiryLengthSeconds=0) in handleArmFailSafe and
 		// ExpireFailSafe are the disarms that roll the window back.
@@ -1256,7 +1262,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	// The settle and the fresh start release the lock around the hooks they
 	// run and hold it again on return, on a panic of a hook too; this guard
 	// frees it then, as handleArmFailSafe's does, while every return below
-	// unlocks before the post-arm hook (review II, R2-P2-rr-dev-03).
+	// unlocks before it returns (review II, R2-P2-rr-dev-03).
 	unlocked := false
 	defer func() {
 		if !unlocked {
@@ -1339,7 +1345,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 }
 
 // expireFailSafe expires an armed fail-safe at once, with the cleanup its
-// timeout runs (onFailSafeExpired: the pending NOC and fabric are rolled
+// timeout runs (the role's FailSafeExpired: the pending NOC and fabric are rolled
 // back), and does nothing when none is armed. RevokeCommissioning uses it
 // — Matter §11.19.8.3 step 1 expires the fail-safe, which matter.js
 // AdministratorCommissioningServer.revokeCommissioning does with

@@ -143,7 +143,8 @@ func (p commissioningSessions) EndCommissioning() {
 // CommissioningWindowOpen: ArmFailSafe over CASE answers
 // BusyWithOtherAdmin while a window is open and the fail-safe is not
 // armed — matter.js GeneralCommissioningServer.#armFailSafe consults
-// commissioner.windowStatus (9397828d, #4602). It reads the window
+// commissioner.windowStatus (GeneralCommissioningServer.ts:82-88 at
+// db91886c; introduced by 9397828d, #4602). It reads the window
 // without the bridge's lock: the server asks under its own.
 func (p commissioningSessions) CommissioningWindowOpen() bool {
 	w := p.b.attemptWindow.Load()

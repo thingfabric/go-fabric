@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -115,7 +116,7 @@ func before(s []string, a, b string) bool {
 func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 	t.Parallel()
 	control := reflect.TypeFor[*mattercore.FailSafeControl]()
-	for _, typ := range []reflect.Type{reflect.TypeFor[*mattercore.GeneralCommissioning](), reflect.TypeFor[*mattercore.OperationalCredentials]()} {
+	for _, typ := range []reflect.Type{reflect.TypeFor[*mattercore.GeneralCommissioning](), reflect.TypeFor[*mattercore.OperationalCredentials](), reflect.TypeFor[*mattercore.AdministratorCommissioning]()} {
 		for m := range typ.Methods() {
 			for i := range m.Type.NumOut() {
 				if m.Type.Out(i) == control {
@@ -125,8 +126,8 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 			if !strings.HasPrefix(m.Name, "Set") && !strings.HasPrefix(m.Name, "Attach") {
 				continue
 			}
-			if m.Name == "AttachCommissioningSessions" {
-				continue // attached once (contract.ErrCommissioningSessionsAttached)
+			if m.Name == "AttachCommissioningSessions" || m.Name == "AttachWindowController" {
+				continue // attached once (contract.ErrCommissioningSessionsAttached, mattercore.ErrWindowControllerAttached)
 			}
 			for i := 1; i < m.Type.NumIn(); i++ {
 				if k := m.Type.In(i).Kind(); k == reflect.Func || k == reflect.Interface {
@@ -136,7 +137,28 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 		}
 	}
 
+	// The fail-safe's operations a host could drive through the root's
+	// servers or the bridge's window are the control's or the
+	// construction's (wave v0.36.0, A66; Fable W6 H1, H3).
+	for typ, names := range map[reflect.Type][]string{
+		reflect.TypeFor[*mattercore.GeneralCommissioning]():   {"Close"},
+		reflect.TypeFor[*mattercore.OperationalCredentials](): {"PrepareFreshFailSafe", "CommitFailSafe", "OnFailSafeExpiry", "ClearPendingState"},
+		reflect.TypeFor[*bridge.CommissioningWindow]():        {"SetFailSafeChecker", "SetFailSafeExpirer"},
+	} {
+		for _, name := range names {
+			if _, ok := typ.MethodByName(name); ok {
+				t.Errorf("%s.%s is exported: a host reaches the fail-safe through it", typ.Elem().Name(), name)
+			}
+		}
+	}
+
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
+	if err := n.Root().AdministratorCommissioning.AttachWindowController(n.Bridge().CommissioningWindow()); err != nil {
+		t.Fatalf("the node's own window again: %v, want nil", err)
+	}
+	if err := n.Root().AdministratorCommissioning.AttachWindowController(bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})); !errors.Is(err, mattercore.ErrWindowControllerAttached) {
+		t.Fatalf("a host's window controller: %v, want ErrWindowControllerAttached", err)
+	}
 	gc := n.Root().GeneralCommissioning
 	host := &hostSessions{}
 	if err := gc.AttachCommissioningSessions(host); !errors.Is(err, contract.ErrCommissioningSessionsAttached) {

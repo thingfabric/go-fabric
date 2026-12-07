@@ -35,7 +35,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			r.b.AttachCommissioningWindow(NewCommissioningWindow())
+			r.b.AttachCommissioningWindow(NewCommissioningWindow(CommissioningWindowConfig{}))
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchange), request, nil)
 			body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
@@ -69,7 +69,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			w := NewCommissioningWindow()
+			w := NewCommissioningWindow(CommissioningWindowConfig{})
 			if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 				t.Fatal(err)
 			}
@@ -84,7 +84,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			r.b.AttachCommissioningWindow(NewCommissioningWindow())
+			r.b.AttachCommissioningWindow(NewCommissioningWindow(CommissioningWindowConfig{}))
 			a := newPaseAdapterWithVerifier(t)
 			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			r.b.attachSharedPaseHandler(a)
@@ -120,7 +120,7 @@ func TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
-		r.b.AttachCommissioningWindow(NewCommissioningWindow())
+		r.b.AttachCommissioningWindow(NewCommissioningWindow(CommissioningWindowConfig{}))
 		r.b.mu.Lock()
 		r.b.sessionRegistry = paseListingRegistry{id: 9}
 		r.b.mu.Unlock()

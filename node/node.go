@@ -524,7 +524,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	if cm.RotatingDeviceID {
 		n.window.rotatingID = (&rotatingDeviceID{st: n.st, logger: n.logger}).next
 	}
-	wireCommissioningWindow(n.windowLife, n.window, n.st) //nolint:contextcheck // the window lives as long as the node: windowLife, not New's ctx
+	if err := wireCommissioningWindow(n.windowLife, n.window, n.st); err != nil { //nolint:contextcheck // the window lives as long as the node: windowLife, not New's ctx
+		return nil, err
+	}
 
 	// --- fabric hooks (main.go:362-414 at b4ea1f96^) ---------------------------------
 	// The host's observers run after each (observers.go).
@@ -1697,7 +1699,7 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	// A fail-safe rollback that began before the stop ends before the
 	// store goes (review II, R2-P2-stop-06); a ctx that ends first fails
 	// Stop, and the next Stop waits again.
-	if err := n.root.GeneralCommissioning.Close(ctx); err != nil {
+	if err := n.root.failSafe.Close(ctx); err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
 	brErr := n.br.Stop(ctx)
@@ -1756,7 +1758,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// arm — an administrator's over CASE above all — takes the fail-safe
 	// again between the expiry and the store's close (facade residual 2a);
 	// a Close that ctx ends is Close's error again in stopLocked.
-	_ = n.root.GeneralCommissioning.Close(ctx)
+	_ = n.root.failSafe.Close(ctx)
 	n.root.failSafe.ExpireFailSafe(context.WithoutCancel(ctx))
 	if n.root.OTARequestor != nil {
 		n.root.OTARequestor.Stop()
@@ -1881,14 +1883,16 @@ func (n *Node) LocalAddr() string { return n.br.LocalAddr() }
 // Root returns the root endpoint's servers, for a host to read them and
 // register its own callbacks beside the facade's (ADR 0018 decision 5):
 // each On… adds to the facade's registration, runs after it and cannot
-// remove it. The commissioning's safety is not among what a host can
-// replace: the fail-safe's rollback is the node's role, given to
-// GeneralCommissioning at construction (mattercore.FailSafeContext), the
-// fail-safe's operations are its control (mattercore.FailSafeControl),
-// which the node keeps, and the bridge's CommissioningSessions port stays
-// attached for the server's lifetime; GeneralCommissioning and
-// OperationalCredentials offer no setter that replaces a hook the facade
-// wired.
+// remove it. The fail-safe is not among what a host can replace or
+// drive: its rollback is the node's role, given to GeneralCommissioning at
+// construction (mattercore.FailSafeContext); its operations — the arms,
+// the expiries, the watcher's close and OperationalCredentials' start,
+// commit and rollback of the pending state — are its control
+// (mattercore.FailSafeControl), which the node keeps; the bridge's
+// CommissioningSessions port and AdministratorCommissioning's window
+// controller are attached once, and the commissioning window's link to
+// the fail-safe is its construction's. No server of the root offers a
+// setter that replaces a fail-safe hook the facade wired.
 func (n *Node) Root() *RootClusters { return n.root }
 
 // Aggregator returns the Aggregator endpoint's bridged-device set — nil

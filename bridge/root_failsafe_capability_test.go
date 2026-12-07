@@ -146,7 +146,7 @@ func TestRootGeneralCommissioningNeedsTheCapability(t *testing.T) {
 	if own.port.CommissioningWindowOpen() {
 		t.Fatal("the port reports a window open without a window")
 	}
-	w := NewCommissioningWindow()
+	w := NewCommissioningWindow(CommissioningWindowConfig{})
 	b.AttachCommissioningWindow(w)
 	if b.attemptWindow.Load() != w || own.port.CommissioningWindowOpen() != w.IsOpen() {
 		t.Fatal("the port does not read the window attached after it")
