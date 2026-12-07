@@ -37,8 +37,8 @@ the bridge's reporting rules.
    ("rich model, dumb bridge"); a host that re-derived them would re-derive
    them differently.
 
-2. **It is optional per endpoint, chosen by the host.** `levelcontrol.Config
-   .Transitions` and `light.ColorControlServerConfig.ManageTransitions` turn
+2. **It is optional per endpoint, chosen by the host.** `levelcontrol.PortConfig
+   .Transitions` and `light.Config.ManageTransitions` turn
    it on; left off, LevelControl keeps forwarding the commands (the device
    ramps natively) and ColorControl applies at once, as matter.js does
    without `managedTransitionTimeHandling`. The host's device is the only
