@@ -337,3 +337,9 @@ Volle Begründungen im B6-Bericht; Fable-Gegenlesung `fact-w4-b6.md` (2, 3, 13, 
 - **A32** BLE-ctx nur für `contract.BLEConnection` und btp-accept; `controller/ble.Connection` unverändert — gering.
 - **A33** `quiescecheck` prüft `MatterClose` (WithoutCancel als Auslöser verworfen: 15 Fehltreffer) — gering.
 - **Angehalten:** #116 TimeSynchronization (LocalTime-Read mit Buchführung wie chip `GetLocalTime`) → Fable-Verdikt.
+- **Fable B6** (`fact-w4-b6.md`): 0 high/medium, 4 low; A17, A18, A23, A27 bestätigt (A27/A18 = Verhalten von matter.js und chip).
+- **A34 (Fable L1)** Gelistetes, nicht fabric-scoped Attribut mit `(nil,false)` → FAILURE statt UNSUPPORTED_ATTRIBUTE — wie chip (`Engine.cpp:184`) und matter.js — gering.
+- **A35 (Fable L2)** `quiescecheck` deckt auch Wrapper, die `contract.Lifecycle` per benanntem Feld verlieren — gering.
+- **A36 (Fable L3)** `MatterDescribe` der `cluster/core`-Server baut die Beschreibung einmal — gering.
+- **A37 (#116 TimeSync, Fable-Verdikt)** LocalTime-Read rechnet nur aus dem Speicher; Laden in `MatterStart`; Kürzen, Speichern und Events durch einen Timer unter dem servereigenen Context, gestellt in `MatterStart` und nach `SetTimeZone`/`SetDSTOffset`/`SetUTCTime` — Abweichung von chip nur im Zeitpunkt (früher, nie später), Satz in `BD-chip-TimeSynchronization-Features` — mittel.
+- **Nach B9:** L4 (Timed-Beleg `contract/description.go:98-99` at db021da0 auf den Pin heben); Nebenbefund View-vor-Existenz (`AttributeReadResponse.ts:249-252`, `Engine.cpp:159`) gegen das Register prüfen.
