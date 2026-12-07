@@ -49,6 +49,8 @@ type fakeSessionRegistry struct {
 	reannounce   func(fabricIndex datatype.FabricIndex)
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
+	// closeObservers counts the OnSessionClose registrations.
+	closeObservers int
 	// closedSig, when set before the registry is in use, receives every
 	// closed session id (without blocking: a full channel drops it) — the
 	// event a test on kernel sockets waits on instead of polling closed.
@@ -77,6 +79,15 @@ func (f *fakeSessionRegistry) CloseAllGraceful(deadline time.Time) int {
 		return fn(deadline)
 	}
 	return 0
+}
+
+// OnSessionClose records the observer; the fake's Close does not run it
+// (a test that needs the observers uses an operational.Manager).
+func (f *fakeSessionRegistry) OnSessionClose(fn func(datatype.SessionID)) (stop func()) {
+	f.mu.Lock()
+	f.closeObservers++
+	f.mu.Unlock()
+	return func() {}
 }
 
 func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {

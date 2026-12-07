@@ -377,7 +377,8 @@ func (r *lostPeerRegistry) Close(id datatype.SessionID) error {
 	return nil
 }
 
-func (r *lostPeerRegistry) CloseAllGraceful(time.Time) int { return 0 }
+func (r *lostPeerRegistry) CloseAllGraceful(time.Time) int               { return 0 }
+func (*lostPeerRegistry) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
 
 func (r *lostPeerRegistry) RegistrationCount() uint64 { return 0 }
 

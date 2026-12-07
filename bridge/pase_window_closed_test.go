@@ -102,8 +102,9 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 // session and closes nothing.
 type paseListingRegistry struct{ id uint16 }
 
-func (paseListingRegistry) Close(datatype.SessionID) error { return nil }
-func (paseListingRegistry) CloseAllGraceful(time.Time) int { return 0 }
+func (paseListingRegistry) Close(datatype.SessionID) error                 { return nil }
+func (paseListingRegistry) CloseAllGraceful(time.Time) int                 { return 0 }
+func (paseListingRegistry) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
 func (r paseListingRegistry) PASESessionIDs() []datatype.SessionID {
 	return []datatype.SessionID{datatype.SessionID(r.id)}
 }

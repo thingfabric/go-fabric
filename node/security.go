@@ -670,17 +670,16 @@ func wireSecurity(
 	// the manager goes out through it (review II, R2-P6-api-0508).
 	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
 	br.AttachSubscriptionManager(subs)
-	// One close hook, two observers: the session's subscriptions fall
-	// with it, and the bridge forgets its route — closing a TCP
-	// connection whose last session it was (bridge.SessionClosed).
-	sessions.OnSessionClose(func(id datatype.SessionID) {
-		subs.CloseSession(id)
-		br.SessionClosed(id)
-		events.closed(id)
-	})
+	// Three close observers, run in the order they are registered: the
+	// session's subscriptions fall with it; then the bridge forgets its
+	// route — closing a TCP connection whose last session it was — which
+	// AttachSessionRegistry registers (bridge.SessionClosed); then the
+	// node's session events.
+	sessions.OnSessionClose(subs.CloseSession)
 	wireSupersession(sessions, br)
 	subs.SetOnSessionSubscriptionsChanged(events.subscriptionsChanged)
 	br.AttachSessionRegistry(sessions)
+	sessions.OnSessionClose(events.closed)
 
 	// PASE, one adapter per exchange. The session id has to be allocated
 	// before the adapter is built: it rides out in PBKDFParamResponse and

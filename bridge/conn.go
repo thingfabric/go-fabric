@@ -543,9 +543,9 @@ func (b *Bridge) sessionHoldsSubscription(sessionID datatype.SessionID) bool {
 }
 
 // SessionClosed tells the bridge that secure session sessionID is gone.
-// The host calls it from the session registry's close hook — the hook
-// that also cascades into the subscription manager
-// (operational.Manager.OnSessionClose) — so every close path reaches
+// [Bridge.AttachSessionRegistry] registers it as an observer of the
+// registry's closes ([SessionCloseObservable],
+// operational.Manager.OnSessionClose), so every close path reaches
 // it: CloseSession, fabric removal, NOC rotation, the idle reaper, a
 // peer-loss eviction. The bridge ends the session's chunk waits and its
 // open chunked writes, drops its outbound reliable entries, timed

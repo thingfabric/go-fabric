@@ -83,7 +83,6 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 
 	mgr := operational.NewManager(nil)
 	mgr.SetClock(clk)
-	mgr.OnSessionClose(b.SessionClosed)
 	b.AttachSessionRegistry(mgr)
 	r.mgr = mgr
 	b.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {

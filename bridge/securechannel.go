@@ -2756,6 +2756,18 @@ type SessionRegistry interface {
 	// closes all sessions. Notifications stop once deadline passes;
 	// local teardown always completes. Returns the sessions closed.
 	CloseAllGraceful(deadline time.Time) int
+	SessionCloseObservable
+}
+
+// SessionCloseObservable is the session registry's close observation
+// (operational.Manager.OnSessionClose): fn runs once per closed session,
+// whatever closed it, with every observer in the order it was registered,
+// outside the registry's locks; stop removes fn. [Bridge.AttachSessionRegistry]
+// registers [Bridge.SessionClosed] through it, so every close path ends
+// the session's state in the bridge and closes a TCP connection whose
+// last session it was.
+type SessionCloseObservable interface {
+	OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func())
 }
 
 // gracefulCloseNotifierSetter is the optional capability a
@@ -2780,21 +2792,33 @@ type reannounceTriggerSetter interface {
 
 // AttachSessionRegistry wires the operational session manager into the
 // bridge's Secure-Channel path. Beyond storing the registry for the
-// inbound-CloseSession and shutdown paths, it self-wires the reverse
-// hooks when the registry supports them: the graceful-close notifier
-// (outbound CloseSession StatusReport before key zeroise) and the
-// mDNS reannounce trigger, the PASE close hook and the idle reaper's
-// exemption for a session that carries a live subscription. Pass nil to
-// detach.
+// inbound-CloseSession and shutdown paths, it registers
+// [Bridge.SessionClosed] as an observer of every session close
+// ([SessionCloseObservable]) and self-wires the reverse hooks when the
+// registry supports them: the graceful-close notifier (outbound
+// CloseSession StatusReport before key zeroise) and the mDNS reannounce
+// trigger, the PASE close hook and the idle reaper's exemption for a
+// session that carries a live subscription. Pass nil to detach; a detach,
+// a replacing attach and [Bridge.Stop] remove the bridge's close observer
+// from the registry it was registered with.
 //
-// The registry's own close hook is the host's to wire (it also feeds the
-// subscription manager): the host calls [Bridge.SessionClosed] from it,
-// or a TCP connection whose sessions all closed by another path than an
-// inbound or outbound CloseSession stays open until the peer drops it.
+// The close observer runs in the registry's registration order: an
+// observer the host registers before this call runs before the bridge's,
+// one registered after it runs after it. The node facade registers the
+// subscription manager's CloseSession first and its own session events
+// last, so a session's subscriptions end before the bridge drops its
+// route, and the host hears of the close after both.
 func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 	b.mu.Lock()
+	prevStop := b.registryCloseStop
+	b.registryCloseStop = nil
+	b.registryGen++
+	gen := b.registryGen
 	b.sessionRegistry = reg
 	b.mu.Unlock()
+	if prevStop != nil {
+		prevStop()
+	}
 	if c, ok := reg.(sessionCounter); ok {
 		b.sessionCount.Store(&sessionCounterRef{c: c})
 	} else {
@@ -2802,6 +2826,18 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 	}
 	if reg == nil {
 		return
+	}
+	stop := reg.OnSessionClose(b.SessionClosed)
+	b.mu.Lock()
+	current := b.registryGen == gen
+	if current {
+		b.registryCloseStop = stop
+	}
+	b.mu.Unlock()
+	if !current {
+		// A later attach (or a detach) replaced reg while it was being
+		// wired; the observer goes with it.
+		stop()
 	}
 	if setter, ok := reg.(gracefulCloseNotifierSetter); ok {
 		setter.SetGracefulCloseNotifier(b.sendCloseSessionReport)
@@ -2813,6 +2849,19 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 		setter.SetOnPaseSessionClose(b.triggerCommissioningReannounce)
 	}
 	b.wireReapExemption(reg)
+}
+
+// releaseRegistryCloseObserver removes the bridge's [Bridge.SessionClosed]
+// observer from the attached registry; the registry itself stays attached.
+// [Bridge.Stop] calls it once the sessions are torn down.
+func (b *Bridge) releaseRegistryCloseObserver() {
+	b.mu.Lock()
+	stop := b.registryCloseStop
+	b.registryCloseStop = nil
+	b.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 }
 
 // paseCloseNotifierSetter is the session registry's hook for a closed

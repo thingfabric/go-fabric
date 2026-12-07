@@ -113,7 +113,8 @@ func (r *closeOnlyRegistry) Close(id datatype.SessionID) error {
 	return nil
 }
 
-func (r *closeOnlyRegistry) CloseAllGraceful(time.Time) int { return 0 }
+func (r *closeOnlyRegistry) CloseAllGraceful(time.Time) int               { return 0 }
+func (*closeOnlyRegistry) OnSessionClose(func(datatype.SessionID)) func() { return func() {} }
 
 // TestPeerLossCapabilityOrder: an exchange takes the registration count of
 // a registry that gives one; the loss then cuts by it. A registry without

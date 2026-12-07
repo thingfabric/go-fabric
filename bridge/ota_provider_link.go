@@ -563,6 +563,12 @@ func (b *Bridge) handleInitiatedPeerLoss(sessionID datatype.SessionID, exchangeI
 	if !ok {
 		return
 	}
+	// The exhaustion is the exchange's cause, recorded before the peer's
+	// sessions close: their close reaches [Bridge.SessionClosed], which
+	// ends the session's exchanges as gone, and the first cause recorded
+	// is the one the exchange reports.
+	exhausted := mrp.ErrMaxRetransmissionsReached
+	ex.cause.CompareAndSwap(nil, &exhausted)
 	if ex.received.Load() == 0 {
 		b.closeLostPeer(ex, "max retransmissions reached on an exchange this node opened")
 	} else if b.logger != nil {

@@ -943,7 +943,7 @@ type Bridge struct {
 	// senders ([Bridge.warnPerDatagram]).
 	rxWarns rxWarnLimiter
 
-	// sessionRegistry is the optional seam to the operational session
+	// sessionRegistry is the seam to the operational session
 	// manager, wired via [Bridge.AttachSessionRegistry]. The
 	// Secure-Channel path uses it to close a session on an inbound
 	// CloseSession StatusReport, and [Bridge.Stop] uses it to drain
@@ -951,6 +951,13 @@ type Bridge struct {
 	// listener goes away. nil when the daemon has not wired one (test
 	// fixtures) — both paths degrade to no-ops.
 	sessionRegistry SessionRegistry
+	// registryCloseStop removes the bridge's [Bridge.SessionClosed]
+	// observer from the attached registry ([SessionRegistry.OnSessionClose]);
+	// nil when none is registered. registryGen counts the attaches, so an
+	// attach that lost a race to a later one removes its own observer
+	// instead of storing it. Both guarded by mu.
+	registryCloseStop func()
+	registryGen       uint64
 
 	// sessionPeerAddrs remembers the last authenticated UDP source
 	// address per secure session (sessionID → *net.UDPAddr), fed by
@@ -2560,6 +2567,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	// The bridge's observer of the session registry goes once the
+	// sessions are torn down below: the shutdown's closes still reach
+	// [Bridge.SessionClosed], a close after Stop does not.
+	defer b.releaseRegistryCloseObserver()
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
