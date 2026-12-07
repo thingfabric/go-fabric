@@ -674,10 +674,12 @@ func (s *Server) SetAttributesFrom(origin contract.Origin, patch Patch) error {
 // Server; its own mutex, taken after the Server's, is the lock order. It
 // reads the values it keeps from its own closure, not from the Server.
 //
-// Mirrors matter.js Datasource.ts at db91886c: commit2 makes the
-// committed values canonical (:1475-1489) before postCommit emits the
-// change events (:1520), and a refused commit's values never become
-// canonical (:1539-1540).
+// The order mirrors matter.js Datasource.ts at db91886c: commit2 makes
+// the committed values canonical (:1475-1489, the assignment :1488)
+// before postCommit emits the change events (:1520), and a refused
+// commit's values never become canonical (rollback, :1539-1540). The
+// keep step itself is this module's: a matter.js behavior reads its
+// state from the Datasource and keeps no copy beside it.
 func (s *Server) SetAttributesKept(origin contract.Origin, patch Patch, keep func()) error {
 	return s.setAttributesKept(nil, origin, patch.AttributeValues(), keep)
 }

@@ -56,12 +56,12 @@ func (u *updateEvents) has(k softwareupdate.UpdateEventKind) func() bool {
 // TestOTAObserveAppliedUpdate: the observer of a queued and applied
 // update — consent, announcement, the BDX download, apply, the applied
 // notification (OtaTest.ts:91 at db021da0) — sees the consent, the
-// update queued (#queueUpdate, SoftwareUpdateManager.ts:892-920), its
-// transfer started (the provider's Downloading at the BDX session start,
-// OtaSoftwareUpdateProviderServer.ts:308-327), its progress (Go-only),
-// then the update applying
-// and done (SoftwareUpdateManager.ts:1317, :1279), each for the device's
-// peer and the target.
+// update queued (#queueUpdate, SoftwareUpdateManager.ts:1266-1293 at
+// db91886c), its transfer started (the provider's Downloading at the
+// BDX session start, OtaSoftwareUpdateProviderServer.ts:271-279), its
+// progress (Go-only: the provider reads no value, :281), then the
+// update applying and done (SoftwareUpdateManager.ts:2047, and #dequeue
+// :529-537), each for the device's peer and the target.
 func TestOTAObserveAppliedUpdate(t *testing.T) {
 	t.Parallel()
 	r := newOTARig(t, nil)

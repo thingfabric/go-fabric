@@ -243,6 +243,7 @@ unit removes the line with the row.
 | BD-Matter-ScannerFollowsTXT | `CommissionableMdnsScanner.ts:344-346` at `db91886c`: `#onDiscovered` returns for a cached instance, so the device is built only at first sight; `refreshDiscoveredHost` (`:525-531`) restamps only the addresses and the hostname (presence: the early return) | `packages/protocol/src/mdns/CommissionableMdnsScanner.ts` | `"        if (this.#cache.has(lower)) {\n            return;\n        }"` | this module's own (go-fabric#669); connectedhomeip's controller behaviour not read (unverified) | no |
 | BD-Matter-EndpointNumber-Retained | `ServerEndpointStores.ts:26` at `db91886c`: the holders of the stored numbers are a private map, no listing on the node or endpoint API (presence; the storage layer's public `visit`, `ServerEndpointStore.ts:59-64`, walks the loaded stores but says nothing about which are installed); `:225-230`: `eraseStoreForEndpoint(endpoint: Endpoint)` erases only through an endpoint with an owner (presence) | `packages/node/src/storage/server/ServerEndpointStores.ts`<br>`packages/node/src/storage/server/ServerEndpointStores.ts` | `"#holders = new Map<number, ServerEndpointStore>();"`<br>`"async eraseStoreForEndpoint(endpoint: Endpoint) {"` | this module's own rule (issue 668); no behavioural authority in connectedhomeip was read (unverified whether one exists) | no |
 | BD-Matter-OTAManager-ConsentsPersist | `SoftwareUpdateManager.ts:1558` at `db91886c`: the doc of `addUpdateConsent` states that the consents are kept in memory only (`:1557-1558`; the store itself, `Internal.consents`, `:2211-2218`, "The content is not persisted.") (presence) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"The consents are not persisted."` | this module's own rule (owner decision 1, 2026-12-06, go-fabric#705); whether connectedhomeip has a counterpart was not read (unverified) | no |
+| BD-Matter-ControllerProgressAndUpdateEvents | `OtaSoftwareUpdateProviderServer.ts:281` at `db91886c`: the provider subscribes to the BDX session's `progressInfo` only to keep the attempt alive and reads neither value; `SoftwareUpdateManager.Events` (`SoftwareUpdateManager.ts:2280-2314`) has no progress observable, the numbers are pull-only through `queuedUpdates` (`:426-427`) (presence: the listener that drops the values) | `packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts` | `"bdxSession.progressInfo.on(() => attempt.touch());"` | this module's own shape (issue #714; owner's choice of option (b) in go-fabric-ui #108); connectedhomeip not read (unverified) | no |
 | BD-Matter-Datatype-TransportIDsTyped | `MessageCodec.ts:39`, `:44`, `:58`, `:63`, `Session.ts:269-270`, `MessageExchange.ts:294` at `db91886c`: the session id, the message counter, the exchange id and the acknowledged counter of the header are plain numbers, and so are a session's id and peer session id and an exchange's id (presence) | `packages/protocol/src/codec/MessageCodec.ts`<br>`packages/protocol/src/session/Session.ts`<br>`packages/protocol/src/protocol/MessageExchange.ts` | `"sessionId: number"`<br>`"abstract peerSessionId: number"`<br>`"readonly #exchangeId: number"` | this module's own rule (owner decisions A7, O1, O2, 2026-12-06; ADR 0034); connectedhomeip was not read for it (unverified) | no |
 
 ---
@@ -1066,7 +1067,7 @@ Review II, phase 4 (2026-11-14): matter.js's
 exports the review read and was not re-read; what this entry says of it is
 unverified.
 
-### BD-Matter-ControllerProgressAndUpdateEvents — two Go-named commissioning steps and two Go-only update events
+### BD-Matter-ControllerProgressAndUpdateEvents — two Go-named commissioning steps and the Go-only update events
 
 `controller.PairOptions.Progress` reports matter.js's commissioning steps by
 their names and numbers (`ControllerCommissioningFlow.ts:536-656` at
@@ -1092,9 +1093,11 @@ one a new target, `transfer_started`, at the entry's first `Downloading` as
 when the node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:271-279`),
 and `status` (BD-Matter-OTAManager-UpdateStatusEvent). One more is Go-only
 (issue #714): `transfer_progress`, throttled, from the BDX session's progress;
-matter.js drops the values (`OtaSoftwareUpdateProviderServer.ts:281`) and
-exposes them only through `queuedUpdates` (`SoftwareUpdateManager.ts:426-427`)
-[lines from issue #714 at `db91886c`, not yet read against the pin]. The
+matter.js's provider subscribes to the session's `progressInfo` only to keep the
+attempt alive and reads neither value (`OtaSoftwareUpdateProviderServer.ts:281`;
+the observable, `BdxSession.ts:42`, `:94-96`), its manager has no progress
+observable (`SoftwareUpdateManager.ts:2280-2314`) and exposes the numbers only
+through `queuedUpdates` (`:426-427`, the fields `:211-215`). The
 manager follows the responder's `ota` sessions itself and reports at most one
 event a second per update on its clock, the transfer's final value always,
 never after the update's `applying`, `done` or `failed`; a retry reports from
