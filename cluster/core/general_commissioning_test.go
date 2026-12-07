@@ -27,6 +27,9 @@ import (
 
 func newGencomm(t *testing.T, cfg core.GeneralCommissioningConfig) *core.GeneralCommissioning {
 	t.Helper()
+	if cfg.FailSafeContext == nil {
+		cfg.FailSafeContext = core.NewTestFailSafe()
+	}
 	gc, err := core.NewGeneralCommissioning(cfg)
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
@@ -94,6 +97,7 @@ func TestGencomm_ClusterRevision(t *testing.T) {
 func TestGencomm_InvalidLocationCapability(t *testing.T) {
 	t.Parallel()
 	_, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		FailSafeContext:    core.NewTestFailSafe(),
 		LocationCapability: 99,
 	})
 	if err == nil {
@@ -347,9 +351,9 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor,
 			FailSafeMaxSeconds: 600,
-			OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 				called <- uint8(idx)
-			},
+			}),
 		})
 
 		// Pass fabricIndex via context so handleArmFailSafe captures it as
@@ -385,9 +389,9 @@ func TestGencomm_ArmFailSafe_DisarmFiresRevertHook(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
-		OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			called <- uint8(idx)
-		},
+		}),
 	})
 
 	// Arm with a long window so it cannot time out before we disarm.
@@ -428,9 +432,9 @@ func TestGencomm_ArmFailSafe_DisarmUnarmedDoesNotFireHook(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
-		OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			called <- uint8(idx)
-		},
+		}),
 	})
 	if _, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 0}); err != nil {
@@ -458,9 +462,9 @@ func TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook(t *testing.T) {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor,
 			FailSafeMaxSeconds: 600,
-			OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 				original <- uint8(idx)
-			},
+			}),
 		})
 		gc.SetOnFailSafeExpiredForTest(func(_ context.Context, idx datatype.FabricIndex) {
 			override <- uint8(idx)
@@ -552,9 +556,9 @@ func TestGencomm_ArmFailSafe_FabricFromContext_HookArg(t *testing.T) {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor,
 			FailSafeMaxSeconds: 600,
-			OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 				called <- uint8(idx)
-			},
+			}),
 		})
 
 		// FabricIndex is conveyed through the context (as in production).
@@ -626,8 +630,8 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 
 	// Step 2: simulate AddNOC OnFabricInstalled hook firing with the
 	// freshly-installed fabric index 2 — bridge code path:
-	// daemon.go OnFabricInstalled → gc.SetCurrentFabric(2).
-	gc.SetCurrentFabric(2)
+	// daemon.go OnFabricInstalled → gc.Ctl().SetCurrentFabric(2).
+	gc.Ctl().SetCurrentFabric(2)
 
 	// Step 3: Hub#2 (system commissioner) opens its own CASE session
 	// on fabric 2 and calls CommissioningComplete. Bridge MUST accept.
@@ -963,7 +967,7 @@ func TestArmOnPaseSession_ArmsWhenNotAlreadyArmed(t *testing.T) {
 	if gc.FailSafeArmed() {
 		t.Fatal("precondition: FailSafe should not be armed")
 	}
-	_ = gc.ArmOnPaseSession(context.Background(), 0)
+	_ = gc.Ctl().ArmOnPaseSession(context.Background(), 0)
 	if !gc.FailSafeArmed() {
 		t.Fatal("FailSafe should be armed after ArmOnPaseSession")
 	}
@@ -981,11 +985,11 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	})
 	ctx := context.Background()
 	// Explicitly arm with 900 s.
-	if err := gc.ArmFailSafeFor(ctx, 900, 0); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(ctx, 900, 0); err != nil {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
 	// AutoArm must not overwrite the existing 900-s window.
-	_ = gc.ArmOnPaseSession(ctx, 0)
+	_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 	// Fail-safe must still be armed (unchanged).
 	if !gc.FailSafeArmed() {
 		t.Fatal("FailSafe should remain armed after ArmOnPaseSession no-op")
@@ -1006,7 +1010,7 @@ func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
 	if _, err := gc.MatterWrite(ctx, 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
-	_ = gc.ArmOnPaseSession(ctx, 0)
+	_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 	if !gc.FailSafeArmed() {
 		t.Fatal("the fresh auto-arm armed nothing")
 	}
@@ -1059,7 +1063,7 @@ func TestGenComm_ArmFailSafeForArmsThenExpires(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	// ArmFailSafeFor with a short window (must not block).
-	err := gc.ArmFailSafeFor(context.Background(), 60, 1)
+	err := gc.Ctl().ArmFailSafeFor(context.Background(), 60, 1)
 	if err != nil {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
@@ -1080,12 +1084,12 @@ func TestGencomm_ArmFailSafeFor_ZeroSecondsDisarmsWithoutFiringHook(t *testing.T
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor,
 			FailSafeMaxSeconds: 600,
-			OnFailSafeExpired: func(_ context.Context, _ datatype.FabricIndex) {
+			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, _ datatype.FabricIndex) {
 				fired.Add(1)
-			},
+			}),
 		})
 
-		if err := gc.ArmFailSafeFor(context.Background(), 0, 0); err != nil {
+		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
 			t.Fatalf("ArmFailSafeFor(0): %v", err)
 		}
 		// Give any (erroneously-spawned) watcher goroutine time to fire: 50 ms
@@ -1123,11 +1127,11 @@ func TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop(t *testing.T) {
 			// from inside this very hook. Cap the re-entry so a regression fails
 			// the assertion rather than spinning forever.
 			if reentries.Add(1) < 8 {
-				_ = gc.ArmFailSafeFor(ctx, 0, 0)
+				_ = gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
 			}
 		})
 
-		if err := gc.ArmFailSafeFor(context.Background(), 0, 0); err != nil {
+		if err := gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0); err != nil {
 			t.Fatalf("ArmFailSafeFor(0): %v", err)
 		}
 		time.Sleep(80 * time.Millisecond) // the bubble's virtual clock
@@ -1141,14 +1145,14 @@ func TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop(t *testing.T) {
 
 // TestArmFailSafe_ReArmExtendsWithoutResettingState pins matter.js
 // GeneralCommissioningServer #armFailSafe: arming from the disarmed state
-// starts a new fail-safe context (the armed hook resets the pending
-// credentials), a re-arm while armed only extends it — a trusted root
+// starts a new fail-safe context (the role's starting hook resets the
+// pending credentials), a re-arm while armed only extends it — a trusted root
 // added under the fail-safe survives it (TC-CGEN-2.2 step 34).
 func TestArmFailSafe_ReArmExtendsWithoutResettingState(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})
 	fresh := 0
-	gc.SetOnFailSafeArmed(func(context.Context, datatype.FabricIndex) { fresh++ })
+	gc.SetOnFailSafeStartingForTest(func(context.Context) []datatype.FabricIndex { fresh++; return nil })
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	arm := func(seconds uint16) {
 		t.Helper()
@@ -1173,11 +1177,11 @@ func TestArmFailSafe_ReArmExtendsWithoutResettingState(t *testing.T) {
 	// The internal arms follow the same rule: the PASE auto-arm on a
 	// disarmed fail-safe starts a new context, on an armed one nothing.
 	arm(0)
-	_ = gc.ArmOnPaseSession(ctx, 0)
+	_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 	if fresh != 3 {
 		t.Fatalf("armed hook ran %d times after the PASE auto-arm, want 3", fresh)
 	}
-	_ = gc.ArmFailSafeFor(ctx, 120, 0)
+	_ = gc.Ctl().ArmFailSafeFor(ctx, 120, 0)
 	if fresh != 3 {
 		t.Fatalf("an internal re-arm reset the context (%d hook runs)", fresh)
 	}
@@ -1192,17 +1196,17 @@ func TestExpireFailSafe(t *testing.T) {
 	var expired []uint8
 	gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabric datatype.FabricIndex) {
 		expired = append(expired, uint8(fabric))
-		gc.ExpireFailSafe(ctx)
+		gc.Ctl().ExpireFailSafe(ctx)
 	})
 	ctx := context.Background()
-	gc.ExpireFailSafe(ctx)
+	gc.Ctl().ExpireFailSafe(ctx)
 	if len(expired) != 0 {
 		t.Fatal("an unarmed fail-safe ran its expiry")
 	}
 	if _, err := gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
 	}
-	gc.ExpireFailSafe(ctx)
+	gc.Ctl().ExpireFailSafe(ctx)
 	if len(expired) != 1 || expired[0] != 2 || gc.FailSafeArmed() {
 		t.Fatalf("expiry ran for %v, armed=%v; want once for fabric 2 and disarmed", expired, gc.FailSafeArmed())
 	}
@@ -1244,18 +1248,18 @@ func TestSetRegulatoryConfig_HonoursLocationCapability(t *testing.T) {
 	}
 }
 
-// TestGencomm_ArmFailSafe_HookRunsUnlocked: the armed hook runs without
-// the cluster lock — a hook that reads the cluster (FailSafeArmed takes
-// the lock) returns instead of deadlocking.
+// TestGencomm_ArmFailSafe_HookRunsUnlocked: the role's starting hook runs
+// without the cluster lock, before the arm is recorded — a hook that reads
+// the cluster (FailSafeArmed takes the lock) returns instead of
+// deadlocking, and sees the fail-safe not yet armed.
 func TestGencomm_ArmFailSafe_HookRunsUnlocked(t *testing.T) {
 	t.Parallel()
-	var gc *core.GeneralCommissioning
 	done := make(chan bool, 1)
-	gc = newGencomm(t, core.GeneralCommissioningConfig{
+	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
-		OnFailSafeArmed:    func(context.Context, datatype.FabricIndex) { done <- gc.FailSafeArmed() },
 	})
+	gc.SetOnFailSafeStartingForTest(func(context.Context) []datatype.FabricIndex { done <- gc.FailSafeArmed(); return nil })
 	result := make(chan error, 1)
 	go func() {
 		_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
@@ -1263,8 +1267,8 @@ func TestGencomm_ArmFailSafe_HookRunsUnlocked(t *testing.T) {
 	}()
 	select {
 	case armed := <-done:
-		if !armed {
-			t.Error("the hook saw the fail-safe disarmed")
+		if armed {
+			t.Error("the starting hook saw the fail-safe armed before the arm was recorded")
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the armed hook deadlocked on the cluster lock")
@@ -1354,7 +1358,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 				gc := newGencomm(t, core.GeneralCommissioningConfig{
 					LocationCapability: core.RegulatoryIndoor,
 					FailSafeMaxSeconds: 600,
-					OnFailSafeExpired:  func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) },
+					FailSafeContext:    core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
 				})
 				var mu sync.Mutex
 				var got [][]datatype.AttributeID
@@ -1417,7 +1421,7 @@ func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {
 			gc := newGencomm(t, core.GeneralCommissioningConfig{
 				LocationCapability: core.RegulatoryIndoor,
 				FailSafeMaxSeconds: 600,
-				OnFailSafeExpired:  func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) },
+				FailSafeContext:    core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
 			})
 			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1, Breadcrumb: 7}); err != nil {

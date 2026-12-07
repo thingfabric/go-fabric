@@ -79,11 +79,11 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 		}
 	}
 
-	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

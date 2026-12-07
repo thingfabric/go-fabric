@@ -55,19 +55,16 @@ func (g *failSafeOnlyGeneralCommissioning) SetFailSafeAttemptTracker(fn func(ctx
 }
 
 // ownGeneralCommissioning is a host's own GeneralCommissioning server with
-// the whole capability.
+// the capability: it records the port the bridge attaches.
 type ownGeneralCommissioning struct {
-	failSafeOnlyGeneralCommissioning
-	commissioned func()
-	windowOpen   func() bool
-	completed    func()
+	bareGeneralCommissioning
+	port contract.CommissioningSessions
 }
 
-func (g *ownGeneralCommissioning) SetOnCommissioned(fn func()) { g.commissioned = fn }
-
-func (g *ownGeneralCommissioning) SetIsCommissioningWindowOpen(fn func() bool) { g.windowOpen = fn }
-
-func (g *ownGeneralCommissioning) SetCommissioningCompleteSessionCloser(fn func()) { g.completed = fn }
+func (g *ownGeneralCommissioning) AttachCommissioningSessions(s contract.CommissioningSessions) error {
+	g.port = s
+	return nil
+}
 
 // bareOperationalCredentials serves OperationalCredentials without
 // [AdminEntrySource].
@@ -99,8 +96,9 @@ type sourceOperationalCredentials struct {
 	hook func(store.ACLEntry)
 }
 
-func (o *sourceOperationalCredentials) SetOnAdminEntryInstalled(hook func(store.ACLEntry)) {
-	o.hook = hook
+func (o *sourceOperationalCredentials) OnAdminEntryInstalled(fn func(store.ACLEntry)) (stop func()) {
+	o.hook = fn
+	return func() { o.hook = nil }
 }
 
 // reporterlessAccessControl serves AccessControl without
@@ -141,15 +139,17 @@ func TestRootGeneralCommissioningNeedsTheCapability(t *testing.T) {
 	if err := b.AttachRootClusters([]contract.ClusterServer{own}); err != nil {
 		t.Fatalf("a host's own GeneralCommissioning with the capability: %v", err)
 	}
-	if own.closer == nil || own.tracker == nil || own.completed == nil {
-		t.Fatal("the bridge did not wire the host's server's session closers and attempt tracker")
+	if own.port == nil {
+		t.Fatal("the bridge did not attach its CommissioningSessions port to the host's server")
 	}
-	if own.commissioned != nil || own.windowOpen != nil {
-		t.Fatal("the window's hooks were wired without a window")
+	// The port reads the window when asked: none attached is none open.
+	if own.port.CommissioningWindowOpen() {
+		t.Fatal("the port reports a window open without a window")
 	}
-	b.AttachCommissioningWindow(NewCommissioningWindow())
-	if own.commissioned == nil || own.windowOpen == nil {
-		t.Fatal("attaching the window did not wire the host's server's window hooks")
+	w := NewCommissioningWindow()
+	b.AttachCommissioningWindow(w)
+	if b.attemptWindow.Load() != w || own.port.CommissioningWindowOpen() != w.IsOpen() {
+		t.Fatal("the port does not read the window attached after it")
 	}
 }
 
@@ -167,7 +167,7 @@ func TestRefusedRootAttachWiresNothing(t *testing.T) {
 	if err := b.AttachRootClusters([]contract.ClusterServer{own, bareOperationalCredentials{}, bareAccessControl{}}); err == nil {
 		t.Fatal("an OperationalCredentials server without AdminEntrySource was attached beside AccessControl")
 	}
-	if own.closer != nil || own.tracker != nil || own.completed != nil {
+	if own.port != nil {
 		t.Fatal("the refused attach wired the GeneralCommissioning server")
 	}
 	if got := len(b.rootClusters); got != 0 {
@@ -177,7 +177,7 @@ func TestRefusedRootAttachWiresNothing(t *testing.T) {
 	if err := b.AttachRootClusters([]contract.ClusterServer{own, src, reporterlessAccessControl{}}); err == nil {
 		t.Fatal("an AccessControl server without AdminEntryReporter was attached beside OperationalCredentials")
 	}
-	if src.hook != nil || own.closer != nil {
+	if src.hook != nil || own.port != nil {
 		t.Fatal("the refused attach wired a server")
 	}
 	if err := b.AttachRootClusters([]contract.ClusterServer{own, bareOperationalCredentials{}}); err != nil {

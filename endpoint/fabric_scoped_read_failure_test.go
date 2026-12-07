@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -174,7 +176,7 @@ func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatch
 	if err != nil {
 		t.Fatal(err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{})
+	opc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

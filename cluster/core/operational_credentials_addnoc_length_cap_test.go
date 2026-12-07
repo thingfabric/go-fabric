@@ -55,6 +55,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			t.Parallel()
 
 			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+				FailSafe:         core.FixedFailSafe(0, false),
 				SupportedFabrics: 5,
 			})
 			if err != nil {
@@ -62,7 +63,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			}
 			// The window is armed so the request at the cap reaches the
 			// handler's in-band answer (Matter §11.18.6.8).
-			oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+			oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 			resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, opcredsdef.AddNocRequest{
 				NocValue:         tc.noc,
@@ -114,7 +115,7 @@ func TestAddNOCRequestLengthsAreJudgedBeforeTheHandler(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}

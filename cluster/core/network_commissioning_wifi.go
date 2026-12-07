@@ -239,7 +239,7 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 // never overwritten with one built over a list it could not read (review
 // II, seal F5). That refusal fails a commissioning closed only where
 // StoreNetworks runs inside the fail-safe's durable commit
-// ([GeneralCommissioning.SetFailSafeCommit], as the node wires it):
+// ([FailSafeContext].FailSafeCommit, as the node plays it):
 // without that wiring OnCommissioningComplete's own save refuses the same
 // way, but its failure is only logged and the commissioning completes
 // with the networks in force in memory alone (review II, DR5b-F-04).
@@ -305,7 +305,7 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 
 // StoreNetworks writes the staged networks as the stored committed list,
 // ahead of the fabric's commit: CommissioningComplete runs it inside its
-// durable commit ([GeneralCommissioning.SetFailSafeCommit]), before the
+// durable commit ([FailSafeContext].FailSafeCommit), before the
 // commit of the fabric row, so a store that refuses the list fails
 // CommissioningComplete with nothing committed, and the window that
 // remains — a crash after this write and before the fabric's — leaves a

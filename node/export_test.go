@@ -9,6 +9,7 @@ import (
 	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -87,6 +88,10 @@ func WithoutFailSafeHooks(cfg *Config, hooks failSafeHooks) { cfg.withoutFailSaf
 
 // FailSafeHooksForTest is the set WithoutFailSafeHooks takes.
 type FailSafeHooksForTest = failSafeHooks
+
+// FailSafeOf is the control of the root's fail-safe, which the node's role
+// holds (failSafeRole).
+func FailSafeOf(root *RootClusters) *mattercore.FailSafeControl { return root.failSafe }
 
 // ReopenPending reports whether a reopen after the last fabric's removal
 // waits for the node to become idle (reopenWhenIdle).

@@ -45,7 +45,7 @@ func (g *GeneralCommissioning) trackRollbackLocked(hook expiryHook, windowFabric
 	}
 	g.expiryRollbacks++
 	// The session closer names the PASE sessions it closes.
-	pasesClosed := g.failSafeSessionCloser != nil
+	pasesClosed := g.sessions != nil
 	var removed datatype.FabricIndex
 	if g.failSafeFabricAdded {
 		removed = windowFabric
@@ -100,12 +100,11 @@ func (g *GeneralCommissioning) startFailSafeLocked(ctx context.Context, sessFabr
 	if g.closed {
 		return errGencommClosed
 	}
-	hook := g.onFailSafeStarting
-	if hook == nil || g.failSafeArmed {
+	if g.failSafeArmed {
 		return nil
 	}
 	removals := g.rollbackFabricRemovals[sessFabric]
-	g.runFailSafeStartingLocked(ctx, hook)
+	g.runFailSafeStartingLocked(ctx, g.failSafeCtx.FailSafeStarting)
 	if g.closed {
 		return errGencommClosed
 	}
@@ -268,7 +267,7 @@ func (g *GeneralCommissioning) settleExpiryLocked(ctx context.Context) (settledE
 				expired:     true,
 				fabricIndex: g.failSafeFabricIndex,
 				fabricAdded: g.failSafeFabricAdded,
-				pasesClosed: g.failSafeSessionCloser != nil,
+				pasesClosed: g.sessions != nil,
 			}
 			after := g.expireLocked(fabricIndex)
 			func() {
@@ -291,24 +290,4 @@ func (g *GeneralCommissioning) settleExpiryLocked(ctx context.Context) (settledE
 			return settled, fmt.Errorf("core: GeneralCommissioning: arm while the expired fail-safe rolls back: %w", ctx.Err())
 		}
 	}
-}
-
-// FailSafeCommitFunc is the durable commit of CommissioningComplete
-// ([GeneralCommissioning.SetFailSafeCommit]): it runs complete with
-// everything the commit must not interleave with held off — on the node,
-// OperationalCredentials' NOC commands, RemoveFabric and the fail-safe's
-// rollback — and hands it commit, the last fallible write of the
-// commissioning: on the node, the Wi-Fi network list, then the commit of
-// the fabric row this fail-safe's AddNOC or UpdateNOC wrote. A commit
-// error must leave what it wrote undone. [OperationalCredentials.CommitFailSafe]
-// is one.
-type FailSafeCommitFunc func(ctx context.Context, complete func(commit func(ctx context.Context) error))
-
-// SetFailSafeCommit wires CommissioningComplete's durable commit. Without
-// one CommissioningComplete commits the terms acceptance only. Pass nil
-// to detach.
-func (g *GeneralCommissioning) SetFailSafeCommit(fn FailSafeCommitFunc) {
-	g.mu.Lock()
-	g.failSafeCommit = fn
-	g.mu.Unlock()
 }

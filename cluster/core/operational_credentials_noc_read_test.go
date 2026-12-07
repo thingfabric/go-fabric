@@ -36,7 +36,7 @@ func TestFabricFilteredNOCsReadFailsWithoutTheFabricsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddFabric: %v", err)
 	}
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestNOCsReadSkipsAFabricWhoseIdentityIsNotStoredYet(t *testing.T) {
 			stored = uint8(idx)
 		}
 	}
-	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

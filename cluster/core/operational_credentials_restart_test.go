@@ -153,7 +153,7 @@ func (c *crashingStore) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex
 // crashed one left in the store.
 func restartOpcreds(t *testing.T, st restartStore) *core.OperationalCredentials {
 	t.Helper()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials after the restart: %v", err)
 	}
@@ -410,7 +410,7 @@ func TestOpcreds_RemoveFabricStoreFailureAfterLeaving(t *testing.T) {
 	commitForTest(t, oc)
 	oc.ClearPendingState()
 	left := 0
-	oc.SetOnFabricLeaving(func(context.Context, datatype.FabricIndex) { left++ })
+	oc.OnFabricLeaving(func(context.Context, datatype.FabricIndex) { left++ })
 	if err := oc.RemoveFabric(ctx, idx); err == nil {
 		t.Fatal("RemoveFabric succeeded over a failing store")
 	}

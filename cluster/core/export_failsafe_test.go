@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core
+
+import (
+	"context"
+	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// TestFailSafe is a [FailSafeContext] for the tests: every hook is nil
+// until a test sets it, and may be replaced at any time. A nil starting
+// hook removes nothing, a nil commit commits the terms only, a nil expiry
+// hook rolls nothing back.
+type TestFailSafe struct {
+	mu       sync.Mutex
+	starting func(ctx context.Context) []datatype.FabricIndex
+	commit   func(ctx context.Context, complete func(commit func(ctx context.Context) error))
+	expiry   func(ctx context.Context, e FailSafeExpiry)
+	expired  func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	ctl      *FailSafeControl
+}
+
+// NewTestFailSafe returns a role with no hook set.
+func NewTestFailSafe() *TestFailSafe { return &TestFailSafe{} }
+
+// ExpiringFailSafe returns a role whose expiry calls fn with the fabric
+// the expired fail-safe was armed for at its end (the added fabric, else
+// the arming one).
+func ExpiringFailSafe(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) *TestFailSafe {
+	return &TestFailSafe{expired: fn}
+}
+
+// BindFailSafe implements [FailSafeContext].
+func (t *TestFailSafe) BindFailSafe(c *FailSafeControl) {
+	t.mu.Lock()
+	t.ctl = c
+	t.mu.Unlock()
+}
+
+// Control is the control the role was bound to.
+func (t *TestFailSafe) Control() *FailSafeControl {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.ctl
+}
+
+// FailSafeStarting implements [FailSafeContext].
+func (t *TestFailSafe) FailSafeStarting(ctx context.Context) []datatype.FabricIndex {
+	t.mu.Lock()
+	fn := t.starting
+	t.mu.Unlock()
+	if fn == nil {
+		return nil
+	}
+	return fn(ctx)
+}
+
+// FailSafeCommit implements [FailSafeContext].
+func (t *TestFailSafe) FailSafeCommit(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+	t.mu.Lock()
+	fn := t.commit
+	t.mu.Unlock()
+	if fn == nil {
+		complete(nil)
+		return
+	}
+	fn(ctx, complete)
+}
+
+// FailSafeExpired implements [FailSafeContext]: the fabric hook, then the
+// expiry hook.
+func (t *TestFailSafe) FailSafeExpired(ctx context.Context, e FailSafeExpiry) {
+	t.mu.Lock()
+	expired, expiry := t.expired, t.expiry
+	t.mu.Unlock()
+	if expired != nil {
+		fabric := e.AddedFabric
+		if fabric == 0 {
+			fabric = e.ArmedFabric
+		}
+		expired(ctx, fabric)
+	}
+	if expiry != nil {
+		expiry(ctx, e)
+	}
+}
+
+// testRole is g's role as a *TestFailSafe; the server was built with one.
+func (g *GeneralCommissioning) testRole() *TestFailSafe {
+	r, ok := g.failSafeCtx.(*TestFailSafe)
+	if !ok {
+		panic("core test: the GeneralCommissioning server was not built with a *TestFailSafe")
+	}
+	return r
+}
+
+// SetOnFailSafeStartingForTest sets the role's starting hook.
+func (g *GeneralCommissioning) SetOnFailSafeStartingForTest(fn func(ctx context.Context) (removedFabrics []datatype.FabricIndex)) {
+	r := g.testRole()
+	r.mu.Lock()
+	r.starting = fn
+	r.mu.Unlock()
+}
+
+// SetFailSafeCommitForTest sets the role's commit.
+func (g *GeneralCommissioning) SetFailSafeCommitForTest(fn func(ctx context.Context, complete func(commit func(ctx context.Context) error))) {
+	r := g.testRole()
+	r.mu.Lock()
+	r.commit = fn
+	r.mu.Unlock()
+}
+
+// SetOnFailSafeExpiryForTest sets the role's expiry hook.
+func (g *GeneralCommissioning) SetOnFailSafeExpiryForTest(fn func(ctx context.Context, e FailSafeExpiry)) {
+	r := g.testRole()
+	r.mu.Lock()
+	r.expiry = fn
+	r.mu.Unlock()
+}
+
+// SetOnFailSafeExpiredForTest sets the role's fabric expiry hook.
+func (g *GeneralCommissioning) SetOnFailSafeExpiredForTest(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
+	r := g.testRole()
+	r.mu.Lock()
+	r.expired = fn
+	r.mu.Unlock()
+}
+
+// Ctl is the control of g's fail-safe, as its role holds it.
+func (g *GeneralCommissioning) Ctl() *FailSafeControl { return &FailSafeControl{state: g, g: g} }
+
+// TestSessions is a [contract.CommissioningSessions] port for the tests:
+// each method runs its hook when set.
+type TestSessions struct {
+	mu         sync.Mutex
+	closer     func(ctx context.Context) []datatype.SessionID
+	tracker    func(ctx context.Context, started bool)
+	end        func()
+	windowOpen func() bool
+	complete   func()
+}
+
+// CloseFailSafeSessions implements [contract.CommissioningSessions].
+func (s *TestSessions) CloseFailSafeSessions(ctx context.Context) []datatype.SessionID {
+	s.mu.Lock()
+	fn := s.closer
+	s.mu.Unlock()
+	if fn == nil {
+		return nil
+	}
+	return fn(ctx)
+}
+
+// TrackFailSafeAttempt implements [contract.CommissioningSessions].
+func (s *TestSessions) TrackFailSafeAttempt(ctx context.Context, started bool) {
+	s.mu.Lock()
+	fn := s.tracker
+	s.mu.Unlock()
+	if fn != nil {
+		fn(ctx, started)
+	}
+}
+
+// EndCommissioning implements [contract.CommissioningSessions].
+func (s *TestSessions) EndCommissioning() {
+	s.mu.Lock()
+	fn := s.end
+	s.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// CommissioningWindowOpen implements [contract.CommissioningSessions].
+func (s *TestSessions) CommissioningWindowOpen() bool {
+	s.mu.Lock()
+	fn := s.windowOpen
+	s.mu.Unlock()
+	return fn != nil && fn()
+}
+
+// CloseCommissioningSessions implements [contract.CommissioningSessions].
+func (s *TestSessions) CloseCommissioningSessions() {
+	s.mu.Lock()
+	fn := s.complete
+	s.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// testSessions is g's port as a *TestSessions, attached on first use.
+func (g *GeneralCommissioning) testSessions() *TestSessions {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.sessions == nil {
+		g.sessions = &TestSessions{}
+	}
+	s, ok := g.sessions.(*TestSessions)
+	if !ok {
+		panic("core test: the GeneralCommissioning server has another CommissioningSessions port")
+	}
+	return s
+}
+
+// SetFailSafeSessionCloserForTest sets the port's fail-safe session closer.
+func (g *GeneralCommissioning) SetFailSafeSessionCloserForTest(fn func(ctx context.Context) (closed []datatype.SessionID)) {
+	s := g.testSessions()
+	s.mu.Lock()
+	s.closer = fn
+	s.mu.Unlock()
+}
+
+// SetFailSafeAttemptTrackerForTest sets the port's attempt tracker.
+func (g *GeneralCommissioning) SetFailSafeAttemptTrackerForTest(fn func(ctx context.Context, started bool)) {
+	s := g.testSessions()
+	s.mu.Lock()
+	s.tracker = fn
+	s.mu.Unlock()
+}
+
+// SetOnCommissionedForTest sets the port's EndCommissioning.
+func (g *GeneralCommissioning) SetOnCommissionedForTest(fn func()) {
+	s := g.testSessions()
+	s.mu.Lock()
+	s.end = fn
+	s.mu.Unlock()
+}
+
+// SetCommissioningCompleteSessionCloserForTest sets the port's completion
+// closer.
+func (g *GeneralCommissioning) SetCommissioningCompleteSessionCloserForTest(fn func()) {
+	s := g.testSessions()
+	s.mu.Lock()
+	s.complete = fn
+	s.mu.Unlock()
+}
+
+// SetIsCommissioningWindowOpenForTest sets the port's window predicate.
+func (g *GeneralCommissioning) SetIsCommissioningWindowOpenForTest(fn func() bool) {
+	s := g.testSessions()
+	s.mu.Lock()
+	s.windowOpen = fn
+	s.mu.Unlock()
+}
+
+// fixedFailSafe is a fail-safe port that is armed, or not, for a fabric
+// the test sets; a re-stamp moves its fabric.
+type fixedFailSafe struct {
+	mu     sync.Mutex
+	fabric datatype.FabricIndex
+	armed  bool
+}
+
+func (f *fixedFailSafe) FailSafeFabric() (datatype.FabricIndex, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.armed {
+		return 0, false
+	}
+	return f.fabric, true
+}
+
+func (f *fixedFailSafe) setCurrentFabric(idx datatype.FabricIndex) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.armed {
+		f.fabric = idx
+	}
+}
+
+// FixedFailSafe returns a control over a fail-safe no server runs: armed
+// or not, for fabric, as SetFixedFailSafe moves it. Its operations other
+// than the read and the re-stamp are errors or no-ops.
+func FixedFailSafe(fabric datatype.FabricIndex, armed bool) *FailSafeControl {
+	return &FailSafeControl{state: &fixedFailSafe{fabric: fabric, armed: armed}}
+}
+
+// FuncFailSafe returns a control whose read is fn; the re-stamp does
+// nothing.
+func FuncFailSafe(fn func() (datatype.FabricIndex, bool)) *FailSafeControl {
+	return &FailSafeControl{state: funcFailSafe(fn)}
+}
+
+type funcFailSafe func() (datatype.FabricIndex, bool)
+
+func (f funcFailSafe) FailSafeFabric() (datatype.FabricIndex, bool) { return f() }
+func (funcFailSafe) setCurrentFabric(datatype.FabricIndex)          {}
+
+// SetFixedFailSafe moves a FixedFailSafe control.
+func SetFixedFailSafe(c *FailSafeControl, fabric datatype.FabricIndex, armed bool) {
+	f := c.state.(*fixedFailSafe)
+	f.mu.Lock()
+	f.fabric, f.armed = fabric, armed
+	f.mu.Unlock()
+}
+
+// ReplaceFailSafeForTest replaces o's fail-safe control, for the tests
+// that move the window mid-test.
+func (o *OperationalCredentials) ReplaceFailSafeForTest(c *FailSafeControl) { o.failSafe = c }

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -42,7 +44,7 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 			if acl, err = mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
 				t.Fatal(err)
 			}
-			oc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 			if err != nil {
 				t.Fatal(err)
 			}

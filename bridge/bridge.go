@@ -799,14 +799,18 @@ type Bridge struct {
 	failedAttemptsMu     sync.Mutex
 	failedAttemptsWindow uint64
 	// attemptWindow is commissioningWindow for the attempt count, read
-	// without b.mu: the fail-safe's start is recorded under the
-	// GeneralCommissioning server's lock (core.GeneralCommissioning.SetFailSafeAttemptTracker).
+	// without b.mu: the fail-safe's start is recorded, and the window asked
+	// for, under the GeneralCommissioning server's lock
+	// (contract.CommissioningSessions).
 	attemptWindow atomic.Pointer[CommissioningWindow]
 	// failSafeWindow is the generation of the window open when the fail-safe
 	// in force started, 0 when none was open (or the server closed); its end
 	// counts as a failed attempt iff that window is still open
 	// ([Bridge.failSafeSessionsClosed]).
 	failSafeWindow atomic.Uint64
+	// stopAdminEntry removes the bridge's admin-entry registration on the
+	// root's OperationalCredentials (rootAdminEntryLink); guarded by mu.
+	stopAdminEntry func()
 
 	// paseLockoutUntil / paseLockoutStreak implement the timed half of
 	// the brute-force cap: reaching [paseMaxErrors] refuses PASE until
@@ -2428,8 +2432,8 @@ func (b *Bridge) clk() clock.Clock { return clock.Or(b.clock) }
 // its session owner (a revoke closes the PASE sessions), its state changes
 // reach the subscribers of AdministratorCommissioning's WindowStatus,
 // AdminFabricIndex and AdminVendorId, and it is wired into the root's
-// GeneralCommissioning (wireCommissioned) by whichever of this call and
-// [Bridge.AttachRootClusters] comes second. Callers must also attach the
+// GeneralCommissioning: the bridge's CommissioningSessions port reads the
+// window attached when the server asks. Callers must also attach the
 // AdministratorCommissioning cluster server (with the window as its
 // WindowController) to the root endpoint via [AttachRootClusters], and
 // drive the mDNS side through [Bridge.AnnounceCommissioning] /
@@ -2450,12 +2454,10 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 	previous := b.commissioningWindow
 	b.commissioningWindow = w
 	b.attemptWindow.Store(w)
-	roots := b.rootClusters
 	b.mu.Unlock()
 	if previous != nil && previous != w {
 		previous.setSessionOwner(nil)
 	}
-	wireCommissioned(roots, w)
 	if w != nil {
 		// A window that opens, times out, is revoked or ends with a
 		// commissioning changes WindowStatus, AdminFabricIndex and
@@ -2507,18 +2509,24 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // R2-C2-api-0601).
 //
 // A server of GeneralCommissioning among servers must implement
-// [contract.GeneralCommissioningServer]: the bridge wires its fail-safe and
-// its CommissioningComplete to close the PASE sessions, its fail-safe to
-// count a failed commissioning attempt, and — with a commissioning window
-// attached ([Bridge.AttachCommissioningWindow]) — its CommissioningComplete
-// to end the window. Without that the commissioning channel's implicit
-// Administer grant would outlive the commissioning. One that does not is
-// an error. With OperationalCredentials and AccessControl both among
-// servers, they must implement [AdminEntrySource] and
-// [AdminEntryReporter], which the bridge connects so the Administer entry
-// AddNOC installs is reported as an ACL change; one that does not is an
-// error too. On an error nothing is attached and nothing is wired: every
-// check runs before the first server is touched.
+// [contract.GeneralCommissioningServer]: the bridge attaches its
+// [contract.CommissioningSessions] port, through which the server's
+// fail-safe and its CommissioningComplete close the PASE sessions, its
+// fail-safe counts a failed commissioning attempt, and — with a
+// commissioning window attached ([Bridge.AttachCommissioningWindow],
+// before this call or after it) — its CommissioningComplete ends the
+// window. Without that the commissioning channel's implicit Administer
+// grant would outlive the commissioning. One that does not is an error.
+// The server keeps the first port attached: attaching it again from this
+// bridge is a no-op, and a server that holds another bridge's port is
+// refused with [contract.ErrCommissioningSessionsAttached]. With
+// OperationalCredentials and AccessControl both among servers, they must
+// implement [AdminEntrySource] and [AdminEntryReporter], which the bridge
+// connects so the Administer entry AddNOC installs is reported as an ACL
+// change — one registration of the bridge's, replaced by a later attach;
+// one that does not is an error too. On an error nothing is attached:
+// every capability check runs before the first server is touched, and the
+// port is attached before anything else is wired.
 func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	cp := append([]contract.ClusterServer(nil), servers...)
 	gcs, err := rootGeneralCommissioning(cp)
@@ -2529,9 +2537,21 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	if err != nil {
 		return err
 	}
-	b.wireGeneralCommissioning(gcs)
+	if err := b.attachGeneralCommissioning(gcs); err != nil {
+		return err
+	}
+	// The bridge's admin-entry registration is its own: a second attach
+	// replaces it, so the change is reported once.
+	var stopAdminEntry func()
 	if connectAdminEntry != nil {
-		connectAdminEntry()
+		stopAdminEntry = connectAdminEntry()
+	}
+	b.mu.Lock()
+	previousAdminEntry := b.stopAdminEntry
+	b.stopAdminEntry = stopAdminEntry
+	b.mu.Unlock()
+	if previousAdminEntry != nil {
+		previousAdminEntry()
 	}
 	b.wireDeviceLoad(cp)
 	b.mu.Lock()
@@ -2541,14 +2561,12 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	} else {
 		setPartsListProvider(cp, b.rootPartsList)
 	}
-	window := b.commissioningWindow
 	if b.topology != nil {
 		if root := b.topology.FindByID(0); root != nil {
 			root.PublishClusterServers(cp)
 		}
 	}
 	b.mu.Unlock()
-	wireCommissioned(cp, window)
 	return nil
 }
 

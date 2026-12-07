@@ -76,7 +76,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 		}
 	}
 	var err error
-	if f.oc, err = core.NewOperationalCredentials(f.fs, core.OpcredsConfig{SupportedFabrics: 5}); err != nil {
+	if f.oc, err = core.NewOperationalCredentials(f.fs, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5}); err != nil {
 		t.Fatal(err)
 	}
 	// The legacy hooks a local write is scoped by. Neither a fabric-less

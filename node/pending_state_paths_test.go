@@ -84,7 +84,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 	t.Helper()
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	const fabric = 1
-	if err := root.GeneralCommissioning.ArmFailSafeFor(ctx, 60, fabric); err != nil {
+	if err := node.FailSafeOf(root).ArmFailSafeFor(ctx, 60, fabric); err != nil {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
 	// CSRRequest signs over the invoking session's attestation challenge,
@@ -94,7 +94,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 	if expire {
-		root.GeneralCommissioning.ExpireFailSafe(ctx)
+		node.FailSafeOf(root).ExpireFailSafe(ctx)
 	} else {
 		raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), 0x04, nil)
 		if err != nil {
@@ -104,7 +104,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 			t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 		}
 	}
-	if err := root.GeneralCommissioning.ArmOnPaseSession(ctx, 0); err != nil { // session 0: the unnamed arm
+	if err := node.FailSafeOf(root).ArmOnPaseSession(ctx, 0); err != nil { // session 0: the unnamed arm
 		t.Fatalf("the PASE arm: %v", err)
 	}
 	// AddNOC checks the trusted root before the CSR (matter.js's order):

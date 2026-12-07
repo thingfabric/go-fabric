@@ -925,7 +925,7 @@ func mintUpdateNOC(fabCtx context.Context, t *testing.T, oc *core.OperationalCre
 	// the new window is armed by the fabric that updates its NOC.
 	updating := contract.SubjectOf(fabCtx).Fabric
 	commitForTest(t, oc)
-	oc.SetFailSafe(armedFailSafe(updating))
+	oc.ReplaceFailSafeForTest(armedFailSafe(updating))
 	oc.ClearPendingState()
 	pendingPub := issueCSRPendingPubKey(fabCtx, t, oc, true)
 	return buildCoreSignedCertForPubKey(t, pendingPub, false, signerPriv, fabricID, nodeID)

@@ -1345,33 +1345,6 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 	})
 }
 
-// wireCommissioned has the root's GeneralCommissioning end the
-// commissioning window after a successful CommissioningComplete, as matter.js
-// DeviceCommissioner does on failsafeContext.commissioned. Wired from
-// whichever of AttachRootClusters / AttachCommissioningWindow comes second;
-// AttachRootClusters refused a GeneralCommissioning server without
-// [contract.GeneralCommissioningServer] before it got here.
-func wireCommissioned(servers []contract.ClusterServer, w *CommissioningWindow) {
-	if w == nil {
-		return
-	}
-	for _, s := range servers {
-		if s.MatterDescribe().ID != generalCommissioningClusterID {
-			continue
-		}
-		if gc, ok := s.(contract.GeneralCommissioningServer); ok {
-			gc.SetOnCommissioned(w.EndCommissioning)
-			// ArmFailSafe over CASE answers BusyWithOtherAdmin while a
-			// window is open and the fail-safe is not armed: matter.js
-			// GeneralCommissioningServer.#armFailSafe consults
-			// commissioner.windowStatus (9397828d, #4602). The predicate
-			// existed in GeneralCommissioning but was never wired, so the
-			// check never ran outside its unit tests.
-			gc.SetIsCommissioningWindowOpen(w.IsOpen)
-		}
-	}
-}
-
 // replyDecodeError answers an IM request that does not decode with a
 // StatusResponse instead of leaving the controller to time out: the
 // status a typed decode error carries ([im.StatusCodeError]), FAILURE

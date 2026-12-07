@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -149,11 +151,11 @@ func privilegeTestTopology(t *testing.T) *Topology {
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(stubOpCredsStore{}, mattercore.OpcredsConfig{})
+	opc, err := mattercore.NewOperationalCredentials(stubOpCredsStore{}, mattercore.OpcredsConfig{FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{})
+	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
 	}

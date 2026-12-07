@@ -305,6 +305,7 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
 			return core.OpcredsAttestation{}, errors.New("attestation material is not ready")

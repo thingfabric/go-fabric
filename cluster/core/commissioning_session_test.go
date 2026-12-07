@@ -56,7 +56,7 @@ func TestCommissioningServersCallTheSessionOwner(t *testing.T) {
 	st := &clearFailingStore{Store: memstore.New()}
 	r := newFailSafeRig(t, st, st, nil, nil)
 	sess := &recordingSession{}
-	r.gc.SetCommissioningCompleteSessionCloser(sess.closePASESessions)
+	r.gc.SetCommissioningCompleteSessionCloserForTest(sess.closePASESessions)
 	ctx := contract.WithCommissioningSession(context.Background(), sess)
 
 	if _, err := r.gc.MatterInvoke(ctx, 0x04, nil); err != nil {

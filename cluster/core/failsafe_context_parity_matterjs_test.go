@@ -32,11 +32,11 @@ import (
 func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) uint8 {
 	t.Helper()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("GenerateKey: %v", err)

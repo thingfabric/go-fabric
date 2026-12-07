@@ -41,8 +41,10 @@ type FailSafeChecker interface {
 // FailSafeExpirer is what RevokeCommissioning expires the fail-safe
 // through (Matter §11.19.8.3 step 1): the fail-safe armed over the PASE
 // session, with the rollback its timeout runs; one an administrator armed
-// over CASE stays (owner decision 42). core.GeneralCommissioning
-// implements it. Implementations must be goroutine-safe.
+// over CASE stays (owner decision 42). The fail-safe's control
+// (core.FailSafeControl), which only the party that built the
+// GeneralCommissioning server holds, implements it. Implementations must
+// be goroutine-safe.
 type FailSafeExpirer interface {
 	ExpireFailSafeArmedOverPASE(ctx context.Context)
 }
@@ -740,7 +742,7 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 //
 // Opening a window arms no fail-safe (owner decision 47): the
 // commissioner's ArmFailSafe or the 60 s arm of its PASE session
-// (GeneralCommissioning.ArmOnPaseSession) does, as in matter.js.
+// (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
 func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWindowParams) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
@@ -933,7 +935,7 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	// timeout runs — an aborted commissioning's fabric does not survive
 	// the revoke (TC-CGEN-2.4) and the next OpenCommissioningWindow is not
 	// Busy. A fail-safe an administrator armed over CASE is left alone
-	// (owner decision 42; GeneralCommissioning.ExpireFailSafeArmedOverPASE
+	// (owner decision 42; core.FailSafeControl.ExpireFailSafeArmedOverPASE
 	// names where matter.js and connectedhomeip differ).
 	w.mu.RLock()
 	expirer := w.failSafeExpirer

@@ -264,9 +264,8 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 		Clock:              clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)),
 	})
 	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
-		SupportedFabrics:       5,
-		FailSafe:               gc.FailSafeFabric,
-		RearmFailSafeForFabric: gc.SetCurrentFabric,
+		SupportedFabrics: 5,
+		FailSafe:         gc.Ctl(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -316,7 +315,7 @@ func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.Fabri
 // restartRow is the node coming back up on what the store holds.
 func restartRow(t *testing.T, st core.StoreFacade) *core.OperationalCredentials {
 	t.Helper()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials after the restart: %v", err)
 	}
@@ -708,7 +707,7 @@ func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
 	st.setFault(failOn("RemoveFabric", "RollbackFabric", "CommitFabric"))
 	r.armOver(ctx, t, idx, 0) // the fail-safe ends; its rollback fails
-	if err := r.gc.ArmFailSafeFor(ctx, 60, idx); err != nil {
+	if err := r.gc.Ctl().ArmFailSafeFor(ctx, 60, idx); err != nil {
 		t.Fatalf("ArmFailSafeFor(%d): %v", idx, err)
 	}
 	if r.commissioningComplete(ctx, t, idx) {
@@ -822,7 +821,7 @@ func TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric(t *testing.T) {
 // wireFailSafeRig is node/root.go's wiring of the two clusters' fail-safe
 // hooks.
 func wireFailSafeRig(gc *core.GeneralCommissioning, oc *core.OperationalCredentials) {
-	gc.SetOnFailSafeStarting(oc.PrepareFreshFailSafe)
+	gc.SetOnFailSafeStartingForTest(oc.PrepareFreshFailSafe)
 	gc.SetOnFailSafeExpiredForTest(oc.OnFailSafeExpiry)
-	gc.SetFailSafeCommit(oc.CommitFailSafe)
+	gc.SetFailSafeCommitForTest(oc.CommitFailSafe)
 }

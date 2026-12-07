@@ -52,8 +52,8 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTripCommand(t, Definition, CmdSetVidVerificationStatement, spec.Request, SetVidVerificationStatementRequest{VendorId: spectest.Ptr(datatype.VendorID(1)), VidVerificationStatement: spectest.Ptr([]byte{1}), Vvsc: spectest.Ptr([]byte{1})})
 	spectest.RoundTripCommand(t, Definition, CmdSignVidVerificationRequest, spec.Request, SignVidVerificationRequestRequest{FabricIndex: datatype.FabricIndex(1), ClientChallenge: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
 	spectest.RoundTripCommand(t, Definition, CmdSignVidVerificationResponse, spec.Response, SignVidVerificationResponse{FabricIndex: datatype.FabricIndex(1), FabricBindingVersion: uint8(1), Signature: []byte{1}})
-	spectest.RoundTripAttribute(t, Definition, AttrNocs, spec.List[NOCStruct]([]NOCStruct{NOCStruct{Noc: []byte{1}, Icac: spec.ValueOf([]byte{1}), Vvsc: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrFabrics, spec.List[FabricDescriptorStruct]([]FabricDescriptorStruct{FabricDescriptorStruct{RootPublicKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VendorId: datatype.VendorID(1), FabricId: datatype.FabricID(1), NodeId: datatype.NodeID(1), Label: "x", VidVerificationStatement: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrNocs, spec.List[NOCStruct]([]NOCStruct{{Noc: []byte{1}, Icac: spec.ValueOf([]byte{1}), Vvsc: spectest.Ptr([]byte{1}), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrFabrics, spec.List[FabricDescriptorStruct]([]FabricDescriptorStruct{{RootPublicKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, VendorId: datatype.VendorID(1), FabricId: datatype.FabricID(1), NodeId: datatype.NodeID(1), Label: "x", VidVerificationStatement: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -101,7 +101,7 @@ func TestTypedState(t *testing.T) {
 	sample := Patch{
 		SupportedFabrics:        spectest.Ptr(uint8(5)),
 		CommissionedFabrics:     spectest.Ptr(uint8(1)),
-		TrustedRootCertificates: spectest.Ptr([][]byte{[]byte{1}}),
+		TrustedRootCertificates: spectest.Ptr([][]byte{{1}}),
 		CurrentFabricIndex:      spectest.Ptr(datatype.FabricIndex(1)),
 	}
 	stored := sample.AttributeValues()

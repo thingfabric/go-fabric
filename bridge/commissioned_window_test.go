@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -28,12 +30,9 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		for _, windowFirst := range []bool{true, false} {
 			b := newStartedBridge(t)
-			gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+			gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 				LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 			})
-			if err != nil {
-				t.Fatal(err)
-			}
 			w := NewCommissioningWindow()
 			if windowFirst {
 				b.AttachCommissioningWindow(w)
@@ -54,7 +53,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
 			}
-			gc.SetCurrentFabric(1)
+			gcRole.Control().SetCurrentFabric(1)
 			fabric := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			resp, err := gc.MatterInvoke(fabric, 0x04, nil)
 			if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorOK {

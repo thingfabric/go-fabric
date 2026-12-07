@@ -40,16 +40,16 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 		run func(ctx context.Context, gc *core.GeneralCommissioning)
 	}{
 		{"starting hook, PASE auto-arm", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_ = gc.ArmOnPaseSession(ctx, 0)
+			_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		}},
 		{"starting hook, ArmFailSafe", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 		}},
 		{"starting hook, ArmFailSafeFor", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_ = gc.ArmFailSafeFor(ctx, 60, fabric)
+			_ = gc.Ctl().ArmFailSafeFor(ctx, 60, fabric)
 		}},
 		{"expiry hook, PASE auto-arm", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			_ = gc.ArmOnPaseSession(ctx, 0)
+			_ = gc.Ctl().ArmOnPaseSession(ctx, 0)
 		}},
 		{"expiry hook, ArmFailSafe", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_, _ = gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
@@ -65,13 +65,13 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			gc := newGencomm(t, core.GeneralCommissioningConfig{FailSafeMaxSeconds: 900, Clock: clk})
 			defer func() { _ = gc.Close(ctx) }()
 			if c.due {
-				if err := gc.ArmFailSafeFor(ctx, 60, fabric); err != nil {
+				if err := gc.Ctl().ArmFailSafeFor(ctx, 60, fabric); err != nil {
 					t.Fatalf("ArmFailSafeFor: %v", err)
 				}
 				gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { panic("expiry hook") })
 				clk.StepWall(61 * time.Second)
 			} else {
-				gc.SetOnFailSafeStarting(func(context.Context) []datatype.FabricIndex { panic("starting hook") })
+				gc.SetOnFailSafeStartingForTest(func(context.Context) []datatype.FabricIndex { panic("starting hook") })
 			}
 			recovered := func() (p any) {
 				defer func() { p = recover() }()
@@ -116,9 +116,8 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	})
 	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { panic("complete hook") })
 	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
-		SupportedFabrics:       5,
-		FailSafe:               gc.FailSafeFabric,
-		RearmFailSafeForFabric: gc.SetCurrentFabric,
+		SupportedFabrics: 5,
+		FailSafe:         gc.Ctl(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -126,8 +125,8 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	wireFailSafeRig(gc, oc)
 	var order []string
 	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { order = append(order, "second") })
-	gc.SetOnCommissioned(func() { order = append(order, "window") })
-	gc.SetCommissioningCompleteSessionCloser(func() { order = append(order, "pase") })
+	gc.SetOnCommissionedForTest(func() { order = append(order, "window") })
+	gc.SetCommissioningCompleteSessionCloserForTest(func() { order = append(order, "pase") })
 	idx := failSafeRig{gc: gc, oc: oc}.armAndAddNOC(ctx, t)
 
 	recovered := func() (p any) {

@@ -57,9 +57,8 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 		Clock:              clk,
 	})
 	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
-		SupportedFabrics:       5,
-		FailSafe:               gc.FailSafeFabric,
-		RearmFailSafeForFabric: gc.SetCurrentFabric,
+		SupportedFabrics: 5,
+		FailSafe:         gc.Ctl(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -172,14 +171,14 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 		r.armAndAddNOC(ctx, t)
 		// Stop the new window's watcher however the test ends, so the bubble
 		// has no goroutine left waiting on the fake clock.
-		defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+		defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 
 		clk.Advance(61 * time.Second)
 		<-atGap
 		armed := make(chan struct{})
 		go func() {
 			defer close(armed)
-			_ = r.gc.ArmOnPaseSession(ctx, 0)
+			_ = r.gc.Ctl().ArmOnPaseSession(ctx, 0)
 		}()
 		synctest.Wait()
 		close(release)
@@ -210,12 +209,12 @@ func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	r.armAndAddNOC(ctx, t)
 
 	clk.StepWall(61 * time.Second)
-	_ = r.gc.ArmOnPaseSession(ctx, 0)
+	_ = r.gc.Ctl().ArmOnPaseSession(ctx, 0)
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 		t.Fatalf("%d fabric(s) survived an arm over the due window: its rollback never ran", len(fabrics))
 	}
 	if !r.gc.FailSafeArmed() {
 		t.Fatal("the PASE auto-arm armed nothing")
 	}
-	_ = r.gc.ArmFailSafeFor(ctx, 0, 0)
+	_ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
 }

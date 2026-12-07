@@ -83,7 +83,7 @@ func TestReopenPendingAtStopArmsNoWindow(t *testing.T) {
 	defer cancel()
 	adv := &lateCloseAdvertiser{Noop: mdns.NewNoop()}
 	n, fake, idx := commissionedKeeperNode(t, adv)
-	gc := n.root.GeneralCommissioning
+	gc := n.root.failSafe
 	if err := gc.ArmFailSafeFor(ctx, 60, 0); err != nil {
 		t.Fatal(err)
 	}

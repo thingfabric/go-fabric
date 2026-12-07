@@ -46,7 +46,7 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 		FailSafeMaxSeconds:           maxSeconds,
 		CumulativeFailSafeMaxSeconds: cumulativeSeconds,
 		Clock:                        f.clk,
-		OnFailSafeExpired:            func(_ context.Context, idx datatype.FabricIndex) { f.expired <- uint8(idx) },
+		FailSafeContext:              core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { f.expired <- uint8(idx) }),
 	})
 	return f
 }

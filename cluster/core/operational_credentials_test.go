@@ -96,7 +96,7 @@ func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
 
 func TestOpcreds_NewOperationalCredentials_NilStore(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewOperationalCredentials(nil, core.OpcredsConfig{})
+	_, err := core.NewOperationalCredentials(nil, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false)})
 	if err == nil {
 		t.Fatal("expected error for nil store, got nil")
 	}
@@ -107,7 +107,7 @@ func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 	// cfg.SupportedFabrics == 0 (unset) → matter.js default 254
 	// (OperationalCredentialsServer.ts:88). Configured non-zero values
 	// pass through unchanged — see TestOpcreds_SupportedFabricsRespectsConfig.
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{})
+	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestOpcreds_SupportedFabricsRespectsConfig(t *testing.T) {
 	t.Parallel()
 	// Configured value 1 must pass through (no floor); the floor was a
 	// non-spec invention removed by D-14.
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 1})
+	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 1})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -451,7 +451,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 			t.Fatal(err)
 		}
 		_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
-		oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return fabricIndex, true })
+		oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return fabricIndex, true }))
 		commitForTest(t, oc)
 		oc.ClearPendingState()
 		fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
@@ -1053,7 +1053,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	oc, err := core.NewOperationalCredentials(store, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(store, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -1342,8 +1342,8 @@ func TestOpcreds_OnFabricUpdatedNoOp(t *testing.T) {
 func TestOpcreds_SetFailSafeNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
-	oc.SetFailSafe(nil)
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
+	oc.ReplaceFailSafeForTest(core.FixedFailSafe(0, false))
 }
 
 // TestOpcreds_UpdateFabricLabelInvalidArgType verifies that UpdateFabricLabel
@@ -1442,7 +1442,7 @@ func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 func TestOpcreds_CSRForAddNOCRejectedByUpdateNOC(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetFailSafe(armedFailSafe(1)) // the window fabric 1 armed over CASE
+	oc.ReplaceFailSafeForTest(armedFailSafe(1)) // the window fabric 1 armed over CASE
 	// CASE session (fabricIndex=1) with a stamped session ID.
 	caseCtx := core.WithInvokeSessionID(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 100)
 	// Issue an AddNOC-targeted CSR (IsForUpdateNOC=false).
@@ -1476,7 +1476,7 @@ func TestOpcreds_CSRRequestRequiresArmedFailSafe(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 		SupportedFabrics: 5,
-		FailSafe:         func() (datatype.FabricIndex, bool) { return 0, false }, // FailSafe NOT armed
+		FailSafe:         core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, false }), // FailSafe NOT armed
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
@@ -1536,7 +1536,7 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 	ac := newAccessControl(t)
 	emitter := &fakeEmitter{}
 	ac.SetMatterEventEmitter(emitter)
-	oc.SetOnAdminEntryInstalled(ac.NotifyAdminEntryInstalled)
+	oc.OnAdminEntryInstalled(ac.NotifyAdminEntryInstalled)
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

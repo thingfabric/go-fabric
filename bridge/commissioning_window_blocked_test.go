@@ -27,7 +27,6 @@ func TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed(t *test
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 	w, gc := windowOverGC(t)
 	w.SetClock(clk)
-	w.SetFailSafeExpirer(gc)
 	closer := &fakePaseSessionCloser{}
 	w.SetPaseSessionCloser(closer)
 	ctx := context.Background()

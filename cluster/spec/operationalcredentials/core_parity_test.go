@@ -6,6 +6,8 @@ package operationalcredentials_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -21,7 +23,7 @@ import (
 // of 2026-10-25).
 func TestCoreServerMatchesDefinition(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewOperationalCredentials(memstore.New(), core.OpcredsConfig{SupportedFabrics: 5})
+	srv, err := core.NewOperationalCredentials(memstore.New(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,7 +28,7 @@ import (
 func TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	gc.SetIsCommissioningWindowOpen(func() bool { return true })
+	gc.SetIsCommissioningWindowOpenForTest(func() bool { return true })
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
@@ -51,7 +51,7 @@ func TestGencomm_ArmFailSafe_CASEArmWhileWindowOpen_Busy(t *testing.T) {
 func TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	gc.SetIsCommissioningWindowOpen(func() bool { return true })
+	gc.SetIsCommissioningWindowOpenForTest(func() bool { return true })
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
@@ -74,7 +74,7 @@ func TestGencomm_ArmFailSafe_PASEArmWhileWindowOpen_OK(t *testing.T) {
 func TestGencomm_ArmFailSafe_CASEArmWindowClosed_OK(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	gc.SetIsCommissioningWindowOpen(func() bool { return false })
+	gc.SetIsCommissioningWindowOpenForTest(func() bool { return false })
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err := gc.MatterInvoke(ctx, 0x00,
@@ -170,9 +170,9 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
-		OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			fired <- uint8(idx)
-		},
+		}),
 	})
 
 	owner := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: ownerFabric})

@@ -33,11 +33,11 @@ func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	inner.owedID = 1
 	inner.owed = []mstore.OwedFabricEvent{{ID: 1, Kind: mstore.FabricPendingAdd, Fabric: mstore.FabricRecord{FabricIndex: 1}}}
 	wrapped := &upsertIdentityFailStore{fakeStore: inner, upsertIdentityErr: errors.New("injected UpsertIdentity failure")}
-	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)

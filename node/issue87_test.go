@@ -429,7 +429,7 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.Advertiser = adv
 	n, c, _ := commissioned(t, cfg)
-	if err := n.Root().GeneralCommissioning.ArmFailSafeFor(ctx, 60, 0); err != nil {
+	if err := node.FailSafeOf(n.Root()).ArmFailSafeFor(ctx, 60, 0); err != nil {
 		t.Fatalf("arm the fail-safe over PASE: %v", err)
 	}
 	// The pending reopen's checks: two that found no session and the
@@ -463,7 +463,7 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 			t.Fatal("the own window reopened while a fail-safe was armed")
 		}
 	}
-	n.Root().GeneralCommissioning.ExpireFailSafe(ctx)
+	node.FailSafeOf(n.Root()).ExpireFailSafe(ctx)
 	waitRecord(t, adv, "own window after the fail-safe ended", func(_, mode uint64, ok bool) bool { return ok && mode == 1 })
 }
 

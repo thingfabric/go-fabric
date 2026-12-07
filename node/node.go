@@ -528,7 +528,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 
 	// --- fabric hooks (main.go:362-414 at b4ea1f96^) ---------------------------------
 	// The host's observers run after each (observers.go).
-	n.root.OperationalCredentials.SetOnFabricLeaving(n.fabricLeaving)
+	n.root.OperationalCredentials.OnFabricLeaving(n.fabricLeaving)
 	// The facade's callbacks are the server's first: the root is not yet
 	// reachable by a host ([Node.Root] hands it out after New), so every
 	// host callback registers after them, runs after them and cannot
@@ -541,7 +541,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 	// A run-time rollback's owed event is acknowledged behind the
 	// ObserveAsync hooks it queued, as one delivered at start.
 	facadeSlot(facadeseam.SetOwedFabricEvent(n.root.OperationalCredentials, n.owedFabricEvent), "OperationalCredentials owed fabric event")
-	n.root.OperationalCredentials.SetOnFabricChanged(n.observedFabricChanged)
+	n.root.OperationalCredentials.OnFabricChanged(n.observedFabricChanged)
 
 	n.wireEventsUTC()
 
@@ -908,12 +908,12 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 		// A fail-safe armed for the removed fabric expires with its
 		// rollback (review II, R2-P3-admin-06); one the rollback itself
 		// removed the fabric of is disarmed already.
-		srv.FabricRemoved(ctx, fabricIndex)
+		n.root.failSafe.FabricRemoved(ctx, fabricIndex)
 		switch fabrics, err := n.st.ListFabrics(ctx); {
 		case err != nil:
 			n.logger.Warn("node.terms.reset", slog.Any("err", err))
 		case len(fabrics) == 0:
-			if err := srv.LastFabricRemoved(ctx); err != nil {
+			if err := n.root.failSafe.LastFabricRemoved(ctx); err != nil {
 				n.logger.Warn("node.terms.reset", slog.Any("err", err))
 			}
 		}
@@ -1757,7 +1757,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	// again between the expiry and the store's close (facade residual 2a);
 	// a Close that ctx ends is Close's error again in stopLocked.
 	_ = n.root.GeneralCommissioning.Close(ctx)
-	n.root.GeneralCommissioning.ExpireFailSafe(context.WithoutCancel(ctx))
+	n.root.failSafe.ExpireFailSafe(context.WithoutCancel(ctx))
 	if n.root.OTARequestor != nil {
 		n.root.OTARequestor.Stop()
 	}
@@ -1867,7 +1867,10 @@ func (n *Node) boundedStop(ctx context.Context) error {
 }
 
 // Bridge returns the bridge, for a host that needs a port the facade does
-// not cover (ADR 0018 decision 5).
+// not cover (ADR 0018 decision 5). The ports the facade wires are fixed
+// from [Node.Start] on: an Attach… of a required port answers
+// bridge.ErrRequiredPortFixed, and the root's GeneralCommissioning keeps
+// the bridge's CommissioningSessions port for its lifetime.
 func (n *Node) Bridge() *bridge.Bridge { return n.br }
 
 // LocalAddr returns the bound `host:port` of the node's operational UDP
@@ -1875,7 +1878,17 @@ func (n *Node) Bridge() *bridge.Bridge { return n.br }
 // (bridge.Bridge.LocalAddr). It is what the health probe checks.
 func (n *Node) LocalAddr() string { return n.br.LocalAddr() }
 
-// Root returns the root endpoint's servers.
+// Root returns the root endpoint's servers, for a host to read them and
+// register its own callbacks beside the facade's (ADR 0018 decision 5):
+// each On… adds to the facade's registration, runs after it and cannot
+// remove it. The commissioning's safety is not among what a host can
+// replace: the fail-safe's rollback is the node's role, given to
+// GeneralCommissioning at construction (mattercore.FailSafeContext), the
+// fail-safe's operations are its control (mattercore.FailSafeControl),
+// which the node keeps, and the bridge's CommissioningSessions port stays
+// attached for the server's lifetime; GeneralCommissioning and
+// OperationalCredentials offer no setter that replaces a hook the facade
+// wired.
 func (n *Node) Root() *RootClusters { return n.root }
 
 // Aggregator returns the Aggregator endpoint's bridged-device set — nil

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -34,6 +36,7 @@ import (
 type rollbackRig struct {
 	b                 *Bridge
 	gc                *core.GeneralCommissioning
+	fs                *core.FailSafeControl
 	mgr               *operational.Manager
 	peerConn          deadlineConn
 	peers             map[datatype.SessionID]*channel.Session
@@ -64,17 +67,15 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		slog.New(slog.DiscardHandler), nil)
 	r.b = b
 	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: clk,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	r.gc = gc
+	r.fs = gcRole.Control()
 	// The host's hook runs before the bridge's session closer
 	// (failSafeExpiryHooksLocked): what it defers past the response runs
 	// before a close the closer defers.
-	gc.SetOnFailSafeExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
+	gcRole.OnExpiry(func(ctx context.Context, _ core.FailSafeExpiry) {
 		if r.afterRollbackHook != nil {
 			r.afterRollbackHook(ctx)
 		}
@@ -244,7 +245,7 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 		inBubble(t, func(t *testing.T) {
 			r := newRollbackRig(t, true)
 			// The commissioning's fail-safe, moved onto the fabric by AddNOC.
-			if err := r.gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+			if err := r.fs.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
 				t.Fatalf("ArmFailSafeFor: %v", err)
 			}
 			probe := probeAfterResponse(t, r)

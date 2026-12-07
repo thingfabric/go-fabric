@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/bridge"
@@ -18,12 +20,9 @@ import (
 // node wires them (node/commissioning.go).
 func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommissioning) {
 	t.Helper()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
 	w := bridge.NewCommissioningWindow()
-	w.SetFailSafeExpirer(gc)
+	w.SetFailSafeExpirer(gcRole.Control())
 	return w, gc
 }
 

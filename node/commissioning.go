@@ -134,7 +134,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	h.fabricCount = fabrics
 
 	window.SetFailSafeChecker(h.root.GeneralCommissioning)
-	window.SetFailSafeExpirer(h.root.GeneralCommissioning)
+	window.SetFailSafeExpirer(h.root.failSafe)
 	// No PaseSessionCloser: the bridge closes the PASE sessions of the
 	// registry by itself, each by id once it is idle (F-b25ed960-56).
 	window.SetPaseVerifierInstaller(h)

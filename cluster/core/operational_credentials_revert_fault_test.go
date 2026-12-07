@@ -182,7 +182,7 @@ func TestOpcreds_OwedUpdateRevertOutlivesTheNextCommissioning(t *testing.T) {
 	idx, before := updateInFailSafe(ctx, t, oc, inner)
 	st.fail.Store(true)
 	oc.OnFailSafeExpiry(ctx, idx)
-	oc.SetFailSafe(armedFailSafe(0))
+	oc.ReplaceFailSafeForTest(armedFailSafe(0))
 	oc.ClearPendingState() // the next fresh arm: the retry fails again
 	_, _, other := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // that window's CommissioningComplete

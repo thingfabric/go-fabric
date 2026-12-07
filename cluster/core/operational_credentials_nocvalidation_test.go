@@ -175,7 +175,7 @@ func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
 	// lands in the AddNOC window and is rejected with ConstraintError
 	// (matter.js OperationalCredentialsServer.ts:132-138). The fabric
 	// that updates its NOC armed the new window.
-	oc.SetFailSafe(armedFailSafe(fabricIndex))
+	oc.ReplaceFailSafeForTest(armedFailSafe(fabricIndex))
 	commitForTest(t, oc)
 	oc.ClearPendingState()
 	// Issue the update CSR (sets a pending key) but mint the NOC over an
@@ -383,7 +383,7 @@ func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
 	// The AddNOC re-stamped the window onto its fabric
 	// (OpcredsConfig.RearmFailSafeForFabric in a wired node).
-	oc.SetFailSafe(armedFailSafe(fabricIndex))
+	oc.ReplaceFailSafeForTest(armedFailSafe(fabricIndex))
 
 	assertConstraint := func(name string, cmd datatype.CommandID, req any) {
 		t.Helper()

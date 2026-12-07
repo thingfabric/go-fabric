@@ -31,12 +31,12 @@ func TestGencomm_FailSafeOfARemovedFabricExpires(t *testing.T) {
 		t.Fatalf("ArmFailSafe by fabric 2: %+v, %v", resp, err)
 	}
 
-	gc.FabricRemoved(ctx, 3)
+	gc.Ctl().FabricRemoved(ctx, 3)
 	if fabric, armed := gc.FailSafeFabric(); !armed || fabric != 2 {
 		t.Fatalf("after fabric 3's removal the fail-safe reads fabric %d armed %v, want fabric 2's armed", fabric, armed)
 	}
 
-	gc.FabricRemoved(ctx, 2)
+	gc.Ctl().FabricRemoved(ctx, 2)
 	if fabric, armed := gc.FailSafeFabric(); armed {
 		t.Fatalf("after fabric 2's removal the fail-safe is still armed for fabric %d", fabric)
 	}

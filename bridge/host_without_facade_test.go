@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -47,6 +49,7 @@ type hostRig struct {
 	b        *bridge.Bridge
 	sessions *operational.Manager
 	gc       *core.GeneralCommissioning
+	fs       *core.FailSafeControl
 	clk      *clocktest.Fake
 	closed   chan uint16
 }
@@ -60,13 +63,11 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 	}
 	r.b = b
 	r.sessions = operational.NewManager(nil)
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: r.clk,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	r.gc = gc
+	r.fs = gcRole.Control()
 
 	b.AttachACLLister(endpoint.UnenforcedACL{})
 	sessions := r.sessions
@@ -136,7 +137,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 			}
 			// The bridge closes the PASE sessions when this fail-safe
 			// expires.
-			if err := gc.ArmOnPaseSession(life, stake.ID); err != nil {
+			if err := gcRole.Control().ArmOnPaseSession(life, stake.ID); err != nil {
 				_ = sessions.Close(e.SessionID)
 				return err
 			}

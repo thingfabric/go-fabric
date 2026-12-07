@@ -31,27 +31,27 @@ func assertClosed(t *testing.T, g *GeneralCommissioning) {
 func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{})
+		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: NewTestFailSafe()})
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx := context.Background()
 		entered, release := make(chan struct{}), make(chan struct{})
 		var once sync.Once
-		g.SetFailSafeSessionCloser(func(context.Context) []datatype.SessionID {
+		g.SetFailSafeSessionCloserForTest(func(context.Context) []datatype.SessionID {
 			once.Do(func() { close(entered); <-release })
 			return nil
 		})
-		if err := g.ArmFailSafeFor(ctx, 60, 1); err != nil {
+		if err := g.Ctl().ArmFailSafeFor(ctx, 60, 1); err != nil {
 			t.Fatal(err)
 		}
 		var wg sync.WaitGroup
 		wg.Add(1)
-		go func() { defer wg.Done(); g.ExpireFailSafe(ctx) }() // the rollback in flight
+		go func() { defer wg.Done(); g.Ctl().ExpireFailSafe(ctx) }() // the rollback in flight
 		<-entered
 		armErr := make(chan error, 1)
-		go func() { armErr <- g.ArmFailSafeFor(ctx, 60, 1) }() // waits for the rollback
-		synctest.Wait()                                        // the arm is parked on the rollback
+		go func() { armErr <- g.Ctl().ArmFailSafeFor(ctx, 60, 1) }() // waits for the rollback
+		synctest.Wait()                                              // the arm is parked on the rollback
 		wg.Add(1)
 		go func() { defer wg.Done(); _ = g.Close(ctx) }()
 		synctest.Wait() // Close set closed and waits for the rollback
@@ -75,19 +75,19 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 func TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{})
+		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: NewTestFailSafe()})
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx := context.Background()
 		entered, release := make(chan struct{}), make(chan struct{})
 		var once sync.Once
-		g.SetOnFailSafeStarting(func(context.Context) (removedFabrics []datatype.FabricIndex) {
+		g.SetOnFailSafeStartingForTest(func(context.Context) (removedFabrics []datatype.FabricIndex) {
 			once.Do(func() { close(entered); <-release })
 			return nil
 		})
 		armErr := make(chan error, 1)
-		go func() { armErr <- g.ArmFailSafeFor(ctx, 60, 1) }()
+		go func() { armErr <- g.Ctl().ArmFailSafeFor(ctx, 60, 1) }()
 		<-entered
 		closeDone := make(chan struct{})
 		go func() { defer close(closeDone); _ = g.Close(ctx) }()

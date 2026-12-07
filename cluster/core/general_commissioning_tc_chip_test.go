@@ -102,7 +102,7 @@ func newTermsGencomm(t *testing.T, st store.Settings, deadline *uint32) *core.Ge
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1, UpdateDeadline: deadline},
 		Settings:           st,
 	})
-	if err := gc.RestoreTermsAcceptance(context.Background()); err != nil {
+	if err := gc.Ctl().RestoreTermsAcceptance(context.Background()); err != nil {
 		t.Fatalf("RestoreTermsAcceptance: %v", err)
 	}
 	return gc
@@ -381,7 +381,7 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 		name string
 		end  func(ctx context.Context, gc *core.GeneralCommissioning)
 	}{
-		{"expire", func(ctx context.Context, gc *core.GeneralCommissioning) { gc.ExpireFailSafe(ctx) }},
+		{"expire", func(ctx context.Context, gc *core.GeneralCommissioning) { gc.Ctl().ExpireFailSafe(ctx) }},
 		{"disarm", func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_, _ = gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
 		}},
@@ -419,7 +419,7 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 			t.Fatalf("acceptance: %d", code)
 		}
 		armFailSafe(ctx, t, gc, 60)
-		gc.ExpireFailSafe(ctx)
+		gc.Ctl().ExpireFailSafe(ctx)
 		if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 1 {
 			t.Fatalf("TcAcceptedVersion = %d, want 1", got)
 		}
@@ -443,7 +443,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 	if readBool(t, restarted, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TcAcknowledgementsRequired after restart = true")
 	}
-	if err := restarted.LastFabricRemoved(ctx); err != nil {
+	if err := restarted.Ctl().LastFabricRemoved(ctx); err != nil {
 		t.Fatalf("LastFabricRemoved: %v", err)
 	}
 	if got := readUint16(t, restarted, gencommdef.AttrTcAcceptedVersion); got != 0 {
@@ -457,7 +457,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 	}
 	// A reset with nothing to reset is a no-op; an erased store restores
 	// nothing (TC-CGEN-2.8 step 8).
-	if err := restarted.LastFabricRemoved(ctx); err != nil {
+	if err := restarted.Ctl().LastFabricRemoved(ctx); err != nil {
 		t.Fatalf("second LastFabricRemoved: %v", err)
 	}
 	fresh := newTermsGencomm(t, newSettingsFake(), nil)
@@ -476,7 +476,7 @@ func TestGencommTerms_StoreErrors(t *testing.T) {
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1},
 		Settings:           st,
 	})
-	if err := gc.RestoreTermsAcceptance(context.Background()); err == nil {
+	if err := gc.Ctl().RestoreTermsAcceptance(context.Background()); err == nil {
 		t.Fatal("RestoreTermsAcceptance accepted a malformed value")
 	}
 	failing := newSettingsFake()
@@ -542,7 +542,7 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	if !gc.FailSafeArmed() {
 		t.Fatal("the failed commit disarmed the fail-safe")
 	}
-	gc.ExpireFailSafe(ctx)
+	gc.Ctl().ExpireFailSafe(ctx)
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
 		t.Fatalf("TcAcceptedVersion = %d after the expiry, want the unpersisted acceptance reverted", got)
 	}
@@ -561,7 +561,7 @@ func TestGencommTerms_ArmFailSafeForZeroReverts(t *testing.T) {
 	if code := setTerms(ctx, t, gc, 1, 1); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("acceptance: %d", code)
 	}
-	if err := gc.ArmFailSafeFor(ctx, 0, tcFabric); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(ctx, 0, tcFabric); err != nil {
 		t.Fatal(err)
 	}
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {

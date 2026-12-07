@@ -57,8 +57,9 @@ func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
 // RootClusters is endpoint 0's server set: matter.js's root endpoint
 // composition (ServerNode.ts:274-309) as the reference daemon builds it
 // (examples/reference-bridge/wiring.go:93-299 at b4ea1f96^, buildRootClusters, and
-// root_optional.go). The fields are the servers a host may need a hook
-// on; [RootClusters.Servers] is the mounted set in mount order.
+// root_optional.go). The fields are the servers a host may read or add a
+// callback to ([Node.Root]).
+// [RootClusters.Servers] is the mounted set in mount order.
 type RootClusters struct {
 	BasicInformation           *mattercore.BasicInformation
 	AccessControl              *mattercore.AccessControl
@@ -94,6 +95,11 @@ type RootClusters struct {
 	TLSClientManagement      *tls.ClientManagement
 
 	servers []contract.ClusterServer
+	// failSafe is the control of GeneralCommissioning's fail-safe, which
+	// the node's role received at construction (failSafeRole): the
+	// expiries, the PASE arm and the terms reset are the node's, no
+	// method of a server a host reaches.
+	failSafe *mattercore.FailSafeControl
 	// bootReason is the GeneralDiagnostics BootReason of this start
 	// (startBootReason).
 	bootReason uint8
@@ -206,10 +212,15 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	r.GeneralDiagnostics.SetPersistedCounters(reboots, 0)
 	r.GeneralDiagnostics.SetPersistedOperationalTime(opTime)
 
-	if r.GeneralCommissioning, err = newGeneralCommissioning(ctx, d); err != nil {
+	// The node plays the fail-safe's role (failSafeRole): the start, the
+	// commit and the rollback of a fail-safe context, given to the server at
+	// construction, never replaced.
+	role := &failSafeRole{participants: d.onFailSafeExpired, without: cfg.withoutFailSafeHooks}
+	if r.GeneralCommissioning, err = newGeneralCommissioning(ctx, d, role); err != nil {
 		return nil, err
 	}
 	generalCom := r.GeneralCommissioning
+	r.failSafe = role.ctl
 
 	supportedFabrics := cfg.Limits.SupportedFabrics
 	if supportedFabrics == 0 {
@@ -221,10 +232,10 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		// The CASE identity is rebuilt from the freshly written fabric
 		// (wiring.go:166-170 at b4ea1f96^).
 		OnFabricInstalled: d.onFabricInstalled,
-		FailSafe:          generalCom.FailSafeFabric,
-		// A successful AddNOC re-arms the fail-safe onto its fabric, Matter
+		// The fail-safe's control: the commands' check of the window, and
+		// a successful AddNOC re-arms the fail-safe onto its fabric, Matter
 		// §11.18.6.16 (wiring.go:172-178 at b4ea1f96^).
-		RearmFailSafeForFabric: generalCom.SetCurrentFabric,
+		FailSafe: role.ctl,
 	}
 	if err := withAttestation(cfg, &opcredsCfg); err != nil {
 		return nil, err
@@ -233,10 +244,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
-	opCreds := r.OperationalCredentials
-
-	without := cfg.withoutFailSafeHooks
-	expired := wireFailSafeHooks(generalCom, opCreds, d.onFailSafeExpired, without)
+	role.opCreds = r.OperationalCredentials
 
 	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
 	if cfg.OTA != nil {
@@ -313,20 +321,12 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		}
 		wifiNC := r.WiFiNetworkCommissioning
 		// The network list is committed with the commissioning and reverted
-		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014).
-		generalCom.SetOnFailSafeExpiry(func(ctx context.Context, e mattercore.FailSafeExpiry) {
-			expired(ctx, expiredFabric(e))
-			wifiNC.OnFailSafeExpired()
-		})
+		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014): the
+		// role commits and reverts it (failSafeRole).
+		role.wifi = wifiNC
 		complete = func(ctx context.Context, fi datatype.FabricIndex) {
 			wifiNC.OnCommissioningComplete(ctx)
 			commissioned(ctx, fi)
-		}
-		// The network list is stored before the fabric row is committed,
-		// and written back when that commit fails (review II,
-		// R2-P2-store-01).
-		if !without.has(failSafeHookCommit) {
-			generalCom.SetFailSafeCommit(wifiFailSafeCommit(opCreds, wifiNC))
 		}
 		netComm = wifiNC
 	} else {
@@ -384,7 +384,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		servers = append(servers, r.TimeSynchronization)
 	}
 	servers = append(servers,
-		opCreds,
+		r.OperationalCredentials,
 		r.GroupKeyManagement,
 		r.Groupcast,
 		r.Descriptor,
@@ -744,7 +744,7 @@ func buildWiFiDiagnostics(wifi *WiFi) (*mattercore.WiFiNetworkDiagnostics, error
 // newGeneralCommissioning builds the root's GeneralCommissioning server
 // and restores the committed terms-and-conditions acceptance from the
 // node's store ([Commissioning].TermsAndConditions).
-func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.GeneralCommissioning, error) {
+func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole) (*mattercore.GeneralCommissioning, error) {
 	cfg := d.cfg
 	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{
 		Logger:                       d.logger,
@@ -753,11 +753,12 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.Gener
 		TermsAndConditions:           cfg.Commissioning.TermsAndConditions.core(),
 		Settings:                     d.st,
 		Clock:                        cfg.Clock,
+		FailSafeContext:              role,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("general commissioning: %w", err)
 	}
-	if err := gc.RestoreTermsAcceptance(ctx); err != nil {
+	if err := role.ctl.RestoreTermsAcceptance(ctx); err != nil {
 		// A malformed stored acceptance reads as none: the commissioner
 		// acknowledges the terms again (TCAcknowledgementsRequired true);
 		// the node starts.
@@ -766,33 +767,76 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.Gener
 	return gc, nil
 }
 
-// wireFailSafeHooks wires the fail-safe hooks between the two clusters
-// (wiring.go:184-200 at b4ea1f96^) but those without names, and returns
-// the expiry handler it installed, which a Wi-Fi node extends. A fresh
-// fail-safe context starts before its arm is recorded, so an arm from a
-// fabric whose earlier rollback it lands arms nothing (review II,
-// R2-P2-dr-noc-04). CommissioningComplete commits the fabric row the
-// fail-safe's NOC command wrote, as its last store write (owner decision
-// 36); a Wi-Fi node stores its network list before it (buildRoot). The
-// topology's fail-safe participants revert after the root's own rollback
-// (failsafe.go).
-func wireFailSafeHooks(generalCom *mattercore.GeneralCommissioning, opCreds *mattercore.OperationalCredentials, participants func(ctx context.Context, fabricIndex datatype.FabricIndex), without failSafeHooks) func(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	if !without.has(failSafeHookStarting) {
-		generalCom.SetOnFailSafeStarting(opCreds.PrepareFreshFailSafe)
+// failSafeRole is the node's part of the root's fail-safe
+// ([mattercore.FailSafeContext]), given to GeneralCommissioning at
+// construction (wiring.go:184-200 at b4ea1f96^): a fresh fail-safe context
+// starts with OperationalCredentials' rollback of what an earlier one left
+// pending, before its arm is recorded, so an arm from a fabric whose
+// earlier rollback it lands arms nothing (review II, R2-P2-dr-noc-04).
+// CommissioningComplete commits the fabric row the fail-safe's NOC command
+// wrote, as its last store write (owner decision 36); a Wi-Fi node stores
+// its network list before it. The expiry rolls OperationalCredentials back,
+// then the topology's fail-safe participants (failsafe.go), then the Wi-Fi
+// network list. The fields are set while the root is built, before any arm.
+// The Go method set is this module's own; the name follows matter.js's
+// ServerNodeFailsafeContext, the node's subclass of FailsafeContext
+// (packages/node/src/behaviors/general-commissioning/ServerNodeFailsafeContext.ts:16).
+type failSafeRole struct {
+	// ctl is the fail-safe's control, bound by NewGeneralCommissioning.
+	ctl *mattercore.FailSafeControl
+	// opCreds is the root's OperationalCredentials.
+	opCreds *mattercore.OperationalCredentials
+	// wifi is the root's Wi-Fi NetworkCommissioning; nil without Wi-Fi.
+	wifi *mattercore.WiFiNetworkCommissioning
+	// participants are the topology's fail-safe participants (failsafe.go).
+	participants func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	// without leaves the named paths out, TESTING ONLY
+	// (Config.withoutFailSafeHooks).
+	without failSafeHooks
+}
+
+var _ mattercore.FailSafeContext = (*failSafeRole)(nil)
+
+// BindFailSafe implements [mattercore.FailSafeContext].
+func (r *failSafeRole) BindFailSafe(c *mattercore.FailSafeControl) { r.ctl = c }
+
+// FailSafeStarting implements [mattercore.FailSafeContext]:
+// OperationalCredentials.PrepareFreshFailSafe.
+func (r *failSafeRole) FailSafeStarting(ctx context.Context) []datatype.FabricIndex {
+	if r.without.has(failSafeHookStarting) {
+		return nil
 	}
-	if !without.has(failSafeHookCommit) {
-		generalCom.SetFailSafeCommit(opCreds.CommitFailSafe)
+	return r.opCreds.PrepareFreshFailSafe(ctx)
+}
+
+// FailSafeCommit implements [mattercore.FailSafeContext]: the Wi-Fi network
+// list, when the node has one, then the fabric row
+// (OperationalCredentials.CommitFailSafe).
+func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+	switch {
+	case r.without.has(failSafeHookCommit):
+		complete(nil)
+	case r.wifi != nil:
+		wifiFailSafeCommit(r.opCreds, r.wifi)(ctx, complete)
+	default:
+		r.opCreds.CommitFailSafe(ctx, complete)
 	}
-	expired := func(ctx context.Context, fi datatype.FabricIndex) {
-		if !without.has(failSafeHookExpiry) {
-			opCreds.OnFailSafeExpiry(ctx, fi)
-		}
-		if participants != nil {
-			participants(ctx, fi)
-		}
+}
+
+// FailSafeExpired implements [mattercore.FailSafeContext]:
+// OperationalCredentials' rollback, the participants, the Wi-Fi network
+// list.
+func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSafeExpiry) {
+	fi := expiredFabric(e)
+	if !r.without.has(failSafeHookExpiry) {
+		r.opCreds.OnFailSafeExpiry(ctx, fi)
 	}
-	generalCom.SetOnFailSafeExpiry(func(ctx context.Context, e mattercore.FailSafeExpiry) { expired(ctx, expiredFabric(e)) })
-	return expired
+	if r.participants != nil {
+		r.participants(ctx, fi)
+	}
+	if r.wifi != nil {
+		r.wifi.OnFailSafeExpired()
+	}
 }
 
 // expiredFabric is the fabric the expired fail-safe was armed for at its
@@ -810,13 +854,12 @@ func expiredFabric(e mattercore.FailSafeExpiry) datatype.FabricIndex {
 	return e.ArmedFabric
 }
 
-// failSafeHooks names fail-safe hooks between GeneralCommissioning and
-// OperationalCredentials, each a path that clears the pending credential
-// state: CommissioningComplete's commit (CommitFailSafe, through
+// failSafeHooks names the paths of the node's fail-safe role
+// (failSafeRole) that clear the pending credential state:
+// CommissioningComplete's commit (CommitFailSafe, through
 // wifiFailSafeCommit on a Wi-Fi node), a fresh fail-safe's start
 // (PrepareFreshFailSafe) and the fail-safe's expiry (OnFailSafeExpiry).
-// Config.withoutFailSafeHooks, TESTING ONLY, leaves the named ones
-// unwired.
+// Config.withoutFailSafeHooks, TESTING ONLY, leaves the named ones out.
 type failSafeHooks uint8
 
 const (
@@ -831,7 +874,7 @@ func (h failSafeHooks) has(hook failSafeHooks) bool { return h&hook != 0 }
 // node: the network list is stored, then the fabric row committed; a
 // fabric commit that fails writes the committed list back (review II,
 // R2-P2-store-01).
-func wifiFailSafeCommit(opCreds *mattercore.OperationalCredentials, wifiNC *mattercore.WiFiNetworkCommissioning) mattercore.FailSafeCommitFunc {
+func wifiFailSafeCommit(opCreds *mattercore.OperationalCredentials, wifiNC *mattercore.WiFiNetworkCommissioning) func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	return func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 		opCreds.CommitFailSafe(ctx, func(commitFabric func(ctx context.Context) error) {
 			complete(func(ctx context.Context) error {

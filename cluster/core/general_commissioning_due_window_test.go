@@ -44,7 +44,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 		wantErr bool
 	}{
 		{"PASE auto-arm", func(ctx context.Context, r failSafeRig, _ uint8) error {
-			_ = r.gc.ArmOnPaseSession(ctx, 0)
+			_ = r.gc.Ctl().ArmOnPaseSession(ctx, 0)
 			return nil
 		}, false},
 		{"ArmFailSafe over PASE", func(ctx context.Context, r failSafeRig, _ uint8) error {
@@ -61,9 +61,9 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 			st := memstore.New()
 			r := newFailSafeRig(t, st, st, clk, nil)
 			var pasesClosed atomic.Int32
-			r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
+			r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
 			idx := r.armAndAddNOC(ctx, t)
-			defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+			defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 
 			clk.StepWall(61 * time.Second)
 			err := c.arm(ctx, r, uint8(idx))
@@ -93,12 +93,12 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
-	r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) {}))
+	r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) {}))
 	idx := r.armAndAddNOC(ctx, t)
 	if !r.commissioningComplete(ctx, t, idx) {
 		t.Fatal("CommissioningComplete failed")
 	}
-	defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 	}
@@ -124,7 +124,7 @@ func TestGencomm_CommissioningCompleteOnADueWindowCommitsNothing(t *testing.T) {
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
 	idx := r.armAndAddNOC(ctx, t)
-	defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+	defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 	clk.StepWall(61 * time.Second)
 	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 	if err != nil {
@@ -165,8 +165,8 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 			if resp, err := gc.MatterInvoke(c.ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
-			defer func() { _ = gc.ArmFailSafeFor(context.Background(), 0, 0) }()
-			_ = gc.ArmOnPaseSession(context.Background(), 0)
+			defer func() { _ = gc.Ctl().ArmFailSafeFor(context.Background(), 0, 0) }()
+			_ = gc.Ctl().ArmOnPaseSession(context.Background(), 0)
 			if v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v.(uint64) != 7 {
 				t.Fatalf("Breadcrumb after a new PASE session's arm = %v, want 7 (kept)", v)
 			}

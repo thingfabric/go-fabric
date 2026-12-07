@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -122,7 +124,7 @@ func verdictCases() []verdictCase {
 		}, basicdef.AttrNodeLabel, "lamp"},
 		{"core.GeneralCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{})
+			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
 			return must(t, s, err)
 		}, gcdef.AttrBreadcrumb, uint64(7)},
 		{"core.NetworkCommissioning", true, func(*testing.T) contract.ClusterServer {

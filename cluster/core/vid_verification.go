@@ -75,7 +75,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	// and OperationalCredentialsServer.ts:523 at db91886c;
 	// FabricManager.ts:265-275 at b25ed960). The hook runs after nocMu is
 	// released.
-	o.fabricChanged(ctx, fabricIndex)
+	o.notifyFabricChanged(ctx, fabricIndex)
 	return nil, nil
 }
 

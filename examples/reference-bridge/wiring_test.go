@@ -24,6 +24,7 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
@@ -68,9 +69,20 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	t.Cleanup(cancel)
 
 	const fabric = 1
-	if err := root.GeneralCommissioning.ArmFailSafeFor(ctx, 60, fabric); err != nil {
-		t.Fatalf("ArmFailSafeFor: %v", err)
+	// The fail-safe is armed as a commissioner arms it, by ArmFailSafe
+	// over the fabric's CASE session: its operations are the node's
+	// (mattercore.FailSafeControl), no method of the root's server.
+	arm := func(subject contract.Subject) {
+		t.Helper()
+		raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, subject), gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		if err != nil {
+			t.Fatalf("ArmFailSafe: %v", err)
+		}
+		if resp, ok := raw.(mattercore.ArmFailSafeResponse); !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {
+			t.Fatalf("ArmFailSafe = %#v, want ErrorCode OK", raw)
+		}
 	}
+	arm(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
 	// The CSR comes from the fabric the window is armed for: a window is
 	// armed for its accessing fabric only (chip FailSafeContext.h:76-79).
 	// CSRRequest signs over the invoking session's attestation challenge,
@@ -88,14 +100,11 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 		t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 	}
 
-	// The arm a later Pake3 makes on its own (the PASE auto-arm). From the
-	// disarmed state it starts a new fail-safe context as an ArmFailSafe
-	// does: the node's SetOnFailSafeStarting hook (PrepareFreshFailSafe)
-	// runs before the arm is recorded and drops what an earlier attempt
-	// left pending.
-	if err := root.GeneralCommissioning.ArmOnPaseSession(ctx, 1); err != nil {
-		t.Fatalf("the PASE arm: %v", err)
-	}
+	// The next commissioner's arm over its PASE session. From the
+	// disarmed state it starts a new fail-safe context: the node's role
+	// (FailSafeStarting, PrepareFreshFailSafe) runs before the arm is
+	// recorded and drops what an earlier attempt left pending.
+	arm(contract.Subject{AuthMode: contract.AuthModePASE})
 
 	// A root for the new context, so that AddNOC's root check passes and
 	// its CSR check is the one that answers.
@@ -117,8 +126,8 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	}
 	if resp.StatusCode != mattercore.NOCStatusMissingCsr {
 		t.Fatalf("AddNOC after CommissioningComplete = status %d (%q), want MissingCsr (%d): the finished "+
-			"commissioning's CSR survived Complete and the next fail-safe's start — neither SetFailSafeCommit "+
-			"(CommitFailSafe) nor SetOnFailSafeStarting (PrepareFreshFailSafe) dropped the pending state",
+			"commissioning's CSR survived Complete and the next fail-safe's start — neither the role's commit "+
+			"(CommitFailSafe) nor its start (PrepareFreshFailSafe) dropped the pending state",
 			resp.StatusCode, resp.DebugText, mattercore.NOCStatusMissingCsr)
 	}
 }

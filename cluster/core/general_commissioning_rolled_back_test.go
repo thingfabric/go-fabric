@@ -56,7 +56,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		if withHost {
 			r.gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { note("host") })
 		}
-		r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { note("owner") }))
+		r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(func(context.Context) { note("owner") }))
 		return r
 	}
 	hooks := func(r *rig) []string {
@@ -82,7 +82,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 			t.Helper()
 			arm(t, r, 0)
 		},
-		"ExpireFailSafe": func(_ *testing.T, r *rig) { r.gc.ExpireFailSafe(context.Background()) },
+		"ExpireFailSafe": func(_ *testing.T, r *rig) { r.gc.Ctl().ExpireFailSafe(context.Background()) },
 	}
 	for name, run := range expire {
 		for _, withHost := range []bool{true, false} {
@@ -119,7 +119,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			r := newRig(t, true)
 			arm(t, r, 0)
-			r.gc.ExpireFailSafe(context.Background())
+			r.gc.Ctl().ExpireFailSafe(context.Background())
 			synctest.Wait()
 			if got := hooks(r); len(got) != 0 {
 				t.Errorf("hooks ran %v with nothing armed", got)
@@ -130,9 +130,9 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			r := newRig(t, true)
-			r.gc.SetFailSafeSessionCloser(closeNamingNone(nil))
+			r.gc.SetFailSafeSessionCloserForTest(closeNamingNone(nil))
 			arm(t, r, 60)
-			r.gc.ExpireFailSafe(context.Background())
+			r.gc.Ctl().ExpireFailSafe(context.Background())
 			synctest.Wait()
 			if got := hooks(r); !slices.Equal(got, []string{"host"}) {
 				t.Errorf("hooks ran %v, want the host's alone", got)

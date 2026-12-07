@@ -34,7 +34,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 
 	oc, _ := opcredsWithFakeStore(t)
 	// Allow AddTrustedRootCertificate without a real FailSafe gate.
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	// Install the trusted root.
 	_, err := oc.MatterInvoke(
@@ -80,7 +80,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	oc, _ := opcredsWithFakeStore(t)
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	// CSRRequest populates pendingPrivKey + pendingCSRNonce + pendingCSRSessionID.
@@ -148,9 +148,10 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 		oc, _ := opcredsWithFakeStore(t)
-		oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+		oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+			FailSafeContext:    core.NewTestFailSafe(),
 			LocationCapability: core.RegulatoryIndoorOutdoor,
 			FailSafeMaxSeconds: 600,
 		})
@@ -211,7 +212,7 @@ func TestOpcreds_OnFailSafeExpiry_AllowsNocCycleAfterExpiry(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	oc, _ := opcredsWithFakeStore(t)
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 	ctx := core.WithInvokeSessionID(context.Background(), 0) // PASE / session-0 path
 
 	csrNonce := make([]byte, 32)

@@ -51,10 +51,10 @@ func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (datatype
 // the longest accepted.
 func TestOpcredsInitialFabricLabelOf32Bytes(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{InitialFabricLabel: strings.Repeat("a", 32)}); err != nil {
+	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("a", 32)}); err != nil {
 		t.Errorf("a 32-byte InitialFabricLabel: %v", err)
 	}
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{InitialFabricLabel: strings.Repeat("a", 33)}); err == nil {
+	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), InitialFabricLabel: strings.Repeat("a", 33)}); err == nil {
 		t.Error("a 33-byte InitialFabricLabel was accepted")
 	}
 }
@@ -64,7 +64,7 @@ func TestOpcredsInitialFabricLabelOf32Bytes(t *testing.T) {
 func TestOpcredsReadsFailWithTheStore(t *testing.T) {
 	t.Parallel()
 	st := &listRefusingStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,9 +199,9 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 	t.Run("no accessing fabric", func(t *testing.T) {
 		t.Parallel()
 		oc := newOpcreds(t)
-		oc.SetFailSafe(armedFailSafe(1))
+		oc.ReplaceFailSafeForTest(armedFailSafe(1))
 		issueCSRPendingPubKey(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), t, oc, true)
-		oc.SetFailSafe(armedFailSafe(0))
+		oc.ReplaceFailSafeForTest(armedFailSafe(0))
 		_, err := oc.MatterInvoke(ctx, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{1}})
 		if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
 			t.Fatalf("%v, want UNSUPPORTED_ACCESS", err)
@@ -210,7 +210,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 	t.Run("fabric not held", func(t *testing.T) {
 		t.Parallel()
 		oc := newOpcreds(t)
-		oc.SetFailSafe(armedFailSafe(5))
+		oc.ReplaceFailSafeForTest(armedFailSafe(5))
 		fab := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 5, FabricFiltered: true})
 		issueCSRPendingPubKey(fab, t, oc, true)
 		resp, err := oc.MatterInvoke(fab, 0x07, opcredsdef.UpdateNocRequest{NocValue: []byte{1}})
@@ -312,12 +312,12 @@ func TestOpcredsUpdateFabricLabelEdges(t *testing.T) {
 	if _, err := s.AddFabric(ctx, two); err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var changed []uint8
-	oc.SetOnFabricChanged(func(_ context.Context, idx datatype.FabricIndex) { changed = append(changed, uint8(idx)) })
+	oc.OnFabricChanged(func(_ context.Context, idx datatype.FabricIndex) { changed = append(changed, uint8(idx)) })
 	fab := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx1, FabricFiltered: true})
 	for _, tc := range []struct {
 		label   string
