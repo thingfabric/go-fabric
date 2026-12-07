@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11195,
+  "entry_points": 11198,
   "initializers": 386,
   "entry_packages": [
     ".",
@@ -310,9 +310,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27483,
+    "total_exported": 27484,
     "reachable": 21273,
-    "whitelisted": 6190,
+    "whitelisted": 6191,
     "unreachable": 20
   },
   "by_package": [
@@ -9072,6 +9072,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
       "line": 680
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestTimeSyncStartSettlementReachesTheEventLog",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/timesync_start_events_test.go",
+      "line": 29
     },
     {
       "package": "bridge",
@@ -32465,7 +32472,7 @@
       "identifier": "TestAttributeExpansionStatusOnlyForConcretePath",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_expansion_test.go",
-      "line": 193
+      "line": 197
     },
     {
       "package": "im",
@@ -33900,14 +33907,14 @@
       "identifier": "TestReadReportsStatusesFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_expansion_test.go",
-      "line": 261
+      "line": 266
     },
     {
       "package": "im",
       "identifier": "TestReadReportsStatusesFirstReadsEachPathOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/read_expansion_test.go",
-      "line": 332
+      "line": 337
     },
     {
       "package": "im",
