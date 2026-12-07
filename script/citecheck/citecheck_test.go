@@ -303,7 +303,10 @@ const citecheckDriftRatchet = 399
 // whose lines hold at db91886c onto the pin (FailsafeContext.ts,
 // Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
 // NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
-const citecheckOffPinRatchet = 3192
+// 3184 after B7 (IM-Subject): the context-stamp helpers of im/fabric_context.go
+// and their comments were removed, with the db021da0 lines they carried; no
+// citation moved off the pin.
+const citecheckOffPinRatchet = 3184
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

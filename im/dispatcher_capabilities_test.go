@@ -5,6 +5,7 @@ package im
 
 import (
 	"context"
+	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -63,3 +64,17 @@ const (
 	privilegeView    uint8 = 1
 	privilegeOperate uint8 = 3
 )
+
+// TestTestCapabilitiesAnswerAsDocumented holds the fake to its comment
+// through the two capabilities no production path names as a type of its
+// own: every concrete path exists and no DataVersion is known.
+func TestTestCapabilitiesAnswerAsDocumented(t *testing.T) {
+	var paths AttributePathChecker = testCapabilities{}
+	if got := paths.AttributePathStatus(context.Background(), contract.InternalSubject(), ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0}); got != StatusSuccess {
+		t.Fatalf("AttributePathStatus = %v, want StatusSuccess", got)
+	}
+	var versions DataVersionReader = testCapabilities{}
+	if _, ok := versions.CurrentDataVersion(context.Background(), 1, 6); ok {
+		t.Fatal("CurrentDataVersion reports a version, want none")
+	}
+}

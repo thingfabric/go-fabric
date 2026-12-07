@@ -151,7 +151,7 @@ var floors = []packageFloor{
 	// exercises rather than this module's own tests. The floor records
 	// where it stands; whether it should be raised is a separate decision
 	// about what deserves a test, not a ratchet setting.
-	{pkg: "thingfabric.dev/go-fabric/contract", min: 97, why: "the host-facing vocabulary; see the note above this entry. Review II phase 5b wave A2: 97.1 once TestAccessingFabric, TestEligibilityStateString and TestMetricNames cover the request's fabric, the eligibility tokens and the metric names (81.2 with WithAccessingFabric/AccessingFabric added untested, 87 before)"},
+	{pkg: "thingfabric.dev/go-fabric/contract", min: 97, why: "the host-facing vocabulary; see the note above this entry. Review II phase 5b wave A2: 97.1 once TestAccessingFabric, TestEligibilityStateString and TestMetricNames cover the request's fabric, the eligibility tokens and the metric names; B7 replaced the accessing fabric by contract.Subject (subject_test.go) and moved the other two to eligibility_test.go and metrics_test.go, 98.9 (81.2 with WithAccessingFabric/AccessingFabric added untested, 87 before)"},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/exchange",
 		min: 91,

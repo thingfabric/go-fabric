@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1192,
+    "line": 1194,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -234,7 +234,7 @@
   },
   {
     "file": "bridge/event_acl_test.go",
-    "line": 91,
+    "line": 93,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
     "at": "db021da0",
@@ -311,7 +311,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 657,
+    "line": 645,
     "citation": "InteractionMessenger.ts:431-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -321,7 +321,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 739,
+    "line": 727,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "db021da0",
@@ -350,7 +350,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2420,
+    "line": 2369,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",
@@ -369,7 +369,7 @@
   },
   {
     "file": "bridge/write_chunked_bound_test.go",
-    "line": 95,
+    "line": 97,
     "citation": "InteractionServer.ts:460-469",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "db021da0",
@@ -975,7 +975,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 25,
+    "line": 27,
     "citation": "InteractionServer.ts:302-304",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "db021da0",
@@ -985,7 +985,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 213,
+    "line": 216,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "db021da0",
@@ -995,7 +995,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 422,
+    "line": 423,
     "citation": "InteractionMessenger.ts:458-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -1178,7 +1178,7 @@
   },
   {
     "file": "cluster/closure/closurecontrol_payload_shapes_test.go",
-    "line": 149,
+    "line": 151,
     "citation": "closure-control.element.ts:80-81",
     "resolved": "packages/model/src/standard/elements/closure-control.element.ts",
     "identifier": "MotionLatching",
@@ -1196,7 +1196,7 @@
   },
   {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 345,
+    "line": 347,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "adminFabricIndex",
@@ -1205,7 +1205,7 @@
   },
   {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 375,
+    "line": 377,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "rootVendorId",
@@ -1241,7 +1241,7 @@
   },
   {
     "file": "cluster/core/descriptor_test.go",
-    "line": 267,
+    "line": 269,
     "citation": "DescriptorServer.ts:241-250",
     "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
     "identifier": "#serverList",
@@ -1250,7 +1250,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1067,
+    "line": 1069,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1269,7 +1269,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 346,
+    "line": 348,
     "citation": "packages/types/src/tlv/TlvObject.ts:309-313",
     "resolved": "packages/types/src/tlv/TlvObject.ts",
     "at": "db021da0",
@@ -1279,7 +1279,7 @@
   },
   {
     "file": "cluster/core/group_key_management_test.go",
-    "line": 927,
+    "line": 929,
     "citation": "group-key-management.element.ts:109",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "at": "db021da0",
@@ -1298,7 +1298,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 587,
+    "line": 588,
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
@@ -1307,7 +1307,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 710,
+    "line": 711,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -1343,7 +1343,7 @@
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
-    "line": 157,
+    "line": 158,
     "citation": "Fabric.ts:614-616",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "at": "db021da0",
@@ -1371,7 +1371,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 157,
+    "line": 159,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "db91886c",
@@ -1390,7 +1390,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 112,
+    "line": 114,
     "citation": "window-covering-cluster.element.ts:71",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "LiftPercent100thsValue",
@@ -1399,7 +1399,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_payload_shapes_test.go",
-    "line": 197,
+    "line": 199,
     "citation": "window-covering-cluster.element.ts:71",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "CurrentPositionLiftPercentage",
@@ -1510,7 +1510,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 313,
+    "line": 315,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
@@ -1519,7 +1519,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 326,
+    "line": 328,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
@@ -1528,7 +1528,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 339,
+    "line": 341,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSystemModeChanging",
@@ -1537,7 +1537,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 352,
+    "line": 354,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-601",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "0ceb202d",
@@ -1547,7 +1547,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 366,
+    "line": 368,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:614",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "0ceb202d",
@@ -1557,7 +1557,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 681,
+    "line": 683,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "setpointRaiseLower",
@@ -1566,7 +1566,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 684,
+    "line": 686,
     "citation": "thermostat-cluster.element.ts:511",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1712,7 +1712,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_parity_test.go",
-    "line": 200,
+    "line": 202,
     "citation": "packages/model/src/standard/elements/thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1721,7 +1721,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_parity_test.go",
-    "line": 275,
+    "line": 277,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1730,7 +1730,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 30,
+    "line": 32,
     "citation": "thermostat-cluster.element.ts:322-323",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLower",
@@ -1739,7 +1739,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 129,
+    "line": 131,
     "citation": "thermostat-cluster.element.ts:509-513",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1748,7 +1748,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 357,
+    "line": 358,
     "citation": "thermostat-cluster.element.ts:517-521",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "ControlSequenceOfOperationEnum",
@@ -1757,7 +1757,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_presets_test.go",
-    "line": 22,
+    "line": 24,
     "citation": "ThermostatServer.ts:281-316",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "SetActivePresetRequest",
@@ -2505,7 +2505,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 40,
+    "line": 42,
     "citation": "OtaTest.ts:1126-1155",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "otaSiteWithImage",
@@ -2514,7 +2514,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 65,
+    "line": 67,
     "citation": "OtaTest.ts:1157-1174",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "bdxTransferOptionsFor",
@@ -2523,7 +2523,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 149,
+    "line": 151,
     "citation": "OtaTest.ts:1216-1291",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "addUpdateConsent",
@@ -2532,7 +2532,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 180,
+    "line": 182,
     "citation": "SoftwareUpdateManager.ts:703-776",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "#preparePeerForUpdate",
@@ -2541,7 +2541,7 @@
   },
   {
     "file": "controller/ota_parity_matterjs_test.go",
-    "line": 204,
+    "line": 206,
     "citation": "OtaTest.ts:1049-1124",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "removeConsent",
@@ -2614,7 +2614,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 617,
+    "line": 638,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2624,7 +2624,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1172,
+    "line": 1198,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -2842,7 +2842,7 @@
   },
   {
     "file": "im/event_authorization_test.go",
-    "line": 229,
+    "line": 231,
     "citation": "EventReadResponse.ts:79",
     "resolved": "packages/protocol/src/action/server/EventReadResponse.ts",
     "identifier": "AccessControl",
@@ -2851,7 +2851,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 591,
+    "line": 593,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "identifier": "addConcrete",
@@ -2860,7 +2860,7 @@
   },
   {
     "file": "im/read_expansion.go",
-    "line": 355,
+    "line": 358,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:449-522",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db021da0",
@@ -2925,7 +2925,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 586,
+    "line": 577,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",
@@ -3093,7 +3093,7 @@
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
-    "line": 60,
+    "line": 62,
     "citation": "ota-utils.ts:483-497",
     "resolved": "packages/node/test/behaviors/ota/ota-utils.ts",
     "identifier": "checkUpdateAvailable",
@@ -3102,7 +3102,7 @@
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
-    "line": 644,
+    "line": 646,
     "citation": "OtaTest.ts:583-598",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "BusyOtaProviderServer",
