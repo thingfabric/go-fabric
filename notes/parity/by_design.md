@@ -1090,9 +1090,18 @@ Both are marked Go-only in the doc comments. Three more are Go-only too:
 one a new target, `transfer_started`, at the entry's first `Downloading` as
 `#reportAttemptStatus` records it (`:2021-2050`), which the provider reports
 when the node's BDX session starts (`OtaSoftwareUpdateProviderServer.ts:271-279`),
-and `status` (BD-Matter-OTAManager-UpdateStatusEvent).
+and `status` (BD-Matter-OTAManager-UpdateStatusEvent). One more is Go-only
+(issue #714): `transfer_progress`, throttled, from the BDX session's progress;
+matter.js drops the values (`OtaSoftwareUpdateProviderServer.ts:281`) and
+exposes them only through `queuedUpdates` (`SoftwareUpdateManager.ts:426-427`)
+[lines from issue #714 at `db91886c`, not yet read against the pin]. The
+manager follows the responder's `ota` sessions itself and reports at most one
+event a second per update on its clock, the transfer's final value always,
+never after the update's `applying`, `done` or `failed`; a retry reports from
+its new counter without a mark of its own.
 Pinned by
-`controller/pair_progress_test.go` and `controller/internal/updates/observe_test.go`.
+`controller/pair_progress_test.go`, `controller/internal/updates/observe_test.go`
+and `controller/internal/updates/progress_test.go`.
 
 > **Rule of thumb (CLAUDE.md):** matter.js HEAD is the gold standard for everything under ``. Cluster IDs / revisions / attribute IDs / constraints / defaults / wire shape are taken verbatim. Any item below is a **deliberate** divergence with a documented reason. Bug-class drift (hand-coded revisions etc.) does **not** belong here — it belongs in a fix.
 
