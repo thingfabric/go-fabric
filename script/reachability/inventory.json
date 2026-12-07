@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11174,
+  "entry_points": 11176,
   "initializers": 385,
   "entry_packages": [
     ".",
@@ -309,9 +309,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27742,
-    "reachable": 21540,
-    "whitelisted": 6182,
+    "total_exported": 27743,
+    "reachable": 21539,
+    "whitelisted": 6184,
     "unreachable": 20
   },
   "by_package": [
@@ -401,7 +401,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3609,
+      "line": 3600,
       "kind": "method"
     },
     {
@@ -761,7 +761,7 @@
       "identifier": "SessionIntervals",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "bridge/bridge.go",
-      "line": 475
+      "line": 477
     },
     {
       "package": "bridge",
@@ -985,7 +985,7 @@
       "identifier": "TestAddNOCOverPASEAdoptsTheSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_removed_sessions_test.go",
-      "line": 82
+      "line": 97
     },
     {
       "package": "bridge",
@@ -1209,7 +1209,7 @@
       "identifier": "TestAttachSessionRegistry_SelfWiresManagerHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 152
+      "line": 163
     },
     {
       "package": "bridge",
@@ -2539,7 +2539,7 @@
       "identifier": "TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_session_close_test.go",
-      "line": 168
+      "line": 178
     },
     {
       "package": "bridge",
@@ -2547,13 +2547,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_session_close_test.go",
       "line": 48
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestCloseFabricSessionsExcept_WithoutCapability",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/fabric_session_close_test.go",
-      "line": 148
     },
     {
       "package": "bridge",
@@ -3736,7 +3729,7 @@
       "identifier": "TestDiagnosticEventsRecordSessionAndDiscoveryKinds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 543
+      "line": 554
     },
     {
       "package": "bridge",
@@ -4184,7 +4177,7 @@
       "identifier": "TestEmitFabricRemovedContextClosesTheFabricsSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_removed_sessions_test.go",
-      "line": 39
+      "line": 54
     },
     {
       "package": "bridge",
@@ -4437,6 +4430,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_scope_test.go",
       "line": 347
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestFabricSessionClosesRunThroughTheRegistry",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/fabric_session_close_test.go",
+      "line": 152
     },
     {
       "package": "bridge",
@@ -5115,7 +5115,7 @@
       "identifier": "TestInboundCloseSessionStatusReport_ClosesSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 175
+      "line": 186
     },
     {
       "package": "bridge",
@@ -7495,7 +7495,7 @@
       "identifier": "TestResolveSessionPeerAddr_FallbackChain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 321
+      "line": 332
     },
     {
       "package": "bridge",
@@ -7873,14 +7873,14 @@
       "identifier": "TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 510
+      "line": 521
     },
     {
       "package": "bridge",
       "identifier": "TestSendCloseSessionReport_WireShapeMatchesMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 217
+      "line": 228
     },
     {
       "package": "bridge",
@@ -8111,7 +8111,7 @@
       "identifier": "TestSettleHandshake_BindsUDPSessionAtEstablishment",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/fabric_session_close_test.go",
-      "line": 210
+      "line": 220
     },
     {
       "package": "bridge",
@@ -8566,14 +8566,14 @@
       "identifier": "TestStop_DrainsSessionsGracefully",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 361
+      "line": 372
     },
     {
       "package": "bridge",
       "identifier": "TestStop_SessionCloseBudgetCapsShutdown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 449
+      "line": 460
     },
     {
       "package": "bridge",
@@ -9063,7 +9063,7 @@
       "identifier": "TestTickOutboundReliable_RetransmitEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 669
+      "line": 680
     },
     {
       "package": "bridge",
@@ -9112,14 +9112,14 @@
       "identifier": "TestTriggerSessionReannounce_NoEventAfterStop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 484
+      "line": 495
     },
     {
       "package": "bridge",
       "identifier": "TestTriggerSessionReannounce_ReconnectEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_close_parity_test.go",
-      "line": 642
+      "line": 653
     },
     {
       "package": "bridge",
@@ -37263,6 +37263,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestSessionCloseRunsSubscriptionsThenBridgeThenEvents",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/session_close_order_internal_test.go",
+      "line": 35
+    },
+    {
+      "package": "node",
       "identifier": "TestSessionClosedDuringItsOpenHookReportsOpenBeforeClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/session_events_race_internal_test.go",
@@ -38555,6 +38562,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/crypto_parity_matterjs_test.go",
       "line": 52
+    },
+    {
+      "package": "secure/operational",
+      "identifier": "FillTableForTest",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/operational/export_close_observers_test.go",
+      "line": 18
     },
     {
       "package": "secure/operational",
