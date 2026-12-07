@@ -46,6 +46,11 @@ type ACLTarget struct {
 // ACLEntry is one access-control entry. The list of entries per
 // fabric is ordered (position field) — Matter evaluates ACEs in
 // list order.
+//
+// It is the stored row: its ID and Position are the store's, and AuthMode
+// is the wire value of AccessControlEntryAuthModeEnum. The ports that
+// carry an entry as a role-neutral value name contract.ACLEntry, whose
+// auth mode is contract.AuthMode; cluster/core converts between the two.
 type ACLEntry struct {
 	ID          int64
 	FabricIndex datatype.FabricIndex

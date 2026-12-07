@@ -155,6 +155,15 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    through it. `AdminEntrySource` registers an additive callback
    (`OnAdminEntryInstalled`, returning its stop) instead of replacing one.
 
+   *Amended by #713:* the two ports are `contract`'s —
+   `contract.AdminEntrySource` and `contract.AdminEntryReporter` — and
+   name `contract.ACLEntry`, a role-neutral ACL entry value (fabric index,
+   privilege, auth mode, subjects, targets) typed through `datatype` and
+   the contract's `AuthMode`. `store.ACLEntry` stays the stored row;
+   `cluster/core` converts between the two at the capability methods,
+   mapping the auth mode by name. The `contract` import rule is unchanged,
+   and `AttachRootClusters` still fails closed without either capability.
+
 ## Better than the others, than before, the right cut
 
 - **Than matter.js**: equal in behaviour on the StatusReport, the session
