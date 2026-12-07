@@ -609,7 +609,7 @@ func wireSecurity(
 	limits Limits,
 	logger *slog.Logger,
 	events *sessionEvents,
-) *security {
+) (*security, error) {
 	sessions := operational.NewManager(st)
 	sessions.SetClock(br.Clock())
 
@@ -663,13 +663,17 @@ func wireSecurity(
 			}
 		},
 	)
-	br.AttachSessionLookup(lookup)
-	br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+	// The required ports are attached before Start, which fixes them; an
+	// attach error here is a facade defect, not a host's.
+	var attachErrs []error
+	attachErrs = append(attachErrs,
+		br.AttachSessionLookup(lookup),
+		br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it (review II, R2-P6-api-0508).
 	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
-	br.AttachSubscriptionManager(subs)
+	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs))
 	// Three close observers, run in the order they are registered: the
 	// session's subscriptions fall with it; then the bridge forgets its
 	// route — closing a TCP connection whose last session it was — which
@@ -678,7 +682,7 @@ func wireSecurity(
 	sessions.OnSessionClose(subs.CloseSession)
 	wireSupersession(sessions, br)
 	subs.SetOnSessionSubscriptionsChanged(events.subscriptionsChanged)
-	br.AttachSessionRegistry(sessions)
+	attachErrs = append(attachErrs, br.AttachSessionRegistry(sessions))
 	sessions.OnSessionClose(events.closed)
 
 	// PASE, one adapter per exchange. The session id has to be allocated
@@ -714,7 +718,7 @@ func wireSecurity(
 	// The attach registers the bridge's eviction observer
 	// (bridge.ForgetSigma1Replied), so a reaped adapter's handshake state
 	// in the bridge goes with it.
-	br.AttachCaseHandlerProvider(caseProvider)
+	attachErrs = append(attachErrs, br.AttachCaseHandlerProvider(caseProvider))
 
 	// Subscription persistence and re-establishment (docs/adr/0008). The
 	// store keeps each CASE subscription across a restart; after one, the
@@ -728,7 +732,10 @@ func wireSecurity(
 	br.AttachSubscriptionStore(st)
 	br.AttachCaseInitiatorProvider(caseInitiatorProvider(st, sessions, ids, logger, events.opened))
 
-	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}
+	if err := errors.Join(attachErrs...); err != nil {
+		return nil, fmt.Errorf("node: security ports: %w", err)
+	}
+	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, br: br, responderParams: responderParams}, nil
 }
 
 // start runs the subscription engine and the session, PASE and CASE

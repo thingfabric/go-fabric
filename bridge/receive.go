@@ -77,30 +77,35 @@ type SessionLookup interface {
 // [Bridge.AttachSessionLookup] and after AttachSessionLookup(nil): every
 // Lookup misses, so an encrypted datagram is dropped with
 // [ErrSessionMissing] (fails closed). [Bridge.Start] refuses a bridge in
-// this state ([ErrSessionLookupMissing]); a lookup detached from a running
-// bridge drops every encrypted datagram from then on.
+// this state ([ErrSessionLookupMissing]), and from Start on the lookup is
+// fixed, so a running bridge never reaches it.
 type noopSessionLookup struct{}
 
 func (noopSessionLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
 // AttachSessionLookup wires a session lookup into the bridge after
 // construction, a port [Bridge.Start] requires ([ErrSessionLookupMissing]).
-// Calling this twice replaces the previous lookup. Pass nil to detach:
-// every encrypted datagram is dropped from then on.
+// Before Start a second call replaces the lookup and nil detaches it; from
+// Start on the lookup is fixed: the call returns [ErrRequiredPortFixed]
+// and changes nothing.
 //
 // Wiring is post-construction (rather than a New parameter) because
 // the operational manager itself needs the bridge's UDP listener to
 // drive its session-establishment flows — a chicken-and-egg
 // resolution the daemon orchestrates by passing the bridge to the
 // manager and the manager to the bridge after both exist.
-func (b *Bridge) AttachSessionLookup(lookup SessionLookup) {
+func (b *Bridge) AttachSessionLookup(lookup SessionLookup) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.requiredPortFixedLocked() {
+		return ErrRequiredPortFixed
+	}
 	if lookup == nil {
 		b.sessions = noopSessionLookup{}
-		return
+		return nil
 	}
 	b.sessions = lookup
+	return nil
 }
 
 // dispatch is the actual receive pipeline, broken out of

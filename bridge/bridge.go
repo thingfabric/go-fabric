@@ -58,39 +58,35 @@
 // them for a test. The list is ordered as a host should call it.
 //
 // Required — read at Start, or feeding a component Start constructs, so
-// they are attached before it:
+// they are attached before it. From the moment Start begins they are
+// fixed: an Attach of one, a replacement or a removal (nil), returns
+// [ErrRequiredPortFixed] and changes nothing; a Start that failed gives
+// them back:
 //
-//   - AttachACLLister — required ([ErrACLListerMissing]). A later call
-//     replaces the lister on the running dispatcher at once. The lister is
+//   - AttachACLLister — required ([ErrACLListerMissing]). The lister is
 //     what TopologyDispatcher.CheckACL grants an operational (CASE) request
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys; detached from a running
-//     bridge (nil), every encrypted datagram is dropped as
-//     ErrSessionMissing.
+//     a datagram's session id into its keys.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
 //     from two addresses at once do not share one; the attach registers
-//     [Bridge.ForgetSigma1Replied] as its eviction observer, and a
-//     detach, a replacing attach and [Bridge.Stop] remove it. Detached
-//     from a running bridge, every CASE opcode is refused
-//     (ErrCaseHandlerMissing).
+//     [Bridge.ForgetSigma1Replied] as its eviction observer, and
+//     [Bridge.Stop] removes it (so does a replacing attach or a detach
+//     before Start).
 //   - AttachAckTracker — required ([ErrAckTrackerMissing]). It also
 //     constructs the outbound reliability tracker: the bridge emits
 //     standalone ACKs and retransmits its own reliable messages through
 //     it (reply.go, sendReply's `needsAck := reliable && tracker != nil &&
-//     usesMRP`). Attached after Start, the pump goroutine starts only at
-//     the next Start.
+//     usesMRP`).
 //   - AttachSubscriptionManager — required
 //     ([ErrSubscriptionManagerMissing]). The attach is the manager's whole
 //     report wiring: it installs the bridge's report sender
 //     (subscription.Manager.SetReportSender), through which the ongoing
 //     reports, their events, the keep-alives and the flush before a
-//     fabric leaves go out. Detached from a running bridge, a Subscribe
-//     still returns the complete initial ReportData, but with
-//     HasSubscription=false and SubscriptionID=0, and no report follows.
+//     fabric leaves go out.
 //   - AttachSessionRegistry — required ([ErrSessionRegistryMissing]). The
 //     registry closes a session on an inbound CloseSession, and [Stop]
 //     tears the sessions down with the CloseSession farewell through it.
@@ -352,6 +348,13 @@ var (
 	// assembled topology serves a Groups cluster. Without it every group
 	// message is dropped, unanswered. Required only with a Groups server.
 	ErrGroupMessagingMissing = fmt.Errorf("%w: AttachGroupMessaging (a Groups server is assembled)", ErrPortMissing)
+	// ErrRequiredPortFixed is returned by the Attach call of a required
+	// port — AttachACLLister, AttachSessionLookup, AttachSessionRegistry,
+	// AttachAckTracker, AttachSubscriptionManager,
+	// AttachCaseHandlerProvider — once [Bridge.Start] has begun: the run
+	// keeps the port Start checked, neither replaced nor removed; the call
+	// changes nothing. A failed Start gives the ports back to the host.
+	ErrRequiredPortFixed = errors.New("bridge: a required port cannot be replaced or removed once Start has begun")
 	// ErrOpenListenerWithTCP is returned by [New] for a [Config] with both
 	// OpenListener and TCP.Incoming: the TCP listener binds the UDP
 	// socket's port, which a listener the host opened does not give it.
@@ -1116,6 +1119,14 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		return nil, err
 	}
 	return br, nil
+}
+
+// requiredPortFixedLocked reports whether the required ports are fixed:
+// from the moment a [Bridge.Start] claims the bridge until that Start
+// failed or a [Bridge.Stop] finished, unless a test lifted the check
+// (requiredPortsUnchecked). The caller holds b.mu.
+func (b *Bridge) requiredPortFixedLocked() bool {
+	return !b.requiredPortsUnchecked && (b.started || b.startClaim.Load())
 }
 
 // missingRequiredPorts returns, joined, the error of every required port
@@ -2316,23 +2327,28 @@ func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fab
 // invokes are gated by the AccessControl cluster's stored entries; without
 // one the dispatcher's CheckACL denies every operational request, so a
 // bridge left unwired answers nothing rather than answering everything. The
-// lister is applied at once to the dispatcher of a running bridge — the
-// next access check reads it — and to every dispatcher a [Reassemble]
-// builds.
+// lister is applied to the dispatcher Start builds and to every one a
+// [Reassemble] builds. From Start on the lister is fixed: the call returns
+// [ErrRequiredPortFixed] and changes nothing.
 //
 // A setup that means to run without stored entries passes
 // [endpoint.UnenforcedACL].
-func (b *Bridge) AttachACLLister(l endpoint.ACLLister) {
+func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 	if b == nil {
-		return
+		return nil
 	}
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
 	b.aclLister = l
 	// The live dispatcher too (nil before the first assembly): before, a
 	// lister replaced on a running bridge waited for a Reassemble that a
 	// node with a fixed set of devices never runs (review II, W2-api-10).
 	b.dispatcher.SetACLLister(pinnableACL(l))
 	b.mu.Unlock()
+	return nil
 }
 
 // AttachAuxiliaryACL wires the auxiliary access control entries of the

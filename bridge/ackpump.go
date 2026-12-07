@@ -57,15 +57,15 @@ const pumpStopGrace = 500 * time.Millisecond
 // failure StatusReport that ended a handshake and acknowledged the
 // node's last reply was never acknowledged (review II, phase 3).
 //
-// Calling AttachAckTracker AFTER [Bridge.Start] is allowed, but the
-// pump goroutine starts only at the next Start (or never if the
-// bridge is already started — the daemon is expected to wire the
-// tracker before Start). For tests that wire post-Start, schedule
-// pump exercises via direct [Bridge.RunAckPumpOnce] calls instead.
-//
-// [Bridge.Start] requires a tracker ([ErrAckTrackerMissing]).
-func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) {
+// [Bridge.Start] requires a tracker ([ErrAckTrackerMissing]) and fixes
+// it: from Start on the call returns [ErrRequiredPortFixed] and changes
+// nothing.
+func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) error {
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
 	b.ackTracker = t
 	if b.outboundReliable == nil {
 		b.outboundReliable = newOutboundReliableTracker(b.outboundBaseInterval, b.clk())
@@ -75,6 +75,7 @@ func (b *Bridge) AttachAckTracker(t *mrp.AckTracker) {
 		b.outboundReliable.fixedBackoff.Store(b.icd.fixedBackoff.Load())
 	}
 	b.mu.Unlock()
+	return nil
 }
 
 // unsecuredEntryEvicted is the outbound tracker's report of an

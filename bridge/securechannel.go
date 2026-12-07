@@ -245,12 +245,16 @@ type CaseHandlerProvider interface {
 // [Bridge.Start] requires ([ErrCaseHandlerProviderMissing]), and
 // registers [Bridge.ForgetSigma1Replied] as its eviction observer
 // ([CaseHandlerProvider.OnEvict]). When set, the provider answers every
-// inbound CASE opcode. Pass nil to clear: every CASE opcode then reaches
-// the noop handler, which refuses ([ErrCaseHandlerMissing]). A detach, a
-// replacing attach and [Bridge.Stop] remove the bridge's observer from the
-// provider it was registered with.
-func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
+// inbound CASE opcode. Before Start nil detaches it, and a detach or a
+// replacing attach removes the bridge's observer from the provider it was
+// registered with; [Bridge.Stop] does too. From Start on the provider is
+// fixed: the call returns [ErrRequiredPortFixed] and changes nothing.
+func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) error {
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
 	prevStop := b.caseEvictStop
 	b.caseEvictStop = nil
 	b.caseProviderGen++
@@ -261,7 +265,7 @@ func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
 		prevStop()
 	}
 	if p == nil {
-		return
+		return nil
 	}
 	stop := p.OnEvict(b.ForgetSigma1Replied)
 	b.mu.Lock()
@@ -273,6 +277,7 @@ func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
 	if !current {
 		stop()
 	}
+	return nil
 }
 
 // releaseCaseEvictObserver removes the bridge's eviction observer from the
@@ -2888,9 +2893,11 @@ type ReannounceTriggerSetter interface {
 // registry supports them: the graceful-close notifier (outbound
 // CloseSession StatusReport before key zeroise) and the mDNS reannounce
 // trigger, the PASE close hook and the idle reaper's exemption for a
-// session that carries a live subscription. Pass nil to detach; a detach,
-// a replacing attach and [Bridge.Stop] remove the bridge's close observer
-// from the registry it was registered with.
+// session that carries a live subscription. Before Start nil detaches it,
+// and a detach or a replacing attach removes the bridge's close observer
+// from the registry it was registered with; [Bridge.Stop] does too. From
+// Start on the registry is fixed: the call returns [ErrRequiredPortFixed]
+// and changes nothing.
 //
 // The close observer runs in the registry's registration order: an
 // observer the host registers before this call runs before the bridge's,
@@ -2898,8 +2905,12 @@ type ReannounceTriggerSetter interface {
 // subscription manager's CloseSession first and its own session events
 // last, so a session's subscriptions end before the bridge drops its
 // route, and the host hears of the close after both.
-func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
+func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	b.mu.Lock()
+	if b.requiredPortFixedLocked() {
+		b.mu.Unlock()
+		return ErrRequiredPortFixed
+	}
 	prevStop := b.registryCloseStop
 	b.registryCloseStop = nil
 	b.registryGen++
@@ -2915,7 +2926,7 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 		b.sessionCount.Store(nil)
 	}
 	if reg == nil {
-		return
+		return nil
 	}
 	stop := reg.OnSessionClose(b.SessionClosed)
 	b.mu.Lock()
@@ -2939,6 +2950,7 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) {
 		setter.SetOnPaseSessionClose(b.triggerCommissioningReannounce)
 	}
 	b.wireReapExemption(reg)
+	return nil
 }
 
 // releaseRegistryCloseObserver removes the bridge's [Bridge.SessionClosed]

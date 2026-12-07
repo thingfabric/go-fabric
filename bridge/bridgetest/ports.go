@@ -4,6 +4,8 @@
 package bridgetest
 
 import (
+	"errors"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -35,15 +37,17 @@ type RequiredPorts struct {
 // session (registered before the registry, so its close observer runs
 // before the bridge's), and a CASE provider that refuses every handshake.
 // Group messaging, required only with a Groups server assembled, is the
-// test's. A test attaches its own port over any of these afterwards.
+// test's. A test attaches its own port over any of these afterwards,
+// before Start; after it every attach is refused
+// (bridge.ErrRequiredPortFixed), and so is this call.
 func AttachRequiredPorts(b *bridge.Bridge) (RequiredPorts, error) {
 	if b == nil {
 		return RequiredPorts{}, ErrNoBridge
 	}
-	b.AttachACLLister(endpoint.UnenforcedACL{})
+	errs := []error{b.AttachACLLister(endpoint.UnenforcedACL{})}
 	sessions := operational.NewManager(nil)
 	sessions.SetClock(b.Clock())
-	b.AttachSessionLookup(bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
+	errs = append(errs, b.AttachSessionLookup(bridge.NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return nil, false
@@ -61,13 +65,16 @@ func AttachRequiredPorts(b *bridge.Bridge) (RequiredPorts, error) {
 			return false, false
 		}
 		return e.IsPASE(), true
-	}))
-	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+	})))
+	errs = append(errs, b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 	subs := subscription.NewManager(subscription.Config{Clock: b.Clock()}, nil)
-	b.AttachSubscriptionManager(subs)
+	errs = append(errs, b.AttachSubscriptionManager(subs))
 	sessions.OnSessionClose(subs.CloseSession)
-	b.AttachSessionRegistry(sessions)
+	errs = append(errs, b.AttachSessionRegistry(sessions))
 	caseProvider := bridge.NewPerExchangeCaseProvider(nil)
-	b.AttachCaseHandlerProvider(caseProvider)
+	errs = append(errs, b.AttachCaseHandlerProvider(caseProvider))
+	if err := errors.Join(errs...); err != nil {
+		return RequiredPorts{}, err
+	}
 	return RequiredPorts{Sessions: sessions, Subscriptions: subs, CASE: caseProvider}, nil
 }

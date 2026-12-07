@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -157,4 +158,25 @@ func TestStartRequiresGroupMessagingWithAGroupsServer(t *testing.T) {
 			t.Fatalf("Start: %v", err)
 		}
 	})
+}
+
+// TestARefusedStartLeavesThePortsAttachable pins that a Start refused for
+// a missing port does not fix the ports: the host attaches what was
+// missing and starts.
+func TestARefusedStartLeavesThePortsAttachable(t *testing.T) {
+	t.Parallel()
+	r := newPortRig(t)
+	if err := r.b.AttachACLLister(nil); err != nil {
+		t.Fatal(err)
+	}
+	r.refused(t, bridge.ErrACLListerMissing)
+	if err := r.b.AttachACLLister(endpoint.UnenforcedACL{}); err != nil {
+		t.Fatalf("attach after a refused Start: %v", err)
+	}
+	if err := r.b.Start(t.Context()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := r.b.AttachACLLister(endpoint.UnenforcedACL{}); !errors.Is(err, bridge.ErrRequiredPortFixed) {
+		t.Fatalf("attach after Start = %v, want ErrRequiredPortFixed", err)
+	}
 }

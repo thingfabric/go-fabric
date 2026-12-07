@@ -421,7 +421,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 
 	// Access control fails closed without a lister; the stored ACL is what
 	// a commissioner writes (main.go:230-233 at b4ea1f96^).
-	n.br.AttachACLLister(n.st)
+	if err := n.br.AttachACLLister(n.st); err != nil {
+		return nil, fmt.Errorf("node: ACL lister: %w", err)
+	}
 	// Group messaging and the auxiliary ACL, over the restored group state
 	// (main.go:234-246 at b4ea1f96^).
 	if err := n.groups.Load(ctx); err != nil {
@@ -496,10 +498,13 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 
 	// --- sessions, PASE, CASE (main.go:323-328 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
-	n.sec = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
+	n.sec, err = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), life: n.life,
 		salts: &windowSalt{passcode: cm.Passcode, iterations: int(cm.PBKDFIterations)},
 	}, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
+	if err != nil {
+		return nil, err
+	}
 	n.sessionEvents.n = n
 	n.wireICD()
 

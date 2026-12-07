@@ -155,7 +155,10 @@ attaches them itself, in this order. Each port is **required** — `Start`
 fails without it, before it assembles the topology or binds a socket, with
 the port's own error (each wraps `bridge.ErrPortMissing`, and every missing
 port is named) — or **optional**, and then the table says what a skip
-costs. `bridgetest.AttachRequiredPorts` attaches the required ones for a
+costs. From the moment `Start` begins the required ports are fixed: their
+`Attach…` returns `bridge.ErrRequiredPortFixed` and changes nothing — a
+replacement and a removal (nil) alike; a `Start` that failed gives them
+back. `bridgetest.AttachRequiredPorts` attaches the required ones for a
 test.
 
 ### Before `Start`
@@ -165,8 +168,8 @@ These are read once at `Start`, or feed a component `Start` builds.
 | Port | Required | What it does, or what a skip costs |
 | --- | --- | --- |
 | `AttachACLLister` | yes, `ErrACLListerMissing` | the ACL the dispatcher grants operational (CASE) requests from. `endpoint.UnenforcedACL` is the explicit way to run without an ACL |
-| `AttachSessionLookup` | yes, `ErrSessionLookupMissing` | turns a datagram's session id into its keys; detached on a running bridge, every encrypted datagram is dropped |
-| `AttachCaseHandlerProvider` | yes, `ErrCaseHandlerProviderMissing` | a `bridge.CaseHandlerProvider` (`Resolve`, `OnEvict`): each exchange gets its own handler, so the parallel CASE sessions Apple Home opens and their resumptions do not share one. The attach registers `Bridge.ForgetSigma1Replied` as the provider's eviction observer; a detach, a replacing attach and `Stop` remove it |
+| `AttachSessionLookup` | yes, `ErrSessionLookupMissing` | turns a datagram's session id into its keys |
+| `AttachCaseHandlerProvider` | yes, `ErrCaseHandlerProviderMissing` | a `bridge.CaseHandlerProvider` (`Resolve`, `OnEvict`): each exchange gets its own handler, so the parallel CASE sessions Apple Home opens and their resumptions do not share one. The attach registers `Bridge.ForgetSigma1Replied` as the provider's eviction observer; `Stop` removes it |
 | `AttachAckTracker` | yes, `ErrAckTrackerMissing` | standalone ACKs and the retransmission of the bridge's own messages. A peer's acknowledgement never discharges an acknowledgement the bridge owes; `AttachAckHandler` is a separate port that is only told of the peer's acknowledgements |
 | `AttachSubscriptionManager` | yes, `ErrSubscriptionManagerMissing` | the attach is the manager's whole report wiring: it installs the bridge's report sender (`subscription.Manager.SetReportSender`); a manager without a sender refuses every subscription (`subscription.ErrNoReportSender`), which the bridge answers FAILURE |
 | `AttachSessionRegistry` | yes, `ErrSessionRegistryMissing` | closes a session on CloseSession and sends the farewell at `Stop`. The attach registers `Bridge.SessionClosed` as an observer of every session close (`bridge.SessionCloseObservable`, in the registry's registration order: register the subscription manager's `CloseSession` before the attach) and installs the reverse hooks the registry has. Three of its methods are commissioning's: `AttestationChallengeFor` (without a challenge AttestationRequest, CSRRequest and SignVIDVerificationRequest answer FAILURE), `AdoptFabricIndex` (moves the PASE session an AddNOC succeeded on onto its fabric) and `Sessions` (the PASE sessions the bridge clears when the root's GeneralCommissioning completes a CommissioningComplete, when that server's fail-safe ends without one — `AttachRootClusters` wires the two closers into it through `contract.GeneralCommissioningServer`, beside the host's `SetOnFailSafeExpired` hook, and refuses a GeneralCommissioning server without the capability — and when the attached commissioning window is revoked). `operational.Manager` is one |
