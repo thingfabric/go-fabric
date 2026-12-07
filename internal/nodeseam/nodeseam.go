@@ -9,10 +9,14 @@
 // from its init; the module's tests read it.
 package nodeseam
 
-// UseSpecificationVersion makes the node built from cfg (a *node.Config)
-// report version as its BasicInformation SpecificationVersion instead of
-// the release the module implements. TESTING ONLY: a test stands in for a
-// node of an older release, as matter.js's IcdClientTest sets
-// basicInformation.specificationVersion (IcdClientTest.ts:567-582 at
-// db91886c). Reports false when cfg is not a *node.Config.
-var UseSpecificationVersion func(cfg any, version uint32) bool
+// UseSpecificationVersion is func(*node.Config, uint32), in form V: this
+// package must not import node (node imports it to install the hook), so
+// the hook is held as any and the consumer asserts its function type once,
+// at its own package initialisation. It makes the node built from the
+// config report version as its BasicInformation SpecificationVersion
+// instead of the release the module implements. TESTING ONLY: a test
+// stands in for a node of an older release, as matter.js's IcdClientTest
+// sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at
+// db91886c). The config must not be nil. Set by node's init; nil until
+// that package is linked.
+var UseSpecificationVersion any

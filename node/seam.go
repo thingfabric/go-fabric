@@ -16,12 +16,5 @@ import (
 var setSpecificationVersion = coreseam.SetSpecificationVersion.(func(*core.BasicInformation, uint32))
 
 func init() {
-	nodeseam.UseSpecificationVersion = func(cfg any, version uint32) bool {
-		c, ok := cfg.(*Config)
-		if !ok || c == nil {
-			return false
-		}
-		c.specificationVersion = version
-		return true
-	}
+	nodeseam.UseSpecificationVersion = func(c *Config, version uint32) { c.specificationVersion = version }
 }

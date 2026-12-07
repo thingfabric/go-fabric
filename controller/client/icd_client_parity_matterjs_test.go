@@ -43,6 +43,12 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
+// useSpecificationVersion is node's TESTING ONLY hook (internal/nodeseam,
+// form V), asserted once at the test package's initialisation.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var useSpecificationVersion = nodeseam.UseSpecificationVersion.(func(*node.Config, uint32))
+
 // icdLITConfig is icd-helpers.ts LIT_CONFIG (threshold 5 s, idle 3600 s,
 // active 1 s, back-off 3600 s) on the LIT server; the trigger LIT requires.
 func icdLITConfig(dsls bool) node.ICDConfig {
@@ -365,7 +371,7 @@ func TestIcdClientParity(t *testing.T) {
 			// The device reports 1.3.0 through the TESTING ONLY seam
 			// (basicInformation.specificationVersion, IcdClientTest.ts:567-582).
 			p := newICDPair(t, icdPairOptions{cfg: icdLITConfig(true), forceLIT: true, configure: func(c *node.Config) {
-				nodeseam.UseSpecificationVersion(c, 0x01030000)
+				useSpecificationVersion(c, 0x01030000)
 			}})
 			p.advance(t, 2*time.Second)
 			if p.icd().Registered() {
