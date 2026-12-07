@@ -189,7 +189,11 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 // packages/protocol/src/action/server/AttributeReadResponse.ts at db021da0:
 // addStatus (:489) is reached from addConcrete and #authorize only, a
 // wildcard path (:88-94) skips what does not exist (:190-191, :341,
-// :386-387).
+// :386-387). A listed attribute whose read fails (FAILURE, decision A34) is
+// left out of every wildcard path too, a named endpoint's included — matter.js
+// at db91886c treats a path missing an endpoint, cluster or attribute as a
+// wildcard (AttributeReadResponse.ts:89-90, :192-198) and skips an attribute
+// without a value there (:420-425); B6 Nachlese N3.
 func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 	t.Parallel()
 	at := func(attr datatype.AttributeID) ConcreteAttributePath {
@@ -198,15 +202,16 @@ func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 	d := &retainedDispatcher{results: []ReadResult{
 		{Path: at(1), Status: StatusUnsupportedAttribute},
 		{Path: at(2), Value: AttributeValue{Value: true}, Status: StatusSuccess},
+		{Path: at(3), Status: StatusFailure},
 	}}
 	for _, tc := range []struct {
 		name string
 		path ConcreteAttributePath
 		want []ReadResult
 	}{
-		{"wildcard attribute", ConcreteAttributePath{Endpoint: 3, Cluster: 6, HasEndpoint: true, HasCluster: true}, d.results[1:]},
-		{"wildcard endpoint", ConcreteAttributePath{Cluster: 6, Attribute: 1, HasCluster: true, HasAttribute: true}, d.results[1:]},
-		{"wildcard cluster", ConcreteAttributePath{Endpoint: 3, Attribute: 1, HasEndpoint: true, HasAttribute: true}, d.results[1:]},
+		{"wildcard attribute", ConcreteAttributePath{Endpoint: 3, Cluster: 6, HasEndpoint: true, HasCluster: true}, d.results[1:2]},
+		{"wildcard endpoint", ConcreteAttributePath{Cluster: 6, Attribute: 1, HasCluster: true, HasAttribute: true}, d.results[1:2]},
+		{"wildcard cluster", ConcreteAttributePath{Endpoint: 3, Attribute: 1, HasEndpoint: true, HasAttribute: true}, d.results[1:2]},
 		{"concrete", at(1), d.results},
 	} {
 		var got []ReadResult
