@@ -1048,7 +1048,7 @@ func (x *Exchange) onDuplicateLocked(msg *Message) {
 }
 
 // ackTimeout sends the standalone ack for msg when no outbound message
-// carried it within [mrp.DefaultStandaloneAckDelay] (MessageExchange.ts:232-241).
+// carried it within [mrp.DefaultStandaloneAckDelay] (MessageExchange.ts:274-283 at db91886c).
 func (x *Exchange) ackTimeout(msg *Message) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
