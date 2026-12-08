@@ -102,7 +102,13 @@ type Settings interface {
 // strings in base64.
 type SettingStore struct {
 	Settings Settings
-	// Key is the settings key of the CA; "" is "controller.ca".
+	// Key is the settings key of the CA; "" is "controller.ca". Both
+	// records are secrets ([store.SecretSetting]). A release before kept
+	// the records of a Key of its own in clear under a sealer; a sealed
+	// store reads those rows as [store.ErrUnseal], and the host that chose
+	// the Key reads both keys once through [store.AdoptSecretSetting]
+	// before [New] — the module's upgrade step knows only the default
+	// names.
 	Key string
 }
 
