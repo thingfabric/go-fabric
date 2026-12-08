@@ -311,7 +311,7 @@ const citecheckDriftRatchet = 399
 // 3171 after the Fable read of W10: contract/description.go's
 // CommandInvokeResponse.ts and node/observers.go's FabricManager.ts
 // citations lifted to db91886c (fact-w10 marke 6, P14).
-const citecheckOffPinRatchet = 3170
+const citecheckOffPinRatchet = 3163
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
