@@ -407,11 +407,14 @@ const testparityLeftRatchet = 796
 // left as by-design — the module cuts the give-back chain at the cleanup
 // budget instead of abandoning it (BD-matterjs-server-CameraStreamManagement):
 // 98 left.
+// PR D (E15 #53): the raw provider route takes typed requests, and
+// WebRtcProviderArgumentsTest.ts's 17 cases of the client's JSON payload
+// leave the module as host-server: 115 left.
 const (
 	serverPlannedRatchet = 0
 	serverPortedRatchet  = 19
 	serverMissingRatchet = 1
-	serverLeftRatchet    = 98
+	serverLeftRatchet    = 115
 )
 
 // moduleRoot is where the committed artefacts live, seen from this package.

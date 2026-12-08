@@ -24,10 +24,9 @@
 //     the offer's directions;
 //   - the snapshot policy (policy_snapshot.go) and the overlay policy
 //     (policy_overlay.go);
-//   - the provider-command boundary (provider_arguments.go): a client's
-//     WebRTCTransportProvider payload, keys matched as matterjs-server
-//     matches them, checked against the generated model and decoded into
-//     the generated request;
+//   - the provider-command boundary (provider_arguments.go): a host's
+//     typed WebRTCTransportProvider request, held to the generated model
+//     (constraints, nullability, mandatory fields) before it is sent;
 //   - the field ranges of the model (field_ranges.go) and the session
 //     registry (registry.go), which ends and announces every WebRTC
 //     session once, whatever order the camera's reports, stops, releases
