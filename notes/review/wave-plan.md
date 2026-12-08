@@ -636,3 +636,12 @@ Wellen-Inhalt vollständig auf `main`: PR A #715, PR 1 #716, PR 2 #717, #718 (#7
   (wartet, bis `camera.EndsHeld` = 0, neuer Test-Export) an den zwei Stellen, die direkt nach einem End verdrängen (`:236`,
   Trace-Test `:283`). Ein generisches Warten in `nextEnd` scheitert, weil nicht jedes End über die Queue läuft (host_End).
   Umkehr: gering.
+
+## PR D — Planung (2026-12-08)
+
+Befund-Abgleich: `notes/review/findings-status.md` (65 erledigt, 9 teilweise, 103 offen am Stand v0.36.1). Plan (Fable):
+`notes/review/plan-pr-d.md` — 10 Briefs D1–D10 in 5 Wellen; Rest der offenen Befunde in §5 (Klasse b: Folge-PRs B1–B4
+vor dem nächsten Release; Klasse c: später). **Owner (Wizard):** O1 — PR D wächst um #3, #18, #20, #21, #36; O2 — K7
+spiegelt matter.js (0 → 60 s, kein Floor, nur kumulativ < Einzelwert abgelehnt). 15 angenommene Entscheidungen in
+`plan-pr-d.md` §4.2; A-E14a/b (Versiegelung an der Schlüssel-Deklaration statt Store-Liste) folgt E14 und ist im
+Fable-Read vor dem Merge (§3) zu bestätigen.
