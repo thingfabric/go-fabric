@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11322,
+  "entry_points": 11326,
   "initializers": 388,
   "entry_packages": [
     ".",
@@ -311,9 +311,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27557,
+    "total_exported": 27561,
     "reachable": 21222,
-    "whitelisted": 6316,
+    "whitelisted": 6320,
     "unreachable": 19
   },
   "by_package": [
@@ -1594,17 +1594,45 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestBridge_PBKDFParamRequestAfterTheWaitMeetsAPASESession",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_window_settle_test.go",
+      "line": 248
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestBridge_PBKDFParamRequestAfterTheWaitMeetsTheWindowClosed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_window_settle_test.go",
+      "line": 215
+    },
+    {
+      "package": "bridge",
       "identifier": "TestBridge_PBKDFParamRequestWaitForTheWindowIsBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_window_settle_test.go",
-      "line": 111
+      "line": 115
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestBridge_PBKDFParamRequestWaitIsOnePerTransition",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_window_settle_test.go",
+      "line": 152
     },
     {
       "package": "bridge",
       "identifier": "TestBridge_PBKDFParamRequestWaitsForTheWindowTransition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_window_settle_test.go",
-      "line": 81
+      "line": 85
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestBridge_PBKDFParamRequestWithAnAcceptorDoesNotWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_window_settle_test.go",
+      "line": 191
     },
     {
       "package": "bridge",

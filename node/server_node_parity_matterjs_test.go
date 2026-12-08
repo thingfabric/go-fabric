@@ -180,7 +180,7 @@ func TestServerNodeParity(t *testing.T) {
 		// 11.229s") with nothing logged; the kept log of a reproduction
 		// showed its PBKDFParamRequest meeting the reopened window before
 		// the node attached its PASE acceptor ("PASE handler not wired"),
-		// which the bridge now waits for (Bridge.awaitPaseWindowSettled).
+		// which the bridge now waits for (Bridge.awaitPaseAcceptorOfOpening).
 		site := loggedSite(t)
 		p := site.CommissionedPair(fabrictest.PairOptions{})
 		ctx := parityCtx(t)

@@ -986,10 +986,10 @@ func (w *windowSalt) current() ([]byte, *spake2.VerifierContext, error) {
 	}
 	if w.vc == nil {
 		// Derived on the first exchange of the window, not in the window's
-		// transition, which keeps the transition hook short: the bridge
-		// holds a PBKDFParamRequest until the window's transition hooks
-		// returned (Bridge.awaitPaseWindowSettled), at most
-		// paseWindowSettleBound.
+		// transition, which keeps the transition hook short: one
+		// PBKDFParamRequest that arrives before the hook attached the
+		// acceptor waits for it (Bridge.awaitPaseAcceptorOfOpening), at
+		// most paseWindowSettleBound.
 		vc, err := spake2.NewVerifierContext(w.passcode, w.salt, w.iterations)
 		if err != nil {
 			return nil, nil, fmt.Errorf("spake2 verifier context: %w", err)

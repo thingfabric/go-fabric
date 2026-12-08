@@ -565,3 +565,40 @@ Gemessen auf d09051d71 mit dem Muster aus #722, eingeschränkt auf Zeilen, deren
 - **I722-8 (Regel)** Wie halten? — (a) zweite Regel `value_reexports` in `layers.json` mit eigenem Test; (b) die `aliases`-Regel erweitern. — (a), `script/archcheck/reexports_test.go`. — Andere Erkennung (Syntax und Importnamen ohne Typprüfung statt Typen: auf Paketebene kann ein Qualifier nur ein Importname sein; eine Typprüfung aller Pakete mit Abhängigkeiten aus Exportdaten lief unter -race in einen Datenwettlauf in go/types, mit allen Abhängigkeiten aus Quelltext 256 s statt 30 s), andere Erlaubtliste (`node`, `controller`, `controller/client`; `device` hat keinen Wert-Re-Export und bleibt draußen, bis einer begründet wird); getrennte Meldungen lesen sich klarer. Erkannt wird eine exportierte `const`/`var` auf Paketebene, deren Wert (Klammern beiseite) nur `pkg.Name` eines Repository-Pakets ist — umbenannte Importe und Paketnamen ≠ Verzeichnis eingeschlossen; Standardbibliothek und Drittpakete nicht. `internal/`, `script/`, `examples/` sind nicht ausgenommen und haben heute keinen Treffer. — Umkehr: gering.
 - **I722-9 (Koordinator, offene Fragen des Agenten)** (a) `controller` bekommt keine OTA-Quellnamen: die Menge hat einen Ort (`dcl`), ein zweiter Name in der Fassade wäre genau der Wert-Re-Export, den #722 abbaut; go-fabric-server importiert `dcl` (öffentlich). (b) `camera.ErrPayloadTooLarge` als Heimat für den allgemeinen Invoke-Größenfehler: nicht in diesem PR — ein neutraler Ort wäre eine eigene Entscheidung mit eigenem Bruch; Kandidat für die nächste Welle. Fable bestätigt I722-6 (`DclOtaUpdateService.ts:39`) und `MRP.ts:48` at db91886c; Nebenbefund `client/exchange/exchange.go` `MessageExchange.ts:232-241` → `:274-283 at db91886c` korrigiert. Umkehr: gering.
 - **I720-0 (Koordinator)** Ein einzelner Fehlschlag unter Last nach dem Fix (`busyGrace`, `fabrictest/site.go:49`, vermutet, nicht belegt) bekommt kein eigenes Issue: der Test behält jetzt sein Debug-Log; Issue erst mit Beleg. Umkehr: entfällt.
+
+### Angenommene Entscheidungen #720/#721 (PBKDFParamRequest in der Lücke zwischen Fensteröffnung und PASE-Akzeptor, `fu-flakes`)
+
+Ursache gemessen: unter Last reproduziert (1 von 1200 Läufen), im behaltenen Debug-Log trifft die zweite PBKDFParamRequest
+`matter.rx.sc.pase_err` „PASE handler not wired“ in derselben Millisekunde vor `commissioning.own_window.open`; 30 ms Verzögerung
+vor `attachPase` lässt beide Tests jedes Mal mit „expected message missing after 11.229s“ scheitern.
+
+- **F720-1 (Wo die Lücke geschlossen wird)** Optionen: (a) Akzeptor vor dem Öffnen anhängen, wie matter.js
+  (`DeviceCommissioner.ts:249-250` at db91886c: `setPaseCommissioner`, dann `#openWindow`, synchron); (b) Warten in der Bridge, bis
+  die Übergangs-Hooks zurückkehren. Koordinator-Vorgabe war (a). Gemessen nicht machbar ohne Owner-Entscheidung: außerhalb von
+  `w.mu` angehängt, kann das Öffnen danach noch abgewiesen werden (Stop, Sperre, Admin-Fenster), und ein geschlossenes Fenster mit
+  Akzeptor führt PASE aus — `paseWindowClosed` gibt bei angehängtem Provider `false` zurück (`bridge/securechannel.go`,
+  `if provider != nil || win == nil`), festgehalten von `pase_window_closed_test.go` „closed window, acceptor attached“ und
+  Owner-Entscheidung 97 (wie matter.js: der PASE-Server entscheidet); unter `w.mu` angehängt, kehrt sich die Sperrreihenfolge um —
+  der Restore-Abschluss hält `installMu` und liest über `idleAcceptor` `w.IsOpen`/`HasSuppliedVerifier` (`node/commissioning.go`,
+  R3-conc-3751), das Anhängen nähme `installMu` unter `w.mu`: Verklemmung. Die Torprüfung zu ändern widerspräche Entscheidung 97.
+  Wahl (b), gehärtet nach Fable M1. Umkehr: (a) braucht die Owner-Entscheidung zum Tor und eine Umordnung des Restore-Pfads.
+- **F720-2 (Wo und wann gewartet wird, Fable M1)** Nach dem Fenster-, PASE-Session- und Fremd-Handshake-Tor, vor dem Claim; nur
+  ohne angehängten Akzeptor bei offenem Fenster und laufendem Übergang; ein Wartender pro Übergang
+  (`CommissioningWindow.claimSettleWait`), nach Ablauf der Schranke keiner mehr für diesen Übergang; Warn damit höchstens einmal
+  pro Übergang. Eine Flut frischer Initiator-IDs hält höchstens einen Dispatch-Platz für höchstens 2 s. Umkehr: gering (lokal).
+- **F720-3 (Schranke 2 s, auf der Bridge-Uhr; Fable L3)** Deutlich unter der Antwortwartezeit des Commissioners; auf einer Fake-Uhr,
+  die niemand weiterstellt, endet das Warten erst mit dem Stop der Bridge — ein Goroutine, als Kommentar an der Konstante.
+- **F720-4 (Rückgabe des Übergangs, Fable L1/L2)** `runClose` führt den Hook per `defer` aus (Panik im Restore lässt keinen Übergang
+  hängen); `OpenWindow` gibt den Öffnungs-Übergang per `defer` zurück, wenn sein Hook nicht lief — nach dem Revoke eines
+  fehlgeschlagenen Installs, so dass das Fenster dazwischen nicht als beruhigt gilt, und nach Panik in `replaced`/Installer.
+- **F720-5 (Register)** Der Befund „the window reads as open before its PASE acceptor is attached“ ist geschlossen (wartet statt
+  vorher anzuhängen) und in `matter_behaviour_findings_closed.md` verschoben; die matter.js-Reihenfolge dort richtiggestellt
+  (Fable L4: Kommissionierer zuerst, dann Fensterzustand; beim Schließen `#window` zuerst `:323`, dann `removePaseCommissioner` `:327`).
+- **F720-7 (Gates nach dem Warten, Fable N1)** Nach einem echten Warten werden das Fenster-geschlossen- und das
+  PASE-Session-Tor einmal neu gelesen (`Bridge.paseWindowAndSessionGates`): ein inzwischen geschlossenes Fenster wird mit
+  InvalidParameter abgewiesen statt im Noop zu enden, eine inzwischen entstandene PASE-Session verhindert einen zweiten Handshake
+  (matter.js `PaseServer.ts:84-86` at db91886c). Die Schließ-Lücke (Akzeptor antwortet, bis der Hook ihn abhängt; matter.js
+  schließt den Server vorher und ignoriert, `SecureChannelProtocol.ts:112-115`, `PaseServer.ts:75-78`) ist keine Äquivalenz,
+  sondern ein offener Befund im Register, nicht in diesem PR behoben. Umkehr: gering.
+- **F720-6 (Diagnose bleibt)** `keptDebugLog`/`loggedSite` (`node/parity_matterjs_helpers_test.go`) in beiden Tests und in
+  `TestSessionAndSubscriptionDiagnostics`. Umkehr: gering.
