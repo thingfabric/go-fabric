@@ -49,15 +49,18 @@ func TestConcurrentLocksOnOneStoreShareOneCredentialKey(t *testing.T) {
 	keys := []string{"lock:front", "lock:back"}
 	for name, stores := range map[string]func(t *testing.T) []lockdef.AuthStore{
 		"one store": func(t *testing.T) []lockdef.AuthStore {
+			t.Helper()
 			st, _ := openStore(t)
 			return []lockdef.AuthStore{st, st}
 		},
 		"two stores over one database": func(t *testing.T) []lockdef.AuthStore {
+			t.Helper()
 			_, db := openStore(t)
 			return []lockdef.AuthStore{store.New(db), store.New(db)}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			auths := stores(t)
 			servers := make([]*lock.DoorLockServer, len(keys))
 			synctest.Test(t, func(t *testing.T) {

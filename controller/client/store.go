@@ -276,4 +276,6 @@ func (m *MemoryStore) EraseEntries(_ context.Context, nodeID string, keys ...sto
 // peer, a save under the node's lock — which a context that ends would
 // cut off from state the node already holds in memory, and the load of a
 // node an id-only call (ForAddress) creates.
+// A caller's path that reaches such a write carries
+// //nolint:contextcheck naming it.
 func ownStoreIO() context.Context { return context.Background() }

@@ -65,7 +65,7 @@ func (p portSettings) SetSetting(_ context.Context, key store.SettingKey, value 
 }
 
 // CreateSetting writes value unless the key holds one.
-func (p portSettings) CreateSetting(_ context.Context, key store.SettingKey, value string) (string, bool, error) {
+func (p portSettings) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	if v, ok := p[key.Name()]; ok {
 		return v, false, nil
 	}

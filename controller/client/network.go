@@ -122,7 +122,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		return nil
 	}
 	if !desired {
-		n.endDefaultSubscription()
+		n.endDefaultSubscription() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		return nil
 	}
 	return n.establishDefaultSubscription(ctx, req, didRead)
@@ -168,7 +168,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	}
 	before := n.settings.defaultSubscription
 	n.settings.defaultSubscription = o.clone()
-	if err := n.saveSettingsLocked(); err != nil {
+	if err := n.saveSettingsLocked(); err != nil { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		n.settings.defaultSubscription = before
 		n.mu.Unlock()
 		return err
@@ -178,7 +178,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	// notReplaced puts the previous request back: the one whose filter the
 	// cache still has is the node's again, so a later start or change
 	// adopts from a state that agrees with itself.
-	notReplaced := func(err error) error {
+	notReplaced := func(err error) error { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		n.mu.Lock()
 		n.settings.defaultSubscription = before
 		perr := n.saveSettingsLocked()
@@ -285,7 +285,7 @@ func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool
 	if err := n.jobs.waitContext(ctx); err != nil {
 		return false, err
 	}
-	return true, n.adoptFabricFilterDrained(filtered)
+	return true, n.adoptFabricFilterDrained(filtered) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 }
 
 // adoptFabricFilterDrained is adoptFabricFilter past its drain. The
@@ -381,12 +381,12 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribePa
 	n.icdSustainHooks(&sreq)
 	sreq.Updated = func(*Report) error { alive(); return nil }
 	sreq.KeepaliveReceived = alive
-	sreq.Closed = func() {
+	sreq.Closed = func() { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		if isCurrent() {
 			n.endDefaultSubscription()
 		}
 	}
-	sreq.ActiveChanged = func(active bool) {
+	sreq.ActiveChanged = func(active bool) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		n.mu.Lock()
 		if n.subOwner != owner {
 			n.mu.Unlock()
@@ -548,7 +548,7 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribePaths, emitEvents
 	if err != nil {
 		return err
 	}
-	n.applyIn(sc, rep, emitEvents, in)
+	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	return nil
 }
 

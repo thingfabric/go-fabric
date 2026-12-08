@@ -86,7 +86,7 @@ const (
 	// onboardingCodeEntry is the client's secret entry of a kept code
 	// (controller/client entries.go, entryOnboardingCode).
 	onboardingCodeEntry store.SecretSetting = "onboarding.code"
-	keptCode                                = "MT:Y.K90-Q000KA0648G00"
+	keptCode            string              = "MT:Y.K90-Q000KA0648G00"
 )
 
 // keptCodeEntry is keptCode as its entry's one field.

@@ -58,23 +58,23 @@ func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 		// The erase that follows a decommission fails, so the record the
 		// decommission saved stays in the store — the one a restarted
 		// registry would load.
-		store := &eraseRefusingStore{}
+		refusing := &eraseRefusingStore{}
 		cp := newClientPair(t, clientPairOptions{
 			rootOnly: true,
 			controller: fabrictest.ControllerOptions{
 				Attestation: productionStore(),
-				Registry:    func(rc *client.RegistryConfig) { rc.Store = store },
+				Registry:    func(rc *client.RegistryConfig) { rc.Store = refusing },
 			},
 			configure: productionCD(t),
 		})
-		if v, ok := storedAttested(t, store, cp.node.ID()); !ok {
+		if v, ok := storedAttested(t, refusing, cp.node.ID()); !ok {
 			t.Fatalf("no attested pair stored after the commission (%x)", v)
 		}
-		store.refuse.Store(true)
+		refusing.refuse.Store(true)
 		if err := cp.decommission(t); err == nil {
 			t.Fatal("the decommission succeeded although the erase was refused")
 		}
-		if v, ok := storedAttested(t, store, cp.node.ID()); ok {
+		if v, ok := storedAttested(t, refusing, cp.node.ID()); ok {
 			t.Fatalf("the stored record still carries the attested pair %x", v)
 		}
 	})

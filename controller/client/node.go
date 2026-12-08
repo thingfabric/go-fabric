@@ -189,7 +189,7 @@ func newNode(ctx context.Context, cfg Config) (*Node, error) {
 	}
 	n.s = newStructure(&n.mu, n.log, n.persist)
 	n.s.maxImageBytes = n.cfg.maxImageBytes
-	if err := n.s.loadCache(stored); err != nil {
+	if err := n.s.loadCache(stored); err != nil { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	changed := false
@@ -200,11 +200,11 @@ func newNode(ctx context.Context, cfg Config) (*Node, error) {
 		n.settings.defaultSubscription, changed = cfg.DefaultSubscription.clone(), true
 	}
 	if changed {
-		n.warnUnsaved(n.saveSettingsLocked())
+		n.warnUnsaved(n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
-	n.deliver(n.s.takeEmissions(), false)
-	n.backfillFabricIndexOnPeer()
+	n.deliver(n.s.takeEmissions(), false) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	n.backfillFabricIndexOnPeer()         //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	return n, nil
 }
 
@@ -531,7 +531,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 	n.started = true
 	n.frozen, n.props = false, nil
 	n.mu.Unlock()
-	n.persist.restart()
+	n.persist.restart() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	if n.icd != nil {
 		// The peer coming online is proof it is awake (IcdClient.ts:156-158).
 		n.icd.noteActive()
@@ -597,7 +597,7 @@ func (n *Node) Stop(ctx context.Context) error {
 	// first, so the subscription's own ActiveChanged(false) says nothing and
 	// Stop announces it itself (review II, R2-P6-fsm-2350).
 	if wasActive {
-		n.announceSubscriptionStatus(false, nil)
+		n.announceSubscriptionStatus(false, nil) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	// The flush timer stops before anything is waited for: no path out of
 	// Stop leaves it armed (review II, R2-P0-rv-C03).
@@ -617,11 +617,11 @@ func (n *Node) Stop(ctx context.Context) error {
 	// matter.js has no deadline there; this drain ends with ctx, and the
 	// flush then is the queue's own last job.
 	if werr := n.jobs.waitContext(ctx); werr != nil {
-		n.queueFinalFlush()
+		n.queueFinalFlush() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		n.recompute()
 		return werr
 	}
-	n.persist.stop()
+	n.persist.stop() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.recompute()
 	return err
 }
@@ -695,7 +695,7 @@ func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 		return nil
 	}
 	n.settings.autoSubscribe = on
-	perr := n.saveSettingsLocked()
+	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	started := n.started && !n.closing
 	n.mu.Unlock()
 	if !started {
@@ -752,7 +752,7 @@ func (n *Node) Disable(ctx context.Context) error {
 	n.mu.Lock()
 	n.disabling--
 	n.settings.disabled = true
-	perr := n.saveSettingsLocked()
+	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.mu.Unlock()
 	n.recompute()
 	return perr
@@ -769,7 +769,7 @@ func (n *Node) Enable(ctx context.Context) error {
 		return nil
 	}
 	n.settings.disabled = false
-	perr := n.saveSettingsLocked()
+	perr := n.saveSettingsLocked() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.mu.Unlock()
 	return errors.Join(n.Start(ctx), perr)
 }

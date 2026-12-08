@@ -84,7 +84,7 @@ func (s *tsSettings) SetSetting(_ context.Context, key store.SettingKey, value s
 	return nil
 }
 
-func (s *tsSettings) CreateSetting(_ context.Context, key store.SettingKey, value string) (string, bool, error) {
+func (s *tsSettings) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if v, ok := s.m[key.Name()]; ok {

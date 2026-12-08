@@ -221,14 +221,14 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 // (R2-C2-store-1555). When the store refuses the call, the same step puts
 // the served KeypadLockout back into the Settings. A failed save after a
 // controller's write is logged; the next save of the setting corrects it.
-func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, save func(keep func(stored specserver.Siblings)) error) error {
 	given, ok := call.Values[tsuic.AttrKeypadLockout]
 	if !ok {
-		return store(nil)
+		return save(nil)
 	}
 	if call.Path == specserver.StoreWrite {
 		// persistingSink saved the write before its store.
-		if err := store(nil); err != nil {
+		if err := save(nil); err != nil {
 			return err
 		}
 		if serr := s.settleKeypad(ctx); serr != nil {
@@ -246,7 +246,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
-	if err := store(nil); err != nil {
+	if err := save(nil); err != nil {
 		if rerr := s.settleKeypad(ctx); rerr != nil {
 			return errors.Join(err, fmt.Errorf("thermostatuserinterfaceconfiguration: restore KeypadLockout: %w", rerr))
 		}

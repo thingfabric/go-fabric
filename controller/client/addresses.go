@@ -136,7 +136,7 @@ func (r *Registry) cull(ctx context.Context) error {
 			}
 		}
 		if len(kept) != len(addresses) {
-			n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.Addresses = kept }))
+			n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.Addresses = kept })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		}
 	}
 	return nil
@@ -191,7 +191,7 @@ func (r *Registry) findOrCreate(ctx context.Context, d Device, id string) (*Node
 			return nil, op, nil
 		}
 		now := r.clock.Now()
-		perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) })
+		perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		return n, nil, perr
 	}
 	r.mu.Lock()
@@ -219,7 +219,7 @@ func (r *Registry) findOrCreate(ctx context.Context, d Device, id string) (*Node
 		return nil, nil, err
 	}
 	now := r.clock.Now()
-	perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) })
+	perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	r.add(n)
 	return n, nil, perr
 }

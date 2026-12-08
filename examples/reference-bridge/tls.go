@@ -49,19 +49,19 @@ const tlsKeysSetting store.SecretSetting = "tlssim.keys"
 // written as and written back as the secret it is — the upgrade step a
 // host owes a key that becomes a secret. A sealed row that does not open
 // keeps its error.
-func getSecretSetting(ctx context.Context, st settings, key store.SecretSetting) (string, bool, error) {
-	v, ok, err := st.GetSetting(ctx, key)
+func getSecretSetting(ctx context.Context, st settings, key store.SecretSetting) (value string, ok bool, err error) {
+	value, ok, err = st.GetSetting(ctx, key)
 	if !errors.Is(err, store.ErrUnseal) {
-		return v, ok, err
+		return value, ok, err
 	}
-	clear, found, cerr := st.GetSetting(ctx, store.Setting(key))
+	plain, found, cerr := st.GetSetting(ctx, store.Setting(key))
 	if cerr != nil || !found {
 		return "", false, err
 	}
-	if err := st.SetSetting(ctx, key, clear); err != nil {
+	if err := st.SetSetting(ctx, key, plain); err != nil {
 		return "", false, err
 	}
-	return clear, true, nil
+	return plain, true, nil
 }
 
 // tlsKeys is the CertificatePort of --tls-sim.

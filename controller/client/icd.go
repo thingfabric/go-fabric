@@ -80,14 +80,14 @@ func (r *ICDRegistration) encode() (entryFields, error) {
 		return err
 	}
 	errs := []error{
-		put(uint32(icdFieldKey), func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.Key) }),
-		put(uint32(icdFieldCounterStart), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.CounterStart)) }),
-		put(uint32(icdFieldLastOffset), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.LastOffset)) }),
-		put(uint32(icdFieldMonitoredSubject), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), r.MonitoredSubject) }),
-		put(uint32(icdFieldClientType), func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.ClientType)) }),
+		put(icdFieldKey, func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.Key) }),
+		put(icdFieldCounterStart, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.CounterStart)) }),
+		put(icdFieldLastOffset, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.LastOffset)) }),
+		put(icdFieldMonitoredSubject, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), r.MonitoredSubject) }),
+		put(icdFieldClientType, func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(r.ClientType)) }),
 	}
 	if r.PendingKey != nil {
-		errs = append(errs, put(uint32(icdFieldPendingKey), func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.PendingKey) }))
+		errs = append(errs, put(icdFieldPendingKey, func(e *tlv.Encoder) { e.PutOctets(tlv.AnonymousTag(), r.PendingKey) }))
 	}
 	return out, errors.Join(errs...)
 }
@@ -675,7 +675,7 @@ func (c *ICDClient) Register(ctx context.Context, opts ICDRegisterOptions) error
 		}
 		return err
 	}
-	op, err := c.startLocked(icdRegistering, &opts, func(op *icdOperation) error { return c.registerOnPeer(op, opts) })
+	op, err := c.startLocked(icdRegistering, &opts, func(op *icdOperation) error { return c.registerOnPeer(op, opts) }) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	c.mu.Unlock()
 	if err != nil {
 		return err
@@ -914,7 +914,7 @@ func (c *ICDClient) Forget(ctx context.Context) error {
 		c.mu.Unlock()
 		return nil
 	}
-	op, err := c.startLocked(icdForgetting, nil, func(op *icdOperation) error {
+	op, err := c.startLocked(icdForgetting, nil, func(op *icdOperation) error { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		if _, ok := c.clearLocal(op); !ok {
 			return fmt.Errorf("%w: ICD forget was abandoned", ErrICDAbandoned)
 		}

@@ -438,7 +438,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		if lockdef.UserTypeEnum(u.UserType) == lockdef.UserTypeExpiringUser &&
 			lockdef.UserStatusEnum(u.UserStatus) != lockdef.UserStatusOccupiedDisabled &&
 			u.ExpiringUserExpiresAt != nil {
-			s.armExpiryTimer(u.UserIndex, *u.ExpiringUserExpiresAt)
+			s.armExpiryTimer(u.UserIndex, *u.ExpiringUserExpiresAt) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		}
 	}
 	return s, nil
@@ -841,7 +841,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		if actuation == ActuationLock {
 			s.stopAutoRelockLocked()
 		} else {
-			s.scheduleAutoRelockLocked(timeout)
+			s.scheduleAutoRelockLocked(timeout) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		}
 		s.mu.Unlock()
 		return nil, err
@@ -1122,7 +1122,7 @@ func (s *DoorLockServer) authorizeUserLocked(ctx context.Context, opType lockdef
 	expired := s.hasExpired(user)
 	status := lockdef.UserStatusEnum(user.UserStatus)
 	if expired && status != lockdef.UserStatusOccupiedDisabled {
-		s.armExpiryTimer(user.UserIndex, *user.ExpiringUserExpiresAt)
+		s.armExpiryTimer(user.UserIndex, *user.ExpiringUserExpiresAt) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 	}
 	if status == lockdef.UserStatusOccupiedDisabled || expired {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorDisabledUserDenied, req)
@@ -1165,7 +1165,7 @@ func (s *DoorLockServer) completeOperationLocked(ctx context.Context, opType loc
 	if lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeDisposableUser && opType == lockdef.LockOperationTypeUnlock {
 		s.disableUserLocked(user.UserIndex)
 	}
-	s.armExpiringUserOnFirstUseLocked(*user)
+	s.armExpiringUserOnFirstUseLocked(*user) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 }
 
 // identifyPinLocked mirrors matter.js DoorLockServer.ts:1145-1167

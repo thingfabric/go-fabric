@@ -58,11 +58,13 @@ var movedAtV4 = map[string]string{
 // store.SecretSetting.
 func secretEntries(t *testing.T) []string {
 	t.Helper()
-	out := []string{
-		"aad " + sealAADPrefix + " (matter_client_values, value, node_id, endpoint, cluster, attribute)",
-		"aad " + sealAADPrefix + " (matter_client_entries, value, node_id, entry, field)",
-	}
-	for _, e := range declaredSecretEntries(t) {
+	declared := declaredSecretEntries(t)
+	out := make([]string, 0, 2+len(declared))
+	out = append(out,
+		"aad "+sealAADPrefix+" (matter_client_values, value, node_id, endpoint, cluster, attribute)",
+		"aad "+sealAADPrefix+" (matter_client_entries, value, node_id, entry, field)",
+	)
+	for _, e := range declared {
 		out = append(out, "entry "+e)
 	}
 	return out

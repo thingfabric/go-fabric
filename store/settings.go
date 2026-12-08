@@ -261,7 +261,7 @@ func (s *Store) CreateSetting(ctx context.Context, key SettingKey, value string)
 	return stored, created, nil
 }
 
-func (s *Store) createSetting(ctx context.Context, key SettingKey, value string) (string, bool, error) {
+func (s *Store) createSetting(ctx context.Context, key SettingKey, value string) (stored string, created bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", false, fmt.Errorf("begin tx: %w", err)
@@ -291,7 +291,7 @@ func (s *Store) createSetting(ctx context.Context, key SettingKey, value string)
 	if err != nil {
 		return "", false, err
 	}
-	stored, created := value, n == 1
+	stored, created = value, n == 1
 	if !created {
 		var ok bool
 		if stored, ok, err = s.readSetting(ctx, tx, key); err != nil {

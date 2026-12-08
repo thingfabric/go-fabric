@@ -59,7 +59,7 @@ func (m *memoryAuth) GetSetting(_ context.Context, key store.SettingKey) (value 
 	return value, ok, nil
 }
 
-func (m *memoryAuth) CreateSetting(_ context.Context, key store.SettingKey, value string) (string, bool, error) {
+func (m *memoryAuth) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if v, ok := m.settings[key.Name()]; ok {

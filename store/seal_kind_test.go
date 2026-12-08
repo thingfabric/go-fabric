@@ -51,12 +51,12 @@ func TestHostSecretSettingIsSealed(t *testing.T) {
 		t.Fatalf("a store without the sealer writes a host secret into a sealed database: %v; want ErrNoSealer", err)
 	}
 
-	clear := openTestDB(t)
-	plain := store.New(clear)
+	clearDB := openTestDB(t)
+	plain := store.New(clearDB)
 	if err := plain.SetSetting(ctx, hostSecret, secret); err != nil {
 		t.Fatal(err)
 	}
-	if v, sealed := settingRow(t, clear, hostSecret.Name()); sealed || v != secret {
+	if v, sealed := settingRow(t, clearDB, hostSecret.Name()); sealed || v != secret {
 		t.Fatalf("without a sealer the row = %q, sealed %v; want the value in clear", v, sealed)
 	}
 	if v, ok, err := plain.GetSetting(ctx, hostSecret); err != nil || !ok || v != secret {

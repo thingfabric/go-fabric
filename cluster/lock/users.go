@@ -358,7 +358,7 @@ func (s *DoorLockServer) stopExpiryTimerLocked(userIndex uint16) {
 func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t *serverTimer) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	_ = s.commit(ctx, func() error {
+	_ = s.commit(ctx, func() error { //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		if s.expiryTimers[userIndex] == t {
 			delete(s.expiryTimers, userIndex)
 		}

@@ -78,7 +78,7 @@ func (f *settingsFake) DeleteSettings(_ context.Context, keys ...store.SettingKe
 	return nil
 }
 
-func (f *settingsFake) CreateSetting(_ context.Context, key store.SettingKey, value string) (string, bool, error) {
+func (f *settingsFake) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {

@@ -270,7 +270,7 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 	// node is bound and started, and [ErrNotPersisted] is returned at the
 	// end so the caller knows a restart would lose the node.
 	now := r.clock.Now()
-	perr := n.updateRecord(func(rec *Record) {
+	perr := n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		a := res.Address
 		rec.PeerAddress = &a
 		rec.CommissionedAt = now
@@ -285,17 +285,17 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 		}
 	}
 	d := p.Descriptor()
-	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.applyPeer(d) }))
-	r.bindPeer(n, p)
+	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.applyPeer(d) })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	r.bindPeer(n, p)                                                                 //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	perr = errors.Join(perr, n.saveSettingsLocked())
+	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	n.mu.Unlock()
 	if o.OnboardingCode != "" {
-		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode)
+		n.keepPairedCode(o.OnboardingCode, rec.CommissioningMode) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	r.log.Info("matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
 	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
@@ -384,11 +384,11 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 		if err != nil {
 			var ue *commissioner.CertificateUpdateError
 			if errors.As(err, &ue) && ue.FabricIndexOnPeer != 0 {
-				n.warnUnsaved(r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer))
+				n.warnUnsaved(r.storeReportedFabricIndex(n, ue.FabricIndexOnPeer)) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 			}
 			return err
 		}
-		return r.storeReportedFabricIndex(n, res.FabricIndexOnPeer)
+		return r.storeReportedFabricIndex(n, res.FabricIndexOnPeer) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	})
 }
 
@@ -525,7 +525,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	}
 	// The record is erased by the delete that follows; a failed save of
 	// the cleared address is only logged.
-	n.warnUnsaved(n.updateRecord(func(rec *Record) {
+	n.warnUnsaved(n.updateRecord(func(rec *Record) { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		rec.PeerAddress = nil
 		rec.CommissionedAt = time.Time{}
 		rec.FabricIndexOnPeer = 0
@@ -537,7 +537,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 	// The cleared peer address is lifecycle.decommissioned
 	// (CommissioningClient.ts:637-646).
 	if n.icd != nil {
-		n.icd.onDecommissioned()
+		n.icd.onDecommissioned() //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	fire(n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	return addr, nil

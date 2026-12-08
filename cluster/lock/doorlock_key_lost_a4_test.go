@@ -52,7 +52,7 @@ type keyWriteFailingStoreA4 struct{ lockdef.AuthStore }
 
 var errKeyWriteA4 = errors.New("key write refused")
 
-func (f keyWriteFailingStoreA4) CreateSetting(ctx context.Context, key store.SettingKey, value string) (string, bool, error) {
+func (f keyWriteFailingStoreA4) CreateSetting(ctx context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	if key.Name() == store.SettingDoorLockCredentialKey.Name() {
 		return "", false, errKeyWriteA4
 	}

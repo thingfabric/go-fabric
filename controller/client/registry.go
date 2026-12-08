@@ -284,7 +284,7 @@ func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerA
 	}
 	var p *peer.Peer
 	if rec.PeerAddress != nil {
-		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil {
+		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 			return nil, addr, err
 		}
 	}
@@ -374,10 +374,10 @@ func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*Node, e
 	if n.Record().DiscoveredAt.IsZero() {
 		// CommissioningClient.initialize (CommissioningClient.ts:125-127).
 		now := r.clock.Now()
-		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now }))
+		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 	}
 	if p != nil {
-		r.bindPeer(n, p)
+		r.bindPeer(n, p) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
 		// The Check-In receive path of a stored registration is re-armed
 		// with the registry (IcdClient.ts:107-115, :413-420).
 		n.icd.restoreReceivePath()

@@ -84,9 +84,9 @@ func TestNewSealedMovesTheValuesV3Sealed(t *testing.T) {
 	if err := Upgrade(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	var clear, sealed int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_entries`).Scan(&clear); err != nil || clear != 4 {
-		t.Fatalf("entries v4's SQL moved = %d, %v; want the 4 clear fields", clear, err)
+	var moved, sealed int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_entries`).Scan(&moved); err != nil || moved != 4 {
+		t.Fatalf("entries v4's SQL moved = %d, %v; want the 4 clear fields", moved, err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_values WHERE sealed = 1`).Scan(&sealed); err != nil || sealed != 3 {
 		t.Fatalf("sealed values left in the image's table = %d, %v; want the 3 v3 sealed", sealed, err)

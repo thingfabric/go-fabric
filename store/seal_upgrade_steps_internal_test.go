@@ -337,7 +337,7 @@ func moduleSecretSettings(t *testing.T) (entries, dynamic []string) {
 func TestModuleSecretSettingsAreDeclared(t *testing.T) {
 	t.Parallel()
 	declared, dynamic := moduleSecretSettings(t)
-	var legacy []string
+	legacy := make([]string, 0, len(legacySecretSettings)+len(legacySecretSettingPrefixes))
 	for k := range legacySecretSettings {
 		legacy = append(legacy, "setting "+k)
 	}

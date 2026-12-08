@@ -426,18 +426,18 @@ func (a *Aggregator) markForget(ctx context.Context, f pendingForget, on bool) e
 // removeRecords deletes the endpoint store's records of scope ("" is
 // every scope) whose key is one of keys.
 func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []string) error {
-	store := a.n.store.Endpoints
-	if store == nil {
+	eps := a.n.store.Endpoints
+	if eps == nil {
 		return nil
 	}
-	recs, err := store.ListEndpoints(ctx, scope)
+	recs, err := eps.ListEndpoints(ctx, scope)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, rec := range recs {
 		if rec.Key != nil && slices.Contains(keys, rec.Key.String()) {
-			errs = append(errs, store.RemoveEndpoint(ctx, rec.Key))
+			errs = append(errs, eps.RemoveEndpoint(ctx, rec.Key))
 		}
 	}
 	return errors.Join(errs...)
@@ -446,11 +446,11 @@ func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []str
 // eraseScope frees every number stored for a retired scope: the
 // reservations of its stored identities, then the identities themselves.
 func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
-	store := a.n.store.Endpoints
-	if store == nil {
+	eps := a.n.store.Endpoints
+	if eps == nil {
 		return nil
 	}
-	recs, err := store.ListEndpoints(ctx, scope)
+	recs, err := eps.ListEndpoints(ctx, scope)
 	if err != nil {
 		return fmt.Errorf("node: retire %s: %w", scope, err)
 	}
@@ -462,7 +462,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 		if err := a.n.persisted.release(ctx, rec.Key.String()); err != nil {
 			errs = append(errs, err)
 		}
-		errs = append(errs, store.RemoveEndpoint(ctx, rec.Key))
+		errs = append(errs, eps.RemoveEndpoint(ctx, rec.Key))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("node: retire %s: %w", scope, err)
@@ -552,11 +552,11 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 // a concurrent Forget erased in between may still be listed, and its
 // Forget is then a no-op.
 func (p *Partition) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
-	store := p.a.n.store.Endpoints
-	if store == nil {
+	eps := p.a.n.store.Endpoints
+	if eps == nil {
 		return nil, nil
 	}
-	recs, err := store.ListEndpoints(ctx, p.scope)
+	recs, err := eps.ListEndpoints(ctx, p.scope)
 	if err != nil {
 		return nil, fmt.Errorf("node: retained endpoints of %s: %w", p.scope, err)
 	}

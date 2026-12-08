@@ -750,7 +750,7 @@ func (n *Node) advertisement() (bridge.CommissioningAdvertisement, error) {
 // counter as a metadata counter ([Commissioning].RotatingDeviceID).
 const (
 	settingRotatingIDUniqueID          store.SecretSetting = "commissioning.rotating_device_id.unique_id"
-	metadataKeyRotatingLifetimeCounter                     = "rotating_device_id_lifetime_counter"
+	metadataKeyRotatingLifetimeCounter string              = "rotating_device_id_lifetime_counter"
 )
 
 // rotatingDeviceID is the source of the commissionable record's RI. Follows
