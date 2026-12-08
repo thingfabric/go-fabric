@@ -47,7 +47,7 @@ func sealedRegistry(t *testing.T) (db *sql.DB, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CODE")}, nil); err != nil {
+	if err := s.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CODE")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return db, path
@@ -163,7 +163,7 @@ func TestRefuseClearSecretWriteReadError(t *testing.T) {
 	t.Parallel()
 	db, _ := internalDB(t)
 	exec(t, db, `DROP TABLE matter_client_metadata`)
-	if err := New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err == nil {
+	if err := New(db).Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err == nil {
 		t.Error("a clear code whose canary check cannot read: want an error")
 	}
 }
@@ -195,14 +195,14 @@ func TestSealWritesTheDatabaseRefuses(t *testing.T) {
 			if err := Reseal(ctx, db, internalSealer(t, 1), internalSealer(t, 2)); err == nil {
 				t.Fatal("Reseal succeeded")
 			}
-			if _, err := (&Store{db: db, sealer: internalSealer(t, 1)}).Load("n"); err != nil {
+			if _, err := (&Store{db: db, sealer: internalSealer(t, 1)}).Load(context.Background(), "n"); err != nil {
 				t.Errorf("the registry under the old key after the refusal: %v", err)
 			}
 		})
 		t.Run("NewSealed: "+c.name, func(t *testing.T) {
 			t.Parallel()
 			db, _ := internalDB(t)
-			if err := New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); err != nil {
+			if err := New(db).Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); err != nil {
 				t.Fatal(err)
 			}
 			for _, q := range c.setup {

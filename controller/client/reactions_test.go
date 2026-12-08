@@ -207,7 +207,7 @@ func TestReactionLeave(t *testing.T) {
 		client.WaitRegistry(sr.reg)
 		// The store is waited on, not read once (report AU: one -race run read
 		// it before the erase was visible).
-		waitUntil(t, "the erased store", func() bool { ids, _ := sr.store.NodeIDs(); return len(ids) == 0 })
+		waitUntil(t, "the erased store", func() bool { ids, _ := sr.store.NodeIDs(context.Background()); return len(ids) == 0 })
 		sr.hooks.mu.Lock()
 		defer sr.hooks.mu.Unlock()
 		if !slices.Equal(sr.hooks.decommissioned, []string{"peer1"}) || !sr.session.IsPeerLost() || sr.set.Get(scriptedAddr) != nil {

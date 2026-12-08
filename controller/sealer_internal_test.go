@@ -114,7 +114,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 	if err := handshake.NewStoreResumption(c.st).SaveResumptionRecord(rec); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save(context.Background(), "n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	plain := store.New(db)
@@ -126,7 +126,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 			t.Errorf("a store without the sealer reads %s: %v, want store.ErrNoSealer", key, err)
 		}
 	}
-	if _, err := sqlstore.New(db).Load("n"); !errors.Is(err, store.ErrNoSealer) {
+	if _, err := sqlstore.New(db).Load(context.Background(), "n"); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a registry without the sealer reads the kept code: %v, want store.ErrNoSealer", err)
 	}
 	if err := c.Close(ctx); err != nil {
@@ -145,7 +145,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 	if !ok || !bytes.Equal(got.SharedSecret, rec.SharedSecret) {
 		t.Errorf("the resumption record after a restart: %+v, %v", got, ok)
 	}
-	eps, err := again.nodeStore.Load("n")
+	eps, err := again.nodeStore.Load(context.Background(), "n")
 	if err != nil || len(eps) != 1 || string(eps[0].Clusters[0].Values[0]) != keptCode {
 		t.Errorf("the kept code after a restart: %+v, %v", eps, err)
 	}
@@ -183,7 +183,7 @@ func TestSealerSealsAClearControllerDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID := c.Fabric().FabricID
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save(context.Background(), "n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {

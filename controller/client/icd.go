@@ -631,7 +631,7 @@ func (n *Node) saveICD(values map[datatype.AttributeID][]byte) error {
 	if n.erased {
 		return nil
 	}
-	return n.store.Save(n.cfg.ID, 0, icdCluster, values, nil)
+	return n.store.Save(ownStoreIO(), n.cfg.ID, 0, icdCluster, values, nil)
 }
 
 // Register registers this controller as a Check-In client of the peer: a

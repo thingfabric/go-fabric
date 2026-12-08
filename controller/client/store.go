@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"sync"
@@ -20,24 +21,24 @@ import (
 type Store interface {
 	// Load returns every stored endpoint of the node with every cluster's
 	// values; an unknown node has none.
-	Load(nodeID string) ([]StoredEndpoint, error)
+	Load(ctx context.Context, nodeID string) ([]StoredEndpoint, error)
 	// Save stores values of one cluster: a nil value deletes its key
 	// (EndpointStore.ts:58-131); version is the cluster's DataVersion, nil
 	// for an unknown one.
-	Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error
+	Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error
 	// EraseCluster removes one cluster (DatasourceCache.erase,
 	// LocalWriter.ts:38-40).
-	EraseCluster(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error
+	EraseCluster(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error
 	// EraseEndpoint removes an endpoint (ClientEndpointStore.erase).
-	EraseEndpoint(nodeID string, ep datatype.EndpointNumber) error
+	EraseEndpoint(ctx context.Context, nodeID string, ep datatype.EndpointNumber) error
 	// EraseNode removes the node (ClientNodeStore.erase,
 	// ClientNodeStore.ts:88-107).
-	EraseNode(nodeID string) error
+	EraseNode(ctx context.Context, nodeID string) error
 	// NodeIDs are the ids of the nodes the store holds, sorted — matter.js
 	// ClientNodeStores.knownIds (storage/client/ClientNodeStores.ts:117-121),
 	// the storage contexts restored at construction (:44-57). A [Registry]
 	// restores one node per id.
-	NodeIDs() ([]string, error)
+	NodeIDs(ctx context.Context) ([]string, error)
 }
 
 // StoredEndpoint is one endpoint of a node as a [Store] holds it.
@@ -64,7 +65,7 @@ var _ Store = (*MemoryStore)(nil)
 
 // Load implements [Store]: the endpoints in number order, their clusters in
 // id order, copies.
-func (m *MemoryStore) Load(nodeID string) ([]StoredEndpoint, error) {
+func (m *MemoryStore) Load(ctx context.Context, nodeID string) ([]StoredEndpoint, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	eps := m.nodes[nodeID]
@@ -89,7 +90,7 @@ func (m *MemoryStore) Load(nodeID string) ([]StoredEndpoint, error) {
 }
 
 // Save implements [Store].
-func (m *MemoryStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (m *MemoryStore) Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.nodes == nil {
@@ -122,7 +123,7 @@ func (m *MemoryStore) Save(nodeID string, ep datatype.EndpointNumber, cluster da
 }
 
 // EraseCluster implements [Store].
-func (m *MemoryStore) EraseCluster(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
+func (m *MemoryStore) EraseCluster(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.nodes[nodeID][uint16(ep)], uint32(cluster))
@@ -130,7 +131,7 @@ func (m *MemoryStore) EraseCluster(nodeID string, ep datatype.EndpointNumber, cl
 }
 
 // EraseEndpoint implements [Store].
-func (m *MemoryStore) EraseEndpoint(nodeID string, ep datatype.EndpointNumber) error {
+func (m *MemoryStore) EraseEndpoint(ctx context.Context, nodeID string, ep datatype.EndpointNumber) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.nodes[nodeID], uint16(ep))
@@ -138,7 +139,7 @@ func (m *MemoryStore) EraseEndpoint(nodeID string, ep datatype.EndpointNumber) e
 }
 
 // EraseNode implements [Store].
-func (m *MemoryStore) EraseNode(nodeID string) error {
+func (m *MemoryStore) EraseNode(ctx context.Context, nodeID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.nodes, nodeID)
@@ -147,8 +148,15 @@ func (m *MemoryStore) EraseNode(nodeID string) error {
 
 // NodeIDs implements [Store]: every id saved for since its last
 // EraseNode, sorted.
-func (m *MemoryStore) NodeIDs() ([]string, error) {
+func (m *MemoryStore) NodeIDs(ctx context.Context) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Sorted(maps.Keys(m.nodes)), nil
 }
+
+// ownStoreIO is the context of store I/O no caller's context reaches: a
+// write the node makes on its own — a report's flush, a reaction to the
+// peer, a save under the node's lock — which a context that ends would
+// cut off from state the node already holds in memory, and the load of a
+// node an id-only call (ForAddress) creates.
+func ownStoreIO() context.Context { return context.Background() }

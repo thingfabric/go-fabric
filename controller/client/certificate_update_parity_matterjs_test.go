@@ -109,11 +109,11 @@ type failingStore struct {
 	failing atomic.Bool
 }
 
-func (s *failingStore) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (s *failingStore) Save(ctx context.Context, id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if s.failing.Load() {
 		return errors.New("simulated storage failure")
 	}
-	return s.Store.Save(id, ep, cluster, values, version)
+	return s.Store.Save(ctx, id, ep, cluster, values, version)
 }
 
 func TestOperationalCertificateUpdateFacade(t *testing.T) {

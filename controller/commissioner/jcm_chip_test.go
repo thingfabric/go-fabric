@@ -47,7 +47,7 @@ type jfbFabric struct {
 
 func newJFBFabric(t *testing.T) *jfbFabric {
 	t.Helper()
-	c, err := ca.New(ca.Config{IntermediateCA: true})
+	c, err := ca.New(context.Background(), ca.Config{IntermediateCA: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func newJFBFabric(t *testing.T) *jfbFabric {
 		t.Fatal(err)
 	}
 	f := &jfbFabric{index: 2, fabricID: 0x0B0B, nodeID: 0x2222, vendorID: 0xFFF1, rcac: c.RootCert(), icac: c.ICACCert(), rootPub: c.RootPublicKey(), key: key}
-	if f.noc, err = c.GenerateNOC(pub, f.fabricID, f.nodeID, []uint32{jfbAdminCAT}); err != nil {
+	if f.noc, err = c.GenerateNOC(context.Background(), pub, f.fabricID, f.nodeID, []uint32{jfbAdminCAT}); err != nil {
 		t.Fatal(err)
 	}
 	return f

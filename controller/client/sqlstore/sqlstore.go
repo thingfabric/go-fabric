@@ -306,8 +306,7 @@ type clusterKey struct {
 // Load implements client.Store: the endpoints in number order, their
 // clusters in id order. A cluster with a version row but no values loads
 // empty, as client.MemoryStore keeps a cluster a Save wrote.
-func (s *Store) Load(nodeID string) ([]client.StoredEndpoint, error) {
-	ctx := context.Background()
+func (s *Store) Load(ctx context.Context, nodeID string) ([]client.StoredEndpoint, error) {
 	clusters := map[clusterKey]*client.StoredCluster{}
 	get := func(k clusterKey) *client.StoredCluster {
 		c := clusters[k]
@@ -389,8 +388,7 @@ func closeRows(rows *sql.Rows) error {
 // written, a nil value deleted (EndpointStore.ts:104-105 deletes an
 // undefined key); the cluster's version is set to version, NULL for nil,
 // as client.MemoryStore replaces it.
-func (s *Store) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
-	ctx := context.Background()
+func (s *Store) Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlstore: save %q: %w", nodeID, err)
@@ -454,8 +452,7 @@ func (s *Store) writeValue(ctx context.Context, tx *sql.Tx, nodeID string, ep da
 }
 
 // erase deletes the rows of both tables that where selects.
-func (s *Store) erase(what, where string, args ...any) error {
-	ctx := context.Background()
+func (s *Store) erase(ctx context.Context, what, where string, args ...any) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlstore: erase %s: %w", what, err)
@@ -473,24 +470,24 @@ func (s *Store) erase(what, where string, args ...any) error {
 }
 
 // EraseCluster implements client.Store.
-func (s *Store) EraseCluster(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
-	return s.erase("cluster", `node_id = ? AND endpoint = ? AND cluster = ?`, nodeID, ep, cluster)
+func (s *Store) EraseCluster(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
+	return s.erase(ctx, "cluster", `node_id = ? AND endpoint = ? AND cluster = ?`, nodeID, ep, cluster)
 }
 
 // EraseEndpoint implements client.Store.
-func (s *Store) EraseEndpoint(nodeID string, ep datatype.EndpointNumber) error {
-	return s.erase("endpoint", `node_id = ? AND endpoint = ?`, nodeID, ep)
+func (s *Store) EraseEndpoint(ctx context.Context, nodeID string, ep datatype.EndpointNumber) error {
+	return s.erase(ctx, "endpoint", `node_id = ? AND endpoint = ?`, nodeID, ep)
 }
 
 // EraseNode implements client.Store.
-func (s *Store) EraseNode(nodeID string) error {
-	return s.erase("node", `node_id = ?`, nodeID)
+func (s *Store) EraseNode(ctx context.Context, nodeID string) error {
+	return s.erase(ctx, "node", `node_id = ?`, nodeID)
 }
 
 // NodeIDs implements client.Store: the distinct node ids of both tables,
 // sorted.
-func (s *Store) NodeIDs() ([]string, error) {
-	rows, err := s.db.QueryContext(context.Background(),
+func (s *Store) NodeIDs(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
 		`SELECT node_id FROM matter_client_values UNION SELECT node_id FROM matter_client_versions ORDER BY node_id`)
 	if err != nil {
 		return nil, fmt.Errorf("sqlstore: node ids: %w", err)

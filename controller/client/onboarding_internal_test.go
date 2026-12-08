@@ -5,6 +5,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ const (
 func onboardingNode(t *testing.T, st Store, mode uint8) (*Node, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
-	n, err := New(Config{
+	n, err := New(context.Background(), Config{
 		ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}),
 		Logger: slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
@@ -128,7 +129,7 @@ func TestOnboardingCodeErasedWithTheNode(t *testing.T) {
 	if _, ok := n.OnboardingCode(); ok {
 		t.Fatal("erased, and the node still has its code")
 	}
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +241,7 @@ func TestOnboardingCodeKeptAtPairing(t *testing.T) {
 func TestOnboardingCodeUnreadableInTheStore(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
-	if err := st.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{onbCode: {0xFF}}, nil); err != nil {
+	if err := st.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{onbCode: {0xFF}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	n, logs := onboardingNode(t, st, 1)
@@ -295,7 +296,7 @@ func TestOnboardingCodeClearRemovesAnUnreadableRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	values[onbSource] = []byte{0xFF}
-	if err := st.Save("n", 0, onboardingCluster, values, nil); err != nil {
+	if err := st.Save(context.Background(), "n", 0, onboardingCluster, values, nil); err != nil {
 		t.Fatal(err)
 	}
 	n, _ := onboardingNode(t, st, 1)
@@ -305,7 +306,7 @@ func TestOnboardingCodeClearRemovesAnUnreadableRow(t *testing.T) {
 	if err := n.ClearOnboardingCode(); err != nil {
 		t.Fatal(err)
 	}
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}

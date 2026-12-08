@@ -32,7 +32,7 @@ func SaveRecord(st Store, id string, rec Record) error {
 	if err != nil {
 		return err
 	}
-	return st.Save(id, 0, recordCluster, values, nil)
+	return st.Save(context.Background(), id, 0, recordCluster, values, nil)
 }
 
 // WaitRegistry waits for the registry's background work (the reactions
@@ -234,7 +234,7 @@ func Started(n *Node) bool {
 // StoredDefaultSubscription is the default subscription st holds in node
 // id's settings, nil when it holds none.
 func StoredDefaultSubscription(st Store, id string) (*SubscribeOptions, error) {
-	eps, err := st.Load(id)
+	eps, err := st.Load(context.Background(), id)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +257,7 @@ func StoredDefaultSubscription(st Store, id string) (*SubscribeOptions, error) {
 // [RegistryConfig].MaxImageBytesPerNode sets it for the registry's nodes.
 func NewWithImageQuota(cfg Config, quota int) (*Node, error) {
 	cfg.maxImageBytes = quota
-	return New(cfg)
+	return New(context.Background(), cfg)
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the

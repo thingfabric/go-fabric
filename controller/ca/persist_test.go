@@ -47,17 +47,17 @@ func TestSettingStoreOpenCloseOpen(t *testing.T) {
 	for _, icac := range []bool{false, true} {
 		settings := &mapSettings{}
 		st := ca.SettingStore{Settings: settings}
-		first, err := ca.New(ca.Config{Store: st, IntermediateCA: icac})
+		first, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: icac})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := first.GenerateNOC(first.RootPublicKey(), 1, 1, nil); err != nil {
+		if _, err := first.GenerateNOC(context.Background(), first.RootPublicKey(), 1, 1, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := settings.m[ca.DefaultSettingKey.Name()]; !ok {
 			t.Fatalf("nothing under %q: %v", ca.DefaultSettingKey, settings.m)
 		}
-		second, err := ca.New(ca.Config{Store: st, IntermediateCA: icac})
+		second, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: icac})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,12 +67,12 @@ func TestSettingStoreOpenCloseOpen(t *testing.T) {
 		if !bytes.Equal(first.ICACCert(), second.ICACCert()) {
 			t.Fatalf("icac=%v: the ICAC changed", icac)
 		}
-		a, _, _ := st.Load()
+		a, _, _ := st.Load(context.Background())
 		if a.NextCertificateID < 2 {
 			t.Fatalf("icac=%v: counter %d not persisted", icac, a.NextCertificateID)
 		}
 		// A different IntermediateCA setting refuses the stored CA.
-		if _, err := ca.New(ca.Config{Store: st, IntermediateCA: !icac}); !errors.Is(err, ca.ErrConfig) {
+		if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: !icac}); !errors.Is(err, ca.ErrConfig) {
 			t.Fatalf("icac=%v: mismatched config: %v", icac, err)
 		}
 	}
@@ -84,7 +84,7 @@ func TestSettingStoreFabricRecord(t *testing.T) {
 	if st.FabricKey() != "ctl.fabric" {
 		t.Fatalf("FabricKey %q", st.FabricKey())
 	}
-	if _, ok, err := st.LoadFabric(); ok || err != nil {
+	if _, ok, err := st.LoadFabric(context.Background()); ok || err != nil {
 		t.Fatalf("empty store: %v %v", ok, err)
 	}
 	rec := ca.FabricRecord{
@@ -92,10 +92,10 @@ func TestSettingStoreFabricRecord(t *testing.T) {
 		FabricIndex: 1, Label: "lab", KeyPair: &ca.KeyPair{PublicKey: []byte{4, 1}, PrivateKey: []byte{9}},
 		NOC: []byte{1, 2, 3}, RootPublicKey: []byte{4, 2},
 	}
-	if err := st.SaveFabric(rec); err != nil {
+	if err := st.SaveFabric(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
-	got, ok, err := st.LoadFabric()
+	got, ok, err := st.LoadFabric(context.Background())
 	if err != nil || !ok {
 		t.Fatalf("load: %v %v", ok, err)
 	}
@@ -104,32 +104,32 @@ func TestSettingStoreFabricRecord(t *testing.T) {
 		t.Fatalf("record %+v, want %+v", got, rec)
 	}
 	var m ca.MemoryStore
-	if _, ok, _ := m.LoadFabric(); ok {
+	if _, ok, _ := m.LoadFabric(context.Background()); ok {
 		t.Fatal("empty memory store has a record")
 	}
-	_ = m.SaveFabric(rec)
-	if got, ok, _ := m.LoadFabric(); !ok || got.FabricID != rec.FabricID || !bytes.Equal(got.KeyPair.PublicKey, rec.KeyPair.PublicKey) {
+	_ = m.SaveFabric(context.Background(), rec)
+	if got, ok, _ := m.LoadFabric(context.Background()); !ok || got.FabricID != rec.FabricID || !bytes.Equal(got.KeyPair.PublicKey, rec.KeyPair.PublicKey) {
 		t.Fatalf("memory record %+v", got)
 	}
 }
 
 func TestSettingStoreErrors(t *testing.T) {
 	t.Parallel()
-	if _, _, err := (ca.SettingStore{}).Load(); err == nil {
+	if _, _, err := (ca.SettingStore{}).Load(context.Background()); err == nil {
 		t.Fatal("Load without Settings")
 	}
-	if err := (ca.SettingStore{}).SaveFabric(ca.FabricRecord{}); err == nil {
+	if err := (ca.SettingStore{}).SaveFabric(context.Background(), ca.FabricRecord{}); err == nil {
 		t.Fatal("SaveFabric without Settings")
 	}
 	bad := &mapSettings{m: map[string]string{ca.DefaultSettingKey.Name(): "{", (ca.DefaultSettingKey + ".fabric").Name(): "[]"}}
-	if _, _, err := (ca.SettingStore{Settings: bad}).Load(); err == nil {
+	if _, _, err := (ca.SettingStore{Settings: bad}).Load(context.Background()); err == nil {
 		t.Fatal("Load of bad JSON")
 	}
-	if _, _, err := (ca.SettingStore{Settings: bad}).LoadFabric(); err == nil {
+	if _, _, err := (ca.SettingStore{Settings: bad}).LoadFabric(context.Background()); err == nil {
 		t.Fatal("LoadFabric of bad JSON")
 	}
 	failing := &mapSettings{err: errors.New("disk")}
-	if _, err := ca.New(ca.Config{Store: ca.SettingStore{Settings: failing}}); err == nil {
+	if _, err := ca.New(context.Background(), ca.Config{Store: ca.SettingStore{Settings: failing}}); err == nil {
 		t.Fatal("New over a failing store")
 	}
 }

@@ -74,7 +74,7 @@ type seededNode struct {
 func newSeededNode(t *testing.T, st Store) *seededNode {
 	t.Helper()
 	s := &seededNode{logs: &logRecorder{}}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: func(n *Node) {
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: func(n *Node) {
 		n.OnSeeded(func() {
 			s.mu.Lock()
 			s.hits++

@@ -174,8 +174,9 @@ type Registry struct {
 // commissioned node's protocol peer is bound from its record
 // (CommissioningClient.ts:139-142, #bindPeer :685-714). A node that fails
 // to load is logged and skipped (:141-147). The id counter moves past
-// every stored "peerN" (ClientNodeStores.ts:44-54).
-func NewRegistry(cfg RegistryConfig) (*Registry, error) {
+// every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
+// from cfg.Store.
+func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 	switch {
 	case cfg.Commissioner == nil:
 		return nil, fmt.Errorf("%w: no Commissioner", ErrConfig)
@@ -202,19 +203,19 @@ func NewRegistry(cfg RegistryConfig) (*Registry, error) {
 	// Check-Ins arrive unsecured on the exchange manager
 	// (SecureChannelProtocol.ts:135-166).
 	cfg.Exchanges.SetCheckInReceiver(r.receiveCheckIn)
-	ids, err := r.store.NodeIDs()
+	ids, err := r.store.NodeIDs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("client: registry: %w", err)
 	}
 	for _, id := range ids {
 		r.reserveID(id)
-		n, stored, err := r.restore(id)
+		n, stored, err := r.restore(ctx, id)
 		if err != nil {
 			// A node that cannot load is kept, unavailable, with the
 			// cause — its id stays visible and the others load
 			// (Peers.ts:144-161 at db021da0).
 			r.log.Warn("matter.controller.client.registry.load_failed", slog.String("node", id), slog.Any("err", err))
-			if n, err = r.unavailable(id, stored, err); err != nil {
+			if n, err = r.unavailable(ctx, id, stored, err); err != nil {
 				continue
 			}
 		}
@@ -270,8 +271,8 @@ func (r *Registry) nodeConfig(id string) Config {
 // restore builds a stored node, bound to its peer when its record has a
 // peer address. addr is the record's peer address field decoded alone,
 // also when restore fails on another field or on the peer.
-func (r *Registry) restore(id string) (n *Node, addr *PeerAddress, err error) {
-	stored, err := r.store.Load(id)
+func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerAddress, err error) {
+	stored, err := r.store.Load(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -292,7 +293,7 @@ func (r *Registry) restore(id string) (n *Node, addr *PeerAddress, err error) {
 			return nil, addr, err
 		}
 	}
-	n, err = r.build(id, p)
+	n, err = r.build(ctx, id, p)
 	return n, addr, err
 }
 
@@ -321,10 +322,10 @@ func storedPeerAddress(values map[datatype.AttributeID][]byte) *PeerAddress {
 // no peer, its store untouched until it is erased (Delete, Forget), its
 // Start and LoadError the cause, its PeerAddress stored, the address its
 // stored record names (nil for none), the registry's as any other.
-func (r *Registry) unavailable(id string, stored *PeerAddress, cause error) (*Node, error) {
+func (r *Registry) unavailable(ctx context.Context, id string, stored *PeerAddress, cause error) (*Node, error) {
 	cfg := r.nodeConfig(id)
 	cfg.Store = unavailableStore{r.store}
-	n, err := newNode(cfg)
+	n, err := newNode(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -337,22 +338,24 @@ func (r *Registry) unavailable(id string, stored *PeerAddress, cause error) (*No
 // writes nothing, so the stored data stays as it was, and erases.
 type unavailableStore struct{ Store }
 
-func (unavailableStore) Load(string) ([]StoredEndpoint, error) { return nil, nil }
+func (unavailableStore) Load(context.Context, string) ([]StoredEndpoint, error) { return nil, nil }
 
-func (unavailableStore) Save(string, datatype.EndpointNumber, datatype.ClusterID, map[datatype.AttributeID][]byte, *datatype.DataVersion) error {
+func (unavailableStore) Save(context.Context, string, datatype.EndpointNumber, datatype.ClusterID, map[datatype.AttributeID][]byte, *datatype.DataVersion) error {
 	return nil
 }
 
-func (unavailableStore) EraseCluster(string, datatype.EndpointNumber, datatype.ClusterID) error {
+func (unavailableStore) EraseCluster(context.Context, string, datatype.EndpointNumber, datatype.ClusterID) error {
 	return nil
 }
 
-func (unavailableStore) EraseEndpoint(string, datatype.EndpointNumber) error { return nil }
+func (unavailableStore) EraseEndpoint(context.Context, string, datatype.EndpointNumber) error {
+	return nil
+}
 
 // build creates a node of id, bound to p when it is not nil, the
 // registry's.
-func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
-	n, err := newNode(r.nodeConfig(id))
+func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*Node, error) {
+	n, err := newNode(ctx, r.nodeConfig(id))
 	if err != nil {
 		return nil, err
 	}
@@ -784,7 +787,7 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	n, err := r.build(id, nil)
+	n, err := r.build(ownStoreIO(), id, nil)
 	if err != nil {
 		return nil, err
 	}

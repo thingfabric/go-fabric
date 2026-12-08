@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -286,9 +287,9 @@ func TestNodeRecord(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
 	values, _ := fullRecord().encode()
-	_ = st.Save("peer1", 0, recordCluster, values, nil)
+	_ = st.Save(context.Background(), "peer1", 0, recordCluster, values, nil)
 	logs := &logRecorder{}
-	n, err := New(Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestNodeRecord(t *testing.T) {
 			t.Errorf("no %s", want)
 		}
 	}
-	again, err := New(Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
+	again, err := New(context.Background(), Config{ID: "peer1", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,8 +316,8 @@ func TestNodeRecord(t *testing.T) {
 		t.Fatalf("reloaded record %+v", again.Record())
 	}
 	// A malformed stored record fails the load.
-	_ = st.Save("bad", 0, recordCluster, map[datatype.AttributeID][]byte{recHostname: {0xFF}}, nil)
-	if _, err := New(Config{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
+	_ = st.Save(context.Background(), "bad", 0, recordCluster, map[datatype.AttributeID][]byte{recHostname: {0xFF}}, nil)
+	if _, err := New(context.Background(), Config{ID: "bad", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})}); err == nil {
 		t.Fatal("a malformed record loaded")
 	}
 	if err := n.Erase(t.Context()); err != nil || n.IsCommissioned() || n.Record().Hostname != "" {

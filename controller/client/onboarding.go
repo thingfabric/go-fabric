@@ -338,7 +338,7 @@ func (n *Node) ClearOnboardingCode() error {
 	if n.erased {
 		return nil
 	}
-	if err := n.store.EraseCluster(n.cfg.ID, 0, onboardingCluster); err != nil {
+	if err := n.store.EraseCluster(ownStoreIO(), n.cfg.ID, 0, onboardingCluster); err != nil {
 		return err
 	}
 	n.onboarding = nil
@@ -434,7 +434,7 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 	if n.erased {
 		return ErrClosed
 	}
-	if err := n.store.Save(n.cfg.ID, 0, onboardingCluster, values, nil); err != nil {
+	if err := n.store.Save(ownStoreIO(), n.cfg.ID, 0, onboardingCluster, values, nil); err != nil {
 		return err
 	}
 	n.onboarding = &c

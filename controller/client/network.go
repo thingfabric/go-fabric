@@ -334,7 +334,7 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 	e.PutBool(tlv.AnonymousTag(), filtered)
 	b, err := e.Bytes()
 	if err == nil {
-		err = n.store.Save(n.cfg.ID, 0, settingsCluster, map[datatype.AttributeID][]byte{settingCacheFabricFiltered: b}, nil)
+		err = n.store.Save(ownStoreIO(), n.cfg.ID, 0, settingsCluster, map[datatype.AttributeID][]byte{settingCacheFabricFiltered: b}, nil)
 	}
 	if err != nil {
 		return err

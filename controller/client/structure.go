@@ -857,7 +857,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 	for _, c := range ep.clusters {
 		c.cache.discard()
 	}
-	if err := s.p.store.EraseEndpoint(s.p.nodeID, ep.number); err != nil {
+	if err := s.p.store.EraseEndpoint(ownStoreIO(), s.p.nodeID, ep.number); err != nil {
 		s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep.number)), slog.Any("err", err))
 	}
 }

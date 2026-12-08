@@ -4,6 +4,7 @@
 package client_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -139,11 +140,11 @@ type eraseRefusingStore struct {
 	refuse atomic.Bool
 }
 
-func (s *eraseRefusingStore) EraseNode(id string) error {
+func (s *eraseRefusingStore) EraseNode(ctx context.Context, id string) error {
 	if s.refuse.Load() {
 		return errors.New("erase refused")
 	}
-	return s.MemoryStore.EraseNode(id)
+	return s.MemoryStore.EraseNode(ctx, id)
 }
 
 // storedAttested is the stored record's attested-pair value: the record is
@@ -151,7 +152,7 @@ func (s *eraseRefusingStore) EraseNode(id string) error {
 // (controller/client/record.go, recordCluster and recAttestedProduct).
 func storedAttested(t *testing.T, s client.Store, id string) ([]byte, bool) {
 	t.Helper()
-	eps, err := s.Load(id)
+	eps, err := s.Load(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}

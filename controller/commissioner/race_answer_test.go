@@ -134,11 +134,11 @@ func commissionAsAnsweredAttempt(t *testing.T, overChannel bool) {
 	}
 	defer mgr.Close()
 	dev.mgr = mgr
-	authority, err := ca.New(ca.Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
+	authority, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
 	if err != nil {
 		t.Fatal(err)
 	}

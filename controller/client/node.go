@@ -144,17 +144,18 @@ type Node struct {
 // New builds the node cfg describes and loads its image from the store.
 // Mirrors ClientNode.initialize (ClientNode.ts:105-133): synchronous,
 // nothing installed but the image. Config.AutoSubscribe true and a
-// Config.DefaultSubscription replace the stored settings.
-func New(cfg Config) (*Node, error) {
+// Config.DefaultSubscription replace the stored settings. ctx bounds the
+// load from cfg.Store.
+func New(ctx context.Context, cfg Config) (*Node, error) {
 	if cfg.Interaction == nil {
 		return nil, fmt.Errorf("%w: no Interaction", ErrConfig)
 	}
-	return newNode(cfg)
+	return newNode(ctx, cfg)
 }
 
 // newNode is New without the Interaction check: a [Registry] builds an
 // uncommissioned node unbound and binds it when it is commissioned.
-func newNode(cfg Config) (*Node, error) {
+func newNode(ctx context.Context, cfg Config) (*Node, error) {
 	n := &Node{cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on
@@ -175,7 +176,7 @@ func newNode(cfg Config) (*Node, error) {
 	n.jobs = newJobQueue()
 	n.events = newEventHistory(cfg.EventHistory)
 	n.persist = &persister{store: n.store, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, image: &n.mu}
-	stored, err := n.store.Load(cfg.ID)
+	stored, err := n.store.Load(ctx, cfg.ID)
 	if err != nil {
 		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
@@ -442,7 +443,7 @@ func (n *Node) saveSettingsLocked() error {
 	}
 	values, err := n.settings.encode()
 	if err == nil {
-		err = n.store.Save(n.cfg.ID, 0, settingsCluster, values, nil)
+		err = n.store.Save(ownStoreIO(), n.cfg.ID, 0, settingsCluster, values, nil)
 	}
 	if err != nil {
 		return fmt.Errorf("%w: settings of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
@@ -811,7 +812,7 @@ func (n *Node) Erase(ctx context.Context) error {
 	// The store is the host's (SQLite in the reference controller): it is
 	// erased with the node's lock released (ADR 0026 P6).
 	n.events.clear()
-	if err := n.store.EraseNode(n.cfg.ID); err != nil {
+	if err := n.store.EraseNode(ctx, n.cfg.ID); err != nil {
 		return fmt.Errorf("client: erase node %s from the store: %w", n.cfg.ID, err)
 	}
 	return nil

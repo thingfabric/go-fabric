@@ -15,6 +15,7 @@ package commissioner
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"regexp"
 	"strings"
@@ -26,7 +27,7 @@ import (
 
 func faCA(t *testing.T) *ca.CA {
 	t.Helper()
-	c, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	c, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,12 +51,12 @@ type faGatedStore struct {
 	saves   atomic.Int32
 }
 
-func (g *faGatedStore) SaveFabric(r ca.FabricRecord) error {
+func (g *faGatedStore) SaveFabric(ctx context.Context, r ca.FabricRecord) error {
 	if g.saves.Add(1) == 1 {
 		close(g.writing)
 	}
 	<-g.release
-	return g.MemoryStore.SaveFabric(r)
+	return g.MemoryStore.SaveFabric(ctx, r)
 }
 
 // faFailingStore refuses every SaveFabric (the FailingDriver, :108-119).
@@ -64,14 +65,14 @@ type faFailingStore struct {
 	err error
 }
 
-func (f *faFailingStore) SaveFabric(ca.FabricRecord) error { return f.err }
+func (f *faFailingStore) SaveFabric(context.Context, ca.FabricRecord) error { return f.err }
 
 // TestFabricAuthorityCreateFabric: describe "createFabric" (:57).
 func TestFabricAuthorityCreateFabric(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses a vendor ID above 0xFFF4 as admin vendor ID", func(t *testing.T) {
 		t.Parallel()
-		_, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", VendorID: 0xfff5})
+		_, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", VendorID: 0xfff5})
 		if err == nil || !regexp.MustCompile(`Admin vendor ID 0xfff5 is reserved`).MatchString(err.Error()) {
 			t.Fatalf("NewFabric = %v, want the reserved-vendor refusal (:67)", err)
 		}
@@ -86,7 +87,7 @@ func TestFabricAuthorityCreateFabric(t *testing.T) {
 		done := make(chan result, 1)
 		c := faCA(t)
 		go func() {
-			f, err := NewFabric(c, FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", Store: st})
+			f, err := NewFabric(context.Background(), c, FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", Store: st})
 			done <- result{f, err}
 		}()
 		<-st.writing
@@ -104,14 +105,14 @@ func TestFabricAuthorityCreateFabric(t *testing.T) {
 		if n := st.saves.Load(); n != 1 {
 			t.Fatalf("%d saves, want 1", n)
 		}
-		if rec, ok, _ := st.LoadFabric(); !ok || rec.FabricIndex != r.f.FabricIndex {
+		if rec, ok, _ := st.LoadFabric(context.Background()); !ok || rec.FabricIndex != r.f.FabricIndex {
 			t.Fatalf("stored %+v (%v)", rec, ok)
 		}
 	})
 	t.Run("rejects when the fabric list cannot be persisted", func(t *testing.T) {
 		t.Parallel()
 		diskFull := errors.New("Disk full") //nolint:staticcheck // ST1005: the matter.js StorageError text, :115
-		_, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", Store: &faFailingStore{err: diskFull}})
+		_, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100, Label: "test-fabric", Store: &faFailingStore{err: diskFull}})
 		if !errors.Is(err, diskFull) || !strings.Contains(err.Error(), "Disk full") {
 			t.Fatalf("NewFabric = %v, want the store's Disk full", err)
 		}
@@ -123,7 +124,7 @@ func TestFabricAuthorityCreateFabric(t *testing.T) {
 // (FabricAuthority.ts:140-142) is the zero VendorID.
 func TestFabricAuthorityDefaultAdminVendorID(t *testing.T) {
 	t.Parallel()
-	f, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100})
+	f, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,11 +141,11 @@ func TestFabricAuthorityKeypairRotation(t *testing.T) {
 		t.Parallel()
 		c, st := faCA(t), &ca.MemoryStore{}
 		cfg := FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1, Store: st} // :292-297
-		initial, err := NewFabric(c, cfg)
+		initial, err := NewFabric(context.Background(), c, cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		again, err := NewFabric(c, cfg)
+		again, err := NewFabric(context.Background(), c, cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +160,7 @@ func TestFabricAuthorityFabricCreation(t *testing.T) {
 	t.Parallel()
 	t.Run("creates fabric with specified configuration", func(t *testing.T) {
 		t.Parallel()
-		f, err := NewFabric(faCA(t), FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1}) // :425-430
+		f, err := NewFabric(context.Background(), faCA(t), FabricConfig{Label: "test-fabric", VendorID: 0xfff1, RootNodeID: 100, FabricID: 1}) // :425-430
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -44,7 +44,7 @@ const adminCAT uint32 = 0xFFFF_0001
 
 func newJFFabric(t *testing.T, cats ...uint32) *jfFabric {
 	t.Helper()
-	c, err := ca.New(ca.Config{IntermediateCA: true})
+	c, err := ca.New(context.Background(), ca.Config{IntermediateCA: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func newJFFabric(t *testing.T, cats ...uint32) *jfFabric {
 		t.Fatal(err)
 	}
 	f := &jfFabric{fabricIndex: 2, fabricID: 0x0B0B, vendorID: 0xFFF1, rcac: c.RootCert(), icac: c.ICACCert(), key: key}
-	if f.noc, err = c.GenerateNOC(pub, f.fabricID, 0x1234, cats); err != nil {
+	if f.noc, err = c.GenerateNOC(context.Background(), pub, f.fabricID, 0x1234, cats); err != nil {
 		t.Fatal(err)
 	}
 	return f

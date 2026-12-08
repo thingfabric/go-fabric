@@ -56,13 +56,13 @@ func (s *opSigner) KeyRef() string { return "kms:op" }
 func TestOperationalSignerRecord(t *testing.T) {
 	t.Parallel()
 	mem := &ca.MemoryStore{}
-	authority, err := ca.New(ca.Config{Store: mem})
+	authority, err := ca.New(context.Background(), ca.Config{Store: mem})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := newOpSigner(t)
 	cfg := FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1, Store: mem, OperationalSigner: s}
-	f, err := NewFabric(authority, cfg)
+	f, err := NewFabric(context.Background(), authority, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,41 +71,41 @@ func TestOperationalSignerRecord(t *testing.T) {
 	if err != nil || !bytes.Equal(noc.PublicKey, pub) || f.key != nil || f.Identity.Signer != s {
 		t.Fatalf("identity: %v", err)
 	}
-	rec, _, _ := mem.LoadFabric()
+	rec, _, _ := mem.LoadFabric(context.Background())
 	if rec.KeyRef != "kms:op" || rec.KeyPair == nil || len(rec.KeyPair.PrivateKey) != 0 || !bytes.Equal(rec.KeyPair.PublicKey, pub) {
 		t.Fatalf("record %+v", rec)
 	}
-	again, err := NewFabric(authority, FabricConfig{Store: mem, OperationalSigner: s})
+	again, err := NewFabric(context.Background(), authority, FabricConfig{Store: mem, OperationalSigner: s})
 	if err != nil || !bytes.Equal(again.Identity.NOC, f.Identity.NOC) {
 		t.Fatalf("reload: %v", err)
 	}
-	if _, err := NewFabric(authority, FabricConfig{Store: mem}); !errors.Is(err, ErrFabricMismatch) {
+	if _, err := NewFabric(context.Background(), authority, FabricConfig{Store: mem}); !errors.Is(err, ErrFabricMismatch) {
 		t.Fatalf("without the signer: %v", err)
 	}
 	other := newOpSigner(t)
-	if _, err := NewFabric(authority, FabricConfig{Store: mem, OperationalSigner: other}); !errors.Is(err, ca.ErrConfig) {
+	if _, err := NewFabric(context.Background(), authority, FabricConfig{Store: mem, OperationalSigner: other}); !errors.Is(err, ca.ErrConfig) {
 		t.Fatalf("another signer: %v, want ca.ErrConfig", err)
 	}
-	if after, _, _ := mem.LoadFabric(); !bytes.Equal(after.NOC, f.Identity.NOC) {
+	if after, _, _ := mem.LoadFabric(context.Background()); !bytes.Equal(after.NOC, f.Identity.NOC) {
 		t.Fatal("another signer replaced the stored NOC")
 	}
 
 	// The SQLite path, then a signer over the same key.
 	mem2 := &ca.MemoryStore{}
-	a2, err := ca.New(ca.Config{Store: mem2})
+	a2, err := ca.New(context.Background(), ca.Config{Store: mem2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := NewFabric(a2, FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, Store: mem2})
+	plain, err := NewFabric(context.Background(), a2, FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, Store: mem2})
 	if err != nil {
 		t.Fatal(err)
 	}
 	taken := &opSigner{key: plain.key}
-	moved, err := NewFabric(a2, FabricConfig{Store: mem2, OperationalSigner: taken})
+	moved, err := NewFabric(context.Background(), a2, FabricConfig{Store: mem2, OperationalSigner: taken})
 	if err != nil || !bytes.Equal(moved.Identity.NOC, plain.Identity.NOC) {
 		t.Fatalf("take over: %v", err)
 	}
-	if rec, _, _ := mem2.LoadFabric(); len(rec.KeyPair.PrivateKey) != 0 || rec.KeyRef != "kms:op" {
+	if rec, _, _ := mem2.LoadFabric(context.Background()); len(rec.KeyPair.PrivateKey) != 0 || rec.KeyRef != "kms:op" {
 		t.Fatalf("record after take-over %+v", rec)
 	}
 }
@@ -116,7 +116,7 @@ func TestCommissionWithOperationalSigner(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")
 	conn := newFakeMDNS()
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestSignerFabricStoredNOCIsChecked(t *testing.T) {
 		}},
 		{"a NOC of another CA, the record's root key cleared", func(t *testing.T, _ *ca.CA, own []byte, r *ca.FabricRecord) {
 			t.Helper()
-			other, err := ca.New(ca.Config{})
+			other, err := ca.New(context.Background(), ca.Config{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -166,25 +166,25 @@ func TestSignerFabricStoredNOCIsChecked(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			st := &ca.MemoryStore{}
-			authority, err := ca.New(ca.Config{Store: st})
+			authority, err := ca.New(context.Background(), ca.Config{Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}
 			s := newOpSigner(t)
 			cfg := FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, Store: st, OperationalSigner: s}
-			if _, err := NewFabric(authority, cfg); err != nil {
+			if _, err := NewFabric(context.Background(), authority, cfg); err != nil {
 				t.Fatal(err)
 			}
-			rec, _, _ := st.LoadFabric()
+			rec, _, _ := st.LoadFabric(context.Background())
 			own, _ := s.key.PublicKey.Bytes()
 			c.damage(t, authority, own, &rec)
-			if err := st.SaveFabric(rec); err != nil {
+			if err := st.SaveFabric(context.Background(), rec); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := NewFabric(authority, cfg); !errors.Is(err, ErrFabricMismatch) || !errors.Is(err, ca.ErrConfig) {
+			if _, err := NewFabric(context.Background(), authority, cfg); !errors.Is(err, ErrFabricMismatch) || !errors.Is(err, ca.ErrConfig) {
 				t.Fatalf("NewFabric = %v, want ErrFabricMismatch and ca.ErrConfig", err)
 			}
-			if after, _, _ := st.LoadFabric(); !bytes.Equal(after.NOC, rec.NOC) {
+			if after, _, _ := st.LoadFabric(context.Background()); !bytes.Equal(after.NOC, rec.NOC) {
 				t.Fatal("the refused record was replaced")
 			}
 		})

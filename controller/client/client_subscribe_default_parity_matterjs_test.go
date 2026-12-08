@@ -49,7 +49,7 @@ type recordingStore struct {
 
 var errStorageRefused = errors.New("storage refused")
 
-func (s *recordingStore) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (s *recordingStore) Save(ctx context.Context, id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if cluster == client.SettingsClusterID {
 		if _, ok := values[client.SettingCacheFabricFiltered]; ok && s.refuseRecord.Load() {
 			return errStorageRefused
@@ -57,14 +57,14 @@ func (s *recordingStore) Save(id string, ep datatype.EndpointNumber, cluster dat
 	} else if len(values) == 0 && version == nil && s.refuseForget.Load() {
 		return errStorageRefused
 	}
-	return s.Store.Save(id, ep, cluster, values, version)
+	return s.Store.Save(ctx, id, ep, cluster, values, version)
 }
 
 // dropRecord deletes the node's recorded fabric filter from the store —
 // `delete storage[nodes.<id>.cache]`.
 func (s *recordingStore) dropRecord(t *testing.T, id string) {
 	t.Helper()
-	if err := s.Store.Save(id, 0, client.SettingsClusterID, map[datatype.AttributeID][]byte{client.SettingCacheFabricFiltered: nil}, nil); err != nil {
+	if err := s.Store.Save(context.Background(), id, 0, client.SettingsClusterID, map[datatype.AttributeID][]byte{client.SettingCacheFabricFiltered: nil}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -112,7 +113,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 	// survived.
 	// The root and the NOC come over the PASE session that armed.
 	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}

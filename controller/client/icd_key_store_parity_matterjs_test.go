@@ -25,11 +25,11 @@ type failingICDStore struct {
 	fail atomic.Bool
 }
 
-func (s *failingICDStore) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (s *failingICDStore) Save(ctx context.Context, id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	if cluster == client.ICDClusterID && s.fail.Load() {
 		return errors.New("storage refused")
 	}
-	return s.Store.Save(id, ep, cluster, values, version)
+	return s.Store.Save(ctx, id, ep, cluster, values, version)
 }
 
 // TestIcdClientKeyStoreParity ports IcdClientTest's "offers no key and

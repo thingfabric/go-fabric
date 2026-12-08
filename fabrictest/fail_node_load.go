@@ -52,7 +52,7 @@ func FailNodeLoad(tb testing.TB, cfg controller.Config, nodeID string) {
 			tb.Fatalf("fabrictest: FailNodeLoad: open the sealed store: %v", err)
 		}
 	}
-	ids, err := st.NodeIDs()
+	ids, err := st.NodeIDs(tb.Context())
 	if err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
@@ -67,7 +67,7 @@ func FailNodeLoad(tb testing.TB, cfg controller.Config, nodeID string) {
 	if err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
-	if err := st.Save(nodeID, 0, storedRecordCluster, map[datatype.AttributeID][]byte{datatype.AttributeID(storedCommissionedAtID): b}, nil); err != nil {
+	if err := st.Save(tb.Context(), nodeID, 0, storedRecordCluster, map[datatype.AttributeID][]byte{datatype.AttributeID(storedCommissionedAtID): b}, nil); err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
 }

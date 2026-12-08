@@ -84,11 +84,11 @@ func newLiveFabric(t *testing.T) *liveFabric {
 	}()
 	conn := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, log)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: otaLiveFabricID, RootNodeID: otaLiveController, VendorID: 0xFFF1, Label: "ota"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: otaLiveFabricID, RootNodeID: otaLiveController, VendorID: 0xFFF1, Label: "ota"})
 	if err != nil {
 		t.Fatal(err)
 	}

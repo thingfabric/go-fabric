@@ -71,7 +71,7 @@ func TestPeersLoadFailureParity(t *testing.T) {
 		t.Fatalf("%d load warnings, want 1", warnings)
 	}
 	// The stored data stays until the node is erased.
-	if stored, err := sr.store.Load("peer2"); err != nil || len(stored) == 0 {
+	if stored, err := sr.store.Load(context.Background(), "peer2"); err != nil || len(stored) == 0 {
 		t.Fatalf("the unavailable node's store: %v, %d endpoints", err, len(stored))
 	}
 }
@@ -100,7 +100,7 @@ func TestPeersLoadFailureByAddressParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.Save("peer1", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
+		if err := st.Save(context.Background(), "peer1", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}, nil)
@@ -153,7 +153,7 @@ func expectFailedNodeKept(t *testing.T, sr *scriptedRegistry, broken *client.Nod
 		t.Fatalf("after the refusal: peer1 held %v, found by address %v, %d nodes; want the failed node kept and none created",
 			sr.reg.Get("peer1") == broken, sr.reg.GetByAddress(scriptedAddr) == broken, sr.reg.Size())
 	}
-	if stored, err := sr.store.Load("peer1"); err != nil || len(stored) == 0 {
+	if stored, err := sr.store.Load(context.Background(), "peer1"); err != nil || len(stored) == 0 {
 		t.Fatalf("the node's store: %v, %d endpoints; want it kept", err, len(stored))
 	}
 }
@@ -201,7 +201,7 @@ func TestDecommissionOfNodeThatFailedToLoad(t *testing.T) {
 	if sr.reg.Size() != 0 {
 		t.Fatalf("%d nodes after Forget, want none", sr.reg.Size())
 	}
-	if stored, err := sr.store.Load("peer1"); err == nil && len(stored) != 0 {
+	if stored, err := sr.store.Load(context.Background(), "peer1"); err == nil && len(stored) != 0 {
 		t.Fatalf("the node's store kept %d endpoints after Forget, want it erased", len(stored))
 	}
 }

@@ -4,6 +4,7 @@
 package commissioner
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"sync"
@@ -26,7 +27,7 @@ func TestNodeIDIsClaimedForTheCommissioning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := NewFabric(faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1})
+	f, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

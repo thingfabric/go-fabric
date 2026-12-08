@@ -494,12 +494,12 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		return nil, err
 	}
 	keep := ca.SettingStore{Settings: c.st} // "controller.ca" and "controller.ca.fabric"
-	authority, err := ca.New(ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey})
+	authority, err := ca.New(ctx, ca.Config{Store: keep, Clock: clk, RootSigner: cfg.CAKey})
 	if err != nil {
 		return nil, err
 	}
 	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1)}
-	if _, found, err := keep.LoadFabric(); err != nil { //nolint:contextcheck // the settings store's Load takes no context
+	if _, found, err := keep.LoadFabric(ctx); err != nil {
 		return nil, err
 	} else if found {
 		fcfg.FabricID, fcfg.RootNodeID = 0, 0 // the stored record decides
@@ -508,7 +508,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// controller does for the fabric it keeps itself (FabricAuthority
 	// defaultFabric with rotateNoc, packages/matter.js/src/MatterController.ts:402-415
 	// at db021da0).
-	if c.fabric, err = commissioner.NewFabricAuthority(authority, log).DefaultFabric(fcfg, true); err != nil {
+	if c.fabric, err = commissioner.NewFabricAuthority(authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return nil, err
 	}
 	// The own fabric row before the socket opens and the CASE responder is
@@ -555,7 +555,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := c.openRegistry(cfg, fabrics, clk, log); err != nil { //nolint:contextcheck // the registry's hooks run on its own lifetime, as otaHooks notes
+	if err := c.openRegistry(ctx, cfg, fabrics, clk, log); err != nil {
 		return nil, err
 	}
 	if err := c.serveAndStart(ctx, cfg, log); err != nil {
@@ -571,7 +571,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 
 // openRegistry builds the node registry over the commissioner and, with
 // OTA, starts the OTA push: the steps of [New] after the commissioner.
-func (c *Controller) openRegistry(cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
+func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
 	nodeCfg := cfg.Node
 	if nodeCfg.Logger == nil {
 		nodeCfg.Logger = log
@@ -580,8 +580,7 @@ func (c *Controller) openRegistry(cfg Config, fabrics []*Fabric, clk Clock, log 
 		nodeCfg.Clock = clk
 	}
 	var err error
-	//nolint:contextcheck // as commissioner.New
-	if c.reg, err = client.NewRegistry(client.RegistryConfig{
+	if c.reg, err = client.NewRegistry(ctx, client.RegistryConfig{
 		Store: c.nodeStore, Commissioner: c.com, Peers: c.peers, Exchanges: c.mgr,
 		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: true,
 		MaxImageBytesPerNode: cfg.MaxImageBytesPerNode,

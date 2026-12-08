@@ -38,10 +38,10 @@ func cmdErrNode(t *testing.T) *client.Node {
 		t.Fatal(err)
 	}
 	st := &client.MemoryStore{}
-	if err := st.Save("camera", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{0: b}, nil); err != nil {
+	if err := st.Save(context.Background(), "camera", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{0: b}, nil); err != nil {
 		t.Fatal(err)
 	}
-	n, err := client.New(client.Config{ID: "camera", Store: st, Interaction: &interaction.Interaction{}})
+	n, err := client.New(context.Background(), client.Config{ID: "camera", Store: st, Interaction: &interaction.Interaction{}})
 	if err != nil {
 		t.Fatal(err)
 	}

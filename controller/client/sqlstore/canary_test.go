@@ -5,6 +5,7 @@ package sqlstore_test
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"strings"
@@ -57,17 +58,17 @@ func TestSealCanaryMarksTheRegistry(t *testing.T) {
 	}
 
 	plain := sqlstore.New(db)
-	if err := plain.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEARCODE"), 1: {4}}, nil); !errors.Is(err, store.ErrNoSealer) {
+	if err := plain.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEARCODE"), 1: {4}}, nil); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a store without the sealer writes a code into a marked registry = %v, want store.ErrNoSealer", err)
 	}
-	if err := plain.Save("n", 0, icdCluster, map[datatype.AttributeID][]byte{1: {1, 2}}, nil); !errors.Is(err, store.ErrNoSealer) {
+	if err := plain.Save(context.Background(), "n", 0, icdCluster, map[datatype.AttributeID][]byte{1: {1, 2}}, nil); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a store without the sealer writes a pending ICD key into a marked registry = %v, want store.ErrNoSealer", err)
 	}
 	var rows int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_values`).Scan(&rows); err != nil || rows != 0 {
 		t.Errorf("rows after the refused writes = %d, %v; want none", rows, err)
 	}
-	if err := plain.Save("n", 0, 0x0006, map[datatype.AttributeID][]byte{0: {1}}, nil); err != nil {
+	if err := plain.Save(context.Background(), "n", 0, 0x0006, map[datatype.AttributeID][]byte{0: {1}}, nil); err != nil {
 		t.Errorf("a value that is not secret, into a marked registry: %v", err)
 	}
 
@@ -109,7 +110,7 @@ func TestSealCanaryRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := s.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := moved.ExecContext(ctx, `UPDATE matter_client_metadata SET data = (SELECT value FROM matter_client_values WHERE node_id = 'n') WHERE key = ?`, sqlstore.MetadataSealCanary); err != nil {
@@ -150,7 +151,7 @@ func v2SealedRegistry(t *testing.T, b byte, code []byte) *sql.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
+	if err := s.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var sealedCode []byte

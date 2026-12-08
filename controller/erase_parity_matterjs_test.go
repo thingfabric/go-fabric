@@ -50,14 +50,14 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 	// ServerNodeTest.ts:1317-1338: the peers and the CA key material are
 	// in the storage before and gone after.
 	t.Run("factory reset of a controller erases peers and CA key material", func(t *testing.T) {
-		if ids, err := nodes.NodeIDs(); err != nil || len(ids) == 0 {
+		if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) == 0 {
 			t.Fatalf("stored nodes before the erase %v (%v), want the paired one", ids, err)
 		}
 		if _, ok, err := settings.GetSetting(ctx, store.SecretSetting("controller.ca")); err != nil || !ok {
 			t.Fatalf("CA material before the erase: ok=%v err=%v", ok, err)
 		}
 		run(c.Erase)
-		if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+		if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 			t.Fatalf("stored nodes after the erase %v (%v), want none", ids, err)
 		}
 		for _, key := range []string{"controller.ca", "controller.ca.fabric"} {

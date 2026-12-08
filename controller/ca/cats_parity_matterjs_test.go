@@ -4,6 +4,7 @@
 package ca_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -19,7 +20,7 @@ import (
 // A NOC the device would refuse at AddNOC (InvalidNOC) is never signed.
 func TestGenerateNOCValidatesTheCATList(t *testing.T) {
 	t.Parallel()
-	c, err := ca.New(ca.Config{})
+	c, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestGenerateNOCValidatesTheCATList(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			noc, err := c.GenerateNOC(pub, 7, 0x42, tc.cats)
+			noc, err := c.GenerateNOC(context.Background(), pub, 7, 0x42, tc.cats)
 			switch {
 			case tc.ok && err != nil:
 				t.Fatalf("GenerateNOC: %v", err)

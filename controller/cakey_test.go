@@ -56,7 +56,7 @@ func TestNewCAKey(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stored, ok, err := ca.SettingStore{Settings: store.New(db)}.Load()
+	stored, ok, err := ca.SettingStore{Settings: store.New(db)}.Load(context.Background())
 	if err != nil || !ok {
 		t.Fatalf("stored CA: %v, %v", ok, err)
 	}

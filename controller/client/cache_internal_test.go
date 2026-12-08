@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -36,7 +37,7 @@ type failingStore struct {
 	saves int
 }
 
-func (s *failingStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (s *failingStore) Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	s.mu.Lock()
 	s.saves++
 	fail := s.fail
@@ -44,7 +45,7 @@ func (s *failingStore) Save(nodeID string, ep datatype.EndpointNumber, cluster d
 	if fail {
 		return errors.New("store down")
 	}
-	return s.MemoryStore.Save(nodeID, ep, cluster, values, version)
+	return s.MemoryStore.Save(ctx, nodeID, ep, cluster, values, version)
 }
 
 func (s *failingStore) setFail(f bool) {
@@ -78,7 +79,7 @@ func ptr[T any](v T) *T { return &v }
 // stored loads one cluster of the store.
 func stored(t *testing.T, st Store, ep datatype.EndpointNumber, cluster datatype.ClusterID) (values map[datatype.AttributeID]spec.Node, version *datatype.DataVersion, ok bool) {
 	t.Helper()
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,10 +216,10 @@ type blockingStore struct {
 	once    sync.Once
 }
 
-func (s *blockingStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (s *blockingStore) Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	s.once.Do(func() { close(s.entered) })
 	<-s.release
-	return s.MemoryStore.Save(nodeID, ep, cluster, values, version)
+	return s.MemoryStore.Save(ctx, nodeID, ep, cluster, values, version)
 }
 
 // TestPersisterStopWaitsForTheRunningFlush: a flush the timer started
@@ -267,40 +268,40 @@ func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 func TestMemoryStore(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
-	if eps, err := st.Load("n"); err != nil || len(eps) != 0 {
+	if eps, err := st.Load(context.Background(), "n"); err != nil || len(eps) != 0 {
 		t.Fatalf("empty store: %v %v", eps, err)
 	}
 	b, _ := encodeValue(uintNode(9))
 	for _, ep := range []uint16{2, 0, 1} {
 		for _, c := range []uint32{6, 0x1D} {
-			if err := st.Save("n", datatype.EndpointNumber(ep), datatype.ClusterID(c), map[datatype.AttributeID][]byte{0: b}, new(datatype.DataVersion(ep))); err != nil {
+			if err := st.Save(context.Background(), "n", datatype.EndpointNumber(ep), datatype.ClusterID(c), map[datatype.AttributeID][]byte{0: b}, new(datatype.DataVersion(ep))); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	eps, _ := st.Load("n")
+	eps, _ := st.Load(context.Background(), "n")
 	if len(eps) != 3 || eps[0].Number != 0 || eps[2].Number != 2 || eps[1].Clusters[0].ID != 6 || *eps[2].Clusters[1].Version != 2 {
 		t.Fatalf("load %+v", eps)
 	}
 	eps[0].Clusters[0].Values[0][0] = 0xFF
-	if again, _ := st.Load("n"); again[0].Clusters[0].Values[0][0] == 0xFF {
+	if again, _ := st.Load(context.Background(), "n"); again[0].Clusters[0].Values[0][0] == 0xFF {
 		t.Fatal("Load does not copy")
 	}
-	_ = st.EraseCluster("n", 2, 6)
-	_ = st.EraseEndpoint("n", 1)
-	eps, _ = st.Load("n")
+	_ = st.EraseCluster(context.Background(), "n", 2, 6)
+	_ = st.EraseEndpoint(context.Background(), "n", 1)
+	eps, _ = st.Load(context.Background(), "n")
 	if len(eps) != 2 || len(eps[1].Clusters) != 1 {
 		t.Fatalf("after the erases %+v", eps)
 	}
-	_ = st.Save("m", 0, 6, map[datatype.AttributeID][]byte{0: b}, nil)
-	if ids, err := st.NodeIDs(); err != nil || !slices.Equal(ids, []string{"m", "n"}) {
+	_ = st.Save(context.Background(), "m", 0, 6, map[datatype.AttributeID][]byte{0: b}, nil)
+	if ids, err := st.NodeIDs(context.Background()); err != nil || !slices.Equal(ids, []string{"m", "n"}) {
 		t.Fatalf("NodeIDs %v %v", ids, err)
 	}
-	_ = st.EraseNode("n")
-	if eps, _ := st.Load("n"); len(eps) != 0 {
+	_ = st.EraseNode(context.Background(), "n")
+	if eps, _ := st.Load(context.Background(), "n"); len(eps) != 0 {
 		t.Fatal("EraseNode left endpoints")
 	}
-	if ids, _ := st.NodeIDs(); !slices.Equal(ids, []string{"m"}) {
+	if ids, _ := st.NodeIDs(context.Background()); !slices.Equal(ids, []string{"m"}) {
 		t.Fatalf("NodeIDs after EraseNode %v", ids)
 	}
 }
@@ -318,10 +319,10 @@ func TestMemoryStoreConcurrent(t *testing.T) {
 			defer wg.Done()
 			id := fmt.Sprint("n", i%2)
 			for j := range 50 {
-				_ = st.Save(id, datatype.EndpointNumber(j%3), 6, map[datatype.AttributeID][]byte{datatype.AttributeID(j): b}, nil) //nolint:gosec // a test index
-				_, _ = st.Load(id)
+				_ = st.Save(context.Background(), id, datatype.EndpointNumber(j%3), 6, map[datatype.AttributeID][]byte{datatype.AttributeID(j): b}, nil) //nolint:gosec // a test index
+				_, _ = st.Load(context.Background(), id)
 				if j%10 == 0 {
-					_ = st.EraseEndpoint(id, 1)
+					_ = st.EraseEndpoint(context.Background(), id, 1)
 				}
 			}
 		}()
@@ -376,10 +377,10 @@ type gatedStore struct {
 	release chan struct{}
 }
 
-func (b *gatedStore) Save(node string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (b *gatedStore) Save(ctx context.Context, node string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	b.entered <- struct{}{}
 	<-b.release
-	return b.MemoryStore.Save(node, ep, cluster, values, version)
+	return b.MemoryStore.Save(ctx, node, ep, cluster, values, version)
 }
 
 // TestFlushesAreSerialised (W4-ctlim-06): a direct flush stops the armed

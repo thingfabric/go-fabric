@@ -203,7 +203,7 @@ func testFabric(t *testing.T) handshake.Fabric {
 	// The CA issues at a fixed instant: the cases in synctest bubbles read
 	// 2000-01-01 UTC on the system clock, and a certificate backdated from
 	// there falls before the Matter epoch.
-	authority, err := ca.New(ca.Config{Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
+	authority, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func testFabric(t *testing.T) handshake.Fabric {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noc, err := authority.GenerateNOC(pub, fabricID, nodeID, nil)
+	noc, err := authority.GenerateNOC(context.Background(), pub, fabricID, nodeID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

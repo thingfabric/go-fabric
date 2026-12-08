@@ -239,12 +239,12 @@ func (c *Commissioner) start() error {
 	}()
 	c.conn = &queryConn{out: make(chan mdns.QueryResponse, 64), onQuery: c.feedOperational}
 	c.names = discovery.NewNames(c.conn, discard)
-	if c.ca, err = ca.New(ca.Config{Rand: c.rand, Clock: clocktest.New(certificateInstant)}); err != nil {
+	if c.ca, err = ca.New(context.Background(), ca.Config{Rand: c.rand, Clock: clocktest.New(certificateInstant)}); err != nil {
 		return fmt.Errorf("certificate authority: %w", err)
 	}
 	ipk := make([]byte, 16)
 	_, _ = c.rand.Read(ipk)
-	c.fabric, err = commissioner.NewFabric(c.ca, commissioner.FabricConfig{
+	c.fabric, err = commissioner.NewFabric(context.Background(), c.ca, commissioner.FabricConfig{
 		FabricID: c.opts.FabricID, RootNodeID: c.opts.ControllerNodeID, VendorID: c.opts.AdminVendorID,
 		IPK: ipk, CATs: c.opts.CAT, Rand: c.rand,
 	})
@@ -475,7 +475,7 @@ func (c *Commissioner) ControllerIdentity(nodeID datatype.NodeID, cats ...uint32
 	key := c.rand.key()
 	pub, err := key.PublicKey.Bytes()
 	mustNot(err)
-	noc, err := c.ca.GenerateNOC(pub, c.opts.FabricID, nodeID, cats)
+	noc, err := c.ca.GenerateNOC(context.Background(), pub, c.opts.FabricID, nodeID, cats)
 	mustNot(err)
 	own := c.fabric.Identity
 	id := &sigma.Identity{

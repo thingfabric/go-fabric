@@ -64,7 +64,7 @@ func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(cfg.DB).Save(id, 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
+	if err := sqlstore.New(cfg.DB).Save(context.Background(), id, 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
 		t.Fatal(err)
 	}
 

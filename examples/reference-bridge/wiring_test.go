@@ -110,7 +110,7 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	// its CSR check is the one that answers.
 	// The root and the NOC come over the PASE session that armed.
 	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}

@@ -67,11 +67,11 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	names := discovery.NewNames(&silentMDNS{out: make(chan mdns.QueryResponse)}, log)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: 0xD1, RootNodeID: 112233, VendorID: 0xFFF1, Label: "dcl"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: 0xD1, RootNodeID: 112233, VendorID: 0xFFF1, Label: "dcl"})
 	if err != nil {
 		t.Fatal(err)
 	}

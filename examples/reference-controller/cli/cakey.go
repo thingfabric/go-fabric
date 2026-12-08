@@ -46,7 +46,7 @@ func openCAKey(e *env, cs ca.SettingStore) (crypto.Signer, error) {
 		return nil, fmt.Errorf("--ca-key: %w", err)
 	}
 	var key *ecdsa.PrivateKey
-	stored, ok, err := cs.Load()
+	stored, ok, err := cs.Load(e.ctx)
 	if err != nil {
 		return nil, err
 	}

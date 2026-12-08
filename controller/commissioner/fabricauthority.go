@@ -4,6 +4,7 @@
 package commissioner
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -81,10 +82,10 @@ func (a *FabricAuthority) OnFabricAdded(fn func(*Fabric)) (unsubscribe func()) {
 // key, NOC and IPK every node commissioned before trusts. Replacing a
 // fabric is erasing the controller's state first (review II,
 // R2-P6-api-1859, owner decision 191).
-func (a *FabricAuthority) CreateFabric(cfg FabricConfig) (*Fabric, error) {
+func (a *FabricAuthority) CreateFabric(ctx context.Context, cfg FabricConfig) (*Fabric, error) {
 	store := cfg.Store
 	if store != nil {
-		_, found, err := store.LoadFabric()
+		_, found, err := store.LoadFabric(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("commissioner: load fabric: %w", err)
 		}
@@ -93,13 +94,13 @@ func (a *FabricAuthority) CreateFabric(cfg FabricConfig) (*Fabric, error) {
 		}
 	}
 	cfg.Store = nil
-	f, err := newFabric(a.ca, cfg)
+	f, err := newFabric(ctx, a.ca, cfg)
 	if err != nil {
 		return nil, err
 	}
 	f.store = store
 	if store != nil {
-		if err := store.SaveFabric(fabricRecord(f, a.ca)); err != nil {
+		if err := store.SaveFabric(ctx, fabricRecord(f, a.ca)); err != nil {
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
@@ -135,34 +136,34 @@ func (a *FabricAuthority) CreateFabric(cfg FabricConfig) (*Fabric, error) {
 // the same key instead, so it verifies on CHIP-SDK nodes (issue 693,
 // BD-Matter-CertSerialIsDERIntegerContent); a rotated one gets a
 // canonical NOC by the rotation.
-func (a *FabricAuthority) DefaultFabric(cfg FabricConfig, rotateNOC bool) (*Fabric, error) {
+func (a *FabricAuthority) DefaultFabric(ctx context.Context, cfg FabricConfig, rotateNOC bool) (*Fabric, error) {
 	if cfg.Store == nil {
-		return a.CreateFabric(cfg)
+		return a.CreateFabric(ctx, cfg)
 	}
-	_, found, err := cfg.Store.LoadFabric()
+	_, found, err := cfg.Store.LoadFabric(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: load fabric: %w", err)
 	}
 	if !found {
-		return a.CreateFabric(cfg)
+		return a.CreateFabric(ctx, cfg)
 	}
 	label := cfg.Label
 	if cfg.Logger == nil {
 		cfg.Logger = a.log // the load's warnings go through the authority's logger
 	}
-	f, err := NewFabric(a.ca, cfg)
+	f, err := NewFabric(ctx, a.ca, cfg)
 	if err != nil {
 		return nil, err
 	}
 	if rotateNOC && cfg.OperationalSigner == nil {
-		if f, err = a.rotate(f, cfg); err != nil {
+		if f, err = a.rotate(ctx, f, cfg); err != nil {
 			return nil, err
 		}
-	} else if f, err = a.reissueNonCanonicalNOC(f, cfg); err != nil {
+	} else if f, err = a.reissueNonCanonicalNOC(ctx, f, cfg); err != nil {
 		return nil, err
 	}
 	if label != "" && f.CurrentLabel() != label {
-		if err := f.SetLabel(label); err != nil {
+		if err := f.SetLabel(ctx, label); err != nil {
 			return nil, err
 		}
 	}
@@ -175,7 +176,7 @@ func (a *FabricAuthority) DefaultFabric(cfg FabricConfig, rotateNOC bool) (*Fabr
 // Authenticated Tags, saved over the old record. The old NOC verifies
 // here (mattercert.VerifySignature's matter.js-form attempt) but not on a
 // CHIP-SDK node (issue 693).
-func (a *FabricAuthority) reissueNonCanonicalNOC(f *Fabric, cfg FabricConfig) (*Fabric, error) {
+func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric, cfg FabricConfig) (*Fabric, error) {
 	noc, err := mattercert.Decode(f.Identity.NOC)
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
@@ -184,7 +185,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(f *Fabric, cfg FabricConfig) (*
 		return f, nil
 	}
 	subject := noc.Subject
-	newNOC, err := a.ca.GenerateNOC(noc.PublicKey, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	newNOC, err := a.ca.GenerateNOC(ctx, noc.PublicKey, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
 	if err != nil {
 		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
 	}
@@ -198,7 +199,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(f *Fabric, cfg FabricConfig) (*
 	}
 	reissued.store = f.store
 	if f.store != nil {
-		if err := f.store.SaveFabric(fabricRecord(reissued, a.ca)); err != nil {
+		if err := f.store.SaveFabric(ctx, fabricRecord(reissued, a.ca)); err != nil {
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}
@@ -217,7 +218,7 @@ var ErrNodeIDChanged = errors.New("commissioner: cannot rotate the NOC because t
 
 // rotate is #rotateFabricNocKey (:181-205): once per fabric index and
 // authority.
-func (a *FabricAuthority) rotate(f *Fabric, cfg FabricConfig) (*Fabric, error) {
+func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfig) (*Fabric, error) {
 	a.rotateMu.Lock()
 	defer a.rotateMu.Unlock()
 	a.mu.Lock()
@@ -246,7 +247,7 @@ func (a *FabricAuthority) rotate(f *Fabric, cfg FabricConfig) (*Fabric, error) {
 	if err != nil {
 		return nil, err
 	}
-	newNOC, err := a.ca.GenerateNOC(pub, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	newNOC, err := a.ca.GenerateNOC(ctx, pub, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +261,7 @@ func (a *FabricAuthority) rotate(f *Fabric, cfg FabricConfig) (*Fabric, error) {
 	}
 	rotated.store = f.store
 	if f.store != nil {
-		if err := f.store.SaveFabric(fabricRecord(rotated, a.ca)); err != nil {
+		if err := f.store.SaveFabric(ctx, fabricRecord(rotated, a.ca)); err != nil {
 			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
 		}
 	}

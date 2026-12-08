@@ -4,6 +4,7 @@
 package commissioner
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"strings"
@@ -19,16 +20,16 @@ import (
 func storeWithLabel(t *testing.T, label string) (*ca.CA, *ca.MemoryStore) {
 	t.Helper()
 	st := &ca.MemoryStore{}
-	c, err := ca.New(ca.Config{Store: st})
+	c, err := ca.New(context.Background(), ca.Config{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewFabric(c, FabricConfig{FabricID: 1, RootNodeID: 1, Store: st}); err != nil {
+	if _, err := NewFabric(context.Background(), c, FabricConfig{FabricID: 1, RootNodeID: 1, Store: st}); err != nil {
 		t.Fatal(err)
 	}
-	rec, _, _ := st.LoadFabric()
+	rec, _, _ := st.LoadFabric(context.Background())
 	rec.Label = label
-	if err := st.SaveFabric(rec); err != nil {
+	if err := st.SaveFabric(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
 	return c, st
@@ -57,7 +58,7 @@ func TestStoredFabricLabelOverTheBoundIsCutAtLoad(t *testing.T) {
 	}
 	for _, tc := range cases {
 		c, st := storeWithLabel(t, tc.stored)
-		f, err := NewFabric(c, FabricConfig{Store: st})
+		f, err := NewFabric(context.Background(), c, FabricConfig{Store: st})
 		if err != nil {
 			t.Fatalf("stored label of %d bytes: %v, want it loaded", len(tc.stored), err)
 		}
@@ -67,18 +68,18 @@ func TestStoredFabricLabelOverTheBoundIsCutAtLoad(t *testing.T) {
 		}
 		// Saved at load: the record holds the cut label, so the next start
 		// neither cuts nor warns again (R4-par-4403, decision 597).
-		if rec, _, _ := st.LoadFabric(); rec.Label != tc.want {
+		if rec, _, _ := st.LoadFabric(context.Background()); rec.Label != tc.want {
 			t.Errorf("stored label %q: the record holds %q after the load, want the cut %q saved", tc.stored, rec.Label, tc.want)
 		}
 		// SetLabel keeps refusing a label over the bound.
-		if err := f.SetLabel(strings.Repeat("x", 33)); !errors.Is(err, ErrLabel) {
+		if err := f.SetLabel(context.Background(), strings.Repeat("x", 33)); !errors.Is(err, ErrLabel) {
 			t.Errorf("SetLabel with 33 bytes after the load: %v, want ErrLabel", err)
 		}
 		// The next save the package does carries the cut label.
-		if err := f.SetLabel("renamed"); err != nil {
+		if err := f.SetLabel(context.Background(), "renamed"); err != nil {
 			t.Fatal(err)
 		}
-		if rec, _, _ := st.LoadFabric(); rec.Label != "renamed" {
+		if rec, _, _ := st.LoadFabric(context.Background()); rec.Label != "renamed" {
 			t.Errorf("SetLabel after the load saved label %q, want %q", rec.Label, "renamed")
 		}
 	}
@@ -93,7 +94,7 @@ func TestStoredFabricLabelCutIsWarnedAndSavedWithTheRotation(t *testing.T) {
 	c, st := storeWithLabel(t, stored)
 	var out syncBuffer
 	a := NewFabricAuthority(c, slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelWarn})))
-	f, err := a.DefaultFabric(FabricConfig{Store: st}, true)
+	f, err := a.DefaultFabric(context.Background(), FabricConfig{Store: st}, true)
 	if err != nil {
 		t.Fatalf("DefaultFabric over a stored label of %d bytes: %v", len(stored), err)
 	}
@@ -101,14 +102,14 @@ func TestStoredFabricLabelCutIsWarnedAndSavedWithTheRotation(t *testing.T) {
 	if got := f.CurrentLabel(); got != want {
 		t.Errorf("served label %q, want %q", got, want)
 	}
-	if rec, _, _ := st.LoadFabric(); rec.Label != want {
+	if rec, _, _ := st.LoadFabric(context.Background()); rec.Label != want {
 		t.Errorf("the rotation saved label %q, want the cut %q", rec.Label, want)
 	}
 	log := out.String()
 	if !strings.Contains(log, "level=WARN") || !strings.Contains(log, "label") || !strings.Contains(log, "max_bytes=32") {
 		t.Errorf("no warning of the cut through the authority's logger; log:\n%s", log)
 	}
-	if _, err := a.DefaultFabric(FabricConfig{Store: st, Label: strings.Repeat("x", 33)}, false); !errors.Is(err, ErrLabel) {
+	if _, err := a.DefaultFabric(context.Background(), FabricConfig{Store: st, Label: strings.Repeat("x", 33)}, false); !errors.Is(err, ErrLabel) {
 		t.Errorf("DefaultFabric with a configured label of 33 bytes: %v, want ErrLabel", err)
 	}
 }
@@ -131,7 +132,7 @@ func TestStoredFabricLabelCutIsWarnedThroughFabricConfigLogger(t *testing.T) {
 		t.Parallel()
 		c, st := storeWithLabel(t, stored)
 		var out syncBuffer
-		f, err := NewFabric(c, FabricConfig{Store: st, Logger: slog.New(slog.NewTextHandler(&out, nil))})
+		f, err := NewFabric(context.Background(), c, FabricConfig{Store: st, Logger: slog.New(slog.NewTextHandler(&out, nil))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,7 +148,7 @@ func TestStoredFabricLabelCutIsWarnedThroughFabricConfigLogger(t *testing.T) {
 		c, st := storeWithLabel(t, stored)
 		var authority, configured syncBuffer
 		a := NewFabricAuthority(c, slog.New(slog.NewTextHandler(&authority, nil)))
-		if _, err := a.DefaultFabric(FabricConfig{Store: st, Logger: slog.New(slog.NewTextHandler(&configured, nil))}, false); err != nil {
+		if _, err := a.DefaultFabric(context.Background(), FabricConfig{Store: st, Logger: slog.New(slog.NewTextHandler(&configured, nil))}, false); err != nil {
 			t.Fatal(err)
 		}
 		if !warned(&configured) {
@@ -171,7 +172,7 @@ func TestStoredFabricLabelCutWithoutLoggerIsDiscarded(t *testing.T) {
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
-	f, err := NewFabric(c, FabricConfig{Store: st})
+	f, err := NewFabric(context.Background(), c, FabricConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

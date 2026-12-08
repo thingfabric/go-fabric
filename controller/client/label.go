@@ -127,7 +127,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 // commissioner.ErrFabricLabelConflict.
 func (r *Registry) SetFabricLabel(ctx context.Context, label string) error {
 	for _, f := range r.cfg.Fabrics {
-		if err := f.SetLabel(label); err != nil {
+		if err := f.SetLabel(ctx, label); err != nil {
 			return err
 		}
 	}

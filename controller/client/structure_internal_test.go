@@ -197,7 +197,7 @@ func testNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 func loadedNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &logRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestStructureRootListErases(t *testing.T) {
 	if got := rec.take(); !slices.Equal(got, []string{"changed"}) {
 		t.Fatalf("hooks %v", got)
 	}
-	eps, _ := st.Load("n")
+	eps, _ := st.Load(context.Background(), "n")
 	for _, e := range eps {
 		if e.Number == 3 {
 			t.Fatal("the erased endpoint is still stored")
@@ -441,7 +441,7 @@ func TestStructureReload(t *testing.T) {
 	first, _, _ := testNode(t, st)
 	first.apply(wildcard, &bridge(2).r, true)
 	want := tree(first)
-	_ = st.Save("n", 3, onoff.ClusterID, map[datatype.AttributeID][]byte{0x7777: mustEncode(t, uintNode(1))}, new(datatype.DataVersion(5)))
+	_ = st.Save(context.Background(), "n", 3, onoff.ClusterID, map[datatype.AttributeID][]byte{0x7777: mustEncode(t, uintNode(1))}, new(datatype.DataVersion(5)))
 	second, rec, _ := loadedNode(t, st)
 	if got := tree(second); got != want {
 		t.Fatalf("reloaded tree %s, want %s", got, want)
@@ -464,7 +464,7 @@ func TestStructureReload(t *testing.T) {
 		t.Fatalf("after Erase %s", got)
 	}
 	// An unreadable stored value is skipped.
-	_ = st.Save("n", 1, descriptor.ClusterID, map[datatype.AttributeID][]byte{0: {0x15}}, nil)
+	_ = st.Save(context.Background(), "n", 1, descriptor.ClusterID, map[datatype.AttributeID][]byte{0: {0x15}}, nil)
 	if _, _, logs := testNode(t, st); !logs.has("matter.controller.client.cache_value_unreadable") {
 		t.Fatal("no warning for an unreadable value")
 	}
@@ -617,7 +617,7 @@ func TestStructureHookPanics(t *testing.T) {
 	t.Parallel()
 	logs := &logRecorder{}
 	boom := func(*Endpoint, *Cluster) { panic("boom") }
-	n, err := New(Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}

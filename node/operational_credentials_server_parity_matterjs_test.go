@@ -255,7 +255,7 @@ func TestOperationalCredentialsAddNOCCertificateChecks(t *testing.T) {
 		})); err != nil {
 			t.Fatalf("AddTrustedRootCertificate: %v", err)
 		}
-		noc, err := c.CA().GenerateNOC(pub, c.Fabric().FabricID, nocNodeID, nil)
+		noc, err := c.CA().GenerateNOC(context.Background(), pub, c.Fabric().FabricID, nocNodeID, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -432,7 +432,7 @@ func updateNOC(t *testing.T, p *fabrictest.Pair, fabricID datatype.FabricID, nod
 	t.Helper()
 	armFailSafe(t, p)
 	pub := csrPublicKey(t, p, true)
-	noc, err := p.Controller.CA().GenerateNOC(pub, fabricID, nodeID, nil)
+	noc, err := p.Controller.CA().GenerateNOC(context.Background(), pub, fabricID, nodeID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

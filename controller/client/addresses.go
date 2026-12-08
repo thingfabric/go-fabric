@@ -165,7 +165,7 @@ func (r *Registry) cull(ctx context.Context) error {
 // the node with [ErrNotPersisted]; it is in the registry all the same.
 func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, error) {
 	for {
-		n, op, err := r.findOrCreate(d, id)
+		n, op, err := r.findOrCreate(ctx, d, id)
 		if op == nil {
 			return n, err // a node with ErrNotPersisted is returned too
 		}
@@ -183,7 +183,7 @@ func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, e
 // (Peers.ts:371-389 at db021da0), a second forDescriptor finding the node
 // the first created. A match under decommission is returned as the
 // operation to wait for.
-func (r *Registry) findOrCreate(d Device, id string) (*Node, *fabricOp, error) {
+func (r *Registry) findOrCreate(ctx context.Context, d Device, id string) (*Node, *fabricOp, error) {
 	r.op.Lock()
 	defer r.op.Unlock()
 	if n := r.find(d.InstanceID); n != nil {
@@ -214,7 +214,7 @@ func (r *Registry) findOrCreate(d Device, id string) (*Node, *fabricOp, error) {
 		r.reserveID(id)
 	}
 	r.mu.Unlock()
-	n, err := r.build(id, nil)
+	n, err := r.build(ctx, id, nil)
 	if err != nil {
 		return nil, nil, err
 	}

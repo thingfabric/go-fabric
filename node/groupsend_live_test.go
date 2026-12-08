@@ -177,11 +177,11 @@ func TestLiveGroupSend(t *testing.T) {
 	}()
 	conn := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, log)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: groupLiveFabricID, RootNodeID: groupLiveController, VendorID: 0xFFF1, Label: "groups"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: groupLiveFabricID, RootNodeID: groupLiveController, VendorID: 0xFFF1, Label: "groups"})
 	if err != nil {
 		t.Fatal(err)
 	}

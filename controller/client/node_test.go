@@ -18,7 +18,7 @@ import (
 // (ClientNode.ts:295-302 at db91886c); a closed node does not start.
 func TestLifecycle(t *testing.T) {
 	t.Parallel()
-	if _, err := client.New(client.Config{ID: "peer1"}); !errors.Is(err, client.ErrConfig) {
+	if _, err := client.New(context.Background(), client.Config{ID: "peer1"}); !errors.Is(err, client.ErrConfig) {
 		t.Fatalf("New without an interaction: %v", err)
 	}
 	ctx := context.Background()
@@ -87,13 +87,13 @@ func TestSettingsPersisted(t *testing.T) {
 	if err := second.Erase(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if eps, _ := st.Load("peer1"); len(eps) != 0 {
+	if eps, _ := st.Load(context.Background(), "peer1"); len(eps) != 0 {
 		t.Fatalf("Erase left %+v", eps)
 	}
 	bad := &client.MemoryStore{}
-	_ = bad.Save("peer1", 0, 0xFFFF_FFFF, map[datatype.AttributeID][]byte{0: {0x04, 0x01}}, nil)
+	_ = bad.Save(context.Background(), "peer1", 0, 0xFFFF_FFFF, map[datatype.AttributeID][]byte{0: {0x04, 0x01}}, nil)
 	s := newScripted(t)
-	if _, err := client.New(client.Config{ID: "peer1", Store: bad, Interaction: interaction.New(s.mgr, s.session, nil)}); err == nil {
+	if _, err := client.New(context.Background(), client.Config{ID: "peer1", Store: bad, Interaction: interaction.New(s.mgr, s.session, nil)}); err == nil {
 		t.Fatal("New loaded malformed settings")
 	}
 }

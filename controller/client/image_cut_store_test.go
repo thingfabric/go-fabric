@@ -44,7 +44,7 @@ func openClientStore(t *testing.T) *sqlstore.Store {
 // value's bytes, "ep/cluster/version" to the version.
 func storeRows(t *testing.T, st client.Store) map[string]string {
 	t.Helper()
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestImageCutAtLoadErasesOnlyWhatItDrops(t *testing.T) {
 				if err := client.SaveSettingsAutoSubscribe(n); err != nil {
 					t.Fatal(err)
 				}
-				if err := st.Save("n", 0, client.ICDClusterID, map[datatype.AttributeID][]byte{1: {0x01}}, nil); err != nil {
+				if err := st.Save(context.Background(), "n", 0, client.ICDClusterID, map[datatype.AttributeID][]byte{1: {0x01}}, nil); err != nil {
 					t.Fatal(err)
 				}
 				client.ApplyBridge(n, 1)
