@@ -138,7 +138,7 @@ func TestTLSKeysMatchTheirCertificate(t *testing.T) {
 }
 
 // flakySettings is a settings store whose reads fail or return what the
-// test planted, and which counts its writes.
+// test planted, for every key, and which counts its writes.
 type flakySettings struct {
 	readErr error
 	value   string
@@ -155,6 +155,38 @@ func (s *flakySettings) GetSetting(context.Context, store.SettingKey) (value str
 func (s *flakySettings) SetSetting(context.Context, store.SettingKey, string) error {
 	s.writes++
 	return nil
+}
+
+func (s *flakySettings) SetSettings(context.Context, map[store.SettingKey]string) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) DeleteSettings(context.Context, ...store.SettingKey) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) DeleteSettingsWithPrefix(context.Context, string) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) GetMetadataCounter(context.Context, string) (uint64, bool, error) {
+	return 0, false, s.readErr
+}
+
+func (s *flakySettings) SetMetadataCounter(context.Context, string, uint64) error {
+	s.writes++
+	return nil
+}
+
+func (s *flakySettings) CreateSetting(ctx context.Context, key store.SettingKey, value string) (string, bool, error) {
+	if v, ok, err := s.GetSetting(ctx, key); err != nil || ok {
+		return v, false, err
+	}
+	s.writes++
+	return value, true, nil
 }
 
 // TestCameraKeepsAStateItCannotRead holds R2-P6-store-2652: a kept state

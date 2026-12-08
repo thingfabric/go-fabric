@@ -120,7 +120,7 @@ func TestSettingRowIsTheTruth(t *testing.T) {
 // sealed by the upgrade step, the host's stays in clear and a
 // SecretSetting read of it is ErrUnseal, until its owner reads it as the
 // Setting it was and writes it back as the SecretSetting it is
-// (examples/reference-bridge getSecretSetting).
+// (store.AdoptSecretSetting does it once).
 func TestSealingAnOldDatabaseWithClearSecrets(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

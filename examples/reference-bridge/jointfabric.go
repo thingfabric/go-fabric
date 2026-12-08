@@ -46,8 +46,8 @@ import (
 
 // jfKeySetting is the settings key the administrator key is kept under: a
 // secret, so with --seal-key the sealed store seals it (R2-P6-store-2603,
-// #50); getSecretSetting (tls.go) reads one a release before kept in
-// clear.
+// #50); store.AdoptSecretSetting adopts, once, one a release before kept
+// in clear.
 const jfKeySetting store.SecretSetting = "jointfabricsim.key"
 
 // demoJointFabric is the --jointfabric-sim endpoint and its simulations.
@@ -56,7 +56,7 @@ type demoJointFabric struct {
 	surface surface.Policies
 
 	mu  sync.Mutex
-	st  settings
+	st  store.Settings
 	key *ecdsa.PrivateKey
 	dev *device.JointFabricAdministrator
 }
@@ -75,7 +75,7 @@ func applyJointFabric(cfg *node.Config) {
 
 // attach binds the simulation to the node's settings; call it before
 // devices.
-func (j *demoJointFabric) attach(st settings) {
+func (j *demoJointFabric) attach(st store.Settings) {
 	j.mu.Lock()
 	j.st = st
 	j.mu.Unlock()
@@ -136,7 +136,7 @@ func (j *demoJointFabric) loadKeyLocked(ctx context.Context) error {
 	if j.st == nil {
 		return nil
 	}
-	v, ok, err := getSecretSetting(ctx, j.st, jfKeySetting)
+	v, ok, err := store.AdoptSecretSetting(ctx, j.st, jfKeySetting, j.logger)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", jfKeySetting, err)
 	}

@@ -305,9 +305,17 @@ above use. A host's secret is a `store.SecretSetting`, sealed as the
 module's are (the reference daemon's `tlssim.keys` and
 `jointfabricsim.key`). A key that becomes a secret after a release wrote
 it in clear owes an upgrade step: a sealed store refuses the clear row
-through the `SecretSetting`, so the owner reads it once through the
-`store.Setting` of the same name and writes it back as the secret
-(`getSecretSetting` in `examples/reference-bridge/tls.go`).
+through the `SecretSetting` (`store.ErrUnseal`). The owner reads the key
+through `store.AdoptSecretSetting`, which adopts the clear row once — it
+reads it through the `store.Setting` of the same name, writes it back
+sealed together with the mark `store.secret_sealed:<name>`, and logs the
+adoption — and marks a row it finds sealed. Once the mark stands, a clear
+row is `store.ErrUnseal` again and is not adopted: a value written into
+the file in clear later is refused, not taken. The mark bounds the
+adoption to once; it is no protection against a writer of the file, who
+can delete it as well as the seal canary. The reference daemon reads
+`tlssim.keys` and `jointfabricsim.key` this way
+(`examples/reference-bridge/tls.go`, `jointfabric.go`).
 
 *Source: `store/settings.go` (`SettingNodeLabel`, `SettingLocation`, `SettingUniqueID`, `SettingTermsAcceptance`), `node/persist.go` (`rootConfigVersionKey`, `endpointLabelKeyRoot`, `endpointConfigVersionKey`, `scenesKeyRoot`, `bindingKeyRoot`, `rebootCountSetting`, `operationalTimeSetting`, `legacyOperationalHoursSetting`), `node/nonvolatile.go`, `device/held.go`, `node/persist.go` (`countBoot`, `loadOperationalTime`, `storeOperationalTime`, `bindingKey`), `node/root.go` (`rootUserLabelsKey`, `aggregatorUserLabelsKey`), `node/user_labels.go` (`bridgedUserLabelKeyRoot`), `node/node.go` (`settingRotatingIDUniqueID`), `store/ota.go` (`otaRequestorStateKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`, `settingDoorLockSaved`), `store/icd.go`, `cluster/core/access_control.go` (`aclExtensionSettingKey`), `store/schema.go` (`vidSettingKey`), `cluster/core/operational_credentials_pending.go` (`pendingNOCSettingKey`, `pendingNOCUpdateSettingKey`), `node/surface_stability.go` (`rootSurfaceKey`, `endpointSurfaceKey`), `node/reserve.go` (`endpointReservedKeyRoot`, `forgetPendingKey`), `cluster/core/time_synchronization_features.go` (`timeSyncKeyTrustedTimeSource`, `timeSyncKeyDefaultNTP`, `timeSyncKeyTimeZone`, `timeSyncKeyDSTOffset`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`), `cluster/thermo/thermostatuserinterfaceconfiguration.go` (`DefaultKeypadLockoutSetting`), `store/thermostat_suggestions.go` (`thermostatSuggestionsKeyRoot`, `thermostatOverrideKeyRoot`), `cluster/tls/persist.go` (`settingCertificates`, `settingEndpoints`), `cluster/jointfabric/datastore.go` (`settingPrefix`), `examples/reference-bridge/persist.go` (`blindPositionKey`).*
 

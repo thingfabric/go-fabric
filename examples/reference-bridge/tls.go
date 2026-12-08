@@ -12,7 +12,6 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -39,30 +38,9 @@ import (
 
 // tlsKeysSetting is the settings key the client keys are kept under: a
 // secret, so with --seal-key the sealed store seals them (R2-P6-store-2603,
-// #50). A release before declared it a plain setting; getSecretSetting
-// is its upgrade step.
+// #50). A release before declared it a plain setting;
+// store.AdoptSecretSetting is its upgrade step, once.
 const tlsKeysSetting store.SecretSetting = "tlssim.keys"
-
-// getSecretSetting reads key, a secret a release before kept in clear: a
-// sealed store refuses a SecretSetting whose row is in clear
-// (store.ErrUnseal), so such a row is read as the store.Setting it was
-// written as and written back as the secret it is — the upgrade step a
-// host owes a key that becomes a secret. A sealed row that does not open
-// keeps its error.
-func getSecretSetting(ctx context.Context, st settings, key store.SecretSetting) (value string, ok bool, err error) {
-	value, ok, err = st.GetSetting(ctx, key)
-	if !errors.Is(err, store.ErrUnseal) {
-		return value, ok, err
-	}
-	plain, found, cerr := st.GetSetting(ctx, store.Setting(key))
-	if cerr != nil || !found {
-		return "", false, err
-	}
-	if err := st.SetSetting(ctx, key, plain); err != nil {
-		return "", false, err
-	}
-	return plain, true, nil
-}
 
 // tlsKeys is the CertificatePort of --tls-sim.
 type tlsKeys struct {
@@ -94,11 +72,11 @@ func (k *tlsKeys) tlsConfig() *node.TLSConfig {
 // keys it did decode serve, and nothing is persisted over the setting
 // (keptUnread) — a later write of the in-memory set would drop the private
 // key of every certificate the node's TLS tables still list.
-func (k *tlsKeys) attach(ctx context.Context, st settings) {
+func (k *tlsKeys) attach(ctx context.Context, st store.Settings) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.st = st
-	v, ok, err := getSecretSetting(ctx, st, tlsKeysSetting)
+	v, ok, err := store.AdoptSecretSetting(ctx, st, tlsKeysSetting, k.logger)
 	if err != nil {
 		k.keepUnreadLocked(fmt.Errorf("read %s: %w", tlsKeysSetting, err))
 		return
