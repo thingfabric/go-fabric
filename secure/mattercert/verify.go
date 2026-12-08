@@ -614,8 +614,9 @@ func hasEKU(list []uint8, wanted ...uint8) bool {
 // representable times. It does NOT reject on the wall clock: matter.js
 // OperationalBase.ts:99-106 at db91886c only warns when notBefore lies in the future
 // and never checks notAfter ("TODO: implement real checks when we add
-// Last known Good UTC time"), and its own CA backdates every NOC by a
-// year for the same reason — a bridge whose clock is behind the
+// Last known Good UTC time"), and its own CA backdates every certificate
+// it issues by a year (CertificateAuthority.ts:233, :263, :304) — a
+// bridge whose clock is behind the
 // commissioner's (an RTC-less board before its first NTP sync, or a
 // controller that mints the NOC with NotBefore = its own now) must not
 // refuse AddNOC and every later CASE until the clock catches up. The

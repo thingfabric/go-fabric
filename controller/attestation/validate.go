@@ -221,7 +221,8 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	// Its signer is a known CD signer — the built-in ones, then what the
 	// trust store knows — and its signature always verifies; the test
 	// signer under a production-only policy is a recoverable error
-	// (DeviceAttestationValidator.ts:458-486 at db021da0).
+	// (DeviceAttestationValidator.ts:503-533: lookup :507-510, unknown
+	// signer :511-516, signature :517-524, test signer :525-533).
 	cdSignerSkidHex := hex.EncodeToString(cd.signerSubjectKeyID)
 	signer, ok := lookupCDSigner(ctx, store, cd.signerSubjectKeyID)
 	if !ok {

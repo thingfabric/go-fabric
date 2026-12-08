@@ -154,7 +154,7 @@ type WindowStatusSnapshot struct {
 // AdminFabricIndex / AdminVendorID are populated by the cluster server
 // from the IM dispatcher's fabric context so the bridge can reflect
 // them back via [AdministratorCommissioning.MatterRead]. Mirrors
-// matter.js AdministratorCommissioningServer.ts:200 at db021da0
+// matter.js AdministratorCommissioningServer.ts:203
 // `this.state.adminFabricIndex = adminFabric.fabricIndex`.
 type OpenWindowParams struct {
 	CommissioningTimeoutSeconds uint16
@@ -240,8 +240,8 @@ type AdministratorCommissioningConfig struct {
 	// commissioning in progress.
 	FailSafeArmed func() bool
 	// VendorIDResolver answers the calling administrator's VendorID for
-	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:201 at
-	// db021da0, adminFabric.rootVendorId). nil leaves AdminVendorId null
+	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:204,
+	// adminFabric.rootVendorId). nil leaves AdminVendorId null
 	// on that path.
 	VendorIDResolver VendorIDResolver
 	// FabricCounter counts the node's fabrics: none means uncommissioned,
@@ -264,7 +264,7 @@ var ErrWindowControllerAttached = errors.New("core: AdministratorCommissioning: 
 // VendorIDResolver returns the rootVendorId of a fabric. The daemon
 // wires this to the fabric store so a Multi-Admin OpenCommissioningWindow
 // over CASE reflects the calling admin's VendorID in AdminVendorId per
-// matter.js AdministratorCommissioningServer.ts:201 at db021da0
+// matter.js AdministratorCommissioningServer.ts:204
 // (`adminFabric.rootVendorId`). Return 0 if the fabric is unknown.
 type VendorIDResolver func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID
 
@@ -447,9 +447,9 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// before AddNOC) answers PAKEParameterError as chip does
 		// (#adminFabric, :171-180) — then Busy for an armed fail-safe or
 		// an administrator's open window (#assertNoCommissioningInProgress,
-		// :216-224), then (at db021da0) the PAKE parameters (:82-90, each
+		// :216-224), then the PAKE parameters (:82-90, each
 		// PAKEParameterError), then the timeout (INVALID_COMMAND,
-		// #windowTimeout :223-235) and the discriminator (:92-97,
+		// #windowTimeout called at :91, :229-239) and the discriminator (:92-97,
 		// INVALID_COMMAND). Ours checks the discriminator here and the
 		// timeout in the controller's OpenWindow, bound to the commissioned
 		// state — both INVALID_COMMAND, so the order between the two is not
@@ -476,10 +476,10 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		}
 		// Populate AdminFabricIndex from IM dispatcher context per
 		// Matter §11.19.5.2 and matter.js
-		// AdministratorCommissioningServer.ts:200 at db021da0
+		// AdministratorCommissioningServer.ts:203
 		// `this.state.adminFabricIndex = adminFabric.fabricIndex`.
 		// AdminVendorID comes from the daemon-wired VendorIDResolver
-		// (fabric store lookup; matter.js :201 takes the admin fabric's
+		// (fabric store lookup; matter.js :204 takes the admin fabric's
 		// rootVendorId). A session without a fabric never gets here — it
 		// was refused above (#adminFabric) — so fabIdx is never 0; a
 		// VendorID left at zero (no resolver wired, or one that answers

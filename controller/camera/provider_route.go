@@ -43,9 +43,10 @@ func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) 
 // ignore — a field the cluster describes for a new session only, on a
 // re-offer — forwarded unchanged, for the host to log. After the
 // service's Close it is [ErrClosed] and sends nothing: a session it opened
-// then is one nothing would end (review II, R2-P1-cam-b-04). Mirrors
-// matterjs-server's send_webrtc_provider_command for ProvideOffer
-// (docs/websockets_api.md:1868-1900 of matterjs-server at 0bd06f2).
+// then is one nothing would end (review II, R2-P1-cam-b-04). It follows
+// the session rule of matterjs-server's send_webrtc_provider_command for
+// ProvideOffer (docs/websockets_api.md:1895 of matterjs-server at
+// 0bd06f2: the server fills in the originating endpoint).
 func (p *Provider) ProvideOffer(ctx context.Context, req wpdef.ProvideOfferRequest) (resp wpdef.ProvideOfferResponse, notices []string, err error) {
 	result, notices, err := p.send(ctx, cmdProvideOffer, req)
 	if r, ok := result.(wpdef.ProvideOfferResponse); ok {

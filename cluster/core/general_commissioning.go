@@ -772,7 +772,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	}
 	// ExpiryLengthSeconds is not bounded by FailSafeMaxSeconds: matter.js
 	// arms or extends with the value as sent
-	// (GeneralCommissioningServer.ts:89-106 at db021da0) and chip arms it
+	// (GeneralCommissioningServer.ts:90-95, :101-107) and chip arms it
 	// as given (GeneralCommissioningCluster.cpp:439-441 at 6170af84,
 	// FailSafeContext.cpp:112-119); both end the window at the cumulative
 	// limit's own timer, as the clamp below does. The ValueOutsideRange

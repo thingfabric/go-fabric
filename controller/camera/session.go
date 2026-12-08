@@ -752,8 +752,8 @@ func (b *AudioBounds) hints() (*audioHints, error) {
 
 // validateICEServers holds typed ICE servers to the list's ceiling and
 // each to validateICEServer. Mirrors matterjs-server
-// packages/ws-controller/src/camera/webRtcProviderArguments.ts:56-120 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/webRtcProviderArguments.ts:76-108 at
+// 0bd06f2 (toIceServer :76-100, toIceServers :103-108).
 func validateICEServers(servers []wpdef.ICEServerStruct) error {
 	if len(servers) > iceServerLimits.maxServers {
 		return invalidArguments("ice_servers takes 0 to %d entries", iceServerLimits.maxServers)
