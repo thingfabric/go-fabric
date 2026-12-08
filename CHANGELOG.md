@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `controller`: with `Config.ManualStart`, `Registry().Start` now starts the commissioned, enabled nodes, as `ManualStart`'s documentation says (issue 729). The controller built its registry with `AutoStart` off under `ManualStart`, so the registry's own `Start` started no node and a program that registers its observers first and then starts the nodes — the sequence `ManualStart` documents since `v0.36.0` — never connected to a stored node; go-fabric-server 0.13.0 connected to none of its nodes. `ManualStart` now only keeps `New` from starting the nodes, as matter.js's `autoConnect: false` leaves them to a later `connect()` (`CommissioningController.ts:878-880` at db021da0). A program that sets `ManualStart` and calls `Registry().Start` gets its nodes started; one that never calls it is unchanged. Regression test: `controller/manualstart_restart_test.go`.
+
 ### Changed
 
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.36.0` (was `v0.35.0`) and are tagged `ble/bluez/v0.36.0`, `ble/esphome/v0.36.0` and `wifi/wpasupplicant/v0.36.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.36.0`. Their exported API did not change since `v0.35.0`; their code follows v0.36.0's breaks — `ble/bluez`'s connection implements `Disconnect(ctx)`, `ble/esphome/esphometest` passes the typed `VendorID` — and `wifi/wpasupplicant` did not change. The root `go.mod` and `go.sum` did not change between `v0.35.0` and `v0.36.0`.

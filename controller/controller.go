@@ -583,7 +583,7 @@ func (c *Controller) openRegistry(cfg Config, fabrics []*Fabric, clk Clock, log 
 	//nolint:contextcheck // as commissioner.New
 	if c.reg, err = client.NewRegistry(client.RegistryConfig{
 		Store: c.nodeStore, Commissioner: c.com, Peers: c.peers, Exchanges: c.mgr,
-		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: !cfg.ManualStart,
+		Fabrics: fabrics, Subscriptions: c.subs, Logger: log, Clock: clk, Node: nodeCfg, AutoStart: true,
 		MaxImageBytesPerNode: cfg.MaxImageBytesPerNode,
 	}); err != nil {
 		return err

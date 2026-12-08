@@ -43,11 +43,15 @@ type RegistryConfig struct {
 	Subscriptions *interaction.Subscriptions
 	// AutoStart starts every commissioned, enabled node in Start —
 	// matter.js NetworkServer.autoStartCommissionedPeers (NetworkServer.ts:242,
-	// read by Peers.#nodeOnline, Peers.ts:164-175 at db021da0). matter.js
+	// read by Peers.#nodeOnline, Peers.ts:164-175 at db021da0). A disabled
+	// node stays stopped, where matter.js's connect() enables it
+	// (packages/matter.js/src/CommissioningController.ts:679-680). matter.js
 	// defaults it to true; the registry, a seam below the controller,
-	// leaves it to its composer: controller.New sets it unless
-	// controller.Config.ManualStart, so the controller's default is
-	// matter.js's.
+	// leaves it to its composer. controller.New always sets it:
+	// controller.Config.ManualStart decides only whether New calls Start,
+	// and a ManualStart program's own Start then starts the nodes, as
+	// matter.js's autoConnect: false leaves them to a later connect()
+	// (packages/matter.js/src/CommissioningController.ts:878-880; #729).
 	AutoStart bool
 	// Node is the template of every node: its Logger, Clock, Rand and
 	// FlushInterval. ID, Peer, Interaction and Store are the
