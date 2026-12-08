@@ -50,7 +50,7 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 				t.Fatalf("boot %d: %d %v", want, got, err)
 			}
 		}
-		if err := st.SetSetting(ctx, rebootCountSetting, "x"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), "x"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := countBoot(ctx, st); err == nil {
@@ -60,13 +60,13 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		if d, err := loadOperationalTime(ctx, st); err != nil || d != 0 {
 			t.Errorf("fresh store: %v %v", d, err)
 		}
-		if err := st.SetSetting(ctx, legacyOperationalHoursSetting, "3"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(legacyOperationalHoursSetting), "3"); err != nil {
 			t.Fatal(err)
 		}
 		if d, err := loadOperationalTime(ctx, st); err != nil || d != 3*time.Hour {
 			t.Errorf("legacy hours: %v %v", d, err)
 		}
-		if err := st.SetSetting(ctx, legacyOperationalHoursSetting, "x"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(legacyOperationalHoursSetting), "x"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := loadOperationalTime(ctx, st); err == nil {
@@ -80,7 +80,7 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		if d, err := loadOperationalTime(ctx, st); err != nil || d < 90*time.Second {
 			t.Errorf("stored time: %v %v", d, err)
 		}
-		if err := st.SetSetting(ctx, operationalTimeSetting, "-1"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(operationalTimeSetting), "-1"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := loadOperationalTime(ctx, st); err == nil {
@@ -130,7 +130,7 @@ func TestPersistedKeys(t *testing.T) {
 	if label(other) != "x" || string(scenes(other)) != "y" {
 		t.Error("a non-StringKey was not persisted under its String()")
 	}
-	if v, ok, _ := p.st.GetSetting(ctx, endpointLabelKeyRoot+"other"); !ok || v != "x" {
+	if v, ok, _ := p.st.GetSetting(ctx, store.Setting(endpointLabelKeyRoot+"other")); !ok || v != "x" {
 		t.Errorf("label key for a host key: %q (%v)", v, ok)
 	}
 	_ = p.SaveNodeLabel(ctx, nil, "x")
@@ -140,7 +140,7 @@ func TestPersistedKeys(t *testing.T) {
 	if v, err := p.configVersion(ctx, k); scenes(endpoint.StringKey("none")) != nil || v != 0 || err != nil {
 		t.Error("absent state read back")
 	}
-	if err := p.st.SetSetting(ctx, endpointConfigVersionKey+"dev:1", "x"); err != nil {
+	if err := p.st.SetSetting(ctx, store.Setting(endpointConfigVersionKey+"dev:1"), "x"); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := p.configVersion(ctx, k); v != 0 || err != nil {

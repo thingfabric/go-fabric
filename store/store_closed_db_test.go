@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
+	store "thingfabric.dev/go-fabric/store"
 )
 
 // closedStore opens a fresh DB, immediately closes it, and wraps it in a Store.
@@ -241,7 +242,7 @@ func TestPortGrowth_ClosedDB(t *testing.T) {
 	vendor := datatype.VendorID(1)
 	_, owedErr := s.OwedFabricEvents(ctx)
 	for name, err := range map[string]error{
-		"DeleteSettings":                 s.DeleteSettings(ctx, "a"),
+		"DeleteSettings":                 s.DeleteSettings(ctx, store.Setting("a")),
 		"DeleteSettingsWithPrefix":       s.DeleteSettingsWithPrefix(ctx, "a."),
 		"ReplaceGroupKeyMappings":        s.ReplaceGroupKeyMappings(ctx, 1, nil),
 		"UpdateFabricVendorVerification": s.UpdateFabricVendorVerification(ctx, 1, mstore.FabricVendorUpdate{VendorID: &vendor}),

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ThermostatUserInterfaceConfiguration (0x0204) is built on its generated
@@ -107,7 +108,7 @@ type keypadSaves struct {
 // save writes v to the Settings; the caller holds k.mu.
 func (k *keypadSaves) save(ctx context.Context, v any) error {
 	text := fmt.Sprintf("%d", v)
-	if err := k.settings.SetSetting(ctx, k.key, text); err != nil {
+	if err := k.settings.SetSetting(ctx, store.Setting(k.key), text); err != nil {
 		return err
 	}
 	k.saved = text
@@ -163,7 +164,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		keypad = *cfg.KeypadLockout
 	}
 	if cfg.Settings != nil {
-		v, ok, err := cfg.Settings.GetSetting(context.Background(), key)
+		v, ok, err := cfg.Settings.GetSetting(context.Background(), store.Setting(key))
 		if err != nil {
 			return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: load KeypadLockout: %w", err)
 		}

@@ -43,17 +43,17 @@ func (s *stack) otaConfig() *controller.OTAConfig {
 // migrateSelfRecord moves the tool's record of its former own node under
 // controller.New's key, which retires it (controller/ota_provider.go).
 func migrateSelfRecord(ctx context.Context, st *store.Store) error {
-	old, ok, err := st.GetSetting(ctx, selfKey)
+	old, ok, err := st.GetSetting(ctx, store.Setting(selfKey))
 	if err != nil || !ok {
 		return err
 	}
-	if _, ok, err := st.GetSetting(ctx, ownNodeKey); err != nil || ok {
+	if _, ok, err := st.GetSetting(ctx, store.Setting(ownNodeKey)); err != nil || ok {
 		return err
 	}
-	if err := st.SetSetting(ctx, ownNodeKey, old); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(ownNodeKey), old); err != nil {
 		return err
 	}
-	return st.DeleteSettings(ctx, selfKey)
+	return st.DeleteSettings(ctx, store.Setting(selfKey))
 }
 
 // ownNodeKey is controller.New's settings key of the former own node.

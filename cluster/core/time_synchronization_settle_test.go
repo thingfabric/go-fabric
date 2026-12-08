@@ -31,23 +31,23 @@ type dstRefusingSettings struct {
 	refuse bool
 }
 
-func (s *dstRefusingSettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (s *dstRefusingSettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	value, ok = s.m[key]
+	value, ok = s.m[key.Name()]
 	return value, ok, nil
 }
 
-func (s *dstRefusingSettings) SetSetting(_ context.Context, key, value string) error {
+func (s *dstRefusingSettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.refuse && key == "timesync.dst_offset" {
+	if s.refuse && key.Name() == "timesync.dst_offset" {
 		return errors.New("storage full")
 	}
 	if s.m == nil {
 		s.m = map[string]string{}
 	}
-	s.m[key] = value
+	s.m[key.Name()] = value
 	return nil
 }
 
@@ -168,7 +168,7 @@ func TestTimeSyncDropBeforeStartRemovesTheStoredSource(t *testing.T) {
 	if tts, ok := srv.TrustedTimeSource(); ok {
 		t.Errorf("TrustedTimeSource %+v after the drop and MatterStart, want none", tts)
 	}
-	if v, _, _ := st.GetSetting(ctx, "timesync.trusted_time_source"); v != "null" {
+	if v, _, _ := st.GetSetting(ctx, store.Setting("timesync.trusted_time_source")); v != "null" {
 		t.Errorf("stored source %q after the drop, want null", v)
 	}
 	if held := srv.MatterHeldFabrics(); len(held) != 0 {

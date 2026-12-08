@@ -121,7 +121,9 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   `#nextFabricIndex`); SQLite keeps it as the metadata counter
   `next_fabric_index`. A metadata counter holds at most 2^62.
 - **The settings' keys are the callers'.** The store keeps any key as it
-  is given (the settings keys below); `ota_requestor.state` and
+  is given (the settings keys below), and each key says whether its value
+  is a secret: a `store.Setting` or a `store.SecretSetting`, declared by
+  the key's owner; `ota_requestor.state` and
   `door_lock.saved:<key>` are written by the store's own OTA and DoorLock
   methods.
 - **Lists in their order** (fabrics by index, key sets and the key map
@@ -220,12 +222,17 @@ key renders, the row is orphaned and the source gets a new endpoint number.
 ### Settings keys
 
 `matter_settings` holds the controller-written attribute values and the
-facade's own state. A store from `store.NewSealed` seals the values of the
-keys that hold secrets — `netcomm.wifi.networks`, `door_lock.credential_key`,
-`icd_management.key`, the two `operational_credentials.pending_noc*` keys,
-`commissioning.rotating_device_id.unique_id` and every `jointfabric.datastore:` key — and marks their rows (`sealed`, v10);
-the other values stay as they are ([sealing at
-rest](../security.md#sealing-at-rest)). `store.seal_canary` is reserved:
+facade's own state. A store from `store.NewSealed` seals the value of every
+key that is a `store.SecretSetting` — in the module `netcomm.wifi.networks`,
+`door_lock.credential_key`, `icd_management.key`, the two
+`operational_credentials.pending_noc*` keys,
+`commissioning.rotating_device_id.unique_id`, every `jointfabric.datastore:`
+key and the controller's `controller.ca` and `controller.ca.fabric`, and a
+host's own — and marks their rows (`sealed`, v10); the other values stay as
+they are ([sealing at rest](../security.md#sealing-at-rest)). The row is the
+truth on a read: a sealed row read or overwritten through a `store.Setting`
+is `store.ErrSettingKind`, and a `SecretSetting` whose row a sealed store
+finds in clear is `store.ErrUnseal`. `store.seal_canary` is reserved:
 the seal canary `NewSealed` writes; the Settings methods neither write nor
 delete it.
 
@@ -294,7 +301,13 @@ documentation of `store`.
 
 A host may use the settings table for its own state, as the reference
 daemon does with `blind.position`. Pick a prefix that none of the keys
-above use.
+above use. A host's secret is a `store.SecretSetting`, sealed as the
+module's are (the reference daemon's `tlssim.keys` and
+`jointfabricsim.key`). A key that becomes a secret after a release wrote
+it in clear owes an upgrade step: a sealed store refuses the clear row
+through the `SecretSetting`, so the owner reads it once through the
+`store.Setting` of the same name and writes it back as the secret
+(`getSecretSetting` in `examples/reference-bridge/tls.go`).
 
 *Source: `store/settings.go` (`SettingNodeLabel`, `SettingLocation`, `SettingUniqueID`, `SettingTermsAcceptance`), `node/persist.go` (`rootConfigVersionKey`, `endpointLabelKeyRoot`, `endpointConfigVersionKey`, `scenesKeyRoot`, `bindingKeyRoot`, `rebootCountSetting`, `operationalTimeSetting`, `legacyOperationalHoursSetting`), `node/nonvolatile.go`, `device/held.go`, `node/persist.go` (`countBoot`, `loadOperationalTime`, `storeOperationalTime`, `bindingKey`), `node/root.go` (`rootUserLabelsKey`, `aggregatorUserLabelsKey`), `node/user_labels.go` (`bridgedUserLabelKeyRoot`), `node/node.go` (`settingRotatingIDUniqueID`), `store/ota.go` (`otaRequestorStateKey`), `store/doorlock.go` (`SettingDoorLockCredentialKey`, `settingDoorLockSaved`), `store/icd.go`, `cluster/core/access_control.go` (`aclExtensionSettingKey`), `store/schema.go` (`vidSettingKey`), `cluster/core/operational_credentials_pending.go` (`pendingNOCSettingKey`, `pendingNOCUpdateSettingKey`), `node/surface_stability.go` (`rootSurfaceKey`, `endpointSurfaceKey`), `node/reserve.go` (`endpointReservedKeyRoot`, `forgetPendingKey`), `cluster/core/time_synchronization_features.go` (`timeSyncKeyTrustedTimeSource`, `timeSyncKeyDefaultNTP`, `timeSyncKeyTimeZone`, `timeSyncKeyDSTOffset`), `cluster/core/network_commissioning_wifi.go` (`wifiNetworksKey`), `cluster/thermo/thermostatuserinterfaceconfiguration.go` (`DefaultKeypadLockoutSetting`), `store/thermostat_suggestions.go` (`thermostatSuggestionsKeyRoot`, `thermostatOverrideKeyRoot`), `cluster/tls/persist.go` (`settingCertificates`, `settingEndpoints`), `cluster/jointfabric/datastore.go` (`settingPrefix`), `examples/reference-bridge/persist.go` (`blindPositionKey`).*
 

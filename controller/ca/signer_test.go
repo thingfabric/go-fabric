@@ -71,7 +71,7 @@ func TestRootSigner(t *testing.T) {
 	if _, err := c.Verifier().Verify(noc, nil); err != nil || root.signs.Load() != 2 {
 		t.Fatalf("NOC: %v, %d signatures", err, root.signs.Load())
 	}
-	js := settings.m[ca.DefaultSettingKey]
+	js := settings.m[ca.DefaultSettingKey.Name()]
 	if strings.Contains(js, "privateKey") || strings.Contains(js, "rootKeyPair") || !strings.Contains(js, `"rootKeyRef":"pkcs11:token=ctl;object=root"`) {
 		t.Fatalf("stored %s", js)
 	}
@@ -99,7 +99,7 @@ func TestRootSignerTakesOverStoredKey(t *testing.T) {
 	if _, err := ca.New(ca.Config{Store: st, Clock: clocktest.New(issuedAt)}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(settings.m[ca.DefaultSettingKey], "privateKey") {
+	if !strings.Contains(settings.m[ca.DefaultSettingKey.Name()], "privateKey") {
 		t.Fatal("the SQLite path no longer stores the key")
 	}
 	stored, _, err := st.Load()
@@ -114,7 +114,7 @@ func TestRootSignerTakesOverStoredKey(t *testing.T) {
 	if _, err := ca.New(ca.Config{Store: st, RootSigner: signer, Clock: clocktest.New(issuedAt)}); err != nil {
 		t.Fatal(err)
 	}
-	if js := settings.m[ca.DefaultSettingKey]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"rootKeyRef":"file:/k"`) {
+	if js := settings.m[ca.DefaultSettingKey.Name()]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"rootKeyRef":"file:/k"`) {
 		t.Fatalf("stored %s", js)
 	}
 }
@@ -140,7 +140,7 @@ func TestICACSigner(t *testing.T) {
 	if root.signs.Load() != 2 || icac.signs.Load() != 1 {
 		t.Fatalf("root %d, icac %d signatures", root.signs.Load(), icac.signs.Load())
 	}
-	if js := settings.m[ca.DefaultSettingKey]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"icacKeyRef":"icac"`) {
+	if js := settings.m[ca.DefaultSettingKey.Name()]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"icacKeyRef":"icac"`) {
 		t.Fatalf("stored %s", js)
 	}
 	if _, err := ca.New(cfg); err != nil {
@@ -150,7 +150,7 @@ func TestICACSigner(t *testing.T) {
 	if _, err := ca.New(ca.Config{Store: st, IntermediateCA: true, ICACSigner: icac, Clock: clocktest.New(issuedAt)}); err != nil {
 		t.Fatalf("offline root: %v", err)
 	}
-	if !strings.Contains(settings.m[ca.DefaultSettingKey], `"rootKeyRef":"root"`) {
+	if !strings.Contains(settings.m[ca.DefaultSettingKey.Name()], `"rootKeyRef":"root"`) {
 		t.Fatal("the offline root's KeyRef was dropped")
 	}
 	if _, err := ca.New(ca.Config{Store: st, IntermediateCA: true, Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) {

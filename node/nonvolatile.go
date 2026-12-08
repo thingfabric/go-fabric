@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -269,7 +270,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		k.write.Unlock()
 		return nil, nil
 	}
-	prev, had, err := st.GetSetting(ctx, key)
+	prev, had, err := st.GetSetting(ctx, store.Setting(key))
 	// A value the store holds already is not written again: the write
 	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
 	// server holds under a key never stored: a write of the held value
@@ -285,7 +286,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		}
 	}
 	if err == nil && wrote {
-		err = st.SetSetting(ctx, key, stored)
+		err = st.SetSetting(ctx, store.Setting(key), stored)
 	}
 	if err != nil {
 		k.store.Unlock()
@@ -325,7 +326,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		if !had {
 			prev = ""
 		}
-		if err := st.SetSetting(ctx, key, prev); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(key), prev); err != nil {
 			v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 			k.owed = true
 			if k.label {
@@ -375,7 +376,7 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey, key string) {
 	if k.known && !k.owed && held == k.stored {
 		return
 	}
-	if err := v.n.persisted.st.SetSetting(ctx, key, held); err != nil {
+	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(key), held); err != nil {
 		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 		k.owed = true
 		return
@@ -417,7 +418,7 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 	}
 	b, err := json.Marshal(userlabeldef.Wrap(srv).Get().LabelList)
 	if err == nil {
-		err = v.n.persisted.st.SetSetting(ctx, key, string(b))
+		err = v.n.persisted.st.SetSetting(ctx, store.Setting(key), string(b))
 	}
 	if err != nil {
 		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
@@ -535,7 +536,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	restored := map[datatype.AttributeID]any{}
 	for _, id := range slices.Sorted(maps.Keys(keys)) {
 		a := keys[id]
-		raw, found, err := v.n.persisted.st.GetSetting(ctx, a.key)
+		raw, found, err := v.n.persisted.st.GetSetting(ctx, store.Setting(a.key))
 		a.k.store.Lock()
 		a.k.srv, a.k.attrID = srv, id
 		a.k.restoring = true
@@ -678,7 +679,7 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 		}
 	}()
 	keys := slices.Compact(slices.Sorted(slices.Values(slices.Concat(candidates, held))))
-	if err := v.n.persisted.st.DeleteSettings(ctx, keys...); err != nil {
+	if err := v.n.persisted.st.DeleteSettings(ctx, settingKeys(keys)...); err != nil {
 		v.n.logger.Warn("nonvolatile.forget", slog.Int("keys", len(keys)), slog.Any("err", err))
 		return err
 	}

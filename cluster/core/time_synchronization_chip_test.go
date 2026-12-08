@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // tsEvents records the events with their payloads.
@@ -63,14 +64,14 @@ type tsSettings struct {
 	fail bool
 }
 
-func (s *tsSettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (s *tsSettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	value, ok = s.m[key]
+	value, ok = s.m[key.Name()]
 	return value, ok, nil
 }
 
-func (s *tsSettings) SetSetting(_ context.Context, key, value string) error {
+func (s *tsSettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail {
@@ -79,11 +80,21 @@ func (s *tsSettings) SetSetting(_ context.Context, key, value string) error {
 	if s.m == nil {
 		s.m = map[string]string{}
 	}
-	s.m[key] = value
+	s.m[key.Name()] = value
 	return nil
 }
 
-func (s *tsSettings) SetSettings(_ context.Context, values map[string]string) error {
+func (s *tsSettings) CreateSetting(_ context.Context, key store.SettingKey, value string) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if v, ok := s.m[key.Name()]; ok {
+		return v, false, nil
+	}
+	s.m[key.Name()] = value
+	return value, true, nil
+}
+
+func (s *tsSettings) SetSettings(_ context.Context, values map[store.SettingKey]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail {
@@ -93,19 +104,19 @@ func (s *tsSettings) SetSettings(_ context.Context, values map[string]string) er
 		s.m = map[string]string{}
 	}
 	for k, v := range values {
-		s.m[k] = v
+		s.m[k.Name()] = v
 	}
 	return nil
 }
 
-func (s *tsSettings) DeleteSettings(_ context.Context, keys ...string) error {
+func (s *tsSettings) DeleteSettings(_ context.Context, keys ...store.SettingKey) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fail {
 		return errors.New("storage full")
 	}
 	for _, k := range keys {
-		delete(s.m, k)
+		delete(s.m, k.Name())
 	}
 	return nil
 }

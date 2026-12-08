@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // Store persists a TLS server's tables: one JSON setting per server and
@@ -20,8 +21,8 @@ import (
 // (tls-certificate-management-server/CertificateTableImpl.cpp,
 // examples/all-clusters-app tls-client-management-instance.cpp).
 type Store interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // The setting keys, each followed by the device's StableKey.
@@ -80,7 +81,7 @@ func load(ctx context.Context, s Store, key string, v any) error {
 	if s == nil {
 		return nil
 	}
-	raw, ok, err := s.GetSetting(ctx, key)
+	raw, ok, err := s.GetSetting(ctx, store.Setting(key))
 	if err != nil {
 		return fmt.Errorf("%w: load %s: %w", ErrStore, key, err)
 	}
@@ -144,7 +145,7 @@ func save(ctx context.Context, s Store, key string, v any) error {
 	if err != nil {
 		return fmt.Errorf("%w: encode %s: %w", ErrStore, key, err)
 	}
-	if err := s.SetSetting(ctx, key, string(raw)); err != nil {
+	if err := s.SetSetting(ctx, store.Setting(key), string(raw)); err != nil {
 		return fmt.Errorf("%w: save %s: %w", ErrStore, key, err)
 	}
 	return nil

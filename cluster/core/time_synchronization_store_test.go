@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // TestTimeSyncRefusedStoreKeepsTheValue (review II, R2-P6-store-1207): a
@@ -58,7 +59,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 // readFailingSettings is a settings store whose reads fail.
 type readFailingSettings struct{ tsSettings }
 
-func (*readFailingSettings) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (*readFailingSettings) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	return "", false, errors.New("the store cannot read")
 }
 

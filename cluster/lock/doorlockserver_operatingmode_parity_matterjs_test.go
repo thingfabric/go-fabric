@@ -79,7 +79,7 @@ func TestDoorLockServerOperatingModeParity(t *testing.T) {
 		// construction, before any node.
 		cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		cfg.SupportedOperatingModes = lockdef.OperatingModesAlwaysSet | lockdef.OperatingModesNormal
-		if _, err := lock.New(cfg); !errors.Is(err, lock.ErrConfig) {
+		if _, err := lock.New(context.Background(), cfg); !errors.Is(err, lock.ErrConfig) {
 			t.Errorf("lock.New: %v, want ErrConfig", err)
 		}
 	})

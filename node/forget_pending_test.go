@@ -12,6 +12,7 @@ import (
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -34,7 +35,7 @@ func TestForgetLeftHalfDoneIsFinishedAtTheNextNew(t *testing.T) {
 	const valueKey = "nonvolatile.thermo.0201.0012"
 	stored := func() bool {
 		t.Helper()
-		v, ok, err := st.GetSetting(ctx, valueKey)
+		v, ok, err := st.GetSetting(ctx, store.Setting(valueKey))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +73,7 @@ func TestForgetLeftHalfDoneIsFinishedAtTheNextNew(t *testing.T) {
 	if got := records(); got != 0 {
 		t.Errorf("%d endpoint records of the forgotten key after the next New, want none", got)
 	}
-	if v, ok, err := st.GetSetting(ctx, "aggregator.forget_pending"); err != nil || ok && v != "" {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("aggregator.forget_pending")); err != nil || ok && v != "" {
 		t.Errorf("forget record %q (found %v, %v) after it was finished, want none", v, ok, err)
 	}
 }
@@ -109,7 +110,7 @@ func TestReAddedKeyOutlivesItsUnfinishedForget(t *testing.T) {
 	}
 	newNode(t, cfg)
 	const valueKey = "nonvolatile.thermo.0201.0012"
-	if v, ok, err := st.GetSetting(ctx, valueKey); err != nil || !ok || v != nvStoredTLV(t, int64(2300)) {
+	if v, ok, err := st.GetSetting(ctx, store.Setting(valueKey)); err != nil || !ok || v != nvStoredTLV(t, int64(2300)) {
 		t.Errorf("%s after the restart: %q (found %v, %v), want the re-added device's 2300", valueKey, v, ok, err)
 	}
 }
@@ -146,7 +147,7 @@ func TestForgetAndAddInOneBatchOutlivesItsUnfinishedErasure(t *testing.T) {
 	}
 	newNode(t, cfg)
 	const valueKey = "nonvolatile.thermo.0201.0012"
-	if v, ok, err := st.GetSetting(ctx, valueKey); err != nil || !ok || v != nvStoredTLV(t, int64(2300)) {
+	if v, ok, err := st.GetSetting(ctx, store.Setting(valueKey)); err != nil || !ok || v != nvStoredTLV(t, int64(2300)) {
 		t.Errorf("%s after the restart: %q (found %v, %v), want the re-added device's 2300", valueKey, v, ok, err)
 	}
 }

@@ -46,10 +46,10 @@ import (
 // and counters for the same state (store/metadata.go, store/ota.go,
 // store/doorlock.go, store/icd.go).
 const (
-	metadataKeyNextFabricIndex = "next_fabric_index"
-	otaRequestorStateKey       = "ota_requestor.state"
-	settingDoorLockSaved       = "door_lock.saved:"
-	metadataKeyICDCounter      = "icd_management.counter"
+	metadataKeyNextFabricIndex               = "next_fabric_index"
+	otaRequestorStateKey       store.Setting = "ota_requestor.state"
+	settingDoorLockSaved                     = "door_lock.saved:"
+	metadataKeyICDCounter                    = "icd_management.counter"
 )
 
 // maxMetadataCounter is SQLite's bound: the counter rides in an INTEGER.
@@ -933,40 +933,79 @@ func (s *Store) ClearServerSubscriptions(_ context.Context) error {
 
 // --- Settings ---
 
-// GetSetting implements [store.Settings].
-func (s *Store) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+// GetSetting implements [store.Settings]. A memory store seals nothing:
+// a [store.SecretSetting]'s value is kept as it is, as by store.New's.
+func (s *Store) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	if key == nil {
+		return "", false, errNilSettingKey
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v, ok := s.settings[key]
+	v, ok := s.settings[key.Name()]
 	return v, ok, nil
 }
 
+// errNilSettingKey is a Settings call with a nil key.
+var errNilSettingKey = errors.New("memstore: nil setting key")
+
 // SetSetting implements [store.Settings].
-func (s *Store) SetSetting(_ context.Context, key, value string) error {
+func (s *Store) SetSetting(_ context.Context, key store.SettingKey, value string) error {
+	if key == nil {
+		return errNilSettingKey
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.settings[key] = value
+	s.settings[key.Name()] = value
 	return nil
 }
 
 // SetSettings implements [store.Settings]: every key is written under the
 // one mutex, so a reader sees all of them or none.
-func (s *Store) SetSettings(_ context.Context, values map[string]string) error {
+func (s *Store) SetSettings(_ context.Context, values map[store.SettingKey]string) error {
+	seen := make(map[string]bool, len(values))
+	for k := range values {
+		if k == nil {
+			return errNilSettingKey
+		}
+		if seen[k.Name()] {
+			return fmt.Errorf("memstore: set settings: %w: %q is given as a Setting and as a SecretSetting", store.ErrSettingKind, k.Name())
+		}
+		seen[k.Name()] = true
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, v := range values {
-		s.settings[k] = v
+		s.settings[k.Name()] = v
 	}
 	return nil
 }
 
+// CreateSetting implements [store.Settings] under the one mutex.
+func (s *Store) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
+	if key == nil {
+		return "", false, errNilSettingKey
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if v, ok := s.settings[key.Name()]; ok {
+		return v, false, nil
+	}
+	s.settings[key.Name()] = value
+	return value, true, nil
+}
+
 // DeleteSettings implements [store.Settings]: every key under the one
 // mutex.
-func (s *Store) DeleteSettings(_ context.Context, keys ...string) error {
+func (s *Store) DeleteSettings(_ context.Context, keys ...store.SettingKey) error {
+	for _, k := range keys {
+		if k == nil {
+			return errNilSettingKey
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, k := range keys {
-		delete(s.settings, k)
+		delete(s.settings, k.Name())
 	}
 	return nil
 }

@@ -414,13 +414,13 @@ func (a *AccessControl) markACLHeld(fabric datatype.FabricIndex, held bool) {
 // state; without persistence a reboot lost it (TC-ACL-2.10 step 9 reboots
 // the DUT and reads the extension back).
 type ACLExtensionPersistence interface {
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // aclExtensionSettingKey is the settings key of one fabric's Extension.
-func aclExtensionSettingKey(fabric datatype.FabricIndex) string {
-	return "access_control.extension." + strconv.Itoa(int(fabric))
+func aclExtensionSettingKey(fabric datatype.FabricIndex) store.Setting {
+	return store.Setting("access_control.extension." + strconv.Itoa(int(fabric)))
 }
 
 // loadExtensions restores the persisted Extension entries, one per fabric

@@ -53,17 +53,17 @@ type settingsRecorder struct {
 	set []string
 }
 
-func (s *settingsRecorder) SetSetting(ctx context.Context, key, value string) error {
+func (s *settingsRecorder) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	s.mu.Lock()
-	s.set = append(s.set, key)
+	s.set = append(s.set, key.Name())
 	s.mu.Unlock()
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *settingsRecorder) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *settingsRecorder) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	s.mu.Lock()
 	for k := range values {
-		s.set = append(s.set, k)
+		s.set = append(s.set, k.Name())
 	}
 	s.mu.Unlock()
 	return s.Port.SetSettings(ctx, values)
@@ -222,10 +222,10 @@ func TestUnitLocalizationStoredParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		key := st.keyEndingIn(t, fmt.Sprintf(".%04x.%04x", unitdef.ClusterID, unitdef.AttrTemperatureUnit))
-		if v, _, err := st.GetSetting(ctx, key); err != nil || v != storedEnum(t, uint64(unitdef.TempUnitFahrenheit)) {
+		if v, _, err := st.GetSetting(ctx, store.Setting(key)); err != nil || v != storedEnum(t, uint64(unitdef.TempUnitFahrenheit)) {
 			t.Fatalf("stored %q (%v), want Fahrenheit's stored form", v, err)
 		}
-		if err := st.SetSetting(ctx, key, storedEnum(t, uint64(unitdef.TempUnitKelvin))); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(key), storedEnum(t, uint64(unitdef.TempUnitKelvin))); err != nil {
 			t.Fatal(err)
 		}
 		log := &restoreWarnings{}
@@ -266,7 +266,7 @@ func TestTimeFormatLocalizationStoredParityMatterJS(t *testing.T) {
 		}
 		hourKey := st.keyEndingIn(t, fmt.Sprintf(".%04x.%04x", tfldef.ClusterID, tfldef.AttrHourFormat))
 		key := strings.TrimSuffix(hourKey, fmt.Sprintf(".%04x", tfldef.AttrHourFormat)) + fmt.Sprintf(".%04x", tfldef.AttrActiveCalendarType)
-		if err := st.SetSetting(ctx, key, storedEnum(t, uint64(tfldef.CalendarTypeBuddhist))); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(key), storedEnum(t, uint64(tfldef.CalendarTypeBuddhist))); err != nil {
 			t.Fatal(err)
 		}
 		log := &restoreWarnings{}

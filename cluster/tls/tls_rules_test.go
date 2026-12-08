@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // mapStore is a Store in memory.
@@ -30,14 +31,14 @@ type mapStore struct {
 	failSet bool
 }
 
-func (s *mapStore) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (s *mapStore) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	value, ok = s.m[key]
+	value, ok = s.m[key.Name()]
 	return value, ok, nil
 }
 
-func (s *mapStore) SetSetting(_ context.Context, key, value string) error {
+func (s *mapStore) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failSet {
@@ -46,7 +47,7 @@ func (s *mapStore) SetSetting(_ context.Context, key, value string) error {
 	if s.m == nil {
 		s.m = map[string]string{}
 	}
-	s.m[key] = value
+	s.m[key.Name()] = value
 	return nil
 }
 

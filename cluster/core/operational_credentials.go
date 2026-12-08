@@ -410,8 +410,8 @@ type StoreFacade interface {
 	// release before the row carried its commit state kept it under two
 	// settings keys, which a start rolls back and clears once
 	// (operational_credentials_pending.go).
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSettings(ctx context.Context, values map[string]string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSettings(ctx context.Context, values map[store.SettingKey]string) error
 }
 
 // Cluster ID + revision per Matter §11.18.

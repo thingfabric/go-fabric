@@ -58,14 +58,14 @@ type p7ExtStore struct {
 	fabrics []mstore.FabricRecord
 }
 
-func (s *p7ExtStore) SetSetting(ctx context.Context, key, value string) error {
+func (s *p7ExtStore) SetSetting(ctx context.Context, key mstore.SettingKey, value string) error {
 	if s.setErr != nil {
 		return s.setErr
 	}
 	return s.settingsACLStore.SetSetting(ctx, key, value)
 }
 
-func (s *p7ExtStore) GetSetting(ctx context.Context, key string) (value string, ok bool, err error) {
+func (s *p7ExtStore) GetSetting(ctx context.Context, key mstore.SettingKey) (value string, ok bool, err error) {
 	if s.getErr != nil {
 		return "", false, s.getErr
 	}

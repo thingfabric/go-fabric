@@ -28,15 +28,15 @@ type faultyCreds struct {
 
 var errFaulty = errors.New("store refused")
 
-func (s *faultyCreds) GetSetting(ctx context.Context, key string) (value string, found bool, err error) {
-	if key == s.readKey && s.failRead.Load() {
+func (s *faultyCreds) GetSetting(ctx context.Context, key store.SettingKey) (value string, found bool, err error) {
+	if key.Name() == s.readKey && s.failRead.Load() {
 		return "", false, errFaulty
 	}
 	return s.Port.GetSetting(ctx, key)
 }
 
-func (s *faultyCreds) SetSetting(ctx context.Context, key, value string) error {
-	if key == s.writeKey && s.failWrite.Load() {
+func (s *faultyCreds) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if key.Name() == s.writeKey && s.failWrite.Load() {
 		return errFaulty
 	}
 	return s.Port.SetSetting(ctx, key, value)
@@ -79,7 +79,7 @@ func (s parkStores) node(t *testing.T, labels *failingLabelReads, keys ...string
 // pendingForget is the store's record of the forgets in progress.
 func (s parkStores) pendingForget(t *testing.T) string {
 	t.Helper()
-	v, _, err := s.creds.Port.GetSetting(t.Context(), "aggregator.forget_pending")
+	v, _, err := s.creds.Port.GetSetting(t.Context(), store.Setting("aggregator.forget_pending"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestParkedErasureRunsEveryRecordedKey(t *testing.T) {
 	}
 	node.SetAfterFailedReassembly(agg, func() {
 		node.SetAfterFailedReassembly(agg, nil)
-		if err := s.creds.Port.SetSetting(ctx, "endpoint_number_reserved.b", `["b","x"]`); err != nil {
+		if err := s.creds.Port.SetSetting(ctx, store.Setting("endpoint_number_reserved.b"), `["b","x"]`); err != nil {
 			t.Error(err)
 		}
 	})
@@ -395,7 +395,7 @@ func TestParkedErasureRunsEveryRecordedKey(t *testing.T) {
 	if rec := s.pendingForget(t); !strings.Contains(rec, `"x"`) {
 		t.Fatalf("forget in progress %q; want x recorded at parking", rec)
 	}
-	if err := s.creds.Port.SetSetting(ctx, "endpoint_number_reserved.b", ""); err != nil {
+	if err := s.creds.Port.SetSetting(ctx, store.Setting("endpoint_number_reserved.b"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := agg.Batch(ctx, func(*node.Batch) error { return nil }); err != nil {

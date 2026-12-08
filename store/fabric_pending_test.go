@@ -78,7 +78,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 		"matter.fabric.9.vid.statement":  "abcd", // no fabric 9: deleted, not moved
 		"matter.fabric.01.vid.statement": "ff",   // not a key the caller builds: stays
 		"matter.fabric.1.vid.other":      "ff",   // likewise
-		store.SettingNodeLabel:           "hall",
+		store.SettingNodeLabel.Name():    "hall",
 	}
 	for k, v := range settings {
 		if _, err := db.ExecContext(ctx, `INSERT INTO matter_settings (key, value) VALUES (?, ?)`, k, v); err != nil {
@@ -123,7 +123,7 @@ func TestUpgradeMovesVIDSettingsIntoFabrics(t *testing.T) {
 		t.Error("a second Upgrade changed fabric 1's VID data")
 	}
 
-	if err := s.SetSetting(ctx, "matter.fabric.1.vid.vvsc", ""); err != nil {
+	if err := s.SetSetting(ctx, store.Setting("matter.fabric.1.vid.vvsc"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Upgrade(ctx, db); err != nil {

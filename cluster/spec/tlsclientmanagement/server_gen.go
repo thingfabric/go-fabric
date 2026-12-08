@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // State is the typed state of the TlsClientManagement cluster: one field per attribute
@@ -214,8 +215,8 @@ func (s *Server) Host() Host {
 // device's StableKey; the node's store (node.Node.Store) is one.
 // Without one they stay in memory (cluster/tls Store).
 type EndpointStore interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Declare is the declaration of the TlsClientManagement cluster on a device:

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // mapSettings is a ca.Settings in memory.
@@ -18,22 +19,22 @@ type mapSettings struct {
 	err error
 }
 
-func (s *mapSettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (s *mapSettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	if s.err != nil {
 		return "", false, s.err
 	}
-	value, ok = s.m[key]
+	value, ok = s.m[key.Name()]
 	return value, ok, nil
 }
 
-func (s *mapSettings) SetSetting(_ context.Context, key, value string) error {
+func (s *mapSettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	if s.err != nil {
 		return s.err
 	}
 	if s.m == nil {
 		s.m = map[string]string{}
 	}
-	s.m[key] = value
+	s.m[key.Name()] = value
 	return nil
 }
 
@@ -53,7 +54,7 @@ func TestSettingStoreOpenCloseOpen(t *testing.T) {
 		if _, err := first.GenerateNOC(first.RootPublicKey(), 1, 1, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := settings.m[ca.DefaultSettingKey]; !ok {
+		if _, ok := settings.m[ca.DefaultSettingKey.Name()]; !ok {
 			t.Fatalf("nothing under %q: %v", ca.DefaultSettingKey, settings.m)
 		}
 		second, err := ca.New(ca.Config{Store: st, IntermediateCA: icac})
@@ -120,7 +121,7 @@ func TestSettingStoreErrors(t *testing.T) {
 	if err := (ca.SettingStore{}).SaveFabric(ca.FabricRecord{}); err == nil {
 		t.Fatal("SaveFabric without Settings")
 	}
-	bad := &mapSettings{m: map[string]string{ca.DefaultSettingKey: "{", ca.DefaultSettingKey + ".fabric": "[]"}}
+	bad := &mapSettings{m: map[string]string{ca.DefaultSettingKey.Name(): "{", (ca.DefaultSettingKey + ".fabric").Name(): "[]"}}
 	if _, _, err := (ca.SettingStore{Settings: bad}).Load(); err == nil {
 		t.Fatal("Load of bad JSON")
 	}

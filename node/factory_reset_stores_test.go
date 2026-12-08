@@ -69,7 +69,7 @@ func TestFactoryResetErasesTheStoresTheNodeUsed(t *testing.T) {
 					t.Fatal(err)
 				}
 				t.Cleanup(func() { _ = n.Stop(context.Background()) })
-				if err := n.Store().SetSetting(ctx, "bs.secret", "kept"); err != nil {
+				if err := n.Store().SetSetting(ctx, store.Setting("bs.secret"), "kept"); err != nil {
 					t.Fatal(err)
 				}
 				if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {
@@ -85,7 +85,7 @@ func TestFactoryResetErasesTheStoresTheNodeUsed(t *testing.T) {
 				if override.credentials {
 					st = creds
 				}
-				if v, ok, err := st.GetSetting(ctx, "bs.secret"); err != nil || ok {
+				if v, ok, err := st.GetSetting(ctx, store.Setting("bs.secret")); err != nil || ok {
 					t.Errorf("credential store after FactoryReset: %q %v %v, want the setting erased", v, ok, err)
 				}
 				epStore := endpoint.Store(sqlitestore.New(db))

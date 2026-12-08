@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // FabricRecord is what a controller keeps of the one fabric it owns, beside
@@ -86,10 +87,12 @@ func (r FabricRecord) clone() FabricRecord {
 }
 
 // Settings is a string key-value store — store.Settings' GetSetting and
-// SetSetting, the table the node keeps its own settings in.
+// SetSetting, the table the node keeps its own settings in. Both of
+// SettingStore's keys are [store.SecretSetting]s: the CA record holds the
+// root (and ICAC) key, the fabric record the IPK and the operational key.
 type Settings interface {
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // SettingStore is a [Store] and a [FabricStore] under keys of a [Settings]
@@ -104,17 +107,19 @@ type SettingStore struct {
 }
 
 // DefaultSettingKey is the key a [SettingStore] with no Key uses.
-const DefaultSettingKey = "controller.ca"
+const DefaultSettingKey store.SecretSetting = "controller.ca"
 
-func (s SettingStore) key() string {
+// key is the settings key the CA record is kept under: Key, or
+// [DefaultSettingKey].
+func (s SettingStore) key() store.SecretSetting {
 	if s.Key == "" {
 		return DefaultSettingKey
 	}
-	return s.Key
+	return store.SecretSetting(s.Key)
 }
 
 // FabricKey is the settings key the fabric record is kept under.
-func (s SettingStore) FabricKey() string { return s.key() + ".fabric" }
+func (s SettingStore) FabricKey() store.SecretSetting { return s.key() + ".fabric" }
 
 // storedJSON is [Stored] with matter.js's field names
 // (CertificateAuthority.ts:448-474).
@@ -157,7 +162,7 @@ func (k *KeyPair) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (s SettingStore) load(key string, into any) (bool, error) {
+func (s SettingStore) load(key store.SecretSetting, into any) (bool, error) {
 	if s.Settings == nil {
 		return false, errors.New("ca: SettingStore without Settings")
 	}
@@ -173,7 +178,7 @@ func (s SettingStore) load(key string, into any) (bool, error) {
 	return true, nil
 }
 
-func (s SettingStore) save(key string, v any) error {
+func (s SettingStore) save(key store.SecretSetting, v any) error {
 	if s.Settings == nil {
 		return errors.New("ca: SettingStore without Settings")
 	}

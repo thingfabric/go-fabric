@@ -53,7 +53,7 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 		if ids, err := nodes.NodeIDs(); err != nil || len(ids) == 0 {
 			t.Fatalf("stored nodes before the erase %v (%v), want the paired one", ids, err)
 		}
-		if _, ok, err := settings.GetSetting(ctx, "controller.ca"); err != nil || !ok {
+		if _, ok, err := settings.GetSetting(ctx, store.SecretSetting("controller.ca")); err != nil || !ok {
 			t.Fatalf("CA material before the erase: ok=%v err=%v", ok, err)
 		}
 		run(c.Erase)
@@ -61,7 +61,7 @@ func TestControllerEraseParityMatterJS(t *testing.T) { //nolint:tparallel // the
 			t.Fatalf("stored nodes after the erase %v (%v), want none", ids, err)
 		}
 		for _, key := range []string{"controller.ca", "controller.ca.fabric"} {
-			if _, ok, err := settings.GetSetting(ctx, key); err != nil || ok {
+			if _, ok, err := settings.GetSetting(ctx, store.SecretSetting(key)); err != nil || ok {
 				t.Fatalf("%s after the erase: ok=%v err=%v", key, ok, err)
 			}
 		}

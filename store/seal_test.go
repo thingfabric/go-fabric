@@ -10,9 +10,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -92,9 +90,9 @@ func writeSecrets(t *testing.T, s *store.Store) sealedSecrets {
 	}))
 	must("ReplaceICDRegistrations", s.ReplaceICDRegistrations(ctx, idx, []store.ICDRegistration{{CheckInNodeID: 7, MonitoredSubject: 8, Key: sec["icd key"]}}))
 	must("SaveDoorLockAuth", s.SaveDoorLockAuth(ctx, "lock", store.DoorLockAuth{Credentials: []store.DoorLockCredential{{Type: 1, Index: 1, Data: sec["door lock data"]}}}))
-	must("SetSetting wifi", s.SetSetting(ctx, "netcomm.wifi.networks", `[{"ssid":"home","credentials":"`+string(sec["wifi passphrase"])+`"}]`))
-	must("SetSetting joint fabric", s.SetSetting(ctx, "jointfabric.datastore:anchor", `{"groupKeySets":[{"epochKey0":"`+string(sec["joint fabric key"])+`"}]}`))
-	must("SetSettings door lock key", s.SetSettings(ctx, map[string]string{store.SettingDoorLockCredentialKey: string(sec["door lock key"]), "plain": "v"}))
+	must("SetSetting wifi", s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), `[{"ssid":"home","credentials":"`+string(sec["wifi passphrase"])+`"}]`))
+	must("SetSetting joint fabric", s.SetSetting(ctx, store.SecretSetting("jointfabric.datastore:anchor"), `{"groupKeySets":[{"epochKey0":"`+string(sec["joint fabric key"])+`"}]}`))
+	must("SetSettings door lock key", s.SetSettings(ctx, map[store.SettingKey]string{store.SettingDoorLockCredentialKey: string(sec["door lock key"]), store.Setting("plain"): "v"}))
 
 	must("UpdateFabricCredentials 2", s.UpdateFabricCredentials(ctx, idx, store.FabricCredentials{NOC: []byte{2}, PrivateKey: sec["key 2"], NodeID: 9}))
 	must("CommitFabric", s.CommitFabric(ctx, idx))
@@ -149,16 +147,16 @@ func checkSecretsRead(t *testing.T, s *store.Store, w sealedSecrets) {
 	if auth, _, err := s.LoadDoorLockAuth(ctx, "lock"); err != nil || len(auth.Credentials) != 1 || !bytes.Equal(auth.Credentials[0].Data, sec["door lock data"]) {
 		t.Errorf("LoadDoorLockAuth = %+v, %v", auth, err)
 	}
-	if v, ok, err := s.GetSetting(ctx, "netcomm.wifi.networks"); err != nil || !ok || !strings.Contains(v, string(sec["wifi passphrase"])) {
+	if v, ok, err := s.GetSetting(ctx, store.SecretSetting("netcomm.wifi.networks")); err != nil || !ok || !strings.Contains(v, string(sec["wifi passphrase"])) {
 		t.Errorf("GetSetting wifi = %q, %v, %v", v, ok, err)
 	}
 	if v, ok, err := s.GetSetting(ctx, store.SettingDoorLockCredentialKey); err != nil || !ok || v != string(sec["door lock key"]) {
 		t.Errorf("GetSetting door lock key = %q, %v, %v", v, ok, err)
 	}
-	if v, ok, err := s.GetSetting(ctx, "plain"); err != nil || !ok || v != "v" {
+	if v, ok, err := s.GetSetting(ctx, store.Setting("plain")); err != nil || !ok || v != "v" {
 		t.Errorf("GetSetting plain = %q, %v, %v", v, ok, err)
 	}
-	if v, ok, err := s.GetSetting(ctx, "jointfabric.datastore:anchor"); err != nil || !ok || !strings.Contains(v, string(sec["joint fabric key"])) {
+	if v, ok, err := s.GetSetting(ctx, store.SecretSetting("jointfabric.datastore:anchor")); err != nil || !ok || !strings.Contains(v, string(sec["joint fabric key"])) {
 		t.Errorf("GetSetting joint fabric = %q, %v, %v", v, ok, err)
 	}
 }
@@ -269,10 +267,10 @@ func TestSealedStoreWrongKeyOrNoSealer(t *testing.T) {
 		if _, _, err := st.LoadDoorLockAuth(ctx, "lock"); err == nil {
 			t.Errorf("%s: LoadDoorLockAuth opened", name)
 		}
-		if v, _, err := st.GetSetting(ctx, "netcomm.wifi.networks"); err == nil {
+		if v, _, err := st.GetSetting(ctx, store.SecretSetting("netcomm.wifi.networks")); err == nil {
 			t.Errorf("%s: GetSetting wifi = %q", name, v)
 		}
-		if v, ok, err := st.GetSetting(ctx, "plain"); err != nil || !ok || v != "v" {
+		if v, ok, err := st.GetSetting(ctx, store.Setting("plain")); err != nil || !ok || v != "v" {
 			t.Errorf("%s: a setting that is no secret: %q, %v, %v", name, v, ok, err)
 		}
 	}
@@ -341,7 +339,7 @@ SET private_key = (SELECT private_key FROM matter_node_identities WHERE fabric_i
 	if id, err := s.GetIdentity(ctx, idx[1]); err == nil {
 		t.Errorf("a key moved to another column opened: %x", id.IPK)
 	}
-	if err := s.SetSetting(ctx, "netcomm.wifi.networks", "[]"); err != nil {
+	if err := s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO matter_settings (key, value, sealed)
@@ -547,49 +545,6 @@ func TestSealedStoreContract(t *testing.T) {
 	})
 }
 
-// TestSealedSettingsNameTheirSources: the setting keys the store seals by
-// name are cluster/core's and cluster/jointfabric's unexported constants,
-// copied; this holds the copies to their source.
-func TestSealedSettingsNameTheirSources(t *testing.T) {
-	t.Parallel()
-	for file, decl := range map[string]string{
-		"core/network_commissioning_wifi.go":      `const wifiNetworksKey = "netcomm.wifi.networks"`,
-		"core/operational_credentials_pending.go": `const pendingNOCSettingKey = "operational_credentials.pending_noc"`,
-		"jointfabric/datastore.go":                `const settingPrefix = "jointfabric.datastore:"`,
-	} {
-		b, err := os.ReadFile(filepath.Join("..", "cluster", filepath.FromSlash(file)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Contains(b, []byte(decl)) {
-			t.Errorf("cluster/%s no longer declares %s: update store's sealedSettings", file, decl)
-		}
-	}
-	b, err := os.ReadFile(filepath.Join("..", "cluster", "core", "operational_credentials_pending.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(b, []byte(`const pendingNOCUpdateSettingKey = "operational_credentials.pending_noc_update"`)) {
-		t.Error("cluster/core no longer declares pendingNOCUpdateSettingKey as the store seals it")
-	}
-	b, err = os.ReadFile(filepath.Join("..", "controller", "ca", "persist.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, decl := range []string{`const DefaultSettingKey = "controller.ca"`, `func (s SettingStore) FabricKey() string { return s.key() + ".fabric" }`} {
-		if !bytes.Contains(b, []byte(decl)) {
-			t.Errorf("controller/ca no longer declares %s: update store's sealedSettings", decl)
-		}
-	}
-	b, err = os.ReadFile(filepath.Join("..", "node", "node.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !regexp.MustCompile(`settingRotatingIDUniqueID\s+= "commissioning\.rotating_device_id\.unique_id"`).Match(b) {
-		t.Error("node no longer declares settingRotatingIDUniqueID as the store seals it")
-	}
-}
-
 // failingSealer seals with an AES-GCM sealer until fail is set, then
 // refuses every Seal and Open.
 type failingSealer struct {
@@ -639,8 +594,8 @@ func TestSealerErrorFailsTheWrite(t *testing.T) {
 		}),
 		"ReplaceICDRegistrations": s.ReplaceICDRegistrations(ctx, w.fabric, []store.ICDRegistration{{CheckInNodeID: 1, MonitoredSubject: 1, Key: []byte{7}}}),
 		"SaveDoorLockAuth":        s.SaveDoorLockAuth(ctx, "lock", store.DoorLockAuth{Credentials: []store.DoorLockCredential{{Type: 1, Index: 1, Data: []byte{7}}}}),
-		"SetSetting":              s.SetSetting(ctx, "netcomm.wifi.networks", "[]"),
-		"SetSettings":             s.SetSettings(ctx, map[string]string{store.SettingDoorLockCredentialKey: "00"}),
+		"SetSetting":              s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]"),
+		"SetSettings":             s.SetSettings(ctx, map[store.SettingKey]string{store.SettingDoorLockCredentialKey: "00"}),
 	} {
 		if !errors.Is(err, errSealerDown) {
 			t.Errorf("%s with a failing sealer = %v, want its error", name, err)
@@ -714,7 +669,7 @@ func TestSealedStoreRefusesClearRows(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE matter_settings SET sealed = 0 WHERE key = 'netcomm.wifi.networks'`); err != nil {
 		t.Fatal(err)
 	}
-	if v, _, err := s.GetSetting(ctx, "netcomm.wifi.networks"); !errors.Is(err, store.ErrUnseal) {
+	if v, _, err := s.GetSetting(ctx, store.SecretSetting("netcomm.wifi.networks")); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("GetSetting of a flipped mark = %q, %v; want ErrUnseal", v, err)
 	}
 
@@ -724,6 +679,11 @@ func TestSealedStoreRefusesClearRows(t *testing.T) {
 	sealed := sealedOver(t, other)
 	pw := writeSecrets(t, sealed)
 	if _, err := other.ExecContext(ctx, `DELETE FROM matter_settings WHERE key = ?`, store.SettingSealCanary); err != nil {
+		t.Fatal(err)
+	}
+	// A store without the sealer never writes over a sealed setting row
+	// (TestSettingRowIsTheTruth): the row is deleted first.
+	if _, err := other.ExecContext(ctx, `DELETE FROM matter_settings WHERE key = ?`, store.SettingDoorLockCredentialKey.Name()); err != nil {
 		t.Fatal(err)
 	}
 	unsealed := store.New(other)
@@ -747,7 +707,7 @@ func TestSealedStoreRefusesClearRows(t *testing.T) {
 	if _, err := sealed.GetResumptionByID(ctx, bytes.Repeat([]byte{0xab}, 16)); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("a planted resumption record = %v; want ErrUnseal", err)
 	}
-	if v, ok, err := sealed.GetSetting(ctx, "plain"); err != nil || !ok || v != "v" {
+	if v, ok, err := sealed.GetSetting(ctx, store.Setting("plain")); err != nil || !ok || v != "v" {
 		t.Errorf("a setting that is no secret under the sealer = %q, %v, %v", v, ok, err)
 	}
 	// A planted clear identity row with a pending update is refused by the
@@ -1001,7 +961,9 @@ func TestNewSealedChecksTheKey(t *testing.T) {
 		"door lock credential": func(s *store.Store) error {
 			return s.SaveDoorLockAuth(ctx, "lock", store.DoorLockAuth{Credentials: []store.DoorLockCredential{{Type: 1, Index: 1, Data: randomSecret(24)}}})
 		},
-		"setting": func(s *store.Store) error { return s.SetSetting(ctx, "netcomm.wifi.networks", "[]") },
+		"setting": func(s *store.Store) error {
+			return s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), "[]")
+		},
 	} {
 		db := openTestDB(t)
 		s, err := store.NewSealed(ctx, db, testSealer(t, 1))
@@ -1034,7 +996,7 @@ func TestNewSealedChecksTheKey(t *testing.T) {
 	if _, err := store.NewSealed(ctx, db, testSealer(t, 2)); !errors.Is(err, store.ErrUnseal) {
 		t.Fatalf("NewSealed under another key = %v, want ErrUnseal", err)
 	}
-	if v, ok, err := store.New(db).GetSetting(ctx, "netcomm.wifi.networks"); err != nil || !ok || v != "[]" {
+	if v, ok, err := store.New(db).GetSetting(ctx, store.SecretSetting("netcomm.wifi.networks")); err != nil || !ok || v != "[]" {
 		t.Errorf("the clear row after a refused NewSealed: %q %v %v; want it clear and unchanged", v, ok, err)
 	}
 }

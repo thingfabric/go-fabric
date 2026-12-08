@@ -744,12 +744,13 @@ func (n *Node) advertisement() (bridge.CommissioningAdvertisement, error) {
 }
 
 // The Rotating Device Identifier's two values in the node's store: the
-// unique id (hex, drawn once) as a setting — sealed under store.NewSealed
-// (store's sealedSettings holds a copy of the key) — and the lifetime
+// unique id (hex, drawn once) as a secret setting — sealed under
+// store.NewSealed: whoever reads it computes every RI the node
+// advertises — and the lifetime
 // counter as a metadata counter ([Commissioning].RotatingDeviceID).
 const (
-	settingRotatingIDUniqueID          = "commissioning.rotating_device_id.unique_id"
-	metadataKeyRotatingLifetimeCounter = "rotating_device_id_lifetime_counter"
+	settingRotatingIDUniqueID          store.SecretSetting = "commissioning.rotating_device_id.unique_id"
+	metadataKeyRotatingLifetimeCounter                     = "rotating_device_id_lifetime_counter"
 )
 
 // rotatingDeviceID is the source of the commissionable record's RI. Follows

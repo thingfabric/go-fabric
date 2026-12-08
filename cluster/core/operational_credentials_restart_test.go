@@ -32,8 +32,8 @@ import (
 // store, its settings, and the tables a revert must empty.
 type restartStore interface {
 	core.StoreFacade
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key mstore.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key mstore.SettingKey, value string) error
 	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
 	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.ACLEntry, error)
 	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]mstore.GroupKeySet, error)
@@ -81,7 +81,7 @@ func (c *crashingStore) write(fn func() error) error {
 	return fn()
 }
 
-func (c *crashingStore) SetSetting(ctx context.Context, key, value string) error {
+func (c *crashingStore) SetSetting(ctx context.Context, key mstore.SettingKey, value string) error {
 	return c.write(func() error { return c.restartStore.SetSetting(ctx, key, value) })
 }
 
@@ -141,7 +141,7 @@ func (c *crashingStore) RollbackFabric(ctx context.Context, fabricIndex datatype
 	return was, err
 }
 
-func (c *crashingStore) SetSettings(ctx context.Context, values map[string]string) error {
+func (c *crashingStore) SetSettings(ctx context.Context, values map[mstore.SettingKey]string) error {
 	return c.write(func() error { return c.restartStore.SetSettings(ctx, values) })
 }
 
@@ -460,7 +460,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.SetSetting(context.Background(), key, string(b)); err != nil {
+		if err := st.SetSetting(context.Background(), mstore.SecretSetting(key), string(b)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -492,7 +492,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			if rb := oc.RolledBackFabrics(); len(rb) != 1 || rb[0].FabricIndex != fab.FabricIndex {
 				t.Fatalf("RolledBackFabrics = %+v, want fabric %d", rb, fab.FabricIndex)
 			}
-			if v, _, _ := st.GetSetting(ctx, addKey); v != "" {
+			if v, _, _ := st.GetSetting(ctx, mstore.Setting(addKey)); v != "" {
 				t.Fatalf("the start left the legacy marker %s", v)
 			}
 		})
@@ -536,7 +536,7 @@ func TestOpcreds_LegacyMarkerRolledBackAtStart(t *testing.T) {
 			if !bytes.Equal(after.NOC, before.NOC) || got.NodeID != fab.NodeID {
 				t.Fatalf("after the start: node 0x%X, NOC restored %v; want node 0x%X and the replaced NOC", got.NodeID, bytes.Equal(after.NOC, before.NOC), fab.NodeID)
 			}
-			if v, _, _ := st.GetSetting(ctx, updateKey); v != "" {
+			if v, _, _ := st.GetSetting(ctx, mstore.Setting(updateKey)); v != "" {
 				t.Fatalf("the start left the legacy marker %s", v)
 			}
 		})

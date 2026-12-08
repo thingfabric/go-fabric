@@ -111,7 +111,8 @@ that file is the host's (`store.Scrub`).
 of the table above, the ICD keys, DoorLock credential data (over the lock's
 own encryption), the two sealing keys, the pending-NOC settings of a
 release before v8 and the JointFabricDatastore record (settings under
-`jointfabric.datastore:`, which carry the joint fabric's group key sets),
+`jointfabric.datastore:`, which carry the joint fabric's group key sets) —
+every setting whose key is a `store.SecretSetting`, a host's own included —
 under a `store.Sealer` the host supplies; `store.NewAESGCMSealer(key)` is
 the standard-library one (AES-256-GCM, a random nonce per value, a 32-byte
 key). The key must live outside the database — a file of its own, the

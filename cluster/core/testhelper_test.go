@@ -71,25 +71,25 @@ func newFakeStore() *fakeStore {
 	}
 }
 
-func (f *fakeStore) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (f *fakeStore) GetSetting(_ context.Context, key mstore.SettingKey) (value string, ok bool, err error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	value, ok = f.settings[key]
+	value, ok = f.settings[key.Name()]
 	return value, ok, nil
 }
 
-func (f *fakeStore) SetSetting(_ context.Context, key, value string) error {
+func (f *fakeStore) SetSetting(_ context.Context, key mstore.SettingKey, value string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.settings[key] = value
+	f.settings[key.Name()] = value
 	return nil
 }
 
-func (f *fakeStore) SetSettings(_ context.Context, values map[string]string) error {
+func (f *fakeStore) SetSettings(_ context.Context, values map[mstore.SettingKey]string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for k, v := range values {
-		f.settings[k] = v
+		f.settings[k.Name()] = v
 	}
 	return nil
 }

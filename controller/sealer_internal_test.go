@@ -122,7 +122,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 		t.Errorf("a store without the sealer reads the resumption record: %v, want store.ErrNoSealer", err)
 	}
 	for _, key := range []string{"controller.ca", "controller.ca.fabric"} {
-		if _, _, err := plain.GetSetting(ctx, key); !errors.Is(err, store.ErrNoSealer) {
+		if _, _, err := plain.GetSetting(ctx, store.SecretSetting(key)); !errors.Is(err, store.ErrNoSealer) {
 			t.Errorf("a store without the sealer reads %s: %v, want store.ErrNoSealer", key, err)
 		}
 	}
@@ -189,7 +189,7 @@ func TestSealerSealsAClearControllerDatabase(t *testing.T) {
 	if err := c.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := store.New(db).GetSetting(ctx, "controller.ca"); err != nil || !ok || !bytes.Contains([]byte(v), []byte(`"privateKey"`)) {
+	if v, ok, err := store.New(db).GetSetting(ctx, store.SecretSetting("controller.ca")); err != nil || !ok || !bytes.Contains([]byte(v), []byte(`"privateKey"`)) {
 		t.Fatalf("the clear database's CA: ok %v, %v; want the CA with its key in clear", ok, err)
 	}
 
@@ -204,7 +204,7 @@ func TestSealerSealsAClearControllerDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	noClearSecret(t, path, "a clear database sealed on the way in", []byte(keptCode))
-	if _, _, err := store.New(db).GetSetting(ctx, "controller.ca"); !errors.Is(err, store.ErrNoSealer) {
+	if _, _, err := store.New(db).GetSetting(ctx, store.SecretSetting("controller.ca")); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("the CA after the sealing: %v, want store.ErrNoSealer without the sealer", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -202,16 +203,16 @@ type flakySettings struct {
 	fail   bool
 }
 
-func (f *flakySettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
-	value, ok = f.values[key]
+func (f *flakySettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	value, ok = f.values[key.Name()]
 	return value, ok, nil
 }
 
-func (f *flakySettings) SetSetting(_ context.Context, key, value string) error {
+func (f *flakySettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	if f.fail {
 		return errors.New("settings unavailable")
 	}
-	f.values[key] = value
+	f.values[key.Name()] = value
 	return nil
 }
 

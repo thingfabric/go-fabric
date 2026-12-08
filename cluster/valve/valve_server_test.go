@@ -186,7 +186,7 @@ func TestServer_UnknownAttributeMatchesSiblingServers(t *testing.T) {
 	}{
 		"valve":          mustServer(valve.New(valve.Config{Source: fullyObservedHost()})),
 		"closurecontrol": mustServer(closure.NewControl(closure.ControlConfig{})),
-		"doorlock":       mustServer(lock.New(lock.Config{})),
+		"doorlock":       mustServer(lock.New(context.Background(), lock.Config{})),
 	}
 	for name, srv := range servers {
 		value, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unknown)

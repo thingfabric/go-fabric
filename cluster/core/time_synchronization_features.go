@@ -265,7 +265,7 @@ func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bo
 	if t.cfg.Store == nil {
 		return false
 	}
-	raw, ok, err := t.cfg.Store.GetSetting(ctx, key)
+	raw, ok, err := t.cfg.Store.GetSetting(ctx, store.Setting(key))
 	if err != nil {
 		t.logger().Warn("matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
 		return false
@@ -289,7 +289,7 @@ func (t *TimeSynchronization) save(ctx context.Context, key string, v any) error
 	if err != nil {
 		return err
 	}
-	return t.cfg.Store.SetSetting(ctx, key, string(raw))
+	return t.cfg.Store.SetSetting(ctx, store.Setting(key), string(raw))
 }
 
 // emit emits one of the cluster's events on the root endpoint, as chip's

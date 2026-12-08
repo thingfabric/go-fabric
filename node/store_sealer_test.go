@@ -32,7 +32,7 @@ func TestStoreSealerSealsTheBuiltStore(t *testing.T) {
 	cfg := minimalConfig(db)
 	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Sealer = sealer })
 	n := newNode(t, cfg)
-	const sealedKey = "netcomm.wifi.networks" // a sealed setting (store/seal.go isSealedSetting)
+	const sealedKey store.SecretSetting = "netcomm.wifi.networks" // a secret setting (cluster/core wifiNetworksKey)
 	if err := n.Store().SetSetting(ctx, sealedKey, "[]"); err != nil {
 		t.Fatal(err)
 	}

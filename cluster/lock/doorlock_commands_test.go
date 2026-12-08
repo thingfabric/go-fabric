@@ -28,7 +28,7 @@ func newLocal(t *testing.T, edit func(*lock.Config)) (*lock.DoorLockServer, *fak
 	if edit != nil {
 		edit(&cfg)
 	}
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

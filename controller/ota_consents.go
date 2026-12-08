@@ -42,7 +42,7 @@ type otaConsents struct{ st *store.Store }
 
 // Load implements [softwareupdate.ConsentStore].
 func (o otaConsents) Load(ctx context.Context) ([]softwareupdate.StoredConsent, error) {
-	v, ok, err := o.st.GetSetting(ctx, otaConsentsKey)
+	v, ok, err := o.st.GetSetting(ctx, store.Setting(otaConsentsKey))
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (o otaConsents) Load(ctx context.Context) ([]softwareupdate.StoredConsent, 
 // key.
 func (o otaConsents) Save(ctx context.Context, consents []softwareupdate.StoredConsent) error {
 	if len(consents) == 0 {
-		return o.st.DeleteSettings(ctx, otaConsentsKey)
+		return o.st.DeleteSettings(ctx, store.Setting(otaConsentsKey))
 	}
 	recs := make([]otaConsentRecord, 0, len(consents))
 	for _, c := range consents {
@@ -83,5 +83,5 @@ func (o otaConsents) Save(ctx context.Context, consents []softwareupdate.StoredC
 	if err != nil {
 		return fmt.Errorf("controller: OTA consents: %w", err)
 	}
-	return o.st.SetSetting(ctx, otaConsentsKey, string(b))
+	return o.st.SetSetting(ctx, store.Setting(otaConsentsKey), string(b))
 }

@@ -145,14 +145,14 @@ type flakySettings struct {
 	writes  int
 }
 
-func (s *flakySettings) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (s *flakySettings) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	if s.readErr != nil {
 		return "", false, s.readErr
 	}
 	return s.value, s.value != "", nil
 }
 
-func (s *flakySettings) SetSetting(context.Context, string, string) error {
+func (s *flakySettings) SetSetting(context.Context, store.SettingKey, string) error {
 	s.writes++
 	return nil
 }

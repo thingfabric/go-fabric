@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -134,13 +135,13 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 	// A re-add of rm releases its reservation: the row is deleted, not
 	// blanked, and rm is served again with its number.
 	const rmRow = "endpoint_number_reserved.rm"
-	if v, ok, err := creds.GetSetting(ctx, rmRow); err != nil || !ok || v == "" {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(rmRow)); err != nil || !ok || v == "" {
 		t.Fatalf("rm's reservation row before the re-add: %q, %v, %v; want a tree", v, ok, err)
 	}
 	if err := agg2.Add(ctx, kitLight(t, "rm")); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := creds.GetSetting(ctx, rmRow); err != nil || ok {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(rmRow)); err != nil || ok {
 		t.Fatalf("rm's reservation row after the re-add: %q, %v, %v; want it deleted", v, ok, err)
 	}
 	if id, _ := servedNumberOf(n2, "rm"); id != rmID {
@@ -217,7 +218,7 @@ func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"X", "p1", "p2", "p3"} {
-		if v, ok, err := creds.GetSetting(ctx, "endpoint_number_reserved."+k); err != nil || ok {
+		if v, ok, err := creds.GetSetting(ctx, store.Setting("endpoint_number_reserved."+k)); err != nil || ok {
 			t.Fatalf("reservation row of %s after the Add of X: %q, %v, %v; want it deleted", k, v, ok, err)
 		}
 	}

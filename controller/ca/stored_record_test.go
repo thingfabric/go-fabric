@@ -103,17 +103,17 @@ func TestSettingStoreKeepsAPartialICAC(t *testing.T) {
 	}
 	for _, field := range []string{"icacCertId", "icacKeyPair"} {
 		var j map[string]any
-		if err := json.Unmarshal([]byte(settings.m[ca.DefaultSettingKey]), &j); err != nil {
+		if err := json.Unmarshal([]byte(settings.m[ca.DefaultSettingKey.Name()]), &j); err != nil {
 			t.Fatal(err)
 		}
 		delete(j, field)
 		b, _ := json.Marshal(j)
 		damaged := string(b)
-		settings.m[ca.DefaultSettingKey] = damaged
+		settings.m[ca.DefaultSettingKey.Name()] = damaged
 		if _, err := ca.New(ca.Config{Store: st, DetectIntermediateCA: true}); !errors.Is(err, ca.ErrConfig) {
 			t.Fatalf("%s lost: New = %v, want ErrConfig", field, err)
 		}
-		if settings.m[ca.DefaultSettingKey] != damaged {
+		if settings.m[ca.DefaultSettingKey.Name()] != damaged {
 			t.Fatalf("%s lost: the stored record changed", field)
 		}
 	}
@@ -127,11 +127,11 @@ func TestUnparseableStoredRecordIsErrConfig(t *testing.T) {
 	t.Parallel()
 	t.Run("JSON", func(t *testing.T) {
 		t.Parallel()
-		settings := &mapSettings{m: map[string]string{ca.DefaultSettingKey: "{not json"}}
+		settings := &mapSettings{m: map[string]string{ca.DefaultSettingKey.Name(): "{not json"}}
 		if _, err := ca.New(ca.Config{Store: ca.SettingStore{Settings: settings}}); !errors.Is(err, ca.ErrConfig) {
 			t.Fatalf("New = %v, want ErrConfig", err)
 		}
-		if settings.m[ca.DefaultSettingKey] != "{not json" {
+		if settings.m[ca.DefaultSettingKey.Name()] != "{not json" {
 			t.Fatal("the stored record changed")
 		}
 	})

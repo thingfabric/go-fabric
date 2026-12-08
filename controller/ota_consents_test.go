@@ -55,7 +55,7 @@ func TestOTAConsentSurvivesAControllerRestart(t *testing.T) {
 	}
 	run(first.Close)
 	settings := store.New(cfg.DB)
-	if _, ok, err := settings.GetSetting(t.Context(), "controller.ota.consents"); err != nil || !ok {
+	if _, ok, err := settings.GetSetting(t.Context(), store.Setting("controller.ota.consents")); err != nil || !ok {
 		t.Fatalf("the consent is not in the database: ok=%v err=%v", ok, err)
 	}
 
@@ -67,7 +67,7 @@ func TestOTAConsentSurvivesAControllerRestart(t *testing.T) {
 		t.Fatal("the restarted controller holds no consent to version 2")
 	}
 	run(c.Erase)
-	if _, ok, err := settings.GetSetting(t.Context(), "controller.ota.consents"); err != nil || ok {
+	if _, ok, err := settings.GetSetting(t.Context(), store.Setting("controller.ota.consents")); err != nil || ok {
 		t.Fatalf("the consent outlived Erase: ok=%v err=%v", ok, err)
 	}
 }

@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -302,7 +303,7 @@ func (c *demoCamera) attach(ctx context.Context, st settings) {
 	defer c.mu.Unlock()
 	c.st = st
 	c.life = ctx
-	v, ok, err := st.GetSetting(ctx, cameraStateSetting)
+	v, ok, err := st.GetSetting(ctx, store.Setting(cameraStateSetting))
 	if err != nil {
 		c.keepUnreadLocked(fmt.Errorf("read %s: %w", cameraStateSetting, err))
 		return
@@ -382,7 +383,7 @@ func (c *demoCamera) persist() {
 	if err != nil {
 		return
 	}
-	if err := st.SetSetting(context.Background(), cameraStateSetting, string(data)); err != nil {
+	if err := st.SetSetting(context.Background(), store.Setting(cameraStateSetting), string(data)); err != nil {
 		c.logger.Warn("camerasim.persist", slog.Any("err", err))
 	}
 }

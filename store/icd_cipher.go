@@ -25,7 +25,7 @@ import (
 // the sealed data). matter.js keeps the ICD keys as nonvolatile behaviour
 // state in clear (IcdManagementServer.ts:787-791 at db91886c); the store
 // seals them (ADR 0029). In memory, [ICDRegistration].Key stays clear.
-const SettingICDKey = "icd_management.key" //nolint:gosec // the name of a settings key, not a credential
+const SettingICDKey SecretSetting = "icd_management.key" //nolint:gosec // the name of a settings key, not a credential
 
 // icdKeySize is the ICDToken's and the at-rest key's size.
 const icdKeySize = 16
@@ -54,7 +54,7 @@ func (s *Store) icdAEAD(ctx context.Context, q sqlExecQuerier) (cipher.AEAD, err
 	if !ok {
 		key := make([]byte, icdKeySize)
 		_, _ = rand.Read(key) // crypto/rand.Read never fails
-		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO matter_settings (key, value) VALUES (?, ?)`, SettingICDKey, hex.EncodeToString(key)); err != nil {
+		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO matter_settings (key, value) VALUES (?, ?)`, SettingICDKey.Name(), hex.EncodeToString(key)); err != nil {
 			return nil, fmt.Errorf("store: icd key: %w", err)
 		}
 		switch v, ok, err = read(); {

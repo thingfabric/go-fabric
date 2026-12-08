@@ -188,7 +188,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := "nonvolatile.thermo.0201.0012"
-	if v, _, err := mem.GetSetting(ctx, key); err != nil || v != "" {
+	if v, _, err := mem.GetSetting(ctx, store.Setting(key)); err != nil || v != "" {
 		t.Errorf("stored %q (%v) after the forgotten device's change, want none", v, err)
 	}
 }
@@ -227,7 +227,7 @@ func nvServedAsNew(t *testing.T, n *node.Node, st store.Settings, heat, labels s
 		t.Errorf("LabelList %s after Forget and Add, want the new device's %s", got, labels)
 	}
 	for _, key := range []string{"nonvolatile.thermo.0201.0012", "bridged_user_label.thermo"} {
-		if v, _, err := st.GetSetting(t.Context(), key); err != nil || v != "" {
+		if v, _, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || v != "" {
 			t.Errorf("%s holds %q (%v) after Forget and Add", key, v, err)
 		}
 	}
@@ -318,7 +318,7 @@ func TestNonVolatileChangeOwedWhileTheStoreRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := "nonvolatile.thermo.0201.0012"
-	if v, ok, err := st.GetSetting(t.Context(), key); err != nil || !ok || v != nvStoredTLV(t, int64(2200)) {
+	if v, ok, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || !ok || v != nvStoredTLV(t, int64(2200)) {
 		t.Errorf("stored %q (found %v, %v) after the stop, want 2200's TLV %q", v, ok, err, nvStoredTLV(t, int64(2200)))
 	}
 }
@@ -354,7 +354,7 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 	if err := n.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := mem.GetSetting(t.Context(), "nonvolatile.@0.0202.0000"); err != nil || ok {
+	if v, ok, err := mem.GetSetting(t.Context(), store.Setting("nonvolatile.@0.0202.0000")); err != nil || ok {
 		t.Errorf("a key was stored for the host's root server: %q (found %v, %v)", v, ok, err)
 	}
 	c.RootServers = []contract.ClusterServer{hostFan(t)}
@@ -473,10 +473,10 @@ type recordingSettings struct {
 	writes []string
 }
 
-func (s *recordingSettings) SetSetting(ctx context.Context, key, value string) error {
-	if strings.HasPrefix(key, s.prefix) {
+func (s *recordingSettings) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if strings.HasPrefix(key.Name(), s.prefix) {
 		s.mu.Lock()
-		s.writes = append(s.writes, key+"="+value)
+		s.writes = append(s.writes, key.Name()+"="+value)
 		s.mu.Unlock()
 	}
 	return s.Port.SetSetting(ctx, key, value)
@@ -533,10 +533,10 @@ type readCountingStore struct {
 	read     []string
 }
 
-func (s *readCountingStore) GetSetting(ctx context.Context, key string) (value string, found bool, err error) {
+func (s *readCountingStore) GetSetting(ctx context.Context, key store.SettingKey) (value string, found bool, err error) {
 	if s.counting.Load() {
 		s.mu.Lock()
-		s.read = append(s.read, key)
+		s.read = append(s.read, key.Name())
 		s.mu.Unlock()
 	}
 	return s.Port.GetSetting(ctx, key)
@@ -562,12 +562,12 @@ func TestForgetErasesEveryKeyedRoot(t *testing.T) {
 	if s := dispatchWrite(t, n, attrPath(ep, bdbi, nodeLabel), "written"); s != im.StatusSuccess {
 		t.Fatalf("NodeLabel write: %v", s)
 	}
-	keyed := map[string]string{
-		"bridged_node_label.thermo":            "written",
-		"bridged_configuration_version.thermo": "7",
-		"scenes.thermo":                        `[{"FabricIndex":1,"GroupID":1,"SceneID":1}]`,
-		"binding.thermo":                       `[{"node":5,"fabricIndex":1}]`,
-		"bridged_surface_digest.thermo":        `{"digest":"00"}`,
+	keyed := map[store.SettingKey]string{
+		store.Setting("bridged_node_label.thermo"):            "written",
+		store.Setting("bridged_configuration_version.thermo"): "7",
+		store.Setting("scenes.thermo"):                        `[{"FabricIndex":1,"GroupID":1,"SceneID":1}]`,
+		store.Setting("binding.thermo"):                       `[{"node":5,"fabricIndex":1}]`,
+		store.Setting("bridged_surface_digest.thermo"):        `{"digest":"00"}`,
 	}
 	if err := st.SetSettings(ctx, keyed); err != nil {
 		t.Fatal(err)
@@ -611,15 +611,15 @@ type writeCountingStore struct {
 	writes atomic.Int32
 }
 
-func (s *writeCountingStore) SetSetting(ctx context.Context, key, value string) error {
-	if key == s.key {
+func (s *writeCountingStore) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if key.Name() == s.key {
 		s.writes.Add(1)
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *writeCountingStore) SetSettings(ctx context.Context, values map[string]string) error {
-	if _, ok := values[s.key]; ok {
+func (s *writeCountingStore) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
+	if _, ok := values[store.Setting(s.key)]; ok {
 		s.writes.Add(1)
 	}
 	return s.Port.SetSettings(ctx, values)
@@ -644,7 +644,7 @@ func TestNonVolatileWriteOfTheStoredValueStoresNothing(t *testing.T) {
 	if w := st.writes.Load(); w != 1 {
 		t.Errorf("the store took %d writes of the key for two equal writes; want 1", w)
 	}
-	if v, ok, err := st.GetSetting(t.Context(), st.key); err != nil || !ok || v != nvStoredTLV(t, int64(2100)) {
+	if v, ok, err := st.GetSetting(t.Context(), store.Setting(st.key)); err != nil || !ok || v != nvStoredTLV(t, int64(2100)) {
 		t.Errorf("stored %q (found %v, %v); want 2100's TLV", v, ok, err)
 	}
 }
@@ -671,13 +671,13 @@ func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	if w := st.writes.Load(); w != 0 {
 		t.Errorf("the store took %d writes for a write of the held value; want none", w)
 	}
-	if _, ok, err := st.GetSetting(t.Context(), st.key); err != nil || ok {
+	if _, ok, err := st.GetSetting(t.Context(), store.Setting(st.key)); err != nil || ok {
 		t.Errorf("the key is stored (found %v, %v); want it absent", ok, err)
 	}
 	if s := dispatchWrite(t, n, path, held+100); s != im.StatusSuccess {
 		t.Fatalf("write of %d: %v", held+100, s)
 	}
-	if v, ok, err := st.GetSetting(t.Context(), st.key); err != nil || !ok || v != nvStoredTLV(t, held+100) {
+	if v, ok, err := st.GetSetting(t.Context(), store.Setting(st.key)); err != nil || !ok || v != nvStoredTLV(t, held+100) {
 		t.Errorf("stored %q (found %v, %v); want %d's TLV", v, ok, err, held+100)
 	}
 }
@@ -698,7 +698,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresAnOwedKey(t *testing.T) {
 	st.refuse.Store(true)
 	nvRaise(t, n, ep)
 	st.refuse.Store(false)
-	if _, ok, err := st.GetSetting(t.Context(), key); err != nil || ok {
+	if _, ok, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || ok {
 		t.Fatalf("the refused change is stored (found %v, %v); the case needs it owed", ok, err)
 	}
 	held, err := strconv.ParseInt(dispatchRead(t, n, path), 10, 64)
@@ -708,13 +708,13 @@ func TestNonVolatileWriteOfTheHeldValueStoresAnOwedKey(t *testing.T) {
 	if s := dispatchWrite(t, n, path, held); s != im.StatusSuccess {
 		t.Fatalf("write of the held %d: %v", held, s)
 	}
-	if v, ok, err := st.GetSetting(t.Context(), key); err != nil || !ok || v != nvStoredTLV(t, held) {
+	if v, ok, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || !ok || v != nvStoredTLV(t, held) {
 		t.Errorf("stored %q (found %v, %v) after the write of the held %d, want its TLV", v, ok, err, held)
 	}
 	if err := n.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := st.GetSetting(t.Context(), key); err != nil || !ok || v != nvStoredTLV(t, held) {
+	if v, ok, err := st.GetSetting(t.Context(), store.Setting(key)); err != nil || !ok || v != nvStoredTLV(t, held) {
 		t.Errorf("stored %q (found %v, %v) after the stop, want %d's TLV", v, ok, err, held)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // bridgedUserLabelKeyRoot prefixes the settings key a bridged endpoint's
@@ -134,7 +135,7 @@ func (n *Node) persistUserLabels(ctx context.Context, t *endpoint.Topology) erro
 // nothing; a value that does not decode is logged and restores nothing.
 func (n *Node) userLabel(ctx context.Context, key string, srv contract.ClusterServer) (unsubscribe func(), err error) {
 	p := n.persisted
-	v, ok, err := p.st.GetSetting(ctx, key)
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
 		return nil, fmt.Errorf("node: load %s: %w", key, err)
 	}

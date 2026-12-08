@@ -48,16 +48,16 @@ func TestStoreEraseLeavesNoResidue(t *testing.T) {
 			// Rows deleted before the reset: enough to spill onto pages
 			// of their own, which a plain DELETE hands to the free list.
 			for i := range 300 {
-				if err := s.SetSetting(ctx, fmt.Sprintf("earlier.%d", i), marker+"-earlier-row-padding-padding"); err != nil {
+				if err := s.SetSetting(ctx, store.Setting(fmt.Sprintf("earlier.%d", i)), marker+"-earlier-row-padding-padding"); err != nil {
 					t.Fatal(err)
 				}
 			}
 			for i := range 300 {
-				if err := s.DeleteSettings(ctx, fmt.Sprintf("earlier.%d", i)); err != nil {
+				if err := s.DeleteSettings(ctx, store.Setting(fmt.Sprintf("earlier.%d", i))); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if err := s.SetSetting(ctx, "netcomm.wifi.networks", marker); err != nil {
+			if err := s.SetSetting(ctx, store.SecretSetting("netcomm.wifi.networks"), marker); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.Erase(ctx); err != nil {
@@ -94,12 +94,12 @@ func TestScrubLeavesNoResidue(t *testing.T) {
 	}
 	s := store.New(db)
 	for i := range 300 {
-		if err := s.SetSetting(ctx, fmt.Sprintf("deleted.%d", i), marker+"-row-padding-padding"); err != nil {
+		if err := s.SetSetting(ctx, store.Setting(fmt.Sprintf("deleted.%d", i)), marker+"-row-padding-padding"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for i := range 300 {
-		if err := s.DeleteSettings(ctx, fmt.Sprintf("deleted.%d", i)); err != nil {
+		if err := s.DeleteSettings(ctx, store.Setting(fmt.Sprintf("deleted.%d", i))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -158,7 +158,7 @@ func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := store.New(db)
-	if err := s.SetSetting(ctx, "erased.secret", "value"); err != nil {
+	if err := s.SetSetting(ctx, store.Setting("erased.secret"), "value"); err != nil {
 		t.Fatal(err)
 	}
 	reader, err := store.OpenSQLite(path, walMode)
@@ -179,7 +179,7 @@ func TestStoreEraseWhoseCheckpointAReaderBlocks(t *testing.T) {
 	if err := s.Erase(ctx); !errors.Is(err, store.ErrScrubIncomplete) {
 		t.Fatalf("Erase = %v while a reader held the -wal; want ErrScrubIncomplete", err)
 	}
-	if v, ok, err := s.GetSetting(ctx, "erased.secret"); err != nil || ok {
+	if v, ok, err := s.GetSetting(ctx, store.Setting("erased.secret")); err != nil || ok {
 		t.Fatalf("setting after Erase: %q %v %v; want erased — the deletes committed", v, ok, err)
 	}
 	if err := store.Scrub(ctx, db); !errors.Is(err, store.ErrScrubIncomplete) {

@@ -54,7 +54,7 @@ func groupKey(id datatype.GroupID) string { return groupKeyPref + strconv.Itoa(i
 
 func loadGroup(ctx context.Context, s *stack, id datatype.GroupID) (groupRecord, error) {
 	var g groupRecord
-	v, ok, err := s.settings.GetSetting(ctx, groupKey(id))
+	v, ok, err := s.settings.GetSetting(ctx, store.Setting(groupKey(id)))
 	if err != nil {
 		return g, err
 	}
@@ -82,7 +82,7 @@ func saveGroup(ctx context.Context, s *stack, g groupRecord) error {
 	if err != nil {
 		return err
 	}
-	return s.settings.SetSetting(ctx, groupKey(g.GroupID), string(b))
+	return s.settings.SetSetting(ctx, store.Setting(groupKey(g.GroupID)), string(b))
 }
 
 // groupEpochKey is the epoch key of g's key set, read from the

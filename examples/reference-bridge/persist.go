@@ -7,6 +7,8 @@ import (
 	"context"
 	"log/slog"
 	"strconv"
+
+	"thingfabric.dev/go-fabric/store"
 )
 
 // The node opens the daemon's SQLite file itself (node.StorePath: the
@@ -19,13 +21,13 @@ import (
 // settings is the slice of the node's store (node.Node.Store) the daemon
 // keeps its own values in.
 type settings interface {
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // blindPositionKey is the settings key the blind's lift position is kept
 // under.
-const blindPositionKey = "blind.position"
+const blindPositionKey store.Setting = "blind.position"
 
 // restoreBlind seeds the blind's position from the settings table and
 // persists every position it reaches. Call it before the blind's server is

@@ -555,7 +555,7 @@ func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
 	// the PIN lengths, WrongCodeEntryLimit, AutoRelockTime, …) are its
 	// configuration.
 	configFrom(&cfg, b.def, b.initial)
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(b.ctx, cfg)
 	if errors.Is(err, lock.ErrConfig) {
 		return nil, notServed(err)
 	}

@@ -37,45 +37,58 @@ type settingsFake struct {
 
 func newSettingsFake() *settingsFake { return &settingsFake{kv: map[string]string{}} }
 
-func (f *settingsFake) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (f *settingsFake) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	v, ok := f.kv[key]
+	v, ok := f.kv[key.Name()]
 	return v, ok, f.fail
 }
 
-func (f *settingsFake) SetSetting(_ context.Context, key, value string) error {
+func (f *settingsFake) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
 		return f.fail
 	}
-	f.kv[key] = value
+	f.kv[key.Name()] = value
 	return nil
 }
 
-func (f *settingsFake) SetSettings(_ context.Context, values map[string]string) error {
+func (f *settingsFake) SetSettings(_ context.Context, values map[store.SettingKey]string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
 		return f.fail
 	}
 	for k, v := range values {
-		f.kv[k] = v
+		f.kv[k.Name()] = v
 	}
 	return nil
 }
 
-func (f *settingsFake) DeleteSettings(_ context.Context, keys ...string) error {
+func (f *settingsFake) DeleteSettings(_ context.Context, keys ...store.SettingKey) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
 		return f.fail
 	}
 	for _, key := range keys {
-		delete(f.kv, key)
+		delete(f.kv, key.Name())
 	}
 	return nil
+}
+
+func (f *settingsFake) CreateSetting(_ context.Context, key store.SettingKey, value string) (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != nil {
+		return "", false, f.fail
+	}
+	if v, ok := f.kv[key.Name()]; ok {
+		return v, false, nil
+	}
+	f.kv[key.Name()] = value
+	return value, true, nil
 }
 
 func (f *settingsFake) DeleteSettingsWithPrefix(context.Context, string) error {
@@ -269,7 +282,7 @@ func TestGencommTerms_AcceptanceCommitsAtCommissioningComplete(t *testing.T) {
 	if readBool(t, gc, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TcAcknowledgementsRequired still true after the acceptance (TC-CGEN-2.5 step 6)")
 	}
-	if _, ok := st.kv[store.SettingTermsAcceptance]; ok {
+	if _, ok := st.kv[store.SettingTermsAcceptance.Name()]; ok {
 		t.Fatal("a tentative acceptance was persisted before CommissioningComplete")
 	}
 	if code := commissioningComplete(ctx, t, gc); code != core.CommissioningErrorOK {
@@ -278,7 +291,7 @@ func TestGencommTerms_AcceptanceCommitsAtCommissioningComplete(t *testing.T) {
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 1 {
 		t.Fatalf("TcAcceptedVersion = %d, want 1 (TC-CGEN-2.5 step 9)", got)
 	}
-	if v := st.kv[store.SettingTermsAcceptance]; v != "1:1" {
+	if v := st.kv[store.SettingTermsAcceptance.Name()]; v != "1:1" {
 		t.Fatalf("persisted acceptance %q, want 1:1", v)
 	}
 	mu.Lock()
@@ -357,7 +370,7 @@ func TestGencommTerms_UpdateAfterCommissioningCommitsAtOnce(t *testing.T) {
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 2 {
 		t.Fatalf("TcAcceptedVersion = %d, want 2", got)
 	}
-	if v := st.kv[store.SettingTermsAcceptance]; v != "2:1" {
+	if v := st.kv[store.SettingTermsAcceptance.Name()]; v != "2:1" {
 		t.Fatalf("persisted %q, want 2:1", v)
 	}
 	if code := setTerms(ctx, t, gc, 2, 0xFFFF); code != gencommdef.CommissioningErrorOk {
@@ -406,7 +419,7 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 			if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 1 {
 				t.Fatalf("TcAcceptedVersion = %d after the window, want the committed 1", got)
 			}
-			if v := st.kv[store.SettingTermsAcceptance]; v != "1:1" {
+			if v := st.kv[store.SettingTermsAcceptance.Name()]; v != "1:1" {
 				t.Fatalf("persisted %q, want the committed 1:1", v)
 			}
 		})
@@ -452,7 +465,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 	if !readBool(t, restarted, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TcAcknowledgementsRequired after the reset = false")
 	}
-	if _, ok := st.kv[store.SettingTermsAcceptance]; ok {
+	if _, ok := st.kv[store.SettingTermsAcceptance.Name()]; ok {
 		t.Fatal("the reset left the persisted acceptance")
 	}
 	// A reset with nothing to reset is a no-op; an erased store restores
@@ -471,7 +484,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 func TestGencommTerms_StoreErrors(t *testing.T) {
 	t.Parallel()
 	st := newSettingsFake()
-	st.kv[store.SettingTermsAcceptance] = "garbage"
+	st.kv[store.SettingTermsAcceptance.Name()] = "garbage"
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1},
 		Settings:           st,
@@ -546,7 +559,7 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
 		t.Fatalf("TcAcceptedVersion = %d after the expiry, want the unpersisted acceptance reverted", got)
 	}
-	if _, ok := st.kv[store.SettingTermsAcceptance]; ok {
+	if _, ok := st.kv[store.SettingTermsAcceptance.Name()]; ok {
 		t.Fatal("an acceptance was persisted by the failing store")
 	}
 }
@@ -604,7 +617,7 @@ func TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance(t *testing.T) {
 		t.Fatalf("retry: %v", err)
 	}
 	st.mu.Lock()
-	stored := st.kv[store.SettingTermsAcceptance]
+	stored := st.kv[store.SettingTermsAcceptance.Name()]
 	st.mu.Unlock()
 	if stored != "1:1" {
 		t.Fatalf("the retry stored %q, want \"1:1\"", stored)
