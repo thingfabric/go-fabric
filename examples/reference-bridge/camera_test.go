@@ -172,7 +172,7 @@ func (s *flakySettings) DeleteSettingsWithPrefix(context.Context, string) error 
 	return nil
 }
 
-func (s *flakySettings) GetMetadataCounter(context.Context, string) (uint64, bool, error) {
+func (s *flakySettings) GetMetadataCounter(context.Context, string) (value uint64, ok bool, err error) {
 	return 0, false, s.readErr
 }
 
@@ -181,7 +181,7 @@ func (s *flakySettings) SetMetadataCounter(context.Context, string, uint64) erro
 	return nil
 }
 
-func (s *flakySettings) CreateSetting(ctx context.Context, key store.SettingKey, value string) (string, bool, error) {
+func (s *flakySettings) CreateSetting(ctx context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	if v, ok, err := s.GetSetting(ctx, key); err != nil || ok {
 		return v, false, err
 	}
