@@ -25,7 +25,10 @@ import (
 // reads it off the session's fabric (packages/protocol/src/session/NodeSession.ts:355-357
 // at db91886c). connectedhomeip's isCommissioning is not a field: for a
 // PASE session it is always true (SecureSession.cpp:188-194), which
-// [contract.AuthModePASE] already says.
+// [contract.AuthModePASE] already says; chip also sets it for a CASE
+// session marked as commissioning (SecureSession.cpp:196-201), which this
+// module does not model, as matter.js sets it only in its PASE branch
+// (FabricAccessControl.ts:323 at db91886c).
 type SessionDescriptor struct {
 	// AuthMode is [contract.AuthModePASE] for a session established over
 	// PASE — still after AddNOC adopted it onto a fabric, as chip's
@@ -175,7 +178,7 @@ func (b *Bridge) sessionIsPASE(sessionID datatype.SessionID) bool {
 
 // localNodeID is this node's node id on the descriptor's fabric, or 0 for
 // a session without a fabric or with an unresolvable one, as matter.js
-// EventReadResponse.ts:68 takes UNSPECIFIED_NODE_ID there. It selects the
+// packages/protocol/src/action/server/EventReadResponse.ts:68 at db91886c takes UNSPECIFIED_NODE_ID there. It selects the
 // EventFilterIB that applies to this node ([im.EventFiltersFor]).
 func (d SessionDescriptor) localNodeID() datatype.NodeID {
 	if d.Fabric == 0 || d.Fabric == endpointpkg.FabricIndexUnresolvable {

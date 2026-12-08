@@ -107,16 +107,18 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 // the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
 // at db91886c: !newer.isPase && newer.peerIs(older.peerAddress)), and a
 // PASE session the node facade adopted onto a fabric keeps peer node 0.
-// Only what the bridge cannot judge passes: a newerID the lookup no longer
-// holds (what moves onto it is closed by [Bridge.SessionSuperseded]) or
-// does not describe.
+// Only a newerID the lookup no longer holds passes (what moves onto it is
+// closed by [Bridge.SessionSuperseded]); one it holds but does not
+// describe has no subject and takes nothing — matter.js supersedes only on
+// a positive match (SessionManager.ts:1242-1244 at db91886c).
 func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID datatype.SessionID) bool {
 	if !b.sessionLive(newerID) {
 		return true
 	}
 	d, ok := b.describeSession(newerID)
 	if !ok {
-		return true
+		b.logSupersessionRefused(olderID, newerID, "undescribed")
+		return false
 	}
 	if d.AuthMode == contract.AuthModePASE {
 		b.logSupersessionRefused(olderID, newerID, "pase")

@@ -248,7 +248,13 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	if m == nil || dispatcher == nil {
 		return errors.New("bridge: no subscription manager or dispatcher")
 	}
-	d := b.sessionDescriptorOrUnresolvable(link.sessionID)
+	d, ok := b.describeSession(link.sessionID)
+	if !ok {
+		// The lookup does not describe the session the subscription would
+		// move onto: it has no subject, so nothing is established on it
+		// (as [Bridge.supersedingSubjectMatches] refuses it).
+		return errors.New("bridge: re-establishment session not described")
+	}
 	subjectNodeID, subjectCATs := d.PeerNodeID, d.PeerCATs
 	if subjectNodeID == 0 {
 		subjectNodeID = rec.PeerNodeID

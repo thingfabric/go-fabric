@@ -69,12 +69,17 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		inMoveMu.Lock()
 		inMove[b] = quiet
 		inMoveMu.Unlock()
-		b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-			if onLookup != nil && !quiet.Load() {
-				onLookup(id)
-			}
-			return closed, true
-		}))
+		b.AttachSessionLookup(describedLookup{
+			lookup: sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
+				if onLookup != nil && !quiet.Load() {
+					onLookup(id)
+				}
+				return closed, true
+			}),
+			// Every session is the same peer's CASE session: the
+			// supersession guard moves only onto a described one.
+			d: SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0xBBBB4444},
+		})
 		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
@@ -237,4 +242,35 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			}
 		})
 	})
+}
+
+// describedLookup is a session lookup whose every session has descriptor d.
+type describedLookup struct {
+	lookup sessionLookupFunc
+	d      SessionDescriptor
+}
+
+func (l describedLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
+	return l.lookup.Lookup(id)
+}
+
+func (l describedLookup) DescriptorFor(datatype.SessionID) (SessionDescriptor, bool) {
+	return l.d, true
+}
+
+// TestSupersessionRefusesAnUndescribedNewerSession: a newer session the
+// lookup holds but does not describe has no subject, so no subscription
+// moves onto it (matter.js supersedes only on a positive match,
+// SessionManager.ts:1242-1244 at db91886c).
+func TestSupersessionRefusesAnUndescribedNewerSession(t *testing.T) {
+	b := newStartedBridge(t)
+	live, err := channel.New(channel.Config{EncryptKey: make([]byte, 16), DecryptKey: make([]byte, 16)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) { return live, true }))
+	m := subscription.NewManager(subscription.Config{}, nil)
+	if b.supersedingSubjectMatches(m, 40, 41) {
+		t.Fatal("an undescribed newer session was taken as the same subject")
+	}
 }
