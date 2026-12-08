@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 const (
@@ -37,7 +39,7 @@ func TestIngress_BorderRouterInstancesEnterTheCache(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := startBrowse(ctx, n, "_matter._tcp.local")
-	waitFor(t, func() bool { return asked(t, conn, "_matter._tcp.local", TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, "_matter._tcp.local", mdns.DNSTypePTR) })
 	inject(t, conn, 0,
 		[]dns.RR{ptrRR("_matter._tcp.local", opInst, 4500)},
 		srvRR(opInst, "node.local", 5540, 120, true),

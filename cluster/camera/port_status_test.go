@@ -51,7 +51,7 @@ func TestProviderPortStatusError(t *testing.T) {
 			}
 		})
 	}
-	// camera.ErrPayloadTooLarge is one value with bridge's: the node's
+	// camera.ErrPayloadTooLarge is the one name of the value: the node's
 	// PeerSession raises it, a camera host recognises it here.
 	if camera.ErrPayloadTooLarge == nil || !errors.Is(camera.ErrPayloadTooLarge, camera.ErrPayloadTooLarge) {
 		t.Fatal("camera.ErrPayloadTooLarge is not a sentinel")

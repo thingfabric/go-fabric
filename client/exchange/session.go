@@ -18,10 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
-// UnsecuredSessionID is the session id of the unsecured session,
-// [datatype.UnsecuredSessionID].
-const UnsecuredSessionID = datatype.UnsecuredSessionID
-
 // Session is one session of the controller with a peer: the unsecured
 // session a PASE or CASE handshake runs on, or a secure session the
 // handshake established. It is safe for concurrent use.
@@ -114,7 +110,7 @@ type Session struct {
 	released bool
 }
 
-// ID is the local session id: [UnsecuredSessionID] for the unsecured
+// ID is the local session id: [datatype.UnsecuredSessionID] for the unsecured
 // session, the id the peer addresses its messages to otherwise.
 func (s *Session) ID() datatype.SessionID { return s.id }
 

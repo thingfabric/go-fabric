@@ -105,14 +105,6 @@ func (s ModeSet) String() string {
 	return "{" + strings.Join(names, ",") + "}"
 }
 
-// Sources of an update — OtaUpdateSource (DclOtaUpdateService.ts:39 at
-// db91886c).
-const (
-	SourceLocal = "local"
-	SourceProd  = dcl.SourceProduction
-	SourceTest  = dcl.SourceTest
-)
-
 // ErrOTA is an update check, store or download that failed — matter.js
 // OtaUpdateError (DclOtaUpdateService.ts:33-37 at db91886c).
 var ErrOTA = errors.New("softwareupdate: OTA update failed")
@@ -163,7 +155,7 @@ type UpdateInfo struct {
 	MinApplicable, MaxApplicable uint32
 	ReleaseNotesURL              string
 	SpecificationVersion         uint32
-	// Source is SourceLocal, SourceProd or SourceTest.
+	// Source is dcl.SourceLocal, dcl.SourceProduction or dcl.SourceTest.
 	Source string
 	// ledger is the record of a ledger update, nil for a stored one.
 	ledger *dcl.SoftwareVersion
@@ -173,12 +165,12 @@ type UpdateInfo struct {
 }
 
 // hostSupplied reports whether info is an image the host supplied
-// itself: of [SourceLocal], with no record ([UpdateInfoFromImage], a
+// itself: of [dcl.SourceLocal], with no record ([UpdateInfoFromImage], a
 // stored local image) or the record of a URL the host named
 // ([Images.UpdateInfoFromURL]). Every other update — any other Source,
 // an unknown one included — is the ledger's and takes the ledger's rules.
 func hostSupplied(info UpdateInfo) bool {
-	return info.Source == SourceLocal && (info.ledger == nil || info.hostURL)
+	return info.Source == dcl.SourceLocal && (info.ledger == nil || info.hostURL)
 }
 
 // Blobs keeps the image files. [MemoryBlobs] is the default.
@@ -491,7 +483,7 @@ func (i *Images) fetch(ctx context.Context, info UpdateInfo, w io.Writer) error 
 		return i.ledger.DownloadHostURL(ctx, *info.ledger, w)
 	}
 	ledger := i.ledger
-	if info.Source == SourceTest {
+	if info.Source == dcl.SourceTest {
 		test := *i.ledger
 		test.Client = i.ledger.TestClient
 		ledger = &test
@@ -1160,19 +1152,19 @@ func storedModePrecedence(mode Mode) int {
 func sourceOf(m Mode) string {
 	switch m {
 	case ModeProd:
-		return SourceProd
+		return dcl.SourceProduction
 	case ModeTest:
-		return SourceTest
+		return dcl.SourceTest
 	case ModeLocal:
 	}
-	return SourceLocal
+	return dcl.SourceLocal
 }
 
 func modeOf(source string) Mode {
 	switch source {
-	case SourceProd:
+	case dcl.SourceProduction:
 		return ModeProd
-	case SourceTest:
+	case dcl.SourceTest:
 		return ModeTest
 	}
 	return ModeLocal
@@ -1462,7 +1454,7 @@ type LocalImageOptions struct {
 }
 
 // UpdateInfoFromImage reads the header of the OTA image r and returns its
-// update, of [SourceLocal], for [Images.Store] with [ModeLocal] — matter.js
+// update, of [dcl.SourceLocal], for [Images.Store] with [ModeLocal] — matter.js
 // updateInfoFromStream (DclOtaUpdateService.ts:862-922 at db91886c): the
 // header's ids, version and applicable range, opts where the header states
 // none.
@@ -1474,7 +1466,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 	u := UpdateInfo{
 		VendorID: uint16(h.VendorID), ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
 		SoftwareVersionString: h.SoftwareVersionString, MaxApplicable: h.SoftwareVersion - 1,
-		SpecificationVersion: opts.SpecificationVersion, Source: SourceLocal,
+		SpecificationVersion: opts.SpecificationVersion, Source: dcl.SourceLocal,
 	}
 	switch {
 	case h.MinApplicableSoftwareVersion != nil:
@@ -1495,7 +1487,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 }
 
 // UpdateInfoFromURL reads the header of the OTA image at the HTTP(S) URL
-// fileURL and returns its update, of [SourceLocal]; [Images.DownloadUpdate]
+// fileURL and returns its update, of [dcl.SourceLocal]; [Images.DownloadUpdate]
 // then downloads it from that URL into [ModeLocal] — matter.js
 // createUpdateInfoFromFile (DclOtaUpdateService.ts:945-1002 at db91886c).
 // The download ends once the header's bytes are in (at most

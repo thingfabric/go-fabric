@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
@@ -261,7 +262,7 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 		r, query := selectionRig(t, false, false)
 		r.storeImage(t, 1, softwareupdate.ModeProd)
 		r.storeImage(t, 2, softwareupdate.ModeLocal)
-		if got := query(); !slices.Equal(got, []offered{{1, softwareupdate.SourceProd}}) {
+		if got := query(); !slices.Equal(got, []offered{{1, dcl.SourceProduction}}) {
 			t.Fatalf("the check reported %+v, want version 1 from dcl-prod", got)
 		}
 		if d, ok := r.forceAndOffer(t, 1); !ok || d.NewSoftwareVersion != 1 || d.Filename != storedFile(1, softwareupdate.ModeProd) {
@@ -274,7 +275,7 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 		r, query := selectionRig(t, true, false)
 		r.storeImage(t, 1, softwareupdate.ModeProd)
 		r.storeImage(t, 1, softwareupdate.ModeTest)
-		if got := query(); !slices.Equal(got, []offered{{1, softwareupdate.SourceTest}}) {
+		if got := query(); !slices.Equal(got, []offered{{1, dcl.SourceTest}}) {
 			t.Fatalf("the check reported %+v, want version 1 from dcl-test", got)
 		}
 		if d, ok := r.forceAndOffer(t, 1); !ok || d.Filename != storedFile(1, softwareupdate.ModeTest) {
@@ -287,7 +288,7 @@ func TestManagerStoredImageSelectionParity(t *testing.T) {
 		r, query := selectionRig(t, true, false)
 		r.storeImage(t, 1, softwareupdate.ModeProd)
 		r.storeImage(t, 1, softwareupdate.ModeLocal)
-		if got := query(); !slices.Equal(got, []offered{{1, softwareupdate.SourceLocal}}) {
+		if got := query(); !slices.Equal(got, []offered{{1, dcl.SourceLocal}}) {
 			t.Fatalf("the check reported %+v, want version 1 from local", got)
 		}
 		if d, ok := r.forceAndOffer(t, 1); !ok || d.Filename != storedFile(1, softwareupdate.ModeLocal) {

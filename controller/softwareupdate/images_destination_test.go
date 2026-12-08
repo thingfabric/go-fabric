@@ -73,7 +73,7 @@ func TestImagesDownloadByOrigin(t *testing.T) {
 	// A test-net update takes the test-net client: its host client here,
 	// while the production client has none.
 	testInfo := httpsInfo
-	testInfo.Source = SourceTest
+	testInfo.Source = dcl.SourceTest
 	split := hostLedger(0)
 	split.Client = &dcl.Client{BaseURL: "https://" + noLedgerHost}
 	if name, err := NewImages(ImagesConfig{Ledger: split, Logger: quietLog()}).DownloadUpdate(ctx, testInfo, true); err != nil || name != "fff1.8000.test.3" {

@@ -11,6 +11,7 @@ import (
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase: the cache
@@ -30,7 +31,7 @@ func TestOperational_ResolveKeepsAHostWhoseSRVTargetDiffersInCase(t *testing.T) 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { _, err := s.Resolve(ctx); done <- err }()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	discovering := func() (ok bool) {
 		onLoop(t, n, func() { _, ok = n.solicitor.discovering[n.get("host.local")] })
 		return ok

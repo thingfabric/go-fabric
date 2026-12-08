@@ -17,12 +17,6 @@ const (
 	// db91886c.
 	MaxTransmissions = 5
 
-	// StandaloneAckTimeout is how long a received reliable message waits
-	// for an outbound message to piggyback its acknowledgement before a
-	// standalone ack goes out. Mirrors matter.js MRP.ts:48
-	// (STANDALONE_ACK_TIMEOUT = 200 ms), the delay of mrp.AckTracker.
-	StandaloneAckTimeout = mrp.DefaultStandaloneAckDelay
-
 	// DefaultExpectedProcessingTime is the peer's processing time an
 	// exchange assumes when the caller states none. Mirrors matter.js
 	// MRP.ts:55 (DEFAULT_EXPECTED_PROCESSING_TIME = 2 s).

@@ -31,5 +31,16 @@
     "vocabulary": ["node/...", "controller", "controller/client", "device/...", "contract", "datatype", "cluster/spec/..."],
     "except": [],
     "reason": "ADR 0025 principle 3, wave v0.36.0 C7 (E1): every type in a facade signature belongs to the facade — its own type, an alias it owns and documents, or a type of the facade packages (ADR 0025: node, device, contract, the generated cluster packages, controller with controller/client; datatype, the identifiers contract names) — so a host reads the facade without importing a lower package; a lower type reaches it only under a facade name"
+  },
+  "value_reexports": {
+    "allowed": ["node", "controller", "controller/client"],
+    "except": [
+      {"name": "controller/commissioner.DefaultRegulatoryLocation", "reason": "#722: a named default, not a second name — the commissioner's choice among the RegulatoryLocationType values, under the name of its role; the enum member keeps its one name in cluster/spec/generalcommissioning"},
+      {"name": "ble/esphome.ErrInvalidKey", "reason": "#722: declared in ble/esphome/internal/wire, which no host can import; the esphome package is the one public name of the sentinel a host compares with errors.Is (ADR 0025 principle 7)"},
+      {"name": "ble/esphome.ErrMalformedKey", "reason": "#722: declared in ble/esphome/internal/wire, which no host can import; the esphome package is the one public name of the sentinel a host compares with errors.Is (ADR 0025 principle 7)"},
+      {"name": "ble/esphome.ErrRequiresEncryption", "reason": "#722: declared in ble/esphome/internal/wire, which no host can import; the esphome package is the one public name of the sentinel a host compares with errors.Is (ADR 0025 principle 7)"},
+      {"name": "ble/esphome.ErrPlaintextDevice", "reason": "#722: declared in ble/esphome/internal/wire, which no host can import; the esphome package is the one public name of the sentinel a host compares with errors.Is (ADR 0025 principle 7)"}
+    ],
+    "reason": "ADR 0025 principles 3 and 7, #722 (the C7-10 follow-up of wave v0.36.0): a constant or variable whose value is another repository package's exported name is a second name for one value, and a second name belongs only where a role's facade lets a host compare a sentinel with errors.Is without importing a lower package — node, controller and controller/client; everywhere else a value has one name, the declaring package's. A value of the standard library is not judged"
   }
 }

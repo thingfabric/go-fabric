@@ -80,7 +80,7 @@ func TestOnSendAndOnReceive(t *testing.T) {
 	if err := waitErr(t, done); err != nil {
 		t.Fatal(err)
 	}
-	clock.Advance(StandaloneAckTimeout) // the standalone ack is a first transmission too
+	clock.Advance(mrp.DefaultStandaloneAckDelay) // the standalone ack is a first transmission too
 	conn.next(t)
 	sends, receipts := rec.snapshot()
 	if !slices.Equal(sends, []int{0, 1, 0}) || receipts != 1 {

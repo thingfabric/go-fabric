@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 const (
@@ -135,7 +137,7 @@ func TestNames_PruneCapsStagedHosts(t *testing.T) {
 	onLoop(t, n, func() {
 		now := n.clock.Now()
 		for i := range stagedIPMaxHosts + 1 {
-			rec := &Record{Name: "h", Type: TypeA, TTL: time.Hour}
+			rec := &Record{Name: "h", Type: mdns.DNSTypeA, TTL: time.Hour}
 			n.setStaged(string(rune('a'+i%26))+"-"+time.Duration(i).String(), []stagedIP{{record: rec, receivedAt: now}})
 		}
 		n.pruneStagedIPs()
@@ -184,7 +186,7 @@ func TestNames_SourceInterfaceKeptForAAAAOnly(t *testing.T) {
 	deliver(t, n, 7, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true)}, aRR(hostQ, "192.0.2.1", 120, true), aaaaRR(hostQ, "fe80::1", 120, true))
 	for _, r := range n.Get(hostQ).Records() {
 		want := ""
-		if r.Type == TypeAAAA {
+		if r.Type == mdns.DNSTypeAAAA {
 			want = "eth7"
 		}
 		if r.SourceIntf != want {

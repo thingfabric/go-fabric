@@ -33,7 +33,7 @@ func TestImagesRequireTheLedgersChecksum(t *testing.T) {
 		return slog.New(slog.NewTextHandler(&buf, nil)), &buf
 	}
 
-	for _, source := range []string{SourceProd, SourceTest} {
+	for _, source := range []string{dcl.SourceProduction, dcl.SourceTest} {
 		f := newFetchMock(t)
 		info := ledgerUpdate(f.add("/ota.bin", img), 0xfff1, 0x8000, 3, len(img), 0)
 		info.Source = source
@@ -232,7 +232,7 @@ func TestImagesTakeTheLedgerPathUnlessHostSupplied(t *testing.T) {
 	}))
 	t.Cleanup(plain.Close)
 	imgs := NewImages(ImagesConfig{Ledger: &dcl.OTAVersions{}, Logger: quietLog()})
-	for _, source := range []string{SourceLocal, "unknown", ""} {
+	for _, source := range []string{dcl.SourceLocal, "unknown", ""} {
 		info := ledgerUpdate(plain.URL+"/ota.bin", 0xfff1, 0x8000, 3, len(img), 0)
 		info.Source = source
 		if _, err := imgs.DownloadUpdate(ctx, info, true); !errors.Is(err, ErrOTA) || !strings.Contains(err.Error(), "states no checksum") {

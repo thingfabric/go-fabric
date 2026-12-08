@@ -6,6 +6,8 @@ package discovery
 import (
 	"maps"
 	"strings"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // NameState is one cached name as a [Names.Watch] observer sees it: a
@@ -26,7 +28,7 @@ type NameState struct {
 // SRVTarget is the target of the name's SRV record, "" without one.
 func (s NameState) SRVTarget() string {
 	for i := range s.Records {
-		if s.Records[i].Type == TypeSRV {
+		if s.Records[i].Type == mdns.DNSTypeSRV {
 			return s.Records[i].SRV.Target
 		}
 	}

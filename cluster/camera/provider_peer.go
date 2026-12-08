@@ -58,9 +58,9 @@ var (
 	// MessageExchange.ts:435-439). Every signal is a Large Message command,
 	// which a node sends over TCP only ([ErrNoLargeMessageTransport]), so
 	// UDP's bound applies only to a [PeerConnector] that does not hold the
-	// signals to the quality — the bridge's peer path, whose
-	// bridge.ErrPayloadTooLarge is this value: a camera host recognises it
-	// with this package alone.
+	// signals to the quality — the bridge's peer path, which returns this
+	// value (its one home, #722): a camera host recognises it with this
+	// package alone.
 	ErrPayloadTooLarge = errors.New("camera: the command does not fit one message of the session to the peer")
 	// ErrNoLargeMessageTransport is a signal that cannot reach the
 	// requestor over a transport that carries large messages: every signal
