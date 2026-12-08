@@ -49,7 +49,7 @@ var _ client.Store = (*Store)(nil)
 // New returns the store over db, which [Apply] (or the host's migration
 // of [Migrations]) prepared. It keeps every value as it is; a sealed
 // value it reads is [store.ErrNoSealer], and it refuses to overwrite one
-// with a clear value, and to write a secret value at all into a registry
+// with a clear value or to delete one short of EraseNode, and to write a secret value at all into a registry
 // that carries the seal canary ([NewSealed]): [store.ErrNoSealer], with
 // nothing of the Save written.
 func New(db *sql.DB) *Store { return &Store{db: db} }
@@ -426,7 +426,9 @@ func closeRows(rows *sql.Rows) error {
 // Save implements client.Store in one transaction: each given attribute is
 // written, a nil value deleted (EndpointStore.ts:104-105 deletes an
 // undefined key); the cluster's version is set to version, NULL for nil,
-// as client.MemoryStore replaces it.
+// as client.MemoryStore replaces it. A sealed row a write or a delete
+// would touch is refused as writeValue says, and nothing of the Save is
+// written.
 func (s *Store) Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -436,7 +438,7 @@ func (s *Store) Save(ctx context.Context, nodeID string, ep datatype.EndpointNum
 	for _, attr := range slices.Sorted(maps.Keys(values)) {
 		v := values[attr]
 		if v == nil {
-			_, err = tx.ExecContext(ctx, `DELETE FROM matter_client_values WHERE node_id = ? AND endpoint = ? AND cluster = ? AND attribute = ?`, nodeID, ep, cluster, attr)
+			err = deleteValue(ctx, tx, nodeID, ep, cluster, attr)
 		} else {
 			err = s.writeValue(ctx, tx, nodeID, ep, cluster, attr, v)
 		}
@@ -476,13 +478,48 @@ func (s *Store) writeValue(ctx context.Context, tx *sql.Tx, nodeID string, ep da
 	return nil
 }
 
-// erase deletes the rows of tables that where selects.
-func (s *Store) erase(ctx context.Context, tables []string, what, where string, args ...any) error {
+// refuseSealedValues refuses a delete of the image's values that where
+// selects when one of them is sealed: a value a release before v4 sealed
+// and no [NewSealed] has moved yet is a node's secret, not part of the
+// image, and deleting it with the image would lose it for good. That is
+// [store.ErrNoSealer], as writeValue refuses to overwrite it.
+func refuseSealedValues(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
+	var sealed bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM matter_client_values WHERE `+where+` AND sealed <> 0)`, args...).Scan(&sealed); err != nil { //nolint:gosec // fixed clauses
+		return err
+	}
+	if sealed {
+		return fmt.Errorf("%w: a value sealed before v4 is not moved yet", store.ErrNoSealer)
+	}
+	return nil
+}
+
+// deleteValue deletes one value of the image; a sealed one is refused
+// (refuseSealedValues).
+func deleteValue(ctx context.Context, tx *sql.Tx, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) error {
+	const where = `node_id = ? AND endpoint = ? AND cluster = ? AND attribute = ?`
+	if err := refuseSealedValues(ctx, tx, where, nodeID, ep, cluster, attr); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM matter_client_values WHERE `+where, nodeID, ep, cluster, attr)
+	return err
+}
+
+// erase deletes the rows of tables that where selects. Unless whole is
+// set — EraseNode, which removes the node with its secrets on purpose — a
+// sealed value of the image among them is refused (refuseSealedValues)
+// and nothing is deleted.
+func (s *Store) erase(ctx context.Context, tables []string, whole bool, what, where string, args ...any) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlstore: erase %s: %w", what, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if !whole {
+		if err := refuseSealedValues(ctx, tx, where, args...); err != nil {
+			return fmt.Errorf("sqlstore: erase %s: %w", what, err)
+		}
+	}
 	for _, table := range tables {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE `+where, args...); err != nil { //nolint:gosec // fixed table names and clauses
 			return fmt.Errorf("sqlstore: erase %s: %w", what, err)
@@ -496,12 +533,12 @@ func (s *Store) erase(ctx context.Context, tables []string, what, where string, 
 
 // EraseCluster implements client.Store.
 func (s *Store) EraseCluster(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
-	return s.erase(ctx, imageTables, "cluster", `node_id = ? AND endpoint = ? AND cluster = ?`, nodeID, ep, cluster)
+	return s.erase(ctx, imageTables, false, "cluster", `node_id = ? AND endpoint = ? AND cluster = ?`, nodeID, ep, cluster)
 }
 
 // EraseEndpoint implements client.Store.
 func (s *Store) EraseEndpoint(ctx context.Context, nodeID string, ep datatype.EndpointNumber) error {
-	return s.erase(ctx, imageTables, "endpoint", `node_id = ? AND endpoint = ?`, nodeID, ep)
+	return s.erase(ctx, imageTables, false, "endpoint", `node_id = ? AND endpoint = ?`, nodeID, ep)
 }
 
 // imageTables are the tables of a node's image.
@@ -509,7 +546,7 @@ var imageTables = []string{"matter_client_values", "matter_client_versions"}
 
 // EraseNode implements client.Store: the image and the entries.
 func (s *Store) EraseNode(ctx context.Context, nodeID string) error {
-	return s.erase(ctx, append(slices.Clone(imageTables), "matter_client_entries"), "node", `node_id = ?`, nodeID)
+	return s.erase(ctx, append(slices.Clone(imageTables), "matter_client_entries"), true, "node", `node_id = ?`, nodeID)
 }
 
 // NodeIDs implements client.Store: the distinct node ids of the image's

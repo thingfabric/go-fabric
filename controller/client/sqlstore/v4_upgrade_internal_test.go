@@ -274,3 +274,41 @@ func TestV4DownRefusesSealedEntries(t *testing.T) {
 		t.Errorf("a refused v4 Down changed the database:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }
+
+// TestNewRefusesToDeleteUnmovedSealedValues: a store without a sealer over
+// a registry whose v3 sealed values no NewSealed has moved yet refuses to
+// delete one — Save with a nil value, EraseCluster, EraseEndpoint — with
+// store.ErrNoSealer, as it refuses to overwrite one, and deletes nothing;
+// the image's own rows and EraseNode stay free.
+func TestNewRefusesToDeleteUnmovedSealedValues(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := v3Registry(t, internalSealer(t, 1), []byte("MT:V3SEALEDCODE00"), bytes.Repeat([]byte{0xA1}, 16), bytes.Repeat([]byte{0xB2}, 16))
+	if err := Upgrade(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	s := New(db)
+	before := dumpTables(t, db)
+	for name, err := range map[string]error{
+		"Save nil":      s.Save(ctx, "n", 0, v3OnboardingCluster, map[datatype.AttributeID][]byte{0: nil}, nil),
+		"EraseCluster":  s.EraseCluster(ctx, "n", 0, v3ICDCluster),
+		"EraseEndpoint": s.EraseEndpoint(ctx, "n", 0),
+	} {
+		if !errors.Is(err, store.ErrNoSealer) {
+			t.Errorf("%s over an unmoved sealed value = %v, want store.ErrNoSealer", name, err)
+		}
+	}
+	if after := dumpTables(t, db); after != before {
+		t.Errorf("a refused delete changed the database:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if err := s.EraseCluster(ctx, "n", 1, 6); err != nil {
+		t.Errorf("EraseCluster of the image's own cluster: %v", err)
+	}
+	if err := s.EraseNode(ctx, "n"); err != nil {
+		t.Errorf("EraseNode: %v", err)
+	}
+	var left int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_values WHERE node_id = 'n'`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("values left after EraseNode = %d, %v; want 0", left, err)
+	}
+}
