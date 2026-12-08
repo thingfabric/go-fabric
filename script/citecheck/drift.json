@@ -2250,7 +2250,7 @@
   },
   {
     "file": "controller/client/registry.go",
-    "line": 426,
+    "line": 430,
     "citation": "CommissioningClient.ts:685-714",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#bindPeer",
