@@ -267,6 +267,9 @@ type caseHost struct {
 	// listing held it when the report came, before the completion.
 	listedAtCompletion map[datatype.SessionID]bool
 	reports            []bool
+	// reported receives once per report, after the hook completed or
+	// closed the session, so a test waits for it instead of the clock.
+	reported chan struct{}
 }
 
 func listedIn(sessions *operational.Manager, id datatype.SessionID) bool {
@@ -285,6 +288,12 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 			a := bridge.NewCaseAdapter(responder)
 			a.SetOnUnfinished(func(datatype.SessionID) { sessions.ReleaseStake(stake) })
 			a.SetOnEstablishmentCompletion(func(id datatype.SessionID, completed bool) bool {
+				defer func() {
+					select {
+					case h.reported <- struct{}{}:
+					default:
+					}
+				}()
 				h.mu.Lock()
 				e := h.entries[id]
 				delete(h.entries, id)
@@ -326,7 +335,7 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 // were public, only node could.
 func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	t.Parallel()
-	h := &caseHost{entries: map[datatype.SessionID]*operational.Entry{}, listedAtCompletion: map[datatype.SessionID]bool{}}
+	h := &caseHost{entries: map[datatype.SessionID]*operational.Entry{}, listedAtCompletion: map[datatype.SessionID]bool{}, reported: make(chan struct{}, 8)}
 	resolver := lateResolver{c: new(atomic.Pointer[bridgetest.Commissioner])}
 	r := newHostRig(t, h.wire(resolver))
 	c := r.commissioner(t, 1)
@@ -339,6 +348,15 @@ func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	defer cancel()
 	if _, err := c.CASE(ctx); err != nil {
 		t.Fatalf("CASE: %v", err)
+	}
+	// The bridge reports the completion once the Success's send returned
+	// (bridge/securechannel.go, after sendHandshakeReplyReliable), and the
+	// initiator may have received that Success and returned from CASE
+	// before then: wait for the report rather than read it at once.
+	select {
+	case <-h.reported:
+	case <-ctx.Done():
+		t.Fatalf("no completion report: %v", ctx.Err())
 	}
 	h.mu.Lock()
 	reports := slices.Clone(h.reports)

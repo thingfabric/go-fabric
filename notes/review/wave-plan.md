@@ -602,3 +602,37 @@ vor `attachPase` lässt beide Tests jedes Mal mit „expected message missing af
   sondern ein offener Befund im Register, nicht in diesem PR behoben. Umkehr: gering.
 - **F720-6 (Diagnose bleibt)** `keptDebugLog`/`loggedSite` (`node/parity_matterjs_helpers_test.go`) in beiden Tests und in
   `TestSessionAndSubscriptionDiagnostics`. Umkehr: gering.
+
+## Release v0.36.0 (2026-12-08)
+
+Wellen-Inhalt vollständig auf `main`: PR A #715, PR 1 #716, PR 2 #717, #718 (#713), #725 (#719–#724). Release-PR
+`release-v0.36.0`: CHANGELOG `[Unreleased]` → `[0.36.0]`, sonst keine Änderung (Muster #711).
+
+- **chip-tool-Familien vor dem Release** ACL/ACE/OPCREDS/CGEN (core-ace), G (commissioning), CADMIN (commissioning-cadmin),
+  dazu core-idm/su/rest grün auf #725-Lauf 48009824465 @87b4d3079; Voll-Dispatch auf `main` 0ec6f5c11: Lauf 48013541979.
+- **Offen, kein Release-Blocker:** #726 (Flake Resume-Test, Debug-Log bleibt, Ursache unbekannt); Befund Schließlücke
+  PASE-Akzeptor in `notes/parity/matter_behaviour_findings.md`. Kandidaten nächste Welle: neutraler Ort für
+  `ErrPayloadTooLarge`, `spec.Privilege` = `contract.Privilege`.
+- **Nach dem Merge (Owner):** Tag `v0.36.0`, dann Nested-Release (`ble/bluez`, `ble/esphome`, `wifi/wpasupplicant` auf
+  go-fabric `v0.36.0`, Muster `nested-release-v0.35.0`).
+- **Konsumenten (Schritt 4):** go-fabric-server (`controllerapi/ota.go:240,242`, `ota_upload.go:148` → `dcl.Source*`,
+  `internal/daemon/run.go:928,950`, `camera.Signal*`, `specjson.*`, `surface.Level`, `transfer_progress` auf Debug),
+  go-ha2fabric (`internal/config/node.go:51,71`, eligibility/fabrictest), go-fabric-ui (`softwareupdate.Peer`, `diag.Event`,
+  `eligibility.Verdict`, #108 Fortschrittsfelder), openccu-loom per SukramJ/openccu-loom#1241 (anderes System).
+- **Angenommene Entscheidung R36-1 (Release ohne vollen Abschluss von 48013541979?)** Optionen: (a) Merge-Vorschlag erst nach
+  vollständig grünem Lauf, (b) Release auf #725-Lauf stützen. Wahl (a): der Voll-Dispatch ist der Stand, der getaggt wird;
+  der PR kann vorher offen sein. Umkehr: keine Kosten.
+- **Angenommene Entscheidung R36-2 (Flake `TestHostWithoutTheFacadeAnswersCASEEstablishing`, #727-CI Lauf 48017103749,
+  „completion reports [] for map[]“)** Ursache: Test-Race, kein Produktfehler — die Bridge meldet die Fertigstellung nach
+  der Rückkehr des Success-Sends (`bridge/securechannel.go`, nach `sendHandshakeReplyReliable`, wie matter.js
+  `CaseServer.ts:329-331` onTransmitted), der Initiator kann `CASE` vorher verlassen. Optionen: (a) Test wartet auf ein Signal des Hooks (Kanal `reported`, nach Complete/Close; kein `time.Sleep`, `TestSleepRatchet`),
+  (b) Bericht vor dem Senden. Wahl (a): (b) verlöre die matter.js-Reihenfolge. Fix im Release-PR, weil
+  Test-only. Umkehr: gering. Nicht #726 (anderer Test, anderes Paket).
+- **Angenommene Entscheidung R36-3 (Hänger `cluster/camera` `TestProviderEvictSolicitOffer`, lokales `make ci` auf
+  `release-v0.36.0`, 10-min-Timeout in `nextEnd` bei `provider_evict_test.go:248`)** Ursache: Test-Race, kein Produktfehler —
+  `endQueue.run` gibt den Platz erst nach `send` zurück (`provider_cap.go`), bei `bounds(0, 1)` findet die sofort folgende
+  Verdrängung den Anteil des Fabrics noch belegt und sendet planmäßig kein End (`camera.provider.evict.no_end`,
+  Entscheidung 707); `TestProviderEvictWithoutEnd` beschreibt dasselbe Race schon im Kommentar. Fix: `nextEndSettled`
+  (wartet, bis `camera.EndsHeld` = 0, neuer Test-Export) an den zwei Stellen, die direkt nach einem End verdrängen (`:236`,
+  Trace-Test `:283`). Ein generisches Warten in `nextEnd` scheitert, weil nicht jedes End über die Queue läuft (host_End).
+  Umkehr: gering.

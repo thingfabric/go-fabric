@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -122,6 +123,23 @@ func (r *evictRig) nextEnd(t *testing.T) endCall {
 	return endCall{}
 }
 
+// nextEndSettled is [evictRig.nextEnd], returned once the End queue holds
+// no End: the queue gives a slot back only after the End's send returned
+// (endQueue.run), and an eviction that finds its fabric's share still held
+// sends no End (camera.provider.evict.no_end), so a test that evicts right
+// after a received End would race the release. Only for a test that has
+// no other End outstanding.
+func (r *evictRig) nextEndSettled(t *testing.T) endCall {
+	t.Helper()
+	c := r.nextEnd(t)
+	for deadline := time.Now().Add(10 * time.Second); camera.EndsHeld(r.p) > 0; runtime.Gosched() {
+		if time.Now().After(deadline) {
+			t.Fatalf("the End queue still holds %d Ends after the send", camera.EndsHeld(r.p))
+		}
+	}
+	return c
+}
+
 func fabricsOf(p *camera.Provider) map[datatype.FabricIndex]int {
 	held := map[datatype.FabricIndex]int{}
 	for _, s := range p.Sessions() {
@@ -233,7 +251,7 @@ func TestProviderEvictSolicitOffer(t *testing.T) {
 	if err != nil || r.port.offerCount() != offers {
 		t.Fatalf("SolicitOffer at the bound, nothing idle = %+v, %v; want answered without the port", refused, err)
 	}
-	if c := r.nextEnd(t); c.req.WebRtcSessionId != refused.WebRtcSessionId || c.endpoint != 3 || c.req.Reason != endOutOfResources {
+	if c := r.nextEndSettled(t); c.req.WebRtcSessionId != refused.WebRtcSessionId || c.endpoint != 3 || c.req.Reason != endOutOfResources {
 		t.Fatalf("End of the refused SolicitOffer %+v", c)
 	}
 	r.clk.Advance(30 * time.Second)
@@ -280,7 +298,7 @@ func TestProviderEvictIdleZeroByteForByte(t *testing.T) {
 					offers := r.port.offerCount()
 					resp, err = r.p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicitReq(1))
 					if err == nil && r.port.offerCount() == offers {
-						r.nextEnd(t) // the refusal's End is out before the next command
+						r.nextEndSettled(t) // the refusal's End is out, its slot back, before the next command
 					}
 				} else {
 					resp, err = r.p.MatterInvoke(ctx, wpdef.CmdProvideOffer, newSessionOffer())

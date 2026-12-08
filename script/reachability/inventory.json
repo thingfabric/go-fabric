@@ -311,9 +311,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27561,
+    "total_exported": 27562,
     "reachable": 21222,
-    "whitelisted": 6320,
+    "whitelisted": 6321,
     "unreachable": 19
   },
   "by_package": [
@@ -12819,6 +12819,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/boolcfg/export_test.go",
       "line": 18
+    },
+    {
+      "package": "cluster/camera",
+      "identifier": "EndsHeld",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/camera/export_test.go",
+      "line": 38
     },
     {
       "package": "cluster/camera",

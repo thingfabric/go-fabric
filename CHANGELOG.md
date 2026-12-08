@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.36.0] — 2026-12-08
+
+After v0.35.0, and breaking across the public API (wave v0.36.0, no deprecation window before v1.0.0): the Matter identifiers are typed (`datatype`), the transport, signer and module seams have one shape each, the bridge's required ports are checked at `Start`, the cluster server contract and the IM subject are restated, the facades name every lower type under a name of their own, the ACL entry and the session descriptor live in `contract`, and the OTA update manager reports transfer progress (issues 713, 714, 719–724). The sections under Changed each carry their migration.
+
 ### Added
 
 - `contract.ACLEntry` and `contract.ACLTarget`: one access control entry as a role-neutral value every port names — fabric index, privilege (a `contract.Privilege`, the type `ClusterDescription`'s maps use; `contract.PrivilegeProxyView` (2) joins the constants), auth mode (`contract.AuthMode`, the one a `contract.Subject` carries: `AuthModePASE`, `AuthModeCASE`, `AuthModeGroup`), subjects and targets, typed through `datatype` — and the capabilities `contract.AdminEntrySource` (`OnAdminEntryInstalled`) and `contract.AdminEntryReporter` (`NotifyAdminEntryInstalled`) that the bridge connects on the root for the default Administer entry AddNOC installs (#713). `core.StoredACL` (with `core.ACLListReader`) reads a store's ACL in that form: the lister the node facade attaches to the bridge. `store.ACLEntry` is only the stored row, with its id, position and wire auth mode; `cluster/core` is the one place the two forms meet, and `core.ACLStoreFacade`, which the store implements, keeps the stored form.
@@ -7985,7 +7989,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/thingfabric/go-fabric/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/thingfabric/go-fabric/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/thingfabric/go-fabric/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/thingfabric/go-fabric/compare/v0.32.0...v0.33.0
