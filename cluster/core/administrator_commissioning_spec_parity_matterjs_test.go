@@ -23,7 +23,7 @@ import (
 // UNSUPPORTED_WRITE on every read-only attribute.
 func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{}), admdef.Definition, 0)
+	spectest.CheckServer(t, core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed}), admdef.Definition, 0)
 }
 
 // TestAdmCommTakesTheGeneratedOpenWindowRequest pins that an in-process
@@ -33,7 +33,7 @@ func TestAdmCommMatchesTheGeneratedDefinition(t *testing.T) {
 func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
-	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	ac.SetControllerForTest(&fakeWindowController{})
 	for _, fields := range []any{
 		admdef.OpenCommissioningWindowRequest{Iterations: 1},

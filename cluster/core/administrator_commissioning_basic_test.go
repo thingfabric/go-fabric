@@ -28,7 +28,7 @@ import (
 // PASE server from the node's own passcode, DeviceCommissioner.ts:130-137).
 
 func newBasicAdmComm() *core.AdministratorCommissioning {
-	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{BasicCommissioning: true})
+	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{BasicCommissioning: true, FailSafeArmed: neverArmed})
 }
 
 func TestAdmComm_Basic_FeatureMapAdvertisesBC(t *testing.T) {

@@ -46,7 +46,7 @@ func newUnstartedBridge(t *testing.T) *Bridge {
 // returning the window for status assertions.
 func openedWindow(t *testing.T, b *Bridge) *CommissioningWindow {
 	t.Helper()
-	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	w := NewDisarmedWindowForTest()
 	b.AttachCommissioningWindow(w)
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,

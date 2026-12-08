@@ -18,11 +18,11 @@ import (
 func TestRefusedWindowAttachKeepsTheSessionOwner(t *testing.T) {
 	t.Parallel()
 	b, mgr, _ := paseCloseBridge(t)
-	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	w := NewDisarmedWindowForTest()
 	if err := b.AttachCommissioningWindow(w); err != nil {
 		t.Fatal(err)
 	}
-	other := NewCommissioningWindow(CommissioningWindowConfig{})
+	other := NewDisarmedWindowForTest()
 	if err := b.AttachCommissioningWindow(other); !errors.Is(err, ErrCommissioningWindowAttached) {
 		t.Fatalf("another window: %v, want ErrCommissioningWindowAttached", err)
 	}
@@ -70,7 +70,7 @@ func TestRefusedWindowAttachKeepsTheSessionOwner(t *testing.T) {
 func TestAttachThatLosesToTheSameWindowAndStartKeepsItsWiring(t *testing.T) {
 	t.Parallel()
 	b, _, _ := paseCloseBridge(t)
-	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	w := NewDisarmedWindowForTest()
 
 	w.mu.RLock()
 	done := make(chan error, 1)

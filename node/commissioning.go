@@ -109,10 +109,13 @@ type commissioningHost struct {
 func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store.Fabrics) error {
 	// The window's link to the fail-safe is its configuration; the window
 	// and AdministratorCommissioning's controller are attached once.
-	window := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{
+	window, err := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{
 		FailSafeChecker: h.root.GeneralCommissioning,
 		FailSafeExpirer: h.root.failSafe,
 	})
+	if err != nil {
+		return fmt.Errorf("node: commissioning window: %w", err)
+	}
 	if err := h.br.AttachCommissioningWindow(window); err != nil {
 		return fmt.Errorf("node: commissioning window: %w", err)
 	}

@@ -156,7 +156,11 @@ func TestHostCannotReplaceTheFacadesFailSafe(t *testing.T) {
 	if err := n.Root().AdministratorCommissioning.AttachWindowController(n.Bridge().CommissioningWindow()); err != nil {
 		t.Fatalf("the node's own window again: %v, want nil", err)
 	}
-	if err := n.Root().AdministratorCommissioning.AttachWindowController(bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})); !errors.Is(err, mattercore.ErrWindowControllerAttached) {
+	hostWindow, err := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{FailSafeChecker: n.Root().GeneralCommissioning})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Root().AdministratorCommissioning.AttachWindowController(hostWindow); !errors.Is(err, mattercore.ErrWindowControllerAttached) {
 		t.Fatalf("a host's window controller: %v, want ErrWindowControllerAttached", err)
 	}
 	gc := n.Root().GeneralCommissioning

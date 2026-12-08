@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the fail-safe pre-condition of the commissioning windows is required (review K3, finding 8): an administrator's OpenCommissioningWindow and OpenBasicCommissioningWindow answer Busy while the fail-safe is armed, and no construction skips that check any more. `core.NewAdministratorCommissioning` returns the new `core.ErrFailSafeProbeMissing` when `AdministratorCommissioningConfig.FailSafeArmed` is nil (it was "nil skips the check"), and `bridge.NewCommissioningWindow` returns `(*bridge.CommissioningWindow, error)` — the new `bridge.ErrFailSafeCheckerMissing` when `CommissioningWindowConfig.FailSafeChecker` is nil (it returned the window alone, and nil skipped the check). A zero-value server or window answers Busy. The order is matter.js's: the administrator's fabric (PAKEParameterError), then Busy (armed fail-safe, then an open window), then the parameters. Migration: a host that builds either itself passes its GeneralCommissioning (`FailSafeArmed: gc.FailSafeArmed`, `FailSafeChecker: gc`) and takes the window's error; `node` wires both already.
+
 ## [0.36.1] — 2026-12-08
 
 After v0.36.0, a patch release: `controller.Config.ManualStart` followed by `Registry().Start` starts the stored nodes again (issue 729), which go-fabric-server 0.13.0 relies on. No API change.

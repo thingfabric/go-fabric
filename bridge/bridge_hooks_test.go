@@ -120,7 +120,7 @@ func TestBridge_CommissioningWindow_RoundTrip(t *testing.T) {
 	if b.CommissioningWindow() != nil {
 		t.Fatal("CommissioningWindow() should be nil before attach")
 	}
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	b.AttachCommissioningWindow(w)
 	if got := b.CommissioningWindow(); got != w {
 		t.Errorf("CommissioningWindow(): want %p, got %p", w, got)
@@ -136,14 +136,14 @@ func TestBridge_AttachCommissioningWindow_IsOnce(t *testing.T) {
 	if err := b.AttachCommissioningWindow(nil); !errors.Is(err, bridge.ErrNilCommissioningWindow) {
 		t.Fatalf("nil before any window: %v, want ErrNilCommissioningWindow", err)
 	}
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	if err := b.AttachCommissioningWindow(w); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.AttachCommissioningWindow(w); err != nil {
 		t.Fatalf("the same window again: %v, want nil", err)
 	}
-	if err := b.AttachCommissioningWindow(bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})); !errors.Is(err, bridge.ErrCommissioningWindowAttached) {
+	if err := b.AttachCommissioningWindow(bridge.NewDisarmedWindowForTest()); !errors.Is(err, bridge.ErrCommissioningWindowAttached) {
 		t.Fatalf("another window: %v, want ErrCommissioningWindowAttached", err)
 	}
 	if err := b.AttachCommissioningWindow(nil); !errors.Is(err, bridge.ErrNilCommissioningWindow) {

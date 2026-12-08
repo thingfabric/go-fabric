@@ -346,14 +346,14 @@ func TestARefusedStartLeavesThePortsAttachable(t *testing.T) {
 func TestCommissioningWindowIsFixedFromStart(t *testing.T) {
 	t.Parallel()
 	r := newPortRig(t)
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	if err := r.b.AttachCommissioningWindow(w); err != nil {
 		t.Fatalf("attach before Start: %v", err)
 	}
 	if err := r.b.Start(t.Context()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	for _, other := range []*bridge.CommissioningWindow{nil, bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})} {
+	for _, other := range []*bridge.CommissioningWindow{nil, bridge.NewDisarmedWindowForTest()} {
 		if err := r.b.AttachCommissioningWindow(other); !errors.Is(err, bridge.ErrRequiredPortFixed) {
 			t.Fatalf("attach %p after Start = %v, want ErrRequiredPortFixed", other, err)
 		}

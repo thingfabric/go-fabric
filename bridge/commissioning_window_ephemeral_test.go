@@ -113,7 +113,7 @@ func TestCommissioningWindowOpener_Ephemeral_UsesProviderCreds(t *testing.T) {
 		disc     uint16 = 0x123
 		passcode uint32 = 20202022
 	)
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
 
 	fake := &fakeEphemeralProvider{
@@ -147,7 +147,7 @@ func TestCommissioningWindowOpener_Ephemeral_RestoreCalledOnRevoke(t *testing.T)
 	t.Parallel()
 	var restoreCtr atomic.Int32
 
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
 
 	fake := &fakeEphemeralProvider{
@@ -184,7 +184,7 @@ func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 	var restoreCtr atomic.Int32
 	providerErr := errors.New("spake2+ gen failed")
 
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 99999997, 0x1234, 0x5678)
 
 	fake := &fakeEphemeralProvider{
@@ -218,7 +218,7 @@ func TestCommissioningWindowOpener_Ephemeral_PasscodeZeroFromProvider(t *testing
 	t.Parallel()
 	var restoreCtr atomic.Int32
 
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
 
 	fake := &fakeEphemeralProvider{
@@ -249,7 +249,7 @@ func TestCommissioningWindowOpener_SetEphemeralProvider_Nil(t *testing.T) {
 	t.Parallel()
 	const passcode uint32 = 20202021
 
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, passcode, 0x1234, 0x5678)
 
 	// Install an ephemeral provider, then clear it.
@@ -284,7 +284,7 @@ func TestCommissioningWindowOpener_Ephemeral_AlreadyOpenWithRestore(t *testing.T
 	t.Parallel()
 	var restoreCtr atomic.Int32
 
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	opener := bridge.NewCommissioningWindowOpener(w, 0xABC, 0, 0x1234, 0x5678)
 
 	fake := &fakeEphemeralProvider{
