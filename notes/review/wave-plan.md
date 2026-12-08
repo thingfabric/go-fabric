@@ -554,5 +554,11 @@ vor `attachPase` lässt beide Tests jedes Mal mit „expected message missing af
 - **F720-5 (Register)** Der Befund „the window reads as open before its PASE acceptor is attached“ ist geschlossen (wartet statt
   vorher anzuhängen) und in `matter_behaviour_findings_closed.md` verschoben; die matter.js-Reihenfolge dort richtiggestellt
   (Fable L4: Kommissionierer zuerst, dann Fensterzustand; beim Schließen `#window` zuerst `:323`, dann `removePaseCommissioner` `:327`).
+- **F720-7 (Gates nach dem Warten, Fable N1)** Nach einem echten Warten werden das Fenster-geschlossen- und das
+  PASE-Session-Tor einmal neu gelesen (`Bridge.paseWindowAndSessionGates`): ein inzwischen geschlossenes Fenster wird mit
+  InvalidParameter abgewiesen statt im Noop zu enden, eine inzwischen entstandene PASE-Session verhindert einen zweiten Handshake
+  (matter.js `PaseServer.ts:84-86` at db91886c). Die Schließ-Lücke (Akzeptor antwortet, bis der Hook ihn abhängt; matter.js
+  schließt den Server vorher und ignoriert, `SecureChannelProtocol.ts:112-115`, `PaseServer.ts:75-78`) ist keine Äquivalenz,
+  sondern ein offener Befund im Register, nicht in diesem PR behoben. Umkehr: gering.
 - **F720-6 (Diagnose bleibt)** `keptDebugLog`/`loggedSite` (`node/parity_matterjs_helpers_test.go`) in beiden Tests und in
   `TestSessionAndSubscriptionDiagnostics`. Umkehr: gering.

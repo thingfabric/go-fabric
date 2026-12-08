@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"sync"
@@ -45,7 +46,10 @@ func newBlockedOpenRig(t *testing.T) *blockedOpenRig {
 		}
 		r.enteredOnce.Do(func() { close(r.entered) })
 		<-r.release
-		b.attachSharedPaseHandler(pake3ReplyHandler{})
+		// As the node's hook: what the window stands at now decides.
+		if r.w.IsOpen() {
+			b.attachSharedPaseHandler(pake3ReplyHandler{})
+		}
 	})
 	peer := memPeer(t, nw)
 	r.peer, r.src = peer, peer.LocalAddr().(*net.UDPAddr)
@@ -200,6 +204,76 @@ func TestBridge_PBKDFParamRequestWithAnAcceptorDoesNotWait(t *testing.T) {
 		r.releaseHook()
 		if err := <-r.opened; err != nil {
 			t.Fatalf("OpenOwnWindow: %v", err)
+		}
+	})
+}
+
+// TestBridge_PBKDFParamRequestAfterTheWaitMeetsTheWindowClosed (Fable N1):
+// a window that closed while the request waited for its open's hooks is
+// read again after the wait, and the request is refused as on a closed
+// window (InvalidParameter), not left to the unanswered noop.
+func TestBridge_PBKDFParamRequestAfterTheWaitMeetsTheWindowClosed(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newBlockedOpenRig(t)
+		done := r.dispatch(71)
+		synctest.Wait()
+		if err := r.w.RevokeWindow(context.Background()); err != nil {
+			t.Fatalf("RevokeWindow: %v", err)
+		}
+		r.releaseHook()
+		if err := <-r.opened; err != nil {
+			t.Fatalf("OpenOwnWindow: %v", err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("PBKDFParamRequest: %v", err)
+		}
+		buf := make([]byte, 1500)
+		_ = r.peer.SetReadDeadline(time.Now().Add(5 * time.Second))
+		n, _, err := r.peer.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("no answer to the request whose window closed while it waited: %v", err)
+		}
+		if !bytes.Contains(buf[:n], secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)) {
+			t.Fatalf("the answer %x does not carry the window-closed refusal (InvalidParameter)", buf[:n])
+		}
+	})
+}
+
+// TestBridge_PBKDFParamRequestAfterTheWaitMeetsAPASESession (Fable N1): a
+// pairing that completed on the acceptor attached while the request
+// waited leaves a live PASE session; read again after the wait, it keeps
+// the request from beginning a second handshake (matter.js
+// PaseServer.ts:84-86 at db91886c): no answer, no claim.
+func TestBridge_PBKDFParamRequestAfterTheWaitMeetsAPASESession(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newBlockedOpenRig(t)
+		done := r.dispatch(73)
+		synctest.Wait()
+		r.b.mu.Lock()
+		prev := r.b.sessionRegistry
+		r.b.sessionRegistry = paseListingRegistry{id: 9}
+		r.b.mu.Unlock()
+		defer func() {
+			r.b.mu.Lock()
+			r.b.sessionRegistry = prev
+			r.b.mu.Unlock()
+		}()
+		r.releaseHook()
+		if err := <-r.opened; err != nil {
+			t.Fatalf("OpenOwnWindow: %v", err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("PBKDFParamRequest: %v", err)
+		}
+		buf := make([]byte, 1500)
+		_ = r.peer.SetReadDeadline(time.Now().Add(time.Second))
+		if n, _, err := r.peer.ReadFromUDP(buf); err == nil {
+			t.Fatalf("the request was answered (%x) beside a live PASE session; a second handshake began", buf[:n])
+		}
+		if !r.b.claimPaseInFlight(onExchange(datatype.ExchangeID(74))) {
+			t.Fatal("the request took the single-active-PASE claim beside a live PASE session")
 		}
 	})
 }
