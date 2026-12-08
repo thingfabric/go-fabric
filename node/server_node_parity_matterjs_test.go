@@ -175,7 +175,13 @@ func TestServerNodeParity(t *testing.T) {
 
 	t.Run("decommissions and recommissions", func(t *testing.T) {
 		t.Parallel()
-		site := quietSite(t)
+		// The site's debug log is kept for a failure: the second
+		// commissioning failed on CI (#721, "expected message missing after
+		// 11.229s") with nothing logged; the kept log of a reproduction
+		// showed its PBKDFParamRequest meeting the reopened window before
+		// the node attached its PASE acceptor ("PASE handler not wired"),
+		// which the bridge now waits for (Bridge.awaitPaseWindowSettled).
+		site := loggedSite(t)
 		p := site.CommissionedPair(fabrictest.PairOptions{})
 		ctx := parityCtx(t)
 		idx := fabricIndexOf(t, p)

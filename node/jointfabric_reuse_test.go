@@ -37,7 +37,14 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "node.db")
 	db := openDB(t, path)
-	n := newNode(t, minimalConfig(db))
+	cfg := minimalConfig(db)
+	// The node's debug log is kept for a failure: the test failed once
+	// (#720) with nothing left to say at which step. Its second
+	// commissioning follows the window's reopen, as #721's does, and
+	// failed the same way when the reopen's PASE acceptor came late, which
+	// the bridge now waits for (Bridge.awaitPaseWindowSettled).
+	cfg.Logger = keptDebugLog(t, "node log")
+	n := newNode(t, cfg)
 	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
