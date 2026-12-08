@@ -50,7 +50,7 @@ import (
 // threshold, and on a node of one fabric, nothing changes; a node whose
 // host wired no counter keeps the per-session bound alone. A session
 // without a fabric — a PASE session, one the session lookup cannot place
-// or a lookup without a [SessionFabricResolver] — is held to no share
+// or a lookup without a [SessionDescriptorResolver] — is held to no share
 // and has no cap of its own: its claims count towards the threshold, and
 // it is bounded by [maxChunkWaitsPerSession] per session and by the
 // listener's dispatch slots (transport/udp/listener.go:50,
@@ -188,8 +188,8 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID datatype.SessionI
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
-	if r, has := sessions.(SessionFabricResolver); has {
-		fabric, _ = r.FabricFor(sessionID)
+	if d, has := describeSessionWith(sessions, sessionID); has {
+		fabric = d.Fabric
 	}
 	share := 0
 	if fabric != 0 && b.routing.chunkWaits.atThreshold() {

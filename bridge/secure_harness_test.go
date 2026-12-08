@@ -103,28 +103,20 @@ func (h *harnessLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 	return h.session, true
 }
 
-func (h *harnessLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (h *harnessLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	if id != harnessLocalSessionID {
-		return 0, false
+		return SessionDescriptor{}, false
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.fabric, true
-}
-
-func (h *harnessLookup) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	if id != harnessLocalSessionID {
-		return 0, nil, false
+	d := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: h.fabric, PeerNodeID: h.subject}
+	if h.pase {
+		d.AuthMode = contract.AuthModePASE
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.subject, nil, true
-}
-
-func (h *harnessLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.pase, id == harnessLocalSessionID
+	if h.session != nil {
+		d.LocalNodeID = h.session.LocalNodeID()
+	}
+	return d, true
 }
 
 // secureHarness is a started bridge plus the controller half of a CASE

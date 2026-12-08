@@ -1559,42 +1559,18 @@ func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (reply mrp.HandshakeReply, e
 // `manager.Get` directly would fail because Get returns
 // `(*Entry, error)`. The adapter unwraps to `(*channel.Session, bool)`.
 //
-// It carries the three resolvers [Bridge.Start] requires —
-// [SessionFabricResolver], [SessionSubjectResolver] and
-// [SessionPASEResolver] — each once its closure is supplied
-// ([OperationalSessionLookup.WithFabricResolver],
-// [OperationalSessionLookup.WithSubjectResolver],
-// [OperationalSessionLookup.WithPASEResolver]); the methods are there
-// unconditionally, so Start asks the adapter whether each is wired
-// ([OperationalSessionLookup.FabricResolutionWired],
-// [OperationalSessionLookup.SubjectResolutionWired],
-// [OperationalSessionLookup.PASEResolutionWired]).
+// It carries the [SessionDescriptorResolver] [Bridge.Start] requires once
+// its closure is supplied ([OperationalSessionLookup.WithDescriptorResolver]);
+// the method is there unconditionally, so Start asks the adapter whether it
+// is wired ([OperationalSessionLookup.DescriptorResolutionWired]).
 type OperationalSessionLookup struct {
 	get           func(sessionID datatype.SessionID) (*channel.Session, bool)
-	fabricFor     func(sessionID datatype.SessionID) (datatype.FabricIndex, bool)
-	subjectFor    func(sessionID datatype.SessionID) (datatype.NodeID, []uint32, bool)
-	paseFor       func(sessionID datatype.SessionID) (bool, bool)
+	descriptorFor func(sessionID datatype.SessionID) (SessionDescriptor, bool)
 	intervalFor   func(sessionID datatype.SessionID, now time.Time) (time.Duration, bool)
 	transportsFor func(sessionID datatype.SessionID) (uint16, uint32, bool)
 	scheduleFor   func(sessionID datatype.SessionID) (idle, active, threshold time.Duration, peerActive, ok bool)
 	markRx        func(sessionID datatype.SessionID)
 	markTx        func(sessionID datatype.SessionID)
-}
-
-// SessionFabricResolver is a capability the [SessionLookup] must have
-// ([ErrSessionFabricResolverMissing]): it resolves the operational
-// FabricIndex of an active session, which the subject of every request
-// carries ([contract.Subject]) — the ACL access check, the fail-safe's
-// owner, the fabric-scoped reads and Subscribe's per-fabric quotas key on
-// it. PASE / pre-fabric sessions yield (0, true).
-//
-// Returning (_, false) signals "session not known" — callers that
-// need a fabric usually fall back to 0 (pre-fabric semantics). An
-// [OperationalSessionLookup] has it once
-// [OperationalSessionLookup.WithFabricResolver] supplied the closure
-// ([OperationalSessionLookup.FabricResolutionWired]).
-type SessionFabricResolver interface {
-	FabricFor(sessionID datatype.SessionID) (datatype.FabricIndex, bool)
 }
 
 // SessionRetransmitIntervalResolver is an optional capability a
@@ -1626,38 +1602,6 @@ type SessionActivityMarker interface {
 	MarkActiveTx(sessionID datatype.SessionID)
 }
 
-// SessionSubjectResolver is a capability the [SessionLookup] must have
-// ([ErrSessionSubjectResolverMissing]): it resolves the requesting peer
-// subject (operational NodeID + CASE Authenticated Tags) of an active
-// CASE session, which the IM dispatcher's ACL gate evaluates per-subject
-// ACEs against (Matter §9.10.5.6). A session that is not PASE and whose
-// peer node it does not name has no subject ([Bridge] refuses every
-// request on it): returning (_, _, false) — "session not known" — or a
-// NodeID of 0 denies the session, it never falls back to the fabric-wide
-// entries. An [OperationalSessionLookup] has it once
-// [OperationalSessionLookup.WithSubjectResolver] supplied the closure
-// ([OperationalSessionLookup.SubjectResolutionWired]).
-type SessionSubjectResolver interface {
-	SubjectFor(sessionID datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool)
-}
-
-// SessionPASEResolver is a capability the [SessionLookup] must have
-// ([ErrSessionPASEResolverMissing]): it tells the bridge whether a
-// session was established over PASE. It cannot be inferred from the FabricIndex: AddNOC adopts
-// the commissioner's PASE session onto the freshly built fabric
-// (matter.js packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:279-283 `session.fabric = fabric`),
-// after which the session reports a non-zero fabric while still being
-// PASE and still carrying the implicit Administer grant
-// (FabricAccessControl.ts:189-191). Returning (_, false) signals
-// "session not known" — the request is then evaluated by the ordinary
-// ACL path, never handed Administer. An [OperationalSessionLookup] has it
-// once [OperationalSessionLookup.WithPASEResolver] supplied the closure
-// ([OperationalSessionLookup.PASEResolutionWired]).
-type SessionPASEResolver interface {
-	IsPASE(sessionID datatype.SessionID) (pase, ok bool)
-}
-
 // NewOperationalSessionLookup builds the adapter. The `get` closure
 // typically wraps an [operational.Manager.Get] call:
 //
@@ -1672,72 +1616,12 @@ func NewOperationalSessionLookup(get func(sessionID datatype.SessionID) (*channe
 	return &OperationalSessionLookup{get: get}
 }
 
-// WithFabricResolver wires the FabricFor side of the adapter, which
-// [Bridge.Start] requires ([ErrSessionFabricResolverMissing]). Pass a
-// closure returning `(entry.FabricIndex, true)` for known sessions and
-// `(0, false)` for unknown ones. Returns the receiver so callers can
-// chain.
-func (l *OperationalSessionLookup) WithFabricResolver(fabricFor func(sessionID datatype.SessionID) (datatype.FabricIndex, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.fabricFor = fabricFor
-	return l
-}
-
 // Lookup implements [SessionLookup].
 func (l *OperationalSessionLookup) Lookup(sessionID datatype.SessionID) (*channel.Session, bool) {
 	if l == nil || l.get == nil {
 		return nil, false
 	}
 	return l.get(sessionID)
-}
-
-// FabricResolutionWired reports whether a fabric-resolver closure was
-// actually supplied ([OperationalSessionLookup.WithFabricResolver]).
-//
-// Implementing [SessionFabricResolver] is not the same as being able to
-// resolve: this adapter carries the method unconditionally, so a type
-// assertion says nothing about whether WithFabricResolver was ever called.
-// Without it every FabricFor answers (0, false); the bridge then reads the
-// session's fabric as
-// [thingfabric.dev/go-fabric/endpoint.FabricIndexUnresolvable], and a request
-// on it has no subject and is refused — fail-closed, but every request.
-// [Bridge.Start] asks this question instead of asking the type system and
-// refuses an unwired adapter ([ErrSessionFabricResolverMissing]).
-func (l *OperationalSessionLookup) FabricResolutionWired() bool {
-	return l != nil && l.fabricFor != nil
-}
-
-// SubjectResolutionWired reports whether a subject-resolver closure was
-// supplied ([OperationalSessionLookup.WithSubjectResolver]). The adapter
-// carries SubjectFor unconditionally, so the type assertion says nothing;
-// [Bridge.Start] asks this, as it asks
-// [OperationalSessionLookup.FabricResolutionWired] for the fabric and
-// [OperationalSessionLookup.PASEResolutionWired] for the PASE mode.
-func (l *OperationalSessionLookup) SubjectResolutionWired() bool {
-	return l != nil && l.subjectFor != nil
-}
-
-// FabricFor implements [SessionFabricResolver]. Returns (0, false)
-// when the adapter was built without a fabric resolver closure.
-func (l *OperationalSessionLookup) FabricFor(sessionID datatype.SessionID) (datatype.FabricIndex, bool) {
-	if l == nil || l.fabricFor == nil {
-		return 0, false
-	}
-	return l.fabricFor(sessionID)
-}
-
-// WithSubjectResolver wires the SubjectFor side of the adapter, which
-// [Bridge.Start] requires ([ErrSessionSubjectResolverMissing]). Pass a closure returning `(peerNodeID, peerCATs, true)`
-// for known CASE sessions and `(0, nil, false)` for unknown ones.
-// Returns the receiver so callers can chain.
-func (l *OperationalSessionLookup) WithSubjectResolver(subjectFor func(sessionID datatype.SessionID) (datatype.NodeID, []uint32, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.subjectFor = subjectFor
-	return l
 }
 
 // WithRetransmitIntervalResolver wires the optional
@@ -1819,50 +1703,6 @@ func (l *OperationalSessionLookup) RetransmitBaseInterval(sessionID datatype.Ses
 		return 0, false
 	}
 	return l.intervalFor(sessionID, now)
-}
-
-// SubjectFor implements [SessionSubjectResolver]. Returns (0, nil,
-// false) when the adapter was built without a subject resolver
-// closure or the session is unknown.
-func (l *OperationalSessionLookup) SubjectFor(sessionID datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	if l == nil || l.subjectFor == nil {
-		return 0, nil, false
-	}
-	return l.subjectFor(sessionID)
-}
-
-// WithPASEResolver wires the IsPASE side of the adapter, which
-// [Bridge.Start] requires ([ErrSessionPASEResolverMissing]). Pass a
-// closure returning `(entry.IsPASE(), true)` for known sessions and
-// `(false, false)` for unknown ones — typically
-// `operational.Entry.IsPASE`. Returns the receiver so callers can
-// chain. Without it every IsPASE answers (false, false): a PASE session
-// before AddNOC has no subject, and one AddNOC adopted onto a fabric loses
-// its implicit Administer grant — commissioning fails.
-func (l *OperationalSessionLookup) WithPASEResolver(paseFor func(sessionID datatype.SessionID) (bool, bool)) *OperationalSessionLookup {
-	if l == nil {
-		return nil
-	}
-	l.paseFor = paseFor
-	return l
-}
-
-// PASEResolutionWired reports whether a PASE-resolver closure was
-// supplied ([OperationalSessionLookup.WithPASEResolver]). The adapter
-// carries IsPASE unconditionally, so the type assertion says nothing;
-// [Bridge.Start] asks this.
-func (l *OperationalSessionLookup) PASEResolutionWired() bool {
-	return l != nil && l.paseFor != nil
-}
-
-// IsPASE implements [SessionPASEResolver]. Returns (false, false) when
-// the adapter was built without a PASE resolver closure or the session
-// is unknown.
-func (l *OperationalSessionLookup) IsPASE(sessionID datatype.SessionID) (pase, ok bool) {
-	if l == nil || l.paseFor == nil {
-		return false, false
-	}
-	return l.paseFor(sessionID)
 }
 
 // WithActivityMarkers wires the optional [SessionActivityMarker] side of

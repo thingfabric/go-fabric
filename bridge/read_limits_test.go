@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -191,20 +192,13 @@ type paseResolvingLookup struct {
 	id uint16
 }
 
-func (l paseResolvingLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
-	return id == datatype.SessionID(l.id), id == datatype.SessionID(l.id)
-}
-
-// FabricFor answers the PASE session before AddNOC — no fabric — and
+// DescriptorFor answers the PASE session before AddNOC — no fabric — and
 // asks the wrapped lookup for every other session.
-func (l paseResolvingLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (l paseResolvingLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	if id == datatype.SessionID(l.id) {
-		return 0, true
+		return SessionDescriptor{AuthMode: contract.AuthModePASE}, true
 	}
-	if r, ok := l.SessionLookup.(SessionFabricResolver); ok {
-		return r.FabricFor(id)
-	}
-	return 0, false
+	return describeSessionWith(l.SessionLookup, id)
 }
 
 // markPASE wraps b's session lookup so sessionID resolves as a PASE

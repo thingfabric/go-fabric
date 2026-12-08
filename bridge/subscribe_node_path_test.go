@@ -29,8 +29,11 @@ func (l fabricSessionLookup) Lookup(id datatype.SessionID) (*channel.Session, bo
 	return l.sess, id == datatype.SessionID(l.id)
 }
 
-func (l fabricSessionLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
-	return 1, id == datatype.SessionID(l.id)
+func (l fabricSessionLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id != datatype.SessionID(l.id) {
+		return SessionDescriptor{}, false
+	}
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, LocalNodeID: localNodeOf(l, id)}, true
 }
 
 // TestSubscriptionNamingThisNodeReportsChanges: an AttributePathIB naming

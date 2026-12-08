@@ -309,7 +309,7 @@ func (b *Bridge) releaseSubscriptionRouting(subID uint32) {
 // sessionID is the secure session under which the reports travel,
 // AES-CCM-sealed via [channel.Session] — a CASE or a PASE one ([subTarget.subject]
 // tells them apart). Session 0 is the unsecured session, which carries no
-// IM ([Bridge.resolveSessionPASE]); review II, R2-P6-doc-0515.
+// IM ([Bridge.sessionSubject]); review II, R2-P6-doc-0515.
 type subTarget struct {
 	src                 net.Addr
 	hasPeerSourceNodeID bool
@@ -2126,7 +2126,7 @@ func (b *Bridge) subscribeWith(
 	// Mirrors matter.js InteractionServer.handleSubscribeRequest emitting
 	// subscriptionEstablishmentStarted(session.peerAddress) once the
 	// request has passed its validation.
-	if !b.resolveSessionPASE(requestHdr.SessionID) {
+	if !subSubject.IsPASE() {
 		b.noteSubscriptionEstablishmentStarted(subFabricIndex, subscriptionPeerNodeID(requestHdr, subSubjectNodeID))
 	}
 
@@ -3316,159 +3316,6 @@ func filterPathsByNotifierCluster(notifier contract.ChangeNotifier, paths []im.C
 		}
 	}
 	return out
-}
-
-// resolveSessionFabric maps an active SessionID to its operational
-// FabricIndex via the [SessionFabricResolver] optional capability.
-// Answers 0 for sessionID 0 (the unsecured channel) and for a session
-// the resolver reports without a fabric (a PASE session before AddNOC),
-// and [endpointpkg.FabricIndexUnresolvable] when the wired SessionLookup
-// has no working resolver at all or its resolver does not know the
-// session.
-//
-// Used by Subscribe to scope per-fabric subscription quotas correctly,
-// and by any other fabric-aware path that doesn't have a richer
-// session handle around.
-func (b *Bridge) resolveSessionFabric(sessionID datatype.SessionID) datatype.FabricIndex {
-	if sessionID == 0 {
-		return 0
-	}
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-
-	resolver, ok := sessions.(SessionFabricResolver)
-	// An adapter can carry FabricFor and still have no resolver behind
-	// it, in which case it answers (0, false) for everything.
-	if !ok || !fabricResolutionWired(sessions) {
-		// The bridge cannot name this session's fabric. FabricIndexUnresolvable
-		// says "not known", and the ACL gates deny it — whether or not an ACL
-		// lister is attached (review 2026-11 W2-sec-03): only a PASE session
-		// carries the commissioning channel's implicit Administer, never a
-		// session whose fabric is missing. Mirrors matter.js
-		// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
-		// (`authMode === Pase && isCommissioning`).
-		return endpointpkg.FabricIndexUnresolvable
-	}
-	idx, ok := resolver.FabricFor(sessionID)
-	if !ok {
-		// The resolver does not know the session: its fabric is not
-		// known either. Fabric 0 would read as "PASE before AddNOC" on a
-		// session the PASE resolver names, the claim [Bridge.sessionSubject]
-		// refuses to make for a fabric it cannot resolve.
-		return endpointpkg.FabricIndexUnresolvable
-	}
-	return idx
-}
-
-// resolveSessionSubject returns the requesting peer's operational
-// NodeID + CASE Authenticated Tags for sessionID, or (0, nil) when
-// the lookup does not implement [SessionSubjectResolver] or the
-// session is unknown. Used by the receive pipeline to stamp the
-// subject into the IM dispatcher's context so [TopologyDispatcher.
-// CheckACL] can enforce per-subject ACEs (Matter §9.10.5.6). Session 0
-// returns (0, nil); a PASE session is granted by its auth mode
-// ([Bridge.resolveSessionPASE]), not by its subject.
-func (b *Bridge) resolveSessionSubject(sessionID datatype.SessionID) (nodeID datatype.NodeID, cats []uint32) {
-	if sessionID == 0 {
-		return 0, nil
-	}
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	resolver, ok := sessions.(SessionSubjectResolver)
-	if !ok || !subjectResolutionWired(sessions) {
-		return 0, nil
-	}
-	nodeID, cats, _ = resolver.SubjectFor(sessionID)
-	return nodeID, cats
-}
-
-// subjectResolutionWired reports whether sessions resolves a session's
-// subject: it implements [SessionSubjectResolver], and an adapter that
-// reports its wiring ([OperationalSessionLookup.SubjectResolutionWired])
-// has the closure behind it.
-func subjectResolutionWired(sessions SessionLookup) bool {
-	if _, ok := sessions.(SessionSubjectResolver); !ok {
-		return false
-	}
-	if r, reports := sessions.(interface{ SubjectResolutionWired() bool }); reports {
-		return r.SubjectResolutionWired()
-	}
-	return true
-}
-
-// fabricResolutionWired is [subjectResolutionWired] for a session's
-// fabric: sessions implements [SessionFabricResolver], and an adapter that
-// reports its wiring ([OperationalSessionLookup.FabricResolutionWired])
-// has the closure behind it.
-func fabricResolutionWired(sessions SessionLookup) bool {
-	if _, ok := sessions.(SessionFabricResolver); !ok {
-		return false
-	}
-	if r, reports := sessions.(interface{ FabricResolutionWired() bool }); reports {
-		return r.FabricResolutionWired()
-	}
-	return true
-}
-
-// paseResolutionWired is [subjectResolutionWired] for a session's PASE
-// mode: sessions implements [SessionPASEResolver], and an adapter that
-// reports its wiring ([OperationalSessionLookup.PASEResolutionWired]) has
-// the closure behind it.
-func paseResolutionWired(sessions SessionLookup) bool {
-	if _, ok := sessions.(SessionPASEResolver); !ok {
-		return false
-	}
-	if r, reports := sessions.(interface{ PASEResolutionWired() bool }); reports {
-		return r.PASEResolutionWired()
-	}
-	return true
-}
-
-// localNodeIDFor returns this node's operational node id on the session's
-// accessing fabric — the session's local node id — or 0 for a session
-// without a fabric, as matter.js EventReadResponse.ts:68 takes
-// UNSPECIFIED_NODE_ID there. It selects the EventFilterIB that applies to
-// this node ([im.EventFiltersFor]).
-func (b *Bridge) localNodeIDFor(sessionID datatype.SessionID, fabricIndex datatype.FabricIndex) datatype.NodeID {
-	if sessionID == 0 || fabricIndex == 0 || fabricIndex == endpointpkg.FabricIndexUnresolvable {
-		return 0
-	}
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	sess, ok := sessions.Lookup(sessionID)
-	if !ok || sess == nil {
-		return 0
-	}
-	return sess.LocalNodeID()
-}
-
-// resolveSessionPASE reports whether sessionID was established over
-// PASE, or false when the lookup does not implement
-// [SessionPASEResolver] or the session is unknown. The receive pipeline
-// carries the answer as [contract.AuthModePASE] so the IM ACL gates keep
-// the commissioning channel's implicit Administer grant after AddNOC
-// adopted the session onto the new fabric — matter.js
-// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 keys
-// that grant on the auth mode, not on the fabric.
-//
-// sessionID==0 is the unencrypted path, which carries no IM at all
-// (the receive path drops it before decode).
-func (b *Bridge) resolveSessionPASE(sessionID datatype.SessionID) bool {
-	if sessionID == 0 {
-		return false
-	}
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	resolver, ok := sessions.(SessionPASEResolver)
-	if !ok || !paseResolutionWired(sessions) {
-		return false
-	}
-	pase, _ := resolver.IsPASE(sessionID)
-	return pase
 }
 
 // booleanStateEvents emits BooleanState.StateChange when an endpoint's

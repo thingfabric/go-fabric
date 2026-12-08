@@ -21,13 +21,9 @@ type missLookup struct{}
 
 func (*missLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (*missLookup) SubjectFor(datatype.SessionID) (datatype.NodeID, []uint32, bool) {
-	return 0, nil, false
+func (*missLookup) DescriptorFor(datatype.SessionID) (SessionDescriptor, bool) {
+	return SessionDescriptor{}, false
 }
-
-func (*missLookup) FabricFor(datatype.SessionID) (datatype.FabricIndex, bool) { return 0, false }
-
-func (*missLookup) IsPASE(datatype.SessionID) (pase, ok bool) { return false, false }
 
 // TestRequiredPortsAreFixedOnceStarted pins owner decision C-O9 for the
 // bridge's required ports: once Start has begun, each Attach of a required

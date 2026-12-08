@@ -6,9 +6,8 @@ package bridge
 import (
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-
-	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -101,43 +100,34 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 // both by id outside its lock: an id freed and allocated again in between
 // would name another subject's session, and nothing moves onto it.
 //
-// A newerID the session lookup still holds is judged: it takes nothing when
-// it is a PASE session, resolves to no fabric, or resolves to subject node
-// 0 — matter.js supersedes only with a CASE session of the same peer
-// (packages/protocol/src/session/SessionManager.ts:1242-1250 at db91886c:
-// !newer.isPase && newer.peerIs(older.peerAddress)), and a PASE session
-// the node facade adopted onto a fabric keeps peer node 0. Only what the bridge
-// cannot judge passes: a newerID the lookup no longer holds (what moves
-// onto it is closed by [Bridge.SessionSuperseded]), a lookup without a
-// fabric resolver, and a subject resolver that is not wired.
+// A newerID the session lookup still holds is judged on one read of its
+// descriptor ([SessionDescriptorResolver]): it takes nothing when it is a
+// PASE session, is not a CASE session either, has no fabric in 1..254, or
+// names subject node 0 — matter.js supersedes only with a CASE session of
+// the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
+// at db91886c: !newer.isPase && newer.peerIs(older.peerAddress)), and a
+// PASE session the node facade adopted onto a fabric keeps peer node 0.
+// Only what the bridge cannot judge passes: a newerID the lookup no longer
+// holds (what moves onto it is closed by [Bridge.SessionSuperseded]) or
+// does not describe.
 func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID datatype.SessionID) bool {
 	if !b.sessionLive(newerID) {
 		return true
 	}
-	if b.resolveSessionPASE(newerID) {
-		b.logSupersessionRefused(olderID, newerID, "pase")
-		return false
-	}
-	fabricIndex := b.resolveSessionFabric(newerID)
-	if fabricIndex == endpoint.FabricIndexUnresolvable {
-		return true
-	}
-	if fabricIndex == 0 {
-		b.logSupersessionRefused(olderID, newerID, "no_fabric")
-		return false
-	}
-	b.mu.RLock()
-	sessions := b.sessions
-	b.mu.RUnlock()
-	resolver, wired := sessions.(SessionSubjectResolver)
-	if !wired {
-		return true
-	}
-	nodeID, _, ok := resolver.SubjectFor(newerID)
+	d, ok := b.describeSession(newerID)
 	if !ok {
 		return true
 	}
-	if nodeID == 0 {
+	if d.AuthMode == contract.AuthModePASE {
+		b.logSupersessionRefused(olderID, newerID, "pase")
+		return false
+	}
+	fabricIndex, nodeID := d.Fabric, d.PeerNodeID
+	if !fabricIndex.IsValid() {
+		b.logSupersessionRefused(olderID, newerID, "no_fabric")
+		return false
+	}
+	if d.AuthMode != contract.AuthModeCASE || nodeID == 0 {
 		b.logSupersessionRefused(olderID, newerID, "no_subject")
 		return false
 	}

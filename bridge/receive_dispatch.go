@@ -1507,7 +1507,7 @@ var errFabricNotHeld = errors.New("bridge: the fabric is not one the node holds"
 // refused with [errFabricNotHeld], fabric 0 among them.
 func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) error {
 	b := c.b
-	if c.sessionID == 0 || !b.resolveSessionPASE(c.sessionID) {
+	if c.sessionID == 0 || !b.sessionIsPASE(c.sessionID) {
 		return nil
 	}
 	if fabric == 0 || !b.rootHoldsFabric(fabric) {

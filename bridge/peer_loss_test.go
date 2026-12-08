@@ -371,8 +371,11 @@ func (l lostPeerLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 	return l.sess, id == l.sid
 }
 
-func (l lostPeerLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
-	return l.fabric, id == l.sid
+func (l lostPeerLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id != l.sid {
+		return SessionDescriptor{}, false
+	}
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: l.fabric, LocalNodeID: localNodeOf(l, id)}, true
 }
 
 // lostPeerRegistry records how a peer loss closes sessions.

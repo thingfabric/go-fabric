@@ -99,9 +99,7 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	b := newUnstartedBridge(t)
 	reg := &adoptingRegistry{}
 	b.AttachSessionRegistry(reg)
-	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
-		return id == 5, true
-	}))
+	b.AttachSessionLookup(NewOperationalSessionLookup(nil).WithDescriptorResolver(paseIs5))
 	if err := b.AttachRootClusters([]contract.ClusterServer{fabricsOperationalCredentials{fabrics: []datatype.FabricIndex{3}}}); err != nil {
 		t.Fatal(err)
 	}
