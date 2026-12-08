@@ -316,7 +316,7 @@ func (s *Store) ScrubOwed(ctx context.Context) (bool, error) {
 // under the new key and the other only under the old.
 //
 // No Store may be open on db while Reseal runs, and no other process may
-// write the file. db must carry schema v3. There is no unseal.
+// write the file. db must carry schema v4. There is no unseal.
 func Reseal(ctx context.Context, db *sql.DB, old, next store.Sealer) error {
 	if old == nil || next == nil {
 		return errors.New("sqlstore: Reseal: nil Sealer")

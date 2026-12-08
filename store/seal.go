@@ -288,7 +288,7 @@ func clearRowUnderSealer(table string) error {
 // SecretSetting by its owner — cluster/core (network_commissioning_wifi.go,
 // operational_credentials_pending.go), cluster/jointfabric (datastore.go),
 // controller/ca (persist.go), node (node.go) and this package (doorlock.go,
-// icd_cipher.go) — which TestLegacySecretSettingsAreDeclaredSecret holds.
+// icd_cipher.go) — which TestModuleSecretSettingsAreDeclared holds.
 // The list does not grow: a key that becomes a secret later ships with an
 // upgrade step of its own (TestSecretsAddedAfterV11ShipAnUpgradeStep,
 // decision 157).
