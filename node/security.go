@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -70,11 +69,11 @@ type caseFabric struct {
 // NOC's authorityKeyIdentifier is checked against the root's
 // subjectKeyIdentifier (matter.js Noc.ts:174-188 at db91886c); from the
 // root's public key alone for a legacy row without it.
-func peerVerifier(rcac, rootPublicKey []byte, ts mattercert.TimeSource) (*mattercert.Verifier, error) {
+func peerVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 	if len(rcac) > 0 {
-		return mattercert.NewVerifierFromRCAC(rcac, ts)
+		return mattercert.NewVerifierFromRCAC(rcac)
 	}
-	return mattercert.NewVerifier(rootPublicKey, ts)
+	return mattercert.NewVerifier(rootPublicKey)
 }
 
 // caseIdentities holds one [caseFabric] per installed fabric and resolves an
@@ -493,7 +492,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	if err != nil {
 		return fmt.Errorf("parse operational key %d: %w", fabricIndex, err)
 	}
-	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey, clock.Or(c.clock))
+	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey)
 	if err != nil {
 		return fmt.Errorf("peer verifier %d: %w", fabricIndex, err)
 	}

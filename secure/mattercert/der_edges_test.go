@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // derRaw marshals one DER value from its class, tag and content.
@@ -589,35 +588,30 @@ func TestEncodeCanonicalOrderWithoutAnOrder(t *testing.T) {
 
 func TestVerifierConstructionAndExtractionRefusals(t *testing.T) {
 	t.Parallel()
-	at := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
-	ts := FixedTime{T: at}
-	if got := ts.Now(); !got.Equal(at) {
-		t.Fatalf("FixedTime.Now() = %v", got)
-	}
 	root := certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))
 	noc := certificatesDecodeDER(t, certificatesExternalDER(t, "NOC"))
 
-	if _, err := NewVerifierFromRCAC(make([]byte, MaxOperationalCertTLVBytes+1), ts); err == nil || !strings.Contains(err.Error(), "over the") {
+	if _, err := NewVerifierFromRCAC(make([]byte, MaxOperationalCertTLVBytes+1)); err == nil || !strings.Contains(err.Error(), "over the") {
 		t.Fatalf("NewVerifierFromRCAC(over the cap) = %v", err)
 	}
-	if _, err := NewVerifierFromCertificate(nil, ts); err == nil || !strings.Contains(err.Error(), "nil root") {
+	if _, err := NewVerifierFromCertificate(nil); err == nil || !strings.Contains(err.Error(), "nil root") {
 		t.Fatalf("NewVerifierFromCertificate(nil) = %v", err)
 	}
-	if _, err := NewVerifierFromCertificate(noc, ts); err == nil || !strings.Contains(err.Error(), "not a root CA") {
+	if _, err := NewVerifierFromCertificate(noc); err == nil || !strings.Contains(err.Error(), "not a root CA") {
 		t.Fatalf("NewVerifierFromCertificate(NOC) = %v", err)
 	}
 	shortSKID := *root
 	shortSKID.Extensions.SubjectKeyID = root.Extensions.SubjectKeyID[:19]
-	if _, err := NewVerifierFromCertificate(&shortSKID, ts); err == nil || !strings.Contains(err.Error(), "160 bit") {
+	if _, err := NewVerifierFromCertificate(&shortSKID); err == nil || !strings.Contains(err.Error(), "160 bit") {
 		t.Fatalf("NewVerifierFromCertificate(19-byte SKID) = %v", err)
 	}
 	badKey := *root
 	badKey.PublicKey = []byte{1}
-	if _, err := NewVerifierFromCertificate(&badKey, ts); err == nil {
+	if _, err := NewVerifierFromCertificate(&badKey); err == nil {
 		t.Fatal("NewVerifierFromCertificate(1-byte public key) accepted")
 	}
 
-	v, err := NewVerifierFromCertificate(root, ts)
+	v, err := NewVerifierFromCertificate(root)
 	if err != nil {
 		t.Fatalf("NewVerifierFromCertificate: %v", err)
 	}

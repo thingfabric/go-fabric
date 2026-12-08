@@ -2579,9 +2579,9 @@ func fabricInstalled(fabrics []store.FabricRecord, fabricID datatype.FabricID, r
 // root's public key alone for a legacy fabric row without the certificate.
 func nocVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 	if len(rcac) > 0 {
-		return mattercert.NewVerifierFromRCAC(rcac, nil)
+		return mattercert.NewVerifierFromRCAC(rcac)
 	}
-	return mattercert.NewVerifier(rootPublicKey, nil)
+	return mattercert.NewVerifier(rootPublicKey)
 }
 
 // validateUpdateNOCCert verifies an UpdateNOC certificate against the

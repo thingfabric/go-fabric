@@ -151,7 +151,7 @@ func commissioned(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node,
 	s.Close()
 	id := c.ControllerIdentity(bridgetest.DefaultControllerNodeID)
 	id.FabricIndex = 1
-	v, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
+	v, err := mattercert.NewVerifier(c.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}

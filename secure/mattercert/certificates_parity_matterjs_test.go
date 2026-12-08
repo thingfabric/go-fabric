@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -31,9 +30,6 @@ type certificatesSet struct {
 	nocTLV   string
 	nocASN1  string
 }
-
-// certificatesNow is CertificatesTest.ts:47 MockTime.reset(767158951000).
-var certificatesNow = FixedTime{T: time.UnixMilli(767158951000).UTC()}
 
 func certificatesHex(t *testing.T, s string) []byte {
 	t.Helper()
@@ -114,7 +110,7 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 			if err != nil {
 				t.Fatalf("root key: %v", err)
 			}
-			v, err := NewVerifier(root.PublicKey, certificatesNow)
+			v, err := NewVerifier(root.PublicKey)
 			if err != nil {
 				t.Fatalf("NewVerifier: %v", err)
 			}
@@ -424,7 +420,7 @@ func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 			verifyWithRoot := func(fabricID datatype.FabricID) error {
 				root := certificatesDecode(t, set.rootTLV)
 				root.Subject.MatterFabricID, root.Subject.HasFabricID = fabricID, true
-				v, err := NewVerifierFromCertificate(root, certificatesNow)
+				v, err := NewVerifierFromCertificate(root)
 				if err != nil {
 					t.Fatalf("NewVerifierFromCertificate: %v", err)
 				}

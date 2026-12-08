@@ -292,7 +292,7 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
 // at db91886c, which notes chip's clientAuth there).
 func verifyChain(noc, icac, rootPublicKey []byte) error {
-	v, err := mattercert.NewVerifier(rootPublicKey, nil)
+	v, err := mattercert.NewVerifier(rootPublicKey)
 	if err != nil {
 		return fmt.Errorf("jcm: root: %w", err)
 	}

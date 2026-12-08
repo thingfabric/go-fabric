@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `secure/mattercert`: `NewVerifier(rootPubKey)`, `NewVerifierFromRCAC(rcac)` and `NewVerifierFromCertificate(root)` lose their clock argument, and `TimeSource` and `FixedTime` are removed (review finding 4). The verifier never read the clock it stored: it judges no validity period, as matter.js judges none for an operational certificate — a notBefore in the future is only logged, notAfter not compared (`OperationalBase.ts:99-106` at db91886c); the `Verifier` documentation now says what it checks. A nil or empty root key is `ErrMalformed`; `NewVerifier` indexed it while building the error and panicked (finding 3). Migration: drop the second argument.
+
 ## [0.36.1] — 2026-12-08
 
 After v0.36.0, a patch release: `controller.Config.ManualStart` followed by `Registry().Start` starts the stored nodes again (issue 729), which go-fabric-server 0.13.0 relies on. No API change.
