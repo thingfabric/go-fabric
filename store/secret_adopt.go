@@ -42,6 +42,10 @@ func secretSealedMark(key SecretSetting) Setting {
 // file, who could delete the mark as well as the seal canary
 // ([NewSealed]). [Settings.DeleteSettings] of every key (a factory reset)
 // removes the marks with the values.
+//
+// The read of the clear row and the sealed write are not one transaction:
+// a sealed write of key by another caller in between is replaced by the
+// adopted value. Call it once at start, before anything else writes key.
 func AdoptSecretSetting(ctx context.Context, st Settings, key SecretSetting, logger *slog.Logger) (value string, ok bool, err error) {
 	value, ok, err = st.GetSetting(ctx, key)
 	switch {
@@ -60,7 +64,7 @@ func AdoptSecretSetting(ctx context.Context, st Settings, key SecretSetting, log
 		return "", false, fmt.Errorf("store: read the sealed mark of %q: %w", key.Name(), merr)
 	}
 	if marked {
-		return "", false, fmt.Errorf("%w: %q is in clear after its value was sealed; it is not adopted again", err, key.Name())
+		return "", false, fmt.Errorf("%w: %q does not open, and its value was sealed before; a value in clear is not adopted again", err, key.Name())
 	}
 	plain, found, cerr := st.GetSetting(ctx, Setting(key))
 	if cerr != nil || !found {

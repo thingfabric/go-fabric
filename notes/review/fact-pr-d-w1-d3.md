@@ -151,3 +151,54 @@ Seconds(expiryLengthSeconds), …) }`; `:101-107` `new ServerNodeFailsafeContext
 Seconds(expiryLengthSeconds), maxCumulativeFailsafe: … })`. `failSafeExpiryLengthSeconds` kommt in der Datei nur bei
 `:40`, `:42` vor (Default 60), keine Schranke am Kommando. Ob `extend` selbst begrenzt, nicht gelesen
 (**ungeprüft**); die chip-Zeilen des Kommentars ebenfalls nicht.
+
+## 8. Nachlese Fix-Runde 2 (`git diff 058943ab6 21e093ea6`, gelesen @21e093ea6, nichts ausgeführt)
+
+**8.1 K7 `AdoptSecretSetting` — hält, zwei Korrekturen (niedrig).**
+- Einmal je Schlüssel, nur ohne Marke: Marke gelesen `store/secret_adopt.go:58`, gesetzt → `ErrUnseal` `:62-63`; Klartext
+  über `Setting(key)` `:65`, Siegel + Marke in einem `SetSettings` `:71` = eine Transaktion (`store/settings.go:236-246`).
+- Versiegelte Zeile, die nicht öffnet: `ErrUnseal` aus `store/seal.go:366` (base64) bzw. `:268-270` (`sealer.Open`); der
+  `Setting`-Read gibt `ErrSettingKind` (`store/seal.go:348-349`) → `secret_adopt.go:66-69` gibt den ersten Fehler zurück,
+  kein Schreiben. Test: `store/secret_adopt_test.go:101-108`.
+- Kein Klartext-Schreiben, kein Wert im Log: einziger Schreibpfad `:71` unter `SecretSetting`; Log `:77-78` und die Fehler
+  `:60`, `:63`, `:72` tragen nur `key.Name()`.
+- Ohne Sealer: Klartextzeile liest (`store/seal.go:352-355` greift nur mit Sealer), `markSealedOnce` setzt keine Marke
+  (`secret_adopt.go:93-95`); versiegelte Zeile → `ErrNoSealer` (`store/seal.go:361-362`), durchgereicht `:55-56`. Akzeptabel.
+- `ErrSettingKind` als Erkennung: auf dem Lesepfad von `store.Store` genau eine Quelle, `store/seal.go:348-349`
+  (`sealed && !key.Secret()`); die übrigen (`store/settings.go:186`, `:216`, `store/memstore/memstore.go:971`) sind
+  Schreibpfade. Kein nicht-versiegelter Zustand markiert fälschlich. Für ein fremdes `Settings` gilt das nur, soweit es
+  den Vertrag `store/settings.go:24-25` hält (**ungeprüft**, kein fremdes gelesen).
+- Korrektur a: `secret_adopt.go:62-63` meldet „is in clear after its value was sealed" auch für eine *versiegelte* Zeile,
+  die bei gesetzter Marke nicht öffnet (falscher Schlüssel, kaputtes base64) — beide kommen als `ErrUnseal` an. Fehlerklasse
+  stimmt, Text irreführend; vor dem Text per `Setting`-Read unterscheiden oder neutral formulieren.
+- Korrektur b: Lesen `:65` und Schreiben `:71` sind nicht eine Transaktion; ein zweiter Schreiber, der dazwischen den
+  Schlüssel versiegelt setzt, wird mit dem alten Klartextwert überschrieben. Schmal (Adoption beim Start); im Doc-Kommentar
+  nennen („atomar" gilt für Siegel + Marke, nicht für Lesen + Schreiben).
+- Nebenbefund: der Marken-Schlüssel ist nicht reserviert (`store/settings.go:139-141` reserviert nur die Canary); jeder
+  Aufrufer des Ports kann ihn setzen oder löschen. `DeleteSettings` eines einzelnen Schlüssels lässt die Marke stehen —
+  das schließt (späterer Klartext → `ErrUnseal`), kein Mangel.
+
+**8.2 Marke als Angriffsflächen-Gewinn — hält (begrenzt), Doku ehrlich.** Gegen einen Schreiber der Datei bringt sie
+nichts: Marke löschen + Klartextzeile setzen wird adoptiert; ebenso ein Klartextwert vor dem ersten Adopt-Read eines
+versiegelt geschriebenen Schlüssels (Marke entsteht erst beim Read, `secret_adopt.go:49-50`). Gewinn nur: aus „jede
+Klartextzeile wird bei jedem Start still übernommen" wird „einmal, protokolliert, danach Fehler" — gegen Fehlbedienung,
+Rückspielen einzelner Zeilen, einen Schreiber nur dieser einen Zeile. `docs/guides/persistence.md:315-317` und
+`secret_adopt.go:40-44` sagen das. Der Satz davor (`persistence.md:314-315`, „a value written into the file in clear later
+is refused, not taken") ist nur mit dem Folgesatz richtig; nicht einzeln zitieren. `CHANGELOG.md:16` nennt die Grenze nicht
+(kein Fehler, Verweis genügt).
+
+**8.3 K6 sqlstore — hält.** `refuseSealedValues` `controller/client/sqlstore/sqlstore.go:486-495`; nil-`Save` über
+`deleteValue` `:441`, `:499-506`; `EraseCluster`/`EraseEndpoint` mit `whole=false` `:536`, `:541`, Prüfung vor dem ersten
+`DELETE` in derselben Transaktion `:518-522`. `EraseNode` `whole=true` `:549` löscht alles: akzeptabel — der Knoten geht
+mit seinen Geheimnissen, und ein Entfernen darf nicht am fehlenden Sealer hängen; steht in `:50-52` und `CHANGELOG.md:33`.
+Test `v4_upgrade_internal_test.go:283` nicht ausgeführt.
+
+**8.4 K3 — hält.** Ein Modul-Schritt kann den Host-`Key` nicht kennen, und `ca.Settings` (`controller/ca/persist.go:92-95`)
+hat kein `SetSettings`, `SettingStore.load` kann `AdoptSecretSetting` also nicht selbst rufen: Ankündigung + Host-Schritt
+ist folgerichtig. Der CHANGELOG-Aufruf (`CHANGELOG.md:32`: `store.SecretSetting(key)` und `key + ".fabric"`) deckt sich mit
+`persist.go:120-128` (`key()`, `FabricKey() = key() + ".fabric"`) und dem Feldkommentar `:105-111`.
+
+**8.5 K8 DoorLock — hält.** `cluster/lock/doorlock_server.go:329-332` gegen `DoorLockServer.ts:182-189` am Pin
+(`db91886cb`, Checkout-HEAD = `parity/schema.json:7`): `#stopAutoRelockTimer()`, `timer.stop()` je Expiry-Timer, `clear()`,
+`super[Symbol.asyncDispose]()` — kein Abbruch einer laufenden Aktion in diesen Zeilen; der Rest ist als eigener Schluss
+gekennzeichnet.
