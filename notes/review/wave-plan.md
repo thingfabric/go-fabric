@@ -622,3 +622,17 @@ Wellen-Inhalt vollständig auf `main`: PR A #715, PR 1 #716, PR 2 #717, #718 (#7
 - **Angenommene Entscheidung R36-1 (Release ohne vollen Abschluss von 48013541979?)** Optionen: (a) Merge-Vorschlag erst nach
   vollständig grünem Lauf, (b) Release auf #725-Lauf stützen. Wahl (a): der Voll-Dispatch ist der Stand, der getaggt wird;
   der PR kann vorher offen sein. Umkehr: keine Kosten.
+- **Angenommene Entscheidung R36-2 (Flake `TestHostWithoutTheFacadeAnswersCASEEstablishing`, #727-CI Lauf 48017103749,
+  „completion reports [] for map[]“)** Ursache: Test-Race, kein Produktfehler — die Bridge meldet die Fertigstellung nach
+  der Rückkehr des Success-Sends (`bridge/securechannel.go`, nach `sendHandshakeReplyReliable`, wie matter.js
+  `CaseServer.ts:329-331` onTransmitted), der Initiator kann `CASE` vorher verlassen. Optionen: (a) Test wartet auf ein Signal des Hooks (Kanal `reported`, nach Complete/Close; kein `time.Sleep`, `TestSleepRatchet`),
+  (b) Bericht vor dem Senden. Wahl (a): (b) verlöre die matter.js-Reihenfolge. Fix im Release-PR, weil
+  Test-only. Umkehr: gering. Nicht #726 (anderer Test, anderes Paket).
+- **Angenommene Entscheidung R36-3 (Hänger `cluster/camera` `TestProviderEvictSolicitOffer`, lokales `make ci` auf
+  `release-v0.36.0`, 10-min-Timeout in `nextEnd` bei `provider_evict_test.go:248`)** Ursache: Test-Race, kein Produktfehler —
+  `endQueue.run` gibt den Platz erst nach `send` zurück (`provider_cap.go`), bei `bounds(0, 1)` findet die sofort folgende
+  Verdrängung den Anteil des Fabrics noch belegt und sendet planmäßig kein End (`camera.provider.evict.no_end`,
+  Entscheidung 707); `TestProviderEvictWithoutEnd` beschreibt dasselbe Race schon im Kommentar. Fix: `nextEndSettled`
+  (wartet, bis `camera.EndsHeld` = 0, neuer Test-Export) an den zwei Stellen, die direkt nach einem End verdrängen (`:236`,
+  Trace-Test `:283`). Ein generisches Warten in `nextEnd` scheitert, weil nicht jedes End über die Queue läuft (host_End).
+  Umkehr: gering.

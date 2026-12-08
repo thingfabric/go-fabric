@@ -32,3 +32,15 @@ func LockDeliver(r *Requestor) (unlock func()) {
 	r.deliver.Lock()
 	return r.deliver.Unlock
 }
+
+// EndsHeld is how many Ends p's queue holds across fabrics — reserved and
+// not yet released after their send.
+func EndsHeld(p *Provider) int {
+	p.ends.mu.Lock()
+	defer p.ends.mu.Unlock()
+	n := 0
+	for _, h := range p.ends.held {
+		n += h
+	}
+	return n
+}
