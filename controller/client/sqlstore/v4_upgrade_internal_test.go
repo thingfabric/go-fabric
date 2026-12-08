@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"database/sql"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -203,5 +205,72 @@ func TestUpgradeMovesOnce(t *testing.T) {
 		if err != nil || len(eps) != 1 || len(eps[0].Clusters) != 2 {
 			t.Errorf("%s: the image after Upgrade = %+v, %v; want both reported clusters", name, eps, err)
 		}
+	}
+}
+
+// dumpTables is every row of every table of db's main schema, as text, so
+// two dumps compare a database as a whole.
+func dumpTables(t *testing.T, db *sql.DB) string {
+	t.Helper()
+	ctx := t.Context()
+	rows, err := db.QueryContext(ctx, `SELECT name FROM main.sqlite_master WHERE type = 'table' ORDER BY name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		tables = append(tables, name)
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, table := range tables {
+		fmt.Fprintf(&b, "%s:\n", table)
+		r, err := db.QueryContext(ctx, `SELECT * FROM main.`+table+` ORDER BY 1, 2, 3`) //nolint:gosec // names from sqlite_master
+		if err != nil {
+			r, err = db.QueryContext(ctx, `SELECT * FROM main.`+table) //nolint:gosec // names from sqlite_master
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		cols, err := r.Columns()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for r.Next() {
+			vals := make([]any, len(cols))
+			ptrs := make([]any, len(cols))
+			for i := range vals {
+				ptrs[i] = &vals[i]
+			}
+			if err := r.Scan(ptrs...); err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintf(&b, "  %v\n", vals)
+		}
+		if err := r.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return b.String()
+}
+
+// TestV4DownRefusesSealedEntries: v4's Down over a registry with a sealed
+// entry fails at its guard — the entry's aad names its entry, so it would
+// not open on the v3 row — and leaves the database as it was.
+func TestV4DownRefusesSealedEntries(t *testing.T) {
+	t.Parallel()
+	db, _ := sealedRegistry(t)
+	before := dumpTables(t, db)
+	if _, err := db.ExecContext(t.Context(), Migrations()[3].Down); err == nil || !strings.Contains(err.Error(), "v4_down_refuses_sealed_entries") {
+		t.Fatalf("v4 Down over a sealed entry = %v, want the guard's CHECK failure", err)
+	}
+	if after := dumpTables(t, db); after != before {
+		t.Errorf("a refused v4 Down changed the database:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }
