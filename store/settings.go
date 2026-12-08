@@ -267,6 +267,9 @@ func (s *Store) createSetting(ctx context.Context, key SettingKey, value string)
 		return "", false, fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := checkSettingKey(key); err != nil {
+		return "", false, err
+	}
 	// A write first, so the transaction holds the write lock before it
 	// reads (as fabric.go's AllocateFabricIndex): two creators over one
 	// database, each with a read lock taken, would otherwise deadlock on

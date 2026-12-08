@@ -775,11 +775,14 @@ func settingsCase(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
-// settingsCreateCase is CreateSetting: the first create writes and says
-// so, a later one returns the stored value and writes nothing, and of
+// settingsCreateCase is CreateSetting: a nil key is an error, not a
+// panic; the first create writes and says so, a later one returns the stored value and writes nothing, and of
 // creates that race on one key exactly one writes and every one returns
 // its value.
 func settingsCreateCase(ctx context.Context, t *testing.T, p store.Port) {
+	if _, _, err := p.CreateSetting(ctx, nil, "v"); err == nil {
+		t.Fatal("CreateSetting with a nil key: no error")
+	}
 	key := store.Setting("create.a")
 	if v, created, err := p.CreateSetting(ctx, key, "first"); err != nil || !created || v != "first" {
 		t.Fatalf("CreateSetting of an absent key = %q, %v, %v; want first, true", v, created, err)
