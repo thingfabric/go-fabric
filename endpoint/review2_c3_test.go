@@ -198,12 +198,18 @@ func TestValidateTakesUncomparableSubjects(t *testing.T) {
 	}
 }
 
-var c3NilServerClass = contract.RegisterMeasurementKind(contract.MeasurementKind{
-	Name: "c3-nil-server",
-	Materialize: func(any, contract.MeasurementContext) []contract.ClusterServer {
-		return []contract.ClusterServer{nil}
-	},
-})
+var c3NilServerClass = func() contract.MeasurementClass {
+	class, err := contract.RegisterMeasurementKind("dev.thingfabric.test.endpoint.c3-nil-server", contract.MeasurementKind{
+		Name: "c3-nil-server",
+		Materialize: func(any, contract.MeasurementContext) []contract.ClusterServer {
+			return []contract.ClusterServer{nil}
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return class
+}()
 
 // TestNilMeasurementServerIsDropped (R2-C2-err-0450, the half of
 // R2-P6-err-0403 its fix did not reach): a nil entry in what a measurement

@@ -5,6 +5,9 @@ package contract
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"hash/fnv"
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -253,8 +256,9 @@ type MeasurementClass int
 // sensors, weather data without a Matter cluster, etc.).
 //
 // The numeric values are part of the contract — hosts persist them —
-// so a new built-in is appended, never inserted, and
-// [RegisterMeasurementKind] hands out values above the whole block.
+// so a new built-in is appended, never inserted. A host-registered class
+// is derived from the host's own identifier ([RegisterMeasurementKind])
+// into a range of its own, so it is as stable as a built-in.
 const (
 	MeasurementNone            MeasurementClass = iota
 	MeasurementTemperature                      // 0x0402 TemperatureMeasurement
@@ -283,11 +287,16 @@ const (
 	MeasurementSoilMoisture                     // 0x0430 SoilMeasurement (SoilSensor endpoint)
 )
 
-// measurementClassBuiltinEnd is one past the last built-in class, and
-// the first class [RegisterMeasurementKind] hands out. Keeping the two
-// ranges apart is what lets the constants above keep their numeric
-// values while the set stays open.
-const measurementClassBuiltinEnd = MeasurementSoilMoisture + 1
+// hostMeasurementClassBit marks the range of the host-registered classes:
+// bit 30, above every built-in and inside a 32-bit int, so the class is
+// the same value on every platform the module builds for.
+const hostMeasurementClassBit = 1 << 30
+
+// ErrMeasurementKind is the error [RegisterMeasurementKind] wraps when it
+// refuses a registration: an empty identifier, an identifier registered
+// already, one whose class another identifier holds, or a kind without a
+// Materialize.
+var ErrMeasurementKind = errors.New("contract: measurement kind refused")
 
 // MeasurementMaterializer builds the cluster server(s) that carry one
 // source's readings for a measurement kind — the same job the library's
@@ -363,25 +372,44 @@ type MeasurementKind struct {
 // because registration may happen from several host init functions
 // whose order nobody controls.
 var (
-	// measurementKindsMu guards measurementKinds and nextMeasurementClass.
-	measurementKindsMu   sync.RWMutex
-	measurementKinds     = builtinMeasurementKinds()
-	nextMeasurementClass = measurementClassBuiltinEnd
+	// measurementKindsMu guards measurementKinds and measurementKindIDs.
+	measurementKindsMu sync.RWMutex
+	measurementKinds   = builtinMeasurementKinds()
+	// measurementKindIDs is the host identifier each registered class was
+	// derived from.
+	measurementKindIDs = map[MeasurementClass]string{}
 )
 
-// RegisterMeasurementKind adds a host-defined measurement kind and
-// returns the [MeasurementClass] that stands for it. The class is
-// allocated above the built-in range, so it can never collide with one
-// of the constants above, and [MeasurementKindFor],
-// [MeasurementClassDeviceType] and [MeasurementClassClusterID] answer
-// for it from the moment this returns.
+// hostMeasurementClass is the class [RegisterMeasurementKind] derives from
+// a host identifier, as its documentation states.
+func hostMeasurementClass(id string) MeasurementClass {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(id))
+	return MeasurementClass(hostMeasurementClassBit | int(h.Sum32()&(hostMeasurementClassBit-1)))
+}
+
+// RegisterMeasurementKind adds a host-defined measurement kind under the
+// host's stable identifier id and returns the [MeasurementClass] that
+// stands for it. [MeasurementKindFor],
+// [MeasurementClassDeviceType] and [MeasurementClassClusterID] answer for
+// it from the moment this returns.
 //
-// Every call mints a new class, including one whose descriptor equals
-// an already-registered one: the class is the identity, the descriptor
-// only what that class answers with. Registering the same kind twice
-// therefore yields two distinct classes that answer alike — not a
-// shared class, not an error — so a host keeps the value it got back
-// rather than re-deriving it from the descriptor.
+// The identifier is the identity, the descriptor only what that class
+// answers with. The class follows from id alone — the 32-bit FNV-1a hash
+// of id, its low 30 bits, with bit 30 set — so it is the same in every run
+// and module version whatever the order of registration, a host may
+// persist it, and it is never a built-in value; the derivation is part of
+// the contract. A host picks an identifier it owns ("com.example.flow"),
+// not a label.
+//
+// It refuses, with an error wrapping [ErrMeasurementKind], an empty id;
+// an id registered already (a second registration under one identifier
+// would make the persisted class name two kinds); an id whose class
+// another identifier holds (a hash collision, decided here rather than
+// on a later read); and a kind whose Materialize is nil — the registry's
+// answers are operator-facing, and the eligibility classifier would turn
+// a kind that cannot build its clusters into an exposure the bridge
+// silently fails to deliver. A refused registration changes nothing.
 //
 // Registration is start-up-time state: the intended caller is a host's
 // wiring, before the bridge serves its first read. Registering while
@@ -389,31 +417,30 @@ var (
 // and every lookup may be called concurrently — but a class that
 // appears after materialisation reaches no endpoint, because
 // materialisation has already run.
-//
-// A kind whose Materialize is nil panics rather than returning a class.
-// The registry's answers are operator-facing — the eligibility
-// classifier turns a registered kind into "this source is exposable" —
-// so a kind that cannot build its clusters would advertise an exposure
-// the bridge silently fails to deliver. That is a wiring mistake with a
-// single call site, decidable the moment the host makes the call, which
-// is the same category this module already panics for (tlv/encode.go's
-// unsupported width, mdns/rotating_id.go's short unique id); an error
-// return would let start-up continue with a registry that lies.
-func RegisterMeasurementKind(kind MeasurementKind) MeasurementClass {
-	if kind.Materialize == nil {
-		panic("contract: RegisterMeasurementKind: kind " + kind.Name + " has no Materialize; a kind the registry can name but not build advertises an exposure the bridge cannot deliver")
+func RegisterMeasurementKind(id string, kind MeasurementKind) (MeasurementClass, error) {
+	if id == "" {
+		return 0, fmt.Errorf("%w: empty identifier", ErrMeasurementKind)
 	}
+	if kind.Materialize == nil {
+		return 0, fmt.Errorf("%w: kind %q has no Materialize; a kind the registry can name but not build advertises an exposure the bridge cannot deliver", ErrMeasurementKind, id)
+	}
+	class := hostMeasurementClass(id)
 	measurementKindsMu.Lock()
 	defer measurementKindsMu.Unlock()
-	class := nextMeasurementClass
-	nextMeasurementClass++
+	if held, ok := measurementKindIDs[class]; ok {
+		if held == id {
+			return 0, fmt.Errorf("%w: identifier %q is registered already", ErrMeasurementKind, id)
+		}
+		return 0, fmt.Errorf("%w: identifier %q derives class %d, which %q holds", ErrMeasurementKind, id, class, held)
+	}
+	measurementKindIDs[class] = id
 	measurementKinds[class] = kind
-	return class
+	return class, nil
 }
 
 // MeasurementKindFor returns the descriptor registered for a class.
 // ok is false for a class that is neither a built-in nor the result of
-// a [RegisterMeasurementKind] call; callers that only want one of the
+// a successful [RegisterMeasurementKind] call; callers that only want one of the
 // ids read that as "no Matter projection" and use zero.
 func MeasurementKindFor(class MeasurementClass) (kind MeasurementKind, ok bool) {
 	measurementKindsMu.RLock()
