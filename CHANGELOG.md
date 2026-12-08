@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.36.1] — 2026-12-08
+
+After v0.36.0, a patch release: `controller.Config.ManualStart` followed by `Registry().Start` starts the stored nodes again (issue 729), which go-fabric-server 0.13.0 relies on. No API change.
+
 ### Fixed
 
 - `controller`: with `Config.ManualStart`, `Registry().Start` now starts the commissioned, enabled nodes, as `ManualStart`'s documentation says (issue 729). The controller built its registry with `AutoStart` off under `ManualStart`, so the registry's own `Start` started no node and a program that registers its observers first and then starts the nodes — the sequence `ManualStart` documents since `v0.36.0` — never connected to a stored node; go-fabric-server 0.13.0 connected to none of its nodes. `ManualStart` now only keeps `New` from starting the nodes, as matter.js's `autoConnect: false` leaves them to a later `connect()` (`CommissioningController.ts:878-880` at db021da0). A program that sets `ManualStart` and calls `Registry().Start` gets its nodes started; one that never calls it is unchanged. Regression test: `controller/manualstart_restart_test.go`.
@@ -7997,7 +8001,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.36.1...HEAD
+[0.36.1]: https://github.com/thingfabric/go-fabric/compare/v0.36.0...v0.36.1
 [0.36.0]: https://github.com/thingfabric/go-fabric/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/thingfabric/go-fabric/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/thingfabric/go-fabric/compare/v0.33.0...v0.34.0
