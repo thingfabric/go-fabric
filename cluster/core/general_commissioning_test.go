@@ -5,6 +5,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -105,42 +106,27 @@ func TestGencomm_InvalidLocationCapability(t *testing.T) {
 	}
 }
 
-func TestGencomm_FailSafeMaxSecondsDefault(t *testing.T) {
+func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	t.Parallel()
-	// FailSafeMaxSeconds < 900 → defaults to 900 per matter.js
-	// packages/model/src/standard/elements/general-commissioning.element.ts:66
-	// (ArmFailSafe ExpiryLengthSeconds field default = 900 s).
-	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 0,
-	})
-	v, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // BasicCommissioningInfo
-	if !ok {
-		t.Fatal("BasicCommissioningInfo: ok=false")
+	// CumulativeFailSafeMaxSeconds < FailSafeMaxSeconds is a construction
+	// error, as chip static_asserts the pair
+	// (GeneralCommissioningCluster.cpp:186 at 6170af84); it used to be
+	// raised silently. The defaults count: 1200 against the default
+	// cumulative 900 is refused too.
+	for _, cfg := range []core.GeneralCommissioningConfig{
+		{FailSafeMaxSeconds: 600, CumulativeFailSafeMaxSeconds: 100},
+		{FailSafeMaxSeconds: 1200},
+		{CumulativeFailSafeMaxSeconds: 59},
+	} {
+		cfg.LocationCapability = core.RegulatoryIndoor
+		cfg.FailSafeContext = core.NewTestFailSafe()
+		if gc, err := core.NewGeneralCommissioning(cfg); !errors.Is(err, core.ErrFailSafeLimitsContradict) || gc != nil {
+			t.Errorf("NewGeneralCommissioning(%d/%d) = %v, %v; want ErrFailSafeLimitsContradict",
+				cfg.FailSafeMaxSeconds, cfg.CumulativeFailSafeMaxSeconds, gc, err)
+		}
 	}
-	info := v.(core.BasicCommissioningInfoStruct)
-	if info.FailSafeExpiryLengthSeconds != 900 {
-		t.Fatalf("FailSafeExpiryLengthSeconds = %d, want 900", info.FailSafeExpiryLengthSeconds)
-	}
-}
-
-func TestGencomm_CumulativeFailSafeBumpedToMax(t *testing.T) {
-	t.Parallel()
-	// CumulativeFailSafeMaxSeconds < FailSafeMaxSeconds → bumped.
-	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability:           core.RegulatoryIndoor,
-		FailSafeMaxSeconds:           600,
-		CumulativeFailSafeMaxSeconds: 100, // less than 600
-	})
-	v, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
-	if !ok {
-		t.Fatal("BasicCommissioningInfo: ok=false")
-	}
-	info := v.(core.BasicCommissioningInfoStruct)
-	if info.MaxCumulativeFailsafeSeconds < info.FailSafeExpiryLengthSeconds {
-		t.Fatalf("MaxCumulativeFailsafeSeconds=%d < FailSafeExpiryLengthSeconds=%d",
-			info.MaxCumulativeFailsafeSeconds, info.FailSafeExpiryLengthSeconds)
-	}
+	// Equal is accepted.
+	newGencomm(t, core.GeneralCommissioningConfig{FailSafeMaxSeconds: 900, CumulativeFailSafeMaxSeconds: 900})
 }
 
 // ---- Read all initial attributes ----
