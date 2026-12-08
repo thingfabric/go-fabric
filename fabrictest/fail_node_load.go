@@ -15,8 +15,8 @@ import (
 )
 
 // The stored record of a client node: its entry entryRecord, its
-// commissionedAt field recCommissionedAt (controller/client entries.go and
-// record.go). They are unexported there; the test in this package that
+// commissionedAt field recCommissionedAt (controller/client/entries.go:27
+// and controller/client/record.go:38). They are unexported there; the test in this package that
 // runs FailNodeLoad against a real restart holds them to the registry.
 const (
 	storedRecordEntry      store.Setting = "record"

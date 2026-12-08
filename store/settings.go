@@ -267,6 +267,14 @@ func (s *Store) createSetting(ctx context.Context, key SettingKey, value string)
 		return "", false, fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	// A write first, so the transaction holds the write lock before it
+	// reads (as fabric.go's AllocateFabricIndex): two creators over one
+	// database, each with a read lock taken, would otherwise deadlock on
+	// the upgrade, and SQLite fails one at once with SQLITE_BUSY instead
+	// of waiting out its busy timeout.
+	if _, err := tx.ExecContext(ctx, `UPDATE matter_settings SET value = value WHERE key = ?`, key.Name()); err != nil {
+		return "", false, err
+	}
 	if err := s.checkSettingWrite(ctx, tx, key); err != nil {
 		return "", false, err
 	}
