@@ -24858,7 +24858,7 @@
       "identifier": "TestLegacySecretEntriesAreDeclared",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/sqlstore/seal_upgrade_steps_internal_test.go",
-      "line": 121
+      "line": 123
     },
     {
       "package": "controller/client/sqlstore",
@@ -24907,7 +24907,7 @@
       "identifier": "TestSecretsAddedAfterV3ShipAnUpgradeStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/sqlstore/seal_upgrade_steps_internal_test.go",
-      "line": 146
+      "line": 148
     },
     {
       "package": "controller/client/sqlstore",
