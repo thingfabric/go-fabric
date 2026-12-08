@@ -395,6 +395,28 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | A-E17b | ProductName ohne Angabe des Hosts | (a) nicht servieren (`…Server.ts:20`); (b) Konstante „Bridged Device" | (a), unter Vorbehalt der Lektüre von `validateBasicInfoAttributes` [U] | matter.js: alles optional außer `reachable` | Wire-Änderung, Fixture |
 | A-K9 | Prinzip 6 (Locks) | (a) als nicht maschinell prüfbar benennen, `make race` bleibt der Beleg; (b) heuristischer Guard | (a) | ein Guard, der die Regel nicht prüft, behauptet sie nur | gering |
 | A-Seq | #119 allein am Ende | (a) Sweep nach allen `cluster/core`-Briefs; (b) je Brief mitziehen | (a) | sechs Briefs teilen das Paket; ein Skript, ein Review | — |
+| A-E15 (Welle 1) | Umfang nach der Vermessung `read-e15-camera-json.md` | (a) Route + JSON-Abgleich; (b) dazu Owner-Modell, snake_case-Wertemengen, Fehlercodes, `wire_names.go` | (a); (b) als Folge-Kandidaten §5 | `Send` produktiv unbenutzt; (b) ist ein eigener Entwurf | Folge-PR |
+| W1-D1a | Klasse aus der Host-ID (A-K2) | (a) FNV-1a 32, Bit 30; (b) SHA-256 gekürzt; (c) String-Klasse | (a) | stdlib, 32 bit, Kollision = Fehler | Bruch (Ableitung ist Vertrag) |
+| W1-D1b | fehlendes `Materialize` | Panic / Fehler | Fehler | `RegisterMeasurementKind` gibt ohnehin `error` | gering |
+| W1-D1c | Form von `Unchecked` | Variable / Funktion über unexportierten Typ | Funktion | nicht nachbaubar, per Typ erkennbar | gering |
+| W1-D1d | `Validate` mit nil-Store | still / `ErrNoTrustStore` | `ErrNoTrustStore` | kein stiller Durchfall (§3) | Bruch |
+| W1-D1e | `commissioner.New` mit nil-Attestation | annehmen / ablehnen | ablehnen — **Owner-Entscheidung 2026-12-08** (Wizard), `by_design` `BD-Matter-Attestation-TrustIsNamed` | folgt chip, `None` bleibt über `Unchecked()` erreichbar | gering |
+| W1-D1f | `fabrictest`-Default | `TestStore()` / `Trust(Development)` mit DCL | `TestStore()` | schon ausdrücklich gesetzt | gering |
+| W1-D2a | Bridge-Fenster ohne Probe (A-K3b) | Konstruktorfehler / fail-closed zur Laufzeit | Konstruktorfehler, `(*CommissioningWindow, error)` | dieselbe Regel wie A-K3a | gering |
+| W1-D2b | Nullwert-Server/-Fenster | nur Konstruktorfehler / zusätzlich Busy | zusätzlich Busy | `&T{}` ist baubar; kein Pfad überspringt die Vorbedingung | gering |
+| W1-D2c | Feldnamen K7 | behalten / matter.js-Namen | `FailSafeExpiryLengthSeconds`, `MaxCumulativeFailsafeSeconds` (Fable Q8) | Feld begrenzt nichts; ein Bruch statt zwei | Bruch |
+| W1-D3a | Schlüsselform (A-E14a) | Interface mit zwei Arten / Struct / Flag | versiegeltes Interface `Setting`/`SecretSetting` | Art am Deklarationsort | Bruch aller Settings-Ports |
+| W1-D3b | Klartext-Host-Geheimnis unter Sealer | strikt `ErrUnseal` / still übernehmen | strikt; einmalige Übernahme nur über `store.AdoptSecretSetting` (Fix-Runde 2, K7) | DB-Schreiber kann keinen Wert dauerhaft einschleusen (Fable §5a) | mittel |
+| W1-D3c | v4-Down mit versiegelten Einträgen | verweigern / erlauben | verweigern (Test `TestV4DownRefusesSealedEntries`) | kein Verlust, kein Klartext | gering |
+| W1-D3d | eigene Schreibvorgänge des Client-Knotens | ctx durch alle Helfer / `ownStoreIO` | `ownStoreIO` + `nolint:contextcheck` | ein abgebrochener Aufrufer schneidet keinen Zustand ab | mittel |
+| W1-D3e | Schlüsselraum der Client-Einträge (#36) | eigener Typ / `store.SettingKey` | `store.SettingKey`, Tabelle `matter_client_entries` | ein Geheimnis-Signal im Modul | mittel |
+| W1-D3f | v3-versiegelte Werte umziehen | SQL / `NewSealed` | `NewSealed` nach Canary-Prüfung, einmalig per `sqlstore.entries_moved` | AAD neu binden braucht den Schlüssel | gering |
+| W1-D3g | ctx-Reichweite (#20) | nur Store-Methoden / auch Konstruktoren | auch Konstruktoren | jede Store-I/O hat einen Aufrufer-Context | Bruch |
+| W1-F2a | `ca.SettingStore` mit eigenem Key (K3) | Modul-Upgrade / CHANGELOG + `AdoptSecretSetting` | CHANGELOG | nur der Host kennt die Geschichte seines Keys | gering |
+| W1-F2b | `EraseNode` über unverschobenen v3-Werten | verweigern / löschen | löschen | Knoten entfernen muss ohne Sealer gehen | gering |
+| W1-D4a | `client.ValueOf` | entfernen / behalten | behalten | go-fabric-server nutzt es; allgemeines Werkzeug | Bruch |
+| W1-D4b | Ort der typisierten Kommandos | `Session` / `Provider` | `Provider` | rohe Route hat kein `*Session`; eine Form | Bruch |
+| W1-D4c | Modellprüfung | je Feld handgeschrieben / TLV-Vertrag aus `wpdef.Definition` | TLV-Vertrag | neue Constraints wirken automatisch | intern |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
@@ -416,6 +438,23 @@ Kriterium §6 der Review: in die Welle gehört, was dieselben Signaturen ein zwe
 
 Hinweis: #31 (typisierter IM-Status in `contract`, C1) berührt dieselben Aufrufstellen wie D9, aber nicht dieselbe
 Signatur — D9 schreibt die Stellen so, dass #31 ein Typwechsel bleibt.
+
+### 5.1 Nachträge aus Welle 1 (2026-12-08)
+
+- **E15 Variante (b), Folge-Kandidat** (D4-Report): Owner-Modell `controller/camera/session.go:64-65`, `:182`,
+  `service.go:141-148`, `:446`, `:465`, `:484`, `provider_route.go:123`, `session.go:29`, `field_ranges.go:197`;
+  snake_case-Wertemengen `errors.go:24,:66,:76,:135,:214`, `manager_session.go:20`, `manager.go:47`, `types.go:214`;
+  Fehlercode-Kommentare 7/8/102–106 `errors.go:15`, `field_ranges.go:162,178`, `manager.go:627`, `doc.go:36`;
+  `wire_names.go:106-162`. Zeilen am Stand pr-d-d4 @19b3dc860.
+- **D10:** `by_design` `BD-Matter-CertValidityNotEnforced` (keine Uhr mehr), `docs/guides/testing-in-process.md:157`
+  (`attestation.Unchecked()`), `findings-status.md` #3/#4/#5/#13/#20/#21/#30/#36/#50/#53/#117/#145/#165/#8 schließen,
+  `matter_behaviour_findings_closed.md` für K7 (28c6890a5), weitere `db021da0`-Zitate
+  `cluster/core/administrator_commissioning.go:70,:81,:227`, Host-Issue E15 aus `issue-e15-server.md`, loom-Tests
+  auf `store.Setting(…)`/`SecretSetting(…)`.
+- **Flake-Kandidat** (Fix-Runde 1, einmal unter race): `controller/internal/updates`
+  `TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity/suppresses_no_startUp…`; `-count=20` grün.
+- **Offene Referenzfragen** (Fable, [U]): ob `extend` in `GeneralCommissioningServer.ts` klemmt; welche matter.js-Version
+  matterjs-server `0bd06f2` auflöst (`listCheck`, Eintragsgrenze).
 
 ## Pfadinventar PR D
 
