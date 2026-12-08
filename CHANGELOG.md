@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.36.0` (was `v0.35.0`) and are tagged `ble/bluez/v0.36.0`, `ble/esphome/v0.36.0` and `wifi/wpasupplicant/v0.36.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.36.0`. Their exported API did not change since `v0.35.0`; their code follows v0.36.0's breaks — `ble/bluez`'s connection implements `Disconnect(ctx)`, `ble/esphome/esphometest` passes the typed `VendorID` — and `wifi/wpasupplicant` did not change. The root `go.mod` and `go.sum` did not change between `v0.35.0` and `v0.36.0`.
+
 ## [0.36.0] — 2026-12-08
 
 After v0.35.0, and breaking across the public API (wave v0.36.0, no deprecation window before v1.0.0): the Matter identifiers are typed (`datatype`), the transport, signer and module seams have one shape each, the bridge's required ports are checked at `Start`, the cluster server contract and the IM subject are restated, the facades name every lower type under a name of their own, the ACL entry and the session descriptor live in `contract`, and the OTA update manager reports transfer progress (issues 713, 714, 719–724). The sections under Changed each carry their migration.
