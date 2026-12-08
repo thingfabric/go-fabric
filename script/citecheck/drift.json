@@ -3574,7 +3574,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 1113,
+    "line": 1116,
     "citation": "FabricManager.ts:262-271",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "clearAll",
