@@ -37,8 +37,9 @@ const cdFormatVersion = 1
 type Context struct {
 	// Challenge is the PASE session's attestation challenge.
 	Challenge []byte
-	// Store is the trust store; nil skips the PAA, chain and revocation
-	// checks (dclCertificateService undefined), and the CD signature is
+	// Store is the trust store. Required: nil is [ErrNoTrustStore].
+	// [Unchecked] skips the PAA, chain and revocation checks
+	// (dclCertificateService undefined), and the CD signature is
 	// verified with the built-in signers only ([KnownCDSigner]: the CSA
 	// keys and the Matter test CD signer; DAV:224-230).
 	Store PAAStore
@@ -88,17 +89,26 @@ type Result struct {
 	TestCDSigner bool
 }
 
+// ErrNoTrustStore is [Validate]'s error for a [Context] without a Store: a
+// trust store that was never set is refused, not read as "check no
+// chain" — that is [Unchecked], named.
+var ErrNoTrustStore = errors.New("attestation: no trust store (Unchecked checks no chain)")
+
 // Validate validates the device's attestation. Mirrors matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:283-293
 // at db91886c (validate): validateCollecting runs the checks, and a hard
 // failure — an [*Error] — carries the findings collected before it in
-// [Error].PrecedingFindings. Any other error is the trust store's (a
+// [Error].PrecedingFindings. [ErrNoTrustStore] is a Context without a
+// Store. Any other error is the trust store's (a
 // stored PAA that does not parse, a revocation lookup that fails), which
 // the commissioner reports as a ValidationError finding, and carries none.
 // ctx bounds the trust store's lookups; when it ends, Validate fails with
 // its error — a lookup it cut short never passes as "trusted" or "not
 // revoked".
 func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
+	if vc.Store == nil {
+		return Result{}, ErrNoTrustStore
+	}
 	var findings []Finding
 	res, err := validateCollecting(ctx, vc, data, &findings)
 	if err != nil {
@@ -173,9 +183,16 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 
 	// === DCL-dependent checks (only with a store), DAV:355 ===
 
+	// The store the checks below consult: nil for [Unchecked], which
+	// stands for matter.js's validator without a DclCertificateService
+	// (Validate refuses a nil Context.Store up front).
+	store := vc.Store
+	if isUnchecked(store) {
+		store = nil
+	}
 	var paa *attCert
 	testPAA := false
-	if vc.Store == nil {
+	if store == nil {
 		// DAV:359-366 at db91886c.
 		*findings = append(*findings, Finding{
 			Level: LevelWarning, Check: DclServiceUnavailable,
@@ -183,7 +200,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 				"Register DclCertificateService in the environment for full attestation.",
 		})
 	} else {
-		if paa, testPAA, err = checkChain(ctx, vc.Store, dac, pai, findings); err != nil {
+		if paa, testPAA, err = checkChain(ctx, store, dac, pai, findings); err != nil {
 			return Result{}, err
 		}
 	}
@@ -206,7 +223,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	// signer under a production-only policy is a recoverable error
 	// (DeviceAttestationValidator.ts:458-486 at db021da0).
 	cdSignerSkidHex := hex.EncodeToString(cd.signerSubjectKeyID)
-	signer, ok := lookupCDSigner(ctx, vc.Store, cd.signerSubjectKeyID)
+	signer, ok := lookupCDSigner(ctx, store, cd.signerSubjectKeyID)
 	if !ok {
 		if err := ctx.Err(); err != nil {
 			return Result{}, fmt.Errorf("attestation: CD signer lookup: %w", err)
@@ -217,7 +234,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	if !ecdsa.VerifyASN1(signer.PublicKey, digest[:], cd.signature) {
 		return Result{}, fail(CertificationDeclarationSignatureInvalid, "Certification Declaration signature verification failed")
 	}
-	if signer.IsTestSigner && vc.Store != nil && !vc.Store.AcceptsTestCertificates() {
+	if signer.IsTestSigner && store != nil && !store.AcceptsTestCertificates() {
 		*findings = append(*findings, Finding{
 			Level: LevelError, Check: TrustedAsTestCertificate,
 			Message: "CD is signed by the Matter test CD signer " + cdSignerSkidHex + "; " +

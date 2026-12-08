@@ -67,16 +67,16 @@ func ProductionTrust() (PAAStore, error) {
 //   - [attestation.Development]: those and the CSA test PAAs
 //     (attestation.TestStore), so a device in development attests too —
 //     the store's AcceptsTestCertificates is true;
-//   - [attestation.None]: nil and no error, no chain is checked (the
-//     commissioner's DclServiceUnavailable warning); the snapshot is not
-//     read.
+//   - [attestation.None]: attestation.Unchecked(), no chain is checked
+//     (the commissioner's DclServiceUnavailable warning); the snapshot is
+//     not read.
 //
 // It reaches no network: a controller that also asks the online ledger
 // layers a dcl.CertificateStore over it with attestation.Trust. A snapshot
 // entry that does not load is an error in either mode (wrapping
 // snapshot.ErrMalformed); the store returned beside it holds the entries
-// loaded until then. A mode attestation.ParseTrustMode does not name is an
-// [ErrConfiguration]. A host with a trust flag reads it with
+// loaded until then. A mode attestation.ParseTrustMode does not name — the
+// zero TrustMode among them — is an [ErrConfiguration] and no store. A host with a trust flag reads it with
 // attestation.ParseTrustMode and hands the mode here.
 //
 // It mirrors the trust of matter.js's DclCertificateService
@@ -94,7 +94,7 @@ func Trust(mode TrustMode) (PAAStore, error) {
 func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (PAAStore, error) {
 	switch mode {
 	case attestation.None:
-		return nil, nil
+		return attestation.Trust(mode, nil, nil)
 	case attestation.Production, attestation.Development:
 	default:
 		return nil, fmt.Errorf("%w: trust mode %v", ErrConfiguration, mode)
@@ -103,7 +103,10 @@ func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (PAAStor
 	if s == nil {
 		return nil, fmt.Errorf("controller: DCL snapshot: %w", err)
 	}
-	trust := attestation.Trust(mode, s, nil)
+	trust, terr := attestation.Trust(mode, s, nil)
+	if terr != nil {
+		return nil, terr
+	}
 	if err != nil {
 		return trust, fmt.Errorf("controller: DCL snapshot: %w", err)
 	}

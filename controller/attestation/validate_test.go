@@ -60,14 +60,18 @@ func TestReferenceNodeChain(t *testing.T) {
 	}
 }
 
-// TestNoStore: without a store only the local checks run, the CD signature
-// is verified with the built-in signers, and the warning of
+// TestNoStore: with the Unchecked store only the local checks run, the CD
+// signature is verified with the built-in signers, and the warning of
 // DeviceAttestationValidator.ts:312-319 at db021da0 precedes the CD
-// content's finding.
+// content's finding. A nil store is refused before any check (K10).
 func TestNoStore(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, defaultSpec(), defaultCD())
 	f.ctx.Store = nil
+	if _, err := attestation.Validate(context.Background(), f.ctx, f.data); !errors.Is(err, attestation.ErrNoTrustStore) {
+		t.Fatalf("Validate without a store: %v, want ErrNoTrustStore", err)
+	}
+	f.ctx.Store = attestation.Unchecked()
 	res, err := attestation.Validate(context.Background(), f.ctx, f.data)
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +84,7 @@ func TestNoStore(t *testing.T) {
 	s := defaultSpec()
 	s.paiAKID = make([]byte, 20)
 	f = newFixture(t, s, defaultCD())
-	f.ctx.Store = nil
+	f.ctx.Store = attestation.Unchecked()
 	if _, err := attestation.Validate(context.Background(), f.ctx, f.data); err != nil {
 		t.Fatalf("untrusted PAA without a store: %v", err)
 	}
@@ -88,7 +92,7 @@ func TestNoStore(t *testing.T) {
 	cd := defaultCD()
 	cd.authorizedPAAs = [][]byte{make([]byte, 20)}
 	f = newFixture(t, defaultSpec(), cd)
-	f.ctx.Store = nil
+	f.ctx.Store = attestation.Unchecked()
 	res, err = attestation.Validate(context.Background(), f.ctx, f.data)
 	if err != nil {
 		t.Fatal(err)

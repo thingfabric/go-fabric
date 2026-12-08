@@ -156,6 +156,10 @@ func openStack(e *env) (_ *stack, err error) {
 	if s.certs != nil {
 		online = s.certs
 	}
+	trust, err := attestation.Trust(mode, snap, online)
+	if err != nil {
+		return nil, fmt.Errorf("--trust: %w", err)
+	}
 	// The socket is this tool's, for --listen's IPv4 preference;
 	// controller.New serves it and closes it.
 	l, err := udp.New(udp.Config{LocalAddr: e.opts.listen, PreferIPv4: isIPv4Listen(e.opts.listen)})
@@ -167,7 +171,7 @@ func openStack(e *env) (_ *stack, err error) {
 		openNames = hooks.names
 	}
 	cfg := controller.Config{
-		DB: s.db, Attestation: attestation.Trust(mode, snap, online), Listener: l,
+		DB: s.db, Attestation: trust, Listener: l,
 		VendorID: fabricVendorID, Label: fabricLabel, CAKey: rootSigner, Sealer: sealer,
 		Logger: e.log, Node: client.Config{Logger: e.log}, ManualStart: true, Names: openNames,
 	}

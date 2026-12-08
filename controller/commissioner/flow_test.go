@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -142,7 +143,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Exchanges: mgr, Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
+	c := &Commissioner{ctx: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
 	loc := DefaultRegulatoryLocation
 	f = newFlow(c, interaction.New(mgr, s, discard()), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
 		fabric.AddressOf(0x55), s.AttestationChallenge(),

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -82,7 +83,7 @@ func newRegHarness(t *testing.T) *regHarness {
 		t.Fatal(err)
 	}
 	h.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{})
-	h.com, err = commissioner.New(commissioner.Context{Exchanges: mgr, Peers: h.set, Subscriptions: h.subs, Logger: slog.New(slog.DiscardHandler)})
+	h.com, err = commissioner.New(commissioner.Context{Exchanges: mgr, Peers: h.set, Attestation: attestation.Unchecked(), Subscriptions: h.subs, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

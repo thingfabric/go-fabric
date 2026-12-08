@@ -111,10 +111,12 @@ type Config struct {
 	DB *sql.DB
 	// Attestation is the trust store of the Product Attestation
 	// Authorities a node's attestation is checked against (required) —
-	// attestation.TestStore() for development devices, a DCL-backed
-	// store (controller/dcl) in production. There is no default: a
-	// controller that trusts the test PAAs by accident commissions
-	// counterfeit devices.
+	// [Trust] of the mode the host names, attestation.TestStore() for
+	// development devices alone, a DCL-backed store (controller/dcl) in
+	// production, attestation.Unchecked() to check no chain. There is no
+	// default, and nil is an [ErrConfiguration]: a controller that trusts
+	// the test PAAs by accident commissions counterfeit devices, and one
+	// that checks nothing by accident commissions any device.
 	Attestation PAAStore
 	// Scanners are told to forget a device once it is commissioned — a
 	// BLE scanner (controller/ble.Scanner) still holding its commissioning
@@ -436,7 +438,7 @@ func checkRequired(cfg *Config) error {
 	case cfg.DB == nil:
 		return fmt.Errorf("%w: DB is required", ErrConfiguration)
 	case cfg.Attestation == nil:
-		return fmt.Errorf("%w: Attestation is required (attestation.TestStore() for development devices)", ErrConfiguration)
+		return fmt.Errorf("%w: Attestation is required (Trust(attestation.Development) for development devices, attestation.Unchecked() to check no chain)", ErrConfiguration)
 	case cfg.MaxReportBytesPerSession < 0:
 		return fmt.Errorf("%w: MaxReportBytesPerSession %d is negative", ErrConfiguration, cfg.MaxReportBytesPerSession)
 	case cfg.MaxImageBytesPerNode < 0:

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -72,7 +73,12 @@ func TestContextWiring(t *testing.T) {
 	}
 	t.Cleanup(func() { set.Close(context.Background()) })
 	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{})
-	com, err := New(Context{Exchanges: mgr, Peers: set, Subscriptions: reg, Fabrics: []*Fabric{fabric}, Resumption: resumption})
+	// A Context without a trust store is refused (K10): checking no chain
+	// is attestation.Unchecked(), named, never a field left unset.
+	if _, err := New(Context{Exchanges: mgr, Peers: set, Subscriptions: reg}); err == nil {
+		t.Fatal("New accepted a Context without Attestation")
+	}
+	com, err := New(Context{Exchanges: mgr, Peers: set, Attestation: attestation.Unchecked(), Subscriptions: reg, Fabrics: []*Fabric{fabric}, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)
 	}

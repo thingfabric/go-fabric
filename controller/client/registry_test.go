@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -107,7 +108,7 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	}
 	sr.peer = sr.set.Adopt(sr.session)
 	sr.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: sr.clock})
-	sr.com, err = commissioner.New(commissioner.Context{Exchanges: sr.mgr, Peers: sr.set, Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock})
+	sr.com, err = commissioner.New(commissioner.Context{Exchanges: sr.mgr, Peers: sr.set, Attestation: attestation.Unchecked(), Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
