@@ -34,7 +34,7 @@ func TestResolveOperational_AnswersTheSRVTargetsAddresses(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	respond(t, conn, func(q mdns.DNSMessage) []dns.RR {
-		if hasQuestion(q, opQ, TypeSRV) {
+		if hasQuestion(q, opQ, mdns.DNSTypeSRV) {
 			return []dns.RR{
 				srvRR(opQ, "ctrl.local", 5540, 120, true),
 				aRR("ctrl.local", "192.168.1.20", 120, true),
@@ -106,7 +106,7 @@ func TestResolveOperational_ZonesLinkLocalByInterface(t *testing.T) {
 		}
 		resolved <- addrs
 	}()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	deliver(t, n, 7, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)}, aaaaRR("ctrl.local", "fe80::1", 120, true))
 	addrs := <-resolved
 	if len(addrs) != 1 || addrs[0].Zone != "eth7" || addrs[0].String() != "[fe80::1%eth7]:5540" {
@@ -123,7 +123,7 @@ func TestResolveOperational_KnownAddressesAnswerAtOnce(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	respond(t, conn, func(q mdns.DNSMessage) []dns.RR {
-		if hasQuestion(q, opQ, TypeSRV) {
+		if hasQuestion(q, opQ, mdns.DNSTypeSRV) {
 			return []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), aRR("ctrl.local", "192.168.1.20", 120, true)}
 		}
 		return nil
@@ -162,7 +162,7 @@ func TestResolveOperational_WithoutAnAddressWaitsForTheAnswer(t *testing.T) {
 		a, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
 		done <- res{a, err}
 	}()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	select {
 	case r := <-done:
 		t.Fatalf("returned before an answer: %+v", r)
@@ -192,7 +192,7 @@ func TestResolveOperational_ExpiredAddressIsResolvedAgain(t *testing.T) {
 		}
 		done <- a
 	}()
-	waitFor(t, func() bool { return asked(t, conn, "ctrl.local", TypeA) })
+	waitFor(t, func() bool { return asked(t, conn, "ctrl.local", mdns.DNSTypeA) })
 	deliver(t, n, 0, nil, aRR("ctrl.local", "192.0.2.2", 120, true))
 	if a := <-done; len(a) != 1 || a[0].String() != "192.0.2.2:5540" {
 		t.Fatalf("addresses %v, want 192.0.2.2:5540", a)
@@ -210,7 +210,7 @@ func TestResolveOperational_EndsWhenCancelled(t *testing.T) {
 		_, err := n.ResolveOperational(ctx, opCFID, datatype.NodeID(opNode))
 		done <- err
 	}()
-	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
+	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("err %v, want context.Canceled", err)

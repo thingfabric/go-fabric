@@ -415,6 +415,13 @@ pseudo-version of `main`.
 
 ### Removed
 
+- **Breaking:** value re-exports outside the facades are removed; each value keeps one name, the declaring package's (#722, the C7-10 follow-up of wave v0.36.0). `script/archcheck` holds it with a third rule, `value_reexports` (`TestValueReexportsOnlyInFacadePackages`): a constant or variable that only renames another package's value lives in `node`, `controller` or `controller/client`, or is an exception with its reason. The four `ble/esphome.Err…` key sentinels stay (their declaring package is internal, so `esphome` is their one public name), as does `controller/commissioner.DefaultRegulatoryLocation` (a named default, not a second name). Removed:
+  - `bridge.ErrPayloadTooLarge` — `PeerSession.Invoke` returns `camera.ErrPayloadTooLarge` (it was the same value).
+  - `discovery.TypeA`, `discovery.TypePTR`, `discovery.TypeTXT`, `discovery.TypeAAAA`, `discovery.TypeSRV` (`client/discovery`) — `Record.Type` is an `mdns.DNSType`; use `mdns.DNSTypeA`, `DNSTypePTR`, `DNSTypeTXT`, `DNSTypeAAAA`, `DNSTypeSRV`.
+  - `client/exchange.StandaloneAckTimeout` — `mrp.DefaultStandaloneAckDelay` (200 ms, matter.js `STANDALONE_ACK_TIMEOUT`).
+  - `client/exchange.UnsecuredSessionID` — `datatype.UnsecuredSessionID`.
+  - `softwareupdate.SourceLocal`, `softwareupdate.SourceProd`, `softwareupdate.SourceTest` (`controller/softwareupdate`) — the update sources are one set in `dcl`, where matter.js declares `OtaUpdateSource` (`DclOtaUpdateService.ts`): `dcl.SourceLocal` (new, `"local"`), `dcl.SourceProduction`, `dcl.SourceTest`. `SoftwareUpdateInfo.Source` and `UpdateInfo.Source` keep their string values.
+  - Migration: replace each removed name with the one after its dash; the values are unchanged, so a stored or logged value reads as before.
 - **Breaking:** `mrp.SCOpcodePakeFinished` (0x25) is removed without a replacement: neither matter.js's `SecureMessageType` nor connectedhomeip's Secure Channel `MsgType` defines opcode 0x25, and nothing in the module sent or received it.
   - Migration: none; nothing sent or received the opcode, and a reference to the constant is deleted.
 - **Breaking:** `node.OTAConfig.Applier` is mandatory (wave v0.36.0, E19): an `OTAConfig` without it fails `node.New` with `node.ErrOTAApplierRequired`. The module's own applier — which validated the image, kept it under `Dir/applied` and declined consent — is removed; matter.js has no installing default either. The TESTING-ONLY harness mode is gone with it (`internal/nodeseam.UseOTAHarness`): what it set is ordinary configuration, `OTAConfig.CanConsent` and `OTAConfig.AnnouncedUpdateQueryDelay`, and the reference daemon's `--ota-harness` sets both itself and keeps its applier, so its behaviour is unchanged.

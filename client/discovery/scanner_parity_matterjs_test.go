@@ -384,7 +384,7 @@ func TestCommissionableMdnsScanner(t *testing.T) {
 		s := NewScanner(n)
 		defer s.Close()
 		search := cmsFind(t.Context(), t, n, s, byLong)
-		answerOn(t, conn, cmsInstanceQ, TypeSRV,
+		answerOn(t, conn, cmsInstanceQ, mdns.DNSTypeSRV,
 			srvRR(cmsInstanceQ, cmsHostname, cmsPort, 120, false),
 			txtRR(cmsInstanceQ, 120, false, "D=3840", "CM=1", "VP=4996+22"),
 			aRR(cmsHostname, cmsServerIPv4, 120, false))
@@ -448,7 +448,7 @@ func TestCommissionableMdnsScanner(t *testing.T) {
 		if got := len(s.Discovered(byLong)); got != 0 {
 			t.Fatalf("after the A's TTL: discovered %d, want 0", got)
 		}
-		answerOn(t, conn, cmsHostname, TypeA, aRR(cmsHostname, cmsServerIPv4, 120, false))
+		answerOn(t, conn, cmsHostname, mdns.DNSTypeA, aRR(cmsHostname, cmsServerIPv4, 120, false))
 		search := cmsFind(t.Context(), t, n, s, byLong)
 		waitFor(t, func() bool { return search.found.len() == 1 })
 		if f := search.found.snapshot()[0]; f.InstanceID != cmsInstanceID || len(f.Addresses) == 0 {

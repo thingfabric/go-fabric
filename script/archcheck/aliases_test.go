@@ -186,6 +186,17 @@ func moduleDirs(root string) ([]string, error) {
 // loadTypes type-checks patterns in dir under one load configuration,
 // positions in fset; a package that does not load is an error, not a gap.
 func loadTypes(fset *token.FileSet, dir, goos, tags string, mode packages.LoadMode, patterns ...string) ([]*types.Package, error) {
+	loaded, err := loadPackages(fset, dir, goos, tags, mode, patterns...)
+	out := make([]*types.Package, 0, len(loaded))
+	for _, p := range loaded {
+		out = append(out, p.Types)
+	}
+	return out, err
+}
+
+// loadPackages is [loadTypes] returning the loaded packages, with the
+// syntax and type information mode asks for.
+func loadPackages(fset *token.FileSet, dir, goos, tags string, mode packages.LoadMode, patterns ...string) ([]*packages.Package, error) {
 	cfg := &packages.Config{Mode: mode, Dir: dir, Env: append(os.Environ(), "GOOS="+goos), Fset: fset}
 	if tags != "" {
 		cfg.BuildFlags = []string{"-tags=" + tags}
@@ -195,14 +206,12 @@ func loadTypes(fset *token.FileSet, dir, goos, tags string, mode packages.LoadMo
 		return nil, err
 	}
 	var errs []error
-	out := make([]*types.Package, 0, len(loaded))
 	for _, p := range loaded {
 		for _, e := range p.Errors {
 			errs = append(errs, fmt.Errorf("load %s (GOOS=%s): %w", p.PkgPath, goos, e))
 		}
-		out = append(out, p.Types)
 	}
-	return out, errors.Join(errs...)
+	return loaded, errors.Join(errs...)
 }
 
 // collectAliases type-checks every package of the repository (the nested

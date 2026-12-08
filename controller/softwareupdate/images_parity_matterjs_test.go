@@ -64,7 +64,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		if u, ok := check(imgs, true); ok {
 			t.Fatalf("a production check found %+v", u)
 		}
-		if u, ok := check(imgs, false); !ok || u.Source != softwareupdate.SourceTest {
+		if u, ok := check(imgs, false); !ok || u.Source != dcl.SourceTest {
 			t.Fatalf("a test check: %+v %v", u, ok)
 		}
 	})
@@ -77,7 +77,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		if u, ok := check(imgs, true); ok {
 			t.Fatalf("a production check found %+v", u)
 		}
-		if u, ok := check(imgs, false); !ok || u.Source != softwareupdate.SourceLocal {
+		if u, ok := check(imgs, false); !ok || u.Source != dcl.SourceLocal {
 			t.Fatalf("a test check: %+v %v", u, ok)
 		}
 	})
@@ -87,7 +87,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 		store(t, imgs, 0xfff1, 0x8000, 3, 2, softwareupdate.ModeProd)
-		if u, ok := check(imgs, false); !ok || u.Source != softwareupdate.SourceProd || u.SoftwareVersion != 3 {
+		if u, ok := check(imgs, false); !ok || u.Source != dcl.SourceProduction || u.SoftwareVersion != 3 {
 			t.Fatalf("%+v %v", u, ok)
 		}
 	})
@@ -103,8 +103,8 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 			other softwareupdate.Mode
 			want  string
 		}{
-			{softwareupdate.ModeLocal, softwareupdate.SourceLocal},
-			{softwareupdate.ModeTest, softwareupdate.SourceTest},
+			{softwareupdate.ModeLocal, dcl.SourceLocal},
+			{softwareupdate.ModeTest, dcl.SourceTest},
 		} {
 			imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
 			store(t, imgs, 0xfff1, 0x8000, 3, 2, softwareupdate.ModeProd)

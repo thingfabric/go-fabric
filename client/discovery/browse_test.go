@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 const (
@@ -39,7 +41,7 @@ func TestBrowse_FindsAForeignServiceType(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := startBrowse(ctx, n, eType+".")
-	waitFor(t, func() bool { return asked(t, conn, eType, TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, eType, mdns.DNSTypePTR) })
 	inject(t, conn, 0,
 		[]dns.RR{ptrRR(eType, eInst, 4500)},
 		srvRR(eInst, eHost, 6053, 120, true),
@@ -75,11 +77,11 @@ func TestBrowse_AsksForWhatAnInstanceLacks(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := startBrowse(ctx, n, eType)
-	waitFor(t, func() bool { return asked(t, conn, eType, TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, eType, mdns.DNSTypePTR) })
 	inject(t, conn, 0, []dns.RR{ptrRR(eType, eInst, 4500)})
-	waitFor(t, func() bool { return asked(t, conn, eInst, TypeSRV) && asked(t, conn, eInst, TypeTXT) })
+	waitFor(t, func() bool { return asked(t, conn, eInst, mdns.DNSTypeSRV) && asked(t, conn, eInst, mdns.DNSTypeTXT) })
 	inject(t, conn, 0, []dns.RR{srvRR(eInst, eHost, 6053, 120, true), txtRR(eInst, 4500, true, "mac=aabbccddeeff")})
-	waitFor(t, func() bool { return asked(t, conn, eHost, TypeA) && asked(t, conn, eHost, TypeAAAA) })
+	waitFor(t, func() bool { return asked(t, conn, eHost, mdns.DNSTypeA) && asked(t, conn, eHost, mdns.DNSTypeAAAA) })
 	inject(t, conn, 7, []dns.RR{aaaaRR(eHost, "fe80::20", 120, true)})
 	waitFor(t, func() bool {
 		var ok bool
@@ -102,7 +104,7 @@ func TestBrowse_CachedInstancesAndWithdrawals(t *testing.T) {
 	other := "hall-proxy." + eType
 	ctx, cancel := context.WithCancel(t.Context())
 	done := startBrowse(ctx, n, eType)
-	waitFor(t, func() bool { return asked(t, conn, eType, TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, eType, mdns.DNSTypePTR) })
 	inject(t, conn, 0,
 		[]dns.RR{ptrRR(eType, eInst, 4500), ptrRR(eType, other, 4500)},
 		srvRR(eInst, eHost, 6053, 120, true), aRR(eHost, "192.0.2.20", 120, true),
@@ -119,7 +121,7 @@ func TestBrowse_CachedInstancesAndWithdrawals(t *testing.T) {
 	conn.reset()
 	ctx2, cancel2 := context.WithCancel(t.Context())
 	done = startBrowse(ctx2, n, eType)
-	waitFor(t, func() bool { return asked(t, conn, eType, TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, eType, mdns.DNSTypePTR) })
 	cancel2()
 	if r := <-done; r.err != nil || len(r.instances) != 1 {
 		t.Fatalf("second browse = %+v", r)
@@ -134,7 +136,7 @@ func TestBrowse_CachedInstancesAndWithdrawals(t *testing.T) {
 	ctx3, cancel3 := context.WithCancel(t.Context())
 	defer cancel3()
 	done = startBrowse(ctx3, n, eType)
-	waitFor(t, func() bool { return asked(t, conn, eType, TypePTR) })
+	waitFor(t, func() bool { return asked(t, conn, eType, mdns.DNSTypePTR) })
 	inject(t, conn, 0, []dns.RR{ptrRR(eType, eInst, 0)})
 	waitFor(t, func() bool {
 		var retired bool
@@ -144,7 +146,7 @@ func TestBrowse_CachedInstancesAndWithdrawals(t *testing.T) {
 				return
 			}
 			for _, r := range nm.records.values() {
-				if r.Type == TypePTR && strings.EqualFold(strings.TrimSuffix(r.PTR, "."), eInst) && r.TTL == DefaultEvictionDelay {
+				if r.Type == mdns.DNSTypePTR && strings.EqualFold(strings.TrimSuffix(r.PTR, "."), eInst) && r.TTL == DefaultEvictionDelay {
 					retired = true
 				}
 			}
@@ -199,7 +201,7 @@ func TestBrowse_TracksOnlyAdvertisedInstances(t *testing.T) {
 	onLoop(t, n, func() {
 		tracked, hosts = b.instances.len(), len(b.hosts)
 		for _, r := range b.ptr.records.values() {
-			if r.Type == TypePTR {
+			if r.Type == mdns.DNSTypePTR {
 				ptrs++
 			}
 		}

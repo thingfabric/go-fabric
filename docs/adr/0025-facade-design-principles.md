@@ -144,6 +144,9 @@ Wave v0.36.0, review findings E1 and E20, owner decision C-O3.
   owns. `script/archcheck` holds both (`layers.json` `aliases` and
   `facade_signatures`, no exceptions); value re-exports (`var Err… =`,
   `const`) are not held by it — sentinel re-exports are principle 7's.
+  Since #722 a third entry, `value_reexports`, holds them: a constant or
+  variable that only renames another package's value lives in `node`,
+  `controller` or `controller/client`, or is an exception with its reason.
 - **Principle 8, below the facade.** The callback rule is the same for
   every observer of the module, not only the facade's: an observer is
   registered with `On…(fn) (stop func())`, may be added by several

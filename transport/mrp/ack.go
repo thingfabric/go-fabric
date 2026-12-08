@@ -58,7 +58,10 @@ const (
 	// before a sender must emit a standalone ACK. Matter §4.12.7 leaves
 	// the exact delay implementation-defined but recommends ~200 ms so
 	// short interactive command bursts can ride a single packet. Drop
-	// to 0 in tests for deterministic timing.
+	// to 0 in tests for deterministic timing. It is matter.js's
+	// STANDALONE_ACK_TIMEOUT (packages/protocol/src/protocol/MRP.ts:48,
+	// 200 ms, at db91886c) and the one name of that delay: client/exchange
+	// waits it for a piggyback too (#722).
 	DefaultStandaloneAckDelay = 200 * time.Millisecond
 )
 

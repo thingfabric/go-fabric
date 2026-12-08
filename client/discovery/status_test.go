@@ -11,6 +11,7 @@ import (
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // eventually polls cond until it holds or five seconds pass.
@@ -48,7 +49,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	if !st.IsConnecting() || !st.IsResolving() || !st.ConnectionInitiatedAt().Equal(clk.Now()) {
 		t.Fatalf("connecting %v resolving %v at %v", st.IsConnecting(), st.IsResolving(), st.ConnectionInitiatedAt())
 	}
-	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, TypeSRV) })
+	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), aaaaRR("ctrl.local", "fd00::7", 120, true)})
 	eventually(t, "the resolution to end", func() bool { return !st.IsResolving() })
 	if !st.Reachable() || !st.IsConnecting() {

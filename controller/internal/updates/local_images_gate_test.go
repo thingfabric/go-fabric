@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // TestManagerLocalImagesOwnGate (#708): AllowLocalImages offers the stored
@@ -22,10 +23,10 @@ func TestManagerLocalImagesOwnGate(t *testing.T) {
 		want        []offered
 		file        string
 	}{
-		{"local on, test off: the local image, not the test one", false, true, []offered{{2, softwareupdate.SourceLocal}}, storedFile(2, softwareupdate.ModeLocal)},
-		{"test on, local off: the test image, not the local one", true, false, []offered{{3, softwareupdate.SourceTest}}, storedFile(3, softwareupdate.ModeTest)},
+		{"local on, test off: the local image, not the test one", false, true, []offered{{2, dcl.SourceLocal}}, storedFile(2, softwareupdate.ModeLocal)},
+		{"test on, local off: the test image, not the local one", true, false, []offered{{3, dcl.SourceTest}}, storedFile(3, softwareupdate.ModeTest)},
 		{"both off: neither", false, false, nil, ""},
-		{"both on: the newest of both", true, true, []offered{{3, softwareupdate.SourceTest}}, storedFile(3, softwareupdate.ModeTest)},
+		{"both on: the newest of both", true, true, []offered{{3, dcl.SourceTest}}, storedFile(3, softwareupdate.ModeTest)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

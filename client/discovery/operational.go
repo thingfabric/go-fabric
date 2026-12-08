@@ -132,7 +132,7 @@ const maxHostDiscoveries = 4
 // hasAddress reports whether nm holds an A or AAAA record.
 func hasAddress(nm *Name) bool {
 	for _, r := range nm.records.values() {
-		if r.Type == TypeA || r.Type == TypeAAAA {
+		if r.Type == mdns.DNSTypeA || r.Type == mdns.DNSTypeAAAA {
 			return true
 		}
 	}
@@ -180,7 +180,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 			if hasAddress(nm) {
 				continue
 			}
-			cancel, _ := s.names.solicitor.discover(&solicitation{name: nm, types: []mdns.DNSType{TypeA, TypeAAAA}}, nil)
+			cancel, _ := s.names.solicitor.discover(&solicitation{name: nm, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}}, nil)
 			resolvers[nm] = cancel
 		}
 	}
@@ -210,7 +210,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 
 	// Initial SRV targets (:77-84).
 	for _, r := range s.name.records.values() {
-		if r.Type == TypeSRV {
+		if r.Type == mdns.DNSTypeSRV {
 			addHost(s.names.get(r.SRV.Target))
 		}
 	}
@@ -234,7 +234,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 		// By *Name: the cache folds case, so a target need not equal nm.qname.
 		targets := make(map[*Name]bool)
 		for _, r := range s.name.records.values() {
-			if r.Type == TypeSRV {
+			if r.Type == mdns.DNSTypeSRV {
 				nm := s.names.get(r.SRV.Target)
 				targets[nm] = true
 				addHost(nm)
@@ -251,7 +251,7 @@ func (s *Service) startResolution(found chan struct{}) func() { //nolint:funlen 
 	// leave it out of the additional records (:119-130).
 	mainCancel, _ = s.names.solicitor.discover(&solicitation{
 		name:       s.name,
-		types:      []mdns.DNSType{TypeSRV, TypeTXT},
+		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
 		associated: &associated{fn: hosts.snapshotKeys},
 	}, nil)
 	return stop

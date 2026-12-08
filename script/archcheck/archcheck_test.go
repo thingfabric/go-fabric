@@ -66,12 +66,13 @@ type only struct {
 }
 
 type rules struct {
-	Layers     []layerDef  `json:"layers"`
-	Exceptions []exception `json:"exceptions"`
-	Forbidden  []forbidden `json:"forbidden"`
-	Only       []only      `json:"only"`
-	Aliases    aliasRule   `json:"aliases"`
-	Facade     facadeRule  `json:"facade_signatures"`
+	Layers     []layerDef   `json:"layers"`
+	Exceptions []exception  `json:"exceptions"`
+	Forbidden  []forbidden  `json:"forbidden"`
+	Only       []only       `json:"only"`
+	Aliases    aliasRule    `json:"aliases"`
+	Facade     facadeRule   `json:"facade_signatures"`
+	Reexports  reexportRule `json:"value_reexports"`
 }
 
 // matchesAny reports whether path matches one of patterns.
@@ -295,6 +296,9 @@ func loadRules(t *testing.T) rules {
 	}
 	if err := r.Facade.validate(); err != nil {
 		t.Fatalf("layers.json: facade_signatures: %v", err)
+	}
+	if err := r.Reexports.validate(); err != nil {
+		t.Fatalf("layers.json: value_reexports: %v", err)
 	}
 	return r
 }

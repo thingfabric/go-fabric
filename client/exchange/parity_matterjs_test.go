@@ -32,13 +32,13 @@ func TestParityMRPConstants(t *testing.T) {
 		{"BACKOFF_BASE (MRP.ts:36)", mrp.MRPBackoffThreshold, 1.6},
 		{"BACKOFF_JITTER (MRP.ts:39)", mrp.MRPBackoffJitterFactor, 0.25},
 		{"BACKOFF_MARGIN (MRP.ts:42)", mrp.MRPBackoffMargin, 1.1},
-		{"STANDALONE_ACK_TIMEOUT (MRP.ts:48)", StandaloneAckTimeout, 200 * time.Millisecond},
+		{"STANDALONE_ACK_TIMEOUT (MRP.ts:48)", mrp.DefaultStandaloneAckDelay, 200 * time.Millisecond},
 		{"DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55)", DefaultExpectedProcessingTime, 2 * time.Second},
 		{"PEER_RESPONSE_TIME_BUFFER (MRP.ts:61)", peerResponseTimeBuffer, 5 * time.Second},
 		{"MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION (ExchangeManager.ts:54)", MaxConcurrentExchangesPerSession, 30},
 		{"exchange index flag (ExchangeManager.ts:147)", initiatedExchangeFlag, uint32(0x10000)},
 		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:183)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
-		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", UnsecuredSessionID, datatype.SessionID(0)},
+		{"UNICAST_UNSECURE_SESSION_ID (UnsecuredSession.ts:18)", datatype.UnsecuredSessionID, datatype.SessionID(0)},
 	}
 	for _, c := range checks {
 		if c.got != c.want {

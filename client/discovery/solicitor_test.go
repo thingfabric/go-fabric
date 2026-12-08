@@ -28,9 +28,9 @@ func TestSolicitor_SolicitationsOfOneTaskShareAPacket(t *testing.T) {
 	s := n.Solicitor()
 	onLoop(t, n, func() {
 		a, b := n.get(instQ), n.get(hostQ)
-		s.solicit(&solicitation{name: a, types: []mdns.DNSType{TypeSRV}})
-		s.solicit(&solicitation{name: a, types: []mdns.DNSType{TypeTXT, TypeSRV}})
-		s.solicit(&solicitation{name: b, types: []mdns.DNSType{TypeAAAA}})
+		s.solicit(&solicitation{name: a, types: []mdns.DNSType{mdns.DNSTypeSRV}})
+		s.solicit(&solicitation{name: a, types: []mdns.DNSType{mdns.DNSTypeTXT, mdns.DNSTypeSRV}})
+		s.solicit(&solicitation{name: b, types: []mdns.DNSType{mdns.DNSTypeAAAA}})
 	})
 	qs := conn.queries(t)
 	if len(qs) != 1 {
@@ -55,7 +55,7 @@ func TestSolicitor_KnownAnswersIncludeAssociatedNames(t *testing.T) {
 	host := n.Get(hostQ)
 	n.Solicitor().Solicit(Solicitation{
 		Name:            n.Get(instQ),
-		RecordTypes:     []mdns.DNSType{TypeSRV},
+		RecordTypes:     []mdns.DNSType{mdns.DNSTypeSRV},
 		AssociatedNames: func() []*Name { return []*Name{host} },
 	})
 	qs := conn.queries(t)
@@ -67,7 +67,7 @@ func TestSolicitor_KnownAnswersIncludeAssociatedNames(t *testing.T) {
 			t.Errorf("known answer %v carries the cache-flush bit", a.Type)
 		}
 	}
-	if qs[0].Answers[0].Type != TypeSRV || qs[0].Answers[0].TTL != 120 || qs[0].Answers[1].IP.String() != "192.0.2.1" {
+	if qs[0].Answers[0].Type != mdns.DNSTypeSRV || qs[0].Answers[0].TTL != 120 || qs[0].Answers[1].IP.String() != "192.0.2.1" {
 		t.Fatalf("known answers = %+v", qs[0].Answers)
 	}
 }
@@ -77,7 +77,7 @@ func TestSolicitor_DiscoverRunsOneScheduleForAllCallers(t *testing.T) {
 	n, conn, clk := testNames(t)
 	s := n.Solicitor()
 	name := n.Get(instQ)
-	d := Discovery{Solicitation: Solicitation{Name: name, RecordTypes: []mdns.DNSType{TypeSRV}}}
+	d := Discovery{Solicitation: Solicitation{Name: name, RecordTypes: []mdns.DNSType{mdns.DNSTypeSRV}}}
 	ctx1, cancel1 := context.WithCancel(t.Context())
 	ctx2, cancel2 := context.WithCancel(t.Context())
 	done1, done2 := make(chan error, 1), make(chan error, 1)
@@ -121,7 +121,7 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- s.Discover(t.Context(), Discovery{
-			Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{TypeTXT}},
+			Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeTXT}},
 			Retries:      &Retries{MaximumCount: 2},
 		})
 	}()
@@ -135,7 +135,7 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	}
 
 	go func() {
-		done <- s.Discover(t.Context(), Discovery{Solicitation: Solicitation{Name: n.Get(hostQ), RecordTypes: []mdns.DNSType{TypeA}}})
+		done <- s.Discover(t.Context(), Discovery{Solicitation: Solicitation{Name: n.Get(hostQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeA}}})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 4 })
 	_ = n.Close()
@@ -156,7 +156,7 @@ func TestSolicitor_ClosedSolicitorSendsNothing(t *testing.T) {
 	n, conn, _ := testNames(t)
 	onLoop(t, n, func() {
 		n.solicitor.close()
-		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{TypeSRV}})
+		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeSRV}})
 		n.solicitor.scheduled = true
 		n.solicitor.emit()
 	})

@@ -76,17 +76,6 @@ var (
 	errExchangeIDsExhausted = errors.New("bridge: every exchange id of the session is held by an open exchange")
 )
 
-// ErrPayloadTooLarge is an Invoke whose request does not fit one message
-// of the session it would go over: over UDP [exchangeMaxPayloadSize], over
-// a TCP connection the connection's largest message, bounded by the
-// MaxTcpMessageSize the session's peer stated
-// ([initiatedSecureExchange.MaxPayloadSize]); and a request for a session
-// that carries large messages ([PeerSessionRequirement]) on one that does
-// not. A node's peer path selects a TCP session for a Large Message command (docs/adr/0032). It is
-// [camera.ErrPayloadTooLarge], the value a camera host — which signals
-// through camera.Provider — recognises with cluster/camera alone.
-var ErrPayloadTooLarge = camera.ErrPayloadTooLarge
-
 // PeerSessionRequirement is what a session with a peer must offer to carry
 // a request: the zero value is any live session.
 type PeerSessionRequirement struct {
@@ -196,10 +185,19 @@ func (e *invokeStatusError) MatterStatusCode() im.StatusCode { return e.status.S
 // A command answered with data returns its fields; one answered with
 // Success returns nil; any other status is an error carrying it
 // ([im.StatusCodeError]). A request larger than one message of the
-// session is [ErrPayloadTooLarge] and is not sent.
+// session is [camera.ErrPayloadTooLarge] and is not sent: over UDP a
+// request beyond [exchangeMaxPayloadSize], over a TCP connection one beyond
+// the connection's largest message, bounded by the MaxTcpMessageSize the
+// session's peer stated ([initiatedSecureExchange.MaxPayloadSize]); and a
+// request for a session that carries large messages
+// ([PeerSessionRequirement]) on one that does not. A node's peer path
+// selects a TCP session for a Large Message command (docs/adr/0032). The
+// sentinel has one home, cluster/camera, where a camera host — which
+// signals through camera.Provider — recognises it with that package alone
+// (#722).
 func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if s.req.LargeMessage && !routeCarriesLargeMessages(s.link.addr) {
-		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", ErrPayloadTooLarge, commandID)
+		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", camera.ErrPayloadTooLarge, commandID)
 	}
 	ex, err := s.b.openInitiatedExchange(s.link)
 	if err != nil {
@@ -224,7 +222,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 		return nil, err
 	}
 	if limit := ex.MaxPayloadSize(); len(payload) > limit {
-		return nil, fmt.Errorf("%w: command 0x%02x of %d bytes, the session carries %d", ErrPayloadTooLarge, commandID, len(payload), limit)
+		return nil, fmt.Errorf("%w: command 0x%02x of %d bytes, the session carries %d", camera.ErrPayloadTooLarge, commandID, len(payload), limit)
 	}
 	if err := ex.Send(ctx, im.InteractionModelProtocolID, im.OpcodeInvokeRequest, payload); err != nil {
 		return nil, err

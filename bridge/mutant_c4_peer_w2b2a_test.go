@@ -9,6 +9,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -89,7 +90,7 @@ func invokeRequestLenW2B2a(t *testing.T, fields octetsW2B2a) int {
 
 // TestInvokeRefusesARequestLargerThanOneMessageW2B2a (C4,
 // ota_provider_link.go PeerSession.Invoke): a request larger than one
-// message of the session is [ErrPayloadTooLarge] and not sent; one of
+// message of the session is [camera.ErrPayloadTooLarge] and not sent; one of
 // exactly the session's payload size is sent.
 func TestInvokeRefusesARequestLargerThanOneMessageW2B2a(t *testing.T) {
 	t.Parallel()
@@ -107,7 +108,7 @@ func TestInvokeRefusesARequestLargerThanOneMessageW2B2a(t *testing.T) {
 			t.Fatalf("test setup: the session carries %d, want %d", got, limit)
 		}
 		_, err := s.Invoke(context.Background(), 1, 0x0029, 0x00, exact+1)
-		if !errors.Is(err, ErrPayloadTooLarge) {
+		if !errors.Is(err, camera.ErrPayloadTooLarge) {
 			t.Fatalf("Invoke = %v, want ErrPayloadTooLarge", err)
 		}
 	})
