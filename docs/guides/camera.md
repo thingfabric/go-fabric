@@ -597,14 +597,16 @@ needs `TCP.Outgoing` and the camera a TCP server; `camera.New` refuses with
 (evicting a lower-priority one when allowed), narrows the SDP to what the
 camera can deliver and registers the session with the controller's
 requestor; `Snapshot`, `ReleaseStream`, `StopSession`, `Provider` (the raw
-commands) and `Observer` (a session's end with its cause, an eviction, a
+commands, one typed method each — `ProvideOffer`, `SolicitOffer`,
+`ProvideAnswer`, `ProvideICECandidates`, `EndSession` — every request held
+to the cluster's model before it is sent) and `Observer` (a session's end with its cause, an eviction, a
 signal no session holds) complete the surface. Typed errors map one-to-one
 onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `*ExhaustedError`, `*InUseError`, `*NotSupportedError`, `*PrivacyError`,
 `ErrInvalidArgument`). The quirks of real cameras matterjs-server records
 (`docs/CAMERA_LIMITATIONS.md`) are cited constants of the package.
 
-*Source: `controller/serve.go`, `controller/camera/service.go`, `session.go`, `manager*.go`, `provider_sessions.go`, `session_watch.go`, `errors.go`; `client/interaction/server.go`.*
+*Source: `controller/serve.go`, `controller/camera/service.go`, `session.go`, `manager*.go`, `provider_route.go`, `provider_arguments.go`, `provider_sessions.go`, `session_watch.go`, `errors.go`; `client/interaction/server.go`.*
 
 **The camera's signals on the controller.** The camera's commands reach
 the controller's requestor, and `Controller.OnCameraSignal` hands each to
@@ -632,11 +634,11 @@ clients takes the names from the package rather than writing them out:
 `ImageCodecByName` (JPEG, HEIC), `StreamUsageName` / `StreamUsageByName`
 and `TwoWayTalkSupportName` — a value without a name is its decimal
 spelling, a byName matches ignoring case and, for a codec, accepts that
-decimal spelling back; a usage takes member names only. `ParseICECandidates`
-turns a client's `ice_candidates` list into the structs
-`Session.ProvideICECandidates` takes, through the converter `Provider.Send`
-runs, so a refusal reads as there. `client.ValueOf` turns what
-`Provider.Send` returns (a generated response such as
+decimal spelling back; a usage takes member names only. Parsing a
+client's JSON — its key spellings, its JSON types and nulls — is the
+host's: the package takes the generated structs and holds them to the
+cluster's model. `client.ValueOf` turns what `Provider.ProvideOffer` or
+`Provider.SolicitOffer` returns (a generated response such as
 `webrtctransportproviderdef.ProvideOfferResponse`) into a value `client.DecodeJSON` renders. In
 `VideoBounds` and `AudioBounds` a nil field is unstated and a stated one is
 held to its field's range, so a stated 0 is refused where the model's floor
@@ -654,7 +656,7 @@ as soon as the offer's response is out, as chip's camera app does
 the camera's own signals with `cam.Offer`, `cam.Answer`, `cam.IceCandidates`
 and `cam.End` inside `Site.Run` — no import of `cluster/camera`.
 
-*Source: `controller/camera/wire_names.go`, `provider_arguments.go` (`ParseICECandidates`), `session.go` (`VideoBounds`, `checkRange`), `cameratest/cameratest.go`; `controller/client/json.go` (`ValueOf`).*
+*Source: `controller/camera/wire_names.go`, `session.go` (`VideoBounds`, `checkRange`), `cameratest/cameratest.go`; `controller/client/json.go` (`ValueOf`).*
 
 ## The ecosystem gate
 

@@ -708,7 +708,94 @@
         "controller/camera:TestProviderArgumentsGatedFieldsParityMatterjsServer",
         "controller/camera:TestProviderArgumentsFieldsParityMatterjsServer"
       ],
-      "reason": "All 31 cases; a logged warning is a notice of the result, the fields are the generated request with the requestor's originating endpoint set. The two cases of both routes hold toIceServers, the managed route's converter, against the raw route; the stream manager's own start is CameraStreamManagerTest's (wave C).",
+      "left": [
+        {
+          "it": "puts the documented ice_servers on the provider command from either route",
+          "class": "host-server",
+          "reason": "the documented JSON shape of ice_servers; the Go API takes []ICEServerStruct"
+        },
+        {
+          "it": "accepts every field the command states, and no other",
+          "class": "host-server",
+          "reason": "JSON payload keys"
+        },
+        {
+          "it": "resolves this API's own snake spelling of a field to it",
+          "class": "host-server",
+          "reason": "JSON key spelling"
+        },
+        {
+          "it": "refuses originatingEndpointId on a command that states no such field",
+          "class": "host-server",
+          "reason": "JSON payload keys"
+        },
+        {
+          "it": "refuses an unknown key inside an ice_candidates entry",
+          "class": "host-server",
+          "reason": "JSON payload keys"
+        },
+        {
+          "it": "requires the members ICECandidateStruct states as mandatory",
+          "class": "host-server",
+          "reason": "JSON presence; the typed struct carries every mandatory member"
+        },
+        {
+          "it": "bounds an ice_candidates entry's members by the struct's own definition",
+          "class": "host-server",
+          "reason": "JSON number domain; the uint16 field cannot hold 65536"
+        },
+        {
+          "it": "refuses a payload that is not an object",
+          "class": "host-server",
+          "reason": "JSON type of the payload"
+        },
+        {
+          "it": "resolves the Python Matter Server spelling to the field it names",
+          "class": "host-server",
+          "reason": "JSON key spelling"
+        },
+        {
+          "it": "refuses a key that names an Object prototype member",
+          "class": "host-server",
+          "reason": "JSON payload keys"
+        },
+        {
+          "it": "refuses two spellings of the same field whichever came first",
+          "class": "host-server",
+          "reason": "JSON key spelling"
+        },
+        {
+          "it": "refuses two spellings of the same field",
+          "class": "host-server",
+          "reason": "JSON key spelling"
+        },
+        {
+          "it": "requires the fields the command states as mandatory",
+          "class": "host-server",
+          "reason": "JSON presence; the typed request carries every mandatory field"
+        },
+        {
+          "it": "keeps null for a nullable field and drops it for an optional one",
+          "class": "host-server",
+          "reason": "JSON null; the typed request states null and absence apart"
+        },
+        {
+          "it": "refuses null for a mandatory field that is not nullable",
+          "class": "host-server",
+          "reason": "JSON null; a field that is not nullable has no null in its type"
+        },
+        {
+          "it": "refuses a value whose type the field does not take",
+          "class": "host-server",
+          "reason": "JSON type of a value"
+        },
+        {
+          "it": "names the key the client sent in the refusal",
+          "class": "host-server",
+          "reason": "JSON key spelling in the refusal"
+        }
+      ],
+      "reason": "The 14 cases of the cluster's model, on the typed requests of the raw route (PR D, E15 #53): a logged warning is a notice of the result. The refusal case of both routes holds validateICEServer, the one ICE server check of a start and a raw offer; the stream manager's own start is CameraStreamManagerTest's (wave C). The 17 cases of the client's JSON payload are go-fabric-server's.",
       "snapshotSha": "bc872cd6b5b0a74b5d67e568d847d70b14d2dff6"
     },
     {

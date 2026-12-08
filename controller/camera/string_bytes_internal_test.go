@@ -4,13 +4,13 @@
 package camera
 
 import (
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // overBytes is a string of max/2+1 "é" (two UTF-8 bytes, one UTF-16
@@ -19,21 +19,22 @@ func overBytes(maxLength int) string { return strings.Repeat("é", maxLength/2+1
 
 // TestStringBoundsCountBytes holds R3-err-3651 (decision 554, decision 294
 // "UTF-8 bytes everywhere"): every Matter string bound the camera
-// boundary checks counts UTF-8 bytes, as the generated decoder the request
-// passes afterwards does (spec.StringLength), so a non-ASCII string over
-// its byte bound is refused as an argument (ErrInvalidArgument) and never
-// as an untyped decode error after the contract passed.
+// boundary checks counts UTF-8 bytes, as the generated decoder of the
+// camera's request does (spec.StringLength), so a non-ASCII string over
+// its byte bound is refused as an argument (ErrInvalidArgument) before it
+// is sent, and one within it is not.
 func TestStringBoundsCountBytes(t *testing.T) {
 	t.Parallel()
 
 	// The standing guard: every string field with a length ceiling of
 	// every provider command and of the ICE candidate struct, by the
-	// converter the contract builds for it.
+	// check the contract builds for it.
 	fields := make([]spec.Field, 0, len(wpdef.ICECandidateStructDef.Fields))
 	for _, name := range providerCommandNames {
 		fields = append(fields, requestFields(name)...)
 	}
 	fields = append(fields, wpdef.ICECandidateStructDef.Fields...)
+	str := func(s string) spec.Node { return spec.Node{El: tlv.Element{Type: tlv.TypeUTF8Str2, String: s}} }
 	checked := 0
 	for i := range fields {
 		f := &fields[i]
@@ -42,13 +43,11 @@ func TestStringBoundsCountBytes(t *testing.T) {
 		}
 		checked++
 		maxLength := int(f.Constraint.Max.Int)
-		raw, _ := json.Marshal(overBytes(maxLength))
-		if _, err := converterFor(f)(raw, f.Name); !errors.Is(err, ErrInvalidArgument) {
+		if err := checkFor(f)(str(overBytes(maxLength)), f.Name); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("%s (max %d): %d bytes refused with %v, want ErrInvalidArgument", f.Name, maxLength, len(overBytes(maxLength)), err)
 		}
 		if within := strings.Repeat("é", maxLength/2); within != "" {
-			raw, _ := json.Marshal(within)
-			if _, err := converterFor(f)(raw, f.Name); err != nil {
+			if err := checkFor(f)(str(within), f.Name); err != nil {
 				t.Errorf("%s (max %d): %d bytes refused: %v", f.Name, maxLength, len(within), err)
 			}
 		}
@@ -57,40 +56,27 @@ func TestStringBoundsCountBytes(t *testing.T) {
 		t.Fatal("no bounded string field found: the guard checks nothing")
 	}
 
-	// The wire path end to end: the contract refuses, so request never
-	// meets the decoder's byte bound.
+	// The typed requests end to end.
 	policy := overBytes(iceServerLimits.maxTransportPolicyLength)
-	for cmd, members := range map[providerCommandName]map[string]any{
-		cmdSolicitOffer: {"streamUsage": 3, "iceTransportPolicy": policy},
-		cmdProvideOffer: {"webRtcSessionId": nil, "sdp": "v=0", "streamUsage": 3, "iceTransportPolicy": policy},
+	for cmd, req := range map[string]spec.Encodable{
+		cmdSolicitOffer: wpdef.SolicitOfferRequest{StreamUsage: 3, IceTransportPolicy: &policy},
+		cmdProvideOffer: wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: ptr(wpdef.StreamUsageEnum(3)), IceTransportPolicy: &policy},
 	} {
-		payload, _ := json.Marshal(members)
-		f, err := toProviderCommandFields(cmd, payload, "", "")
-		if err == nil {
-			_, err = f.request(1)
-		}
-		if !errors.Is(err, ErrInvalidArgument) {
+		if _, err := checkRequest(cmd, req, ""); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("%s iceTransportPolicy: %v, want ErrInvalidArgument", cmd, err)
 		}
 	}
 
-	// ICEServerStruct, from the wire and typed.
+	// ICEServerStruct, on the raw route and on a start.
 	servers := map[string]wpdef.ICEServerStruct{
 		"urls":       {Urls: []string{overBytes(iceServerLimits.maxURLLength)}},
 		"username":   {Urls: []string{"stun:x"}, Username: ptr(overBytes(iceServerLimits.maxUsernameLength))},
 		"credential": {Urls: []string{"stun:x"}, Credential: ptr(overBytes(iceServerLimits.maxCredentialLength))},
 	}
 	for name, s := range servers {
-		members := map[string]any{"urls": s.Urls}
-		if s.Username != nil {
-			members["username"] = *s.Username
-		}
-		if s.Credential != nil {
-			members["credential"] = *s.Credential
-		}
-		raw, _ := json.Marshal([]map[string]any{members})
-		if _, err := toIceServers(raw, "ice_servers"); !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("wire ice_servers %s: %v, want ErrInvalidArgument", name, err)
+		req := wpdef.SolicitOfferRequest{StreamUsage: 3, IceServers: &[]wpdef.ICEServerStruct{s}}
+		if _, err := checkRequest(cmdSolicitOffer, req, ""); !errors.Is(err, ErrInvalidArgument) {
+			t.Errorf("raw iceServers %s: %v, want ErrInvalidArgument", name, err)
 		}
 		if err := validateICEServers([]wpdef.ICEServerStruct{s}); !errors.Is(err, ErrInvalidArgument) {
 			t.Errorf("typed ICEServers %s: %v, want ErrInvalidArgument", name, err)

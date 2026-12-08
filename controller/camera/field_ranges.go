@@ -4,11 +4,8 @@
 package camera
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"unicode/utf16"
 
@@ -194,116 +191,13 @@ func rangeText(r fieldRange) string {
 	return "an integer between " + strconv.FormatInt(r.min, 10) + " and " + strconv.FormatInt(r.max, 10)
 }
 
-// maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER.
-const maxSafeInteger = 1<<53 - 1
-
-// toRequiredNumber is a JSON value held to r: a safe integer, as
-// matterjs-server's isInRange takes it, within the range. Mirrors
-// matterjs-server packages/ws-controller/src/camera/wireArgumentChecks.ts:25-36
-// at 0bd06f2.
-func toRequiredNumber(value json.RawMessage, field string, r fieldRange) (int64, error) {
-	var n float64
-	if jsonKind(value) != '0' || json.Unmarshal(value, &n) != nil ||
-		n != math.Trunc(n) || math.Abs(n) > maxSafeInteger || n < float64(r.min) || n > float64(r.max) {
-		return 0, invalidArguments("%s must be %s", field, rangeText(r))
-	}
-	return int64(n), nil
-}
-
 // jsLength is a string's length as JavaScript counts it: UTF-16 code
 // units. Only a bound of matterjs-server's own (client_session_key) counts
-// it; a Matter string field's bound counts bytes (toBoundedString).
+// it; a Matter string field's bound counts bytes (spec.StringLength).
 func jsLength(s string) int {
 	n := 0
 	for _, r := range s {
 		n += utf16.RuneLen(r)
 	}
 	return n
-}
-
-// toBoundedString is a JSON string of 1 to maxLength UTF-8 bytes
-// (spec.StringLength, owner decisions 294 and 554), the count the
-// generated decoder holds the request to afterwards, so a string over its
-// bound is refused here as an argument. The check and its refusal text
-// follow matterjs-server packages/ws-controller/src/camera/wireArgumentChecks.ts:38-43
-// at 0bd06f2; the count does not: matterjs-server at 0bd06f2 counts UTF-16
-// code units (value.length), matter.js counts bytes from e4326a175
-// (R3-err-3651).
-func toBoundedString(value json.RawMessage, field string, maxLength int) (string, error) {
-	var s string
-	if jsonKind(value) != '"' || json.Unmarshal(value, &s) != nil || s == "" || spec.StringLength(s) > maxLength {
-		return "", invalidArguments("%s must be a string of 1 to %d characters", field, maxLength)
-	}
-	return s, nil
-}
-
-// jsonKind classifies a JSON value by its first byte: '{' object, '['
-// array, '"' string, 't' or 'f' boolean, 'n' null, '0' number, and 0 for
-// no value.
-func jsonKind(value json.RawMessage) byte {
-	for _, c := range value {
-		switch c {
-		case ' ', '\t', '\r', '\n':
-			continue
-		case '{', '[', '"', 'n':
-			return c
-		case 't', 'f':
-			return 't'
-		default:
-			return '0'
-		}
-	}
-	return 0
-}
-
-// jsonMember is one key of a JSON object and its value.
-type jsonMember struct {
-	key   string
-	value json.RawMessage
-}
-
-// jsonObject reads a JSON object's members in their order, ok false for
-// anything that is not an object (isRecord, matterjs-server
-// packages/ws-controller/src/camera/wireArgumentChecks.ts:11-13 at 0bd06f2).
-// A key stated twice keeps its first position and its last value, as
-// JSON.parse leaves it.
-func jsonObject(value json.RawMessage) ([]jsonMember, bool) {
-	if jsonKind(value) != '{' {
-		return nil, false
-	}
-	var raw map[string]json.RawMessage
-	if json.Unmarshal(value, &raw) != nil {
-		return nil, false
-	}
-	dec := json.NewDecoder(bytes.NewReader(value))
-	if _, err := dec.Token(); err != nil {
-		return nil, false
-	}
-	members := make([]jsonMember, 0, len(raw))
-	seen := make(map[string]bool, len(raw))
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			return nil, false
-		}
-		key, _ := tok.(string)
-		var skip json.RawMessage
-		if dec.Decode(&skip) != nil {
-			return nil, false
-		}
-		if !seen[key] {
-			seen[key] = true
-			members = append(members, jsonMember{key: key, value: raw[key]})
-		}
-	}
-	return members, true
-}
-
-// jsonArray reads a JSON array's entries, ok false for anything else.
-func jsonArray(value json.RawMessage) ([]json.RawMessage, bool) {
-	var entries []json.RawMessage
-	if jsonKind(value) != '[' || json.Unmarshal(value, &entries) != nil {
-		return nil, false
-	}
-	return entries, true
 }

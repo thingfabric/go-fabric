@@ -101,19 +101,6 @@ func TestCameraErrors(t *testing.T) {
 	}
 }
 
-func TestProviderCommandNames(t *testing.T) {
-	for _, name := range []string{"ProvideOffer", "SolicitOffer", "ProvideAnswer", "ProvideIceCandidates"} {
-		if !isProviderCommandName(name) {
-			t.Errorf("%s is not a provider command name", name)
-		}
-	}
-	// EndSession belongs to stopping a stream, so the session records end
-	// with it.
-	if isProviderCommandName("EndSession") {
-		t.Error("EndSession is a provider command name")
-	}
-}
-
 func notFound() error { return &interaction.StatusError{Status: im.StatusNotFound} }
 
 // trackedRegistry is a registry tracking session 42 of conn-1, recording

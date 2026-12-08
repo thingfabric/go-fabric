@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 )
 
-// TestValueOfRendersAGeneratedResponse: camera.Provider.Send's
+// TestValueOfRendersAGeneratedResponse: camera.Provider.ProvideOffer's
 // ProvideOfferResponse renders through ValueOf and DecodeJSON as a
 // response read off the wire does — keyed by matter.js's property names
 // (webRtcSessionId, the spelling of matterjs-server

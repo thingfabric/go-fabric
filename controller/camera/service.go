@@ -276,7 +276,7 @@ func (s *Service) wire() {
 // detaches it from the controller. The sessions it ends are the ones
 // [Service.StartStream] opened and every other session of the
 // controller's requestor on this fabric — those a host opened through
-// [Provider.Send] — each with an EndSession (UserHangup) within one
+// [Provider.ProvideOffer] or [Provider.SolicitOffer] — each with an EndSession (UserHangup) within one
 // cleanup budget, announced as [EndReleased] (review II, R2-P6-fsm-2202).
 // A raw provider command in flight is
 // waited for; an offer of one answered once Close began ends its session

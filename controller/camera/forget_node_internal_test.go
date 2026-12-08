@@ -5,8 +5,9 @@ package camera
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 )
 
 // TestForgottenNodeIsRemoved: a node that leaves the registry without a
@@ -21,8 +22,8 @@ func TestForgottenNodeIsRemoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload, _ := json.Marshal(map[string]any{"webRtcSessionId": nil, "sdp": "v=0", "streamUsage": 3, "videoStreams": []int{1}})
-	d.run(func(ctx context.Context) error { _, _, err := p.Send(ctx, "ProvideOffer", payload); return err })
+	offer := rawOffer(spec.NullOf[uint16](), "v=0", 1)
+	d.run(func(ctx context.Context) error { _, _, err := p.ProvideOffer(ctx, offer); return err })
 	if got := d.c.CameraRequestor().Sessions(); len(got) != 1 {
 		t.Fatalf("requestor %+v", got)
 	}

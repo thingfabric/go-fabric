@@ -5,7 +5,6 @@ package camera
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -309,12 +308,12 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		payload, _ := json.Marshal(map[string]any{"webRtcSessionId": nil, "sdp": offer, "streamUsage": 3, "videoStreams": []int{1}})
+		req := rawOffer(spec.NullOf[uint16](), offer, 1)
 		var id uint16
 		d.run(func(ctx context.Context) error {
-			resp, _, err := p.Send(ctx, "ProvideOffer", payload)
+			resp, _, err := p.ProvideOffer(ctx, req)
 			if err == nil {
-				id = resp.(wpdef.ProvideOfferResponse).WebRtcSessionId
+				id = resp.WebRtcSessionId
 			}
 			return err
 		})
@@ -339,8 +338,8 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		payload, _ := json.Marshal(map[string]any{"webRtcSessionId": nil, "sdp": "v=0", "streamUsage": 3, "videoStreams": []int{1}})
-		d.run(func(ctx context.Context) error { _, _, err := p.Send(ctx, "ProvideOffer", payload); return err })
+		offer := rawOffer(spec.NullOf[uint16](), "v=0", 1)
+		d.run(func(ctx context.Context) error { _, _, err := p.ProvideOffer(ctx, offer); return err })
 		if got := d.c.CameraRequestor().Sessions(); len(got) != 1 {
 			t.Fatalf("requestor %+v", got)
 		}
