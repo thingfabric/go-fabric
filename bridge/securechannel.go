@@ -370,6 +370,33 @@ func (b *Bridge) paseWindowClosed() bool {
 	return !win.IsOpen()
 }
 
+// paseWindowSettleBound bounds [Bridge.awaitPaseWindowSettled]: a
+// transition hook that does not return — a host observer blocking — delays
+// a PBKDFParamRequest by at most this, well inside the commissioner's
+// wait for the PBKDFParamResponse, and the request is then judged as
+// before.
+const paseWindowSettleBound = 2 * time.Second
+
+// awaitPaseWindowSettled waits, at most paseWindowSettleBound and no
+// longer than the bridge runs, until the attached commissioning window has
+// no transition running ([CommissioningWindow.awaitSettled]), so the
+// window state [Bridge.paseWindowClosed] reads and the PASE acceptor
+// [Bridge.resolvePaseHandler] finds belong to the same transition.
+func (b *Bridge) awaitPaseWindowSettled() {
+	b.mu.RLock()
+	win := b.commissioningWindow
+	b.mu.RUnlock()
+	if win == nil || !win.transitionRunning() {
+		return
+	}
+	timer := b.clk().NewTimer(paseWindowSettleBound)
+	defer timer.Stop()
+	if !win.awaitSettled(b.handlerContext().Done(), timer.C()) {
+		b.logger.Warn("matter.rx.sc.pase_window_unsettled",
+			slog.Duration("timeout", paseWindowSettleBound))
+	}
+}
+
 // refusePaseWindowClosed answers a PBKDFParamRequest that meets a closed
 // commissioning window ([Bridge.paseWindowClosed]) with a failure report
 // (GeneralFailure, InvalidParameter). matter.js sends InvalidParam when no
@@ -742,6 +769,13 @@ func (b *Bridge) dispatchPase(
 	payload []byte,
 ) error {
 	op := mrp.SCOpcode(proto.Opcode)
+	if op == mrp.SCOpcodePBKDFParamRequest {
+		// Judged against a settled window: the request that meets a
+		// window whose open is visible but whose hooks have not yet
+		// attached the PASE acceptor would reach the fail-closed noop and
+		// stay unanswered (#721, #720).
+		b.awaitPaseWindowSettled()
+	}
 	if op == mrp.SCOpcodePBKDFParamRequest && b.paseWindowClosed() {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive

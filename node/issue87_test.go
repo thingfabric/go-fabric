@@ -9,7 +9,6 @@ package node_test
 // host-initiated fabric removal and LocationCapability.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -297,13 +296,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	// The node's debug log is kept and printed only when the test fails:
 	// its second connection failed on CI with nothing at INFO to explain
 	// why the bridge answered no PBKDFParamRequest.
-	var nodeLog bytes.Buffer
-	cfg.Logger = slog.New(slog.NewTextHandler(&nodeLog, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("node log:\n%s", nodeLog.String())
-		}
-	})
+	cfg.Logger = keptDebugLog(t, "node log")
 	n := newNode(t, cfg)
 	if got := n.Sessions().Sessions(); len(got) != 0 {
 		t.Errorf("sessions before any peer: %+v", got)
