@@ -73,11 +73,11 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 		defer close(served)
 		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(t.Context(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{
+	fabric, err := commissioner.NewFabric(t.Context(), authority, commissioner.FabricConfig{
 		FabricID: goControllerFabricID, RootNodeID: goControllerNodeID, VendorID: 0xFFF1, Label: "go-fabric controller",
 	})
 	if err != nil {
@@ -298,11 +298,11 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		defer close(served)
 		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(t.Context(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{
+	fabric, err := commissioner.NewFabric(t.Context(), authority, commissioner.FabricConfig{
 		FabricID: goControllerFabricID + 1, RootNodeID: goControllerNodeID, VendorID: 0xFFF1, Label: "go-fabric subscriber",
 	})
 	if err != nil {
