@@ -224,12 +224,13 @@ not:
 | the controller's fabric: IPK and operational private key with its NOC | `matter_settings`, key `controller.ca.fabric` |
 | the CASE resumption records: one shared secret per node | `matter_resumption`, column `shared_secret` |
 | the group key sets the controller writes to its nodes | `matter_group_keys` |
-| a node's kept onboarding code (its setup passcode) | `matter_client_values`, cluster `0xFFFFFFFC`, attribute 0 |
-| the controller's ICD Check-In key and pending key on a node | `matter_client_values`, cluster `0xFFFFFFFD`, attributes 0 and 1 |
+| a node's kept onboarding code (its setup passcode) | `matter_client_entries`, entry `onboarding.code`, field 0 |
+| the controller's ICD Check-In key and pending key on a node | `matter_client_entries`, entry `icd.keys`, fields 0 and 1 |
 
 | Not sealed | Where |
 | --- | --- |
-| the nodes' attribute values and versions, their commissioning records, the onboarding code's source, time and checks, an ICD registration's counters, subject and client type | `matter_client_values`, `matter_client_versions` |
+| the nodes' attribute values and versions | `matter_client_values`, `matter_client_versions` |
+| the nodes' settings and commissioning records, the onboarding code's source, time and checks, an ICD registration's counters, subject and client type | `matter_client_entries`, entries `settings`, `record`, `onboarding`, `icd` |
 | the DCL trust store a host keeps there (`controller.dcl.trust`) and every other setting | `matter_settings` |
 | a CA kept under another `ca.SettingStore.Key` than the default | `matter_settings` |
 

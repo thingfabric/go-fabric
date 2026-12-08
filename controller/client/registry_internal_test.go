@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // The registry harness: a controller with an exchange manager on a socket
@@ -124,14 +125,14 @@ func (h *regHarness) seed(t *testing.T, id string, rec Record, s settings) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.Save(context.Background(), id, 0, recordCluster, values, nil); err != nil {
+	if err := h.store.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entryRecord: values}); err != nil {
 		t.Fatal(err)
 	}
 	sv, err := s.encode()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.Save(context.Background(), id, 0, settingsCluster, sv, nil); err != nil {
+	if err := h.store.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entrySettings: sv}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -203,7 +204,7 @@ func TestRegistryRestore(t *testing.T) {
 	foreign := commissionedRecord(0x11)
 	foreign.PeerAddress.FabricIndex = 9
 	h.seed(t, "foreign", foreign, settings{})
-	_ = h.store.Save(context.Background(), "broken", 0, recordCluster, map[datatype.AttributeID][]byte{recHostname: {0xFF}}, nil)
+	_ = h.store.SaveEntries(context.Background(), "broken", map[store.SettingKey]entryFields{entryRecord: {recHostname: {0xFF}}})
 
 	r := h.registry(t, nil)
 	if got := ids(r.Nodes()); !slices.Equal(got, []string{"broken", "foreign", "kitchen", "peer1", "peer12x", "peer3"}) {

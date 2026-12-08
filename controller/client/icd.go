@@ -37,17 +37,16 @@ const (
 const MinLITSpecificationVersion uint32 = 0x0104_0000
 
 // The ICD client's registration — matter.js IcdClient.State's nonvolatile
-// fields (IcdClient.ts:1039-1087) — is stored with the image under a
-// cluster id no cluster has, beside the settings and the record.
+// fields (IcdClient.ts:1039-1087) — is two of the node's entries: the
+// Check-In key and the pending key in the secret [entryICDKeys], the
+// counters, the subject and the client type in [entryICD].
 const (
-	icdCluster datatype.ClusterID = 0xFFFF_FFFD
-
-	icdFieldKey              datatype.AttributeID = 0
-	icdFieldPendingKey       datatype.AttributeID = 1
-	icdFieldCounterStart     datatype.AttributeID = 2
-	icdFieldLastOffset       datatype.AttributeID = 3
-	icdFieldMonitoredSubject datatype.AttributeID = 4
-	icdFieldClientType       datatype.AttributeID = 5
+	icdFieldKey              uint32 = 0
+	icdFieldPendingKey       uint32 = 1
+	icdFieldCounterStart     uint32 = 2
+	icdFieldLastOffset       uint32 = 3
+	icdFieldMonitoredSubject uint32 = 4
+	icdFieldClientType       uint32 = 5
 )
 
 // ICDRegistration is the controller's Check-In registration on a peer:
@@ -68,8 +67,8 @@ func (r ICDRegistration) clone() ICDRegistration {
 	return r
 }
 
-func (r *ICDRegistration) encode() (map[datatype.AttributeID][]byte, error) {
-	out := map[datatype.AttributeID][]byte{icdFieldKey: nil, icdFieldPendingKey: nil, icdFieldCounterStart: nil, icdFieldLastOffset: nil, icdFieldMonitoredSubject: nil, icdFieldClientType: nil}
+func (r *ICDRegistration) encode() (entryFields, error) {
+	out := entryFields{icdFieldKey: nil, icdFieldPendingKey: nil, icdFieldCounterStart: nil, icdFieldLastOffset: nil, icdFieldMonitoredSubject: nil, icdFieldClientType: nil}
 	if r == nil {
 		return out, nil
 	}
@@ -77,7 +76,7 @@ func (r *ICDRegistration) encode() (map[datatype.AttributeID][]byte, error) {
 		e := tlv.NewEncoder()
 		f(e)
 		b, err := e.Bytes()
-		out[datatype.AttributeID(id)] = b
+		out[id] = b
 		return err
 	}
 	errs := []error{
@@ -93,7 +92,7 @@ func (r *ICDRegistration) encode() (map[datatype.AttributeID][]byte, error) {
 	return out, errors.Join(errs...)
 }
 
-func decodeICDRegistration(values map[datatype.AttributeID][]byte) (*ICDRegistration, error) {
+func decodeICDRegistration(values entryFields) (*ICDRegistration, error) {
 	if values[icdFieldKey] == nil {
 		return nil, nil
 	}
@@ -301,7 +300,7 @@ func (c *ICDClient) hold(ctx context.Context) error {
 func (n *Node) ICD() *ICDClient { return n.icd }
 
 // load restores the stored registration (IcdClient State, nonvolatile).
-func (c *ICDClient) load(values map[datatype.AttributeID][]byte) error {
+func (c *ICDClient) load(values entryFields) error {
 	reg, err := decodeICDRegistration(values)
 	if err != nil {
 		return err
@@ -624,14 +623,15 @@ func (c *ICDClient) persist(reg *ICDRegistration) error {
 	return err
 }
 
-// saveICD stores the ICD client's registration.
-func (n *Node) saveICD(values map[datatype.AttributeID][]byte) error {
+// saveICD stores the ICD client's registration: the keys in the secret
+// entry, the rest beside it, in one write.
+func (n *Node) saveICD(values entryFields) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.erased {
 		return nil
 	}
-	return n.store.Save(ownStoreIO(), n.cfg.ID, 0, icdCluster, values, nil)
+	return n.store.SaveEntries(ownStoreIO(), n.cfg.ID, splitEntry(values, entryICD, entryICDKeys, icdFieldKey, icdFieldPendingKey))
 }
 
 // Register registers this controller as a Check-In client of the peer: a

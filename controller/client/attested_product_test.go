@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -148,26 +149,17 @@ func (s *eraseRefusingStore) EraseNode(ctx context.Context, id string) error {
 }
 
 // storedAttested is the stored record's attested-pair value: the record is
-// cluster 0xFFFF_FFFE of endpoint 0, the pair its attribute 24
-// (controller/client/record.go, recordCluster and recAttestedProduct).
+// the node's entry "record", the pair its field 24
+// (controller/client entries.go and record.go, entryRecord and
+// recAttestedProduct).
 func storedAttested(t *testing.T, s client.Store, id string) ([]byte, bool) {
 	t.Helper()
-	eps, err := s.Load(context.Background(), id)
+	rec, err := s.LoadEntry(context.Background(), id, store.Setting("record"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, ep := range eps {
-		if ep.Number != 0 {
-			continue
-		}
-		for _, c := range ep.Clusters {
-			if c.ID == 0xFFFF_FFFE {
-				v, ok := c.Values[24]
-				return v, ok && v != nil
-			}
-		}
-	}
-	return nil, false
+	v, ok := rec[24]
+	return v, ok && v != nil
 }
 
 // cdStoreKey stands for a CSA-issued CD signer a DCL answer vouches for:

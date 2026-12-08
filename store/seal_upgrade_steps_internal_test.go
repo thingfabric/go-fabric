@@ -186,8 +186,10 @@ var dynamicSecretSettings = map[string]struct{ file, decl, entry string }{
 }
 
 // moduleSecretSettings scans the module's non-test Go files — the nested
-// modules, examples/ (hosts) and store/storetest (the conformance suite's
-// own keys) left out — for the [SecretSetting]s they
+// modules, examples/ (hosts), store/storetest (the conformance suite's
+// own keys) and controller/client (its keys name entries of the client
+// registry's store, whose upgrade steps controller/client/sqlstore holds
+// to its own test) left out — for the [SecretSetting]s they
 // declare: a constant or variable of the type with a literal value
 // ("setting <name>"), a conversion of a literal ("setting <name>") or of a
 // constant prefix plus more ("setting-prefix <prefix>"). Every other
@@ -218,7 +220,7 @@ func moduleSecretSettings(t *testing.T) (entries, dynamic []string) {
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || rel == "examples" || rel == "store/storetest") {
+			if rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || rel == "examples" || rel == "store/storetest" || rel == "controller/client") {
 				return filepath.SkipDir
 			}
 			if _, err := os.Stat(filepath.Join(path, "go.mod")); err == nil && rel != "." {

@@ -362,10 +362,10 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err != nil || back.Attributes != nil || back.Events[0] != ev.Events[0] || *back.MaxIntervalCeiling != floor {
 		t.Fatalf("event paths %+v %v", back, err)
 	}
-	if _, err := decodeSettings(map[datatype.AttributeID][]byte{settingDisabled: {0x04, 0x01}}); err == nil {
+	if _, err := decodeSettings(entryFields{settingDisabled: {0x04, 0x01}}); err == nil {
 		t.Fatal("a malformed setting decoded")
 	}
-	if _, err := decodeSettings(map[datatype.AttributeID][]byte{settingDisabled: {0x15}}); err == nil {
+	if _, err := decodeSettings(entryFields{settingDisabled: {0x15}}); err == nil {
 		t.Fatal("a truncated setting decoded")
 	}
 }

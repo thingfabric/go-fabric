@@ -20,7 +20,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -104,7 +103,7 @@ func TestImageCutAtLoadErasesOnlyWhatItDrops(t *testing.T) {
 				if err := client.SaveSettingsAutoSubscribe(n); err != nil {
 					t.Fatal(err)
 				}
-				if err := st.Save(context.Background(), "n", 0, client.ICDClusterID, map[datatype.AttributeID][]byte{1: {0x01}}, nil); err != nil {
+				if err := st.SaveEntries(context.Background(), "n", map[store.SettingKey]map[uint32][]byte{client.ICDEntry: {2: {0x01}}}); err != nil {
 					t.Fatal(err)
 				}
 				client.ApplyBridge(n, 1)

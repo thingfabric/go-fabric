@@ -18,10 +18,24 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
+// The client's entries the tests write (controller/client entries.go):
+// the onboarding code and the ICD keys are secret entries, the rest of
+// their fields plain ones beside them.
 const (
-	onboardingCluster datatype.ClusterID = 0xFFFF_FFFC // controller/client onboarding.go
-	icdCluster        datatype.ClusterID = 0xFFFF_FFFD // controller/client icd.go
+	codeEntry    store.SecretSetting = "onboarding.code"
+	onbEntry     store.Setting       = "onboarding"
+	icdKeysEntry store.SecretSetting = "icd.keys"
+	icdEntry     store.Setting       = "icd"
 )
+
+// The v3 places of those entries in the image's key space, for the tests
+// that build a database as a release before v4 left it.
+const (
+	v3OnboardingCluster datatype.ClusterID = 0xFFFF_FFFC
+	v3ICDCluster        datatype.ClusterID = 0xFFFF_FFFD
+)
+
+type entries = map[store.SettingKey]map[uint32][]byte
 
 func sealerOf(t *testing.T, b byte) store.Sealer {
 	t.Helper()
@@ -32,9 +46,19 @@ func sealerOf(t *testing.T, b byte) store.Sealer {
 	return s
 }
 
-// value is the value Load returns for the node's endpoint 0 cluster's
+// value is the field of node "n"'s entry under key LoadEntry returns.
+func value(t *testing.T, s *sqlstore.Store, key store.SettingKey, field uint32) []byte {
+	t.Helper()
+	got, err := s.LoadEntry(context.Background(), "n", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got[field]
+}
+
+// imageValue is the value Load returns for the node's endpoint 0 cluster's
 // attribute.
-func value(t *testing.T, s *sqlstore.Store, cluster datatype.ClusterID, attr datatype.AttributeID) []byte {
+func imageValue(t *testing.T, s *sqlstore.Store, cluster datatype.ClusterID, attr datatype.AttributeID) []byte {
 	t.Helper()
 	eps, err := s.Load(context.Background(), "n")
 	if err != nil {
@@ -66,46 +90,46 @@ func TestSealedStoreSealsTheSecretValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code, 1: {0x04, 0x01}}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", entries{codeEntry: {0: code}, onbEntry: {1: {0x04, 0x01}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save(context.Background(), "n", 0, icdCluster, map[datatype.AttributeID][]byte{0: key, 1: pending, 2: {0x07}}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", entries{icdKeysEntry: {0: key, 1: pending}, icdEntry: {2: {0x07}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Save(context.Background(), "n", 0, 0x0006, map[datatype.AttributeID][]byte{0: {0x08}}, nil); err != nil { // an attribute value
 		t.Fatal(err)
 	}
-	rows, err := db.QueryContext(ctx, `SELECT cluster, attribute, value, sealed FROM matter_client_values`)
+	rows, err := db.QueryContext(ctx, `SELECT 'image', 0, value, sealed FROM matter_client_values UNION ALL SELECT entry, field, value, sealed FROM matter_client_entries`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for rows.Next() {
 		var (
-			cluster datatype.ClusterID
-			attr    datatype.AttributeID
+			entry  string
+			field  uint32
+			v      []byte
+			sealed bool
 		)
-		var v []byte
-		var sealed bool
-		if err := rows.Scan(&cluster, &attr, &v, &sealed); err != nil {
+		if err := rows.Scan(&entry, &field, &v, &sealed); err != nil {
 			t.Fatal(err)
 		}
-		secret := cluster == onboardingCluster && attr == 0 || cluster == icdCluster && attr <= 1
+		secret := entry == codeEntry.Name() || entry == icdKeysEntry.Name()
 		if sealed != secret {
-			t.Errorf("0x%X/%d: sealed %v, want %v", cluster, attr, sealed, secret)
+			t.Errorf("%s/%d: sealed %v, want %v", entry, field, sealed, secret)
 		}
 		for _, plain := range [][]byte{code, key, pending} {
 			if bytes.Contains(v, plain) {
-				t.Errorf("0x%X/%d holds a secret in clear", cluster, attr)
+				t.Errorf("%s/%d holds a secret in clear", entry, field)
 			}
 		}
 	}
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if got := value(t, s, onboardingCluster, 0); !bytes.Equal(got, code) {
+	if got := value(t, s, codeEntry, 0); !bytes.Equal(got, code) {
 		t.Errorf("the code reads back as %q", got)
 	}
-	if got := value(t, s, 0x0006, 0); !bytes.Equal(got, []byte{0x08}) {
+	if got := imageValue(t, s, 0x0006, 0); !bytes.Equal(got, []byte{0x08}) {
 		t.Errorf("the attribute value reads back as %x", got)
 	}
 
@@ -113,23 +137,35 @@ func TestSealedStoreSealsTheSecretValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSealed under the same key: %v", err)
 	}
-	if got := value(t, again, icdCluster, 1); !bytes.Equal(got, pending) {
+	if got := value(t, again, icdKeysEntry, 1); !bytes.Equal(got, pending) {
 		t.Errorf("the pending key after a restart reads %x", got)
 	}
 	plain := sqlstore.New(db)
-	if _, err := plain.Load(context.Background(), "n"); !errors.Is(err, store.ErrNoSealer) {
-		t.Errorf("Load without the sealer: %v, want store.ErrNoSealer", err)
+	if _, err := plain.LoadEntry(context.Background(), "n", codeEntry); !errors.Is(err, store.ErrNoSealer) {
+		t.Errorf("LoadEntry without the sealer: %v, want store.ErrNoSealer", err)
 	}
-	if err := plain.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); !errors.Is(err, store.ErrNoSealer) {
+	if _, err := again.LoadEntry(context.Background(), "n", store.Setting(codeEntry)); !errors.Is(err, store.ErrSettingKind) {
+		t.Errorf("a sealed entry read through a plain key: %v, want store.ErrSettingKind", err)
+	}
+	if err := again.SaveEntries(context.Background(), "n", entries{store.Setting(codeEntry): {0: []byte("MT:CLEAR")}}); !errors.Is(err, store.ErrSettingKind) {
+		t.Errorf("a plain write over a sealed entry: %v, want store.ErrSettingKind", err)
+	}
+	if err := plain.SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:CLEAR")}}); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a clear overwrite of a sealed value: %v, want store.ErrNoSealer", err)
 	}
 	if _, err := sqlstore.NewSealed(ctx, db, sealerOf(t, 8)); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("NewSealed under another key: %v, want store.ErrUnseal", err)
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE matter_client_values SET node_id = 'm' WHERE cluster = ? AND attribute = 0`, onboardingCluster); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE matter_client_entries SET entry = 'icd.keys', field = 7 WHERE entry = 'onboarding.code'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := again.Load(context.Background(), "m"); !errors.Is(err, store.ErrUnseal) {
+	if _, err := again.LoadEntry(context.Background(), "n", icdKeysEntry); !errors.Is(err, store.ErrUnseal) {
+		t.Errorf("a sealed value moved to another entry: %v, want store.ErrUnseal", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE matter_client_entries SET node_id = 'm' WHERE entry = 'icd.keys'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := again.LoadEntry(context.Background(), "m", icdKeysEntry); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("a sealed value moved to another node: %v, want store.ErrUnseal", err)
 	}
 }
@@ -154,7 +190,7 @@ func TestNewSealedSealsAClearRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := []byte("MT:CLEARCODE00000")
-	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('n', 0, ?, 0, ?)`, onboardingCluster, code); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('n', 0, ?, 0, ?)`, v3OnboardingCluster, code); err != nil {
 		t.Fatal(err)
 	}
 	if err := sqlstore.Apply(ctx, db); err != nil {
@@ -166,13 +202,13 @@ func TestNewSealedSealsAClearRegistry(t *testing.T) {
 	}
 	var sealed bool
 	var raw []byte
-	if err := db.QueryRowContext(ctx, `SELECT value, sealed FROM matter_client_values WHERE cluster = ?`, onboardingCluster).Scan(&raw, &sealed); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT value, sealed FROM matter_client_entries WHERE entry = 'onboarding.code'`).Scan(&raw, &sealed); err != nil {
 		t.Fatal(err)
 	}
 	if !sealed || bytes.Contains(raw, code) {
 		t.Errorf("the clear code was not sealed: sealed %v, %x", sealed, raw)
 	}
-	if got := value(t, s, onboardingCluster, 0); !bytes.Equal(got, code) {
+	if got := value(t, s, codeEntry, 0); !bytes.Equal(got, code) {
 		t.Errorf("the adopted code reads back as %q", got)
 	}
 	for _, f := range []string{path, path + "-wal"} {
@@ -184,34 +220,14 @@ func TestNewSealedSealsAClearRegistry(t *testing.T) {
 			t.Errorf("%s still holds the clear code after NewSealed", filepath.Base(f))
 		}
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('p', 0, ?, 0, ?)`, icdCluster, []byte{1, 2}); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_entries(node_id, entry, field, value) VALUES('p', 'icd.keys', 0, ?)`, []byte{1, 2}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Load(context.Background(), "p"); !errors.Is(err, store.ErrUnseal) {
+	if _, err := s.LoadEntry(context.Background(), "p", icdKeysEntry); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("a clear secret value under the sealer: %v, want store.ErrUnseal", err)
 	}
-	if _, err := db.ExecContext(ctx, sqlstore.Migrations()[1].Down); err == nil {
-		t.Error("v2's Down dropped the seal mark of a sealed row")
-	}
-}
-
-// TestSealedValuesNameTheirSource holds the store's copies of the client
-// package's ids of its secret values to their declarations.
-func TestSealedValuesNameTheirSource(t *testing.T) {
-	t.Parallel()
-	for file, decls := range map[string][]string{
-		"onboarding.go": {"onboardingCluster datatype.ClusterID = 0xFFFF_FFFC", "onbCode     datatype.AttributeID = 0"},
-		"icd.go":        {"icdCluster datatype.ClusterID = 0xFFFF_FFFD", "icdFieldKey              datatype.AttributeID = 0", "icdFieldPendingKey       datatype.AttributeID = 1"},
-	} {
-		b, err := os.ReadFile(filepath.Join("..", file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, d := range decls {
-			if !bytes.Contains(b, []byte(d)) {
-				t.Errorf("controller/client/%s no longer declares %q: update sqlstore's secret values", file, d)
-			}
-		}
+	if _, err := db.ExecContext(ctx, sqlstore.Migrations()[3].Down); err == nil {
+		t.Error("v4's Down moved a sealed entry back")
 	}
 }
 
@@ -249,13 +265,13 @@ func TestSealedStoreErrors(t *testing.T) {
 	}
 
 	db := openTestDB(t)
-	if err := sqlstore.New(db).Save(context.Background(), "n", 0, icdCluster, map[datatype.AttributeID][]byte{0: {1, 2}, 4: {3}}, nil); err != nil {
+	if err := sqlstore.New(db).SaveEntries(context.Background(), "n", entries{icdKeysEntry: {0: {1, 2}}, icdEntry: {4: {3}}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sqlstore.NewSealed(ctx, db, refusingSealer{}); !errors.Is(err, errRefused) {
 		t.Errorf("NewSealed whose Seal fails: %v, want the sealer's error", err)
 	}
-	if got := value(t, sqlstore.New(db), icdCluster, 0); !bytes.Equal(got, []byte{1, 2}) {
+	if got := value(t, sqlstore.New(db), icdKeysEntry, 0); !bytes.Equal(got, []byte{1, 2}) {
 		t.Errorf("the clear key after a failed sealing: %x, want it unchanged", got)
 	}
 
@@ -263,7 +279,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}}); err != nil {
 		t.Fatal(err)
 	}
 	// A Seal that fails once the store is open (NewSealed seals the canary).
@@ -273,17 +289,17 @@ func TestSealedStoreErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	down.refuse = true
-	if err := failing.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X"), 1: {4}}, nil); !errors.Is(err, errRefused) {
+	if err := failing.SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}, onbEntry: {1: {4}}}); !errors.Is(err, errRefused) {
 		t.Errorf("Save whose Seal fails: %v, want the sealer's error", err)
 	}
-	if eps, err := failing.Load(context.Background(), "n"); err != nil || len(eps) != 0 {
-		t.Errorf("after the failed Save: %+v, %v; want nothing written", eps, err)
+	if ids, err := failing.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
+		t.Errorf("after the failed SaveEntries: %v, %v; want nothing written", ids, err)
 	}
 
 	// Without the metadata table the sealing cannot record its scrub, and
 	// is refused before anything is sealed.
 	noMeta := openTestDB(t)
-	if err := sqlstore.New(noMeta).Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := sqlstore.New(noMeta).SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := noMeta.ExecContext(ctx, `DROP TABLE matter_client_metadata`); err != nil {
@@ -292,18 +308,18 @@ func TestSealedStoreErrors(t *testing.T) {
 	if _, err := sqlstore.NewSealed(ctx, noMeta, sealerOf(t, 7)); err == nil {
 		t.Error("NewSealed without matter_client_metadata")
 	}
-	if got := value(t, sqlstore.New(noMeta), onboardingCluster, 0); string(got) != "MT:X" {
+	if got := value(t, sqlstore.New(noMeta), codeEntry, 0); string(got) != "MT:X" {
 		t.Errorf("the code after the refused sealing: %q, want it unchanged", got)
 	}
 
 	// A write of the sealing the database refuses leaves the code clear and
 	// owes no scrub.
 	for _, c := range []struct{ name, trigger string }{
-		{"the sealed value", `CREATE TRIGGER refuse BEFORE UPDATE ON matter_client_values BEGIN SELECT RAISE(ABORT, 'refused'); END`},
+		{"the sealed value", `CREATE TRIGGER refuse BEFORE UPDATE ON matter_client_entries BEGIN SELECT RAISE(ABORT, 'refused'); END`},
 		{"the owed-scrub mark", `CREATE TRIGGER refuse BEFORE INSERT ON matter_client_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END`},
 	} {
 		refusing := openTestDB(t)
-		if err := sqlstore.New(refusing).Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
+		if err := sqlstore.New(refusing).SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := refusing.ExecContext(ctx, c.trigger); err != nil {
@@ -317,7 +333,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	// owed for the next NewSealed, as an unfinished scrub does, and opens
 	// the store (decision 132).
 	kept := openTestDB(t)
-	if err := sqlstore.New(kept).Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := sqlstore.New(kept).SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := kept.ExecContext(ctx, `CREATE TRIGGER refuse BEFORE DELETE ON matter_client_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
@@ -360,7 +376,7 @@ func clearRegistry(t *testing.T, code []byte) (db *sql.DB, path string) {
 		t.Fatal(err)
 	}
 	plain := sqlstore.New(db)
-	if err := plain.Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
+	if err := plain.SaveEntries(context.Background(), "n", entries{codeEntry: {0: code}}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 50 {
@@ -424,7 +440,19 @@ func TestNewSealedScrubsAScrubItOwes(t *testing.T) {
 		}
 		// No sealed row is left, but the clear code the sealing replaced may
 		// still be in the file: the owed scrub's record must survive.
-		if _, err := db.ExecContext(ctx, `DELETE FROM matter_client_values`); err != nil {
+		if _, err := db.ExecContext(ctx, `DELETE FROM matter_client_entries`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, sqlstore.Migrations()[3].Down); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, sqlstore.Migrations()[2].Down); err == nil {
+			t.Error("v3's Down dropped the canary of a registry that owes a scrub")
+		}
+		if _, err := db.ExecContext(ctx, `DELETE FROM matter_client_metadata WHERE key = 'sqlstore.seal_canary'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, sqlstore.Migrations()[2].Down); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.ExecContext(ctx, sqlstore.Migrations()[1].Down); err == nil {
@@ -460,10 +488,10 @@ func TestNewSealedScrubsAScrubItOwes(t *testing.T) {
 		if owed, err := s.ScrubOwed(ctx); err != nil || !owed {
 			t.Errorf("ScrubOwed with the reader there = %v, %v; want true", owed, err)
 		}
-		if got := value(t, s, onboardingCluster, 0); !bytes.Equal(got, code) {
+		if got := value(t, s, codeEntry, 0); !bytes.Equal(got, code) {
 			t.Errorf("the code under the owed scrub reads %q", got)
 		}
-		if err := sqlstore.New(db).Save(context.Background(), "n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); !errors.Is(err, store.ErrNoSealer) {
+		if err := sqlstore.New(db).SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:CLEAR")}}); !errors.Is(err, store.ErrNoSealer) {
 			t.Errorf("a clear code written while the scrub is owed = %v, want store.ErrNoSealer", err)
 		}
 		_ = tx.Rollback()

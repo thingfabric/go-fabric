@@ -346,8 +346,9 @@ and `sqlstore.Apply`:
 | `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
 | `matter_client_values` | each paired node's attribute values, as TLV |
 | `matter_client_versions` | each stored cluster's DataVersion |
-| `matter_client_values`, cluster `0xFFFFFFFD` | each node's ICD Check-In registration: key, pending key, counter state, monitored subject, client type |
-| `matter_client_values`, cluster `0xFFFFFFFC` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code, its source, the time, the checks it passed — a secret, like the keys above |
+| `matter_client_entries` | each node's own entries, apart from its attribute values so no reported attribute can reach one: `settings` (disabled, auto-subscribe, default subscription), `record` (the commissioning record) |
+| `matter_client_entries`, `icd.keys` and `icd` | each node's ICD Check-In registration: the key and the pending key in `icd.keys` (a secret), counter state, monitored subject and client type in `icd` |
+| `matter_client_entries`, `onboarding.code` and `onboarding` | a node's onboarding code, when kept (`Config.KeepOnboardingCodes`) or attached: the code in `onboarding.code` — a secret, like the keys above — its source, the time and the checks it passed in `onboarding` |
 | `matter_client_metadata` | the registry's marks: `sqlstore.seal_scrub_owed` while a sealing's scrub of the file has not finished (`sqlstore.NewSealed`, `Store.ScrubOwed`), and the seal canary `sqlstore.seal_canary`, its sealed value in `data` (v3) |
 
 The two `controller.ca` keys are `ca.SettingStore`'s default; another
@@ -357,7 +358,7 @@ running full CASE. With `controller.Config.Sealer` the CA, the fabric, the
 resumption records, the group key sets, the kept onboarding codes and the
 ICD keys are sealed ([security](../security.md#sealing-at-rest)).
 
-*Source: `controller/ca/persist.go` (`SettingStore`, `DefaultSettingKey`), `controller/client/sqlstore/sqlstore.go` (`Store`, `New`), `controller/client/sqlstore/schema.sql` (`matter_client_values`, `matter_client_versions`, `matter_client_metadata`), `examples/reference-controller/cli/stack.go` (`dclTrustKey`, `selfKey`, `groupKeyPref`), `examples/reference-controller/README.md` (The database), `node/client.go` (`NewStoreResumption`).*
+*Source: `controller/ca/persist.go` (`SettingStore`, `DefaultSettingKey`), `controller/client/sqlstore/sqlstore.go` (`Store`, `New`), `controller/client/sqlstore/schema.sql` (`matter_client_values`, `matter_client_versions`, `matter_client_entries`, `matter_client_metadata`), `controller/client/entries.go` (the entries), `examples/reference-controller/cli/stack.go` (`dclTrustKey`, `selfKey`, `groupKeyPref`), `examples/reference-controller/README.md` (The database), `node/client.go` (`NewStoreResumption`).*
 
 ## Schema changes
 
@@ -371,7 +372,11 @@ Each schema ships three ways:
   that runs `Migrations()` with its own tool calls `store.Upgrade` once
   after it, for the moves. `sqlstore.Apply` likewise runs
   `sqlstore.Upgrade`, which adds v2's seal mark to `matter_client_values`
-  and v3's `data` column, the seal canary's, to `matter_client_metadata`.
+  and v3's `data` column, the seal canary's, to `matter_client_metadata`,
+  and runs v4, which moves the nodes' own entries out of
+  `matter_client_values` into `matter_client_entries` (the values a v3
+  release sealed move with the next `sqlstore.NewSealed`, which opens them
+  under the key it checks on the canary).
 - **`Migrations()`** returns the same schema as versioned steps (`v1`,
   `v2`, …), each with `Up` and `Down`, for a host that runs its own
   migration tool. A released step never changes. Pin

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // Node is the image of one remote node — matter.js ClientNode
@@ -133,7 +134,7 @@ type Node struct {
 	// icd is the ICD client a [Registry] gives its nodes, nil otherwise;
 	// storedICD its stored registration until the registry built it.
 	icd       *ICDClient
-	storedICD map[datatype.AttributeID][]byte
+	storedICD entryFields
 	// onboarding is the stored onboarding code, nil for none; under mu.
 	onboarding *OnboardingCode
 
@@ -180,34 +181,8 @@ func newNode(ctx context.Context, cfg Config) (*Node, error) {
 	if err != nil {
 		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
-	for i, ep := range stored {
-		if ep.Number != 0 {
-			continue
-		}
-		for _, c := range ep.Clusters {
-			switch c.ID {
-			case settingsCluster:
-				n.settings, err = decodeSettings(c.Values)
-			case recordCluster:
-				n.record, err = decodeRecord(c.Values)
-			case icdCluster:
-				n.storedICD = c.Values
-			case onboardingCluster:
-				// A code that cannot be read is a lost slip of paper, not
-				// a node that cannot load.
-				var oerr error
-				if n.onboarding, oerr = decodeOnboarding(c.Values); oerr != nil {
-					n.log.Warn("matter.controller.client.onboarding_code_unreadable", slog.String("node", cfg.ID), slog.Any("err", oerr))
-				}
-			}
-			if err != nil {
-				return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
-			}
-		}
-		// The record is no cluster of the image.
-		stored[i].Clusters = slices.DeleteFunc(slices.Clone(ep.Clusters), func(c StoredCluster) bool {
-			return c.ID == recordCluster || c.ID == icdCluster || c.ID == onboardingCluster
-		})
+	if err := n.loadEntries(ctx); err != nil {
+		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	if cfg.observe != nil {
 		cfg.observe(n)
@@ -435,6 +410,37 @@ func (n *Node) Endpoint(number datatype.EndpointNumber) *Endpoint {
 	return nil
 }
 
+// loadEntries restores the node's own entries: the settings, the record,
+// the ICD registration (built into the ICD client by the registry) and the
+// onboarding code.
+func (n *Node) loadEntries(ctx context.Context) error {
+	values, err := loadEntries(ctx, n.store, n.cfg.ID, entrySettings)
+	if err == nil {
+		n.settings, err = decodeSettings(values)
+	}
+	if err == nil {
+		values, err = loadEntries(ctx, n.store, n.cfg.ID, entryRecord)
+	}
+	if err == nil {
+		n.record, err = decodeRecord(values)
+	}
+	if err == nil {
+		n.storedICD, err = loadEntries(ctx, n.store, n.cfg.ID, entryICD, entryICDKeys)
+	}
+	if err == nil {
+		values, err = loadEntries(ctx, n.store, n.cfg.ID, entryOnboarding, entryOnboardingCode)
+	}
+	if err != nil {
+		return err
+	}
+	// A code that cannot be read is a lost slip of paper, not a node that
+	// cannot load.
+	if n.onboarding, err = decodeOnboarding(values); err != nil {
+		n.log.Warn("matter.controller.client.onboarding_code_unreadable", slog.String("node", n.cfg.ID), slog.Any("err", err))
+	}
+	return nil
+}
+
 // saveSettingsLocked persists the settings; a store error is returned as
 // [ErrNotPersisted]. The caller holds n.mu (or owns n exclusively).
 func (n *Node) saveSettingsLocked() error {
@@ -443,7 +449,7 @@ func (n *Node) saveSettingsLocked() error {
 	}
 	values, err := n.settings.encode()
 	if err == nil {
-		err = n.store.Save(ownStoreIO(), n.cfg.ID, 0, settingsCluster, values, nil)
+		err = n.store.SaveEntries(ownStoreIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: values})
 	}
 	if err != nil {
 		return fmt.Errorf("%w: settings of node %q: %w", ErrNotPersisted, n.cfg.ID, err)

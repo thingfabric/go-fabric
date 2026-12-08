@@ -253,9 +253,9 @@ func TestMigrationsMatchApply(t *testing.T) {
 	}
 }
 
-// TestMigrationsPin is the pin a host keeps: three steps, v1, v2 (the
-// seal mark) and v3 (the seal canary's column); the schema names only
-// matter_client_* tables.
+// TestMigrationsPin is the pin a host keeps: four steps, v1, v2 (the
+// seal mark), v3 (the seal canary's column) and v4 (the nodes' own
+// entries); the schema names only matter_client_* tables.
 func TestMigrationsPin(t *testing.T) {
 	t.Parallel()
 	ms := sqlstore.Migrations()
@@ -263,7 +263,7 @@ func TestMigrationsPin(t *testing.T) {
 	for _, m := range ms {
 		versions = append(versions, m.Version)
 	}
-	if !slices.Equal(versions, []string{"v1", "v2", "v3"}) {
+	if !slices.Equal(versions, []string{"v1", "v2", "v3", "v4"}) {
 		t.Fatalf("migrations %v", versions)
 	}
 	for _, line := range strings.Split(sqlstore.Schema(), "\n") {

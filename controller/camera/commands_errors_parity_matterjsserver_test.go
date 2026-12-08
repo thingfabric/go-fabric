@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -24,8 +25,8 @@ import (
 // JSON argument parsing and the wire rendering are the host's.
 
 // cmdErrNode is a commissioned node as its store holds it: the record
-// cluster (0xFFFFFFFE) on endpoint 0 with the peer address {1, 5} as field
-// 0, the persisted layout of controller/client/record.go:28-30.
+// entry ("record", controller/client entries.go) with the peer address
+// {1, 5} as field 0 (recPeerAddress, controller/client/record.go).
 func cmdErrNode(t *testing.T) *client.Node {
 	t.Helper()
 	e := tlv.NewEncoder()
@@ -38,7 +39,7 @@ func cmdErrNode(t *testing.T) *client.Node {
 		t.Fatal(err)
 	}
 	st := &client.MemoryStore{}
-	if err := st.Save(context.Background(), "camera", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{0: b}, nil); err != nil {
+	if err := st.SaveEntries(context.Background(), "camera", map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {0: b}}); err != nil {
 		t.Fatal(err)
 	}
 	n, err := client.New(context.Background(), client.Config{ID: "camera", Store: st, Interaction: &interaction.Interaction{}})

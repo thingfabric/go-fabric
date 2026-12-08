@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -114,6 +115,13 @@ func (s *failingStore) Save(ctx context.Context, id string, ep datatype.Endpoint
 		return errors.New("simulated storage failure")
 	}
 	return s.Store.Save(ctx, id, ep, cluster, values, version)
+}
+
+func (s *failingStore) SaveEntries(ctx context.Context, id string, entries map[store.SettingKey]map[uint32][]byte) error {
+	if s.failing.Load() {
+		return errors.New("simulated storage failure")
+	}
+	return s.Store.SaveEntries(ctx, id, entries)
 }
 
 func TestOperationalCertificateUpdateFacade(t *testing.T) {

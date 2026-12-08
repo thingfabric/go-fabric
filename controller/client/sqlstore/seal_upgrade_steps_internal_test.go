@@ -4,12 +4,13 @@
 package sqlstore
 
 import (
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -33,20 +34,103 @@ var sealedAtBaseline = []string{
 // sealUpgradeSteps names, for every secret added after
 // [sealBaselineVersion], the test that proves its upgrade step: a marked
 // registry that holds the value in clear — written by a sealed store while
-// it was not yet a secret — opens under [NewSealed], the value sealed.
-// Empty: no secret has been added since.
-var sealUpgradeSteps = map[string]string{}
+// it was not yet a secret — or sealed in another form opens under
+// [NewSealed], the value sealed in its current form. v4 moved the v3
+// secrets into entries of their own, under the entries' aad: v4's SQL and
+// NewSealed's moveSealedV3Values are their step.
+var sealUpgradeSteps = map[string]string{
+	"aad " + sealAADPrefix + " (matter_client_entries, value, node_id, entry, field)": "TestNewSealedMovesTheValuesV3Sealed",
+	"entry icd.keys":        "TestNewSealedMovesTheValuesV3Sealed",
+	"entry onboarding.code": "TestNewSealedMovesTheValuesV3Sealed",
+}
 
-// secretEntries names every secret the store seals, one entry per
-// secretValues entry, and the aad scheme of matter_client_values: a
-// changed scheme is a new secret to every sealed row.
-func secretEntries() []string {
-	out := make([]string, 0, 1+len(secretValues))
-	out = append(out, "aad "+sealAADPrefix+" (matter_client_values, value, node_id, endpoint, cluster, attribute)")
-	for _, v := range secretValues {
-		out = append(out, fmt.Sprintf("value cluster 0x%X attribute %d", v.cluster, v.attribute))
+// movedAtV4 names, for each v3 secret v4 moved, the form it has since.
+var movedAtV4 = map[string]string{
+	"value cluster 0xFFFFFFFC attribute 0": "entry onboarding.code",
+	"value cluster 0xFFFFFFFD attribute 0": "entry icd.keys",
+	"value cluster 0xFFFFFFFD attribute 1": "entry icd.keys",
+}
+
+// secretEntries names every secret the store seals: the aad schemes of
+// matter_client_values (the values v3 sealed, read and moved) and of
+// matter_client_entries — a changed scheme is a new secret to every
+// sealed row — and every entry controller/client declares a
+// store.SecretSetting.
+func secretEntries(t *testing.T) []string {
+	t.Helper()
+	out := []string{
+		"aad " + sealAADPrefix + " (matter_client_values, value, node_id, endpoint, cluster, attribute)",
+		"aad " + sealAADPrefix + " (matter_client_entries, value, node_id, entry, field)",
+	}
+	for _, e := range declaredSecretEntries(t) {
+		out = append(out, "entry "+e)
 	}
 	return out
+}
+
+// declaredSecretEntries are the names of the store.SecretSetting constants
+// and variables controller/client's non-test files declare: its secret
+// entries.
+func declaredSecretEntries(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("..", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	var out []string
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			vs, ok := n.(*ast.ValueSpec)
+			if !ok {
+				return true
+			}
+			sel, ok := vs.Type.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "SecretSetting" {
+				return true
+			}
+			for _, v := range vs.Values {
+				if lit, ok := v.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					name, err := strconv.Unquote(lit.Value)
+					if err != nil {
+						t.Fatal(err)
+					}
+					out = append(out, name)
+				}
+			}
+			return true
+		})
+	}
+	slices.Sort(out)
+	if len(out) == 0 {
+		t.Fatal("controller/client declares no secret entry: the scan found nothing")
+	}
+	return out
+}
+
+// TestLegacySecretEntriesAreDeclared: every entry the upgrade step seals
+// ([legacySecretEntries]) is one controller/client declares secret, and
+// every secret entry it declares is in the step or has a step of its own.
+func TestLegacySecretEntriesAreDeclared(t *testing.T) {
+	t.Parallel()
+	declared := declaredSecretEntries(t)
+	for _, e := range legacySecretEntries {
+		if !slices.Contains(declared, e) {
+			t.Errorf("legacySecretEntries names %q, which controller/client does not declare a store.SecretSetting", e)
+		}
+	}
+	for _, e := range declared {
+		if !slices.Contains(legacySecretEntries, e) && sealUpgradeSteps["entry "+e] == "" {
+			t.Errorf("controller/client declares the secret entry %q, which neither the v4 step seals nor a step of its own", e)
+		}
+	}
 }
 
 // TestSecretsAddedAfterV3ShipAnUpgradeStep (decision 157, store's
@@ -65,7 +149,7 @@ func TestSecretsAddedAfterV3ShipAnUpgradeStep(t *testing.T) {
 		t.Fatalf("the baseline names schema step %s, which migrationVersions does not hold", sealBaselineVersion)
 	}
 	tests := testFuncNames(t)
-	current := secretEntries()
+	current := secretEntries(t)
 	for _, e := range current {
 		if slices.Contains(sealedAtBaseline, e) {
 			if step, ok := sealUpgradeSteps[e]; ok {
@@ -84,6 +168,12 @@ func TestSecretsAddedAfterV3ShipAnUpgradeStep(t *testing.T) {
 		}
 	}
 	for _, e := range sealedAtBaseline {
+		if to, ok := movedAtV4[e]; ok {
+			if !slices.Contains(current, to) {
+				t.Errorf("the %s secret %q moved to %q at v4, which the store does not seal", sealBaselineVersion, e, to)
+			}
+			continue
+		}
 		if !slices.Contains(current, e) {
 			t.Errorf("the %s baseline lists %q, which the store no longer seals in this form: a marked registry holds it sealed so, and dropping or changing it needs its own step; update the baseline with that step", sealBaselineVersion, e)
 		}

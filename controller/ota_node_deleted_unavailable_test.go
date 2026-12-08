@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -56,15 +56,15 @@ func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	})
 	run(first.Close)
 
-	// commissionedAt (field 5 of the record, cluster 0xFFFF_FFFE on
-	// endpoint 0) that is not a timestamp: the node loads unavailable.
+	// commissionedAt (field 5 of the node's record entry) that is not a
+	// timestamp: the node loads unavailable.
 	e := tlv.NewEncoder()
 	e.PutUTF8(tlv.AnonymousTag(), "not a timestamp")
 	b, err := e.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(cfg.DB).Save(context.Background(), id, 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
+	if err := sqlstore.New(cfg.DB).SaveEntries(context.Background(), id, map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {5: b}}); err != nil {
 		t.Fatal(err)
 	}
 

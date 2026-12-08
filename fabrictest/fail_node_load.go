@@ -10,17 +10,17 @@ import (
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The stored record of a client node: cluster recordCluster on endpoint 0,
-// its commissionedAt field recCommissionedAt (controller/client/record.go:28
-// and :39). They are unexported there; the test in this package that runs
-// FailNodeLoad against a real restart holds them to the registry.
+// The stored record of a client node: its entry entryRecord, its
+// commissionedAt field recCommissionedAt (controller/client entries.go and
+// record.go). They are unexported there; the test in this package that
+// runs FailNodeLoad against a real restart holds them to the registry.
 const (
-	storedRecordCluster    datatype.ClusterID = 0xFFFF_FFFE
-	storedCommissionedAtID uint32             = 5
+	storedRecordEntry      store.Setting = "record"
+	storedCommissionedAtID uint32        = 5
 )
 
 // FailNodeLoad leaves the stored node nodeID in the database of cfg so that
@@ -57,7 +57,7 @@ func FailNodeLoad(tb testing.TB, cfg controller.Config, nodeID string) {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
 	if !slices.Contains(ids, nodeID) {
-		// A Save would create the node with this one field and no address —
+		// A SaveEntries would create the node with this one field and no address —
 		// a node GetByAddress cannot find, not the one the caller means.
 		tb.Fatalf("fabrictest: FailNodeLoad: no stored node %q (stored: %q)", nodeID, ids)
 	}
@@ -67,7 +67,7 @@ func FailNodeLoad(tb testing.TB, cfg controller.Config, nodeID string) {
 	if err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
-	if err := st.Save(tb.Context(), nodeID, 0, storedRecordCluster, map[datatype.AttributeID][]byte{datatype.AttributeID(storedCommissionedAtID): b}, nil); err != nil {
+	if err := st.SaveEntries(tb.Context(), nodeID, map[store.SettingKey]map[uint32][]byte{storedRecordEntry: {storedCommissionedAtID: b}}); err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -325,7 +326,7 @@ func (n *Node) adoptFabricFilterDrained(filtered bool) error {
 // recordCacheFabricFilteredLocked records the cache's fabric filter in the
 // store — ClientNodeStore.recordCacheFabricFiltered
 // (packages/node/src/storage/client/ClientNodeStore.ts:88-97 at db91886c),
-// under the settings' place. The caller holds n.mu.
+// in the settings' entry. The caller holds n.mu.
 func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 	if n.erased {
 		return nil
@@ -334,7 +335,7 @@ func (n *Node) recordCacheFabricFilteredLocked(filtered bool) error {
 	e.PutBool(tlv.AnonymousTag(), filtered)
 	b, err := e.Bytes()
 	if err == nil {
-		err = n.store.Save(ownStoreIO(), n.cfg.ID, 0, settingsCluster, map[datatype.AttributeID][]byte{settingCacheFabricFiltered: b}, nil)
+		err = n.store.SaveEntries(ownStoreIO(), n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
 	}
 	if err != nil {
 		return err

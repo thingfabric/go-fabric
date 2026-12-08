@@ -14,7 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/client"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -71,8 +71,8 @@ func TestPeersLoadFailureParity(t *testing.T) {
 		t.Fatalf("%d load warnings, want 1", warnings)
 	}
 	// The stored data stays until the node is erased.
-	if stored, err := sr.store.Load(context.Background(), "peer2"); err != nil || len(stored) == 0 {
-		t.Fatalf("the unavailable node's store: %v, %d endpoints", err, len(stored))
+	if stored, err := sr.store.LoadEntry(context.Background(), "peer2", store.Setting("record")); err != nil || len(stored) == 0 {
+		t.Fatalf("the unavailable node's store: %v, %d record fields", err, len(stored))
 	}
 }
 
@@ -92,15 +92,15 @@ func TestPeersLoadFailureByAddressParity(t *testing.T) {
 			Addresses:    []client.NetworkAddress{{IP: netip.MustParseAddr("fd00::2"), Port: 5540}},
 			DiscoveredAt: time.UnixMilli(1_800_000_000_000),
 		})
-		// The record is cluster 0xFFFF_FFFE on endpoint 0, commissionedAt
-		// its field 5 (record.go:28, :39), a uint64 of milliseconds.
+		// The record is the node's entry "record", commissionedAt its
+		// field 5 (entries.go, record.go), a uint64 of milliseconds.
 		e := tlv.NewEncoder()
 		e.PutUTF8(tlv.AnonymousTag(), "not a timestamp")
 		b, err := e.Bytes()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.Save(context.Background(), "peer1", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
+		if err := st.SaveEntries(context.Background(), "peer1", map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {5: b}}); err != nil {
 			t.Fatal(err)
 		}
 	}, nil)
@@ -153,8 +153,8 @@ func expectFailedNodeKept(t *testing.T, sr *scriptedRegistry, broken *client.Nod
 		t.Fatalf("after the refusal: peer1 held %v, found by address %v, %d nodes; want the failed node kept and none created",
 			sr.reg.Get("peer1") == broken, sr.reg.GetByAddress(scriptedAddr) == broken, sr.reg.Size())
 	}
-	if stored, err := sr.store.Load(context.Background(), "peer1"); err != nil || len(stored) == 0 {
-		t.Fatalf("the node's store: %v, %d endpoints; want it kept", err, len(stored))
+	if stored, err := sr.store.LoadEntry(context.Background(), "peer1", store.Setting("record")); err != nil || len(stored) == 0 {
+		t.Fatalf("the node's store: %v, %d record fields; want it kept", err, len(stored))
 	}
 }
 
@@ -201,7 +201,7 @@ func TestDecommissionOfNodeThatFailedToLoad(t *testing.T) {
 	if sr.reg.Size() != 0 {
 		t.Fatalf("%d nodes after Forget, want none", sr.reg.Size())
 	}
-	if stored, err := sr.store.Load(context.Background(), "peer1"); err == nil && len(stored) != 0 {
-		t.Fatalf("the node's store kept %d endpoints after Forget, want it erased", len(stored))
+	if ids, err := sr.store.NodeIDs(context.Background()); err == nil && len(ids) != 0 {
+		t.Fatalf("the store kept %v after Forget, want the node erased", ids)
 	}
 }

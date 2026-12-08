@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
@@ -49,12 +50,15 @@ type recordingStore struct {
 
 var errStorageRefused = errors.New("storage refused")
 
+func (s *recordingStore) SaveEntries(ctx context.Context, id string, entries map[store.SettingKey]map[uint32][]byte) error {
+	if _, ok := entries[client.SettingsEntry][client.SettingCacheFabricFiltered]; ok && s.refuseRecord.Load() {
+		return errStorageRefused
+	}
+	return s.Store.SaveEntries(ctx, id, entries)
+}
+
 func (s *recordingStore) Save(ctx context.Context, id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
-	if cluster == client.SettingsClusterID {
-		if _, ok := values[client.SettingCacheFabricFiltered]; ok && s.refuseRecord.Load() {
-			return errStorageRefused
-		}
-	} else if len(values) == 0 && version == nil && s.refuseForget.Load() {
+	if len(values) == 0 && version == nil && s.refuseForget.Load() {
 		return errStorageRefused
 	}
 	return s.Store.Save(ctx, id, ep, cluster, values, version)
@@ -64,7 +68,7 @@ func (s *recordingStore) Save(ctx context.Context, id string, ep datatype.Endpoi
 // `delete storage[nodes.<id>.cache]`.
 func (s *recordingStore) dropRecord(t *testing.T, id string) {
 	t.Helper()
-	if err := s.Store.Save(context.Background(), id, 0, client.SettingsClusterID, map[datatype.AttributeID][]byte{client.SettingCacheFabricFiltered: nil}, nil); err != nil {
+	if err := s.Store.SaveEntries(context.Background(), id, map[store.SettingKey]map[uint32][]byte{client.SettingsEntry: {client.SettingCacheFabricFiltered: nil}}); err != nil {
 		t.Fatal(err)
 	}
 }

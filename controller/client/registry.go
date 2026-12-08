@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // RegistryConfig is what a [Registry] works with.
@@ -272,20 +273,14 @@ func (r *Registry) nodeConfig(id string) Config {
 // peer address. addr is the record's peer address field decoded alone,
 // also when restore fails on another field or on the peer.
 func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerAddress, err error) {
-	stored, err := r.store.Load(ctx, id)
+	values, err := r.store.LoadEntry(ctx, id, entryRecord)
 	if err != nil {
 		return nil, nil, err
 	}
-	var rec Record
-	for _, ep := range stored {
-		for _, c := range ep.Clusters {
-			if ep.Number == 0 && c.ID == recordCluster {
-				addr = storedPeerAddress(c.Values)
-				if rec, err = decodeRecord(c.Values); err != nil {
-					return nil, addr, err
-				}
-			}
-		}
+	addr = storedPeerAddress(values)
+	rec, err := decodeRecord(values)
+	if err != nil {
+		return nil, addr, err
 	}
 	var p *peer.Peer
 	if rec.PeerAddress != nil {
@@ -302,7 +297,7 @@ func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerA
 // packages/node/src/node/ClientNode.ts:408-418 at db91886c
 // (ClientNode.peerAddress): with the commissioning state not loaded, the
 // address is read from storage, whatever else the state holds.
-func storedPeerAddress(values map[datatype.AttributeID][]byte) *PeerAddress {
+func storedPeerAddress(values entryFields) *PeerAddress {
 	b := values[recPeerAddress]
 	if b == nil {
 		return nil
@@ -349,6 +344,18 @@ func (unavailableStore) EraseCluster(context.Context, string, datatype.EndpointN
 }
 
 func (unavailableStore) EraseEndpoint(context.Context, string, datatype.EndpointNumber) error {
+	return nil
+}
+
+func (unavailableStore) LoadEntry(context.Context, string, store.SettingKey) (map[uint32][]byte, error) {
+	return map[uint32][]byte{}, nil
+}
+
+func (unavailableStore) SaveEntries(context.Context, string, map[store.SettingKey]map[uint32][]byte) error {
+	return nil
+}
+
+func (unavailableStore) EraseEntries(context.Context, string, ...store.SettingKey) error {
 	return nil
 }
 
