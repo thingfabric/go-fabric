@@ -525,3 +525,34 @@ Nummern mit Präfix `I713-`, damit sie mit den parallel laufenden Einheiten (W8c
 - **I713-10 (`fabrictest`)** `fabrictest.Pair.Grant(ctx, store.Privilege)` bleibt: Grant schreibt über `ReplaceACL` in den Store (Persistenz). Der Alias `fabrictest.Privilege` ist seit #717 (C7, Alias-Sweep) entfernt; Grant nennt `store.Privilege` direkt (`fabrictest/access.go:25`). Umkehr: gering.
 - **I713-11 (CHANGELOG)** Die Bridge-Ports waren nie veröffentlicht (`git grep v0.35.0`): die offenen Einträge (C4, #131) nennen die contract-Formen; ein Bruch-Eintrag „ACL ports name `contract.ACLEntry`“ mit Migration (`AttachACLLister(st)` → `AttachACLLister(core.StoredACL{Store: st})`) und ein Added-Eintrag. Konsumenten: loom @62595cf9 nur Persistenz (`ReplaceACL` mit `matterstore.ACLEntry`, `cmd/openccu-loom/daemon_matter_acl_wiring_test.go:83`) und `AttachACLLister(matterendpoint.UnenforcedACL{})` (`tests/scenario/scenario_harness_test.go:188`) — beides kompiliert unverändert; go-ha2fabric @6bc53a0, go-fabric-ui @316c50c, go-fabric-server @8a76538: 0 Treffer.
 - **I713-12 (`EnsureEntry` prüft den Eintrag, Fable low)** Vor dem Lock werden ein AuthMode außer PASE/CASE/Group und ein Privileg außerhalb 1..5 mit Fehler abgewiesen; vorher wurde aus `AuthModeNone`/`Internal` eine Zeile mit AuthMode 0 (die memstore abweist, SQLite nicht geprüft). Einziger Aufrufer ist `node/local_acl.go:addLocalOperateEntry` (CASE, Operate) — für ihn ändert sich nichts. Group mit Administer bleibt ungeprüft wie zuvor. `NotifyAdminEntryInstalled` dokumentiert, dass ein AuthMode ohne Eintragsform als 0 gemeldet wird. Test `TestAccessControlEnsureEntryRefusesAnInvalidEntry`. Umkehr: gering.
+
+### Angenommene Entscheidungen #720/#721 (PBKDFParamRequest in der Lücke zwischen Fensteröffnung und PASE-Akzeptor, `fu-flakes`)
+
+Ursache gemessen: unter Last reproduziert (1 von 1200 Läufen), im behaltenen Debug-Log trifft die zweite PBKDFParamRequest
+`matter.rx.sc.pase_err` „PASE handler not wired“ in derselben Millisekunde vor `commissioning.own_window.open`; 30 ms Verzögerung
+vor `attachPase` lässt beide Tests jedes Mal mit „expected message missing after 11.229s“ scheitern.
+
+- **F720-1 (Wo die Lücke geschlossen wird)** Optionen: (a) Akzeptor vor dem Öffnen anhängen, wie matter.js
+  (`DeviceCommissioner.ts:249-250` at db91886c: `setPaseCommissioner`, dann `#openWindow`, synchron); (b) Warten in der Bridge, bis
+  die Übergangs-Hooks zurückkehren. Koordinator-Vorgabe war (a). Gemessen nicht machbar ohne Owner-Entscheidung: außerhalb von
+  `w.mu` angehängt, kann das Öffnen danach noch abgewiesen werden (Stop, Sperre, Admin-Fenster), und ein geschlossenes Fenster mit
+  Akzeptor führt PASE aus — `paseWindowClosed` gibt bei angehängtem Provider `false` zurück (`bridge/securechannel.go`,
+  `if provider != nil || win == nil`), festgehalten von `pase_window_closed_test.go` „closed window, acceptor attached“ und
+  Owner-Entscheidung 97 (wie matter.js: der PASE-Server entscheidet); unter `w.mu` angehängt, kehrt sich die Sperrreihenfolge um —
+  der Restore-Abschluss hält `installMu` und liest über `idleAcceptor` `w.IsOpen`/`HasSuppliedVerifier` (`node/commissioning.go`,
+  R3-conc-3751), das Anhängen nähme `installMu` unter `w.mu`: Verklemmung. Die Torprüfung zu ändern widerspräche Entscheidung 97.
+  Wahl (b), gehärtet nach Fable M1. Umkehr: (a) braucht die Owner-Entscheidung zum Tor und eine Umordnung des Restore-Pfads.
+- **F720-2 (Wo und wann gewartet wird, Fable M1)** Nach dem Fenster-, PASE-Session- und Fremd-Handshake-Tor, vor dem Claim; nur
+  ohne angehängten Akzeptor bei offenem Fenster und laufendem Übergang; ein Wartender pro Übergang
+  (`CommissioningWindow.claimSettleWait`), nach Ablauf der Schranke keiner mehr für diesen Übergang; Warn damit höchstens einmal
+  pro Übergang. Eine Flut frischer Initiator-IDs hält höchstens einen Dispatch-Platz für höchstens 2 s. Umkehr: gering (lokal).
+- **F720-3 (Schranke 2 s, auf der Bridge-Uhr; Fable L3)** Deutlich unter der Antwortwartezeit des Commissioners; auf einer Fake-Uhr,
+  die niemand weiterstellt, endet das Warten erst mit dem Stop der Bridge — ein Goroutine, als Kommentar an der Konstante.
+- **F720-4 (Rückgabe des Übergangs, Fable L1/L2)** `runClose` führt den Hook per `defer` aus (Panik im Restore lässt keinen Übergang
+  hängen); `OpenWindow` gibt den Öffnungs-Übergang per `defer` zurück, wenn sein Hook nicht lief — nach dem Revoke eines
+  fehlgeschlagenen Installs, so dass das Fenster dazwischen nicht als beruhigt gilt, und nach Panik in `replaced`/Installer.
+- **F720-5 (Register)** Der Befund „the window reads as open before its PASE acceptor is attached“ ist geschlossen (wartet statt
+  vorher anzuhängen) und in `matter_behaviour_findings_closed.md` verschoben; die matter.js-Reihenfolge dort richtiggestellt
+  (Fable L4: Kommissionierer zuerst, dann Fensterzustand; beim Schließen `#window` zuerst `:323`, dann `removePaseCommissioner` `:327`).
+- **F720-6 (Diagnose bleibt)** `keptDebugLog`/`loggedSite` (`node/parity_matterjs_helpers_test.go`) in beiden Tests und in
+  `TestSessionAndSubscriptionDiagnostics`. Umkehr: gering.

@@ -370,28 +370,47 @@ func (b *Bridge) paseWindowClosed() bool {
 	return !win.IsOpen()
 }
 
-// paseWindowSettleBound bounds [Bridge.awaitPaseWindowSettled]: a
+// paseWindowSettleBound bounds [Bridge.awaitPaseAcceptorOfOpening]: a
 // transition hook that does not return — a host observer blocking — delays
-// a PBKDFParamRequest by at most this, well inside the commissioner's
-// wait for the PBKDFParamResponse, and the request is then judged as
-// before.
+// the one waiting PBKDFParamRequest by at most this, well inside the
+// commissioner's wait for the PBKDFParamResponse, and it is then judged
+// as before. The bound runs on the bridge's clock: on a fake clock nobody
+// advances it does not fire, and the wait lasts until the bridge stops
+// (its handler context) — one goroutine, as only one waits per
+// transition.
 const paseWindowSettleBound = 2 * time.Second
 
-// awaitPaseWindowSettled waits, at most paseWindowSettleBound and no
-// longer than the bridge runs, until the attached commissioning window has
-// no transition running ([CommissioningWindow.awaitSettled]), so the
-// window state [Bridge.paseWindowClosed] reads and the PASE acceptor
-// [Bridge.resolvePaseHandler] finds belong to the same transition.
-func (b *Bridge) awaitPaseWindowSettled() {
+// awaitPaseAcceptorOfOpening is the wait for the gap between a window's
+// open and the PASE acceptor its transition hook attaches. The window's
+// state changes under its lock and its hooks run after it is released
+// ([CommissioningWindow.transitionHooks]); the node facade attaches the
+// acceptor in its hook. A PBKDFParamRequest in between meets an open
+// window and no acceptor, and the fail-closed noop leaves it unanswered.
+// matter.js has no such gap: it sets the PASE commissioner and then opens
+// the window in one synchronous step
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
+// db91886c). The node cannot attach first: an acceptor attached to a
+// window that then fails to open would run PASE on a closed window
+// ([Bridge.paseWindowClosed] defers to an attached acceptor), and an
+// attach under the window's lock inverts the facade's lock order.
+//
+// It waits only in that state — no acceptor attached, the window open, a
+// transition of it running — and only one request per transition
+// ([CommissioningWindow.claimSettleWait]): a second request of the same
+// transition, and every request after one wait of it ran out its bound,
+// is judged at once, as before. A flood of PBKDFParamRequests thus holds
+// at most one dispatch slot for at most the bound.
+func (b *Bridge) awaitPaseAcceptorOfOpening() {
 	b.mu.RLock()
-	win := b.commissioningWindow
+	win, attached := b.commissioningWindow, b.paseProvider != nil
 	b.mu.RUnlock()
-	if win == nil || !win.transitionRunning() {
+	if win == nil || attached || !win.IsOpen() || !win.claimSettleWait() {
 		return
 	}
 	timer := b.clk().NewTimer(paseWindowSettleBound)
 	defer timer.Stop()
 	if !win.awaitSettled(b.handlerContext().Done(), timer.C()) {
+		// One per transition: only one request waits per transition.
 		b.logger.Warn("matter.rx.sc.pase_window_unsettled",
 			slog.Duration("timeout", paseWindowSettleBound))
 	}
@@ -769,13 +788,6 @@ func (b *Bridge) dispatchPase(
 	payload []byte,
 ) error {
 	op := mrp.SCOpcode(proto.Opcode)
-	if op == mrp.SCOpcodePBKDFParamRequest {
-		// Judged against a settled window: the request that meets a
-		// window whose open is visible but whose hooks have not yet
-		// attached the PASE acceptor would reach the fail-closed noop and
-		// stay unanswered (#721, #720).
-		b.awaitPaseWindowSettled()
-	}
 	if op == mrp.SCOpcodePBKDFParamRequest && b.paseWindowClosed() {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
@@ -815,6 +827,11 @@ func (b *Bridge) dispatchPase(
 	}
 	switch op {
 	case mrp.SCOpcodePBKDFParamRequest:
+		// After the window, session and other-handshake gates and before
+		// the claim: a request that would otherwise reach the fail-closed
+		// noop because the window's open is visible before its hooks
+		// attached the PASE acceptor waits for them (#721, #720).
+		b.awaitPaseAcceptorOfOpening()
 		claim := b.claimPase(key)
 		if claim == paseClaimRepeated {
 			// The handshake asks again on its live claim: an error of

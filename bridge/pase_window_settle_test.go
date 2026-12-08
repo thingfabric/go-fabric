@@ -73,7 +73,7 @@ func (r *blockedOpenRig) dispatch(xid uint16) <-chan error {
 // #720: a PBKDFParamRequest that arrives while the window reads as open
 // but its transition hook has not yet attached the PASE acceptor is judged
 // once the hook returned, and answered — matter.js sets the PASE
-// commissioner and opens the window in one step
+// commissioner first and then opens the window, in one synchronous step
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
 // db91886c). Before, it reached the fail-closed noop and stayed
 // unanswered; the commissioner gave up after its exchange timeout
@@ -107,7 +107,7 @@ func TestBridge_PBKDFParamRequestWaitsForTheWindowTransition(t *testing.T) {
 // TestBridge_PBKDFParamRequestWaitForTheWindowIsBounded: a transition
 // hook that does not return holds a PBKDFParamRequest for
 // paseWindowSettleBound, no longer; the request is then judged as the
-// window stands.
+// window stands, and the transition lets no further request wait.
 func TestBridge_PBKDFParamRequestWaitForTheWindowIsBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -123,6 +123,79 @@ func TestBridge_PBKDFParamRequestWaitForTheWindowIsBounded(t *testing.T) {
 		<-done
 		if waited := time.Since(start); waited != paseWindowSettleBound {
 			t.Errorf("the request waited %v for the window, want the bound %v", waited, paseWindowSettleBound)
+		}
+		// The transition's one wait ran out: a later request of the same
+		// transition is judged at once, not held for another bound.
+		later := time.Now()
+		if err := <-r.dispatch(45); err == nil {
+			t.Error("a request after the transition's wait ran out was answered without an acceptor")
+		}
+		if held := time.Since(later); held != 0 {
+			t.Errorf("a request after the transition's wait ran out was held %v; want it judged at once", held)
+		}
+		r.releaseHook()
+		if err := <-r.opened; err != nil {
+			t.Fatalf("OpenOwnWindow: %v", err)
+		}
+	})
+}
+
+// TestBridge_PBKDFParamRequestWaitIsOnePerTransition (Fable M1): only one
+// PBKDFParamRequest waits for a transition; every further one of the same
+// transition — a flood of fresh initiator ids among them — is judged at
+// once and holds no dispatch slot, and the one that waits is still
+// answered once the hook attached the acceptor.
+func TestBridge_PBKDFParamRequestWaitIsOnePerTransition(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newBlockedOpenRig(t)
+		first := r.dispatch(51)
+		synctest.Wait()
+		for xid := uint16(52); xid < 60; xid++ {
+			select {
+			case err := <-r.dispatch(xid):
+				if err == nil {
+					t.Errorf("request %d was answered without an acceptor", xid)
+				}
+			case <-time.After(paseWindowSettleBound / 2):
+				t.Fatalf("request %d waits too; only one request waits per transition", xid)
+			}
+		}
+		select {
+		case <-first:
+			t.Fatal("the waiting request was judged before the window's transition finished")
+		default:
+		}
+		r.releaseHook()
+		if err := <-r.opened; err != nil {
+			t.Fatalf("OpenOwnWindow: %v", err)
+		}
+		if err := <-first; err != nil {
+			t.Fatalf("PBKDFParamRequest: %v", err)
+		}
+		buf := make([]byte, 1500)
+		_ = r.peer.SetReadDeadline(time.Now().Add(5 * time.Second))
+		if _, _, err := r.peer.ReadFromUDP(buf); err != nil {
+			t.Fatalf("no answer to the request that waited for the window's open: %v", err)
+		}
+	})
+}
+
+// TestBridge_PBKDFParamRequestWithAnAcceptorDoesNotWait: with an acceptor
+// attached the request is judged at once even while a transition runs —
+// the wait is for the missing acceptor only.
+func TestBridge_PBKDFParamRequestWithAnAcceptorDoesNotWait(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newBlockedOpenRig(t)
+		r.b.attachSharedPaseHandler(pake3ReplyHandler{})
+		select {
+		case err := <-r.dispatch(61):
+			if err != nil {
+				t.Fatalf("PBKDFParamRequest: %v", err)
+			}
+		case <-time.After(paseWindowSettleBound / 2):
+			t.Fatal("a request with an acceptor attached waited for the window's transition")
 		}
 		r.releaseHook()
 		if err := <-r.opened; err != nil {

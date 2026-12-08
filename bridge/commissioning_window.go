@@ -227,9 +227,13 @@ type CommissioningWindow struct {
 	// taken where the state changes (transitionHooks, under mu), given back
 	// when the hooks returned or were dropped (endTransition). settled is
 	// closed while it is zero and replaced when it leaves zero; see
-	// awaitSettled.
-	running int
-	settled chan struct{}
+	// awaitSettled. transitionGen numbers the transitions taken, and
+	// settleWaitGen is the last one a PASE request was let wait for
+	// (claimSettleWait).
+	running       int
+	settled       chan struct{}
+	transitionGen uint64
+	settleWaitGen uint64
 }
 
 // SetClock sets the clock the window's timeout runs on; nil is
@@ -682,11 +686,13 @@ func (w *CommissioningWindow) closeLocked() (hook, restore func()) {
 // runClose runs what [CommissioningWindow.closeLocked] returned, outside the
 // lock: the restore first, so the hook sees the host's standing acceptor.
 func runClose(hook, restore func()) {
+	if hook != nil {
+		// Deferred, so a restore that panics still runs the hooks and
+		// gives the transition back ([CommissioningWindow.awaitSettled]).
+		defer hook()
+	}
 	if restore != nil {
 		restore()
-	}
-	if hook != nil {
-		hook()
 	}
 }
 
@@ -838,9 +844,32 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	})
 	w.closeTimer = timer
 	w.mu.Unlock()
+	// The open's transition is given back however OpenWindow leaves: by its
+	// hooks when they run, and otherwise here — after a failed install's
+	// revoke, so the window does not read as settled between the open and
+	// that revoke's close, and after a panic in replaced or the installer.
+	hookRan := false
+	defer func() {
+		if !hookRan {
+			w.endTransition()
+		}
+	}()
 	if replaced != nil {
 		replaced()
 	}
+	if err := w.installSuppliedVerifier(ctx, params); err != nil {
+		return err
+	}
+
+	hookRan = true
+	hook()
+	return nil
+}
+
+// installSuppliedVerifier is OpenWindow's install of the window's PASE
+// acceptor when an administrator supplied a verifier; a failed install
+// revokes the window and returns the error.
+func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, params core.OpenWindowParams) error {
 	// Enhanced Commissioning Window: install a PASE acceptor built from the
 	// commissioner-supplied PAKE verifier for the window lifetime, so PASE
 	// runs against the passcode the commissioner chose (not the bridge's
@@ -858,9 +887,8 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	if installer != nil && !params.IsBasicWindow && len(params.PAKEPasscodeVerifier) > 0 {
 		restore, err := installer.InstallVerifier(params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
 		if err != nil {
-			// The open's hooks are not run: its transition is given back
-			// before the revoke runs the close's.
-			w.endTransition()
+			// The open's hooks are not run; its transition is given back
+			// once the revoke below returned (the deferred give-back).
 			// The window is useless without the acceptor — revoke to avoid a
 			// dangling open state, then surface the error to the cluster
 			// handler. No lock spans the open and this revoke: a PASE
@@ -877,10 +905,6 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 			// verifier acceptor never lingers past the already-closed window.
 			restore()
 		}
-	}
-
-	if hook != nil {
-		hook()
 	}
 	return nil
 }
@@ -1320,6 +1344,7 @@ func (w *CommissioningWindow) transitionHooks() func() {
 		w.settled = make(chan struct{})
 	}
 	w.running++
+	w.transitionGen++
 	return func() {
 		defer w.endTransition()
 		if own != nil {
@@ -1347,12 +1372,20 @@ func (w *CommissioningWindow) endTransitionLocked() {
 	}
 }
 
-// transitionRunning reports whether a transition's hooks have not yet
-// returned ([CommissioningWindow.awaitSettled]).
-func (w *CommissioningWindow) transitionRunning() bool {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.running > 0
+// claimSettleWait reports whether the caller may wait for the transition
+// running now ([CommissioningWindow.awaitSettled]): a transition is
+// running, and no caller was let wait for it, or a later one, before.
+// One waiter per transition — the others, and every caller after a wait
+// that ran out its bound, are judged at once
+// ([Bridge.awaitPaseAcceptorOfOpening]).
+func (w *CommissioningWindow) claimSettleWait() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.running == 0 || w.settleWaitGen >= w.transitionGen {
+		return false
+	}
+	w.settleWaitGen = w.transitionGen
+	return true
 }
 
 // awaitSettled waits until no transition of the window is running — the
@@ -1366,8 +1399,8 @@ func (w *CommissioningWindow) transitionRunning() bool {
 // the PASE commissioner and opens the window in one task, which no message
 // interleaves (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250
 // at db91886c: setPaseCommissioner, then #openWindow, under the window
-// mutex). A PBKDFParamRequest is judged only against a settled window
-// ([Bridge.awaitPaseWindowSettled]).
+// mutex). A PBKDFParamRequest that would meet the gap waits for it
+// ([Bridge.awaitPaseAcceptorOfOpening]).
 func (w *CommissioningWindow) awaitSettled(done <-chan struct{}, bound <-chan time.Time) bool {
 	w.mu.RLock()
 	running, settled := w.running > 0, w.settled
