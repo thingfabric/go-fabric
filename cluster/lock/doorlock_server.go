@@ -326,8 +326,10 @@ func (t *serverTimer) stop() {
 // does not wait for it — unless t was stopped meanwhile. MatterClose
 // waits for the running actions. No request carries a timer action: its
 // context is its own, made for the one run and never cancelled, so a
-// hardware move it started finishes (MatterClose waits for it, as
-// matter.js's dispose lets a running relock end, DoorLockServer.ts:182-189).
+// hardware move it started finishes (MatterClose waits for it).
+// matter.js's dispose, DoorLockServer.ts:182-189, stops the auto-relock and
+// expiry timers and aborts no running action; that a running relock ends is
+// this module's conclusion from that absence, not a line of matter.js.
 func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func(ctx context.Context)) {
 	s.mu.Lock()
 	if t.stopped {
