@@ -32,8 +32,8 @@ func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 	} {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
 			LocationCapability:           core.RegulatoryIndoor,
-			FailSafeMaxSeconds:           tc.expiry,
-			CumulativeFailSafeMaxSeconds: tc.cumulative,
+			FailSafeExpiryLengthSeconds:  tc.expiry,
+			MaxCumulativeFailsafeSeconds: tc.cumulative,
 		})
 		v, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // BasicCommissioningInfo
 		if !ok {

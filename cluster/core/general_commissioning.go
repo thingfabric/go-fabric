@@ -233,22 +233,22 @@ type GeneralCommissioningConfig struct {
 	// commissioned over one channel while keeping another active.
 	// go-fabric answers "true" — the bridge runs over Ethernet.
 	SupportsConcurrentConnection bool
-	// FailSafeMaxSeconds is BasicCommissioningInfo's
+	// FailSafeExpiryLengthSeconds is BasicCommissioningInfo's
 	// FailSafeExpiryLengthSeconds: the fail-safe length the node suggests
 	// to a commissioner. It does not bound ArmFailSafe, which arms with
 	// the length it is sent. 0 is 60 s, as matter.js seeds the field only
 	// when it is undefined (GeneralCommissioningServer.ts:40-43 at
 	// db91886c); every other value is served as set.
-	FailSafeMaxSeconds uint16
-	// CumulativeFailSafeMaxSeconds bounds the *total* time a
+	FailSafeExpiryLengthSeconds uint16
+	// MaxCumulativeFailsafeSeconds bounds the *total* time a
 	// commissioner may spend across multiple ArmFailSafe calls in
 	// one commissioning attempt, and is BasicCommissioningInfo's
 	// MaxCumulativeFailsafeSeconds. 0 is 900 s
 	// (GeneralCommissioningServer.ts:45-48 at db91886c). Below
-	// FailSafeMaxSeconds (after both defaults) [NewGeneralCommissioning]
+	// FailSafeExpiryLengthSeconds (after both defaults) [NewGeneralCommissioning]
 	// fails, as chip asserts the pair at compile time
 	// (GeneralCommissioningCluster.cpp:186 at 6170af84).
-	CumulativeFailSafeMaxSeconds uint16
+	MaxCumulativeFailsafeSeconds uint16
 	// FailSafeContext is the role of the party that composes the server
 	// in its fail-safe ([FailSafeContext]): the start of a fail-safe
 	// context, its commit at CommissioningComplete and its rollback.
@@ -280,7 +280,7 @@ const (
 )
 
 // ErrFailSafeLimitsContradict answers [NewGeneralCommissioning] with a
-// CumulativeFailSafeMaxSeconds below FailSafeMaxSeconds, after both
+// MaxCumulativeFailsafeSeconds below FailSafeExpiryLengthSeconds, after both
 // defaults.
 var ErrFailSafeLimitsContradict = errors.New("core: GeneralCommissioning: the cumulative fail-safe limit is below the fail-safe expiry length")
 
@@ -297,19 +297,19 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 	// db91886c): failSafeExpiryLengthSeconds is 60 and
 	// maxCumulativeFailsafeSeconds 900 only where unset (here: 0); no
 	// other value is raised or refused.
-	if cfg.FailSafeMaxSeconds == 0 {
-		cfg.FailSafeMaxSeconds = defaultFailSafeExpiryLengthSeconds
+	if cfg.FailSafeExpiryLengthSeconds == 0 {
+		cfg.FailSafeExpiryLengthSeconds = defaultFailSafeExpiryLengthSeconds
 	}
-	if cfg.CumulativeFailSafeMaxSeconds == 0 {
-		cfg.CumulativeFailSafeMaxSeconds = defaultMaxCumulativeFailsafeSeconds
+	if cfg.MaxCumulativeFailsafeSeconds == 0 {
+		cfg.MaxCumulativeFailsafeSeconds = defaultMaxCumulativeFailsafeSeconds
 	}
 	// A cumulative limit below the suggested length contradicts itself:
 	// chip static_asserts MAX_CUMULATIVE >= EXPIRY_LENGTH
 	// (GeneralCommissioningCluster.cpp:186 at 6170af84). The server used
 	// to raise the cumulative limit silently; it refuses the configuration.
-	if cfg.CumulativeFailSafeMaxSeconds < cfg.FailSafeMaxSeconds {
-		return nil, fmt.Errorf("%w: CumulativeFailSafeMaxSeconds=%d < FailSafeMaxSeconds=%d",
-			ErrFailSafeLimitsContradict, cfg.CumulativeFailSafeMaxSeconds, cfg.FailSafeMaxSeconds)
+	if cfg.MaxCumulativeFailsafeSeconds < cfg.FailSafeExpiryLengthSeconds {
+		return nil, fmt.Errorf("%w: MaxCumulativeFailsafeSeconds=%d < FailSafeExpiryLengthSeconds=%d",
+			ErrFailSafeLimitsContradict, cfg.MaxCumulativeFailsafeSeconds, cfg.FailSafeExpiryLengthSeconds)
 	}
 	inst := gencommInst
 	if cfg.TermsAndConditions != nil {
@@ -323,9 +323,9 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		regulatoryConfig:             cfg.LocationCapability,
 		locationCapability:           cfg.LocationCapability,
 		supportsConcurrentConnection: cfg.SupportsConcurrentConnection,
-		failSafeMaxSeconds:           cfg.FailSafeMaxSeconds,
+		failSafeMaxSeconds:           cfg.FailSafeExpiryLengthSeconds,
 		clock:                        clock.Or(cfg.Clock),
-		cumulativeFailSafeMaxSec:     cfg.CumulativeFailSafeMaxSeconds,
+		cumulativeFailSafeMaxSec:     cfg.MaxCumulativeFailsafeSeconds,
 		failSafeCtx:                  cfg.FailSafeContext,
 	}
 	cfg.FailSafeContext.BindFailSafe(&FailSafeControl{state: g, g: g})
@@ -770,7 +770,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		}
 		return ArmFailSafeResponse{ErrorCode: CommissioningErrorOK}, nil
 	}
-	// ExpiryLengthSeconds is not bounded by FailSafeMaxSeconds: matter.js
+	// ExpiryLengthSeconds is not bounded by FailSafeExpiryLengthSeconds: matter.js
 	// arms or extends with the value as sent
 	// (GeneralCommissioningServer.ts:90-95, :101-107) and chip arms it
 	// as given (GeneralCommissioningCluster.cpp:439-441 at 6170af84,

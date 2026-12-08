@@ -20,7 +20,7 @@ import (
 // R2-P6-par-1020).
 func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	v0 := gc.MatterDataVersion()
 	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
@@ -49,7 +49,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 // as it is (review II, R2-P6-fsm-1017).
 func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 // N-findev-4).
 func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
 	if _, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 func TestSetCurrentFabricWhileDisarmedStampsNothing(t *testing.T) {
 	t.Parallel()
 	var got core.FailSafeExpiry
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600})
 	gc.SetOnFailSafeExpiryForTest(func(_ context.Context, e core.FailSafeExpiry) { got = e })
 	gc.Ctl().SetCurrentFabric(3)
 	if fabric, armed := gc.FailSafeFabric(); armed || fabric != 0 {

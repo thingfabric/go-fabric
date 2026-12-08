@@ -43,8 +43,8 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 	}
 	f.gc = newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           core.RegulatoryIndoor,
-		FailSafeMaxSeconds:           maxSeconds,
-		CumulativeFailSafeMaxSeconds: cumulativeSeconds,
+		FailSafeExpiryLengthSeconds:  maxSeconds,
+		MaxCumulativeFailsafeSeconds: cumulativeSeconds,
 		Clock:                        f.clk,
 		FailSafeContext:              core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { f.expired <- uint8(idx) }),
 	})

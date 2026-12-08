@@ -76,7 +76,7 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 	r.b, nw = newStartedBridgeNet(t)
 	r.b.AttachACLLister(endpoint.UnenforcedACL{})
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: r.clk,
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
 	r.gc = gc
 	r.fs = gcRole.Control()

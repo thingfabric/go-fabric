@@ -30,7 +30,7 @@ import (
 // starts in its constructor (packages/protocol/src/common/FailsafeTimer.ts:33-35).
 func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 	t.Parallel()
-	const limit = 900 * time.Second // GeneralCommissioningConfig's default CumulativeFailSafeMaxSeconds
+	const limit = 900 * time.Second // GeneralCommissioningConfig's default MaxCumulativeFailsafeSeconds
 	t.Run("a chain of PASE auto-arms", func(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))

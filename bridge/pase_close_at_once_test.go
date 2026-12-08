@@ -134,7 +134,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		})
 		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
+			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600,
 		})
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 

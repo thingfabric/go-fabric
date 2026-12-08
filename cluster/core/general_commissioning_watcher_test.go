@@ -38,9 +38,9 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 900,
-			Clock:              clk,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 900,
+			Clock:                       clk,
 		})
 		var fired atomic.Int32
 		gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { fired.Add(1) })

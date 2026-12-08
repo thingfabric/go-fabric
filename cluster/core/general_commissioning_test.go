@@ -108,25 +108,25 @@ func TestGencomm_InvalidLocationCapability(t *testing.T) {
 
 func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	t.Parallel()
-	// CumulativeFailSafeMaxSeconds < FailSafeMaxSeconds is a construction
+	// MaxCumulativeFailsafeSeconds < FailSafeExpiryLengthSeconds is a construction
 	// error, as chip static_asserts the pair
 	// (GeneralCommissioningCluster.cpp:186 at 6170af84); it used to be
 	// raised silently. The defaults count: 1200 against the default
 	// cumulative 900 is refused too.
 	for _, cfg := range []core.GeneralCommissioningConfig{
-		{FailSafeMaxSeconds: 600, CumulativeFailSafeMaxSeconds: 100},
-		{FailSafeMaxSeconds: 1200},
-		{CumulativeFailSafeMaxSeconds: 59},
+		{FailSafeExpiryLengthSeconds: 600, MaxCumulativeFailsafeSeconds: 100},
+		{FailSafeExpiryLengthSeconds: 1200},
+		{MaxCumulativeFailsafeSeconds: 59},
 	} {
 		cfg.LocationCapability = core.RegulatoryIndoor
 		cfg.FailSafeContext = core.NewTestFailSafe()
 		if gc, err := core.NewGeneralCommissioning(cfg); !errors.Is(err, core.ErrFailSafeLimitsContradict) || gc != nil {
 			t.Errorf("NewGeneralCommissioning(%d/%d) = %v, %v; want ErrFailSafeLimitsContradict",
-				cfg.FailSafeMaxSeconds, cfg.CumulativeFailSafeMaxSeconds, gc, err)
+				cfg.FailSafeExpiryLengthSeconds, cfg.MaxCumulativeFailsafeSeconds, gc, err)
 		}
 	}
 	// Equal is accepted.
-	newGencomm(t, core.GeneralCommissioningConfig{FailSafeMaxSeconds: 900, CumulativeFailSafeMaxSeconds: 900})
+	newGencomm(t, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 900, MaxCumulativeFailsafeSeconds: 900})
 }
 
 // ---- Read all initial attributes ----
@@ -136,8 +136,8 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           core.RegulatoryIndoor,
 		SupportsConcurrentConnection: true,
-		FailSafeMaxSeconds:           600,
-		CumulativeFailSafeMaxSeconds: 1200,
+		FailSafeExpiryLengthSeconds:  600,
+		MaxCumulativeFailsafeSeconds: 1200,
 	})
 
 	v, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // Breadcrumb
@@ -261,8 +261,8 @@ func TestGencomm_ArmFailSafe_Disarm(t *testing.T) {
 func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 0})
@@ -279,7 +279,7 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 }
 
 // TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit: an
-// ExpiryLengthSeconds above FailSafeMaxSeconds arms, as matter.js arms or
+// ExpiryLengthSeconds above FailSafeExpiryLengthSeconds arms, as matter.js arms or
 // extends with the value as sent (GeneralCommissioningServer.ts:89-106 at
 // db021da0) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
 // at 6170af84); the cumulative limit's own timer ends the window
@@ -290,8 +290,8 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           core.RegulatoryIndoor,
-		FailSafeMaxSeconds:           900,
-		CumulativeFailSafeMaxSeconds: 1000,
+		FailSafeExpiryLengthSeconds:  900,
+		MaxCumulativeFailsafeSeconds: 1000,
 		Clock:                        clk,
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
@@ -315,8 +315,8 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 func TestGencomm_ArmFailSafe_SetsBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 77})
@@ -335,8 +335,8 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		called := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 				called <- uint8(idx)
 			}),
@@ -373,8 +373,8 @@ func TestGencomm_ArmFailSafe_DisarmFiresRevertHook(t *testing.T) {
 	called := make(chan uint8, 1)
 
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			called <- uint8(idx)
 		}),
@@ -416,8 +416,8 @@ func TestGencomm_ArmFailSafe_DisarmUnarmedDoesNotFireHook(t *testing.T) {
 	t.Parallel()
 	called := make(chan uint8, 1)
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			called <- uint8(idx)
 		}),
@@ -446,8 +446,8 @@ func TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook(t *testing.T) {
 		override := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 				original <- uint8(idx)
 			}),
@@ -484,8 +484,8 @@ func TestGencomm_SetOnFailSafeExpired_NilAtConstruction(t *testing.T) {
 		fired := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 		})
 		gc.SetOnFailSafeExpiredForTest(func(_ context.Context, idx datatype.FabricIndex) {
 			fired <- uint8(idx)
@@ -506,8 +506,8 @@ func TestGencomm_SetOnFailSafeExpired_NilAtConstruction(t *testing.T) {
 func TestGencomm_ArmFailSafe_ReArm_ExtendsWindow(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	// First arm.
@@ -540,8 +540,8 @@ func TestGencomm_ArmFailSafe_FabricFromContext_HookArg(t *testing.T) {
 		called := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 				called <- uint8(idx)
 			}),
@@ -565,8 +565,8 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 		})
 		// Arm with a 1-second window.
 		_, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x00,
@@ -603,8 +603,8 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 
 	// Step 1: ArmFailSafe over Hub#1's CASE session (fabric 1).
@@ -644,8 +644,8 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 func TestGencomm_CommissioningComplete_RejectsWithoutReArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 
 	hub1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(1)})
@@ -675,8 +675,8 @@ func TestGencomm_CommissioningComplete_RejectsWithoutReArm(t *testing.T) {
 func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoorOutdoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoorOutdoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
@@ -700,8 +700,8 @@ func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeAccepted(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoorOutdoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoorOutdoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
@@ -719,8 +719,8 @@ func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeAccepted(t *testing.T) {
 func TestGencomm_SetRegulatoryConfig_ThreeCharCountryCode_ValueOutsideRange(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoorOutdoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoorOutdoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
@@ -738,8 +738,8 @@ func TestGencomm_SetRegulatoryConfig_ThreeCharCountryCode_ValueOutsideRange(t *t
 func TestGencomm_SetRegulatoryConfig_ValueAboveMax_OutsideRange(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoorOutdoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoorOutdoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02,
 		gencommdef.SetRegulatoryConfigRequest{
@@ -775,8 +775,8 @@ func TestGencomm_CommissioningComplete_NoFailSafe(t *testing.T) {
 func TestGencomm_CommissioningComplete_AfterArmFailSafe(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	// fabric=1 simulates a CASE session throughout commissioning.
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
@@ -804,8 +804,8 @@ func TestGencomm_CommissioningComplete_AfterArmFailSafe(t *testing.T) {
 func TestGencomm_CommissioningComplete_PASESession_Rejected(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	// Arm under fabric=1 (CASE) to get a valid fail-safe window.
 	armCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
@@ -834,8 +834,8 @@ func TestGencomm_CommissioningComplete_PASESession_Rejected(t *testing.T) {
 func TestGencomm_CommissioningComplete_FabricMismatch_Rejected(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	// Arm under fabric=3.
 	armCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3})
@@ -862,8 +862,8 @@ func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
 	// `this.state.breadcrumb = BigInt(0)` on success.
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 
@@ -921,8 +921,8 @@ func TestGencomm_Reportable(t *testing.T) {
 func TestGencomm_Concurrent_Race(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var wg sync.WaitGroup
@@ -966,8 +966,8 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           core.RegulatoryIndoorOutdoor,
-		FailSafeMaxSeconds:           900,
-		CumulativeFailSafeMaxSeconds: 900,
+		FailSafeExpiryLengthSeconds:  900,
+		MaxCumulativeFailsafeSeconds: 900,
 	})
 	ctx := context.Background()
 	// Explicitly arm with 900 s.
@@ -1068,8 +1068,8 @@ func TestGencomm_ArmFailSafeFor_ZeroSecondsDisarmsWithoutFiringHook(t *testing.T
 	synctest.Test(t, func(t *testing.T) {
 		var fired atomic.Int32
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, _ datatype.FabricIndex) {
 				fired.Add(1)
 			}),
@@ -1105,8 +1105,8 @@ func TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var reentries atomic.Int32
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor,
-			FailSafeMaxSeconds: 600,
+			LocationCapability:          core.RegulatoryIndoor,
+			FailSafeExpiryLengthSeconds: 600,
 		})
 		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, _ datatype.FabricIndex) {
 			// Mirror bridge.RevokeWindow, which disarms via ArmFailSafeFor(0)
@@ -1242,8 +1242,8 @@ func TestGencomm_ArmFailSafe_HookRunsUnlocked(t *testing.T) {
 	t.Parallel()
 	done := make(chan bool, 1)
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 	})
 	gc.SetOnFailSafeStartingForTest(func(context.Context) []datatype.FabricIndex { done <- gc.FailSafeArmed(); return nil })
 	result := make(chan error, 1)
@@ -1342,9 +1342,9 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				fired := make(chan uint8, 1)
 				gc := newGencomm(t, core.GeneralCommissioningConfig{
-					LocationCapability: core.RegulatoryIndoor,
-					FailSafeMaxSeconds: 600,
-					FailSafeContext:    core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
+					LocationCapability:          core.RegulatoryIndoor,
+					FailSafeExpiryLengthSeconds: 600,
+					FailSafeContext:             core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
 				})
 				var mu sync.Mutex
 				var got [][]datatype.AttributeID
@@ -1405,9 +1405,9 @@ func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			fired := make(chan uint8, 1)
 			gc := newGencomm(t, core.GeneralCommissioningConfig{
-				LocationCapability: core.RegulatoryIndoor,
-				FailSafeMaxSeconds: 600,
-				FailSafeContext:    core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
+				LocationCapability:          core.RegulatoryIndoor,
+				FailSafeExpiryLengthSeconds: 600,
+				FailSafeContext:             core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
 			})
 			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 1, Breadcrumb: 7}); err != nil {
@@ -1431,9 +1431,9 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
-		Clock:              clk,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
+		Clock:                       clk,
 	})
 	reset := make(chan struct{}, 1)
 	defer gc.OnAttributeChange(func(c contract.Change) {

@@ -46,7 +46,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Helper()
 		r := &rig{clk: clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))}
 		r.gc = newGencomm(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900, Clock: r.clk,
+			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900, Clock: r.clk,
 		})
 		note := func(what string) {
 			r.mu.Lock()

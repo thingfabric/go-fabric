@@ -31,7 +31,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 		for _, windowFirst := range []bool{true, false} {
 			b := newStartedBridge(t)
 			gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-				LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
+				LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600,
 			})
 			w := NewDisarmedWindowForTest()
 			if windowFirst {

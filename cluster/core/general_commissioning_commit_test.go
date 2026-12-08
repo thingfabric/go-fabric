@@ -53,10 +53,10 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 ) failSafeRig {
 	t.Helper()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 900,
-		Settings:           settings,
-		Clock:              clk,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 900,
+		Settings:                    settings,
+		Clock:                       clk,
 	})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
 		Store:            st,

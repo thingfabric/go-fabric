@@ -57,7 +57,7 @@ type attemptRig struct {
 func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	t.Helper()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900,
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900,
 	})
 	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: gc.FailSafeArmed})
 	if err != nil {

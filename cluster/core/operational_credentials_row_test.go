@@ -258,11 +258,11 @@ type rowRig struct {
 func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *rowRig {
 	t.Helper()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 900,
-		Settings:           st,
-		TermsAndConditions: tc,
-		Clock:              clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)),
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 900,
+		Settings:                    st,
+		TermsAndConditions:          tc,
+		Clock:                       clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)),
 	})
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
 		Store:            st,
