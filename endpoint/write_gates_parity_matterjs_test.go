@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 const (
@@ -62,7 +61,7 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 		{"wildcard endpoint", []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, im.StatusInvalidAction, nil, 0},
 	} {
 		srv := onTimeServer()
-		d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+		d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 		resp := im.HandleWriteRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: c.writes})
 		if resp.Status != c.wantStatus {
 			t.Errorf("%s: interaction status %v, want %v", c.name, resp.Status, c.wantStatus)
@@ -102,7 +101,7 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 		{"timed attribute, timed, wildcard endpoint", caseCtx(true), []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}, im.StatusInvalidAction, nil},
 	} {
 		srv := onTimeServer()
-		d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+		d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 		d.timedWrite = &timedWriteTable{isTimed: func(c datatype.ClusterID, a datatype.AttributeID) bool {
 			return c == datatype.ClusterID(gateOnOff) && a == datatype.AttributeID(gateOnTime)
 		}}
@@ -120,7 +119,7 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 	// interaction, nothing written for it.
 	srv := onTimeServer()
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{groupEntry(1, store.PrivilegeManage, nil, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, contract.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, FabricFiltered: true})
 	if st := im.HandleGroupWriteRequest(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}}); st != im.StatusInvalidAction || srv.writes != 0 {
 		t.Errorf("group: status %v after %d writes, want INVALID_ACTION after none", st, srv.writes)
@@ -159,7 +158,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 		{"concrete, local node id 0: compared as any other", caseCtx(false), onNode(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), datatype.NodeID(other)), []im.StatusCode{im.StatusUnsupportedNode}, 0},
 	} {
 		srv := onTimeServer()
-		d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+		d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 		resp := im.HandleWriteRequest(c.ctx, d, contract.SubjectOf(c.ctx), im.WriteRequest{Writes: []im.AttributeWrite{writeOf(c.path, uint16(7))}})
 		if len(resp.Responses) != len(c.want) {
 			t.Errorf("%s: responses %+v, want %v", c.name, resp.Responses, c.want)
@@ -178,7 +177,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 	// A group write takes the wildcard path: dropped without a status.
 	srv := onTimeServer()
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{groupEntry(1, store.PrivilegeManage, nil, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, contract.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, LocalNodeID: datatype.NodeID(local), FabricFiltered: true})
 	if st := im.HandleGroupWriteRequest(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(onNode(wildcard, datatype.NodeID(other)), uint16(7))}}); st != im.StatusSuccess || srv.writes != 0 {
 		t.Errorf("group, another node: status %v after %d writes, want Success after none", st, srv.writes)
@@ -198,7 +197,7 @@ func TestWriteAppendToNonListParity(t *testing.T) {
 	}
 	const listAttr = uint32(0x4005)
 	srv := &gateServer{id: gateOnOff, attrs: []datatype.AttributeID{datatype.AttributeID(gateOnTime), datatype.AttributeID(listAttr)}, vals: map[datatype.AttributeID]any{datatype.AttributeID(gateOnTime): uint16(0), datatype.AttributeID(listAttr): []uint16{1}}}
-	d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+	d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 	resp := im.HandleWriteRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: []im.AttributeWrite{
 		writeOf(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime)), uint16(7)),
 		writeOf(add(concreteAttrPath(2, datatype.ClusterID(gateOnOff), datatype.AttributeID(gateOnTime))), []uint16{9}),

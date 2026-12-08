@@ -217,6 +217,10 @@ type ClusterDataVersion interface {
 const (
 	// PrivilegeView reads (1).
 	PrivilegeView = 1
+	// PrivilegeProxyView reads as a proxy (2): it brings View and stands
+	// beside the hierarchy — Operate, Manage and Administer do not bring it.
+	// An access control entry may grant it ([ACLEntry]).
+	PrivilegeProxyView = 2
 	// PrivilegeOperate writes and invokes what an operator may (3).
 	PrivilegeOperate = 3
 	// PrivilegeManage writes and invokes what configures the device (4).

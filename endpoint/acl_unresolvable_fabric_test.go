@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // emptyACLLister lists nothing. What matters is that it is non-nil: a host
@@ -20,7 +19,7 @@ import (
 // fails closed without one for its own reasons.
 type emptyACLLister struct{}
 
-func (emptyACLLister) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (emptyACLLister) ListACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	return nil, nil
 }
 

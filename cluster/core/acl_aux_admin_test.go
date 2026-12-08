@@ -11,21 +11,20 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	mstore "thingfabric.dev/go-fabric/store"
 )
 
 // deferAuxSource is an auxiliary ACL source whose entries a test sets and
 // whose change it signals.
 type deferAuxSource struct {
 	mu      sync.Mutex
-	entries []mstore.ACLEntry
+	entries []contract.ACLEntry
 	fn      func(context.Context, datatype.FabricIndex)
 }
 
-func (s *deferAuxSource) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]mstore.ACLEntry, error) {
+func (s *deferAuxSource) AuxiliaryACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]mstore.ACLEntry(nil), s.entries...), nil
+	return append([]contract.ACLEntry(nil), s.entries...), nil
 }
 
 func (s *deferAuxSource) Fabrics(context.Context) ([]datatype.FabricIndex, error) {
@@ -40,7 +39,7 @@ func (s *deferAuxSource) OnGroupcastChanged(fn func(context.Context, datatype.Fa
 
 func (s *deferAuxSource) add(ctx context.Context, fabric datatype.FabricIndex, signal bool) {
 	s.mu.Lock()
-	s.entries = append(s.entries, mstore.ACLEntry{FabricIndex: fabric, Privilege: mstore.PrivilegeView, AuthMode: mstore.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
+	s.entries = append(s.entries, contract.ACLEntry{FabricIndex: fabric, Privilege: contract.PrivilegeView, AuthMode: contract.AuthModeGroup, Subjects: []uint64{uint64(fabric)}})
 	fn := s.fn
 	s.mu.Unlock()
 	if signal {

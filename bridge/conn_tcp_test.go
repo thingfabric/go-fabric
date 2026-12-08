@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -56,7 +57,7 @@ func newConnHarness(t *testing.T, cfg Config) *tcpHarness {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	b.AttachACLLister(st)
+	b.AttachACLLister(core.StoredACL{Store: st})
 	ack := mrp.NewAckTracker(20 * time.Millisecond)
 	b.AttachAckTracker(ack)
 	reg := &fakeSessionRegistry{closedSig: make(chan uint16, 16)}

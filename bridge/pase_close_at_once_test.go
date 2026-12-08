@@ -26,7 +26,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -40,12 +39,12 @@ type caseAdministerACL struct {
 	subject uint64
 }
 
-func (a caseAdministerACL) ListACL(_ context.Context, fabric datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (a caseAdministerACL) ListACL(_ context.Context, fabric datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if fabric != a.fabric {
 		return nil, nil
 	}
-	return []store.ACLEntry{{
-		FabricIndex: a.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+	return []contract.ACLEntry{{
+		FabricIndex: a.fabric, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE,
 		Subjects: []uint64{a.subject},
 	}}, nil
 }

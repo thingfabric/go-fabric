@@ -87,7 +87,7 @@ func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Net
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	mustAttachRoot(t, b, []contract.ClusterServer{ac})
-	b.AttachACLLister(fake)
+	b.AttachACLLister(core.StoredACL{Store: fake})
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
 	}

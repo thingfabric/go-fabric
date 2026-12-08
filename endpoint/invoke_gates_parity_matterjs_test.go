@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // gateServer keeps one value per attribute and counts the commands it runs.
@@ -62,10 +61,10 @@ func (s gateSource) MatterClusterServers() []contract.ClusterServer { return s.s
 
 // gateDispatcher is a topology with endpoint 2 serving srvs, behind an ACL
 // that grants fabric 1's CASE subjects priv.
-func gateDispatcher(t *testing.T, priv store.Privilege, srvs ...contract.ClusterServer) *TopologyDispatcher {
+func gateDispatcher(t *testing.T, priv uint8, srvs ...contract.ClusterServer) *TopologyDispatcher {
 	t.Helper()
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: srvs}}))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, priv, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, priv, nil)}})
 	return d
 }
 
@@ -108,7 +107,7 @@ func TestInvokeExistenceBeforeFlagGatesParity(t *testing.T) {
 		keySetRead       = uint32(0x01)
 	)
 	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}
-	d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+	d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 	for _, c := range []struct {
 		name string
 		ctx  context.Context
@@ -144,7 +143,7 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 	inv := im.CommandInvocation{Path: wild, DecodeStatus: im.StatusInvalidCommand, CommandRef: 4, HasCommandRef: true}
 
 	srv := &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}}
-	d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+	d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 	resp := im.HandleInvokeRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.InvokeRequest{Invokes: []im.CommandInvocation{inv}})
 	if len(resp.Responses) != 1 {
 		t.Fatalf("responses %+v, want one", resp.Responses)
@@ -158,7 +157,7 @@ func TestWildcardInvokeUndecodableFieldsParity(t *testing.T) {
 	}
 
 	// No endpoint the session may invoke the command on: no status at all.
-	denied := gateDispatcher(t, store.PrivilegeView, &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}})
+	denied := gateDispatcher(t, contract.PrivilegeView, &gateServer{id: onOff, attrs: []datatype.AttributeID{0x0000}, vals: map[datatype.AttributeID]any{}})
 	if resp := im.HandleInvokeRequest(caseCtx(false), denied, contract.SubjectOf(caseCtx(false)), im.InvokeRequest{Invokes: []im.CommandInvocation{inv}}); len(resp.Responses) != 0 {
 		t.Errorf("denied everywhere: responses %+v, want none", resp.Responses)
 	}

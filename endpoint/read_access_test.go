@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // fencedServer serves attributes 0 and 1 and admits a request's read of
@@ -58,7 +57,7 @@ func TestReadAccessDeclarerIsAskedBeforeTheRead(t *testing.T) {
 	t.Parallel()
 	srv := &fencedServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(2, store.PrivilegeAdminister, nil), caseEntry(1, store.PrivilegeAdminister, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, contract.PrivilegeAdminister, nil), caseEntry(1, contract.PrivilegeAdminister, nil)}})
 	fabric2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222, FabricFiltered: true})
 	fabric1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	concrete := concreteAttrPath(2, 0xFFF1FC05, 1)

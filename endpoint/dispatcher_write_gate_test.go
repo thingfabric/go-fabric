@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // recordingServer records every attribute ID passed to MatterWrite so a
@@ -305,7 +304,7 @@ func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 		&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{a}}},
 		&Endpoint{ID: 3, Source: gateSource{srvs: []contract.ClusterServer{b}}},
 	))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{groupEntry(1, store.PrivilegeManage, nil, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, contract.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}, FabricFiltered: true})
 	replace := im.ConcreteAttributePath{Cluster: datatype.ClusterID(cl), Attribute: datatype.AttributeID(listAttr), HasCluster: true, HasAttribute: true}
 	add := replace

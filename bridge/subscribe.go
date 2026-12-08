@@ -31,7 +31,6 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -749,19 +748,21 @@ func (b *Bridge) endIfSubjectReadsNothing(ctx context.Context, dispatcher im.Dis
 }
 
 // subjectAccess is what [Bridge.subjectReadsNothing] remembers of one
-// subscription between its reports.
+// subscription between its reports. The remembered ACLs are compared by
+// the entries' content, not by the stored rows' ids: a rewrite with the
+// same content is the same ACL (#713).
 type subjectAccess struct {
 	mu sync.Mutex
 	// passed: the subject last read a path of the subscription under
 	// passedACL, the fabric's entries, and the served topology passedGen.
 	passed    bool
-	passedACL []store.ACLEntry
+	passedACL []contract.ACLEntry
 	passedGen uint64
 	// refused: a first observation found every path refused under
 	// refusedACL, the paths the node served then fingerprinted by
 	// refusedServed; a second one under the same ends the subscription.
 	refused       bool
-	refusedACL    []store.ACLEntry
+	refusedACL    []contract.ACLEntry
 	refusedServed [sha256.Size]byte
 }
 
@@ -969,14 +970,14 @@ func notServed(st im.StatusCode) bool {
 // context by [withPinnedACL].
 type pinnedACL struct {
 	fabricIndex datatype.FabricIndex
-	entries     []store.ACLEntry
+	entries     []contract.ACLEntry
 }
 
 type pinnedACLKey struct{}
 
 // withPinnedACL has every access check made under ctx judge fabricIndex
 // against entries instead of reading the ACL source again.
-func withPinnedACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) context.Context {
+func withPinnedACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []contract.ACLEntry) context.Context {
 	return context.WithValue(ctx, pinnedACLKey{}, pinnedACL{fabricIndex: fabricIndex, entries: entries})
 }
 
@@ -985,7 +986,7 @@ func withPinnedACL(ctx context.Context, fabricIndex datatype.FabricIndex, entrie
 // fabric asked for ([withPinnedACL]).
 type pinnedACLSource struct{ inner endpointpkg.ACLLister }
 
-func (s pinnedACLSource) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (s pinnedACLSource) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if pin, ok := ctx.Value(pinnedACLKey{}).(pinnedACL); ok && pin.fabricIndex == fabricIndex {
 		return pin.entries, nil
 	}

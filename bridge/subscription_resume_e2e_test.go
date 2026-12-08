@@ -577,7 +577,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 		t.Fatal(err)
 	}
 	mustAttachRoot(t, br, append([]contract.ClusterServer{ac}, extra...))
-	br.AttachACLLister(acl)
+	br.AttachACLLister(core.StoredACL{Store: acl})
 	sessions := operational.NewManager(nopResumptionStore{})
 	br.AttachSessionLookup(NewOperationalSessionLookup(func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)

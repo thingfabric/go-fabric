@@ -13,13 +13,12 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // noGrantACL is an ACL source without entries: every request is denied.
 type noGrantACL struct{}
 
-func (noGrantACL) ListACL(context.Context, datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (noGrantACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	return nil, nil
 }
 

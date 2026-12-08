@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // readsNothingSubject is the CASE subject of the subscriptions below.
@@ -61,25 +60,25 @@ func (*countingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (an
 // whose reads fail once failAfter reads were answered (0: never).
 type switchableACL struct {
 	mu        sync.Mutex
-	entries   []store.ACLEntry
+	entries   []contract.ACLEntry
 	reads     int
 	failAfter int
 }
 
-func (s *switchableACL) set(entries ...store.ACLEntry) {
+func (s *switchableACL) set(entries ...contract.ACLEntry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.entries = entries
 }
 
-func (s *switchableACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (s *switchableACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reads++
 	if s.failAfter > 0 && s.reads > s.failAfter {
 		return nil, errors.New("test: the ACL cannot be read")
 	}
-	var out []store.ACLEntry
+	var out []contract.ACLEntry
 	for _, e := range s.entries {
 		if e.FabricIndex == fabricIndex {
 			out = append(out, e)
@@ -89,17 +88,17 @@ func (s *switchableACL) ListACL(_ context.Context, fabricIndex datatype.FabricIn
 }
 
 // viewEntry grants the test's subject View on fabric 1, on targets.
-func viewEntry(targets ...store.ACLTarget) store.ACLEntry {
-	return store.ACLEntry{
-		FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE,
+func viewEntry(targets ...contract.ACLTarget) contract.ACLEntry {
+	return contract.ACLEntry{
+		FabricIndex: 1, Privilege: contract.PrivilegeView, AuthMode: contract.AuthModeCASE,
 		Subjects: []uint64{readsNothingSubject}, Targets: targets,
 	}
 }
 
 // otherAdminEntry grants Administer on fabric 1 to another subject only.
-func otherAdminEntry(subject uint64) store.ACLEntry {
-	return store.ACLEntry{
-		FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+func otherAdminEntry(subject uint64) contract.ACLEntry {
+	return contract.ACLEntry{
+		FabricIndex: 1, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE,
 		Subjects: []uint64{subject},
 	}
 }
@@ -162,7 +161,7 @@ func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		deviceType := datatype.DeviceTypeID(0x0100)
 		acl := &switchableACL{}
-		acl.set(viewEntry(store.ACLTarget{DeviceType: &deviceType}))
+		acl.set(viewEntry(contract.ACLTarget{DeviceType: &deviceType}))
 		b := readsNothingBridge(t, acl, &countingOnOff{})
 		gone := rootOnOffPath()
 		gone.Endpoint = 9
@@ -337,7 +336,7 @@ type closingACL struct {
 	close func()
 }
 
-func (c *closingACL) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
+func (c *closingACL) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]contract.ACLEntry, error) {
 	if c.close != nil {
 		c.close()
 	}

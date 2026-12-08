@@ -102,7 +102,7 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	heard := threadChangeListener(t, a)
 	// The node's own Operate entry, as node/local_acl.go appends it.
 	v0 := a.MatterDataVersion()
-	if added, err := a.EnsureEntry(ctx, store.ACLEntry{FabricIndex: f, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE}); err != nil || !added {
+	if added, err := a.EnsureEntry(ctx, contract.ACLEntry{FabricIndex: f, Privilege: contract.PrivilegeOperate, AuthMode: contract.AuthModeCASE}); err != nil || !added {
 		t.Fatalf("EnsureEntry = %v, %v; want the entry stored", added, err)
 	}
 	if a.MatterDataVersion() == v0 {

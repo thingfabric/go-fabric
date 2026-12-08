@@ -98,7 +98,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 			t.Fatal(err)
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{ac, srv})
-		b.AttachACLLister(acl)
+		b.AttachACLLister(core.StoredACL{Store: acl})
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}

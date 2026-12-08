@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // answeringServer is a server of cluster id whose every command answers
@@ -59,7 +58,7 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}
-			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
+			d := gateDispatcher(t, contract.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
 			req := opcredsdef.CertificateChainRequestRequest{CertificateType: 1}

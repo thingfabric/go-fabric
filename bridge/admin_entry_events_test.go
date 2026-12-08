@@ -14,13 +14,12 @@ import (
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
 var (
-	_ AdminEntrySource   = (*core.OperationalCredentials)(nil)
-	_ AdminEntryReporter = (*core.AccessControl)(nil)
+	_ contract.AdminEntrySource   = (*core.OperationalCredentials)(nil)
+	_ contract.AdminEntryReporter = (*core.AccessControl)(nil)
 )
 
 // eventSpy records the events a server emits.
@@ -42,16 +41,16 @@ func (s *eventSpy) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.C
 // bridge wires recorded, so the test can run what AddNOC runs.
 type recordingOpcreds struct {
 	*core.OperationalCredentials
-	hook func(entry store.ACLEntry)
+	hook func(entry contract.ACLEntry)
 }
 
-func (o *recordingOpcreds) OnAdminEntryInstalled(fn func(entry store.ACLEntry)) (stop func()) {
+func (o *recordingOpcreds) OnAdminEntryInstalled(fn func(entry contract.ACLEntry)) (stop func()) {
 	o.hook = fn
 	return o.OperationalCredentials.OnAdminEntryInstalled(fn)
 }
 
 // opcredsWithoutHook serves OperationalCredentials without
-// [AdminEntrySource].
+// [contract.AdminEntrySource].
 type opcredsWithoutHook struct{ bareGeneralCommissioning }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -93,7 +92,7 @@ func TestAttachRootClustersConnectsTheAdminEntry(t *testing.T) {
 		t.Fatal("AttachRootClusters did not connect OperationalCredentials to AccessControl")
 	}
 	before := ac.MatterDataVersion()
-	rec.hook(store.ACLEntry{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1234}})
+	rec.hook(contract.ACLEntry{FabricIndex: 1, Privilege: contract.PrivilegeAdminister, AuthMode: contract.AuthModeCASE, Subjects: []uint64{0x1234}})
 	if ac.MatterDataVersion() == before {
 		t.Error("AccessControl's DataVersion did not move for the installed Administer entry")
 	}

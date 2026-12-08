@@ -326,7 +326,7 @@ func privilegeEnforcementCtx() context.Context {
 func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeOperate, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeOperate, nil)}})
 
 	req := im.WriteRequest{
 		Writes: []im.AttributeWrite{
@@ -354,7 +354,7 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeOperate, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeOperate, nil)}})
 
 	req := im.InvokeRequest{
 		Invokes: []im.CommandInvocation{
@@ -380,7 +380,7 @@ func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
 func TestHandleWriteRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
 
 	req := im.WriteRequest{
 		Writes: []im.AttributeWrite{
@@ -402,7 +402,7 @@ func TestHandleWriteRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 func TestHandleInvokeRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeAdminister, nil)}})
 
 	req := im.InvokeRequest{
 		Invokes: []im.CommandInvocation{
@@ -429,7 +429,7 @@ func TestHandleInvokeRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeOperate, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeOperate, nil)}})
 
 	req := im.WriteRequest{
 		Writes: []im.AttributeWrite{
@@ -471,7 +471,7 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
 	d := NewTopologyDispatcher(topo)
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeOperate, nil)}})
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, contract.PrivilegeOperate, nil)}})
 
 	// Wildcard attribute: endpoint + cluster named, attribute omitted.
 	wildcardAttr := im.ConcreteAttributePath{
@@ -521,8 +521,8 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 	}
 	d := NewTopologyDispatcher(topo)
 	onlyRoot := datatype.EndpointNumber(0)
-	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{
-		caseEntry(1, store.PrivilegeOperate, []store.ACLTarget{{Endpoint: &onlyRoot}}),
+	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{
+		caseEntry(1, contract.PrivilegeOperate, []contract.ACLTarget{{Endpoint: &onlyRoot}}),
 	}})
 
 	// Wildcard endpoint, concrete cluster + attribute (Thermostat
