@@ -4,6 +4,9 @@
 package contract_test
 
 import (
+	"errors"
+	"fmt"
+	"hash/fnv"
 	"sync"
 	"testing"
 
@@ -92,6 +95,9 @@ func TestBuiltinMeasurementKindsAnswerUnchanged(t *testing.T) {
 	}
 }
 
+// noServers is a Materialize that builds nothing.
+func noServers(any, contract.MeasurementContext) []contract.ClusterServer { return nil }
+
 // TestRegisterMeasurementKindIsAnsweredByBothLookups verifies that a
 // host-registered kind is indistinguishable from a built-in at every
 // lookup, which is the whole point of opening the set.
@@ -102,9 +108,12 @@ func TestRegisterMeasurementKindIsAnsweredByBothLookups(t *testing.T) {
 		Name:        "Soil Moisture",
 		DeviceType:  0x0307,
 		ClusterID:   0x0405,
-		Materialize: func(any, contract.MeasurementContext) []contract.ClusterServer { return nil },
+		Materialize: noServers,
 	}
-	class := contract.RegisterMeasurementKind(want)
+	class, err := contract.RegisterMeasurementKind("dev.thingfabric.test.lookups", want)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if class <= contract.MeasurementSoilMoisture {
 		t.Fatalf("RegisterMeasurementKind returned %d, want a class above the built-in range", class)
@@ -124,37 +133,54 @@ func TestRegisterMeasurementKindIsAnsweredByBothLookups(t *testing.T) {
 	}
 }
 
-// TestRegisterMeasurementKindDuplicateMintsASecondClass holds the
-// documented duplicate behaviour: an equal descriptor registered twice
-// yields two distinct classes that answer alike, rather than one shared
-// class or an error.
-func TestRegisterMeasurementKindDuplicateMintsASecondClass(t *testing.T) {
+// TestRegisterMeasurementKindClassIsStable holds review finding 30: the
+// class follows from the host's identifier alone — the documented
+// derivation, FNV-1a 32 of the identifier, low 30 bits, bit 30 set — so a
+// persisted class names the same kind whatever the registration order.
+// The expected value is computed here from the documentation, not read
+// back from the registry.
+func TestRegisterMeasurementKindClassIsStable(t *testing.T) {
 	t.Parallel()
 
-	kind := contract.MeasurementKind{
-		Name:        "Noise Level",
-		DeviceType:  0x002C,
-		ClusterID:   0x040D,
-		Materialize: func(any, contract.MeasurementContext) []contract.ClusterServer { return nil },
+	const id = "dev.thingfabric.test.stable"
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(id))
+	want := contract.MeasurementClass(1<<30 | int(h.Sum32()&(1<<30-1)))
+	class, err := contract.RegisterMeasurementKind(id, contract.MeasurementKind{Name: "Stable", Materialize: noServers})
+	if err != nil || class != want {
+		t.Fatalf("RegisterMeasurementKind(%q) = %d, %v; want %d, nil", id, class, err, want)
 	}
-	first := contract.RegisterMeasurementKind(kind)
-	second := contract.RegisterMeasurementKind(kind)
+}
 
-	if first == second {
-		t.Fatalf("duplicate registration returned the same class %d; the documented behaviour is a fresh class per call", first)
+// TestRegisterMeasurementKindRefusesADuplicateOrEmptyID holds review
+// finding 30: a second registration under one identifier and an empty
+// identifier are refused, and the refusal changes nothing.
+func TestRegisterMeasurementKindRefusesADuplicateOrEmptyID(t *testing.T) {
+	t.Parallel()
+
+	const id = "dev.thingfabric.test.duplicate"
+	first := contract.MeasurementKind{Name: "First", ClusterID: 0x040D, Materialize: noServers}
+	class, err := contract.RegisterMeasurementKind(id, first)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, class := range []contract.MeasurementClass{first, second} {
-		got, ok := contract.MeasurementKindFor(class)
-		if !ok || got.Name != kind.Name || got.DeviceType != kind.DeviceType || got.ClusterID != kind.ClusterID {
-			t.Errorf("MeasurementKindFor(%d) = %+v, %v; want %+v, true", class, got, ok, kind)
-		}
+	if _, err := contract.RegisterMeasurementKind(id, contract.MeasurementKind{Name: "Second", ClusterID: 0x042A, Materialize: noServers}); !errors.Is(err, contract.ErrMeasurementKind) {
+		t.Fatalf("a second registration under %q: %v, want ErrMeasurementKind", id, err)
+	}
+	if got, ok := contract.MeasurementKindFor(class); !ok || got.Name != first.Name || got.ClusterID != first.ClusterID {
+		t.Fatalf("MeasurementKindFor after a refused duplicate = %+v, %v; want the first kind", got, ok)
+	}
+	if _, err := contract.RegisterMeasurementKind("", first); !errors.Is(err, contract.ErrMeasurementKind) {
+		t.Fatalf("an empty identifier: %v, want ErrMeasurementKind", err)
 	}
 }
 
 // TestRegisterMeasurementKindConcurrent holds the documented
-// concurrency promise: registrations racing each other still get
-// distinct classes, each resolving to its own descriptor. Run under
-// -race it also covers the registry's locking.
+// concurrency promise: registrations racing each other under distinct
+// identifiers get distinct classes, each resolving to its own
+// descriptor, and racing registrations under one identifier leave
+// exactly one winner. Run under -race it also covers the registry's
+// locking.
 func TestRegisterMeasurementKindConcurrent(t *testing.T) {
 	t.Parallel()
 
@@ -164,18 +190,27 @@ func TestRegisterMeasurementKindConcurrent(t *testing.T) {
 		wg      sync.WaitGroup
 		mu      sync.Mutex
 		classes = make(map[contract.MeasurementClass]contract.MeasurementKind, registrations)
+		winners int
 	)
 	for i := range registrations {
 		wg.Go(func() {
 			kind := contract.MeasurementKind{
 				Name:        "Concurrent",
 				ClusterID:   datatype.ClusterID(0x1000 + i),
-				Materialize: func(any, contract.MeasurementContext) []contract.ClusterServer { return nil },
+				Materialize: noServers,
 			}
-			class := contract.RegisterMeasurementKind(kind)
+			class, err := contract.RegisterMeasurementKind(fmt.Sprintf("dev.thingfabric.test.concurrent.%d", i), kind)
+			_, shared := contract.RegisterMeasurementKind("dev.thingfabric.test.concurrent.shared", kind)
 			mu.Lock()
 			defer mu.Unlock()
+			if err != nil {
+				t.Error(err)
+				return
+			}
 			classes[class] = kind
+			if shared == nil {
+				winners++
+			}
 		})
 	}
 	wg.Wait()
@@ -187,6 +222,9 @@ func TestRegisterMeasurementKindConcurrent(t *testing.T) {
 		if got := contract.MeasurementClassClusterID(class); got != kind.ClusterID {
 			t.Errorf("MeasurementClassClusterID(%d) = 0x%04X, want 0x%04X", class, got, kind.ClusterID)
 		}
+	}
+	if winners != 1 {
+		t.Errorf("%d registrations under one identifier succeeded, want 1", winners)
 	}
 }
 
@@ -218,14 +256,17 @@ func TestUnregisteredMeasurementClassKeepsTheZeroFallback(t *testing.T) {
 func TestRegisterMeasurementKindRefusesAKindItCannotBuild(t *testing.T) {
 	t.Parallel()
 
-	defer func() {
-		if recover() == nil {
-			t.Fatal("RegisterMeasurementKind accepted a kind with no Materialize; it would advertise an exposure the bridge cannot deliver")
-		}
-	}()
-	contract.RegisterMeasurementKind(contract.MeasurementKind{
+	const id = "dev.thingfabric.test.unbuildable"
+	_, err := contract.RegisterMeasurementKind(id, contract.MeasurementKind{
 		Name:       "Unbuildable",
 		DeviceType: 0x0302,
 		ClusterID:  0x0402,
 	})
+	if !errors.Is(err, contract.ErrMeasurementKind) {
+		t.Fatalf("RegisterMeasurementKind accepted a kind with no Materialize (%v); it would advertise an exposure the bridge cannot deliver", err)
+	}
+	// The refusal registered nothing: the identifier is still free.
+	if _, err := contract.RegisterMeasurementKind(id, contract.MeasurementKind{Name: "Buildable", Materialize: noServers}); err != nil {
+		t.Fatalf("the identifier of a refused kind: %v", err)
+	}
 }

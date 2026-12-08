@@ -722,7 +722,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 303,
+    "line": 302,
     "citation": "CaseServer.ts:309",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "identifier": "InvalidParam",
@@ -731,7 +731,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 474,
+    "line": 473,
     "citation": "SessionManager.ts:205",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "db021da0",
@@ -2259,7 +2259,7 @@
   },
   {
     "file": "controller/client/registry_test.go",
-    "line": 302,
+    "line": 303,
     "citation": "CommissioningClient.ts:349-371",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "RemoveFabric",
@@ -2268,7 +2268,7 @@
   },
   {
     "file": "controller/client/registry_test.go",
-    "line": 359,
+    "line": 360,
     "citation": "CommissioningClient.ts:353-357",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "OperationalCredentials",
@@ -2333,7 +2333,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 212,
+    "line": 214,
     "citation": "ControllerCommissioner.ts:740-746",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "CommissionResult",
@@ -2342,7 +2342,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 456,
+    "line": 461,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -3120,7 +3120,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 141,
+    "line": 140,
     "citation": "FabricManager.ts:325-331",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "findFabricFromDestinationId",
@@ -3129,7 +3129,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1243,
+    "line": 1242,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3213,7 +3213,7 @@
   },
   {
     "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-    "line": 191,
+    "line": 187,
     "citation": "CertificatesTest.ts:494",
     "resolved": "packages/protocol/test/certificate/CertificatesTest.ts",
     "identifier": "caseAuthenticatedTags",
@@ -3249,7 +3249,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 543,
+    "line": 532,
     "citation": "OperationalBase.ts:92-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "db91886c",

@@ -4,6 +4,7 @@
 package controller
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"testing"
@@ -64,10 +65,37 @@ func TestTrustModes(t *testing.T) {
 			t.Fatalf("Trust(%v).AcceptsTestCertificates() = %v, want %v", tc.mode, !tc.test, tc.test)
 		}
 	}
-	if trust, err := Trust(attestation.None); trust != nil || err != nil {
-		t.Fatalf("Trust(None) = %v, %v; want no store", trust, err)
+	// None is the Unchecked store, read without the snapshot.
+	if trust, err := trustFrom(attestation.None, func() (*snapshot.Snapshot, error) {
+		t.Fatal("Trust(None) read the snapshot")
+		return nil, nil
+	}); trust != attestation.Unchecked() || err != nil {
+		t.Fatalf("Trust(None) = %v, %v; want attestation.Unchecked()", trust, err)
 	}
-	if _, err := Trust(attestation.TrustMode(99)); !errors.Is(err, ErrConfiguration) {
-		t.Fatalf("Trust(99): %v, want ErrConfiguration", err)
+	// An unset mode and one out of range are ErrConfiguration and no
+	// store: never the test roots, never the Unchecked store (K10).
+	var unset attestation.TrustMode
+	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99)} {
+		if trust, err := Trust(mode); !errors.Is(err, ErrConfiguration) || trust != nil {
+			t.Fatalf("Trust(%v) = %v, %v; want ErrConfiguration and no store", mode, trust, err)
+		}
+	}
+}
+
+// TestCheckRequiredTakesTheUncheckedStore (K10): a Config without a trust
+// store is ErrConfiguration; the store of None, which checks no chain, is
+// a named choice New accepts.
+func TestCheckRequiredTakesTheUncheckedStore(t *testing.T) {
+	t.Parallel()
+	db := &sql.DB{}
+	if err := checkRequired(&Config{DB: db}); !errors.Is(err, ErrConfiguration) {
+		t.Fatalf("no Attestation: %v, want ErrConfiguration", err)
+	}
+	none, err := Trust(attestation.None)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRequired(&Config{DB: db, Attestation: none}); err != nil {
+		t.Fatalf("Attestation = Trust(None): %v", err)
 	}
 }

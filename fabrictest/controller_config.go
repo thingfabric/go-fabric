@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller"
-	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -26,8 +25,8 @@ import (
 // counters (Clock), the site's logger, and a SQLite database of its own in
 // the site's directory (DB, closed with the site). opts gives the vendor
 // id, the label, the logger and the trust store (attestation.TestStore
-// when nil; NoAttestationStore has no meaning here, controller.New needs
-// a store); the fabric and node ids are controller.New's to draw.
+// when nil, attestation.Unchecked with NoAttestationStore); the fabric and
+// node ids are controller.New's to draw.
 // opts.Registry and opts.Observe have no counterpart in a
 // controller.Config, which takes the registry's node template only
 // (controller.Config.Node): ControllerConfig fails the test when either is
@@ -82,10 +81,7 @@ func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	if log == nil {
 		log = s.log
 	}
-	trust := opts.Attestation
-	if trust == nil {
-		trust = attestation.TestStore()
-	}
+	trust := trustStore(opts)
 	label := opts.Label
 	if label == "" {
 		label = "fabrictest"

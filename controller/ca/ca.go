@@ -392,7 +392,7 @@ func New(cfg Config) (*CA, error) {
 // authorityKeyIdentifier is checked against the root's
 // subjectKeyIdentifier (matter.js Noc.ts:174-188 at db91886c).
 func (c *CA) initVerifier() error {
-	v, err := mattercert.NewVerifierFromRCAC(c.rootCert, c.cfg.Clock)
+	v, err := mattercert.NewVerifierFromRCAC(c.rootCert)
 	if err != nil {
 		return fmt.Errorf("ca: root certificate: %w", err)
 	}

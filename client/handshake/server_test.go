@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -60,7 +59,7 @@ func fabricOf(t *testing.T, c *bridgetest.Commissioner, nodeID datatype.NodeID, 
 	t.Helper()
 	id := c.ControllerIdentity(nodeID)
 	id.FabricIndex = datatype.FabricIndex(index)
-	verifier, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
+	verifier, err := mattercert.NewVerifier(c.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}

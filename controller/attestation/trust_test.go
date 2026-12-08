@@ -29,17 +29,23 @@ func TestTrustModes(t *testing.T) {
 	snap := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}}
 	online := &onlineStore{revoked: true}
 
-	if attestation.Trust(attestation.None, snap, online) != nil {
-		t.Fatal("None has a trust store")
+	// None is the Unchecked store, whatever the snapshot and the online
+	// store hold: no root, no test certificates.
+	none, err := attestation.Trust(attestation.None, snap, online)
+	if err != nil || none != attestation.Unchecked() {
+		t.Fatalf("Trust(None) = %v, %v; want Unchecked", none, err)
 	}
-	prod := attestation.Trust(attestation.Production, snap, online)
+	if _, ok := none.PAA(context.Background(), secattestation.TestPAAFFF1SKID); ok || none.AcceptsTestCertificates() {
+		t.Fatal("None trusts a root")
+	}
+	prod := mustTrust(t, attestation.Production, snap, online)
 	if p, ok := prod.PAA(context.Background(), secattestation.TestPAAFFF1SKID); !ok || !p.Production {
 		t.Fatal("Production misses the snapshot's root")
 	}
 	if _, ok := prod.PAA(context.Background(), secattestation.TestPAANoVIDSKID); ok || prod.AcceptsTestCertificates() {
 		t.Fatal("Production trusts the test roots")
 	}
-	dev := attestation.Trust(attestation.Development, snap, nil)
+	dev := mustTrust(t, attestation.Development, snap, nil)
 	if _, ok := dev.PAA(context.Background(), secattestation.TestPAANoVIDSKID); !ok || !dev.AcceptsTestCertificates() {
 		t.Fatal("Development misses the test roots")
 	}
@@ -59,7 +65,7 @@ func TestTrustModes(t *testing.T) {
 		t.Fatalf("revocation: %v %v %d", revoked, err, len(online.asked))
 	}
 	// Without an online store nothing is revoked (no CRL is known offline).
-	if revoked, err := attestation.Trust(attestation.Production, snap, nil).IsRevoked(context.Background(), []byte{1}, []byte{1}, ""); revoked || err != nil {
+	if revoked, err := mustTrust(t, attestation.Production, snap, nil).IsRevoked(context.Background(), []byte{1}, []byte{1}, ""); revoked || err != nil {
 		t.Fatalf("offline revocation: %v %v", revoked, err)
 	}
 
@@ -74,6 +80,39 @@ func TestTrustModes(t *testing.T) {
 	if attestation.TrustMode(9).String() == "" {
 		t.Fatal("no name for an unknown mode")
 	}
+}
+
+// TestTrustRefusesAnUnsetOrUnknownMode (K10, review findings 5 and 145):
+// the zero TrustMode and a value out of range are an error and no store —
+// never the test roots, never the Unchecked store — and ParseTrustMode
+// names no zero mode.
+func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
+	t.Parallel()
+	snap := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: true}}}
+	var unset attestation.TrustMode
+	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99), attestation.TrustMode(-1)} {
+		if store, err := attestation.Trust(mode, snap, nil); err == nil || store != nil {
+			t.Fatalf("Trust(%v) = %v, %v; want an error and no store", mode, store, err)
+		}
+	}
+	for _, m := range []attestation.TrustMode{attestation.Development, attestation.Production, attestation.None} {
+		if m == unset {
+			t.Fatalf("%v is the zero TrustMode", m)
+		}
+	}
+	if m, err := attestation.ParseTrustMode(""); err == nil {
+		t.Fatalf("ParseTrustMode(\"\") = %v, want an error", m)
+	}
+}
+
+// mustTrust is attestation.Trust of a valid mode.
+func mustTrust(t *testing.T, mode attestation.TrustMode, snapshot, online attestation.PAAStore) attestation.PAAStore {
+	t.Helper()
+	s, err := attestation.Trust(mode, snapshot, online)
+	if err != nil {
+		t.Fatalf("Trust(%v): %v", mode, err)
+	}
+	return s
 }
 
 // errRevoker is a layer whose revocation lookup fails.
@@ -100,7 +139,7 @@ func TestLayeredRevocationAsksEveryLayer(t *testing.T) {
 			return attestation.Layered{attestation.Layered{snap}, o}
 		}},
 		{"layered snapshot via Trust", func(o *onlineStore) attestation.PAAStore {
-			return attestation.Trust(attestation.Production, attestation.Layered{snap}, o)
+			return mustTrust(t, attestation.Production, attestation.Layered{snap}, o)
 		}},
 		{"second revoker", func(o *onlineStore) attestation.PAAStore {
 			return attestation.Layered{&onlineStore{}, o}

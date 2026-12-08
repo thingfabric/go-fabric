@@ -11,9 +11,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
-	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -30,8 +28,16 @@ import (
 //     its own newly-issued NOC + ICAC against the trusted root
 //     supplied by AddTrustedRootCertificate.
 //
-// The verifier carries a clock so tests can pin "now" via a
-// [TimeSource] implementation; production code uses [clock.System].
+// What it checks: the TLV shape and the certificate profile, the
+// signatures up to the root, the identifier links (authorityKeyIdentifier
+// against the root's subjectKeyIdentifier when the root certificate is
+// known, the fabric ids along the chain) and the extensions. What it does
+// not check is the validity period: a verifier carries no clock, because
+// matter.js does not judge an operational certificate at the current time —
+// a notBefore in the future is only logged, the throw commented out, and
+// notAfter is not compared with anything
+// (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
+// db91886c). Its notBefore and notAfter need only name a representable time.
 type Verifier struct {
 	root *ecdsa.PublicKey
 	// rootSKID is the root certificate's subjectKeyIdentifier when the
@@ -47,21 +53,7 @@ type Verifier struct {
 	// (matter.js Noc.ts:119-135 at db91886c).
 	rootFabricID    datatype.FabricID
 	hasRootFabricID bool
-	now             TimeSource
 }
-
-// TimeSource returns the current time for NotBefore/NotAfter checks: the
-// one method of the module's time port, [clock.Clock], that a verifier
-// needs, so a [clock.Clock] is passed to [NewVerifier] as it is.
-type TimeSource interface {
-	Now() time.Time
-}
-
-// FixedTime returns a [TimeSource] that always reports t — for tests.
-type FixedTime struct{ T time.Time }
-
-// Now implements [TimeSource].
-func (f FixedTime) Now() time.Time { return f.T }
 
 // Verification errors.
 var (
@@ -243,21 +235,18 @@ func bytesEqual(a, b []byte) bool {
 // signs directly (no ICAC) is not checked against it, and an ICAC's
 // authorityKeyIdentifier is not either; the signature still binds the
 // chain to the root. [NewVerifierFromRCAC] checks both, as matter.js does.
-func NewVerifier(rootPubKey []byte, ts TimeSource) (*Verifier, error) {
-	if len(rootPubKey) != 65 || rootPubKey[0] != 0x04 {
-		return nil, fmt.Errorf("%w: root pub key length=%d prefix=%#x", ErrMalformed, len(rootPubKey), rootPubKey[0])
+func NewVerifier(rootPubKey []byte) (*Verifier, error) {
+	if len(rootPubKey) != 65 {
+		return nil, fmt.Errorf("%w: root pub key length=%d, want 65", ErrMalformed, len(rootPubKey))
+	}
+	if rootPubKey[0] != 0x04 {
+		return nil, fmt.Errorf("%w: root pub key prefix=%#x, want 0x04", ErrMalformed, rootPubKey[0])
 	}
 	root, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), rootPubKey)
 	if err != nil {
 		return nil, fmt.Errorf("%w: root pub key off-curve: %w", ErrMalformed, err)
 	}
-	if ts == nil {
-		ts = clock.System{}
-	}
-	return &Verifier{
-		root: root,
-		now:  ts,
-	}, nil
+	return &Verifier{root: root}, nil
 }
 
 // NewVerifierFromRCAC returns a verifier rooted at the root certificate
@@ -267,7 +256,7 @@ func NewVerifier(rootPubKey []byte, ts TimeSource) (*Verifier, error) {
 // Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts:174-188
 // and Icac.ts:154-159 at db91886c, which compare against
 // `root.cert.extensions.subjectKeyIdentifier`.
-func NewVerifierFromRCAC(rcac []byte, ts TimeSource) (*Verifier, error) {
+func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 	if len(rcac) > MaxOperationalCertTLVBytes {
 		return nil, fmt.Errorf("%w: RCAC is %d bytes, over the %d-byte cap", ErrMalformed, len(rcac), MaxOperationalCertTLVBytes)
 	}
@@ -275,7 +264,7 @@ func NewVerifierFromRCAC(rcac []byte, ts TimeSource) (*Verifier, error) {
 	if err != nil {
 		return nil, fmt.Errorf("rcac: %w", err)
 	}
-	return NewVerifierFromCertificate(root, ts)
+	return NewVerifierFromCertificate(root)
 }
 
 // NewVerifierFromCertificate is [NewVerifierFromRCAC] on a decoded root
@@ -285,7 +274,7 @@ func NewVerifierFromRCAC(rcac []byte, ts TimeSource) (*Verifier, error) {
 // rootFabricId: "When any matter-fabric-id attributes are present in
 // either the Matter Root CA Certificate or the Matter ICA Certificate,
 // the value SHALL match the one present in the NOC").
-func NewVerifierFromCertificate(root *Certificate, ts TimeSource) (*Verifier, error) {
+func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
 	if root == nil {
 		return nil, fmt.Errorf("%w: nil root certificate", ErrMalformed)
 	}
@@ -295,7 +284,7 @@ func NewVerifierFromCertificate(root *Certificate, ts TimeSource) (*Verifier, er
 	if !root.Extensions.HasSubjectKeyID || len(root.Extensions.SubjectKeyID) != 20 {
 		return nil, fmt.Errorf("%w: RCAC subjectKeyIdentifier must be 160 bit", ErrMalformed)
 	}
-	v, err := NewVerifier(root.PublicKey, ts)
+	v, err := NewVerifier(root.PublicKey)
 	if err != nil {
 		return nil, err
 	}
@@ -623,7 +612,7 @@ func hasEKU(list []uint8, wanted ...uint8) bool {
 
 // checkValidity confirms the certificate's NotBefore/NotAfter fields name
 // representable times. It does NOT reject on the wall clock: matter.js
-// OperationalBase.ts:95-102 only warns when notBefore lies in the future
+// OperationalBase.ts:99-106 at db91886c only warns when notBefore lies in the future
 // and never checks notAfter ("TODO: implement real checks when we add
 // Last known Good UTC time"), and its own CA backdates every NOC by a
 // year for the same reason — a bridge whose clock is behind the

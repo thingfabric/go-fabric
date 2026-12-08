@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11327,
+  "entry_points": 11333,
   "initializers": 388,
   "entry_packages": [
     ".",
@@ -311,9 +311,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27562,
+    "total_exported": 27563,
     "reachable": 21222,
-    "whitelisted": 6321,
+    "whitelisted": 6322,
     "unreachable": 19
   },
   "by_package": [
@@ -21561,14 +21561,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1212
+      "line": 1214
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1208
+      "line": 1210
     },
     {
       "package": "controller",
@@ -21667,6 +21667,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
       "line": 176
+    },
+    {
+      "package": "controller",
+      "identifier": "TestCheckRequiredTakesTheUncheckedStore",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/trust_internal_test.go",
+      "line": 88
     },
     {
       "package": "controller",
@@ -21841,14 +21848,14 @@
       "identifier": "TestTrustModes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/trust_internal_test.go",
-      "line": 50
+      "line": 51
     },
     {
       "package": "controller",
       "identifier": "TestTrustRefusesAMalformedSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/trust_internal_test.go",
-      "line": 20
+      "line": 21
     },
     {
       "package": "controller",
@@ -24543,7 +24550,7 @@
       "identifier": "TestRegistryAutoStart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/registry_internal_test.go",
-      "line": 264
+      "line": 265
     },
     {
       "package": "controller/client",
@@ -24557,14 +24564,14 @@
       "identifier": "TestRegistryConfig",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/registry_internal_test.go",
-      "line": 158
+      "line": 159
     },
     {
       "package": "controller/client",
       "identifier": "TestRegistryErase",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/registry_internal_test.go",
-      "line": 318
+      "line": 319
     },
     {
       "package": "controller/client",
@@ -24578,7 +24585,7 @@
       "identifier": "TestRegistryRestore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/registry_internal_test.go",
-      "line": 196
+      "line": 197
     },
     {
       "package": "controller/client",
@@ -25229,7 +25236,7 @@
       "identifier": "TestContextWiring",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/wiring_test.go",
-      "line": 55
+      "line": 56
     },
     {
       "package": "controller/commissioner",
@@ -25271,7 +25278,7 @@
       "identifier": "TestEnsureFailsafeTimerFor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 822
+      "line": 823
     },
     {
       "package": "controller/commissioner",
@@ -25376,28 +25383,28 @@
       "identifier": "TestFlowCumulativeTimeout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 196
+      "line": 197
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowDisarmsFailsafeStartedNotAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 484
+      "line": 485
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowDisarmsFailsafeWhenCallerAborts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 322
+      "line": 323
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowErrorClasses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 220
+      "line": 221
     },
     {
       "package": "controller/commissioner",
@@ -25418,21 +25425,21 @@
       "identifier": "TestFlowRearmsBelowHalf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 165
+      "line": 166
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowReconnectAbort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 630
+      "line": 631
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowResetsFailsafeAfterContextEnded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 286
+      "line": 287
     },
     {
       "package": "controller/commissioner",
@@ -29303,7 +29310,7 @@
       "identifier": "TestAssembleRefusesAnEndpointThatServesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/review2_c3_test.go",
-      "line": 246
+      "line": 252
     },
     {
       "package": "endpoint",
@@ -29800,7 +29807,7 @@
       "identifier": "TestFabricSceneInfoOnAFabricListFault",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/review2_c3_test.go",
-      "line": 276
+      "line": 282
     },
     {
       "package": "endpoint",
@@ -29933,7 +29940,7 @@
       "identifier": "TestIdentifyOnEveryBridgedEndpointNotOnEveryPart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/review2_c3_test.go",
-      "line": 307
+      "line": 313
     },
     {
       "package": "endpoint",
@@ -30059,7 +30066,7 @@
       "identifier": "TestNilMeasurementServerIsDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/review2_c3_test.go",
-      "line": 212
+      "line": 218
     },
     {
       "package": "endpoint",
@@ -39131,7 +39138,7 @@
       "identifier": "TestCertificatesDecodeicacificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 228
+      "line": 224
     },
     {
       "package": "secure/mattercert",
@@ -39152,14 +39159,14 @@
       "identifier": "TestCertificatesGeneratesTheCorrectASN1Bytes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 70
+      "line": 66
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesOperationalCertDecodeSizeLimits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 289
+      "line": 285
     },
     {
       "package": "secure/mattercert",
@@ -39173,21 +39180,21 @@
       "identifier": "TestCertificatesRecodeParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 377
+      "line": 373
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesRootFabricIDParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 414
+      "line": 410
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCertificatesSpecialNocEncodingCases",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 185
+      "line": 181
     },
     {
       "package": "secure/mattercert",
@@ -39201,77 +39208,77 @@
       "identifier": "TestCertificatesVerifiesCertificates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/certificates_parity_matterjs_test.go",
-      "line": 104
+      "line": 100
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCheckValidityAcceptsOrdinaryBounds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/verify_validity_internal_test.go",
-      "line": 64
+      "line": 62
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCheckValidityRejectsAWrappingNotAfter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/verify_validity_internal_test.go",
-      "line": 49
+      "line": 47
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCheckValidityRejectsAWrappingNotBefore",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/verify_validity_internal_test.go",
-      "line": 25
+      "line": 23
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestCreateCSRRefusesANilKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 684
+      "line": 678
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestDERDistinguishedNameEdges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 394
+      "line": 393
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestDecodeDERReadsPathLenAsItsBytes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 291
+      "line": 290
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestDecodeDERReadsSignatureIntegersAsTheirBytes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 257
+      "line": 256
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestDecodeDERRefusesEachMalformedPart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 146
+      "line": 145
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestDecodeDERRefusesEveryTruncation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 346
+      "line": 345
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestDecodeDERSkipsForeignExtensionsAndReadsEveryKeyPurpose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 362
+      "line": 361
     },
     {
       "package": "secure/mattercert",
@@ -39453,21 +39460,21 @@
       "identifier": "TestEncodeCanonicalOrderWithoutAnOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 553
+      "line": 552
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestEncodeDERRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 494
+      "line": 493
     },
     {
       "package": "secure/mattercert",
       "identifier": "TestEncodeRefusesOrdersWithoutValues",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 521
+      "line": 520
     },
     {
       "package": "secure/mattercert",
@@ -39502,7 +39509,7 @@
       "identifier": "TestValidateRCACRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 634
+      "line": 628
     },
     {
       "package": "secure/mattercert",
@@ -39516,7 +39523,7 @@
       "identifier": "TestVerifierConstructionAndExtractionRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/mattercert/der_edges_test.go",
-      "line": 590
+      "line": 589
     },
     {
       "package": "secure/mattercert",

@@ -37,9 +37,20 @@ const (
 	hostFlowMeasuredValue datatype.AttributeID = 0x0000
 )
 
+// mustRegisterMeasurementKind registers kind under id at package init, as
+// a host's wiring does before the bridge serves its first read; a refused
+// registration is a wiring mistake the test binary does not survive.
+func mustRegisterMeasurementKind(id string, kind contract.MeasurementKind) contract.MeasurementClass {
+	class, err := contract.RegisterMeasurementKind(id, kind)
+	if err != nil {
+		panic(err)
+	}
+	return class
+}
+
 // hostFlowClass is minted at package init, the way a host mints one in
 // its wiring before the bridge serves its first read.
-var hostFlowClass = contract.RegisterMeasurementKind(contract.MeasurementKind{
+var hostFlowClass = mustRegisterMeasurementKind("dev.thingfabric.test.endpoint.host-flow", contract.MeasurementKind{
 	Name:       "Flow",
 	DeviceType: hostFlowDeviceType,
 	ClusterID:  hostFlowClusterID,

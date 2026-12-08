@@ -396,7 +396,7 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 	verifier, isCert := f.verifier.(*mattercert.Verifier)
 	if !isCert {
 		var err error
-		if verifier, err = peerVerifier(f.rootCert, f.rootPublicKey, n.cfg.Clock); err != nil {
+		if verifier, err = peerVerifier(f.rootCert, f.rootPublicKey); err != nil {
 			return handshake.Fabric{}, false
 		}
 	}

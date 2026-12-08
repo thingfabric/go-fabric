@@ -81,9 +81,10 @@ type ControllerOptions struct {
 	// Attestation is the commissioner's trust store; nil is
 	// attestation.TestStore (the CSA test PAAs, test roots accepted).
 	Attestation attestation.PAAStore
-	// NoAttestationStore commissions without a trust store — matter.js's
-	// controller without a DclCertificateService: every attestation
-	// carries the DclServiceUnavailable warning. It overrides Attestation.
+	// NoAttestationStore commissions with attestation.Unchecked() —
+	// matter.js's controller without a DclCertificateService: every
+	// attestation carries the DclServiceUnavailable warning. It overrides
+	// Attestation.
 	NoAttestationStore bool
 	// Networks overrides the network profiles' templates (matter.js
 	// `network: { profiles }`, NetworkServer.ts:254 at db91886c); nil keeps
@@ -319,7 +320,7 @@ func (c *Controller) build() (*stack, error) {
 	// With Fabrics the commissioner runs the CASE responder that adopts
 	// the sessions a device opens to the controller into the peer set.
 	if st.com, err = commissioner.New(commissioner.Context{
-		Exchanges: st.mgr, Peers: st.set, Attestation: c.trustStore(), Logger: log, Clock: clk,
+		Exchanges: st.mgr, Peers: st.set, Attestation: trustStore(c.opts), Logger: log, Clock: clk,
 		Subscriptions: st.subs, Fabrics: []*commissioner.Fabric{st.fabric}, Resumption: c.resume, Scanners: c.opts.Scanners,
 	}); err != nil {
 		return st, fmt.Errorf("commissioner: %w", err)
@@ -341,13 +342,16 @@ func (c *Controller) build() (*stack, error) {
 	return st, nil
 }
 
-// trustStore is the commissioner's attestation trust store.
-func (c *Controller) trustStore() attestation.PAAStore {
+// trustStore is the commissioner's attestation trust store of opts:
+// Unchecked with NoAttestationStore, opts.Attestation when set, and the
+// CSA test PAAs otherwise — the test set named here, since neither the
+// commissioner nor controller.New takes a nil store.
+func trustStore(opts ControllerOptions) attestation.PAAStore {
 	switch {
-	case c.opts.NoAttestationStore:
-		return nil
-	case c.opts.Attestation != nil:
-		return c.opts.Attestation
+	case opts.NoAttestationStore:
+		return attestation.Unchecked()
+	case opts.Attestation != nil:
+		return opts.Attestation
 	}
 	return attestation.TestStore()
 }

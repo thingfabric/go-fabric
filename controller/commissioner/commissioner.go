@@ -54,8 +54,10 @@ type Context struct {
 	Exchanges *exchange.Manager
 	// Peers is the peer set the commissioned node joins. Required.
 	Peers *peer.Set
-	// Attestation is the trust store of the attestation check; nil checks
-	// without one (matter.js without a DclCertificateService).
+	// Attestation is the trust store of the attestation check. Required:
+	// attestation.Unchecked() checks without one (matter.js without a
+	// DclCertificateService); nil is refused, so checking no chain is
+	// never the result of a field left unset.
 	Attestation attestation.PAAStore
 	// Logger receives the commissioning log; nil discards it.
 	Logger *slog.Logger
@@ -280,6 +282,9 @@ type Commissioner struct {
 func New(c Context) (*Commissioner, error) {
 	if c.Exchanges == nil || c.Peers == nil {
 		return nil, errors.New("commissioner: Context needs Exchanges and Peers")
+	}
+	if c.Attestation == nil {
+		return nil, errors.New("commissioner: Context needs Attestation (attestation.Unchecked() checks no chain)")
 	}
 	if c.Logger == nil {
 		c.Logger = slog.New(slog.DiscardHandler)
