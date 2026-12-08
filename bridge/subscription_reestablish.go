@@ -248,11 +248,12 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	if m == nil || dispatcher == nil {
 		return errors.New("bridge: no subscription manager or dispatcher")
 	}
-	subjectNodeID, subjectCATs := b.resolveSessionSubject(link.sessionID)
+	d := b.sessionDescriptorOrUnresolvable(link.sessionID)
+	subjectNodeID, subjectCATs := d.PeerNodeID, d.PeerCATs
 	if subjectNodeID == 0 {
 		subjectNodeID = rec.PeerNodeID
 	}
-	fabricIndex := b.resolveSessionFabric(link.sessionID)
+	fabricIndex := d.Fabric
 	if fabricIndex == 0 {
 		fabricIndex = rec.FabricIndex
 	}
@@ -263,7 +264,8 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	// II, R2-P6-store-0506, N4-im2-2; as handleSubscribeRequest,
 	// R2-P2-alloc-07, R2-P4-imread-07). The priming report reads the
 	// same paths.
-	localNodeID := b.localNodeIDFor(link.sessionID, fabricIndex)
+	d.Fabric = fabricIndex
+	localNodeID := d.localNodeID()
 	rec.AttributeRequests = pathsForThisNode(rec.AttributeRequests, localNodeID)
 	rec.EventRequests = im.EventPathsForNode(rec.EventRequests, localNodeID)
 	sub, err := m.Restore(rec, link.sessionID)

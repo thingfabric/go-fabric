@@ -24,6 +24,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -633,36 +634,20 @@ func wireSecurity(
 		tr, mx := e.PeerTransportParameters()
 		return tr, mx, tr != 0 || mx != 0
 	}).WithPeerScheduleResolver(peerScheduleOf(sessions)).
-		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil {
-			return 0, false
-		}
-		return entry.FabricIndex(), true
-	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil || entry.Session == nil {
-			return 0, nil, false
-		}
-		return entry.Session.PeerNodeID(), entry.Session.PeerCATs(), true
-	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil {
-			return false, false
-		}
-		return entry.IsPASE(), true
-	}).WithActivityMarkers(
-		func(id datatype.SessionID) {
-			if e, err := sessions.Get(id); err == nil && e != nil {
-				e.MarkActiveRx()
-			}
-		},
-		func(id datatype.SessionID) {
-			if e, err := sessions.Get(id); err == nil && e != nil {
-				e.MarkActiveTx()
-			}
-		},
-	)
+		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).
+		WithDescriptorResolver(sessionDescriptorOf(sessions)).
+		WithActivityMarkers(
+			func(id datatype.SessionID) {
+				if e, err := sessions.Get(id); err == nil && e != nil {
+					e.MarkActiveRx()
+				}
+			},
+			func(id datatype.SessionID) {
+				if e, err := sessions.Get(id); err == nil && e != nil {
+					e.MarkActiveTx()
+				}
+			},
+		)
 	// The required ports are attached before Start, which fixes them; an
 	// attach error here is a facade defect, not a host's.
 	var attachErrs []error
@@ -848,6 +833,36 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },
 		}, nil
+	}
+}
+
+// sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from
+// one read of its operational entry. Of the parts, only the fabric changes
+// while the session lives — [operational.Manager.AdoptFabricIndex] rewrites
+// it under the entry's lock when AddNOC adopts a PASE session — and it is
+// read once, under that lock ([operational.Entry.FabricIndex]). The PASE
+// mark is fixed when the entry is built, and the peer node, its CATs and
+// this node's own node id when its [channel.Session] is: none of them can
+// change between this read and the fabric's, so the descriptor is one
+// state the session had. An entry without a session (a placeholder
+// [operational.Manager.Get] does not hand out) is unknown.
+func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID) (bridge.SessionDescriptor, bool) {
+	return func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+		e, err := sessions.Get(id)
+		if err != nil || e == nil || e.Session == nil {
+			return bridge.SessionDescriptor{}, false
+		}
+		mode := contract.AuthModeCASE
+		if e.IsPASE() {
+			mode = contract.AuthModePASE
+		}
+		return bridge.SessionDescriptor{
+			AuthMode:    mode,
+			Fabric:      e.FabricIndex(),
+			PeerNodeID:  e.Session.PeerNodeID(),
+			PeerCATs:    e.Session.PeerCATs(),
+			LocalNodeID: e.Session.LocalNodeID(),
+		}, true
 	}
 }
 

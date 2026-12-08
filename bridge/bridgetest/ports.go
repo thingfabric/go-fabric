@@ -7,6 +7,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -58,24 +59,26 @@ func AttachRequiredPortsUnenforcedACL(b *bridge.Bridge) (RequiredPorts, error) {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return 0, false
-		}
-		return e.FabricIndex(), true
-	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+	}).WithDescriptorResolver(func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+		// One read of the entry: the fabric is its only part that
+		// changes (AddNOC's adoption, under the entry's lock); the PASE
+		// mark and the session's node ids and CATs are fixed when the
+		// entry and its session are built.
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
-			return 0, nil, false
+			return bridge.SessionDescriptor{}, false
 		}
-		return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
-	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return false, false
+		mode := contract.AuthModeCASE
+		if e.IsPASE() {
+			mode = contract.AuthModePASE
 		}
-		return e.IsPASE(), true
+		return bridge.SessionDescriptor{
+			AuthMode:    mode,
+			Fabric:      e.FabricIndex(),
+			PeerNodeID:  e.Session.PeerNodeID(),
+			PeerCATs:    e.Session.PeerCATs(),
+			LocalNodeID: e.Session.LocalNodeID(),
+		}, true
 	})), b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)))
 	subs := subscription.NewManager(subscription.Config{Clock: b.Clock()}, nil)
 	errs = append(errs, b.AttachSubscriptionManager(subs))

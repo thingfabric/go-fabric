@@ -632,10 +632,11 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 		return
 	}
 	peerNodeID := sess.PeerNodeID()
-	var fabricIndex datatype.FabricIndex
-	if resolver, ok := sessions.(SessionFabricResolver); ok {
-		fabricIndex, _ = resolver.FabricFor(sessionID)
-	}
+	// The fabric comes from the session's descriptor; the peer node from
+	// the session itself, which fixes it when the session is built. An
+	// unknown session has fabric 0.
+	d, _ := describeSessionWith(sessions, sessionID)
+	fabricIndex := d.Fabric
 	closed := 0
 	order, ordered := registry.(PeerLossOrder)
 	commissioned := fabricIndex != 0 && peerNodeID != 0

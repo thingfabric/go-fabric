@@ -282,7 +282,8 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if lookup == nil || tl == nil {
 		t.Fatal("harness without lookup or TCP listener")
 	}
-	fabricIndex, _ := lookup.FabricFor(harnessLocalSessionID)
+	desc, _ := lookup.DescriptorFor(harnessLocalSessionID)
+	fabricIndex := desc.Fabric
 
 	image, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2.0", Payload: bytes.Repeat([]byte{0x5A}, 20000),

@@ -23,22 +23,15 @@ type icdLookup struct{}
 
 func (icdLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (icdLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (icdLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	switch id {
 	case 7:
-		return 1, true
+		return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1234, PeerCATs: []uint32{0x0001_0001}}, true
 	case 8:
-		return 2, true
+		return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 2, PeerNodeID: 0x5678}, true
 	default:
-		return 0, false
+		return SessionDescriptor{}, false
 	}
-}
-
-func (icdLookup) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	if id == 7 {
-		return 0x1234, []uint32{0x0001_0001}, true
-	}
-	return 0x5678, nil, id == 8
 }
 
 // TestICDSeams holds the bridge's ICD seams on their own: the MRP pad, the
@@ -173,14 +166,9 @@ type tableSession struct {
 
 func (sessionTable) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-func (s sessionTable) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (s sessionTable) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	e, ok := s[id]
-	return e.fabric, ok
-}
-
-func (s sessionTable) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	e, ok := s[id]
-	return e.node, nil, ok
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: e.fabric, PeerNodeID: e.node}, ok
 }
 
 // TestPeerSessionAddressIsPerFabric holds the fabric filter of
