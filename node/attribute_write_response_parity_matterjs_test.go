@@ -141,7 +141,7 @@ func writeStatuses(ctx context.Context, t *testing.T, m *mockPair, writes ...int
 	var got interaction.WriteStatuses
 	if err := m.site.Run(ctx, func(ctx context.Context) error {
 		var err error
-		got, err = fabrictestseam.Interaction(m.pair).Write(ctx, writes, interaction.WriteOptions{})
+		got, err = fabrictestseam.PairOf(m.pair).Interaction().Write(ctx, writes, interaction.WriteOptions{})
 		return err
 	}); err != nil {
 		t.Fatal(err)

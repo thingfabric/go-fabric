@@ -36,7 +36,7 @@ const (
 func newGKMHarness(t *testing.T) *secureHarness {
 	t.Helper()
 	h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
-		gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{})
+		gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st})
 		if err != nil {
 			t.Fatalf("NewGroupKeyManagement: %v", err)
 		}

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -20,10 +22,10 @@ import (
 // TC-DGGEN-2.4 fails a node that reports one without it.
 func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	t.Parallel()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	snap := func() TimeSnapshotResponse {
 		t.Helper()
-		v, err := g.MatterInvoke(context.Background(), gendiagCmdTimeSnapshot, nil)
+		v, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagCmdTimeSnapshot, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,21 +38,21 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if r := snap(); r.PosixTimeMs != nil {
 		t.Error("with a null UTCTime PosixTimeMs is set")
 	}
-	ts := NewTimeSynchronization()
+	ts := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{}))
 	g.SetUTCClock(ts.UTC)
 	before := time.Now().UnixMilli()
 	r := snap()
 	if r.PosixTimeMs == nil || int64(*r.PosixTimeMs) < before || int64(*r.PosixTimeMs) > time.Now().UnixMilli() {
 		t.Fatalf("PosixTimeMs = %v, want the UTC time now", r.PosixTimeMs)
 	}
-	utc, ok := ts.MatterRead(timeSyncAttrUTCTime)
+	utc, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime)
 	if !ok || utc == nil {
 		t.Fatal("UTCTime is null on a host clock past the Matter epoch")
 	}
-	if got := ts.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{timeSyncCmdSetUTCTime}) {
+	if got := ts.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{timeSyncCmdSetUTCTime}) {
 		t.Errorf("AcceptedCommandList = %v, want SetUTCTime", got)
 	}
-	if got := ts.MatterGeneratedCommands(); len(got) != 0 {
+	if got := ts.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v, want empty", got)
 	}
 }
@@ -59,7 +61,7 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 // attribute the server serves is read-only.
 func TestTimeSynchronizationWriteIsUnsupported(t *testing.T) {
 	t.Parallel()
-	err := NewTimeSynchronization().MatterWrite(context.Background(), timeSyncAttrUTCTime, uint64(1))
+	_, err := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{})).MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), timeSyncAttrUTCTime, uint64(1))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("write: %v, want UNSUPPORTED_WRITE", err)
 	}

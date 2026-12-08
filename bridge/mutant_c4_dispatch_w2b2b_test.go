@@ -12,6 +12,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -26,7 +30,7 @@ const accessControlClusterW2B2b uint32 = 0x001F
 
 // fabricSubjectCtxW2B2b is a CASE-like subject on fabric 1.
 func fabricSubjectCtxW2B2b() context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x1111, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 }
 
 // drainPrimingW2B2b returns every report req's priming source yields.
@@ -76,7 +80,7 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{})
-		ctx := im.WithAuthModePASE(context.Background())
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: datatype.ClusterID(accessControlClusterW2B2b), HasAttribute: true, Attribute: 0x0000}
 		missing := values
 		missing.Attribute = 0x0FFE // no such attribute: a status
@@ -104,7 +108,7 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 // another node is ignored. Kills subscribe_dispatch.go:177 (guard off).
 func TestPrimingDataVersionFiltersForAnotherNodeW2B2b(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithLocalNodeID(context.Background(), 0xAAAA)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, LocalNodeID: 0xAAAA})
 	got := primingDataVersionFilters(ctx, []im.DataVersionFilter{{Endpoint: 0, Cluster: 6, DataVersion: 1, NodeID: 0xBBBB, HasNodeID: true}})
 	if len(got) != 0 {
 		t.Fatalf("filters %+v kept, want the other node's filter dropped", got)
@@ -112,7 +116,7 @@ func TestPrimingDataVersionFiltersForAnotherNodeW2B2b(t *testing.T) {
 }
 
 // nonACLDispatcherW2B2b is a dispatcher with no access checker.
-type nonACLDispatcherW2B2b struct{ im.Dispatcher }
+type nonACLDispatcherW2B2b struct{ paritytest.Dispatcher }
 
 // TestReadDenialStatusWithoutCheckerOrFabricW2B2b: with no access checker,
 // or no accessing fabric, the denial is UnsupportedAccess. Kills

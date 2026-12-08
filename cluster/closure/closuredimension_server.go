@@ -157,7 +157,7 @@ type DimensionServer struct {
 	// as the command's.
 	commands atomic.Int32
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	cfg      DimensionConfig
 
 	// mu guards current, lastPosDirt, limit, target and unitRange.
@@ -171,14 +171,9 @@ type DimensionServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*DimensionServer)(nil)
-	_ contract.ClusterDataVersion             = (*DimensionServer)(nil)
-	_ contract.ClusterAttributeLister         = (*DimensionServer)(nil)
-	_ contract.ClusterCommandLister           = (*DimensionServer)(nil)
-	_ contract.ClusterEventLister             = (*DimensionServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*DimensionServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*DimensionServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*DimensionServer)(nil)
+	_ contract.ClusterServer           = (*DimensionServer)(nil)
+	_ contract.ClusterDataVersion      = (*DimensionServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DimensionServer)(nil)
 )
 
 // NewDimension builds a ClosureDimension server.
@@ -188,7 +183,7 @@ func NewDimension(cfg DimensionConfig) (*DimensionServer, error) {
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
 	s := &DimensionServer{cfg: cfg}
-	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -345,7 +340,7 @@ func (s *DimensionServer) checkState(st cd.DimensionStateStruct, target bool) er
 	return nil
 }
 
-func (s *DimensionServer) tracker() *cluster.DataVersionTracker {
+func (s *DimensionServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
@@ -391,12 +386,12 @@ func (s *DimensionServer) SetBeforeWrite(fn func(ctx context.Context, attrID dat
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *DimensionServer) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
-// MatterReportable lists the attributes whose change is reported at once:
+// The description's Reportable lists the attributes whose change is reported at once:
 // every served one but CurrentState, whose quality is Q and whose reports
 // follow chip's rules (see [DimensionServer.SetCurrentState]).
-func (s *DimensionServer) MatterReportable() []datatype.AttributeID {
+func (s *DimensionServer) describeReportable() []datatype.AttributeID {
 	out := make([]datatype.AttributeID, 0, 8)
-	for _, id := range s.MatterAttributes() {
+	for _, id := range s.Elements.MatterDescribe().Attributes {
 		if id != cd.AttrCurrentState {
 			out = append(out, id)
 		}
@@ -404,8 +399,19 @@ func (s *DimensionServer) MatterReportable() []datatype.AttributeID {
 	return out
 }
 
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the attributes whose change is reported at once:
+// every served one but CurrentState, whose quality is Q and whose reports
+// follow chip's rules (see [DimensionServer.SetCurrentState]).
+func (s *DimensionServer) MatterDescribe() contract.ClusterDescription {
+	d := s.Elements.MatterDescribe()
+	d.Reportable = s.describeReportable()
+	return d
+}
+
 // MatterRead resolves an attribute.
-func (s *DimensionServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *DimensionServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -458,18 +464,15 @@ func stateValue(p *cd.DimensionStateStruct) any {
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *DimensionServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+func (s *DimensionServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(cd.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *DimensionServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(cd.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke carries out SetTarget and Step; both answer with a status

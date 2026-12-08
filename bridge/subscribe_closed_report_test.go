@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -84,8 +86,8 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 				}
 				// The target the reporter loaded before the close.
 				b.routing.subTargets.Store(sub.ID, subTarget{
-					pase: true, // a PASE subscriber: the report is not ACL-gated
-					src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+					subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+					src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 					exchangeID: 24, sessionID: sessionID, peerInitiator: true,
 				})
 

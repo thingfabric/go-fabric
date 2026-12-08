@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -286,24 +288,26 @@ func TestConcreteEventPathWithSentinelValuesSelectsNoOtherEvent(t *testing.T) {
 // written attribute during the write's access check — the window between
 // busyBefore and hold.
 type holdRaceDispatcher struct {
+	testCapabilities
+
 	onACL  func()
 	writes int
 }
 
-func (d *holdRaceDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *holdRaceDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *holdRaceDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *holdRaceDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	d.writes++
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *holdRaceDispatcher) Invoke(context.Context, ConcreteCommandPath, any) InvokeResult {
+func (d *holdRaceDispatcher) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
-func (d *holdRaceDispatcher) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
+func (d *holdRaceDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	if d.onACL != nil {
 		d.onACL()
 		d.onACL = nil
@@ -328,8 +332,8 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 			}
 		}
 		tx := NewWriteTransaction(holds)
-		ctx := WithWriteTransaction(WithFabricFilter(context.Background(), false, 1), tx)
-		resp := HandleWriteRequest(ctx, d, WriteRequest{MoreChunkedMessages: more, Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
+		ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), tx)
+		resp := HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{MoreChunkedMessages: more, Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
 		if d.writes != 0 {
 			t.Errorf("more=%v: the write was applied %d times under another interaction's hold", more, d.writes)
 		}
@@ -344,8 +348,8 @@ func TestSingleWriteIsBusyOnAHoldTakenSinceBusyBefore(t *testing.T) {
 	holds := &WriteHolds{}
 	d := &holdRaceDispatcher{}
 	tx := NewWriteTransaction(holds)
-	ctx := WithWriteTransaction(WithFabricFilter(context.Background(), false, 1), tx)
-	HandleWriteRequest(ctx, d, WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
+	ctx := WithWriteTransaction(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), tx)
+	HandleWriteRequest(ctx, d, contract.SubjectOf(ctx), WriteRequest{Writes: []AttributeWrite{{Path: path, Value: AttributeValue{Value: uint16(5)}}}})
 	if d.writes != 1 || len(tx.held) != 0 || holds.Held(1, 1, 6, 0x4001) {
 		t.Errorf("an uncontended single write: writes=%d held=%d", d.writes, len(tx.held))
 	}

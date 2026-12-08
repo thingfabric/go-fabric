@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
@@ -68,11 +69,9 @@ type PreferenceServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*PreferenceServer)(nil)
-	_ contract.ClusterDataVersion             = (*PreferenceServer)(nil)
-	_ contract.ClusterAttributeLister         = (*PreferenceServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*PreferenceServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*PreferenceServer)(nil)
+	_ contract.ClusterServer           = (*PreferenceServer)(nil)
+	_ contract.ClusterDataVersion      = (*PreferenceServer)(nil)
+	_ contract.AttributeChangeNotifier = (*PreferenceServer)(nil)
 )
 
 // NewEnergyPreference builds an EnergyPreference server.
@@ -119,7 +118,8 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 // nothing — an index into its list, CONSTRAINT_ERROR otherwise, as a
 // controller's write ([ErrIndex]). The lists are the configuration's
 // ([specserver.ErrNotHeld]). No PreferenceChanger is asked.
-func (s *PreferenceServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *PreferenceServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for id, v := range values {
 		n, ok := s.lengths[id]
 		if !ok {
@@ -133,7 +133,7 @@ func (s *PreferenceServer) SetAttributes(values map[datatype.AttributeID]any) er
 			return fmt.Errorf("%w: attribute 0x%04X index %d, list of %d", ErrIndex, id, index, n)
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // preferenceSink applies the index rule to a controller's write and tells
@@ -180,20 +180,16 @@ func (s *PreferenceServer) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterRead resolves an attribute.
-func (s *PreferenceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *PreferenceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a write to one of the two indexes; the definition
 // answers every other write and every non-uint8 value.
-func (s *PreferenceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *PreferenceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *PreferenceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.
@@ -213,3 +209,13 @@ func (l priorityList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	}
 	_ = enc.EndContainer()
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] PreferenceServer wraps, whose lifecycle a type assertion on PreferenceServer
+// would not otherwise find (decision A35).
+func (s *PreferenceServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] PreferenceServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *PreferenceServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

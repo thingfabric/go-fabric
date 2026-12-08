@@ -71,7 +71,7 @@ func runBatchDeclare(b *testing.B, n int, live string) {
 	for b.Loop() {
 		b.StopTimer()
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		nd, err := node.New(ctx, cfg)
 		if err != nil {
 			b.Fatal(err)
@@ -81,7 +81,7 @@ func runBatchDeclare(b *testing.B, n int, live string) {
 		}
 		eps := make([]node.Endpoint, n)
 		for i := range eps {
-			l, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(benchBatchKey(i)), Name: "light " + strconv.Itoa(i)})
+			l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(benchBatchKey(i)), Name: "light " + strconv.Itoa(i)})
 			if err != nil {
 				b.Fatal(err)
 			}

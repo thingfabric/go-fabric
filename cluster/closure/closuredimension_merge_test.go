@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
@@ -56,7 +58,7 @@ func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 			cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(4000), Latch: latch(false)}
 			srv := newDimension(t, cfg)
 			p.srv = srv
-			if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.req); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.req); err != nil {
 				t.Fatal(err)
 			}
 			got := srv.TargetState()

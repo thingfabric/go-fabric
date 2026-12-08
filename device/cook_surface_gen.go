@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
@@ -52,8 +53,8 @@ type CookSurface struct{ *Device }
 // NewCookSurface returns a CookSurface device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CookSurfaceID (see [New]).
-func NewCookSurface(opts Options, decls ...Declaration) (*CookSurface, error) {
-	d, err := FromSpec(Spec{Type: CookSurfaceID, Options: opts, Declarations: decls})
+func NewCookSurface(ctx context.Context, opts Options, decls ...Declaration) (*CookSurface, error) {
+	d, err := FromSpec(ctx, Spec{Type: CookSurfaceID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

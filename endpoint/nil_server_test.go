@@ -57,25 +57,31 @@ func TestNilClusterServerIsDroppedEverywhere(t *testing.T) {
 	}
 	for _, e := range []uint16{0, 3} {
 		calls := map[string]func(){
-			"Read(wildcard cluster)": func() { d.Read(ctx, im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(e), HasEndpoint: true}) },
-			"Read(absent cluster)":   func() { d.Read(ctx, attr(e)) },
-			"Read(wildcard endpoint)": func() {
-				d.Read(ctx, im.ConcreteAttributePath{Cluster: datatype.ClusterID(other), HasCluster: true})
+			"Read(wildcard cluster)": func() {
+				d.Read(ctx, contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(e), HasEndpoint: true})
 			},
-			"ReadAtEndpoint":      func() { d.ReadAtEndpoint(ctx, im.ConcreteAttributePath{}, datatype.EndpointNumber(e)) },
-			"AttributePathStatus": func() { d.AttributePathStatus(ctx, attr(e)) },
+			"Read(absent cluster)": func() { d.Read(ctx, contract.InternalSubject(), attr(e)) },
+			"Read(wildcard endpoint)": func() {
+				d.Read(ctx, contract.InternalSubject(), im.ConcreteAttributePath{Cluster: datatype.ClusterID(other), HasCluster: true})
+			},
+			"ReadAtEndpoint": func() {
+				d.ReadAtEndpoint(ctx, contract.InternalSubject(), im.ConcreteAttributePath{}, datatype.EndpointNumber(e))
+			},
+			"AttributePathStatus": func() { d.AttributePathStatus(ctx, contract.InternalSubject(), attr(e)) },
 			"ExpansionEndpoints": func() {
 				d.ExpansionEndpoints(im.ConcreteAttributePath{Cluster: datatype.ClusterID(other), HasCluster: true})
 			},
-			"Write":              func() { d.Write(ctx, attr(e), im.AttributeValue{Value: uint8(1)}) },
-			"WriteAuthorized":    func() { d.WriteAuthorized(ctx, attr(e), im.AttributeValue{Value: uint8(1)}, allow) },
+			"Write": func() { d.Write(ctx, contract.InternalSubject(), attr(e), im.AttributeValue{Value: uint8(1)}) },
+			"WriteAuthorized": func() {
+				d.WriteAuthorized(ctx, contract.InternalSubject(), attr(e), im.AttributeValue{Value: uint8(1)}, allow)
+			},
 			"MinReadPrivilege":   func() { d.MinReadPrivilege(datatype.EndpointNumber(e), datatype.ClusterID(other), 0) },
 			"MinWritePrivilege":  func() { d.MinWritePrivilege(datatype.EndpointNumber(e), datatype.ClusterID(other), 0) },
 			"MinInvokePrivilege": func() { d.MinInvokePrivilege(datatype.EndpointNumber(e), datatype.ClusterID(other), 0) },
 			"IsTimedCommand":     func() { d.IsTimedCommand(datatype.EndpointNumber(e), datatype.ClusterID(other), 0) },
 			"CurrentDataVersion": func() { d.CurrentDataVersion(ctx, datatype.EndpointNumber(e), datatype.ClusterID(other)) },
-			"Invoke":             func() { d.Invoke(ctx, cmd(e), nil) },
-			"InvokeAuthorized":   func() { d.InvokeAuthorized(ctx, cmd(e), nil, allowCmd) },
+			"Invoke":             func() { d.Invoke(ctx, contract.InternalSubject(), cmd(e), nil) },
+			"InvokeAuthorized":   func() { d.InvokeAuthorized(ctx, contract.InternalSubject(), cmd(e), nil, allowCmd) },
 			"CommandTargets": func() {
 				d.CommandTargets(im.ConcreteCommandPath{Cluster: datatype.ClusterID(other), HasCluster: true, HasCommand: true}, allowCmd)
 			},

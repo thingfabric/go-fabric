@@ -33,7 +33,7 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 				t.Fatalf("CommodityPrice 0x%X: %v", features, err)
 			}
 			spectest.CheckServer(t, srv, cp.Definition, uint32(features))
-			accepted := srv.MatterAcceptedCommands()
+			accepted := srv.MatterDescribe().AcceptedCommands
 			if got, want := len(accepted), map[bool]int{false: 0, true: 1 + int(features)}[optional]; got != want {
 				t.Errorf("CommodityPrice 0x%X optional=%v accepts %v", features, optional, accepted)
 			}

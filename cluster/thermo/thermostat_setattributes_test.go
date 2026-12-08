@@ -4,7 +4,11 @@
 package thermo_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -17,18 +21,18 @@ import (
 func TestSetAttributesRefusedLimitStoresNoPreset(t *testing.T) {
 	t.Parallel()
 	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2000, 2600)}))
-	err := srv.SetAttributes(map[datatype.AttributeID]any{
+	err := srv.SetAttributes(specbase.Values{
 		tdef.AttrPresets:                 []tdef.PresetStruct{setpointPreset(1, 2100, 2600)},
 		tdef.AttrAbsMinHeatSetpointLimit: int16(1500), // above the user limit MinHeat 700
 	})
 	if err == nil {
 		t.Fatal("an absolute limit above the user limit was accepted")
 	}
-	v, _ := srv.MatterRead(tdef.AttrPresets)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrPresets)
 	if got := *v.(spec.List[tdef.PresetStruct])[0].HeatingSetpoint; got != 2000 {
 		t.Errorf("preset 1 heats to %d after the refused call, want 2000", got)
 	}
-	if abs, _ := srv.MatterRead(tdef.AttrAbsMinHeatSetpointLimit); abs != int16(700) {
+	if abs, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrAbsMinHeatSetpointLimit); abs != int16(700) {
 		t.Errorf("AbsMinHeatSetpointLimit %v after the refused call, want 700", abs)
 	}
 }
@@ -43,19 +47,19 @@ func TestSetAttributesJudgesASetpointAgainstTheCallsLimit(t *testing.T) {
 	cfg.MinHeatSetpointLimit = &minHeat
 	cfg.InitialHeatingSetpoint = 1200
 	srv := mustNew(t, cfg)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tdef.AttrMinHeatSetpointLimit:    int16(900),
 		tdef.AttrOccupiedHeatingSetpoint: int16(950),
 	}); err != nil {
 		t.Fatalf("a limit and a setpoint inside it in one call: %v", err)
 	}
 	for id, want := range map[datatype.AttributeID]int16{tdef.AttrMinHeatSetpointLimit: 900, tdef.AttrOccupiedHeatingSetpoint: 950} {
-		if v, _ := srv.MatterRead(id); v != want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 			t.Errorf("attribute 0x%04X reads %v, want %d", id, v, want)
 		}
 	}
 	// The setpoint is still held to the call's limit.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tdef.AttrMinHeatSetpointLimit:    int16(1100),
 		tdef.AttrOccupiedHeatingSetpoint: int16(1000),
 	}); err == nil {

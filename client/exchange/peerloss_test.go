@@ -156,3 +156,35 @@ func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 		t.Fatal("a session created at the exchange's instant, after it, was lost")
 	}
 }
+
+// TestInitiateRefusedOnPeerLostSession: once the peer is lost, a session
+// whose close waits for the spared exchange takes no new exchange —
+// Initiate returns ErrSessionClosed, as connectedhomeip's NewContext
+// refuses an inactive session (ExchangeMgr.cpp:115-129 at 6170af84) — and
+// the deferred close still runs when the spared exchange ends, without a
+// CloseSession (BD-Matter-InitiateRefusedOnPeerLostSession). Before the
+// refusal the new exchange joined the session after the loss's snapshot,
+// was never aborted and held the lost session open.
+func TestInitiateRefusedOnPeerLostSession(t *testing.T) {
+	t.Parallel()
+	var rec lossRecorder
+	m, conn, _ := newTestManager(t, Config{PeerLost: rec.hook})
+	s := newFabricSession(t, m, 0x0371)
+	spared, err := m.Initiate(s, im.InteractionModelProtocolID, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.handlePeerLoss(errors.New("gone"), spared)
+	if !s.IsPeerLost() || !s.IsClosing() || s.IsClosed() {
+		t.Fatalf("lost %v closing %v closed %v, want lost and closing, not closed", s.IsPeerLost(), s.IsClosing(), s.IsClosed())
+	}
+	if x, err := m.Initiate(s, im.InteractionModelProtocolID, Options{}); !errors.Is(err, ErrSessionClosed) || x != nil {
+		t.Fatalf("Initiate on a lost session: exchange %v, err %v; want ErrSessionClosed", x != nil, err)
+	}
+	spared.Close()
+	<-spared.Done()
+	if !s.IsClosed() || rec.count(s) != 1 || m.Session(0x0371) != nil {
+		t.Fatalf("closed %v, hook %d", s.IsClosed(), rec.count(s))
+	}
+	conn.none(t)
+}

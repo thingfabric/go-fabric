@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -111,8 +113,7 @@ func (f *otaFixture) attempts() int {
 
 // otaCtx is an invoke from the test requestor on sessionID.
 func otaCtx(sessionID datatype.SessionID) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(otaTestFabric))
-	ctx = im.WithSubject(ctx, datatype.NodeID(otaTestPeerNode), nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)})
 	return WithInvokeSessionID(ctx, sessionID)
 }
 
@@ -498,7 +499,7 @@ func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
-	_, err := f.p.MatterInvoke(context.Background(), provdef.CmdQueryImage, bdxQuery())
+	_, err := f.p.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), provdef.CmdQueryImage, bdxQuery())
 	var se interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("err = %v", err)

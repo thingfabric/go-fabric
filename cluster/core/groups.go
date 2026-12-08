@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -111,13 +110,23 @@ type Groups struct {
 // removes the fabric's scenes of that group.
 func (s *Groups) SetScenes(st *ScenesState) { s.scenes = st }
 
-// NewGroups returns the Groups server of endpoint. identifyTime reports the
-// endpoint's Identify.IdentifyTime and may be nil (never identifying).
-func NewGroups(endpoint datatype.EndpointNumber, m *groups.Manager, identifyTime func() uint16) (*Groups, error) {
-	if m == nil {
+// GroupsConfig is a Groups server's configuration.
+type GroupsConfig struct {
+	// Endpoint is the endpoint the server serves.
+	Endpoint datatype.EndpointNumber
+	// Manager is the node's group manager; required.
+	Manager *groups.Manager
+	// IdentifyTime reports the endpoint's Identify.IdentifyTime; nil is
+	// never identifying.
+	IdentifyTime func() uint16
+}
+
+// NewGroups returns the Groups server of cfg.Endpoint.
+func NewGroups(cfg GroupsConfig) (*Groups, error) {
+	if cfg.Manager == nil {
 		return nil, errors.New("core: Groups: group manager is required")
 	}
-	return &Groups{endpoint: endpoint, groups: m, identifyTime: identifyTime}, nil
+	return &Groups{endpoint: cfg.Endpoint, groups: cfg.Manager, identifyTime: cfg.IdentifyTime}, nil
 }
 
 // groupsInst is the definition bound to GN, the feature the default
@@ -126,36 +135,30 @@ var groupsInst = mustInstance(groupsdef.Definition, specserver.Selection{Feature
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Groups)(nil)
-	_ contract.ClusterAttributeLister        = (*Groups)(nil)
-	_ contract.ClusterCommandLister          = (*Groups)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Groups)(nil)
+	_ contract.ClusterServer = (*Groups)(nil)
 )
 
-// MatterClusterID implements [contract.ClusterServer].
-func (s *Groups) MatterClusterID() datatype.ClusterID { return groupsdef.ClusterID }
-
 // MatterRead implements [contract.ClusterServer].
-func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Groups) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case groupsAttrNameSupport:
 		// GroupsServer.initialize: nameSupport.groupNames follows the
 		// GroupNames feature, which the default server enables.
 		return groupsNameSupportGroupNames, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return groupsInst.ReadGlobal(attrID)
-	case cluster.AttrGlobalAcceptedCommandList:
-		return s.MatterAcceptedCommands(), true
-	case cluster.AttrGlobalGeneratedCommandList:
-		return s.MatterGeneratedCommands(), true
-	case cluster.AttrGlobalAttributeList:
+	case spec.AttrAcceptedCommandList:
+		return s.MatterDescribe().AcceptedCommands, true
+	case spec.AttrGeneratedCommandList:
+		return s.MatterDescribe().GeneratedCommands, true
+	case spec.AttrAttributeList:
 		return append(
-			groupsInst.MatterAttributes(),
-			cluster.AttrGlobalGeneratedCommandList,
-			cluster.AttrGlobalAcceptedCommandList,
-			cluster.AttrGlobalAttributeList,
-			cluster.AttrGlobalFeatureMap,
-			cluster.AttrGlobalClusterRevision,
+			groupsInst.MatterDescribe().Attributes,
+			spec.AttrGeneratedCommandList,
+			spec.AttrAcceptedCommandList,
+			spec.AttrAttributeList,
+			spec.AttrFeatureMap,
+			spec.AttrClusterRevision,
 		), true
 	}
 	return nil, false
@@ -163,42 +166,17 @@ func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
 
 // MatterWrite implements [contract.ClusterServer]: Groups has no writable
 // attribute.
-func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := groupsInst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *Groups) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
-}
-
-// MatterReportable implements [contract.ClusterServer].
-func (s *Groups) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{groupsAttrNameSupport}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Groups) MatterAttributes() []datatype.AttributeID { return groupsInst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Groups) MatterAcceptedCommands() []datatype.CommandID {
-	return groupsInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// four responses share their request's id.
-func (s *Groups) MatterGeneratedCommands() []datatype.CommandID {
-	return groupsInst.MatterGeneratedCommands()
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — AddGroup, RemoveGroup, RemoveAllGroups and
-// AddGroupIfIdentifying need Manage, ViewGroup and GetGroupMembership
-// Operate (access "F M" / "F O").
-func (s *Groups) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return groupsInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+func (s *Groups) MatterDescribe() contract.ClusterDescription {
+	d := groupsInst.MatterDescribe()
+	d.ID = groupsdef.ClusterID
+	d.Reportable = []datatype.AttributeID{groupsAttrNameSupport}
+	return d
 }
 
 // MatterInvoke implements [contract.ClusterServer]. Every command is
@@ -206,7 +184,7 @@ func (s *Groups) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 // the status matter.js's invoke path gives a fabric-scoped command on a
 // session without one.
 func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return nil, groupsStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
 	}

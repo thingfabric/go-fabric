@@ -4,10 +4,13 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
@@ -40,10 +43,10 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 	read := func(n *node.Node, attr datatype.AttributeID) any {
 		t.Helper()
 		for _, s := range n.Root().Servers() {
-			if s.MatterClusterID() != gencommdef.ClusterID {
+			if s.MatterDescribe().ID != gencommdef.ClusterID {
 				continue
 			}
-			v, ok := s.MatterRead(attr)
+			v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 			if !ok {
 				t.Fatalf("GeneralCommissioning serves no attribute 0x%04X", attr)
 			}
@@ -53,7 +56,7 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 		return nil
 	}
 	off := testNode(t, newFleet(), filepath.Join(t.TempDir(), "off.db"))
-	if fm := read(off, cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+	if fm := read(off, spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("without --tc-required: GeneralCommissioning FeatureMap = %v, want 0", fm)
 	}
 	// The devices are composed under the node's policies (compose's
@@ -64,7 +67,7 @@ func TestTermsAndConditionsFlag(t *testing.T) {
 		cfg.Commissioning.TermsAndConditions = termsAndConditions(f)
 		cfg.Surface = p
 	})
-	if fm := read(on, cluster.AttrGlobalFeatureMap); fm != uint32(gencommdef.FeatureTermsAndConditions) {
+	if fm := read(on, spec.AttrFeatureMap); fm != uint32(gencommdef.FeatureTermsAndConditions) {
 		t.Errorf("--tc-required: GeneralCommissioning FeatureMap = %v, want TC", fm)
 	}
 	if v := read(on, gencommdef.AttrTcMinRequiredVersion); v != uint16(1) {

@@ -36,8 +36,8 @@ var lighting, _ = specserver.NewElements(onoffdef.Definition, specserver.Selecti
 
 // LightingAttributes returns the attribute ids an OnOff cluster advertising
 // [onoffdef.FeatureLighting] must expose, in id order.
-func LightingAttributes() []datatype.AttributeID { return lighting.MatterAttributes() }
+func LightingAttributes() []datatype.AttributeID { return lighting.MatterDescribe().Attributes }
 
 // LightingCommands returns the accepted command ids for an OnOff cluster
 // advertising [onoffdef.FeatureLighting] and not OffOnly, in id order.
-func LightingCommands() []datatype.CommandID { return lighting.MatterAcceptedCommands() }
+func LightingCommands() []datatype.CommandID { return lighting.MatterDescribe().AcceptedCommands }

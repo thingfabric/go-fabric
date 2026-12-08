@@ -4,8 +4,11 @@
 package fabrictest_test
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -27,7 +30,7 @@ import (
 func TestDeviceTimersOnTheSiteClock(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +48,11 @@ func TestDeviceTimersOnTheSiteClock(t *testing.T) {
 		onoffdef.OnWithTimedOffRequest{OnTime: 30}); err != nil {
 		t.Fatalf("OnWithTimedOff: %v", err)
 	}
-	if v, _ := light.OnOff().Underlying().MatterRead(onoffdef.AttrOnOff); v != true {
+	if v, _ := light.OnOff().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); v != true {
 		t.Fatalf("OnOff %v after OnWithTimedOff", v)
 	}
 	fake.Advance(3500 * time.Millisecond)
-	if v, _ := light.OnOff().Underlying().MatterRead(onoffdef.AttrOnOff); v != false {
+	if v, _ := light.OnOff().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); v != false {
 		t.Fatalf("OnOff %v after the fake clock passed the OnTime", v)
 	}
 

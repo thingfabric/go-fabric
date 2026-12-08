@@ -14,6 +14,9 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
@@ -34,8 +37,10 @@ func statusOf(err error) im.StatusCode {
 
 func invoke(t *testing.T, d *Datastore, cmd datatype.CommandID, fields any) im.StatusCode {
 	t.Helper()
-	_, err := d.MatterInvoke(t.Context(), cmd, fields)
-	d.Wait()
+	_, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), cmd, fields)
+	if err := d.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	return statusOf(err)
 }
 
@@ -453,14 +458,14 @@ func TestDatastoreAttributes(t *testing.T) {
 		dsdef.AttrAnchorRootCa, dsdef.AttrAnchorNodeId, dsdef.AttrAnchorVendorId, dsdef.AttrFriendlyName, dsdef.AttrGroupKeySetList, dsdef.AttrGroupList,
 		dsdef.AttrNodeList, dsdef.AttrAdminList, dsdef.AttrStatus, dsdef.AttrEndpointGroupIdList, dsdef.AttrEndpointBindingList, dsdef.AttrNodeKeySetList, dsdef.AttrNodeAclList, dsdef.AttrNodeEndpointList,
 	} {
-		if _, ok := d.MatterRead(id); !ok {
+		if _, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 			t.Errorf("attribute %#x not served", id)
 		}
 	}
-	if v, _ := d.MatterRead(dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
+	if v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), dsdef.AttrNodeList); len(v.(spec.List[dsdef.DatastoreNodeInformationEntryStruct])) != 1 {
 		t.Fatalf("NodeList = %v", v)
 	}
-	if v, _ := d.MatterRead(dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
+	if v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), dsdef.AttrStatus); v.(dsdef.DatastoreStatusEntryStruct).UpdateTimestamp != 99 {
 		t.Fatalf("Status = %v", v)
 	}
 }
@@ -486,4 +491,73 @@ func TestDatastoreSaveFailureRestores(t *testing.T) {
 	if got := invoke(t, d, dsdef.CmdAddPendingNode, dsdef.AddPendingNodeRequest{NodeId: 5, FriendlyName: "n"}); got != im.StatusFailure {
 		t.Fatalf("command: %#x", got)
 	}
+}
+
+// blockingACLSync holds an ACL push until its context ends.
+type blockingACLSync struct {
+	*trackingSync
+	pushing chan struct{}
+}
+
+func (s *blockingACLSync) SyncACL(ctx context.Context, _ datatype.NodeID, _ dsdef.DatastoreACLEntryStruct) error {
+	close(s.pushing)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// TestDatastoreCloseEndsTheCommandsPushes (review #14): a command's push
+// runs on after its answer under the server's own context; MatterClose
+// cancels it and returns once it ended, where Wait alone would wait on.
+func TestDatastoreCloseEndsTheCommandsPushes(t *testing.T) {
+	t.Parallel()
+	port := &blockingACLSync{trackingSync: newTrackingSync(), pushing: make(chan struct{})}
+	d := newStore(t, port)
+	mustOK(t, d.MatterStart(t.Context()))
+	mustOK(t, d.AddPendingNode(t.Context(), 1, "n"))
+	if _, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 1, AclEntry: viewCASE}); err != nil {
+		t.Fatalf("AddACLToNode: %v", err)
+	}
+	<-port.pushing
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := d.Wait(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Wait: %v, want the push still running", err)
+	}
+	closeCtx, cancelClose := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelClose()
+	if err := d.MatterClose(closeCtx); err != nil {
+		t.Fatalf("MatterClose: %v, want the push ended and waited for", err)
+	}
+}
+
+// TestDatastoreClosedStartsNoWork (review PR 2, C-7): after MatterClose
+// and before the next MatterStart a command starts no work no Close would
+// wait for — a command's change stands and its push does not reach the
+// port, a RefreshNode is refused and leaves no refresh running — and after
+// MatterStart a refresh runs again.
+func TestDatastoreClosedStartsNoWork(t *testing.T) {
+	t.Parallel()
+	r := &refreshSync{trackingSync: *newTrackingSync()}
+	d := newStore(t, r)
+	mustOK(t, d.MatterStart(t.Context()))
+	mustOK(t, d.AddPendingNode(t.Context(), 5, "n"))
+	mustOK(t, d.MatterClose(t.Context()))
+	if _, err := d.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), dsdef.CmdAddAclToNode, dsdef.AddAclToNodeRequest{NodeId: 5, AclEntry: viewCASE}); err != nil {
+		t.Fatalf("AddACLToNode on a closed server: %v, want the change accepted", err)
+	}
+	mustOK(t, d.Wait(t.Context()))
+	r.mu.Lock()
+	pushed := r.lastACL != nil
+	r.mu.Unlock()
+	if pushed {
+		t.Error("a closed server pushed the ACL")
+	}
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusFailure {
+		t.Fatalf("RefreshNode on a closed server: %#x, want FAILURE", got)
+	}
+	mustOK(t, d.MatterStart(t.Context()))
+	if got := invoke(t, d, dsdef.CmdRefreshNode, dsdef.RefreshNodeRequest{NodeId: 5}); got != im.StatusSuccess {
+		t.Fatalf("RefreshNode after MatterStart: %#x, want SUCCESS (no refresh left running)", got)
+	}
+	mustOK(t, d.Wait(t.Context()))
 }

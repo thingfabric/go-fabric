@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
@@ -31,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -56,7 +58,7 @@ type appHarness struct {
 func newAppHarness(t *testing.T, devices ...appDevice) *appHarness {
 	t.Helper()
 	h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
 		}
@@ -194,10 +196,10 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &smokeDevice{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
-		srv, err := matteralarm.NewServer(matteralarm.Config{
-			Source:   dev,
-			Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-			Optional: matteralarm.OptionalSmokeSensitivityLevel,
+		srv, err := matteralarm.New(matteralarm.Config{
+			Source:     dev,
+			Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+			Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -333,7 +335,7 @@ func TestFanControlOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &fanDevice{}
-		srv, err := matterfan.NewServer(matterfan.Config{
+		srv, err := matterfan.New(matterfan.Config{
 			Source:   dev,
 			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -489,20 +491,28 @@ func (d *pumpDevice) SetOperationMode(_ context.Context, m pumpdef.OperationMode
 // servers are host-side in this module.
 type hostOnOff struct{}
 
-func (hostOnOff) MatterClusterID() datatype.ClusterID                { return 0x0006 }
-func (hostOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) { return false, attrID == 0 }
+func (hostOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return false, attrID == 0
+}
 
-func (hostOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (hostOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (hostOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (hostOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (h hostOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func TestPumpOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &pumpDevice{}
-		srv, err := matterpump.NewServer(matterpump.Config{
+		srv, err := matterpump.New(matterpump.Config{
 			Source:   dev,
 			Features: pumpdef.FeatureConstantSpeed,
 			Limits:   matterpump.Limits{MaxSpeed: new(uint16)},

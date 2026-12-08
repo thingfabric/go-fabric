@@ -970,11 +970,20 @@ applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 `UpdateFailed` are matter.js's `updateAvailable`, `updateApplying`,
 `updateDone` and `updateFailed`. `UpdateConsentChanged` (a consent added,
 restored at the start, removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
-found an update for), `UpdateQueued` (an update entered the queue) and
+found an update for), `UpdateQueued` (an update entered the queue),
 `UpdateTransferStarted` (the node began downloading it, once per update,
-not again for a retry) and `UpdateStatus` (each status the provider
-reports, with the attempt's version) are this module's own. One update reports queued,
-transfer started, applying, then done or failed. A failed update carries
+not again for a retry), `UpdateStatus` (each status the provider
+reports, with the attempt's version) and `UpdateTransferProgress` (the
+download moved) are this module's own. `UpdateTransferProgress` carries
+`Transferred` and `Length` (nil while unknown), the values `QueuedUpdates`
+reports as `BDXTransferred` and `BDXDataLength`, so a progress bar needs no
+polling. It is throttled to one event a second per update on the
+manager's clock, each with the newest value; the transfer's final value is
+always reported, so the count reaches its end before `UpdateApplying`. A
+retry's new transfer counts from its own start, so `Transferred` may fall
+below the value last reported. One update reports queued, transfer
+started, transfer progress while the image transfers, applying, then done
+or failed; nothing of the transfer follows applying, done or failed. A failed update carries
 `ErrNotApplied` or `ErrUpdateCancelled`. Events arrive in order on a
 goroutine of the manager's that holds none of its locks, so `fn` may call
 back into the manager and may close the controller; a panicking `fn` is

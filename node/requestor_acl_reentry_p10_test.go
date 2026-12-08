@@ -12,6 +12,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -44,7 +45,7 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 	n = newNode(t, cfg)
 	// other serves no requestor, so before ctl's Add no fabric holds the
 	// entry: the assertion at the end pins the ensure after ctl's reassembly.
-	other, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
+	other, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,16 +98,23 @@ func TestWebRTCRequestorGrantFabricReentersAggregator(t *testing.T) {
 // every mode (as aggregator_refused_p10_test.go's p10Singleton).
 type healableSingleton struct{}
 
-func (healableSingleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
-func (healableSingleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (healableSingleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (healableSingleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (healableSingleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (healableSingleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (healableSingleton) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (h healableSingleton) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 // healablePlug is an OnOff plug whose source serves the misplaced
 // singleton until heal.
@@ -175,7 +183,7 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 		return true
 	}}
 	n = newNode(t, cfg)
-	other, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
+	other, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("other:1"), Name: "o"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +195,7 @@ func TestWebRTCRequestorGrantFabricReentersAfterRefusedReassembly(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"})
 	if err != nil {
 		t.Fatal(err)
 	}

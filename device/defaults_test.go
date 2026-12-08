@@ -5,6 +5,7 @@ package device
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"reflect"
@@ -34,6 +35,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
@@ -70,10 +72,10 @@ func TestSelfHeldDefaults(t *testing.T) {
 			return newWith(DoorLockType(), testOptions("dl"), withFeatures(0x0101, uint32(lockdef.FeatureUnbolting)))
 		}, (*lock.DoorLockServer)(nil)},
 		{0x0102, func() (*Device, error) {
-			return newWith(WindowCoveringType(), testOptions("wc"), withFeatures(0x0102, cover.ServedFeatureMap))
+			return newWith(WindowCoveringType(), testOptions("wc"), withFeatures(0x0102, uint32(cover.ServedFeatures)))
 		}, (*cover.WindowCoveringServer)(nil)},
 		{0x0201, func() (*Device, error) {
-			return newWith(ThermostatType(), testOptions("th"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT))
+			return newWith(ThermostatType(), testOptions("th"), withFeatures(0x0201, uint32(tdef.FeatureHeating)))
 		}, (*thermo.ThermostatServer)(nil)},
 		{0x0053, func() (*Device, error) {
 			return newWith(LaundryWasherType(), testOptions("lw"), withOptional(0x0053), withFeatures(0x0053, uint32(lwcdef.FeatureSpin)))
@@ -87,7 +89,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 		{0x0099, func() (*Device, error) { return newWith(EnergyEvseType(), testOptions("evse")) }, (*energy.EvseServer)(nil)},
 		{0x00A0, optIn(ElectricalEnergyTariffType(), 0x00A0), (*energy.GridConditionsServer)(nil)},
 		{0x0204, func() (*Device, error) {
-			return newWith(ThermostatType(), testOptions("tui"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT), withOptional(0x0204))
+			return newWith(ThermostatType(), testOptions("tui"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), withOptional(0x0204))
 		}, (*thermo.ThermostatUIServer)(nil)},
 		{0x0B07, func() (*Device, error) {
 			return newWith(ElectricalMeterType(), testOptions("meter"), withOptional(0x0B07), withFeatures(0x0090, uint32(epmdef.FeatureAlternatingCurrent)),
@@ -112,17 +114,14 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if req, listed := d.Type().Server(tc.cluster); listed {
 				def = req.Definition
 			}
-			fm, _ := srv.MatterRead(spec.AttrFeatureMap)
+			fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			features, _ := fm.(uint32)
 			inst, err := specserver.NewElements(def, specserver.Selection{Features: features})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got []datatype.CommandID // a server without a lister accepts no command
-			if l, ok := srv.(contract.ClusterCommandLister); ok {
-				got = l.MatterAcceptedCommands()
-			}
-			for _, id := range inst.MatterAcceptedCommands() {
+			got := srv.MatterDescribe().AcceptedCommands
+			for _, id := range inst.MatterDescribe().AcceptedCommands {
 				if !slices.Contains(got, id) {
 					t.Errorf("AcceptedCommandList %v lacks command 0x%02X the selection 0x%X accepts", got, id, features)
 				}
@@ -193,11 +192,11 @@ func TestADefaultSelectionKeepsTheGeneratedServer(t *testing.T) {
 // DimmableLightDevice's LevelControlServer and OnOffServer do.
 func TestDimmableLightCouplesItsServers(t *testing.T) {
 	t.Parallel()
-	d, err := NewDimmableLight(testOptions("dim"), withInitial(0x0008, map[datatype.AttributeID]any{0x0011: uint8(80)}))
+	d, err := NewDimmableLight(context.Background(), testOptions("dim"), withInitial(0x0008, map[datatype.AttributeID]any{0x0011: uint8(80)}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	if _, err := d.Server(0x0008).MatterInvoke(ctx, 0x04, levelcontrolMoveWithOnOff(150)); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +225,7 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 // BD-Matter-CommandOrigin-PerServerFlag). Issue #658.
 func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 	t.Parallel()
-	d, err := NewDimmableLight(testOptions("dim"))
+	d, err := NewDimmableLight(context.Background(), testOptions("dim"))
 	if err != nil {
 		t.Fatal(err)
 	}

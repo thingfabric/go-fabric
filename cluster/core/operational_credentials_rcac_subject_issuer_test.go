@@ -13,6 +13,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -37,8 +39,7 @@ import (
 func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("GenerateKey root: %v", err)
@@ -84,7 +85,7 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	}
 
 	// Step 2 — the handler must accept the self-signed root ...
-	ocOK, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	ocOK, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -96,7 +97,7 @@ func TestPin_ValidateRCAC_SubjectVsIssuer(t *testing.T) {
 	// ... and reject the one whose Subject does not match its Issuer,
 	// surfacing mattercert.ErrInvalidRCAC so the rejection is provably the
 	// RCAC validation and not some other guard on the path.
-	ocBad, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	ocBad, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

@@ -6,6 +6,8 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -32,7 +34,7 @@ func TestChunkStoredAfterTheSessionClosedHoldsNothing(t *testing.T) {
 		if tx == nil {
 			t.Fatal("no transaction")
 		}
-		im.HandleWriteRequest(im.WithWriteTransaction(im.WithAuthModePASE(t.Context()), tx), holdDispatcher{}, im.WriteRequest{
+		im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), tx)), im.WriteRequest{
 			MoreChunkedMessages: true,
 			Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 		})
@@ -42,7 +44,7 @@ func TestChunkStoredAfterTheSessionClosedHoldsNothing(t *testing.T) {
 			t.Errorf("the closed session keeps %d chunked writes", n)
 		}
 		otherTx := b.routing.writeTransaction(mrp.ExchangeKey{SessionID: other, ExchangeID: 2}, false, monoOf(now))
-		resp := im.HandleWriteRequest(im.WithWriteTransaction(im.WithAuthModePASE(t.Context()), otherTx), holdDispatcher{}, im.WriteRequest{
+		resp := im.HandleWriteRequest(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), otherTx), holdDispatcher{}, contract.SubjectOf(im.WithWriteTransaction(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), otherTx)), im.WriteRequest{
 			Writes: []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: "x"}}},
 		})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusSuccess {

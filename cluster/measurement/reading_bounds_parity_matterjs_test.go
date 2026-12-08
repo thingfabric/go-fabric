@@ -4,6 +4,7 @@
 package measurement
 
 import (
+	"context"
 	"math"
 	"testing"
 
@@ -29,41 +30,41 @@ func (floatReading) MatterMeasurementClass() contract.MeasurementClass {
 func TestReadingBoundsParity(t *testing.T) {
 	t.Parallel()
 	servers := map[string]func(contract.FloatMeasurementSource) interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}{
 		"Temperature": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return NewTemperatureServer(s)
+			return mustServer(NewTemperature(TemperatureConfig{Source: s}))
 		},
 		"Humidity": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return NewHumidityServer(s)
+			return mustServer(NewHumidity(HumidityConfig{Source: s}))
 		},
 		"Illuminance": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return NewIlluminanceServer(s)
+			return mustServer(NewIlluminance(IlluminanceConfig{Source: s}))
 		},
 		"Pressure": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return NewPressureServer(s)
+			return mustServer(NewPressure(PressureConfig{Source: s}))
 		},
 		"Flow": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return NewFlowServer(s)
+			return mustServer(NewFlow(FlowConfig{Source: s}))
 		},
 		"CO2": func(s contract.FloatMeasurementSource) interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return NewCO2ConcentrationServer(s)
+			return mustServer(NewCO2Concentration(ConcentrationConfig{Source: s}))
 		},
 	}
 	for name, build := range servers {
-		if v, ok := build(floatReading(math.NaN())).MatterRead(0x0000); !ok || v != nil {
+		if v, ok := build(floatReading(math.NaN())).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); !ok || v != nil {
 			t.Errorf("%s: MeasuredValue of NaN = %v, %v; want null", name, v, ok)
 		}
 	}
@@ -79,14 +80,14 @@ func TestReadingBoundsParity(t *testing.T) {
 		{"CO2 below MinMeasuredValue", -1, float32(0)},
 	} {
 		var srv interface {
-			MatterRead(datatype.AttributeID) (any, bool)
+			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		}
 		if c.name[:3] == "CO2" {
-			srv = NewCO2ConcentrationServer(floatReading(c.reading))
+			srv = mustServer(NewCO2Concentration(ConcentrationConfig{Source: floatReading(c.reading)}))
 		} else {
-			srv = NewPressureServer(floatReading(c.reading))
+			srv = mustServer(NewPressure(PressureConfig{Source: floatReading(c.reading)}))
 		}
-		if v, _ := srv.MatterRead(0x0000); v != c.want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != c.want {
 			t.Errorf("%s: MeasuredValue %v (%T), want %v", c.name, v, v, c.want)
 		}
 	}
@@ -169,7 +170,7 @@ func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 		{"Frequency 50 Hz", attrElPwrFrequency, 50, int64(50000)},
 		{"Frequency 1000 Hz", attrElPwrFrequency, 1000, int64(1_000_000)},
 	} {
-		v, ok := NewElectricalPowerServerFromReadings(electricalReading(c.reading)).MatterRead(c.attr)
+		v, ok := mustServer(NewElectricalPower(ElectricalPowerConfig{Source: electricalReading(c.reading), Readings: electricalReading(c.reading)})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 		if !ok || v != c.want {
 			t.Errorf("%s: read %v (%T), %v; want %v", c.name, v, v, ok, c.want)
 		}

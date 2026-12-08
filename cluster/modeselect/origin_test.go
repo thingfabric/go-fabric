@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -23,9 +25,9 @@ import (
 // CurrentMode is refused.
 func TestModeSelectOrigins(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	mode := uint8(1)
 	if err := msdef.Wrap(srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
@@ -34,7 +36,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil || len(src.changed) != 1 {
 		t.Errorf("command: %v, the source saw %v, want one ChangeToMode", err, src.changed)
 	}
-	if err := srv.MatterWrite(ctx, msdef.AttrCurrentMode, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, msdef.AttrCurrentMode, uint8(1)); err == nil {
 		t.Error("a write of the read-only CurrentMode succeeded")
 	}
 }

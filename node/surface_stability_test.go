@@ -14,6 +14,9 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -87,7 +90,7 @@ func startRun(t *testing.T, db *sql.DB, p surface.Policies, configure func(*node
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials = counter
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counter })
 	cfg.Surface = p
 	if configure != nil {
 		configure(&cfg)
@@ -114,7 +117,7 @@ func (r stabilityRun) stop(t *testing.T) {
 // rootVersion is the root's BasicInformation ConfigurationVersion.
 func rootVersion(t *testing.T, n *node.Node) uint32 {
 	t.Helper()
-	v, ok := n.Root().BasicInformation.MatterRead(0x0018)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018)
 	if !ok {
 		t.Fatal("BasicInformation serves no ConfigurationVersion")
 	}
@@ -148,7 +151,7 @@ func thermostat(t *testing.T, key string, withSchedules bool, p *surface.Policie
 		one, transitions := uint8(1), uint8(4)
 		decl.Initial = thermostatdef.Patch{ScheduleTypes: &types, NumberOfSchedules: &one, NumberOfScheduleTransitions: &transitions}
 	}
-	d, err := device.NewThermostat(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
+	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +317,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 	startRun(t, db, surface.Policies{}, nil, light(t, "light", nil)).stop(t)
 	p := surface.Policies{Extensions: surface.NewExtensions(timeSyncRow)}
 	run := startRun(t, db, p, func(c *node.Config) {
-		c.TimeSynchronization.Config = &node.TimeSynchronizationConfig{Features: timeSyncFeatures}
+		c.TimeSynchronization = node.TimeSynchronizationFeatures{Features: timeSyncFeatures}
 	}, light(t, "light", &p))
 	if got := rootVersion(t, run.n); got != 2 {
 		t.Errorf("root ConfigurationVersion %d, want 2", got)
@@ -339,7 +342,7 @@ func TestSurfaceRootChangeRaisesTheRootAlone(t *testing.T) {
 func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "withheld.db"))
 	closure := func(p *surface.Policies, label string) node.Endpoint {
-		d, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
+		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("closure"), Name: label, Surface: *cmp.Or(p, &surface.Policies{})},
 			// MainState is required (decision 17): test input, no
 			// reference value.
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning, Initial: closurecontroldef.Patch{MainState: new(closurecontroldef.MainStateStopped)}})
@@ -354,7 +357,8 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 	ctx := context.Background()
 	counter := &countingStore{Port: store.New(db)}
 	cfg := minimalConfig(db)
-	cfg.Store.Credentials, cfg.Surface = counter, low
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counter })
+	cfg.Surface = low
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, light(t, "light", &low)); err != nil {
 		t.Fatal(err)
@@ -391,7 +395,7 @@ func TestSurfaceWithheldIsAFirstAssembly(t *testing.T) {
 // the pin there is no such decision (the control).
 func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 	const bdbi, configurationVersion = mattercore.BridgedDeviceBasicInformationClusterID, uint32(0x0018)
-	for _, level := range []surface.Level{"1.4.1", ""} {
+	for _, level := range []schema.Level{"1.4.1", ""} {
 		p := surface.Policies{Level: level}
 		run := startRun(t, openDB(t, filepath.Join(t.TempDir(), "d9.db")), p, nil, light(t, "light", &p))
 		rep := run.n.Surface()

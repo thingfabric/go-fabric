@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"math/rand/v2"
@@ -154,7 +155,7 @@ func newDemoEnergyTariff(name string) *demoEnergyTariff { return &demoEnergyTari
 // CommodityTariffInstance.h:27).
 func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergyTariff, error) {
 	currency, available := cp.Currency{Currency: 826, DecimalPoints: 5}, true
-	dev, err := device.NewElectricalEnergyTariff(opts,
+	dev, err := device.NewElectricalEnergyTariff(context.Background(), opts,
 		cp.Declare{
 			Features: cp.FeatureForecasting,
 			Commands: []datatype.CommandID{cp.CmdGetDetailedPriceRequest, cp.CmdGetDetailedForecastRequest},
@@ -688,11 +689,11 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
 // packages/model/src/standard/elements/electrical-meter.element.ts:21):
 // the meter's sensor is a part, as the charger's is (fleet_evse.go).
 func (m *demoElectricalMeter) device(opts device.Options) (*device.ElectricalMeter, error) {
-	meter, err := device.NewElectricalMeter(opts, append(electricalDeclarations(), commtr.Declare{})...)
+	meter, err := device.NewElectricalMeter(context.Background(), opts, append(electricalDeclarations(), commtr.Declare{})...)
 	if err != nil {
 		return withheldOr(meter, err)
 	}
-	sensor, err := device.NewElectricalSensor(partOf(opts, "demo:electricalmeter:sensor"), electricalSensorDeclarations()...)
+	sensor, err := device.NewElectricalSensor(context.Background(), partOf(opts, "demo:electricalmeter:sensor"), electricalSensorDeclarations()...)
 	if err != nil {
 		return nil, err
 	}

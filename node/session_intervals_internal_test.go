@@ -54,7 +54,7 @@ func TestResponderSessionParamsCarryIntervals(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := bridgeseam.CaseResponder(ca).SessionParameters(); got == nil || got.SessionIdleInterval != tc.idle || got.SessionActiveThreshold != tc.threshold {
+			if got := bridgeseam.AdapterOf(ca).Responder().SessionParameters(); got == nil || got.SessionIdleInterval != tc.idle || got.SessionActiveThreshold != tc.threshold {
 				t.Errorf("CASE responder parameters %+v", got)
 			}
 			vc, err := spake2.NewVerifierContext(20202021, []byte("SPAKE2P Key Salt"), 1000)

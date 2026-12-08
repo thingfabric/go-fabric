@@ -81,7 +81,7 @@ func statusOf(err error) im.StatusCode {
 
 func readChime[T any](t *testing.T, c *camera.Chime, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := c.MatterRead(attrID)
+	v, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}
@@ -93,7 +93,7 @@ func readChime[T any](t *testing.T, c *camera.Chime, attrID datatype.AttributeID
 }
 
 func playChime(c *camera.Chime, id *uint8) error {
-	_, err := c.MatterInvoke(context.Background(), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{ChimeId: id})
+	_, err := c.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{ChimeId: id})
 	return err
 }
 
@@ -108,14 +108,14 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	t.Run("TestAttributesList", func(t *testing.T) { // :99-104
 		c := newChime(t, newMockChime())
 		for _, id := range []datatype.AttributeID{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
-			if !slices.Contains(c.MatterAttributes(), id) {
+			if !slices.Contains(c.MatterDescribe().Attributes, id) {
 				t.Errorf("attribute 0x%04X not listed", id)
 			}
 		}
 	})
 	t.Run("TestAcceptedCommands", func(t *testing.T) { // :106-112
 		c := newChime(t, newMockChime())
-		if got := c.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
+		if got := c.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
 			t.Fatalf("accepted %v", got)
 		}
 	})
@@ -127,14 +127,14 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			t.Fatalf("PlayChimeSound %s, played %v", got, m.played)
 		}
 		m.soundsErr = errors.New("internal")
-		if _, ok := c.MatterRead(chimedef.AttrInstalledChimeSounds); ok {
+		if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), chimedef.AttrInstalledChimeSounds); ok {
 			t.Fatal("InstalledChimeSounds read with a failing port")
 		}
 	})
 	t.Run("TestNoOpWrites", func(t *testing.T) { // :132-153
 		c := newChime(t, newMockChime())
 		n := countChanges(c)
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		steps := []struct {
 			attr  datatype.AttributeID
 			value any
@@ -146,7 +146,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 			{chimedef.AttrEnabled, false, 2},
 		}
 		for i, s := range steps {
-			if err := c.MatterWrite(ctx, s.attr, s.value); err != nil {
+			if _, err := c.MatterWrite(ctx, s.attr, s.value); err != nil {
 				t.Fatalf("step %d: %v", i, err)
 			}
 			if *n != s.want {
@@ -191,23 +191,23 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	})
 	t.Run("TestWriteAttributes", func(t *testing.T) { // :215-244
 		c := newChime(t, newMockChime())
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		for _, id := range []uint8{1, 2} {
-			if err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(id)); err != nil {
+			if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(id)); err != nil {
 				t.Fatal(err)
 			}
 			if got := readChime[uint8](t, c, chimedef.AttrSelectedChime); got != id {
 				t.Fatalf("SelectedChime %d, want %d", got, id)
 			}
 		}
-		if got := statusOf(c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(3))); got != im.StatusNotFound {
+		if got := statusOf(func() error { _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(3)); return err }()); got != im.StatusNotFound {
 			t.Fatalf("write of an unknown chime: %s", got)
 		}
 		if got := readChime[uint8](t, c, chimedef.AttrSelectedChime); got != 2 {
 			t.Fatalf("SelectedChime %d after the refused write", got)
 		}
 		for _, on := range []bool{false, true} {
-			if err := c.MatterWrite(ctx, chimedef.AttrEnabled, on); err != nil {
+			if _, err := c.MatterWrite(ctx, chimedef.AttrEnabled, on); err != nil {
 				t.Fatal(err)
 			}
 			if got := readChime[bool](t, c, chimedef.AttrEnabled); got != on {
@@ -224,11 +224,11 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		if !readChime[bool](t, c, chimedef.AttrEnabled) {
 			t.Fatal("Enabled false")
 		}
-		ctx := context.Background()
-		if err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2)); err != nil {
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2)); err != nil {
 			t.Fatal(err)
 		}
-		if err := c.MatterWrite(ctx, chimedef.AttrEnabled, false); err != nil {
+		if _, err := c.MatterWrite(ctx, chimedef.AttrEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 		// The restart: the host persisted what the server reported and
@@ -248,7 +248,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		if err := playChime(c, nil); err != nil || len(m.played) != 1 {
 			t.Fatalf("PlayChimeSound %v, played %v", err, m.played)
 		}
-		if err := c.MatterWrite(context.Background(), chimedef.AttrEnabled, false); err != nil {
+		if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), chimedef.AttrEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 		if err := playChime(c, nil); err != nil || len(m.played) != 1 {

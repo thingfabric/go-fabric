@@ -17,8 +17,7 @@ import (
 // countingServer counts its reads.
 type countingServer struct{ reads atomic.Int32 }
 
-func (*countingServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC06 }
-func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s *countingServer) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	if attr <= 1 {
 		return uint8(attr), true
@@ -26,15 +25,22 @@ func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (*countingServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
-
-func (*countingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*countingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*countingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (*countingServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *countingServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC06,
+		Attributes: []datatype.AttributeID{0, 1},
+		Reportable: nil,
+	}
+}
 
 // TestDeniedReadDoesNotReadTheServer (owner decision 162,
 // R2-P6-bound-0405): a subject without a grant drives no read of a server —
@@ -45,21 +51,21 @@ func TestDeniedReadDoesNotReadTheServer(t *testing.T) {
 	srv := &countingServer{}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{0x1111}, nil)}})
-	denied := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x2222, nil)
-	granted := im.WithSubject(im.WithFabricFilter(context.Background(), true, 1), 0x1111, nil)
+	denied := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x2222, FabricFiltered: true})
+	granted := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
 	paths := []im.ConcreteAttributePath{
 		concreteAttrPath(2, 0xFFF1FC06, 0),
 		{Endpoint: 2, Cluster: 0xFFF1FC06, HasEndpoint: true, HasCluster: true},
 		{Cluster: 0xFFF1FC06, HasCluster: true},
 	}
-	rd := im.HandleReadRequest(denied, d, im.ReadRequest{AttributeRequests: paths})
+	rd := im.HandleReadRequest(denied, d, contract.SubjectOf(denied), im.ReadRequest{AttributeRequests: paths})
 	if n := srv.reads.Load(); n != 0 {
 		t.Errorf("a denied subject drove %d reads of the server", n)
 	}
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != im.StatusUnsupportedAccess {
 		t.Errorf("denied: reports %+v, want one UnsupportedAccess (the concrete path)", rd.Reports)
 	}
-	rd = im.HandleReadRequest(granted, d, im.ReadRequest{AttributeRequests: paths[:1]})
+	rd = im.HandleReadRequest(granted, d, contract.SubjectOf(granted), im.ReadRequest{AttributeRequests: paths[:1]})
 	if srv.reads.Load() == 0 || len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
 		t.Errorf("granted: reports %+v, server reads %d", rd.Reports, srv.reads.Load())
 	}

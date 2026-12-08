@@ -335,7 +335,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// pattern in daemon.go). A static buildServerList call here would
 	// silently drift whenever clusters are added before or after the
 	// Descriptor construction.
-	descriptor, derr := mattercore.NewDescriptor(deviceTypes, nil, ep.ClientClusters, ep.PartIDs)
+	descriptor, derr := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes, ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if derr != nil {
 		if bridged == nil {
 			return clusters
@@ -359,7 +359,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 // source's own, and the device's battery — riding on this endpoint when
 // attachPowerSource picked it — follows them, so the primary function
 // stays first in the ServerList. Nil entries are left in; the caller drops
-// them. A [contract.StatefulServer] among them is the instance the endpoint keeps
+// them. A [contract.ClusterDescription] among them is the instance the endpoint keeps
 // ([Endpoint.keepStateful], R2-C2-store-1453).
 func (ep *Endpoint) materializedServers() []contract.ClusterServer {
 	measured, battery := ep.materialize()
@@ -403,7 +403,7 @@ func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract
 		out = append(out, ep.identifyServer())
 	}
 	out = append(out, inner...)
-	descriptor, err := mattercore.NewDescriptor(descriptorDeviceTypes(ep), nil, ep.ClientClusters, ep.PartIDs)
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: descriptorDeviceTypes(ep), ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if err != nil {
 		return out
 	}
@@ -426,7 +426,7 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 			if srv == nil {
 				continue
 			}
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			if _, dup := seen[id]; dup {
 				continue
 			}
@@ -515,6 +515,8 @@ func renderSourceKey(key any) string {
 // server sits first in the returned slice, right after Identify in the
 // endpoint's cluster order. Without group state the source's set is
 // returned unchanged.
+//
+//nolint:contextcheck // the Groups server's IdentifyTime getter is a local read with no request behind it: no accessing fabric may filter what it sees
 func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.ClusterServer) []contract.ClusterServer {
 	if ep.groups == nil {
 		return inner
@@ -522,7 +524,7 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == groupsdef.ClusterID {
+		if srv != nil && srv.MatterDescribe().ID == groupsdef.ClusterID {
 			supplied = true
 			continue
 		}
@@ -531,11 +533,11 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
-	srv, err := mattercore.NewGroups(ep.ID, ep.groups, func() uint16 {
-		v, _ := identify.MatterRead(0x0000) // IdentifyTime
+	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func() uint16 {
+		v, _ := identify.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // IdentifyTime
 		t, _ := v.(uint16)
 		return t
-	})
+	}})
 	if err != nil {
 		return inner
 	}
@@ -575,7 +577,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	supplied := false
 	kept := make([]contract.ClusterServer, 0, len(inner)+1)
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == scenesdef.ClusterID {
+		if srv != nil && srv.MatterDescribe().ID == scenesdef.ClusterID {
 			supplied = true
 			continue
 		}

@@ -30,15 +30,12 @@ func TestScenesPendingRemovalsAreKeyed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved []byte
-	st := NewPersistedScenesState(
-		func(context.Context) ([]byte, error) {
-			if fail.Load() {
-				return nil, errors.New("load refused")
-			}
-			return data, nil
-		},
-		func(_ context.Context, b []byte) error { saved = b; return nil },
-	)
+	st := mustNew(NewScenesState(ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+		if fail.Load() {
+			return nil, errors.New("load refused")
+		}
+		return data, nil
+	}, Save: func(_ context.Context, b []byte) error { saved = b; return nil }}))
 	for range 1000 {
 		st.RemoveScenesForFabric(1)
 	}

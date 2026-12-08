@@ -59,7 +59,7 @@ state. ScenesManagement stays a stub.
 | `GroupsServer` | `core.Groups`, mounted by the assembler on every endpoint whose device type mandates Groups (`schema.DeviceTypeRequiresServerCluster`) and in place of any Groups server a source supplies |
 | `GroupSession.decode`, `SessionManager.groupSessionFromPacket`, `MessageReceptionStateEncryptedWithRollover` | `groups.Manager.Decode`, `mrp.NewWindowEncryptedRollover` |
 | `ExchangeManager` group branch, `InteractionMessenger.handleRequest` (no status on a group session), `InteractionServer` handleInvokeRequest / handleWriteRequest on a group session, `CommandInvokeResponse` / `AttributeWriteResponse` wildcard expansion over `subject.endpoints` | `Bridge.dispatchGroupMessage`, `im.HandleGroupInvokeRequest`, `im.HandleGroupWriteRequest`, `TopologyDispatcher.InvokeAuthorized` / `WriteAuthorized` |
-| `FabricAccessControl` Group subject (`hasValidMapping`, group id as subject, no Administer) | `TopologyDispatcher.CheckACL` under `im.WithGroupSubject` |
+| `FabricAccessControl` Group subject (`hasValidMapping`, group id as subject, no Administer) | `TopologyDispatcher.CheckACL` for a `contract.Subject` of `AuthModeGroup` |
 | `ServerGroupNetworking` (join per group with endpoints, leave when gone, 30 s retry, leave on close) | `Bridge.reconcileGroupMemberships` over `udp.Listener.JoinGroup` / `LeaveGroup` |
 
 The host hands one `*groups.Manager` to three places — `GroupKeyMgmtConfig.Groups`,

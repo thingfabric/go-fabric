@@ -157,7 +157,7 @@ var tcpListen = tcp.Listen
 // (matter.js closes its UDP interfaces, :224-227; the TCP listener that
 // failed was never open), up to maxPortAssignmentRetries times. A socket the host gave is not
 // replaced: its port is the host's choice, as a configured one is.
-func (c *Controller) bindTransports(listen string, given *udp.Listener) (udpListener *udp.Listener, tcpListener *tcp.Listener, err error) {
+func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListener *UDPListener, tcpListener *tcp.Listener, err error) {
 	attempts := 1
 	if given == nil && autoAssignedPort(listen) {
 		attempts = maxPortAssignmentRetries

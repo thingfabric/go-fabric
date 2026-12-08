@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -37,19 +39,15 @@ func (transportOnly) Stop(context.Context, *mpdef.State) (mpdef.PlaybackResponse
 func TestAnOptionalCommandThePortLacksIsUnsupported(t *testing.T) {
 	t.Parallel()
 	playing := mpdef.PlaybackStatePlaying
-	d, err := NewCastingVideoPlayer(testOptions("player"), req("CastingVideoPlayer", mpdef.Declare{Playback: transportOnly{}, Initial: mpdef.Patch{CurrentState: &playing}})...)
+	d, err := NewCastingVideoPlayer(context.Background(), testOptions("player"), req("CastingVideoPlayer", mpdef.Declare{Playback: transportOnly{}, Initial: mpdef.Patch{CurrentState: &playing}})...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := d.Server(mpdef.ClusterID)
-	l, ok := srv.(interface{ MatterAcceptedCommands() []datatype.CommandID })
-	if !ok {
-		t.Fatalf("MediaPlayback is %T, which lists no commands", srv)
-	}
-	if got := l.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
 		t.Errorf("AcceptedCommandList %v, want the three mandatory commands", got)
 	}
-	_, err = srv.MatterInvoke(context.Background(), mpdef.CmdNext, mpdef.NextRequest{})
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), mpdef.CmdNext, mpdef.NextRequest{})
 	var status interface{ MatterStatusCode() im.StatusCode }
 	if !errors.As(err, &status) || status.MatterStatusCode() != im.StatusUnsupportedCommand {
 		t.Errorf("Next: %v, want UNSUPPORTED_COMMAND", err)

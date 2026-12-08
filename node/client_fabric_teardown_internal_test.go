@@ -46,7 +46,7 @@ func TestFabricUpdateWaitsForTheHandshakeWhateverItsContext(t *testing.T) {
 		// armed for the connection process's attempt only.
 		var armed atomic.Bool
 		held, release := make(chan struct{}), make(chan struct{})
-		fabrics := func(handshake.PeerAddress) (handshake.Fabric, bool) {
+		fabrics := func(exchange.PeerAddress) (handshake.Fabric, bool) {
 			if armed.CompareAndSwap(true, false) {
 				close(held)
 				<-release
@@ -60,7 +60,7 @@ func TestFabricUpdateWaitsForTheHandshakeWhateverItsContext(t *testing.T) {
 		}
 		n := &Node{logger: logger, client: &clientStack{exchanges: mgr, names: names, peers: peers, resumption: mem}}
 
-		addr := handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77}
+		addr := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}
 		p, err := peers.For(addr)
 		if err != nil {
 			t.Fatal(err)

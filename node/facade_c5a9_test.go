@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -25,7 +26,7 @@ import (
 var (
 	_ node.Sealer  = (*store.AESGCMSealer)(nil)
 	_ store.Sealer = node.Sealer(nil)
-	_              = node.Store{Sealer: node.Sealer(nil)}
+	_              = node.StoreDB{Sealer: node.Sealer(nil)}
 )
 
 // TestOpenOwnWindowRefusesNegativeTimeout (review II, R4-api-4752): a
@@ -96,7 +97,7 @@ func TestJointWindowIsCommissioningMode3(t *testing.T) {
 func TestTLSRefusedBelowItsLevel(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		level surface.Level
+		level schema.Level
 		ok    bool
 	}{
 		{"1.4", false},

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -83,8 +84,8 @@ type MountedOnOffControl struct{ *Device }
 // NewMountedOnOffControl returns a MountedOnOffControl device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type MountedOnOffControlID (see [New]).
-func NewMountedOnOffControl(opts Options, decls ...Declaration) (*MountedOnOffControl, error) {
-	d, err := FromSpec(Spec{Type: MountedOnOffControlID, Options: opts, Declarations: decls})
+func NewMountedOnOffControl(ctx context.Context, opts Options, decls ...Declaration) (*MountedOnOffControl, error) {
+	d, err := FromSpec(ctx, Spec{Type: MountedOnOffControlID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -26,7 +28,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -121,7 +122,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 	if logger != nil {
 		cfg.Logger = logger
 	}
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	n := newMDNSTestNode(t, cfg)
 	g := &pgNode{n: n, port: &pgPort{}, done: make(chan pgDone, 16), next: 0x0100}
@@ -131,7 +132,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: g.port}, csdef.Declare{Initial: csdef.Patch{
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: g.port}, csdef.Declare{Initial: csdef.Patch{
 		MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 			MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 			SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -365,7 +366,7 @@ func TestCameraPeerLossWaitsForACommandInFlight(t *testing.T) {
 	g.port.hold, g.port.entered, g.port.release = true, make(chan struct{}), make(chan struct{})
 	answered := make(chan error, 1)
 	go func() {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(pgFabric)), datatype.NodeID(pgPeerB), nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()
@@ -406,7 +407,7 @@ func TestCameraNewSessionWhilePeerGoneWaitsCancels(t *testing.T) {
 	g.port.hold, g.port.entered, g.port.release = true, make(chan struct{}), make(chan struct{})
 	answered := make(chan error, 1)
 	go func() {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(pgFabric)), datatype.NodeID(pgPeerB), nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(pgFabric), NodeID: datatype.NodeID(pgPeerB)})
 		_, err := g.prov.MatterInvoke(ctx, wpdef.CmdProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: 2, Sdp: "a"})
 		answered <- err
 	}()

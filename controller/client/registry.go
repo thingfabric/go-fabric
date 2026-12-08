@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
@@ -58,7 +59,7 @@ type RegistryConfig struct {
 	Logger *slog.Logger
 	// Clock paces the expiry of discovered addresses and nodes; nil is the
 	// system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// MaxImageBytesPerNode is each node's image quota: the bytes its
 	// image is charged, its attribute values in their stored form and what
 	// each endpoint, cluster, attribute and TLV element of it holds in
@@ -120,7 +121,7 @@ type Registry struct {
 	// (observers.go).
 	on    registryObservers
 	log   *slog.Logger
-	clock exchange.Clock
+	clock clock.Clock
 	store Store
 	// inflight counts the registry's reactions (internal/inflight
 	// RegistryReactions): the group the clock carries, nil outside a
@@ -145,7 +146,7 @@ type Registry struct {
 	ops    map[*Node]*fabricOp
 	leaves map[*Node]*leaveLatch
 	nextID int
-	timer  exchange.Timer
+	timer  clock.Timer
 	closed bool
 	// removeFabric, when set, stands between a decommission and its
 	// RemoveFabric invoke: the test seam of matter.js's patchRemoveFabric
@@ -186,7 +187,7 @@ func NewRegistry(cfg RegistryConfig) (*Registry, error) {
 		r.log = slog.New(slog.DiscardHandler)
 	}
 	if r.clock == nil {
-		r.clock = exchange.SystemClock{}
+		r.clock = clock.System{}
 	}
 	r.inflight = inflight.Of(r.clock)
 	if r.store == nil {

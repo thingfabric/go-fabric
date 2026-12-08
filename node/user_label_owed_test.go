@@ -4,15 +4,16 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -26,10 +27,10 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"bridged_user_label."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,7 +39,7 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 	n, ep := nvRun(t, cfg, tc)
 	var setter specserver.AttributeSetter
 	for _, srv := range endpoint.ClusterServers(n.Bridge().Topology().FindByID(ep)) {
-		if srv.MatterClusterID() == userlabeldef.ClusterID {
+		if srv.MatterDescribe().ID == userlabeldef.ClusterID {
 			setter, _ = srv.(specserver.AttributeSetter)
 		}
 	}
@@ -46,7 +47,7 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 		t.Fatal("no UserLabel server")
 	}
 	st.refuse.Store(true)
-	if err := setter.SetAttributes(map[datatype.AttributeID]any{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}); err != nil {
+	if err := setter.SetAttributes(specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}); err != nil {
 		t.Fatal(err)
 	}
 	served := dispatchRead(t, n, attrPath(ep, userlabeldef.ClusterID, userlabeldef.AttrLabelList))

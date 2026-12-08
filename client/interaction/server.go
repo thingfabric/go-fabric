@@ -10,6 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
@@ -70,7 +73,7 @@ type ServerConfig struct {
 type server struct {
 	cfg ServerConfig
 	log *slog.Logger
-	clk exchange.Clock
+	clk clock.Clock
 }
 
 // Serve installs cfg: from now on a ReadRequest, WriteRequest,
@@ -204,19 +207,37 @@ func (s *server) dispatcher() im.Dispatcher {
 	return s.cfg.Dispatcher
 }
 
-// requestContext is the context a served request runs under: the
-// session's fabric and subject, as the device-side bridge builds it
-// (bridge/receive_dispatch.go) — only a CASE session reaches it
-// (HandleExchange refuses any other), so no PASE mark; our node id on the session's fabric, so a path that names
-// another node is answered as the device side answers it (UnsupportedNode
-// for a concrete path, nothing for a wildcard; review II,
-// R2-P3-ctl-dev-03; matter.js AttributeReadResponse.ts:160-162 and
-// :205-208 at db021da0); the wildcard-read qualities when configured.
-func (s *server) requestContext(ctx context.Context, x *exchange.Exchange, fabricFiltered bool) context.Context {
+// requestSubject is the subject a served request acts for, as the
+// device-side bridge states it (bridge/receive_dispatch.go): only a CASE
+// session reaches it (HandleExchange refuses any other), so the CASE auth
+// mode with the session's fabric, peer node and CATs; our node id on the
+// session's fabric, so a path that names another node is answered as the
+// device side answers it (UnsupportedNode for a concrete path, nothing for
+// a wildcard; review II, R2-P3-ctl-dev-03; matter.js
+// AttributeReadResponse.ts:160-162 and :205-208 at db021da0); the
+// session's largest payload; whether the session carries Large Messages —
+// exactly when it is bound to a TCP channel; and the request's
+// FabricFiltered flag and timed interaction.
+func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.Subject {
 	sess := x.Session()
-	ctx = im.WithFabricFilter(ctx, fabricFiltered, sess.FabricIndex())
-	ctx = im.WithSubject(ctx, sess.PeerNodeID(), sess.CaseAuthenticatedTags())
-	ctx = im.WithLocalNodeID(ctx, sess.NodeID())
+	return contract.Subject{
+		AuthMode:       contract.AuthModeCASE,
+		Fabric:         sess.FabricIndex(),
+		NodeID:         sess.PeerNodeID(),
+		CATs:           sess.CaseAuthenticatedTags(),
+		LocalNodeID:    sess.NodeID(),
+		FabricFiltered: fabricFiltered,
+		Timed:          timed,
+		LargeMessage:   sess.Transport() == route.TransportTCP,
+		MaxPayload:     sess.MaxPayloadSize(),
+	}
+}
+
+// requestContext is the context a served request runs under: the
+// wildcard-read qualities when configured and the role's own facts of the
+// session ([ServerConfig.RequestContext]).
+func (s *server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
+	sess := x.Session()
 	if s.cfg.Qualities != nil {
 		ctx = im.WithElementQualities(ctx, s.cfg.Qualities)
 	}
@@ -243,10 +264,10 @@ func (s *server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 	if d == nil {
 		return im.StatusFailure
 	}
-	rctx := s.requestContext(ctx, x, req.FabricFiltered)
+	rctx := s.requestContext(ctx, x)
 	budget := x.Session().MaxPayloadSize()
 	write := reportchunk.Writer(s.cfg.ValueWriter)
-	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, req)), nil, s.encodeFailed)
+	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, requestSubject(x, req.FabricFiltered, false), req)), nil, s.encodeFailed)
 	for {
 		chunk, ok, err := chunker.Next()
 		if err == nil && !ok {
@@ -313,9 +334,8 @@ func (s *server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	if d == nil {
 		return im.StatusFailure
 	}
-	wctx := s.requestContext(ctx, x, false)
-	wctx = im.WithTimedInteraction(wctx, timed)
-	resp := im.HandleWriteRequest(wctx, d, req)
+	wctx := s.requestContext(ctx, x)
+	resp := im.HandleWriteRequest(wctx, d, requestSubject(x, false, timed), req)
 	if !resp.Status.IsSuccess() && !req.SuppressResponse {
 		return resp.Status
 	}
@@ -347,12 +367,7 @@ func (s *server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	if status := im.ValidateInvokeBatchWithin(req, s.cfg.MaxPathsPerInvoke); status != im.StatusSuccess {
 		return status
 	}
-	ictx := s.requestContext(ctx, x, false)
-	ictx = im.WithTimedInteraction(ictx, timed)
-	// The session carries large messages exactly when it is bound to a TCP
-	// channel; the invoke path refuses a Large Message command otherwise
-	// ([im.WithLargeMessageSession]).
-	ictx = im.WithLargeMessageSession(ictx, x.Session().Transport() == route.TransportTCP)
+	ictx := s.requestContext(ctx, x)
 	after := &im.AfterResponse{}
 	defer after.Run()
 	ictx = im.WithAfterResponse(ictx, after)
@@ -360,7 +375,7 @@ func (s *server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	if d == nil {
 		return im.StatusFailure
 	}
-	resp := im.HandleInvokeRequest(ictx, d, req)
+	resp := im.HandleInvokeRequest(ictx, d, requestSubject(x, false, timed), req)
 	for i := range resp.Responses {
 		wire.ResponseCommandOf(&resp.Responses[i])
 	}

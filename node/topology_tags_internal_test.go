@@ -21,16 +21,16 @@ import (
 // root does, the one place a Descriptor is not built per read.
 func TestTagsAndLabelsOfServers(t *testing.T) {
 	tag := descdef.Semtag{NamespaceId: 0x07, Tag: 0x02}
-	tagged, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, nil, nil, nil)
+	tagged, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tagged.EnableTagList(tag)
-	plain, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, nil, nil, nil)
+	plain, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixed, err := core.NewFixedLabel([]fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}})
+	fixed, err := core.NewFixedLabel(core.FixedLabelConfig{Labels: []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

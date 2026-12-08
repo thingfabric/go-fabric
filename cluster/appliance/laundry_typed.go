@@ -13,6 +13,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -35,7 +36,8 @@ var (
 // check them, stored and reported; the Listener is not called.
 // SpinSpeeds and SupportedRinses are the configuration's: a different
 // value is refused ([specserver.ErrNotHeld]).
-func (s *WasherServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *WasherServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -61,7 +63,7 @@ func (s *WasherServer) SetAttributes(values map[datatype.AttributeID]any) error 
 			}
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -69,7 +71,8 @@ func (s *WasherServer) SetAttributes(values map[datatype.AttributeID]any) error 
 // checks it, stored and reported; the Listener is not called.
 // SupportedDrynessLevels is the configuration's: a different value is
 // refused ([specserver.ErrNotHeld]).
-func (s *DryerServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *DryerServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -91,7 +94,7 @@ func (s *DryerServer) SetAttributes(values map[datatype.AttributeID]any) error {
 			}
 		}
 	}
-	return s.srv.SetAttributes(values)
+	return s.srv.SetAttributes(specbase.Values(values))
 }
 
 // isConfigured reports whether v, a value [specserver.Elements.CheckSet]

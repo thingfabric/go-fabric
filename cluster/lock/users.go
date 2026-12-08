@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -58,7 +60,7 @@ func requestAs[T any](fields any) (T, error) {
 // requestFabric is matter.js #fabricIndex (DoorLockServer.ts:935-941):
 // the accessing fabric, UNSUPPORTED_ACCESS without one.
 func requestFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
+	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex != 0 {
 		return fabricIndex, nil
 	}
 	return 0, spec.Errorf(im.StatusUnsupportedAccess, "lock: fabric required")
@@ -244,7 +246,7 @@ func (s *DoorLockServer) getUserLocked(req lockdef.GetUserRequest) (any, error) 
 // fabricThroughMatter is a record's creator or last-modifier fabric as
 // GetUser and GetCredentialStatus answer it (R2-P5-port-08): the index
 // when a Matter command made the creation or the change, null for a record
-// the host seeded (DoorLockConfig.Initial), which no fabric made. Each
+// the host seeded (Config.Initial), which no fabric made. Each
 // index follows its own source: connectedhomeip sets the creator only when
 // the creation, and the last modifier only when the last modification,
 // came through Matter IM

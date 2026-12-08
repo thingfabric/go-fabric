@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -43,16 +45,21 @@ type recordingOpcreds struct {
 	hook func(entry store.ACLEntry)
 }
 
-func (o *recordingOpcreds) SetOnAdminEntryInstalled(hook func(entry store.ACLEntry)) {
-	o.hook = hook
-	o.OperationalCredentials.SetOnAdminEntryInstalled(hook)
+func (o *recordingOpcreds) OnAdminEntryInstalled(fn func(entry store.ACLEntry)) (stop func()) {
+	o.hook = fn
+	return o.OperationalCredentials.OnAdminEntryInstalled(fn)
 }
 
 // opcredsWithoutHook serves OperationalCredentials without
 // [AdminEntrySource].
 type opcredsWithoutHook struct{ bareGeneralCommissioning }
 
-func (opcredsWithoutHook) MatterClusterID() datatype.ClusterID { return 0x003E }
+// MatterDescribe implements [contract.ClusterServer].
+func (o opcredsWithoutHook) MatterDescribe() contract.ClusterDescription {
+	d := o.bareGeneralCommissioning.MatterDescribe()
+	d.ID = 0x003E
+	return d
+}
 
 // TestAttachRootClustersConnectsTheAdminEntry: on a bridge without the
 // node facade, the root's core OperationalCredentials and AccessControl
@@ -64,13 +71,13 @@ func TestAttachRootClustersConnectsTheAdminEntry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := memstore.New()
-	ac, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	spy := &eventSpy{}
 	ac.SetMatterEventEmitter(spy)
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}

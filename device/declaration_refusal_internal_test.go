@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -31,7 +33,7 @@ func TestTypedNilDeclarationIsRefused(t *testing.T) {
 					t.Errorf("%s: New panicked on a typed nil declaration: %v", name, r)
 				}
 			}()
-			if _, err := NewOnOffLight(testOptions("nil-"+name), decl); !errors.Is(err, ErrConfiguration) {
+			if _, err := NewOnOffLight(context.Background(), testOptions("nil-"+name), decl); !errors.Is(err, ErrConfiguration) {
 				t.Errorf("%s: New with a typed nil declaration: %v, want ErrConfiguration", name, err)
 			}
 		}()
@@ -44,7 +46,7 @@ func TestTypedNilDeclarationIsRefused(t *testing.T) {
 // mandatory cluster unserved.
 func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := NewOnOffLight(testOptions("other"), onoffdef.Declare{HostServer: core.NewBinding()})
+	_, err := NewOnOffLight(context.Background(), testOptions("other"), onoffdef.Declare{HostServer: mustNew(core.NewBinding(core.BindingConfig{}))})
 	if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "0x001E") {
 		t.Fatalf("OnOff declared with a Binding server: %v, want ErrConfiguration naming 0x001E", err)
 	}
@@ -56,7 +58,7 @@ func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 func TestTypedHostServerWithAnIllegalIDIsRefused(t *testing.T) {
 	t.Parallel()
 	srv := &attrListingServer{hostServer: hostServer{id: uint32(onoffdef.ClusterID)}, attrs: []datatype.AttributeID{0x0000, 0xFFFF_FFFF}}
-	if _, err := NewOnOffLight(testOptions("illegal"), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) {
+	if _, err := NewOnOffLight(context.Background(), testOptions("illegal"), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) {
 		t.Fatalf("an OnOff HostServer listing attribute 0xFFFFFFFF: %v, want ErrConfiguration", err)
 	}
 }
@@ -67,7 +69,7 @@ func TestTypedHostServerWithAnIllegalIDIsRefused(t *testing.T) {
 func TestSecondUndeclaredHostServerIsRefused(t *testing.T) {
 	t.Parallel()
 	a, b := &hostServer{id: 0xFFF1_FC01}, &hostServer{id: 0xFFF1_FC01}
-	_, err := NewOnOffLight(testOptions("twice"), HostServer(a), HostServer(b))
+	_, err := NewOnOffLight(context.Background(), testOptions("twice"), HostServer(a), HostServer(b))
 	if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "declared twice") {
 		t.Fatalf("two HostServer calls for 0xFFF1FC01: %v, want ErrConfiguration, declared twice", err)
 	}
@@ -79,4 +81,9 @@ type attrListingServer struct {
 	attrs []datatype.AttributeID
 }
 
-func (l *attrListingServer) MatterAttributes() []datatype.AttributeID { return l.attrs }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *attrListingServer) MatterDescribe() contract.ClusterDescription {
+	d := l.hostServer.MatterDescribe()
+	d.Attributes = l.attrs
+	return d
+}

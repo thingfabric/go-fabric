@@ -486,14 +486,20 @@ func TestProviderEvictWithoutEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantEnded(t, q.port, held)
+	// A later refusal of another fabric, whose share of the queue is its
+	// own, queues its End behind anything the eviction queued: the queue
+	// is sent in order, so the End after the first refusal's is this one
+	// unless the eviction queued one. It is asked while the gate holds
+	// the sender, not after the first End is sent: that End's slot is
+	// released only once its Invoke returned, after the End is handed
+	// over, so a refusal of fabric 1 asked then would race the release.
+	again, err := solicitNew(peer(2, 0x66), t, q.p, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	close(q.peers.gate)
 	if c := q.nextEnd(t); c.req.WebRtcSessionId != refused.WebRtcSessionId {
 		t.Fatalf("End %+v, want the refused SolicitOffer's", c)
-	}
-	// The next End is a later refusal's: the eviction queued none.
-	again, err := solicitNew(a, t, q.p, 1)
-	if err != nil {
-		t.Fatal(err)
 	}
 	if c := q.nextEnd(t); c.req.WebRtcSessionId != again.WebRtcSessionId {
 		t.Fatalf("End %+v, want the second refusal's (%d): the eviction sent one", c, again.WebRtcSessionId)

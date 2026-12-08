@@ -97,20 +97,20 @@ type demoMedia struct {
 	messages bool
 }
 
-func newDemoMedia(policies surface.Policies, logger *slog.Logger, messages bool) (*demoMedia, error) {
+func newDemoMedia(ctx context.Context, policies surface.Policies, logger *slog.Logger, messages bool) (*demoMedia, error) {
 	m := &demoMedia{logger: logger, surface: policies, messages: messages}
 	var err error
-	if m.player, err = m.newPlayer(); err != nil {
+	if m.player, err = m.newPlayer(ctx); err != nil {
 		return nil, fmt.Errorf("media player: %w", err)
 	}
-	if m.app, err = m.newApp(); err != nil {
+	if m.app, err = m.newApp(ctx); err != nil {
 		return nil, fmt.Errorf("content app: %w", err)
 	}
 	return m, nil
 }
 
 //nolint:funlen // one declaration per cluster of the player
-func (m *demoMedia) newPlayer() (*device.CastingVideoPlayer, error) {
+func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, error) {
 	// MediaPlaybackManager.h:74-123: Playing at speed 0 (the CI cases'
 	// expectation, the header says), position 0, duration 80000.
 	duration, start, speed := uint64(80000), uint64(0), float32(0)
@@ -218,17 +218,17 @@ func (m *demoMedia) newPlayer() (*device.CastingVideoPlayer, error) {
 		// composition would fail it the same way.
 		decls = append(decls, msgdef.Declare{HostServer: messages})
 	}
-	return device.NewCastingVideoPlayer(opts, decls...)
+	return device.NewCastingVideoPlayer(ctx, opts, decls...)
 }
 
-func (m *demoMedia) newApp() (*device.ContentApp, error) {
+func (m *demoMedia) newApp(ctx context.Context) (*device.ContentApp, error) {
 	vendor, name, version := "Vendor1", mediaAppID, "Version1"
 	vendorID, productID := mediaAppVendorID, mediaAppProductID
 	stopped := basicdef.ApplicationStatusStopped
 	allowed := []datatype.VendorID{mediaAppVendorID}
 	opts := bridged("contentapp", "Example App")
 	opts.Surface = m.surface
-	return device.NewContentApp(opts,
+	return device.NewContentApp(ctx, opts,
 		basicdef.Declare{Initial: basicdef.Patch{
 			VendorName: &vendor, VendorId: &vendorID, ApplicationName: &name, ProductId: &productID,
 			Application:        &basicdef.ApplicationStruct{CatalogVendorId: mediaCatalogVendorID, ApplicationId: mediaAppID},

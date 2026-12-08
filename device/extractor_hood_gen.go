@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	hepafiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -56,8 +57,8 @@ type ExtractorHood struct{ *Device }
 // NewExtractorHood returns a ExtractorHood device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ExtractorHoodID (see [New]).
-func NewExtractorHood(opts Options, decls ...Declaration) (*ExtractorHood, error) {
-	d, err := FromSpec(Spec{Type: ExtractorHoodID, Options: opts, Declarations: decls})
+func NewExtractorHood(ctx context.Context, opts Options, decls ...Declaration) (*ExtractorHood, error) {
+	d, err := FromSpec(ctx, Spec{Type: ExtractorHoodID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

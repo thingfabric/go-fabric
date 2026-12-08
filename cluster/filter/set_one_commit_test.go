@@ -4,7 +4,10 @@
 package filter_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -22,7 +25,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cond, _ := srv.MatterRead(hepa.AttrCondition)
+	cond, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition)
 	next := uint8(50)
 	if cond == next {
 		next = 40

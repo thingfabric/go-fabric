@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // SubscriptionsConfig configures [NewSubscriptions].
 type SubscriptionsConfig struct {
 	// Clock paces the liveness timer; nil is the system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
 	// ReportStarted is called when a report the peer pushes starts
@@ -41,7 +42,7 @@ type SubscriptionsConfig struct {
 // ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-278
 // at db021da0). It is safe for concurrent use.
 type Subscriptions struct {
-	clock         exchange.Clock
+	clock         clock.Clock
 	log           *slog.Logger
 	reportStarted func(s *exchange.Session)
 	// maxReport is [SubscriptionsConfig].MaxReportBytesPerSession.
@@ -51,7 +52,7 @@ type Subscriptions struct {
 	mu       sync.Mutex
 	active   map[*Subscription]struct{}
 	peers    map[exchange.PeerAddress]map[uint32]*Subscription
-	timer    exchange.Timer
+	timer    clock.Timer
 	blocked  bool
 	inFlight int
 	drained  chan struct{}
@@ -77,7 +78,7 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 		peers:         make(map[exchange.PeerAddress]map[uint32]*Subscription),
 	}
 	if r.clock == nil {
-		r.clock = exchange.SystemClock{}
+		r.clock = clock.System{}
 	}
 	if r.log == nil {
 		r.log = slog.Default()

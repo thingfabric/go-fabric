@@ -50,7 +50,7 @@ const validScheduleDays = tdef.ScheduleDayOfWeekSunday | tdef.ScheduleDayOfWeekM
 // setpoint limits and deadband, the presets a preset handle must name, and
 // whose write it is.
 type scheduleRules struct {
-	features       uint32
+	features       tdef.Feature
 	types          []tdef.ScheduleTypeStruct
 	maxSchedules   int
 	maxTransitions int
@@ -73,7 +73,7 @@ type scheduleRules struct {
 
 // scheduleRules gathers the rules against presets; the caller holds s.mu.
 func (s *ThermostatServer) scheduleRules(presets []tdef.PresetStruct) scheduleRules {
-	if s.features&ThermostatFeaturePRES == 0 {
+	if s.features&tdef.FeaturePresets == 0 {
 		presets = nil
 	}
 	return scheduleRules{
@@ -321,18 +321,18 @@ func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.Sc
 			if *t.SystemMode == sc.SystemMode {
 				return constraint(i, "SystemMode %d must be omitted when it equals the schedule's SystemMode", *t.SystemMode)
 			}
-			var need uint32
+			var need tdef.Feature
 			switch *t.SystemMode {
 			case tdef.SystemModeOff:
 				if feats&tdef.ScheduleTypeFeaturesSupportsOff == 0 {
 					return constraint(i, "the schedule type does not support Off")
 				}
 			case tdef.SystemModeHeat:
-				need = ThermostatFeatureHEAT
+				need = tdef.FeatureHeating
 			case tdef.SystemModeCool:
-				need = ThermostatFeatureCOOL
+				need = tdef.FeatureCooling
 			case tdef.SystemModeAuto:
-				need = ThermostatFeatureAUTO
+				need = tdef.FeatureAutoMode
 			default:
 				return constraint(i, "SystemMode %d is not Off, Heat, Cool or Auto", *t.SystemMode)
 			}
@@ -553,7 +553,7 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.Sc
 // staged when they passed, the stored ones otherwise (:2051 reads
 // persistedSchedules).
 func (s *ThermostatServer) presetsInUseBySchedules(old, next []tdef.PresetStruct, schedules []tdef.ScheduleStruct) error {
-	if s.features&ThermostatFeatureMSCH == 0 {
+	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return nil
 	}
 	for _, p := range old {

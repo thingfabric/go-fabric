@@ -25,10 +25,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -42,7 +42,7 @@ func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	const wantID datatype.ClusterID = 0x0039
-	if got := b.MatterClusterID(); got != wantID {
+	if got := b.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
 }
@@ -56,7 +56,7 @@ func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 func TestParityMatterJS_BridgedServer_ClusterRevision6(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -77,7 +77,7 @@ func TestParityMatterJS_BridgedServer_ClusterRevision6(t *testing.T) {
 func TestParityMatterJS_BridgedServer_UniqueIDIsMandatory(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(0x0012)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0012)
 	if !ok {
 		t.Fatalf("UniqueID (0x0012): ok=false — mandatory attribute absent (conformance M)")
 	}
@@ -115,7 +115,7 @@ func TestParityMatterJS_BridgedServer_UniqueIDRejectsEmptyConfig(t *testing.T) {
 func TestParityMatterJS_BridgedServer_ReachableIsMandatory(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	v, ok := b.MatterRead(0x0011)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 	if !ok {
 		t.Fatal("Reachable (0x0011): ok=false — mandatory attribute absent")
 	}
@@ -225,17 +225,14 @@ func TestParityMatterJS_BridgedServer_BridgeMakesChildrenBridged(t *testing.T) {
 	// Verify the Descriptor cluster's DeviceTypeList for a bridged endpoint
 	// contains BridgedNode (0x0013) per the BridgeTest.ts contract.
 	// We use the Descriptor directly since it stores the device-type list.
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{
-			{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
-			{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)
-		},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{
+		{DeviceType: 0x0100, Revision: 3}, // OnOffLight (primary)
+		{DeviceType: 0x0013, Revision: 3}, // BridgedNode (mandatory secondary for bridges)
+	}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -270,7 +267,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 	b := newValidBridged(t)
 
 	const newLabel = "Kitchen Sensor"
-	v0, ok := b.MatterRead(0x0005)
+	v0, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if !ok {
 		t.Fatal("initial NodeLabel: ok=false")
 	}
@@ -281,10 +278,10 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 		t.Fatal("initial label already matches the test value — adjust validBridgedConfig to differ")
 	}
 
-	if err := b.MatterWrite(context.Background(), 0x0005, newLabel); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, newLabel); err != nil {
 		t.Fatalf("MatterWrite NodeLabel: %v", err)
 	}
-	v1, ok := b.MatterRead(0x0005)
+	v1, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if !ok {
 		t.Fatal("NodeLabel after write: ok=false")
 	}
@@ -294,7 +291,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 }
 
 // TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory
-// asserts that MatterAttributes() returns all mandatory attribute IDs
+// asserts that the description's Attributes() returns all mandatory attribute IDs
 // for BridgedDeviceBasicInformation. Apple Home's HAP service mapper
 // reads the full attribute set; missing mandatory attrs trigger the
 // "no cluster information" abort path.
@@ -305,7 +302,7 @@ func TestParityMatterJS_BridgedServer_NodeLabelWritePreservedAcrossRead(t *testi
 func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	attrs := b.MatterAttributes()
+	attrs := b.MatterDescribe().Attributes
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
 		attrSet[uint32(id)] = true
@@ -320,7 +317,7 @@ func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testi
 	}
 	for _, m := range mandatory {
 		if !attrSet[m.id] {
-			t.Errorf("MatterAttributes() missing mandatory %s (0x%04X) — matter.js bridged-device-basic-information.element.ts conformance M", m.name, m.id)
+			t.Errorf("description Attributes missing mandatory %s (0x%04X) — matter.js bridged-device-basic-information.element.ts conformance M", m.name, m.id)
 		}
 	}
 }
@@ -340,7 +337,7 @@ func TestParityMatterJS_BridgedServer_ProductAppearanceAbsentWhenUnset(t *testin
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	v, ok := b.MatterRead(0x0014)
+	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0014)
 	if ok {
 		t.Errorf("ProductAppearance (0x0014) present when unset = %v — optional attribute must be absent", v)
 	}
@@ -362,10 +359,10 @@ func TestParityMatterJS_BridgedServer_NodeLabelPersistenceAcrossMultipleWrites(t
 
 	writes := []string{"First Label", "Second Label", "Final Label"}
 	for _, label := range writes {
-		if err := b.MatterWrite(nil, 0x0005, label); err != nil { //nolint:staticcheck // SA1012: test exercises the nil-Context tolerance contract
+		if _, err := b.MatterWrite(nil, 0x0005, label); err != nil { //nolint:staticcheck // SA1012: test exercises the nil-Context tolerance contract
 			t.Fatalf("MatterWrite %q: %v", label, err)
 		}
-		v, ok := b.MatterRead(0x0005)
+		v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 		if !ok {
 			t.Fatalf("NodeLabel read after writing %q: ok=false", label)
 		}

@@ -245,7 +245,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 		n.logger.Warn("configuration_version.persist", slog.Any("err", err))
 	}
 	at := n.cfg.Clock.Now()
-	announced := make([]surface.SurfaceChange, 0, len(drifts))
+	announced := make([]SurfaceChange, 0, len(drifts))
 	for i := range drifts {
 		d := &drifts[i]
 		if !d.ep.IsRoot() && !d.ep.IsAggregator() {
@@ -259,7 +259,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 				}
 			}
 		}
-		change := surface.SurfaceChange{Endpoint: d.key, Before: d.before, After: d.after, Changes: d.changes, At: at}
+		change := SurfaceChange{Endpoint: d.key, Before: d.before, After: d.after, Changes: d.changes, At: at}
 		n.recordChange(change)
 		announced = append(announced, change)
 		lines := make([]string, 0, len(d.changes))
@@ -372,7 +372,7 @@ func changedClusters(changes []surface.Change) []datatype.ClusterID {
 }
 
 // recordChange keeps c for [Node.Surface], the last [maxChanged].
-func (n *Node) recordChange(c surface.SurfaceChange) {
+func (n *Node) recordChange(c SurfaceChange) {
 	n.changedMu.Lock()
 	defer n.changedMu.Unlock()
 	n.changed = append(n.changed, c)
@@ -382,8 +382,8 @@ func (n *Node) recordChange(c surface.SurfaceChange) {
 }
 
 // announcedChanges returns a copy of the changes announced so far.
-func (n *Node) announcedChanges() []surface.SurfaceChange {
+func (n *Node) announcedChanges() []SurfaceChange {
 	n.changedMu.Lock()
 	defer n.changedMu.Unlock()
-	return surface.Report{Changed: n.changed}.Clone().Changed
+	return SurfaceReport{Changed: n.changed}.Clone().Changed
 }

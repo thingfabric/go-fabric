@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -112,7 +113,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1, 2}, SendOptions{})
@@ -136,7 +137,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 		if err != nil || mrp.SCOpcode(msg.Opcode) != mrp.SCOpcodePBKDFParamResponse || string(msg.Payload) != "\x03" {
 			t.Fatalf("Next = %+v, %v", msg, err)
 		}
-		clock.Advance(100 * time.Millisecond)
+		clk.Advance(100 * time.Millisecond)
 		conn.none(t)
 		done = sendAsync(x, uint8(mrp.SCOpcodePake1), nil, SendOptions{})
 		second := decodeUnsecured(t, conn.nextOn(t, x).bytes)
@@ -144,7 +145,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 			t.Fatalf("second message does not piggyback the ack of %d: %+v", c, second.proto)
 		}
 		// The owed ack's timer was stopped: no standalone ack follows.
-		clock.Advance(StandaloneAckTimeout)
+		clk.Advance(StandaloneAckTimeout)
 		conn.none(t)
 		p.reply(x.ID(), 0, uint8(mrp.StandaloneAckOpcode), false, counterPtr(second.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
@@ -178,7 +179,7 @@ func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
@@ -187,14 +188,14 @@ func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
-		clock.Advance(StandaloneAckTimeout - time.Millisecond)
+		clk.Advance(StandaloneAckTimeout - time.Millisecond)
 		conn.none(t)
 		p.replyWith(datatype.MessageCounter(c), x.ID(), 0, 0x21, true, counterPtr(first.hdr.MessageCounter), []byte{9})
 		dup := decodeUnsecured(t, conn.next(t).bytes)
 		if mrp.SCOpcode(dup.proto.Opcode) != mrp.StandaloneAckOpcode || dup.proto.AckCounter != datatype.MessageCounter(c) || dup.proto.NeedsAck || !dup.proto.Initiator {
 			t.Fatalf("duplicate ack %+v", dup.proto)
 		}
-		clock.Advance(time.Millisecond)
+		clk.Advance(time.Millisecond)
 		timed := decodeUnsecured(t, conn.next(t).bytes)
 		if mrp.SCOpcode(timed.proto.Opcode) != mrp.StandaloneAckOpcode || timed.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("timed ack %+v", timed.proto)
@@ -273,7 +274,7 @@ func TestRetransmissionSchedule(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var retransmitted atomic.Int32
-		m, conn, clock := newTestManager(t, Config{Retransmitted: func() { retransmitted.Add(1) }})
+		m, conn, clk := newTestManager(t, Config{Retransmitted: func() { retransmitted.Add(1) }})
 		s, _ := newUnsecured(t, m)
 		if s.IsPeerActive() {
 			t.Fatal("the initiator's unsecured session starts with the peer active")
@@ -285,17 +286,17 @@ func TestRetransmissionSchedule(t *testing.T) {
 		// ·2.56 → 1584, ·4.096 → 2534.4 → 2534.
 		backoffs := []time.Duration{618, 618, 990, 1584, 2534}
 		for i, b := range backoffs[:4] {
-			clock.Advance(b * time.Millisecond)
+			clk.Advance(b * time.Millisecond)
 			again := conn.next(t)
 			if !bytes.Equal(again.bytes, first.bytes) {
 				t.Fatalf("retransmission %d differs from the first transmission", i+1)
 			}
 		}
-		clock.Advance(backoffs[4] * time.Millisecond)
+		clk.Advance(backoffs[4] * time.Millisecond)
 		conn.none(t)
 		// Final wait: MaxPeerResponseTime(local, 2 s) = 11229 ms less the last backoff.
 		final := 11229*time.Millisecond - backoffs[4]*time.Millisecond
-		got := clock.durations()
+		got := clk.durations()
 		want := []time.Duration{618 * time.Millisecond, 618 * time.Millisecond, 990 * time.Millisecond, 1584 * time.Millisecond, 2534 * time.Millisecond, final}
 		if len(got) != len(want) {
 			t.Fatalf("timers %v, want %v", got, want)
@@ -305,13 +306,13 @@ func TestRetransmissionSchedule(t *testing.T) {
 				t.Fatalf("timer %d = %v, want %v (all %v)", i, got[i], want[i], got)
 			}
 		}
-		clock.Advance(final - time.Millisecond)
+		clk.Advance(final - time.Millisecond)
 		select {
 		case err := <-done:
 			t.Fatalf("Send returned %v before the final wait ended", err)
 		default:
 		}
-		clock.Advance(time.Millisecond)
+		clk.Advance(time.Millisecond)
 		err := waitErr(t, done)
 		var unresponsive *PeerUnresponsiveError
 		if !errors.As(err, &unresponsive) || !errors.Is(err, ErrTransient) || unresponsive.Waited != 15039*time.Millisecond {
@@ -334,7 +335,7 @@ func TestRetransmissionSchedule(t *testing.T) {
 func TestRetransmissionOptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		s, p := newUnsecured(t, m)
 		p.reply(0x9000, 0, 0x40, false, nil, nil) // the peer is now active
 		if !s.IsPeerActive() {
@@ -345,18 +346,18 @@ func TestRetransmissionOptions(t *testing.T) {
 		conn.nextOn(t, x)
 		// Active 300 ms: 300·1.1·1.125 = 371.25 → 371, +200 = 571, capped at
 		// max(1 ms, idle 500 ms) = 500 ms.
-		if d := clock.durations(); len(d) != 1 || d[0] != 500*time.Millisecond {
+		if d := clk.durations(); len(d) != 1 || d[0] != 500*time.Millisecond {
 			t.Fatalf("first backoff %v, want 500ms", d)
 		}
-		clock.Advance(500 * time.Millisecond)
+		clk.Advance(500 * time.Millisecond)
 		conn.next(t)
 		// Two transmissions spent; the final wait — 4229 ms + 1 ms + 5 s less
 		// the last backoff — follows, then the failure.
-		clock.Advance(500 * time.Millisecond)
-		if d := clock.durations(); d[len(d)-1] != 8730*time.Millisecond {
+		clk.Advance(500 * time.Millisecond)
+		if d := clk.durations(); d[len(d)-1] != 8730*time.Millisecond {
 			t.Fatalf("final wait %v, want 8730ms", d[len(d)-1])
 		}
-		clock.Advance(time.Hour)
+		clk.Advance(time.Hour)
 		if err := waitErr(t, done); !errors.Is(err, ErrTransient) {
 			t.Fatalf("Send = %v", err)
 		}
@@ -372,7 +373,7 @@ func TestRetransmissionOptions(t *testing.T) {
 func TestSendContextCancelled(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		ctx, cancel := context.WithCancel(context.Background())
@@ -389,7 +390,7 @@ func TestSendContextCancelled(t *testing.T) {
 		if err := waitErr(t, done); !errors.Is(err, context.Canceled) {
 			t.Fatalf("Send = %v", err)
 		}
-		clock.Advance(time.Hour)
+		clk.Advance(time.Hour)
 		conn.none(t)
 		if !x.HasUnackedMessage() {
 			t.Fatal("the cancelled message counts as acknowledged")
@@ -402,10 +403,10 @@ func TestSendContextCancelled(t *testing.T) {
 // and then fails with PeerMessageMissingError.
 // armedSince waits until a timer of want was started on clock after the
 // first before timers, failing with every duration started since.
-func armedSince(t *testing.T, clock *fakeClock, before int, want time.Duration) {
+func armedSince(t *testing.T, clk *fakeClock, before int, want time.Duration) {
 	t.Helper()
 	synctest.Wait()
-	if d := clock.durations()[before:]; !slices.Contains(d, want) {
+	if d := clk.durations()[before:]; !slices.Contains(d, want) {
 		t.Fatalf("no timer of %v started since; started %v", want, d)
 	}
 }
@@ -413,7 +414,7 @@ func armedSince(t *testing.T, clock *fakeClock, before int, want time.Duration) 
 func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clk := newTestManager(t, Config{})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		for _, tc := range []struct {
@@ -423,7 +424,7 @@ func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 			{0, 11229 * time.Millisecond},
 			{35 * time.Second, 44229 * time.Millisecond},
 		} {
-			before := len(clock.durations())
+			before := len(clk.durations())
 			done := make(chan error, 1)
 			go func() {
 				_, err := x.Next(context.Background(), ReceiveOptions{ExpectedProcessingTime: tc.ept})
@@ -433,8 +434,8 @@ func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 			// one, which the manager's own work may have armed meanwhile — and
 			// the wait for it is bounded as waitErr's is, not by a shorter
 			// deadline a loaded host runs past (#306).
-			armedSince(t, clock, before, tc.want)
-			clock.Advance(tc.want)
+			armedSince(t, clk, before, tc.want)
+			clk.Advance(tc.want)
 			err := waitErr(t, done)
 			var missing *PeerMessageMissingError
 			if !errors.As(err, &missing) || missing.Timeout != tc.want || !errors.Is(err, ErrTransient) || !errors.Is(err, &PeerUnresponsiveError{}) {
@@ -451,7 +452,7 @@ func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 func TestCloseBehaviour(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		s, p := newUnsecured(t, m)
 
 		unused, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
@@ -505,7 +506,7 @@ func TestCloseBehaviour(t *testing.T) {
 		if a := decodeUnsecured(t, conn.next(t).bytes); a.proto.AckCounter != datatype.MessageCounter(c) {
 			t.Fatalf("ack on closing exchange %+v", a.proto)
 		}
-		clock.Advance(time.Hour)
+		clk.Advance(time.Hour)
 		<-z.Done()
 		_ = waitErr(t, done)
 
@@ -520,8 +521,8 @@ func TestCloseBehaviour(t *testing.T) {
 		if err := w.Send(context.Background(), 0x20, nil, SendOptions{}); err == nil || err.Error() != "exchange: exchange closed: shut down" {
 			t.Fatalf("Send after Abort = %v", err)
 		}
-		if clock.pendingTimers() != 0 {
-			t.Fatalf("%d timers left running", clock.pendingTimers())
+		if clk.pendingTimers() != 0 {
+			t.Fatalf("%d timers left running", clk.pendingTimers())
 		}
 	})
 }
@@ -531,7 +532,7 @@ func TestCloseBehaviour(t *testing.T) {
 func TestCloseTimerExpires(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
@@ -540,11 +541,11 @@ func TestCloseTimerExpires(t *testing.T) {
 		x.Close()
 		// Remaining transmissions 0..5 at their maximum for the idle peer:
 		// 687 + 687 + 1100 + 1760 + 2816 + 4505 = 11555 ms.
-		d := clock.durations()
+		d := clk.durations()
 		if d[len(d)-1] != 11555*time.Millisecond {
 			t.Fatalf("close timer %v, want 11555ms", d[len(d)-1])
 		}
-		clock.Advance(618 * time.Millisecond) // the retransmission timer sees the exchange closing
+		clk.Advance(618 * time.Millisecond) // the retransmission timer sees the exchange closing
 		<-x.Done()
 		if err := waitErr(t, done); !errors.Is(err, ErrTransient) {
 			t.Fatalf("Send = %v", err)
@@ -558,7 +559,7 @@ func TestCloseTimerExpires(t *testing.T) {
 func TestExchangeCapEvictsLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clk := newTestManager(t, Config{})
 		s, _ := newSecurePair(t, m, 10, false)
 		xs := make([]*Exchange, 0, MaxConcurrentExchangesPerSession)
 		for range MaxConcurrentExchangesPerSession {
@@ -567,7 +568,7 @@ func TestExchangeCapEvictsLeastRecentlyActive(t *testing.T) {
 				t.Fatal(err)
 			}
 			xs = append(xs, x)
-			clock.Advance(time.Millisecond)
+			clk.Advance(time.Millisecond)
 		}
 		for _, x := range xs {
 			select {
@@ -647,13 +648,13 @@ func TestPeerLostHook(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lost := make(chan *Session, 4)
-		m, conn, clock := newTestManager(t, Config{PeerLost: func(s *Session, _ error) { lost <- s }})
+		m, conn, clk := newTestManager(t, Config{PeerLost: func(s *Session, _ error) { lost <- s }})
 		s, _ := newSecurePair(t, m, 0x0202, false)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 		conn.nextOn(t, x)
-		clock.Advance(time.Hour)
-		clock.Advance(time.Hour)
+		clk.Advance(time.Hour)
+		clk.Advance(time.Hour)
 		if err := waitErr(t, done); !errors.Is(err, ErrTransient) {
 			t.Fatal(err)
 		}
@@ -667,17 +668,17 @@ func TestPeerLostHook(t *testing.T) {
 		}
 		quiet, _ := newSecurePair(t, m, 0x0203, true)
 		y, _ := m.Initiate(quiet, im.InteractionModelProtocolID, Options{})
-		before := len(clock.durations())
+		before := len(clk.durations())
 		next := make(chan error, 1)
 		go func() {
 			_, err := y.Next(context.Background(), ReceiveOptions{Timeout: time.Second})
 			next <- err
 		}()
 		synctest.Wait()
-		if len(clock.durations()) == before {
+		if len(clk.durations()) == before {
 			t.Fatal("Next armed no timer")
 		}
-		clock.Advance(time.Second)
+		clk.Advance(time.Second)
 		if err := waitErr(t, next); !errors.Is(err, ErrTransient) {
 			t.Fatalf("Next = %v, want a timeout", err)
 		}
@@ -732,7 +733,7 @@ func TestCloseSessionSendsCloseSession(t *testing.T) {
 func TestSessionIDAllocation(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clock := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{})
 		m.sessionIDLimit = 3
 		m.nextSessionID = 2
 		ctx := context.Background()
@@ -744,7 +745,7 @@ func TestSessionIDAllocation(t *testing.T) {
 			}
 			got = append(got, uint16(id))
 			newSecurePair(t, m, uint16(id), false)
-			clock.Advance(time.Second)
+			clk.Advance(time.Second)
 		}
 		if got[0] != 2 || got[1] != 3 || got[2] != 1 {
 			t.Fatalf("ids %v, want [2 3 1]", got)
@@ -827,10 +828,10 @@ func TestDefaultsAndAccessors(t *testing.T) {
 			t.Fatalf("LocalParameters = %+v", m.LocalParameters())
 		}
 		fired := make(chan struct{})
-		if (SystemClock{}).Now().IsZero() {
+		if (clock.System{}).Now().IsZero() {
 			t.Fatal("SystemClock.Now is zero")
 		}
-		SystemClock{}.AfterFunc(time.Millisecond, func() { close(fired) })
+		clock.System{}.AfterFunc(time.Millisecond, func() { close(fired) })
 		<-fired
 		own := sessionparams.Parameters{SessionIdleInterval: 1000}
 		custom, err := NewManager(newFakeConn(), Config{LocalParameters: &own})

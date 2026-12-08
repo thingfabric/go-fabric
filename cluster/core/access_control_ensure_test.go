@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -62,7 +61,7 @@ func newEnsureRig(t *testing.T) ensureRig {
 	if err := st.ReplaceACL(ctx, r.committed, []store.ACLEntry{admin}); err != nil {
 		t.Fatal(err)
 	}
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +148,7 @@ func TestAccessControlEnsureEntryUnderAControllerWrite(t *testing.T) {
 		var wg sync.WaitGroup
 		var werr, eerr error
 		wg.Go(func() {
-			werr = r.a.MatterWrite(im.WithFabricFilter(ctx, true, r.committed), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
+			_, werr = r.a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: r.committed, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{admin, ctrl})
 		})
 		wg.Go(func() { _, eerr = r.a.EnsureEntry(ctx, node) })
 		wg.Wait()

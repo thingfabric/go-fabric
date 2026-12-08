@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	commoditymeteringdef "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	electricalenergymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	electricalpowermeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
@@ -53,8 +54,8 @@ type ElectricalMeter struct{ *Device }
 // NewElectricalMeter returns a ElectricalMeter device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ElectricalMeterID (see [New]).
-func NewElectricalMeter(opts Options, decls ...Declaration) (*ElectricalMeter, error) {
-	d, err := FromSpec(Spec{Type: ElectricalMeterID, Options: opts, Declarations: decls})
+func NewElectricalMeter(ctx context.Context, opts Options, decls ...Declaration) (*ElectricalMeter, error) {
+	d, err := FromSpec(ctx, Spec{Type: ElectricalMeterID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

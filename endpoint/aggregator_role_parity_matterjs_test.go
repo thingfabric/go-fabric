@@ -34,7 +34,7 @@ func TestAggregatorRoleParity(t *testing.T) {
 			if s == contract.ClusterServer(published) {
 				t.Fatal("endpoint 1 served the published (Aggregator) set instead of its own clusters")
 			}
-			hasOnOff = hasOnOff || s.MatterClusterID() == 0x0006
+			hasOnOff = hasOnOff || s.MatterDescribe().ID == 0x0006
 		}
 		if !hasOnOff {
 			t.Fatal("endpoint 1 lost its source's OnOff server")

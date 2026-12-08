@@ -58,7 +58,7 @@ func setupLight(t *testing.T, initial onoffdef.Patch) *mockLight {
 	if initial.OnOff == nil {
 		initial.OnOff = new(false)
 	}
-	l, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"},
+	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"},
 		onoffdef.Declare{Initial: initial})
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,10 @@ func (m *mockLight) onWithTimedOff(t *testing.T, onTime, offWaitTime uint16) {
 // write is the local state write of OnTime or OffWaitTime.
 func (m *mockLight) write(t *testing.T, attr datatype.AttributeID, v uint16) {
 	t.Helper()
-	m.act(t, func(ctx context.Context, srv *onoff.Server) error { return srv.MatterWrite(ctx, attr, uint64(v)) })
+	m.act(t, func(ctx context.Context, srv *onoff.Server) error {
+		_, err := srv.MatterWrite(ctx, attr, uint64(v))
+		return err
+	})
 }
 
 // advance is n × MockTime.advance(d).
@@ -145,7 +148,7 @@ func (m *mockLight) wantTimers(t *testing.T, timedOn, delayedOff bool) {
 
 func u16(t *testing.T, srv *onoff.Server, attr datatype.AttributeID) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	u, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("attribute 0x%04X: %v (%T)", attr, v, v)

@@ -20,7 +20,7 @@ import (
 
 func originColorControl(tb testing.TB) contract.ClusterServer {
 	tb.Helper()
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 250,
 	})

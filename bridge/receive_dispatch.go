@@ -259,18 +259,12 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// fabric-sensitive list attributes to the requesting fabric.
 	// Mirrors matter.js InteractionServer.ts:startReadInteraction →
 	// OnlineContext.forFabricFilteredRead + fabricIndex.
-	readFabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	readSubjectNodeID, readSubjectCATs := b.resolveSessionSubject(requestHdr.SessionID)
-	readCtx := im.WithFabricFilter(ctx, req.FabricFiltered, readFabricIndex)
-	readCtx = im.WithSubject(readCtx, readSubjectNodeID, readSubjectCATs)
 	// A path naming a node is answered for this node's id on the
-	// session's fabric only (review II, R2-P2-alloc-07).
-	readLocalNodeID := b.localNodeIDFor(requestHdr.SessionID, readFabricIndex)
-	readCtx = im.WithLocalNodeID(readCtx, readLocalNodeID)
-	readPASE := b.resolveSessionPASE(requestHdr.SessionID)
-	if readPASE {
-		readCtx = im.WithAuthModePASE(readCtx)
-	}
+	// session's fabric only (review II, R2-P2-alloc-07):
+	// readSubject.LocalNodeID.
+	readSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	readLocalNodeID := readSubject.LocalNodeID
+	readCtx := contract.WithSubject(ctx, readSubject)
 	// The response is generated chunk by chunk (review II, decision 44):
 	// chunk N+1 is pulled from the reports only once chunk N went out and
 	// the peer answered it, so what the read holds across a chunk wait is
@@ -280,7 +274,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// db021da0 (*process, a generator) and its consumer,
 	// InteractionMessenger.ts:470-797 (sendDataReport, which pulls the next
 	// report at :555).
-	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, req)
+	reports := im.NewReadReports(im.WithElementQualities(readCtx, specElementQualities{}), dispatcher, readSubject, req)
 	attributeReports := 0
 	attributes := func() (im.AttributeReport, bool) {
 		rep, ok := reports.Next()
@@ -307,7 +301,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	var events func() []im.EventReport
 	if len(req.EventRequests) > 0 {
 		events = func() []im.EventReport {
-			auth := b.eventReadAuthorizer(dispatcher, readFabricIndex, readPASE, readSubjectNodeID, readSubjectCATs)
+			auth := b.eventReadAuthorizer(dispatcher, readSubject)
 			// One EventFilterIB applies: the first for this node (matter.js
 			// EventReadResponse.ts:68-77; review 2026-11 W2-wire-05). A
 			// path naming another node reads no event; a concrete one is
@@ -601,10 +595,10 @@ func (b *Bridge) chunkWriteTransaction(key mrp.ExchangeKey, more bool) *im.Write
 // applyWrite runs a WriteRequest that passed the interaction's checks —
 // a first message, or a chunk that continues one — and answers it.
 func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.WriteRequest, txKey mrp.ExchangeKey) error {
-	// Stamp the session FabricIndex onto ctx so fabric-scoped writes
-	// (AccessControl.ACL above all) resolve the caller's fabric the
-	// same way reads do via [im.FabricFilterFromContext]. Without
-	// this stamp the write has no accessing fabric and is refused
+	// The session's subject — its fabric above all — goes with the write
+	// so fabric-scoped writes (AccessControl.ACL above all) resolve the
+	// caller's fabric the same way reads do. Without it the write has no
+	// accessing fabric and is refused
 	// with UNSUPPORTED_ACCESS — by the write handler's gate for a
 	// fabric-scoped attribute (im/write.go, HasAccessingFabric) and
 	// by AccessControl's own writeFabric — so Apple's
@@ -616,24 +610,18 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// tears the pair down with the iOS "accessory could not be added"
 	// dialog.
 	// Mirrors the Invoke pathway below.
-	writeFabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	writeSubjectNodeID, writeSubjectCATs := b.resolveSessionSubject(requestHdr.SessionID)
-	writeCtx := im.WithFabricFilter(ctx, false, writeFabricIndex)
-	writeCtx = im.WithSubject(writeCtx, writeSubjectNodeID, writeSubjectCATs)
 	// A path naming another node is not written ([im.HandleWriteRequest]),
-	// against this node's id on the session's fabric, as for a read.
-	writeCtx = im.WithLocalNodeID(writeCtx, b.localNodeIDFor(requestHdr.SessionID, writeFabricIndex))
-	// The ACL write Apple sends right after AddNOC still travels the PASE
-	// channel; without this stamp it is evaluated as fabric N / node-id 0
-	// and denied.
-	if b.resolveSessionPASE(requestHdr.SessionID) {
-		writeCtx = im.WithAuthModePASE(writeCtx)
-	}
+	// against this node's id on the session's fabric, as for a read. The
+	// ACL write Apple sends right after AddNOC still travels the PASE
+	// channel; without the PASE auth mode it is evaluated as fabric N /
+	// node-id 0 and denied.
+	writeSubject := b.sessionSubject(requestHdr.SessionID, false)
 	// The gate above passed, so a set TimedRequest flag means a valid
 	// window; the dispatcher answers an attribute with the timed quality
 	// outside one with NeedsTimedInteraction (endpoint.TopologyDispatcher,
 	// matter.js AttributeWriteResponse.ts:243-247).
-	writeCtx = im.WithTimedInteraction(writeCtx, req.TimedRequest)
+	writeSubject.Timed = req.TimedRequest
+	writeCtx := contract.WithSubject(ctx, writeSubject)
 	// The chunks of one chunked write share a transaction, as chip's
 	// WriteHandler serves the whole interaction (TC-ACL-2.6, 2.8).
 	// A chunk that would open one chunked write more than the session may
@@ -713,7 +701,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 			slog.Any("attribute", r.Path.Attribute),
 			slog.Any("status_code", uint8(r.Status.Status)),
 			slog.String("status_name", r.Status.Status.String()),
-			slog.Uint64("fabric_index", uint64(writeFabricIndex)))
+			slog.Uint64("fabric_index", uint64(writeSubject.Fabric)))
 	}
 	return nil
 }
@@ -733,10 +721,10 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // compares the request's own Timed flag with the exchange's timed window
 // (a mismatch either way is TIMED_REQUEST_MISMATCH, an expired window
 // TIMEOUT — InteractionServer.ts:993-1004 at db021da0), and a command marked "T" in the
-// matter.js model (the resolved server's contract.TimedCommander, else
+// matter.js model (the resolved server's contract.ClusterDescription, else
 // schema.IsTimedInvoke) invoked outside a timed interaction answers
 // NEEDS_TIMED_INTERACTION for its own path in the InvokeResponse
-// (CommandInvokeResponse.ts:292-295), via [im.WithTimedInteraction].
+// (CommandInvokeResponse.ts:292-295), via [contract.Subject.Timed].
 func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.InvokeRequest) error { //nolint:funlen // the invoke path's gates in their wire order, read top to bottom
 	if status, gated := b.checkTimedGate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke", status)
@@ -780,19 +768,14 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		return b.replyStatusUnlessSuppressed(req.SuppressResponse, src, requestHdr, proto, "invoke_chunk_waits", im.StatusBusy)
 	}
 	defer release()
-	// Stamp the FabricIndex into the context so cluster handlers
-	// can distinguish PASE (0) from CASE (>0) — required by
+	// The session's subject goes with the command so cluster handlers
+	// can distinguish PASE from CASE — required by
 	// GeneralCommissioning.CommissioningComplete (matter.js
 	// GeneralCommissioningServer.ts:218-243), AccessControl Write
 	// validation (AuthMode-vs-fabric coupling), and
 	// OperationalCredentials AddNOC PASE-only guard.
-	invokeFabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	invokeSubjectNodeID, invokeSubjectCATs := b.resolveSessionSubject(requestHdr.SessionID)
-	invokeCtx := im.WithFabricFilter(ctx, false, invokeFabricIndex)
-	invokeCtx = im.WithSubject(invokeCtx, invokeSubjectNodeID, invokeSubjectCATs)
-	if b.resolveSessionPASE(requestHdr.SessionID) {
-		invokeCtx = im.WithAuthModePASE(invokeCtx)
-	}
+	invokeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	invokeCtx := ctx
 	// Stamp the operational session ID so
 	// OperationalCredentials.handleAddNOC can verify it matches
 	// the session that issued the CSRRequest (matter.js
@@ -814,15 +797,16 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// alone, per command ([rootCommissioningDispatcher]).
 	invokeDispatcher := b.withCommissioningSession(dispatcher, requestHdr.SessionID)
 	// The gate above passed, so a set Timed flag means a valid window.
-	invokeCtx = im.WithTimedInteraction(invokeCtx, req.TimedRequest)
+	invokeSubject.Timed = req.TimedRequest
 	// Whether the session carries Large Messages: it does exactly over a
 	// TCP connection ([routeCarriesLargeMessages]); the invoke path refuses
-	// a Large Message command otherwise ([im.WithLargeMessageSession]).
-	invokeCtx = im.WithLargeMessageSession(invokeCtx, routeCarriesLargeMessages(src))
+	// a Large Message command otherwise ([contract.Subject.LargeMessage]).
+	invokeSubject.LargeMessage = routeCarriesLargeMessages(src)
 	// A server that sizes its response by the exchange (GeneralDiagnostics
 	// PayloadTestRequest) reads the largest payload one message of it
 	// carries ([Bridge.invokeMaxPayloadSize]).
-	invokeCtx = im.WithMaxPayloadSize(invokeCtx, b.invokeMaxPayloadSize(src, requestHdr.SessionID))
+	invokeSubject.MaxPayload = b.invokeMaxPayloadSize(src, requestHdr.SessionID)
+	invokeCtx = contract.WithSubject(invokeCtx, invokeSubject)
 	// Work a command defers until its response is out — the PASE session
 	// a RevokeCommissioning over PASE closes — runs when this returns,
 	// whichever way: the reply sent, suppressed, or failed.
@@ -838,7 +822,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		// Deferred, so a command that panics still ends the commits
 		// snapshotInvokedClusters opened.
 		defer b.reportInvokeChanges(invokeCtx, dispatcher, before)
-		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, req)
+		resp = im.HandleInvokeRequest(invokeCtx, invokeDispatcher, invokeSubject, req)
 	}()
 	for i := range resp.Responses {
 		rewriteInvokeResponseCommand(&resp.Responses[i])
@@ -940,7 +924,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 		slog.String("src", srcString(src)),
 		slog.Int("responses", len(resp.Responses)),
 		slog.Int("session_id", int(requestHdr.SessionID)),
-		slog.Int("invoke_fabric_index", int(invokeFabricIndex)),
+		slog.Int("invoke_fabric_index", int(invokeSubject.Fabric)),
 		slog.String("req_paths", strings.Join(reqPaths, ",")),
 		slog.String("resp", strings.Join(respStatuses, ",")))
 	return nil
@@ -1105,8 +1089,8 @@ func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteComm
 		return nil
 	}
 	targets := lister.CommandTargets(path, nil)
-	if group, isGroup := im.GroupSubjectFromContext(ctx); isGroup {
-		targets = slices.DeleteFunc(slices.Clone(targets), func(e datatype.EndpointNumber) bool { return !slices.Contains(group.Endpoints, e) })
+	if subject := contract.SubjectOf(ctx); subject.IsGroup() {
+		targets = slices.DeleteFunc(slices.Clone(targets), func(e datatype.EndpointNumber) bool { return !slices.Contains(subject.Group.Endpoints, e) })
 	}
 	return targets
 }
@@ -1288,7 +1272,7 @@ func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, 
 }
 
 // selfReportedAttributes lists the attributes the invoked cluster's server
-// reports by itself ([contract.SelfReportedAttributeLister]): a quieter
+// reports by itself ([contract.ClusterDescription]): a quieter
 // attribute a transition moves, or RemainingTime. Their reports follow
 // the server's own rules, as matter.js reports a quieter property only
 // when its QuietEvent emits, so the before/after comparison leaves them
@@ -1302,15 +1286,15 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 		return nil
 	}
 	for _, srv := range endpointpkg.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != key.cluster {
+		if srv == nil || srv.MatterDescribe().ID != key.cluster {
 			continue
 		}
-		lister, ok := srv.(contract.SelfReportedAttributeLister)
-		if !ok {
+		self := srv.MatterDescribe().SelfReported
+		if len(self) == 0 {
 			return nil
 		}
 		out := map[datatype.AttributeID]bool{}
-		for _, attr := range lister.MatterSelfReportedAttributes() {
+		for _, attr := range self {
 			out[attr] = true
 		}
 		return out
@@ -1331,7 +1315,7 @@ func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[dat
 	out := map[datatype.AttributeID]attributeReading{}
 	path := im.ConcreteAttributePath{Endpoint: key.endpoint, Cluster: key.cluster, HasEndpoint: true, HasCluster: true}
 	//nolint:contextcheck // the snapshot reads without the request behind the command (above)
-	for _, r := range d.Read(context.Background(), path) {
+	for _, r := range d.Read(context.Background(), contract.InternalSubject(), path) {
 		if r.Status == im.StatusSuccess {
 			out[r.Path.Attribute] = readingOf(r.Value)
 		}
@@ -1442,12 +1426,21 @@ type rootCommissioningDispatcher struct {
 	session commissioningSession
 }
 
+// The root's commissioning dispatcher is the dispatcher it wraps, every
+// capability included.
+var (
+	_ im.GroupDispatcher  = rootCommissioningDispatcher{}
+	_ im.EndpointExpander = rootCommissioningDispatcher{}
+	_ im.CommandTargeter  = rootCommissioningDispatcher{}
+	_ im.EventPathChecker = rootCommissioningDispatcher{}
+)
+
 // Invoke implements [im.Dispatcher].
-func (d rootCommissioningDispatcher) Invoke(ctx context.Context, path im.ConcreteCommandPath, fields any) im.InvokeResult {
+func (d rootCommissioningDispatcher) Invoke(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any) im.InvokeResult {
 	if path.HasEndpoint && path.Endpoint == 0 && path.Cluster == opcredsdef.ClusterID {
 		ctx = contract.WithCommissioningSession(ctx, d.session)
 	}
-	return d.TopologyDispatcher.Invoke(ctx, path, fields)
+	return d.TopologyDispatcher.Invoke(ctx, subject, path, fields)
 }
 
 // InvokeAuthorized implements [im.AuthorizingInvoker] with the scope of
@@ -1460,12 +1453,12 @@ func (d rootCommissioningDispatcher) Invoke(ctx context.Context, path im.Concret
 // partition its targets — endpoint 0, which the expansion visits first,
 // then the rest — so the results keep their order and authorize is asked
 // once per endpoint, in that order, as one pass asks it.
-func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
+func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
 	if path.HasEndpoint {
-		return []im.InvokeResult{d.Invoke(ctx, path, fields)}
+		return []im.InvokeResult{d.Invoke(ctx, subject, path, fields)}
 	}
 	if path.Cluster != opcredsdef.ClusterID {
-		return d.TopologyDispatcher.InvokeAuthorized(ctx, path, fields, authorize)
+		return d.TopologyDispatcher.InvokeAuthorized(ctx, subject, path, fields, authorize)
 	}
 	only := func(root bool) im.CommandAuthorizer {
 		return func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) im.StatusCode {
@@ -1478,8 +1471,8 @@ func (d rootCommissioningDispatcher) InvokeAuthorized(ctx context.Context, path 
 			return authorize(endpoint, cluster, command)
 		}
 	}
-	results := d.TopologyDispatcher.InvokeAuthorized(contract.WithCommissioningSession(ctx, d.session), path, fields, only(true))
-	return append(results, d.TopologyDispatcher.InvokeAuthorized(ctx, path, fields, only(false))...)
+	results := d.TopologyDispatcher.InvokeAuthorized(contract.WithCommissioningSession(ctx, d.session), subject, path, fields, only(true))
+	return append(results, d.TopologyDispatcher.InvokeAuthorized(ctx, subject, path, fields, only(false))...)
 }
 
 // withCommissioningSession returns dispatcher as the request on sessionID
@@ -1544,10 +1537,10 @@ func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
 	servers := b.rootClusters
 	b.mu.RUnlock()
 	for _, s := range servers {
-		if s.MatterClusterID() != opcredsdef.ClusterID {
+		if s.MatterDescribe().ID != opcredsdef.ClusterID {
 			continue
 		}
-		v, ok := s.MatterRead(opcredsdef.AttrFabrics)
+		v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opcredsdef.AttrFabrics)
 		if !ok {
 			return false
 		}
@@ -1654,7 +1647,7 @@ func (b *Bridge) deferReportsFor(ctx context.Context, dispatcher im.Dispatcher, 
 	if mgr == nil {
 		return
 	}
-	endpoints := im.DispatchEndpoints(ctx, dispatcher, req)
+	endpoints := im.DispatchEndpoints(ctx, dispatcher, contract.SubjectOf(ctx), req)
 	delay := time.Duration(req.DelayReportData.DelayMinMs) * time.Millisecond
 	if w := req.DelayReportData.DelayJitterWindowMs; w > 0 {
 		delay += time.Duration(rand.IntN(int(w))) * time.Millisecond //nolint:gosec // a report jitter, not a secret

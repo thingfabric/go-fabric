@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
@@ -20,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -167,7 +169,7 @@ const settingPrefix = "jointfabric.datastore:"
 // its pushes act with the anchor's authority. A command of a request of
 // any other fabric answers UNSUPPORTED_ACCESS; a read or a subscription
 // of one sees every list empty and every other attribute at its zero
-// value ([Datastore.MatterReadFiltered] — the contract has no way yet for
+// value ([Datastore.MatterRead] — the contract has no way yet for
 // a server to refuse a read with a status). While no anchor is recorded,
 // every peer is refused so: a Datastore without an [Administrator], or
 // one whose anchor fabric's NOC lacks the administrator and anchor CATs,
@@ -225,8 +227,10 @@ type Datastore struct {
 	refreshing datatype.NodeID // 0: no refresh (kUndefinedNodeId)
 	inRefresh  bool
 
-	// pushes are the pushes the commands started.
-	pushes sync.WaitGroup
+	// life owns the pushes and the refreshes the commands started: they
+	// run under the server's own context, which MatterClose cancels before
+	// it waits for them (review #14).
+	life serverlife.Life
 
 	// bindingMu guards bindingLocks: one lock per node, so the
 	// read-merge-write of one of its endpoints' binding lists
@@ -293,15 +297,12 @@ func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID datatype.NodeID
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Datastore)(nil)
-	_ contract.ClusterDataVersion            = (*Datastore)(nil)
-	_ contract.ClusterAttributeLister        = (*Datastore)(nil)
-	_ contract.ClusterCommandLister          = (*Datastore)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Datastore)(nil)
-	_ contract.AttributeChangeNotifier       = (*Datastore)(nil)
-	_ contract.FabricScopedState             = (*Datastore)(nil)
-	_ contract.FabricScopedReader            = (*Datastore)(nil)
-	_ specserver.CommandRegistrar            = (*Datastore)(nil)
+	_ contract.ClusterServer           = (*Datastore)(nil)
+	_ contract.ClusterDataVersion      = (*Datastore)(nil)
+	_ contract.AttributeChangeNotifier = (*Datastore)(nil)
+	_ contract.FabricScopedState       = (*Datastore)(nil)
+	_ contract.Lifecycle               = (*Datastore)(nil)
+	_ specserver.CommandRegistrar      = (*Datastore)(nil)
 )
 
 // NewDatastore builds a JointFabricDatastore server; with a Store the
@@ -491,12 +492,16 @@ func (d *Datastore) doAsync(ctx context.Context, fn func(pushes *[]pushFn) error
 		return err
 	}
 	if len(pushes) > 0 {
-		bg := context.WithoutCancel(pctx)
-		d.pushes.Add(1)
-		go func() {
-			defer d.pushes.Done()
+		bg, cancel := d.life.Detach(pctx)
+		if err := d.life.Go(func() {
+			defer cancel()
 			_ = runPushes(bg, pushes)
-		}()
+		}); err != nil {
+			// A server closed meanwhile (MatterClose) starts no push: the
+			// change stands, its pushes end as Close would have ended
+			// them.
+			cancel()
+		}
 	}
 	return nil
 }
@@ -516,8 +521,26 @@ func (d *Datastore) commit(ctx context.Context, fn func()) error {
 	})
 }
 
-// Wait waits for the pushes and the refresh the commands started.
-func (d *Datastore) Wait() { d.pushes.Wait() }
+// Wait waits for the pushes and the refreshes the commands started, until
+// ctx is done; it returns ctx's error then. It ends none of them
+// ([Datastore.MatterClose] does).
+func (d *Datastore) Wait(ctx context.Context) error { return d.life.Wait(ctx) }
+
+// MatterStart implements [contract.Lifecycle]: it arms the server's own
+// context, which a command's pushes and refreshes run under once the
+// command is answered.
+func (d *Datastore) MatterStart(context.Context) error {
+	d.life.Start()
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: it cancels the context the
+// pushes and the refreshes the commands started run under, and waits for
+// them until ctx is done; the store's quieter attributes drop a held
+// report ([specserver.Server.MatterClose]).
+func (d *Datastore) MatterClose(ctx context.Context) error {
+	return errors.Join(d.life.Close(ctx), d.srv.MatterClose(ctx))
+}
 
 // markCommitted marks the first entry pred matches Committed. Mirrors
 // connectedhomeip detail::MarkEntryCommittedIfFound
@@ -966,7 +989,7 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 	return ok
 }
 
-// MatterReadAllowed implements [contract.ReadAccessDeclarer]: a request
+// The description's ReadAccess ([contract.ClusterDescription]): a request
 // reads the cluster's attributes only from the fabric the datastore
 // admits ([Datastore.admits]); the universal globals (0xFFF8-0xFFFD) are
 // every request's. The endpoint dispatcher asks it before the read and
@@ -974,30 +997,63 @@ func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) boo
 // UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
 // 152, R2-P6-sec-1103). A read without a request — the host's — is
 // admitted.
-func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
-	_, fabric, request := im.LookupFabricFilter(ctx)
+func (d *Datastore) readAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
+	subject := contract.SubjectOf(ctx)
+	fabric, _, request := subject.FabricView()
 	if !request || (attrID >= 0xFFF8 && attrID <= 0xFFFD) {
 		return true
 	}
 	return d.admits(ctx, fabric)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a request
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ReadAccess ([contract.ClusterDescription]): a request
+// reads the cluster's attributes only from the fabric the datastore
+// admits ([Datastore.admits]); the universal globals (0xFFF8-0xFFFD) are
+// every request's. The endpoint dispatcher asks it before the read and
+// every subscription report, and answers a refused concrete path
+// UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
+// 152, R2-P6-sec-1103). A read without a request — the host's — is
+// admitted.
+func (d *Datastore) MatterDescribe() contract.ClusterDescription {
+	desc := d.Elements.MatterDescribe()
+	desc.ReadAccess = d.readAllowed
+	desc.FilteredRead = true
+	return desc
+}
+
+// readScoped is MatterRead's read by its reader: a request
 // of a fabric the datastore does not admit ([Datastore.admits]) reads
 // every list empty and every other attribute at its zero value. Behind the
 // endpoint dispatcher such a request never gets here
-// ([Datastore.MatterReadAllowed] refuses it first); the empty values are
+// ([Datastore.MatterDescribe] refuses it first); the empty values are
 // the fallback for a dispatcher that does not ask a
-// [contract.ReadAccessDeclarer] — no attribute content leaves either way.
+// [contract.ClusterDescription] — no attribute content leaves either way.
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
-func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
+func (d *Datastore) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	s := contract.SubjectOf(ctx)
+	if fabric, _ := s.AccessingFabric(); !s.IsInternal() && !d.admits(ctx, fabric) {
 		if v, ok := withheld(attrID); ok {
 			return v, true
 		}
 	}
-	return d.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+	return d.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Datastore.readScoped] for a reader its value depends on, and
+// [Datastore.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (d *Datastore) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := d.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, d.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return d.readPlain(attrID)
 }
 
 // withheld is what a request the datastore does not admit reads of attrID:
@@ -1063,20 +1119,18 @@ func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 	return d.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute.
-func (d *Datastore) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return d.srv.MatterRead(attrID)
+// readPlain resolves an attribute.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (d *Datastore) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 // MatterWrite refuses a write: every attribute is read-only.
-func (d *Datastore) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (d *Datastore) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return d.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (d *Datastore) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return d.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its

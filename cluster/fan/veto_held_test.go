@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -18,13 +20,13 @@ import (
 // is refused by it.
 func TestVetoHearsAChangeOnly(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := newFull(t, &device{})
 	refusal := errors.New("the host says no")
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
 	for _, id := range []datatype.AttributeID{fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting, fandef.AttrRockSetting, fandef.AttrWindSetting, fandef.AttrAirflowDirection} {
-		v, ok := srv.MatterRead(id)
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok {
 			t.Fatalf("0x%04X not served", id)
 		}
@@ -37,7 +39,7 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 		default:
 			t.Fatalf("0x%04X reads %T", id, v)
 		}
-		if err := srv.MatterWrite(ctx, id, w); err != nil {
+		if _, err := srv.MatterWrite(ctx, id, w); err != nil {
 			t.Errorf("held 0x%04X: %v", id, err)
 		}
 	}
@@ -55,7 +57,7 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 		{uint32(fandef.AttrWindSetting), uint64(fandef.WindNaturalWind)},
 		{uint32(fandef.AttrAirflowDirection), 1},
 	} {
-		if err := srv.MatterWrite(ctx, datatype.AttributeID(c.id), c.v); !errors.Is(err, refusal) {
+		if _, err := srv.MatterWrite(ctx, datatype.AttributeID(c.id), c.v); !errors.Is(err, refusal) {
 			t.Errorf("change of 0x%04X: %v, want the veto", c.id, err)
 		}
 	}

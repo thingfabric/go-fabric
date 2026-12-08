@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -135,7 +137,7 @@ func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 			},
 		}
 		// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
-		report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, req)
+		report, matched := b.buildInitialReport(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), dispatcher, req)
 		if matched == 0 {
 			t.Fatal("buildInitialReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
 		}

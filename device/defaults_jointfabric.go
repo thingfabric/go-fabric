@@ -4,7 +4,6 @@
 package device
 
 import (
-	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
@@ -35,7 +34,7 @@ func newJointFabricDatastoreServer(b defaultBuild) (contract.ClusterServer, erro
 	if d.Sync == nil {
 		return nil, notServed(fmt.Errorf("joint fabric datastore: %w", errNoPort))
 	}
-	return jointfabric.NewDatastore(context.Background(), jointfabric.DatastoreConfig{
+	return jointfabric.NewDatastore(b.ctx, jointfabric.DatastoreConfig{
 		Sync: d.Sync, Store: d.Store, Key: b.key,
 	})
 }

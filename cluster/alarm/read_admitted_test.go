@@ -4,7 +4,10 @@
 package alarm_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -18,10 +21,10 @@ import (
 func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   d,
-		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-		Optional: everyOptional,
+	srv, err := alarm.New(alarm.Config{
+		Source:     d,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: everyOptional,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +35,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 		smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel,
 	}
 	read := func(id uint32) uint8 {
-		v, _ := srv.MatterRead(datatype.AttributeID(id))
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		return v.(uint8)
 	}
 	// Undefined before any defined value: the enum's first value.

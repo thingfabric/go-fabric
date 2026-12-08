@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -50,7 +49,7 @@ type BridgedDeviceBasicInformation struct {
 	// §10.6.5. Bumped after every successful state mutation (Reachable
 	// flip, NodeLabel write) so DataVersionFilter evaluation works.
 	// Satisfies [contract.ClusterDataVersion].
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	onNodeLabelWrite func(string)
 	saveNodeLabel    func(context.Context, string) error
@@ -356,13 +355,7 @@ func validateBridgedBasicInfoAttributes(cfg BridgedConfig, log *slog.Logger) {
 var (
 	_ contract.ClusterServer      = (*BridgedDeviceBasicInformation)(nil)
 	_ contract.ClusterDataVersion = (*BridgedDeviceBasicInformation)(nil)
-	_ contract.ClusterEventLister = (*BridgedDeviceBasicInformation)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterClusterID() datatype.ClusterID {
-	return bridgedBasicInfoClusterID
-}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
@@ -373,7 +366,7 @@ func (b *BridgedDeviceBasicInformation) MatterDataVersion() datatype.DataVersion
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	switch attrID {
@@ -485,7 +478,7 @@ func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) 
 		// changes (endpoint.Endpoint.IncreaseConfigurationVersion), as
 		// matter.js's increaseConfigurationVersion does.
 		return b.configVersion, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return b.inst().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -493,13 +486,8 @@ func (b *BridgedDeviceBasicInformation) MatterRead(attrID datatype.AttributeID) 
 
 // MatterWrite accepts NodeLabel only; Reachable updates flow through
 // [BridgedDeviceBasicInformation.SetReachable] from the bridge core.
-func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := b.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [BridgedDeviceBasicInformation.MatterWrite], changed when the
+//
+// It names the written attribute when the
 // NodeLabel differs from the one held — the comparison, made under the
 // lock that stores it, that advances the server's own version (matter.js
 // Datasource.ts:1456-1457, :1479 at db021da0). OnNodeLabelWrite receives
@@ -508,17 +496,17 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 // field, Datasource.ts:1406-1407 and :1479). A hook that writes NodeLabel
 // to this server again deadlocks, and so does one that renames the
 // endpoint under [BridgedConfig.HoldNodeLabel].
-func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != bridgedBasicInfoAttrNodeLabel || !b.nodeLabelServed {
 		// UNSUPPORTED_WRITE for a served read-only attribute,
 		// UNSUPPORTED_ATTRIBUTE otherwise — a NodeLabel the host did not
 		// state included — as the definition judges them.
 		_, err := b.inst().ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBridgedBasicInfoUnknown, attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBridgedBasicInfoUnknown, attrID), status: err}
 	}
 	s, ok := value.(string)
 	if !ok {
-		return false, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
+		return nil, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
 	}
 	// NodeLabel is BasicInformation's by reference
 	// (bridged-device-basic-information.element.ts:30 at db91886c), "max
@@ -529,7 +517,7 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 	// db021da0 (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
-		return false, refusedWrite{sentinel: fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), status: err}
 	}
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
@@ -544,13 +532,13 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 	}
 	changed := held != s
 	if !changed {
-		return false, nil
+		return nil, nil
 	}
 	// Stored before it is held: a refused store answers FAILURE and the
 	// label held stays served (SaveNodeLabel).
 	if save != nil {
 		if err := save(ctx, s); err != nil {
-			return false, fmt.Errorf("core: BridgedDeviceBasicInformation: store NodeLabel: %w", err)
+			return nil, fmt.Errorf("core: BridgedDeviceBasicInformation: store NodeLabel: %w", err)
 		}
 	}
 	b.mu.Lock()
@@ -562,7 +550,7 @@ func (b *BridgedDeviceBasicInformation) MatterWriteChanged(ctx context.Context, 
 	// A changed NodeLabel advances DataVersion so DataVersionFilter
 	// evaluation detects the cluster changed.
 	b.dataVersion.Bump()
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // MatterInvoke always rejects — BridgedDeviceBasicInformation has no
@@ -571,29 +559,24 @@ func (b *BridgedDeviceBasicInformation) MatterInvoke(_ context.Context, cmdID da
 	return nil, im.UnsupportedCommandf("core: BridgedDeviceBasicInformation has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable returns the list of subscribe-able attributes.
+// The description's Reportable returns the list of subscribe-able attributes.
 // Reachable is the primary one — controllers watch it to gate UX.
-func (b *BridgedDeviceBasicInformation) MatterReportable() []datatype.AttributeID {
+func (b *BridgedDeviceBasicInformation) describeReportable() []datatype.AttributeID {
 	if !b.nodeLabelServed {
 		return []datatype.AttributeID{bridgedBasicInfoAttrReachable}
 	}
 	return []datatype.AttributeID{bridgedBasicInfoAttrReachable, bridgedBasicInfoAttrNodeLabel}
 }
 
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute correctly
-// for this cluster. ReachableChanged (0x0003) is the only event in this cluster.
-func (b *BridgedDeviceBasicInformation) MatterEvents() []datatype.EventID {
-	return b.inst().MatterEvents()
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
-// so wildcard subscribe / read enumerates every attribute the cluster
-// exposes (see instanceOptions). Apple Home reads this set on every
-// bridged endpoint to build its HAP service map; missing attributes leave
-// Apple's MTRDevice with VID/PID Unknown and abort pairing.
-func (b *BridgedDeviceBasicInformation) MatterAttributes() []datatype.AttributeID {
-	return b.inst().MatterAttributes()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable returns the list of subscribe-able attributes.
+// Reachable is the primary one — controllers watch it to gate UX.
+func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescription {
+	d := b.inst().MatterDescribe()
+	d.ID = bridgedBasicInfoClusterID
+	d.Reportable = b.describeReportable()
+	return d
 }
 
 // SetReachable updates the reachable flag. Returns true when the

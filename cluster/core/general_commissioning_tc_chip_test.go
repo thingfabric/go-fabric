@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -102,19 +102,19 @@ func newTermsGencomm(t *testing.T, st store.Settings, deadline *uint32) *core.Ge
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1, UpdateDeadline: deadline},
 		Settings:           st,
 	})
-	if err := gc.RestoreTermsAcceptance(context.Background()); err != nil {
+	if err := gc.Ctl().RestoreTermsAcceptance(context.Background()); err != nil {
 		t.Fatalf("RestoreTermsAcceptance: %v", err)
 	}
 	return gc
 }
 
 func caseCtx() context.Context {
-	return im.WithFabricFilter(context.Background(), false, tcFabric)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tcFabric})
 }
 
 func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) uint16 {
 	t.Helper()
-	v, ok := gc.MatterRead(attr)
+	v, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X: not served", attr)
 	}
@@ -127,7 +127,7 @@ func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr datatype.Attri
 
 func readBool(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) bool {
 	t.Helper()
-	v, ok := gc.MatterRead(attr)
+	v, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X: not served", attr)
 	}
@@ -172,13 +172,13 @@ func commissioningComplete(ctx context.Context, t *testing.T, gc *core.GeneralCo
 func TestGencommTerms_OffWithoutRequirement(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
-	if fm, _ := gc.MatterRead(cluster.AttrGlobalFeatureMap); fm.(uint32) != 0 {
+	if fm, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm.(uint32) != 0 {
 		t.Fatalf("FeatureMap = %v, want 0", fm)
 	}
-	if _, ok := gc.MatterRead(gencommdef.AttrTcAcceptedVersion); ok {
+	if _, ok := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcAcceptedVersion); ok {
 		t.Fatal("TcAcceptedVersion served without the feature")
 	}
-	if slices.Contains(gc.MatterAcceptedCommands(), gencommdef.CmdSetTcAcknowledgements) {
+	if slices.Contains(gc.MatterDescribe().AcceptedCommands, gencommdef.CmdSetTcAcknowledgements) {
 		t.Fatal("SetTCAcknowledgements accepted without the feature")
 	}
 	_, err := gc.MatterInvoke(caseCtx(), gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
@@ -196,22 +196,22 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	t.Parallel()
 	deadline := uint32(1_700_000_000)
 	gc := newTermsGencomm(t, newSettingsFake(), &deadline)
-	if fm, _ := gc.MatterRead(cluster.AttrGlobalFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
+	if fm, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
 		t.Fatalf("FeatureMap = %v, want the TC bit", fm)
 	}
 	for _, attr := range []datatype.AttributeID{
 		gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcMinRequiredVersion, gencommdef.AttrTcAcknowledgements,
 		gencommdef.AttrTcAcknowledgementsRequired, gencommdef.AttrTcUpdateDeadline,
 	} {
-		if !slices.Contains(gc.MatterAttributes(), attr) {
+		if !slices.Contains(gc.MatterDescribe().Attributes, attr) {
 			t.Errorf("attribute 0x%04X not listed", attr)
 		}
-		if !slices.Contains(gc.MatterReportable(), attr) {
+		if !slices.Contains(gc.MatterDescribe().Reportable, attr) {
 			t.Errorf("attribute 0x%04X not reportable", attr)
 		}
 	}
-	if !slices.Contains(gc.MatterAcceptedCommands(), gencommdef.CmdSetTcAcknowledgements) ||
-		!slices.Contains(gc.MatterGeneratedCommands(), gencommdef.CmdSetTcAcknowledgementsResponse) {
+	if !slices.Contains(gc.MatterDescribe().AcceptedCommands, gencommdef.CmdSetTcAcknowledgements) ||
+		!slices.Contains(gc.MatterDescribe().GeneratedCommands, gencommdef.CmdSetTcAcknowledgementsResponse) {
 		t.Fatal("SetTCAcknowledgements and its response not listed")
 	}
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
@@ -228,7 +228,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	}
 	// Read through the bridge's value writer, the path TC-CGEN-2.5 step 3
 	// takes: a value the writer cannot encode answers FAILURE (E6).
-	v, _ := gc.MatterRead(gencommdef.AttrTcUpdateDeadline)
+	v, _ := gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcUpdateDeadline)
 	if got, ok := v.(uint32); !ok || got != deadline {
 		t.Fatalf("TcUpdateDeadline = %#v, want %d", v, deadline)
 	}
@@ -236,7 +236,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 		t.Fatalf("TcUpdateDeadline does not encode: %v", err)
 	}
 	gcNoDeadline := newTermsGencomm(t, newSettingsFake(), nil)
-	v, _ = gcNoDeadline.MatterRead(gencommdef.AttrTcUpdateDeadline)
+	v, _ = gcNoDeadline.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcUpdateDeadline)
 	if v != nil {
 		t.Fatalf("TcUpdateDeadline = %#v, want null (nil)", v)
 	}
@@ -381,7 +381,7 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 		name string
 		end  func(ctx context.Context, gc *core.GeneralCommissioning)
 	}{
-		{"expire", func(ctx context.Context, gc *core.GeneralCommissioning) { gc.ExpireFailSafe(ctx) }},
+		{"expire", func(ctx context.Context, gc *core.GeneralCommissioning) { gc.Ctl().ExpireFailSafe(ctx) }},
 		{"disarm", func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_, _ = gc.MatterInvoke(ctx, gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0})
 		}},
@@ -419,7 +419,7 @@ func TestGencommTerms_FailSafeExpiryRevertsTentativeAcceptance(t *testing.T) {
 			t.Fatalf("acceptance: %d", code)
 		}
 		armFailSafe(ctx, t, gc, 60)
-		gc.ExpireFailSafe(ctx)
+		gc.Ctl().ExpireFailSafe(ctx)
 		if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 1 {
 			t.Fatalf("TcAcceptedVersion = %d, want 1", got)
 		}
@@ -443,7 +443,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 	if readBool(t, restarted, gencommdef.AttrTcAcknowledgementsRequired) {
 		t.Fatal("TcAcknowledgementsRequired after restart = true")
 	}
-	if err := restarted.LastFabricRemoved(ctx); err != nil {
+	if err := restarted.Ctl().LastFabricRemoved(ctx); err != nil {
 		t.Fatalf("LastFabricRemoved: %v", err)
 	}
 	if got := readUint16(t, restarted, gencommdef.AttrTcAcceptedVersion); got != 0 {
@@ -457,7 +457,7 @@ func TestGencommTerms_PersistenceAndReset(t *testing.T) {
 	}
 	// A reset with nothing to reset is a no-op; an erased store restores
 	// nothing (TC-CGEN-2.8 step 8).
-	if err := restarted.LastFabricRemoved(ctx); err != nil {
+	if err := restarted.Ctl().LastFabricRemoved(ctx); err != nil {
 		t.Fatalf("second LastFabricRemoved: %v", err)
 	}
 	fresh := newTermsGencomm(t, newSettingsFake(), nil)
@@ -476,7 +476,7 @@ func TestGencommTerms_StoreErrors(t *testing.T) {
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1},
 		Settings:           st,
 	})
-	if err := gc.RestoreTermsAcceptance(context.Background()); err == nil {
+	if err := gc.Ctl().RestoreTermsAcceptance(context.Background()); err == nil {
 		t.Fatal("RestoreTermsAcceptance accepted a malformed value")
 	}
 	failing := newSettingsFake()
@@ -542,7 +542,7 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	if !gc.FailSafeArmed() {
 		t.Fatal("the failed commit disarmed the fail-safe")
 	}
-	gc.ExpireFailSafe(ctx)
+	gc.Ctl().ExpireFailSafe(ctx)
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
 		t.Fatalf("TcAcceptedVersion = %d after the expiry, want the unpersisted acceptance reverted", got)
 	}
@@ -561,7 +561,7 @@ func TestGencommTerms_ArmFailSafeForZeroReverts(t *testing.T) {
 	if code := setTerms(ctx, t, gc, 1, 1); code != gencommdef.CommissioningErrorOk {
 		t.Fatalf("acceptance: %d", code)
 	}
-	if err := gc.ArmFailSafeFor(ctx, 0, tcFabric); err != nil {
+	if err := gc.Ctl().ArmFailSafeFor(ctx, 0, tcFabric); err != nil {
 		t.Fatal(err)
 	}
 	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {

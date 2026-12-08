@@ -67,8 +67,9 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    `Validate`, `Resolved` and `Apply`, is the session intervals of either
    role, as matter.js's one `SessionIntervals`
    (`packages/protocol/src/session/SessionIntervals.ts:11-34`, the defaults
-   `:45-49`); `node.SessionIntervals`, `bridge.SessionIntervals` and
-   `controller.SessionIntervals` are aliases of it. The active threshold is
+   `:45-49`); `node.SessionIntervals` and `controller.SessionIntervals`,
+   the two facades' names, are aliases of it, and the bridge names it
+   directly. The active threshold is
    bounded at 65535 ms as matter.js bounds it (`:63`;
    `session/SessionManager.ts:63-69`); the idle and active intervals are
    unbounded there (`:59-62`). The module's own refusals — a negative
@@ -146,6 +147,13 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    `AdminEntryReporter`, are the bridge's, not `contract`'s: they name
    `store.ACLEntry`, and `contract` imports the standard library and
    `datatype` only.
+
+   *Amended by the v0.36.0 wave (C4):* the capability is one port the
+   bridge attaches, `AttachCommissioningSessions(contract.CommissioningSessions)`,
+   in place of five setters — the server keeps the first port, so no later
+   caller replaces the closers; the window's end and state are read live
+   through it. `AdminEntrySource` registers an additive callback
+   (`OnAdminEntryInstalled`, returning its stop) instead of replacing one.
 
 ## Better than the others, than before, the right cut
 

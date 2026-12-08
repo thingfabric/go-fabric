@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+// Package failsafetest is test support for the fail-safe role of the root's
+// GeneralCommissioning server ([core.FailSafeContext]): a role whose hooks
+// a test sets, and the servers built with it. The node facade plays the
+// role in production (node/root.go); a test outside cluster/core that
+// builds a GeneralCommissioning or OperationalCredentials server of its own
+// plays it with this one.
+package failsafetest
+
+import (
+	"context"
+	"sync"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// Role is a [core.FailSafeContext] for tests outside cluster/core: its
+// start removes nothing, its commit commits the terms only, and its expiry
+// runs the hook a test sets ([Role.OnExpiry]) and nothing else.
+type Role struct {
+	mu     sync.Mutex
+	expiry func(ctx context.Context, e core.FailSafeExpiry)
+	ctl    *core.FailSafeControl
+}
+
+var _ core.FailSafeContext = (*Role)(nil)
+
+// BindFailSafe implements [core.FailSafeContext].
+func (r *Role) BindFailSafe(c *core.FailSafeControl) {
+	r.mu.Lock()
+	r.ctl = c
+	r.mu.Unlock()
+}
+
+// Control is the control of the fail-safe of the server built with r.
+func (r *Role) Control() *core.FailSafeControl {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ctl
+}
+
+// OnExpiry sets the hook [Role.FailSafeExpired] runs.
+func (r *Role) OnExpiry(fn func(ctx context.Context, e core.FailSafeExpiry)) {
+	r.mu.Lock()
+	r.expiry = fn
+	r.mu.Unlock()
+}
+
+// FailSafeStarting implements [core.FailSafeContext].
+func (*Role) FailSafeStarting(context.Context) []datatype.FabricIndex { return nil }
+
+// FailSafeCommit implements [core.FailSafeContext].
+func (*Role) FailSafeCommit(_ context.Context, complete func(commit func(ctx context.Context) error)) {
+	complete(nil)
+}
+
+// FailSafeExpired implements [core.FailSafeContext].
+func (r *Role) FailSafeExpired(ctx context.Context, e core.FailSafeExpiry) {
+	r.mu.Lock()
+	fn := r.expiry
+	r.mu.Unlock()
+	if fn != nil {
+		fn(ctx, e)
+	}
+}
+
+// GeneralCommissioning builds a server with cfg and a new [Role], which it
+// returns with the server; cfg.FailSafeContext is replaced.
+func GeneralCommissioning(tb testing.TB, cfg core.GeneralCommissioningConfig) (*core.GeneralCommissioning, *Role) {
+	tb.Helper()
+	r := &Role{}
+	cfg.FailSafeContext = r
+	gc, err := core.NewGeneralCommissioning(cfg)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return gc, r
+}
+
+// Control is the control of a disarmed fail-safe of a server no one
+// reaches: an OperationalCredentials server built with it answers every
+// NOC command FailsafeRequired until the test arms it
+// ([core.FailSafeControl.ArmFailSafeFor]).
+func Control(tb testing.TB) *core.FailSafeControl {
+	tb.Helper()
+	_, r := GeneralCommissioning(tb, core.GeneralCommissioningConfig{})
+	return r.Control()
+}

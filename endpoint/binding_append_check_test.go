@@ -42,7 +42,7 @@ func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 		for _, e := range entries {
 			writes = append(writes, writeOf(item, []mattercore.TargetStruct{e}))
 		}
-		resp := im.HandleWriteRequest(caseCtx(false), d, im.WriteRequest{Writes: writes})
+		resp := im.HandleWriteRequest(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: writes})
 		if len(resp.Responses) != len(writes) {
 			t.Fatalf("%s: %d responses to %d writes", what, len(resp.Responses), len(writes))
 		}

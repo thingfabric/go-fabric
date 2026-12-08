@@ -294,7 +294,7 @@ func TestCameraSimAnswersOfferAndEndsOnPrivacy(t *testing.T) {
 
 	avsm := c.camera.CameraAvStreamManagement().Underlying()
 	ctx := contract.WithOrigin(simPeer(), contract.OriginControllerWrite)
-	if err := avsm.MatterWrite(ctx, csdef.AttrSoftLivestreamPrivacyModeEnabled, true); err != nil {
+	if _, err := avsm.MatterWrite(ctx, csdef.AttrSoftLivestreamPrivacyModeEnabled, true); err != nil {
 		t.Fatalf("write SoftLivestreamPrivacyModeEnabled: %v", err)
 	}
 	waitFor(t, "the End", func() bool { _, e := signals.sent(); return len(e) > 0 })

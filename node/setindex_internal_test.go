@@ -21,13 +21,13 @@ import (
 func indexNode(t *testing.T) *Node {
 	t.Helper()
 	cfg := mdnsTestConfig(t)
-	cfg.Store = Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	return newMDNSTestNode(t, cfg)
 }
 
 func indexLight(t *testing.T, key string) *device.OnOffLight {
 	t.Helper()
-	l, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func indexLight(t *testing.T, key string) *device.OnOffLight {
 
 func indexBridged(t *testing.T, key string, parts ...string) *device.BridgedNode {
 	t.Helper()
-	d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}

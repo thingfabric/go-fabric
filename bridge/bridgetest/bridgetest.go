@@ -58,11 +58,7 @@ func AckPumpTick(b *bridge.Bridge, now time.Time) (int, error) {
 	if b == nil {
 		return 0, ErrNoBridge
 	}
-	emitted, ok := bridgeseam.AckPumpTick(b, now)
-	if !ok {
-		return 0, ErrNoBridge
-	}
-	return emitted, nil
+	return bridgeseam.Of(b).AckPumpTick(now), nil
 }
 
 // SubscriptionPersistence reports whether b keeps its subscriptions for the
@@ -73,9 +69,6 @@ func SubscriptionPersistence(b *bridge.Bridge) (enabled bool, former int, err er
 	if b == nil {
 		return false, 0, ErrNoBridge
 	}
-	enabled, former, ok := bridgeseam.SubscriptionPersistence(b)
-	if !ok {
-		return false, 0, ErrNoBridge
-	}
+	enabled, former = bridgeseam.Of(b).SubscriptionPersistence()
 	return enabled, former, nil
 }

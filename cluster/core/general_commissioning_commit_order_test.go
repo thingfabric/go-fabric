@@ -9,8 +9,9 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -30,7 +31,7 @@ func failedUpdateThenAdd(ctx context.Context, t *testing.T, st *rowStore) (r *ro
 		t.Fatalf("UpdateNOC over a failing store answered OK")
 	}
 	st.setFault(nil)
-	_, _, added = commissionTestFabric(im.WithFabricFilter(ctx, true, first), t, r.oc)
+	_, _, added = commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, r.oc)
 	return r, first, oldNOC, oldNode, added
 }
 
@@ -59,7 +60,7 @@ func TestGencomm_CommissioningCompleteCommitsTheRowOrNothing(t *testing.T) {
 	for _, fault := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fault %v", fault), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r, first, oldNOC, oldNode, added := failedUpdateThenAdd(ctx, t, st)
 			if fault {
@@ -85,7 +86,7 @@ func TestGencomm_CommissioningCompleteCrashPoints(t *testing.T) {
 	for landed := range 3 {
 		t.Run(fmt.Sprintf("down after %d writes", landed), func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r, first, oldNOC, oldNode, added := failedUpdateThenAdd(ctx, t, st)
 			st.crashAfterWrites(landed)

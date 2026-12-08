@@ -15,7 +15,7 @@ import (
 // TestSetAttributesOfOneAttributeIsOneCommit: one host set of one attribute is one commit (F-db91886c-10).
 func TestSetAttributesOfOneAttributeIsOneCommit(t *testing.T) {
 	t.Parallel()
-	paritytest.SetIsOneCommit(t, "*core.Binding", core.NewBinding(), map[datatype.AttributeID]any{
+	paritytest.SetIsOneCommit(t, "*core.Binding", mustNew(core.NewBinding(core.BindingConfig{})), map[datatype.AttributeID]any{
 		bindingdef.AttrBinding: []core.TargetStruct{{Node: 7, Endpoint: 1, Cluster: 6, FabricIndex: 1}},
 	})
 }

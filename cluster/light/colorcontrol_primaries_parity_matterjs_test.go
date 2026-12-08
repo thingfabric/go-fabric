@@ -4,9 +4,13 @@
 package light_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -23,20 +27,20 @@ import (
 // does (BD-chip-ColorControl-NumberOfPrimaries).
 func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultColorControlServerConfig()
+	cfg := light.DefaultConfig()
 	cfg.Features = ccdef.FeatureXy | ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorTemperature
 	cfg.Primaries = []light.Chromaticity{{X: 100}}
-	srv, err := light.NewColorControl(cfg)
+	srv, err := light.New(cfg)
 	if err != nil {
-		t.Fatalf("NewColorControl: %v", err)
+		t.Fatalf("New: %v", err)
 	}
-	if v, ok := srv.MatterRead(ccdef.AttrPrimary1X); !ok || v != uint16(100) {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrPrimary1X); !ok || v != uint16(100) {
 		t.Errorf("Primary1X = %v (%v), want 100", v, ok)
 	}
-	if !slices.Contains(srv.MatterAttributes(), ccdef.AttrPrimary1X) {
+	if !slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrPrimary1X) {
 		t.Error("Primary1X is not in the AttributeList")
 	}
-	if v, _ := srv.MatterRead(ccdef.AttrNumberOfPrimaries); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrNumberOfPrimaries); v != uint8(1) {
 		t.Errorf("NumberOfPrimaries = %v, want 1 (the supplied count)", v)
 	}
 }
@@ -51,13 +55,13 @@ func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 func TestColorControlPrimaries(t *testing.T) {
 	t.Parallel()
 	intensity := uint8(200)
-	cfg := light.DefaultColorControlServerConfig()
+	cfg := light.DefaultConfig()
 	cfg.Primaries = []light.Chromaticity{{X: 45000, Y: 19000, Intensity: &intensity}, {X: 11000, Y: 48000}}
 	cfg.WhitePoint = &light.CIEPoint{X: 20542, Y: 21562}
 	cfg.ColorPointR = &light.Chromaticity{X: 45000, Y: 19000}
-	srv, err := light.NewColorControl(cfg)
+	srv, err := light.New(cfg)
 	if err != nil {
-		t.Fatalf("NewColorControl: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2),
@@ -66,10 +70,10 @@ func TestColorControlPrimaries(t *testing.T) {
 		ccdef.AttrWhitePointX: uint16(20542), ccdef.AttrWhitePointY: uint16(21562),
 		ccdef.AttrColorPointRx: uint16(45000), ccdef.AttrColorPointRy: uint16(19000), ccdef.AttrColorPointRIntensity: nil,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != want {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
-		if id != ccdef.AttrNumberOfPrimaries && !slices.Contains(srv.MatterAttributes(), id) {
+		if id != ccdef.AttrNumberOfPrimaries && !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("attribute 0x%04X is not in the AttributeList", id)
 		}
 	}
@@ -78,7 +82,7 @@ func TestColorControlPrimaries(t *testing.T) {
 		ccdef.AttrPrimary1X, ccdef.AttrPrimary2X, ccdef.AttrPrimary3X,
 		ccdef.AttrPrimary4X, ccdef.AttrPrimary5X, ccdef.AttrPrimary6X,
 	} {
-		if slices.Contains(srv.MatterAttributes(), id) {
+		if slices.Contains(srv.MatterDescribe().Attributes, id) {
 			listed++
 		}
 	}
@@ -86,26 +90,26 @@ func TestColorControlPrimaries(t *testing.T) {
 		t.Errorf("%d PrimaryNX attributes listed, NumberOfPrimaries is 2", listed)
 	}
 	for _, id := range []datatype.AttributeID{ccdef.AttrPrimary3X, ccdef.AttrColorPointGx, ccdef.AttrColorPointBIntensity} {
-		if _, ok := srv.MatterRead(id); ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); ok {
 			t.Errorf("attribute 0x%04X served without being supplied", id)
 		}
 	}
 
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
 		t.Errorf("setting Primary1X to its value: %v", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(specbase.Values{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 
-	tooMany := light.DefaultColorControlServerConfig()
+	tooMany := light.DefaultConfig()
 	tooMany.Primaries = make([]light.Chromaticity, 7)
-	if _, err := light.NewColorControl(tooMany); err == nil {
+	if _, err := light.New(tooMany); err == nil {
 		t.Error("seven primaries accepted")
 	}
-	outOfRange := light.DefaultColorControlServerConfig()
+	outOfRange := light.DefaultConfig()
 	outOfRange.WhitePoint = &light.CIEPoint{X: 0xFF00}
-	if _, err := light.NewColorControl(outOfRange); err == nil {
+	if _, err := light.New(outOfRange); err == nil {
 		t.Error("a white point beyond 0xFEFF accepted")
 	}
 }

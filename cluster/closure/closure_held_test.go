@@ -6,7 +6,10 @@ package closure_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
@@ -19,7 +22,7 @@ import (
 // endpoint's emitter, and a host handler takes a command.
 func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
+	srv, rec, _ := newEmittingServer(t, closuredef.FeaturePositioning)
 	srv.SetEndpoint(3)
 	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: true}); err != nil {
 		t.Fatal(err)
@@ -34,7 +37,7 @@ func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	if err := srv.Handle(closuredef.CmdStop, func(context.Context, any) (any, error) { called = true; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil || !called {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil || !called {
 		t.Errorf("Stop with a host handler: %v, handler called %t", err, called)
 	}
 }
@@ -54,7 +57,7 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(9000), Latch: latch(false)}
 	srv := newDimension(t, cfg)
 	before := srv.TargetState()
-	_, err := srv.MatterInvoke(context.Background(), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(10000))})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(10000))})
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusFailure {
 		t.Fatalf("SetTarget 10000 at Resolution 1500: %v, want FAILURE", err)
@@ -72,26 +75,27 @@ func TestSetTargetRoundedAboveTheTopAnswersFailureAfterTheHandler(t *testing.T) 
 
 // TestClosureWritesAndTimedCommands: every attribute of both clusters is
 // read-only, so a write is refused and changes nothing, through
-// MatterWriteChanged too; MoveTo and Calibrate are timed, Stop is not.
+// MatterWrite too; MoveTo and Calibrate are timed, Stop is not.
 func TestClosureWritesAndTimedCommands(t *testing.T) {
 	t.Parallel()
-	ctrl, _, _ := newEmittingServer(t, uint32(closuredef.FeaturePositioning))
+	ctrl, _, _ := newEmittingServer(t, closuredef.FeaturePositioning)
 	dim := newDimension(t, chipPanel(&panel{}))
 	for _, tc := range []struct {
 		name string
 		w    interface {
-			MatterWriteChanged(context.Context, datatype.AttributeID, any) (bool, error)
+			MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
 		}
 		attr datatype.AttributeID
 	}{{"ClosureControl", ctrl, closuredef.AttrMainState}, {"ClosureDimension", dim, cd.AttrCurrentState}} {
-		changed, err := tc.w.MatterWriteChanged(context.Background(), tc.attr, uint8(1))
+		changedIDs, err := tc.w.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attr, uint8(1))
+		changed := len(changedIDs) > 0
 		var sc im.StatusCodeError
 		if changed || !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedWrite {
 			t.Errorf("%s: write of attribute 0x%04X: changed %t, %v; want UNSUPPORTED_WRITE", tc.name, tc.attr, changed, err)
 		}
 	}
 	for cmd, timed := range map[datatype.CommandID]bool{closuredef.CmdMoveTo: true, closuredef.CmdCalibrate: true, closuredef.CmdStop: false} {
-		if got := ctrl.IsTimedCommand(cmd); got != timed {
+		if got := slices.Contains(ctrl.MatterDescribe().TimedCommands, cmd); got != timed {
 			t.Errorf("IsTimedCommand(0x%02X) = %t, want %t", cmd, got, timed)
 		}
 	}

@@ -9,8 +9,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -47,7 +48,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 		entered:      make(chan struct{}),
 		release:      make(chan struct{}),
 	}
-	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
 	st.removeFabric(uint8(f))
@@ -94,7 +95,7 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3
 	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}}, fabrics: []datatype.FabricIndex{1, f}}
-	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 		entered:      make(chan struct{}),
 		release:      make(chan struct{}),
 	}
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,10 +142,10 @@ func TestAccessControlReadMarkDoesNotOutliveAnEmptyWriteP8G(t *testing.T) {
 	readDone := make(chan struct{})
 	go func() {
 		defer close(readDone)
-		a.MatterReadFiltered(im.WithFabricFilter(ctx, true, f), accessControlAttrACL)
+		a.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL)
 	}()
 	<-st.entered // the read holds the rows it saw
-	if err := a.MatterWrite(im.WithFabricFilter(ctx, true, f), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
+	if _, err := a.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), accessControlAttrACL, []AccessControlEntryStruct{}); err != nil {
 		t.Fatalf("empty Acl write: %v", err)
 	}
 	close(st.release)

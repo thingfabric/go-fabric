@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gatedEnableDelegate holds the first AlarmsEnabledChanged it hears until
@@ -52,7 +53,7 @@ func newGatedEnable(t *testing.T) (*boolcfg.Server, *gatedEnableDelegate) {
 	d := &gatedEnableDelegate{entered: make(chan struct{}), release: make(chan struct{})}
 	srv, err := boolcfg.New(boolcfg.Config{
 		Features:        def.FeatureVisual | def.FeatureAudible,
-		Optional:        boolcfg.OptionalAlarmsEnabled,
+		Attributes:      []datatype.AttributeID{def.AttrAlarmsEnabled},
 		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible,
 		AlarmsEnabled:   def.AlarmModeVisual | def.AlarmModeAudible,
 		Delegate:        d,
@@ -92,7 +93,7 @@ func TestEnableDisableAlarmStoresInTheOrderTheDelegateHeard(t *testing.T) {
 		if got := srv.State().AlarmsEnabled; got != last {
 			t.Errorf("AlarmsEnabled 0x%02X; the Delegate heard 0x%02X last (order %v)", got, last, d.heard)
 		}
-		if got, _ := srv.MatterRead(def.AttrAlarmsEnabled); fmt.Sprint(got) != strconv.FormatUint(uint64(last), 10) {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrAlarmsEnabled); fmt.Sprint(got) != strconv.FormatUint(uint64(last), 10) {
 			t.Errorf("AlarmsEnabled serves %v; the Delegate heard 0x%02X last", got, last)
 		}
 	})

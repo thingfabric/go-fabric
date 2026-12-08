@@ -29,14 +29,14 @@ import (
 // TimeSynchronizationCluster.cpp:1268-1271, :1225-1235 at 6170af84).
 func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll, Store: &tsSettings{fail: true}})
 	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != im.StatusFailure {
 		t.Errorf("SetDefaultNTP: %v, want FAILURE", err)
 	}
-	if v, _ := srv.MatterRead(tsdef.AttrDefaultNtp); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDefaultNtp); v != nil {
 		t.Errorf("DefaultNTP %v served after the refused store, want null", v)
 	}
 	h := uint64(time.Hour / time.Microsecond)
@@ -44,7 +44,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: list}); tsStatus(err) != im.StatusConstraintError {
 		t.Errorf("SetDSTOffset: %v, want CONSTRAINT_ERROR", err)
 	}
-	if dst, _ := srv.MatterRead(tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
+	if dst, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 		t.Errorf("DSTOffset %v served after the refused store", dst)
 	}
 	if slices.Contains(changed, tsdef.AttrDefaultNtp) || slices.Contains(changed, tsdef.AttrDstOffset) {
@@ -76,10 +76,10 @@ func TestTimeSyncLoadIsHeldToTheRules(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Logger: logger})
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 2 {
+	if tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 2 {
 		t.Errorf("TimeZone %v, want the first two stored entries", tz)
 	}
-	if dst, _ := srv.MatterRead(tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
+	if dst, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 		t.Errorf("DSTOffset %v, want the invalid stored list dropped", dst)
 	}
 	if !strings.Contains(logs.String(), "TimeZone") || !strings.Contains(logs.String(), "DSTOffset") {

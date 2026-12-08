@@ -16,6 +16,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
@@ -559,13 +560,13 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 
 // AddressOf is the peer address of nodeID on the fabric — matter.js
 // Fabric.addressOf (Fabric.ts:505-507).
-func (f *Fabric) AddressOf(nodeID datatype.NodeID) handshake.PeerAddress {
-	return handshake.PeerAddress{FabricIndex: f.FabricIndex, NodeID: nodeID}
+func (f *Fabric) AddressOf(nodeID datatype.NodeID) exchange.PeerAddress {
+	return exchange.PeerAddress{FabricIndex: f.FabricIndex, NodeID: nodeID}
 }
 
 // Lookup is the fabric of a peer address when it is this fabric's — a
 // peer.Context.Fabrics for a set of one fabric.
-func (f *Fabric) Lookup(a handshake.PeerAddress) (handshake.Fabric, bool) {
+func (f *Fabric) Lookup(a exchange.PeerAddress) (handshake.Fabric, bool) {
 	if a.FabricIndex != f.FabricIndex {
 		return handshake.Fabric{}, false
 	}

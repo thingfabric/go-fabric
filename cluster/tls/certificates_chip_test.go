@@ -26,8 +26,11 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -106,7 +109,7 @@ func testCertificate(tb testing.TB, serial int64) []byte {
 }
 
 func peer(fabric datatype.FabricIndex) context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, fabric), datatype.NodeID(testPeerNode), nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: datatype.NodeID(testPeerNode)})
 }
 
 func statusOf(err error) im.StatusCode {
@@ -191,7 +194,7 @@ func clientCSR(t *testing.T, c *tls.CertificateManagement) tcmdef.ClientCsrRespo
 // TestReadMaxRootCertificates (:493-498).
 func TestReadMaxRootCertificates(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[uint8](t, c.MatterRead, tcmdef.AttrMaxRootCertificates); got != testMaxRoot {
+	if got := readAs[uint8](t, specserver.LocalRead(c), tcmdef.AttrMaxRootCertificates); got != testMaxRoot {
 		t.Fatalf("MaxRootCertificates %d", got)
 	}
 }
@@ -199,7 +202,7 @@ func TestReadMaxRootCertificates(t *testing.T) {
 // TestReadMaxClientCertificates (:500-505).
 func TestReadMaxClientCertificates(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[uint8](t, c.MatterRead, tcmdef.AttrMaxClientCertificates); got != testMaxClient {
+	if got := readAs[uint8](t, specserver.LocalRead(c), tcmdef.AttrMaxClientCertificates); got != testMaxClient {
 		t.Fatalf("MaxClientCertificates %d", got)
 	}
 }
@@ -207,7 +210,7 @@ func TestReadMaxClientCertificates(t *testing.T) {
 // TestReadClusterRevision (:507-512).
 func TestReadClusterRevision(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[uint16](t, c.MatterRead, 0xFFFD); got != tcmdef.Revision {
+	if got := readAs[uint16](t, specserver.LocalRead(c), 0xFFFD); got != tcmdef.Revision {
 		t.Fatalf("ClusterRevision %d", got)
 	}
 }
@@ -215,7 +218,7 @@ func TestReadClusterRevision(t *testing.T) {
 // TestReadFeatureMap (:514-519).
 func TestReadFeatureMap(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[uint32](t, c.MatterRead, 0xFFFC); got != 0 {
+	if got := readAs[uint32](t, specserver.LocalRead(c), 0xFFFC); got != 0 {
 		t.Fatalf("FeatureMap %d", got)
 	}
 }
@@ -223,7 +226,7 @@ func TestReadFeatureMap(t *testing.T) {
 // TestReadProvisionedRootCertificatesEmpty (:521-528).
 func TestReadProvisionedRootCertificatesEmpty(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates); len(got) != 0 {
+	if got := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates); len(got) != 0 {
 		t.Fatalf("ProvisionedRootCertificates %v", got)
 	}
 }
@@ -231,7 +234,7 @@ func TestReadProvisionedRootCertificatesEmpty(t *testing.T) {
 // TestReadProvisionedClientCertificatesEmpty (:530-537).
 func TestReadProvisionedClientCertificatesEmpty(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates); len(got) != 0 {
+	if got := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates); len(got) != 0 {
 		t.Fatalf("ProvisionedClientCertificates %v", got)
 	}
 }
@@ -244,7 +247,7 @@ func TestProvisionRootCertificateSuccess(t *testing.T) {
 	if caid := provisionRoot(t, c, cert); caid != 0 {
 		t.Fatalf("CAID %d, want the first id 0", caid)
 	}
-	roots := readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates)
+	roots := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates)
 	if len(roots) != 1 || roots[0].Caid != 0 || roots[0].FabricIndex != datatype.FabricIndex(testFabric) || !bytes.Equal(*roots[0].Certificate, cert) {
 		t.Fatalf("ProvisionedRootCertificates %+v", roots)
 	}
@@ -276,7 +279,7 @@ func TestRemoveRootCertificateSuccess(t *testing.T) {
 	caid := provisionRoot(t, c, testCertificate(t, 1))
 	_, err := c.MatterInvoke(peer(datatype.FabricIndex(testFabric)), tcmdef.CmdRemoveRootCertificate, tcmdef.RemoveRootCertificateRequest{Caid: caid})
 	wantStatus(t, "RemoveRootCertificate", err, im.StatusSuccess)
-	if roots := readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates); len(roots) != 0 {
+	if roots := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates); len(roots) != 0 {
 		t.Fatalf("ProvisionedRootCertificates %+v", roots)
 	}
 }

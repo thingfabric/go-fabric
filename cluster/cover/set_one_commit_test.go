@@ -16,7 +16,7 @@ import (
 // target position is one commit (F-db91886c-10).
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
+	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 	if err != nil {
 		t.Fatal(err)
 	}

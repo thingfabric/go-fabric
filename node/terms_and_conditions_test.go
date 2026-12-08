@@ -10,8 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -46,11 +48,11 @@ func TestNodeTermsAndConditionsServed(t *testing.T) {
 		},
 	})
 	r, err := fabrictest.ReadWith(parityCtx(t), m.pair, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{
-		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: cluster.AttrGlobalFeatureMap, HasAttribute: true},
+		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: spec.AttrFeatureMap, HasAttribute: true},
 		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: gencommdef.AttrTcMinRequiredVersion, HasAttribute: true},
 		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: gencommdef.AttrTcAcknowledgementsRequired, HasAttribute: true},
 		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: gencommdef.AttrTcAcceptedVersion, HasAttribute: true},
-		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: cluster.AttrGlobalAcceptedCommandList, HasAttribute: true},
+		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: spec.AttrAcceptedCommandList, HasAttribute: true},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +60,7 @@ func TestNodeTermsAndConditionsServed(t *testing.T) {
 	if len(r.Statuses) != 0 {
 		t.Fatalf("statuses %+v", r.Statuses)
 	}
-	if v, ok := r.Value(0, gencommdef.ClusterID, cluster.AttrGlobalFeatureMap); !ok || uint32(v.El.Uint)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
+	if v, ok := r.Value(0, gencommdef.ClusterID, spec.AttrFeatureMap); !ok || uint32(v.El.Uint)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
 		t.Fatalf("FeatureMap = %v (%v), want the TC bit", v, ok)
 	}
 	if v, ok := r.Value(0, gencommdef.ClusterID, gencommdef.AttrTcMinRequiredVersion); !ok || v.El.Uint != 2 {
@@ -96,12 +98,12 @@ func TestNodeTermsAndConditionsOffByDefault(t *testing.T) {
 	t.Parallel()
 	m := newMockPair(t, mockOptions{})
 	r, err := fabrictest.ReadWith(parityCtx(t), m.pair, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{
-		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: cluster.AttrGlobalFeatureMap, HasAttribute: true},
+		{Cluster: gencommdef.ClusterID, HasCluster: true, Attribute: spec.AttrFeatureMap, HasAttribute: true},
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := r.Value(0, gencommdef.ClusterID, cluster.AttrGlobalFeatureMap); !ok || v.El.Uint != 0 {
+	if v, ok := r.Value(0, gencommdef.ClusterID, spec.AttrFeatureMap); !ok || v.El.Uint != 0 {
 		t.Fatalf("FeatureMap = %v, want 0", v)
 	}
 	if gc := m.pair.Device.Node().Root().GeneralCommissioning; gc.TermsAndConditions() != nil {
@@ -143,7 +145,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions(termsRow)}
 	n := newNode(t, cfg)
 	gc := n.Root().GeneralCommissioning
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	resp, err := gc.MatterInvoke(ctx, gencommdef.CmdSetTcAcknowledgements, gencommdef.SetTcAcknowledgementsRequest{TcVersion: 1, TcUserResponse: 1})
 	if err != nil || resp.(gencommdef.SetTcAcknowledgementsResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("SetTCAcknowledgements: %v %v", resp, err)
@@ -155,7 +157,7 @@ func TestNodeTermsAndConditionsPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := newNode(t, cfg)
-	if v, _ := again.Root().GeneralCommissioning.MatterRead(gencommdef.AttrTcAcceptedVersion); v.(uint16) != 1 {
+	if v, _ := again.Root().GeneralCommissioning.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencommdef.AttrTcAcceptedVersion); v.(uint16) != 1 {
 		t.Fatalf("TcAcceptedVersion after restart = %v, want 1", v)
 	}
 }

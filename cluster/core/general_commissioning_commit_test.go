@@ -10,11 +10,14 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -55,10 +58,10 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 		Settings:           settings,
 		Clock:              clk,
 	})
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
-		SupportedFabrics:       5,
-		FailSafe:               gc.FailSafeFabric,
-		RearmFailSafeForFabric: gc.SetCurrentFabric,
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            st,
+		SupportedFabrics: 5,
+		FailSafe:         gc.Ctl(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +77,7 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 // AddNOC sequence; it returns the new fabric's index.
 func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.FabricIndex {
 	t.Helper()
+	ctx = overPASE(ctx)
 	resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 	if err != nil {
 		t.Fatalf("ArmFailSafe: %v", err)
@@ -89,7 +93,7 @@ func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.Fa
 // of fabric idx and reports whether it answered success.
 func (r failSafeRig) commissioningComplete(ctx context.Context, t *testing.T, idx datatype.FabricIndex) bool {
 	t.Helper()
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x04, nil)
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x04, nil)
 	if err != nil {
 		return false
 	}
@@ -113,7 +117,7 @@ func TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails(t *testing.T) 
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := &clearFailingStore{Store: memstore.New()}
 			r := newFailSafeRig(t, st, st, nil, nil)
 			idx := r.armAndAddNOC(ctx, t)
@@ -157,7 +161,7 @@ func TestGencomm_CommissioningCompleteCommitsThePendingNOCOrFails(t *testing.T) 
 func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx := context.Background()
+		ctx := overPASE(context.Background())
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		st := memstore.New()
 		atGap, release := make(chan struct{}), make(chan struct{})
@@ -171,14 +175,14 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 		r.armAndAddNOC(ctx, t)
 		// Stop the new window's watcher however the test ends, so the bubble
 		// has no goroutine left waiting on the fake clock.
-		defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
+		defer func() { _ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0) }()
 
 		clk.Advance(61 * time.Second)
 		<-atGap
 		armed := make(chan struct{})
 		go func() {
 			defer close(armed)
-			_ = r.gc.ArmOnPaseSession(ctx, 0)
+			_ = r.gc.Ctl().ArmOnPaseSession(ctx, 0)
 		}()
 		synctest.Wait()
 		close(release)
@@ -202,19 +206,58 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 // is armed for (the session it ends: general_commissioning_due_window_test.go).
 func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := overPASE(context.Background())
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
 	r.armAndAddNOC(ctx, t)
 
 	clk.StepWall(61 * time.Second)
-	_ = r.gc.ArmOnPaseSession(ctx, 0)
+	_ = r.gc.Ctl().ArmOnPaseSession(ctx, 0)
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 		t.Fatalf("%d fabric(s) survived an arm over the due window: its rollback never ran", len(fabrics))
 	}
 	if !r.gc.FailSafeArmed() {
 		t.Fatal("the PASE auto-arm armed nothing")
 	}
-	_ = r.gc.ArmFailSafeFor(ctx, 0, 0)
+	_ = r.gc.Ctl().ArmFailSafeFor(ctx, 0, 0)
+}
+
+// TestGencomm_AGroupSubjectHoldsNoFailSafe pins A-4 of the PR 2 review: a
+// group subject on the fail-safe's fabric neither commits the
+// commissioning — CommissioningComplete answers InvalidAuthentication and
+// the row stays pending — nor arms, disarms or matches the fail-safe. The
+// IM gate keeps a group from these commands on the wire (they need
+// Administer); this holds for a host that calls the server directly.
+func TestGencomm_AGroupSubjectHoldsNoFailSafe(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	st := newRowStore(memstore.New())
+	r := newRowRig(t, st, nil)
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, r.oc)
+	group := contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: idx}
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x04, nil)
+	if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorInvalidAuthentication {
+		t.Fatalf("CommissioningComplete from a group = %+v, %v; want InvalidAuthentication", resp, err)
+	}
+	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 || fabrics[0].Pending == mstore.FabricCommitted {
+		t.Fatalf("fabrics = %+v after a group's CommissioningComplete, want fabric %d pending", fabrics, idx)
+	}
+	for _, seconds := range []uint16{0, 60} {
+		if resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, group), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds}); specserver.StatusOf(err) != im.StatusUnsupportedAccess {
+			t.Fatalf("ArmFailSafe(%d) from a group = %+v, %v; want UnsupportedAccess", seconds, resp, err)
+		}
+	}
+	if fabric, armed := r.gc.FailSafeFabric(); !armed || fabric != idx {
+		t.Fatalf("FailSafeFabric = %d, %v after the group's arms; want armed for %d", fabric, armed, idx)
+	}
+	if core.FailSafeArmedFor(r.gc.FailSafeFabric, group) {
+		t.Fatal("FailSafeArmedFor answered true for a group subject")
+	}
+	if !r.commissioningComplete(ctx, t, idx) {
+		t.Fatalf("CommissioningComplete over CASE of fabric %d failed", idx)
+	}
 }

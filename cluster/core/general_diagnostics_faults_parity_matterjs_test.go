@@ -4,6 +4,7 @@
 package core
 
 import (
+	"context"
 	"reflect"
 	"runtime"
 	"slices"
@@ -156,7 +157,7 @@ func (e *faultEvents) take() []faultEmitted {
 // lists enabled and empty, the change events recorded.
 func newFaultDevice(t *testing.T) (*GeneralDiagnostics, *faultHost, *faultEvents) {
 	t.Helper()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	host := &faultHost{}
 	events := &faultEvents{}
 	g.SetMatterEventEmitter(events)
@@ -166,7 +167,7 @@ func newFaultDevice(t *testing.T) (*GeneralDiagnostics, *faultHost, *faultEvents
 
 func readFaults(t *testing.T, g *GeneralDiagnostics, attr datatype.AttributeID) []uint8 {
 	t.Helper()
-	v, ok := g.MatterRead(attr)
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attr)
 	}
@@ -293,30 +294,30 @@ func TestGeneralDiagnosticsFaultsParityMatterJS(t *testing.T) {
 // one they join the attribute and event lists.
 func TestGeneralDiagnosticsFaultsAbsentWithoutPort(t *testing.T) {
 	t.Parallel()
-	g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 	for _, a := range gendiagFaultAttrs {
-		if _, ok := g.MatterRead(a); ok || slices.Contains(g.MatterAttributes(), a) {
+		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok || slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X served without a fault port", a)
 		}
 	}
 	for _, e := range gendiagFaultEvents {
-		if slices.Contains(g.MatterEvents(), e) {
+		if slices.Contains(g.MatterDescribe().Events, e) {
 			t.Fatalf("event 0x%02X listed without a fault port", e)
 		}
 	}
 	g.SetFaultSource(&faultHost{})
 	for _, a := range gendiagFaultAttrs {
-		if _, ok := g.MatterRead(a); !ok || !slices.Contains(g.MatterAttributes(), a) {
+		if _, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); !ok || !slices.Contains(g.MatterDescribe().Attributes, a) {
 			t.Fatalf("attribute 0x%04X not served with a fault port", a)
 		}
 	}
 	for _, e := range gendiagFaultEvents {
-		if !slices.Contains(g.MatterEvents(), e) {
+		if !slices.Contains(g.MatterDescribe().Events, e) {
 			t.Fatalf("event 0x%02X not listed with a fault port", e)
 		}
 	}
 	g.SetFaultSource(nil)
-	if slices.Contains(g.MatterAttributes(), gendiagdef.AttrActiveHardwareFaults) {
+	if slices.Contains(g.MatterDescribe().Attributes, gendiagdef.AttrActiveHardwareFaults) {
 		t.Fatal("the lists stay after the port is detached")
 	}
 }
@@ -331,7 +332,7 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 	const sensor = uint8(gendiagdef.HardwareFaultSensor)
 	t.Run("fires under the host's own lock", func(t *testing.T) {
 		t.Parallel()
-		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 		events := &faultEvents{}
 		g.SetMatterEventEmitter(events)
 		host := &faultHost{underLock: true}
@@ -342,7 +343,7 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 	})
 	t.Run("fires synchronously on subscribe", func(t *testing.T) {
 		t.Parallel()
-		g := NewGeneralDiagnostics(BootReasonPowerOnReboot)
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
 		host := &faultHost{onSubscribe: true, faults: contract.Faults{Hardware: []uint8{sensor}}}
 		g.SetFaultSource(host)
 		settle(t, g)

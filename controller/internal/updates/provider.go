@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
@@ -69,14 +70,20 @@ func (m *Manager) ProviderConfig() ProviderConfig {
 // controller has built its provider (controller/ota.go openOTA). It may
 // be called at any time; the manager reads it under its lock (review II,
 // R2-P6-conc-1913).
+//
+// The manager follows the transfers of the responder's "ota" scope for
+// [softwareupdate.UpdateTransferProgress] (progress.go); a responder set
+// again replaces the one it followed.
 func (m *Manager) SetBDX(r *bdx.Responder) {
-	m.mu.Lock()
-	m.cfg.BDX = r
-	m.mu.Unlock()
+	m.progress.follow(r, m.bdxSessionStarted, func() {
+		m.mu.Lock()
+		m.cfg.BDX = r
+		m.mu.Unlock()
+	})
 }
 
-func peerOf(p mattercore.OTAPeer) softwareupdate.Peer {
-	return softwareupdate.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}
+func peerOf(p mattercore.OTAPeer) exchange.PeerAddress {
+	return exchange.PeerAddress{FabricIndex: p.FabricIndex, NodeID: p.NodeID}
 }
 
 // providerPorts is the manager as the provider's ports. It adds no method
@@ -192,7 +199,7 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 
 // admissionTransferOf is the node's running "ota" transfer, as an untyped
 // nil when none runs.
-func (m *Manager) admissionTransferOf(p softwareupdate.Peer) admissionTransfer {
+func (m *Manager) admissionTransferOf(p exchange.PeerAddress) admissionTransfer {
 	if m.admitTransfer != nil {
 		return m.admitTransfer(p)
 	}
@@ -209,7 +216,7 @@ func (m *Manager) admissionTransferOf(p softwareupdate.Peer) admissionTransfer {
 
 // cancelTransferForRestart cancels the node's transfer for its restart
 // (SoftwareUpdateManager.ts:1863-1872 at db91886c), outside m.mu.
-func (m *Manager) cancelTransferForRestart(p softwareupdate.Peer) error {
+func (m *Manager) cancelTransferForRestart(p exchange.PeerAddress) error {
 	if m.disableTransfer != nil {
 		return m.disableTransfer(p)
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/mdns"
@@ -29,10 +30,10 @@ func clientNode(t *testing.T) *Node {
 	names := discovery.NewNames(&quietMDNS{out: make(chan mdns.QueryResponse)}, slog.New(slog.DiscardHandler))
 	t.Cleanup(func() { _ = names.Close() })
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.Client = &ClientConfig{Listen: "127.0.0.1:0", Names: names}
 	n := newMDNSTestNode(t, cfg)
-	anyFabric := func(handshake.PeerAddress) (handshake.Fabric, bool) {
+	anyFabric := func(exchange.PeerAddress) (handshake.Fabric, bool) {
 		return handshake.Fabric{Identity: &sigma.Identity{}}, true
 	}
 	// The records in memory: these tests hold the fabric hooks to what they
@@ -58,8 +59,8 @@ func TestFabricRemovalDeletesTheClientPeers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	n := clientNode(t)
-	gone, kept := handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77}, handshake.PeerAddress{FabricIndex: 4, NodeID: 0x78}
-	for _, a := range []handshake.PeerAddress{gone, kept} {
+	gone, kept := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}, exchange.PeerAddress{FabricIndex: 4, NodeID: 0x78}
+	for _, a := range []exchange.PeerAddress{gone, kept} {
 		if _, err := n.client.peers.For(a); err != nil {
 			t.Fatal(err)
 		}
@@ -89,8 +90,8 @@ func TestFabricUpdateForgetsTheClientResumptions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	n := clientNode(t)
-	updated, other := handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77}, handshake.PeerAddress{FabricIndex: 4, NodeID: 0x78}
-	for _, a := range []handshake.PeerAddress{updated, other} {
+	updated, other := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}, exchange.PeerAddress{FabricIndex: 4, NodeID: 0x78}
+	for _, a := range []exchange.PeerAddress{updated, other} {
 		if _, err := n.client.peers.For(a); err != nil {
 			t.Fatal(err)
 		}

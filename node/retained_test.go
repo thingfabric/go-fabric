@@ -47,7 +47,7 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 	creds := memstore.New()
 	cfgOf := func() node.Config {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+		cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 		return cfg
 	}
 
@@ -185,7 +185,7 @@ func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
 	creds := memstore.New()
 	cfgOf := func() node.Config {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+		cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 		return cfg
 	}
 

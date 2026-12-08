@@ -1044,7 +1044,7 @@ hand-over records them. The coordinator rows' "decided" cell is the brief's.
 | fix-net | R2-P6-bound-0211, which sub-queue loses | the longest, by source address | coordinator | fixed |
 | fix-coresys | R2-P6-wire-1209 strict as matter.js | strict, then reverted by owner decision 168 | coordinator | both lenient |
 | fix-appclim (read) | R2-P6-conc-1509: setters that take a context | none; the `by_design` row is amended | coordinator | decided |
-| fix-stake | `CloseEntry` public | it stays in the internal seam (no host need) | coordinator | decision 160 |
+| fix-stake | `CloseEntry` public | it stays in the internal seam (no host need) — **reversed in wave v0.36.0 (B0, ADR 0035 decision 4): `(*operational.Manager).CloseEntry(*Entry) bool` is public** | coordinator | decision 160 |
 | fix-applight | R2-P6-fsm-1402 | a register row, one rule with 1415 | coordinator | open findings row |
 
 ## The owner's decisions of this phase

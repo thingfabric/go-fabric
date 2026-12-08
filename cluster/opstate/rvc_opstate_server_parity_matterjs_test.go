@@ -18,6 +18,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
@@ -32,16 +34,16 @@ func TestRvcOperationalStateServerParityMatterJS(t *testing.T) {
 	// :54-61.
 	t.Run("supports base commands", func(t *testing.T) {
 		t.Parallel()
-		srv, err := opstate.NewRvcServer(opstate.Config{
+		srv, err := opstate.NewRvcOperationalState(opstate.Config{
 			States: []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if slices.Contains(srv.MatterAcceptedCommands(), opdef.CmdPause) {
-			t.Errorf("AcceptedCommandList %v holds Pause the device does not implement", srv.MatterAcceptedCommands())
+		if slices.Contains(srv.MatterDescribe().AcceptedCommands, opdef.CmdPause) {
+			t.Errorf("AcceptedCommandList %v holds Pause the device does not implement", srv.MatterDescribe().AcceptedCommands)
 		}
-		_, err = srv.MatterInvoke(context.Background(), opdef.CmdPause, nil)
+		_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 			t.Fatalf("Pause: %v, want UNSUPPORTED_COMMAND", err)

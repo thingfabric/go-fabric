@@ -451,7 +451,7 @@ func listItemValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decod
 		return generatedAttributeValue(userlabeldef.Definition, path.Attribute, el, dec, true)
 	case path.Cluster == bindingdef.ClusterID && path.Attribute == bindingdef.AttrBinding && el.IsContainer:
 		// The appended entry in the element type of the Binding server's
-		// own list (mattercore.TargetStruct, Binding.MatterReadFiltered):
+		// own list (mattercore.TargetStruct, Binding.MatterRead):
 		// the dispatcher appends it to that list (appendListValue), as
 		// matter.js applies a ListIndex-null write to the current value
 		// (AttributeWriteResponse.ts). The generated decoder judged it.

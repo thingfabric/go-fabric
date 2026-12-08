@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
@@ -27,7 +28,7 @@ type levelOnOff struct{ srv *onoffsrv.Server }
 
 func (p levelOnOff) OnOff() bool { return p.srv.OnOff() }
 func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
-	return p.srv.SetAttributes(map[datatype.AttributeID]any{onoffdef.AttrOnOff: on})
+	return p.srv.SetAttributes(specbase.Values{onoffdef.AttrOnOff: on})
 }
 
 // TestScenesMountWiresLevelControlScenesPort pins the LevelControl
@@ -47,7 +48,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	}
 	lvl := uint8(100)
 	level, err := levelcontrol.New(levelcontrol.HeldConfig{
-		Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, CurrentLevel: &lvl,
+		Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl,
 		OnOff: levelOnOff{light}, Bridged: true,
 	})
 	if err != nil {
@@ -71,14 +72,14 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	if !level.MatterInvalidatesScenes() {
 		t.Fatal("the LevelControl server has no scenes port after the mount")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	valid := func() bool {
-		v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
 	currentLevel := func() any {
-		v, _ := level.MatterRead(lvldef.AttrCurrentLevel)
+		v, _ := level.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel)
 		return v
 	}
 	invoke := func(cmd datatype.CommandID) {
@@ -87,7 +88,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		if cmd == lvldef.CmdMoveToLevelWithOnOff {
 			req = lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))}
 		}
-		res := d.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd}, req)
+		res := d.Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd}, req)
 		if res.Status != im.StatusSuccess {
 			t.Fatalf("command 0x%02X: status 0x%02X", cmd, uint8(res.Status))
 		}

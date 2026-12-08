@@ -4,9 +4,12 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -21,7 +24,7 @@ func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 	t.Parallel()
 	base := func() node.Config {
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Path: "unused.db"}
+		cfg.Store = node.StorePath{Path: "unused.db"}
 		return cfg
 	}
 	for _, tc := range []struct {
@@ -29,10 +32,10 @@ func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 		edit   func(*node.Config)
 		refuse bool
 	}{
-		{"Advertiser with MDNS.Off", func(c *node.Config) { c.Network.MDNS.Off = true }, true},
-		{"Advertiser with MDNS.HostName", func(c *node.Config) { c.Network.MDNS.HostName = "host" }, true},
-		{"Advertiser with MDNS.Interfaces", func(c *node.Config) { c.Network.MDNS.Interfaces = []string{"eth0"} }, true},
-		{"the node's own advertiser with MDNS", func(c *node.Config) { c.Advertiser = nil; c.Network.MDNS.HostName = "host" }, false},
+		{"MDNSAdvertiser without its advertiser", func(c *node.Config) { c.Network.MDNS = node.MDNSAdvertiser{} }, true},
+		{"a pointer to an MDNS variant", func(c *node.Config) { c.Network.MDNS = &node.MDNSOff{} }, true},
+		{"MDNSOff", func(c *node.Config) { c.Network.MDNS = node.MDNSOff{} }, false},
+		{"the node's own advertiser with MDNS", func(c *node.Config) { c.Network.MDNS = node.MDNSResponder{HostName: "host"} }, false},
 		{"Limits.SupportedFabrics above the bound", func(c *node.Config) { c.Limits.SupportedFabrics = 255 }, true},
 		{"Limits.MaxPathsPerInvoke alone", func(c *node.Config) { c.Limits.MaxPathsPerInvoke = 3 }, false},
 		{"ProductDescription.Name of 32 bytes", func(c *node.Config) { c.ProductDescription.Name = strings.Repeat("n", 32) }, false},
@@ -61,12 +64,12 @@ func TestLimitsFieldsReachTheNode(t *testing.T) {
 	cfg := minimalConfig(openDB(t, t.TempDir()+"/node.db"))
 	cfg.Limits.SupportedFabrics = 7
 	cfg.Limits.MaxPathsPerInvoke = 1
-	cfg.Advertiser = mdns.NewNoop()
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}
 	n := newNode(t, cfg)
-	if v, ok := n.Root().OperationalCredentials.MatterRead(0x0002); !ok || v != uint8(7) {
+	if v, ok := n.Root().OperationalCredentials.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); !ok || v != uint8(7) {
 		t.Errorf("SupportedFabrics = %v (%v), want 7", v, ok)
 	}
-	if v, ok := n.Root().BasicInformation.MatterRead(0x0016); !ok || v != uint16(1) {
+	if v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0016); !ok || v != uint16(1) {
 		t.Errorf("MaxPathsPerInvoke = %v (%v), want 1", v, ok)
 	}
 }

@@ -28,10 +28,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -47,6 +48,7 @@ const (
 type attemptRig struct {
 	b  *Bridge
 	gc *core.GeneralCommissioning
+	fs *core.FailSafeControl
 	w  *CommissioningWindow
 	ac *core.AdministratorCommissioning
 	m  *recordingMetrics
@@ -54,27 +56,34 @@ type attemptRig struct {
 
 func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	t.Helper()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900,
 	})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &attemptRig{b: b, gc: gc, w: NewCommissioningWindow(), ac: core.NewAdministratorCommissioning(), m: &recordingMetrics{}}
+	r := &attemptRig{b: b, gc: gc, fs: gcRole.Control(), w: NewCommissioningWindow(CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()}), ac: ac, m: &recordingMetrics{}}
 	b.AttachMetrics(r.m)
 	mustAttachRoot(t, b, []contract.ClusterServer{gc})
-	r.w.SetFailSafeChecker(gc)
-	r.w.SetFailSafeExpirer(gc)
-	b.AttachCommissioningWindow(r.w)
-	r.ac.SetController(r.w)
+	if err := b.AttachCommissioningWindow(r.w); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ac.AttachWindowController(r.w); err != nil {
+		t.Fatal(err)
+	}
 	return r
 }
 
 // paseCtx is the context of a command over the PASE session.
-func paseCtx() context.Context { return im.WithAuthModePASE(context.Background()) }
+func paseCtx() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+}
 
 // caseCtx is the context of a command over a CASE session of fabric 1.
-func caseCtx() context.Context { return im.WithFabricFilter(context.Background(), true, 1) }
+func caseCtx() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+}
 
 // arm invokes ArmFailSafe(expiry) on ctx and returns its error code.
 func (r *attemptRig) arm(ctx context.Context, t *testing.T, expiry uint16) uint8 {
@@ -190,7 +199,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			r.openOwn(t)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			if err := r.gc.ArmOnPaseSession(ctx, 7); err != nil {
+			if err := r.fs.ArmOnPaseSession(ctx, 7); err != nil {
 				t.Fatalf("ArmOnPaseSession: %v", err)
 			}
 			time.Sleep(61 * time.Second)
@@ -214,7 +223,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			if code := r.arm(paseCtx(), t, 60); code != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe(60) over PASE = %d", code)
 			}
-			r.gc.SetCurrentFabric(1) // AddNOC re-stamps the fail-safe
+			r.fs.SetCurrentFabric(1) // AddNOC re-stamps the fail-safe
 			resp, err := r.gc.MatterInvoke(caseCtx(), gencommCmdCommissioningCompleteID, nil)
 			if err != nil {
 				t.Fatalf("CommissioningComplete: %v", err)
@@ -339,10 +348,10 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 			}
 			// node.Node's stop: the server closes, then the fail-safe
 			// expires (DeviceCommissioner.ts:361-374 closes the window first).
-			if err := r.gc.Close(context.Background()); err != nil {
+			if err := r.fs.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			r.gc.ExpireFailSafe(context.Background())
+			r.fs.ExpireFailSafe(context.Background())
 			if !r.w.IsOpen() {
 				t.Fatal("precondition: the window is open at the expiry")
 			}

@@ -256,7 +256,7 @@ func (c *Commissioner) start() error {
 	c.minted = append(c.minted, c.opts.ControllerNodeID)
 	if c.set, err = peer.NewSet(peer.Context{
 		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup,
-		Resumption: &peer.MemoryResumptionStore{}, Logger: discard,
+		Resumption: &handshake.MemoryResumptionStore{}, Logger: discard,
 	}); err != nil {
 		return fmt.Errorf("peer set: %w", err)
 	}
@@ -520,7 +520,7 @@ func (r identityFabrics) FabricForDestination(destinationID [32]byte, initiatorR
 }
 
 func (r identityFabrics) FabricByIndex(fabricIndex datatype.FabricIndex) (handshake.Fabric, bool) {
-	return r.c.fabric.Lookup(handshake.PeerAddress{FabricIndex: fabricIndex})
+	return r.c.fabric.Lookup(exchange.PeerAddress{FabricIndex: fabricIndex})
 }
 
 // onSession takes a session the device opened to the commissioner. One

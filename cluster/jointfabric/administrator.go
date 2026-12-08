@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -139,14 +140,11 @@ type announcement struct{ cancel context.CancelFunc }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Administrator)(nil)
-	_ contract.ClusterDataVersion            = (*Administrator)(nil)
-	_ contract.ClusterAttributeLister        = (*Administrator)(nil)
-	_ contract.ClusterCommandLister          = (*Administrator)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Administrator)(nil)
-	_ contract.AttributeChangeNotifier       = (*Administrator)(nil)
-	_ specserver.AttributeSetter             = (*Administrator)(nil)
-	_ specserver.CommandRegistrar            = (*Administrator)(nil)
+	_ contract.ClusterServer           = (*Administrator)(nil)
+	_ contract.ClusterDataVersion      = (*Administrator)(nil)
+	_ contract.AttributeChangeNotifier = (*Administrator)(nil)
+	_ specserver.AttributeSetter       = (*Administrator)(nil)
+	_ specserver.CommandRegistrar      = (*Administrator)(nil)
 )
 
 // NewAdministrator builds a JointFabricAdministrator server.
@@ -204,7 +202,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 		// The anchor is held against the table — its index and identity;
 		// a stale anchor of a reused index is wiped there (checkAnchor).
 		if anchor := d.checkAnchor(ctx, fabrics); anchor != 0 {
-			_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: anchor})
+			_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: anchor})
 			return
 		}
 		if d.AnchorFabricIndex() != 0 {
@@ -220,7 +218,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 			return
 		}
 	}
-	_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
+	_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: f.FabricIndex}) // :107-108
 }
 
 // anchorFabric is the first fabric whose NOC carries the administrator
@@ -341,7 +339,7 @@ func (a *Administrator) OnFabricRemoved(ctx context.Context, fabricIndex datatyp
 	}
 	a.mu.Unlock()
 	if fabricIndex != invalidFabricByte && a.administratorFabricIndex() == fabricIndex {
-		_ = a.srv.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: nil})
+		_ = a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: nil})
 	}
 	if a.datastore != nil {
 		a.datastore.OnFabricRemoved(ctx, fabricIndex)
@@ -382,8 +380,10 @@ func (a *Administrator) VIDVerifiedFabric() datatype.FabricIndex {
 // administratorFabricIndex is the attribute, 0 when null — and 0 for a
 // value that is no fabric index (a type or a number the attribute cannot
 // hold), so a stored value of an unexpected form never matches a fabric.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
-	v, ok := a.srv.MatterRead(jfadef.AttrAdministratorFabricIndex)
+	v, ok := a.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), jfadef.AttrAdministratorFabricIndex)
 	if !ok || v == nil {
 		return invalidFabricByte
 	}
@@ -399,7 +399,7 @@ func (a *Administrator) administratorFabricIndex() datatype.FabricIndex {
 // handlers cite), the module's one rule ([caseauth.IsCASE]; R2-P6-sec-1111:
 // a group message has a fabric and is not PASE).
 func accessing(ctx context.Context) (fabricIndex datatype.FabricIndex, isCASE bool) {
-	_, fabricIndex = im.FabricFilterFromContext(ctx)
+	fabricIndex, _ = contract.SubjectOf(ctx).AccessingFabric()
 	return fabricIndex, caseauth.IsCASE(ctx)
 }
 
@@ -509,7 +509,7 @@ func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fi
 	c := a.newCommissionee(fabricIndex, req.EndpointId)
 	// The invoking session names the commissioner (JCMCommissionee.cpp:
 	// 46-69 reads over it).
-	nodeID, _ := im.SubjectFromContext(ctx)
+	nodeID := contract.SubjectOf(ctx).NodeID
 	c.peer = jfadef.Peer{FabricIndex: fabricIndex, NodeID: nodeID}
 	result := c.run(run)
 	a.mu.Lock()
@@ -642,8 +642,8 @@ func (a *Administrator) transferAnchorComplete(context.Context, any) (any, error
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's
 // AdministratorFabricIndex.
-func (a *Administrator) SetAttributes(values map[datatype.AttributeID]any) error {
-	return a.srv.SetAttributes(values)
+func (a *Administrator) SetAttributes(patch specserver.Patch) error {
+	return a.srv.SetAttributes(patch)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -655,19 +655,15 @@ func (a *Administrator) OnAttributeChange(cb func(change contract.Change)) (unsu
 }
 
 // MatterRead resolves an attribute.
-func (a *Administrator) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return a.srv.MatterRead(attrID)
+func (a *Administrator) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite refuses a write: AdministratorFabricIndex is read-only.
-func (a *Administrator) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (a *Administrator) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return a.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (a *Administrator) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its
@@ -675,3 +671,13 @@ func (a *Administrator) MatterWriteChanged(ctx context.Context, attrID datatype.
 func (a *Administrator) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Administrator wraps, whose lifecycle a type assertion on Administrator
+// would not otherwise find (decision A35).
+func (a *Administrator) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Administrator wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (a *Administrator) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

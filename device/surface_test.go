@@ -13,12 +13,14 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/idvalue"
@@ -38,7 +40,7 @@ func assembleAll(devices []*Device) (*endpoint.Topology, error) {
 	}
 	cfg := endpointtest.AssemblerConfig()
 	cfg.Groups = mgr
-	a, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+	a, err := endpoint.New(memstore.New(), cfg, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +77,7 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 	t.Helper()
 	d := endpoint.NewTopologyDispatcher(topo)
 	out := map[uint32]surface.Cluster{}
-	for _, r := range d.Read(context.Background(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true}) {
+	for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(id), HasEndpoint: true}) {
 		if r.Status != im.StatusSuccess {
 			continue
 		}
@@ -91,15 +93,15 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 			return out
 		}
 		switch r.Path.Attribute {
-		case cluster.AttrGlobalAttributeList:
+		case spec.AttrAttributeList:
 			c.Attributes = ids()
-		case cluster.AttrGlobalAcceptedCommandList:
+		case spec.AttrAcceptedCommandList:
 			c.Accepted = ids()
-		case cluster.AttrGlobalGeneratedCommandList:
+		case spec.AttrGeneratedCommandList:
 			c.Generated = ids()
-		case cluster.AttrGlobalFeatureMap:
+		case spec.AttrFeatureMap:
 			c.FeatureMap = wireUint(t, r.Value.Value)
-		case cluster.AttrGlobalClusterRevision:
+		case spec.AttrClusterRevision:
 			c.Revision = uint16(wireUint(t, r.Value.Value)) //nolint:gosec // a ClusterRevision is a uint16
 		}
 		out[uint32(r.Path.Cluster)] = c
@@ -130,7 +132,7 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[uint32]surfa
 func TestSurfaceEqualsTheWire(t *testing.T) {
 	var devices []*Device
 	for _, typ := range Types() {
-		d, err := New(typ, testOptions(typ.Name))
+		d, err := New(context.Background(), typ, testOptions(typ.Name))
 		if err != nil {
 			continue
 		}
@@ -140,7 +142,7 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 	r, _ := OnOffLightType().Server(datatype.ClusterID(onOffID))
 	base, bit := optionalFeature(t, r)
 	cid, attr := optionalAttribute(t)
-	declared, err := New(OnOffLightType(), testOptions("declared"),
+	declared, err := New(context.Background(), OnOffLightType(), testOptions("declared"),
 		withFeatures(datatype.ClusterID(onOffID), base|bit), withElements(cid, specserver.Selection{Attributes: []datatype.AttributeID{attr}}))
 	if err != nil {
 		t.Fatal(err)
@@ -259,7 +261,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	base, bit := optionalFeature(t, r)
 	opts := testOptions("light")
 	// Without a policy the host's selection is served (the control).
-	plain, err := New(OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
+	plain, err := New(context.Background(), OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +270,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	}
 	policies := surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID, ID: bit})}}
 	opts.Surface = policies
-	d, err := New(OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
+	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +303,7 @@ func TestSurfaceMandatoryFeatureKept(t *testing.T) {
 	bit := uint32(1) << bits.TrailingZeros32(r.Features)
 	opts := testOptions("light")
 	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID})}}
-	d, err := New(OnOffLightType(), opts)
+	d, err := New(context.Background(), OnOffLightType(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +326,7 @@ func TestSurfaceMandatoryFeatureKept(t *testing.T) {
 func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	cid, attr := optionalAttribute(t)
 	decl := withElements(cid, specserver.Selection{Attributes: []datatype.AttributeID{attr}})
-	plain, err := New(OnOffLightType(), testOptions("light"), decl)
+	plain, err := New(context.Background(), OnOffLightType(), testOptions("light"), decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,14 +335,14 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	}
 	opts := testOptions("light")
 	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindAttribute, surfacetest.Match{Cluster: uint32(cid), ID: uint32(attr)})}}
-	d, err := New(OnOffLightType(), opts, decl)
+	d, err := New(context.Background(), OnOffLightType(), opts, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if slices.Contains(clusterOf(d.Surface(), uint32(cid)).Attributes, uint32(attr)) {
 		t.Fatalf("removed attribute 0x%04X still served", attr)
 	}
-	if slices.Contains(endpoint.GlobalList(d.Server(cid), cluster.AttrGlobalAttributeList), uint32(attr)) {
+	if slices.Contains(endpoint.GlobalList(d.Server(cid), spec.AttrAttributeList), uint32(attr)) {
 		t.Fatal("the server still lists the removed attribute")
 	}
 
@@ -349,7 +351,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	var optional uint32
 	for _, r := range OnOffLightType().Servers {
 		if _, mounted := assemblerMounted[r.ID]; !mounted && !r.Mandatory && r.Definition != nil {
-			if _, err := New(OnOffLightType(), testOptions("probe"), withOptional(r.ID)); err == nil {
+			if _, err := New(context.Background(), OnOffLightType(), testOptions("probe"), withOptional(r.ID)); err == nil {
 				optional = uint32(r.ID)
 				break
 			}
@@ -360,7 +362,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 		t.Fatal("OnOffLight has no buildable optional cluster")
 	}
 	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: optional})}}
-	d, err = New(OnOffLightType(), opts, withOptional(datatype.ClusterID(optional)))
+	d, err = New(context.Background(), OnOffLightType(), opts, withOptional(datatype.ClusterID(optional)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +374,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 func TestSurfaceRefuse(t *testing.T) {
 	opts := testOptions("light")
 	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Refuse(surface.KindCluster, surfacetest.Match{ID: onOffID})}}
-	_, err := New(OnOffLightType(), opts)
+	_, err := New(context.Background(), OnOffLightType(), opts)
 	if !errors.Is(err, surface.ErrRefused) {
 		t.Fatalf("err = %v, want ErrRefused", err)
 	}
@@ -382,7 +384,7 @@ func TestSurfaceRefuse(t *testing.T) {
 		}
 	}
 	opts.Surface = surface.Policies{Custom: []surface.Policy{nil}}
-	if _, err := New(OnOffLightType(), opts); err == nil {
+	if _, err := New(context.Background(), OnOffLightType(), opts); err == nil {
 		t.Fatal("a nil policy composed")
 	}
 }
@@ -392,7 +394,7 @@ func TestSurfaceRefuse(t *testing.T) {
 // its default servers — and the zero value speaks once per candidate.
 func TestSurfaceReportComplete(t *testing.T) {
 	for _, typ := range Types() {
-		d, err := New(typ, testOptions(typ.Name))
+		d, err := New(context.Background(), typ, testOptions(typ.Name))
 		if err != nil {
 			continue
 		}
@@ -434,7 +436,7 @@ func TestSurfaceReportComplete(t *testing.T) {
 // TestSurfaceNumberOnceAssembled: the report states the endpoint number
 // once the device has one, and is a copy.
 func TestSurfaceNumberOnceAssembled(t *testing.T) {
-	d, err := New(OnOffLightType(), testOptions("light"))
+	d, err := New(context.Background(), OnOffLightType(), testOptions("light"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +452,7 @@ func TestSurfaceNumberOnceAssembled(t *testing.T) {
 
 func featureMapOf(t *testing.T, d *Device) uint32 {
 	t.Helper()
-	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := d.Server(datatype.ClusterID(onOffID)).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("no FeatureMap")
 	}
@@ -513,7 +515,7 @@ func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
 				if e.Presence != PresenceMandatory || e.Element != schema.RequirementAttribute {
 					continue
 				}
-				d, err := New(typ, testOptions("dup"), withElements(r.ID, specserver.Selection{Attributes: []datatype.AttributeID{datatype.AttributeID(e.ID)}}))
+				d, err := New(context.Background(), typ, testOptions("dup"), withElements(r.ID, specserver.Selection{Attributes: []datatype.AttributeID{datatype.AttributeID(e.ID)}}))
 				if err != nil {
 					continue
 				}
@@ -558,8 +560,8 @@ func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	d := endpoint.NewTopologyDispatcher(topo)
 	lists := 0
 	for _, ep := range topo.Bridged() {
-		for _, r := range d.Read(context.Background(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) {
-			if r.Status != im.StatusSuccess || (r.Path.Attribute != cluster.AttrGlobalAcceptedCommandList && r.Path.Attribute != cluster.AttrGlobalGeneratedCommandList) {
+		for _, r := range d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: ep.ID, HasEndpoint: true}) {
+			if r.Status != im.StatusSuccess || (r.Path.Attribute != spec.AttrAcceptedCommandList && r.Path.Attribute != spec.AttrGeneratedCommandList) {
 				continue
 			}
 			ids, ok := idvalue.Plain(r.Value.Value).([]uint32)

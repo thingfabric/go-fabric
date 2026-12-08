@@ -7,6 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -129,8 +133,8 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // plainClusterID is an arbitrary cluster ID distinct from AccessControl
 // (0x001F), OperationalCredentials (0x003E) and GeneralCommissioning
 // (0x0030). It stands in for an ordinary cluster that implements neither
-// [contract.ClusterAttributeWritePrivilege] nor
-// [contract.ClusterCommandInvokePrivilege], so the dispatcher
+// [contract.ClusterDescription] nor
+// [contract.ClusterDescription], so the dispatcher
 // falls back to the Matter §9.10.4.4 default (Operate, 3) for every
 // attribute/command on it.
 const plainClusterID datatype.ClusterID = 0x0201
@@ -143,15 +147,15 @@ const plainClusterID datatype.ClusterID = 0x0201
 // a cluster with no elevated-privilege requirements at all.
 func privilegeTestTopology(t *testing.T) *Topology {
 	t.Helper()
-	acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: stubACLStore{}})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: stubACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(stubOpCredsStore{}, mattercore.OpcredsConfig{})
+	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: stubOpCredsStore{}, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{})
+	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
 	}
@@ -302,8 +306,13 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 // entry's Privilege is under test.
 func privilegeEnforcementCtx() context.Context {
 	const anySubject uint64 = 0x00000000_0001B669
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	return im.WithSubject(ctx, datatype.NodeID(anySubject), nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+	return contract.WithSubject(ctx, func() contract.Subject {
+		s := contract.SubjectOf(ctx)
+		s.NodeID = datatype.NodeID(anySubject)
+		s.CATs = nil
+		return s
+	}())
 }
 
 // TestHandleWriteRequest_EnforcesElevatedWritePrivilege verifies the C1
@@ -324,7 +333,7 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 			{Path: concreteAttrPath(0, 0x001F, 0x0000), Value: im.AttributeValue{Value: uint8(0)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -352,7 +361,7 @@ func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
 			{Path: concreteCmdPath(0, 0x003E, 0x0A)},
 		},
 	}
-	resp := im.HandleInvokeRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleInvokeRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -378,7 +387,7 @@ func TestHandleWriteRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 			{Path: concreteAttrPath(0, 0x001F, 0x0000), Value: im.AttributeValue{Value: uint8(0)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -400,7 +409,7 @@ func TestHandleInvokeRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 			{Path: concreteCmdPath(0, 0x003E, 0x0A)},
 		},
 	}
-	resp := im.HandleInvokeRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleInvokeRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -427,7 +436,7 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 			{Path: concreteAttrPath(0, plainClusterID, 0x0012), Value: im.AttributeValue{Value: uint8(1)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 	if len(resp.Responses) != 1 {
 		t.Fatalf("want 1 response, got %d", len(resp.Responses))
 	}
@@ -450,7 +459,7 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	t.Parallel()
 	aclStore := &recordingACLStore{}
-	acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: aclStore})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: aclStore})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -477,7 +486,7 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 			{Path: wildcardAttr, Value: im.AttributeValue{Value: entries}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 	if aclStore.replaced != 0 {
 		t.Errorf("wildcard-attribute write from an Operate-only subject rewrote the ACL table (%d ReplaceACL calls); the Administer gate was bypassed", aclStore.replaced)
 	}
@@ -527,7 +536,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 			{Path: wildcardEndpoint, Value: im.AttributeValue{Value: int16(2000)}},
 		},
 	}
-	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, req)
+	resp := im.HandleWriteRequest(privilegeEnforcementCtx(), d, contract.SubjectOf(privilegeEnforcementCtx()), req)
 
 	if len(bridgedSrv.writeCalls) != 0 {
 		t.Errorf("wildcard-endpoint write reached endpoint 3 (calls=%v), which the subject's ACE targets do not cover", bridgedSrv.writeCalls)

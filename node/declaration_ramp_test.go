@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -125,7 +127,7 @@ func TestDeclaredRampDimmer(t *testing.T) {
 	ctx := parityCtx(t)
 	site := quietSite(t)
 	ramp := &fakeRamp{level: 1}
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("ramp-light"), Name: "Hall dimmer"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-light"), Name: "Hall dimmer"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Ramp: ramp})
 	if err != nil {
@@ -161,7 +163,7 @@ func TestDeclaredRampVolume(t *testing.T) {
 	site := quietSite(t)
 	base := &fakeRamp{level: 0}
 	ramp := &moverSwitcher{base}
-	speaker, err := device.NewSpeaker(device.Options{StableKey: endpoint.StringKey("ramp-speaker"), Name: "Kitchen speaker"},
+	speaker, err := device.NewSpeaker(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-speaker"), Name: "Kitchen speaker"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Ramp: ramp, Features: levelcontroldef.FeatureOnOff})
 	if err != nil {
@@ -214,7 +216,7 @@ func TestDeclaredRampPersister(t *testing.T) {
 	ramp := persistRamp{fakeRamp: &fakeRamp{level: 10}, options: make(chan levelcontroldef.OptionsBitmap, 4)}
 	var persister levelcontroldef.NativePersister = ramp // the optional interface the kit finds
 	_ = persister
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("ramp-persist"), Name: "Desk dimmer"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-persist"), Name: "Desk dimmer"},
 		levelcontroldef.Declare{Ramp: ramp})
 	if err != nil {
 		t.Fatal(err)
@@ -241,7 +243,7 @@ func TestDeclaredRampPersister(t *testing.T) {
 // with both a Ramp and a LevelSource is refused.
 func TestDeclaredRampBesideLevelSource(t *testing.T) {
 	t.Parallel()
-	_, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("ramp-both"), Name: "Both"},
+	_, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-both"), Name: "Both"},
 		levelcontroldef.Declare{Ramp: &fakeRamp{}, LevelSource: &heldLevelSource{}})
 	if !errors.Is(err, device.ErrConfiguration) {
 		t.Fatalf("Ramp beside LevelSource: %v, want ErrConfiguration", err)
@@ -252,7 +254,7 @@ func TestDeclaredRampBesideLevelSource(t *testing.T) {
 // by itself takes no managed transitions.
 func TestDeclaredRampBesideTransitions(t *testing.T) {
 	t.Parallel()
-	_, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("ramp-transitions"), Name: "Both"},
+	_, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-transitions"), Name: "Both"},
 		levelcontroldef.Declare{Ramp: &fakeRamp{}, Transitions: true})
 	if !errors.Is(err, device.ErrConfiguration) {
 		t.Fatalf("Ramp beside Transitions: %v, want ErrConfiguration", err)
@@ -269,7 +271,7 @@ func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 	ctx := parityCtx(t)
 	site := quietSite(t)
 	ramp := &fakeRamp{level: 0}
-	speaker, err := device.NewSpeaker(device.Options{StableKey: endpoint.StringKey("ramp-no-oo"), Name: "Hall speaker"},
+	speaker, err := device.NewSpeaker(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-no-oo"), Name: "Hall speaker"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Ramp: ramp})
 	if err != nil {
@@ -278,7 +280,7 @@ func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{speaker}}})
 	ep, _ := speaker.EndpointNumber()
 	const attrFeatureMap = 0xFFFC
-	if v, _ := speaker.Server(levelcontroldef.ClusterID).MatterRead(attrFeatureMap); v.(uint32)&uint32(levelcontroldef.FeatureOnOff) != 0 {
+	if v, _ := speaker.Server(levelcontroldef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrFeatureMap); v.(uint32)&uint32(levelcontroldef.FeatureOnOff) != 0 {
 		f := v
 		t.Fatalf("FeatureMap %#x selects OO; the test needs a selection without it", f)
 	}

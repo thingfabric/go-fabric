@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -30,8 +33,7 @@ import (
 // remoteCtx is a controller's request: node on fabric, granted every
 // privilege, on endpoint 1.
 func remoteCtx(fabric datatype.FabricIndex, node datatype.NodeID) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, fabric)
-	ctx = im.WithSubject(ctx, node, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: node, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }
@@ -60,7 +62,7 @@ func mustNew(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer
 	if cfg.Clock == nil {
 		cfg.Clock = clocktest.New(time.Unix(0, 0))
 	}
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +106,7 @@ func TestSetActivePresetRequest(t *testing.T) {
 		t.Error("SetpointRaiseLower ended the active preset")
 	}
 	// A direct write ends it.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {
@@ -134,12 +136,12 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	t.Parallel()
 	unoccupied := false
 	cfg := thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 1800, 2900)})
-	cfg.Features |= thermo.ThermostatFeatureOCC
+	cfg.Features |= tdef.FeatureOccupancy
 	cfg.Occupied = &unoccupied
 	srv := mustNew(t, cfg)
 	changes := recordThermostatChanges(srv)
 
-	if v, _ := srv.MatterRead(tdef.AttrOccupancy); v != uint8(0) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); v != uint8(0) {
 		t.Errorf("Occupancy %v, want 0", v)
 	}
 	if h, c := readInt16(t, srv, tdef.AttrUnoccupiedHeatingSetpoint), readInt16(t, srv, tdef.AttrUnoccupiedCoolingSetpoint); h != 2000 || c != 2600 {
@@ -162,15 +164,15 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 		t.Errorf("unoccupied setpoints %d / %d, want the preset's 1800 / 2900", h, c)
 	}
 	// A direct write of the occupied pair is not the one in effect.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(1900)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(1900)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.ActivePresetHandle() == nil {
 		t.Error("a write of the occupied pair ended the preset while unoccupied")
 	}
-	err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
+	_, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(500))
 	wantStatusCode(t, err, im.StatusConstraintError, "HeatUnoccupiedSetpoint (500) must be greater than or equal to minHeatSetpointLimit (700)")
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrUnoccupiedHeatingSetpoint, int16(2200)); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {
@@ -178,7 +180,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 	}
 
 	srv.SetOccupied(true)
-	if v, _ := srv.MatterRead(tdef.AttrOccupancy); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); v != uint8(1) {
 		t.Errorf("Occupancy %v, want 1", v)
 	}
 	if changes.count(tdef.AttrOccupancy) != 1 {
@@ -231,16 +233,16 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	wantStatusCode(t, err, im.StatusInvalidInState, "do not match")
 
 	// The holding peer reads what it staged, another the stored value.
-	if err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
+	if _, err := srv.MatterWrite(peer, presetsAttribute, spec.List[tdef.PresetStruct]{newPreset()}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterReadFiltered(peer, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 1 {
+	if v, _ := srv.MatterRead(peer, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 1 {
 		t.Errorf("the holding peer reads %v, want its staged preset", v)
 	}
-	if v, _ := srv.MatterReadFiltered(other, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 0 {
+	if v, _ := srv.MatterRead(other, presetsAttribute); len(v.(spec.List[tdef.PresetStruct])) != 0 {
 		t.Errorf("another peer reads %v, want the stored presets", v)
 	}
-	if err := srv.MatterWrite(other, presetsAttribute, spec.List[tdef.PresetStruct]{}); err == nil {
+	if _, err := srv.MatterWrite(other, presetsAttribute, spec.List[tdef.PresetStruct]{}); err == nil {
 		t.Error("another peer's write accepted")
 	}
 
@@ -318,14 +320,14 @@ func TestPresetConfigurationRefused(t *testing.T) {
 	} {
 		cfg := thermostatConfig(5, nil)
 		edit(&cfg)
-		if _, err := thermo.New(cfg); !errors.Is(err, thermo.ErrPresets) {
+		if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrPresets) {
 			t.Errorf("%s: New error %v, want ErrPresets", name, err)
 		}
 	}
 	negative := int8(-1)
 	cfg := thermo.DefaultThermostatConfig()
 	cfg.MinSetpointDeadBand = &negative
-	if _, err := thermo.New(cfg); !errors.Is(err, thermo.ErrSetpoints) {
+	if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrSetpoints) {
 		t.Errorf("negative deadband: New error %v, want ErrSetpoints", err)
 	}
 }
@@ -344,14 +346,14 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Above the setpoint in effect: the reconcile moves nothing.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2500)); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); !bytes.Equal(h, []byte{1}) {
 		t.Errorf("active handle %x after a limit write that moved no setpoint, want 01", h)
 	}
 	// Below it: OccupiedHeatingSetpoint follows the limit.
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrMaxHeatSetpointLimit, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if got := readInt16(t, srv, tdef.AttrOccupiedHeatingSetpoint); got != 2100 {
@@ -361,7 +363,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after a limit write that moved the setpoint in effect, want 01", h)
 	}
 	// The application's limit change moves it again and keeps the preset.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readInt16(t, srv, tdef.AttrOccupiedHeatingSetpoint); got != 2050 {
@@ -371,7 +373,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after the application's limit change moved the setpoint, want 01", h)
 	}
 	// Its direct write of the setpoint ends the preset.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {

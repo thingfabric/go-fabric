@@ -70,7 +70,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 // and nothing reaches the emitter.
 func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	t.Parallel()
-	srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap})
+	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,9 +92,8 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
 	srv := s.Underlying()
-	ctx := context.Background()
-
-	err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	_, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeCalibrationMode))
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("CalibrationMode write: %v, want CONSTRAINT_ERROR", err)
@@ -112,7 +111,7 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})()
-	if err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
+	if _, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
 		t.Fatalf("Maintenance+Calibration write: %v", err)
 	}
 	if got := s.Get(); got.Mode != wcdef.ModeMaintenanceMode || got.ConfigStatus&wcdef.ConfigStatusOperational != 0 {

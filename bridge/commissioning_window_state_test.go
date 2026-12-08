@@ -29,7 +29,7 @@ func TestWindowDoesNotOpenWhileBlocked(t *testing.T) {
 	t.Parallel()
 	t.Run("own window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		w.SetFabricCounter(func(ctx context.Context) (int, error) {
 			w.SetBlocked(ctx, errors.New("attestation unavailable"))
 			return 0, nil
@@ -40,8 +40,8 @@ func TestWindowDoesNotOpenWhileBlocked(t *testing.T) {
 	})
 	t.Run("administrator's window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
-		w.SetFailSafeChecker(blockingFailSafe{w})
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w.SetFailSafeCheckerForTest(blockingFailSafe{w})
 		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
 			t.Fatalf("OpenWindow: err=%v open=%v, want ErrCommissioningBlocked and closed", err, w.IsOpen())
 		}
@@ -81,7 +81,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	}
 	t.Run("own window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		w.SetFabricCounter(func(context.Context) (int, error) {
 			w.stopTimer()
 			return 0, nil
@@ -90,8 +90,8 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 	})
 	t.Run("administrator's window", func(t *testing.T) {
 		t.Parallel()
-		w := NewCommissioningWindow()
-		w.SetFailSafeChecker(stoppingFailSafe{w})
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w.SetFailSafeCheckerForTest(stoppingFailSafe{w})
 		check(t, w, func() error {
 			return w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
 		})
@@ -104,7 +104,7 @@ func TestWindowDoesNotOpenAfterAStopDuringTheOpen(t *testing.T) {
 // R2-P6-api-0309).
 func TestDiscriminatorIsZeroUnlessAnAdministratorsWindowIsOpen(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow()
+	w := NewCommissioningWindow(CommissioningWindowConfig{})
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, Discriminator: 0x0ABC}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestDiscriminatorIsZeroUnlessAnAdministratorsWindowIsOpen(t *testing.T) {
 // stopping, there is nothing to announce (review II, N-life-3).
 func TestStoppedWindowReadsClosed(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow()
+	w := NewCommissioningWindow(CommissioningWindowConfig{})
 	if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 		t.Fatal(err)
 	}

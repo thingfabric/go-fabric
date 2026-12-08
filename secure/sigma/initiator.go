@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // ErrPeerIdentityMismatch is returned by [Initiator.ProcessSigma2] when the
@@ -58,7 +59,7 @@ type Initiator struct {
 	peerNodeID    datatype.NodeID
 	rootPublicKey []byte
 	resumption    *ResumptionRecord
-	sessionParams *SessionParameters
+	sessionParams *sessionparams.Parameters
 
 	sigma1Bytes []byte
 	sigma3Bytes []byte
@@ -67,7 +68,7 @@ type Initiator struct {
 
 	// Outcome, valid once state == initiatorStateFinished.
 	peerSessionID     datatype.SessionID
-	peerSessionParams *SessionParameters
+	peerSessionParams *sessionparams.Parameters
 	peerCATs          []uint32
 	peerNOC           []byte
 	shared            []byte
@@ -120,7 +121,7 @@ type InitiatorConfig struct {
 	Resumption *ResumptionRecord
 	// SessionParams are this node's session parameters, sent as Sigma1
 	// tag 5 (matter.js sends `this.#sessions.sessionParameters`).
-	SessionParams *SessionParameters
+	SessionParams *sessionparams.Parameters
 }
 
 // NewPeerInitiator returns an Initiator for reaching PeerNodeID on the
@@ -332,8 +333,8 @@ func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, er
 		// The responder's CATs, lifted from its now-authenticated NOC, are
 		// the subject CATs of requests it sends over this session
 		// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
-		// the same way). See notes/parity/by_design.md
-		// BD-Matter-CaseInitiatorPeerCATs for matter.js's narrower source.
+		// the same way, and matter.js does since #4884:
+		// packages/protocol/src/session/case/CaseClient.ts:285, :355 at db91886c).
 		if len(peer.CATs) > 0 {
 			peerCATs = append([]uint32(nil), peer.CATs...)
 		}
@@ -484,7 +485,7 @@ type InitiatorResult struct {
 	// verified under the fabric's root; nil on resumption.
 	PeerNOC []byte
 	// PeerSessionParams are the responder's session parameters, when sent.
-	PeerSessionParams *SessionParameters
+	PeerSessionParams *sessionparams.Parameters
 	// Resumed reports that the session came from Sigma2_Resume.
 	Resumed bool
 	// SharedSecret and ResumptionID form the resumption record for the

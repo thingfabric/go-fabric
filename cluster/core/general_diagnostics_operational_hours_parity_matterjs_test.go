@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -59,7 +61,7 @@ func genDiagOf(t *testing.T, d *fabrictest.Device) *core.GeneralDiagnostics {
 // upTimeOf reads UpTime (0x0002) in seconds.
 func upTimeOf(t *testing.T, g *core.GeneralDiagnostics) uint64 {
 	t.Helper()
-	v, _ := g.MatterRead(0x0002)
+	v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	u, ok := v.(uint64)
 	if !ok {
 		t.Fatalf("UpTime = %T", v)
@@ -70,7 +72,7 @@ func upTimeOf(t *testing.T, g *core.GeneralDiagnostics) uint64 {
 // totalOperationalHoursOf reads TotalOperationalHours (0x0003).
 func totalOperationalHoursOf(t *testing.T, g *core.GeneralDiagnostics) uint32 {
 	t.Helper()
-	v, _ := g.MatterRead(0x0003)
+	v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	h, ok := v.(uint32)
 	if !ok {
 		t.Fatalf("TotalOperationalHours = %T", v)
@@ -109,7 +111,7 @@ func onlineDevice(t *testing.T) (*fabrictest.Site, *fabrictest.Device) {
 // counting, the stepped wall clock elapses less.
 func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T) {
 	t.Parallel()
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	step := -2 * time.Hour
 	if got := g.UpTimeFrom(5*time.Minute, 5*time.Minute+step); got != 300*time.Second {
 		t.Errorf("UpTime after the step = %v, want 300s", got)

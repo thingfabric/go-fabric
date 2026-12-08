@@ -4,15 +4,16 @@
 package endpoint
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -227,7 +228,7 @@ func (s *assembledSubject) EndpointNumber() datatype.EndpointNumber { return s.e
 // it; the endpoint's DeviceType when it serves no Descriptor.
 func (s *assembledSubject) DeviceTypeIDs() []datatype.DeviceTypeID {
 	if d := s.descriptor; d != nil {
-		if v, ok := d.MatterRead(0x0000); ok {
+		if v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				ids := make([]datatype.DeviceTypeID, 0, len(list))
 				for _, dt := range list {
@@ -246,8 +247,8 @@ func (s *assembledSubject) DeviceTypeIDs() []datatype.DeviceTypeID {
 func (s *assembledSubject) ServerClusterIDs() []datatype.ClusterID {
 	var ids []datatype.ClusterID
 	for _, srv := range s.servers {
-		if srv != nil && !slices.Contains(ids, srv.MatterClusterID()) {
-			ids = append(ids, srv.MatterClusterID())
+		if srv != nil && !slices.Contains(ids, srv.MatterDescribe().ID) {
+			ids = append(ids, srv.MatterDescribe().ID)
 		}
 	}
 	return ids
@@ -256,7 +257,7 @@ func (s *assembledSubject) ServerClusterIDs() []datatype.ClusterID {
 // ClientClusterIDs: the Descriptor's ClientList.
 func (s *assembledSubject) ClientClusterIDs() []datatype.ClusterID {
 	if d := s.descriptor; d != nil {
-		if v, ok := d.MatterRead(0x0002); ok {
+		if v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {
 			if list, ok := v.([]datatype.ClusterID); ok {
 				return list
 			}
@@ -267,7 +268,7 @@ func (s *assembledSubject) ClientClusterIDs() []datatype.ClusterID {
 
 func (s *assembledSubject) server(clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range s.servers {
-		if srv != nil && srv.MatterClusterID() == clusterID {
+		if srv != nil && srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}
@@ -283,13 +284,11 @@ func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (Clu
 	}
 	sh := ClusterShape{
 		FeaturesKnown: true, AttributesKnown: true, CommandsKnown: true, EventsKnown: true,
-		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, cluster.AttrGlobalAttributeList)),
-		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
+		Attributes:       typedIDs[datatype.AttributeID](GlobalList(srv, spec.AttrAttributeList)),
+		AcceptedCommands: typedIDs[datatype.CommandID](GlobalList(srv, spec.AttrAcceptedCommandList)),
 	}
 	sh.FeatureMap = featureMapOf(srv)
-	if lister, ok := srv.(contract.ClusterEventLister); ok {
-		sh.Events = lister.MatterEvents()
-	}
+	sh.Events = srv.MatterDescribe().Events
 	if u, ok := srv.(interface{ UnimplementedMandatoryCommands() []datatype.CommandID }); ok {
 		sh.UnimplementedCommands = u.UnimplementedMandatoryCommands()
 	}
@@ -302,8 +301,10 @@ func (s *assembledSubject) PartNumbers() []datatype.EndpointNumber { return s.pa
 
 // featureMapOf reads the server's FeatureMap; 0 when it answers none or a
 // value that is not one.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func featureMapOf(srv contract.ClusterServer) uint32 {
-	v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		return 0
 	}

@@ -7,10 +7,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -40,14 +41,14 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		var acl *mattercore.AccessControl
 		h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
 			var err error
-			if acl, err = mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
+			if acl, err = mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
 				t.Fatal(err)
 			}
-			oc, err := mattercore.NewOperationalCredentials(st, mattercore.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{})
+			gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +64,7 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		}
 		// The existing controller writes its Extension over its CASE session;
 		// that write is also what the old fall-back read answered with.
-		if err := acl.MatterWrite(im.WithFabricFilter(ctx, true, h.fabric), 0x0001,
+		if _, err := acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: h.fabric, FabricFiltered: true}), 0x0001,
 			[]mattercore.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatal(err)
 		}

@@ -4,7 +4,10 @@
 package node
 
 import (
+	"context"
 	"slices"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
@@ -105,19 +108,21 @@ func endpointInfos(topo *endpoint.Topology) []EndpointInfo {
 
 // descriptorLists are the DeviceTypeList and PartsList ep's Descriptor
 // serves, read as a controller would (MatterRead).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func descriptorLists(ep *endpoint.Endpoint) (types []DeviceTypeInfo, parts []datatype.EndpointNumber) {
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != descdef.ClusterID {
+		if srv == nil || srv.MatterDescribe().ID != descdef.ClusterID {
 			continue
 		}
-		if v, ok := srv.MatterRead(descdef.AttrDeviceTypeList); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
 					types = append(types, DeviceTypeInfo{ID: dt.DeviceType, Revision: dt.Revision})
 				}
 			}
 		}
-		if v, ok := srv.MatterRead(descdef.AttrPartsList); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrPartsList); ok {
 			if list, ok := v.([]datatype.EndpointNumber); ok {
 				parts = slices.Clone(list)
 			}

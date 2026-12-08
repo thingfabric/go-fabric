@@ -202,8 +202,8 @@ func TestCASEServerFullAndResumed(t *testing.T) {
 	}
 	ping(t, r.nodeMgr, client)
 	ping(t, r.serverMgr, server)
-	rec, ok := r.store.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
-	nodeRec, _ := r.nodeStore.FindResumptionRecord(handshake.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
+	rec, ok := r.store.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 1, NodeID: testNodeID})
+	nodeRec, _ := r.nodeStore.FindResumptionRecord(exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
 	if !ok || !bytes.Equal(rec.ResumptionID, nodeRec.ResumptionID) || !bytes.Equal(rec.SharedSecret, nodeRec.SharedSecret) {
 		t.Fatalf("server record %+v (%v) does not match the node's %+v", rec, ok, nodeRec)
 	}
@@ -341,7 +341,7 @@ func TestCASEServerResumeMICFallsBack(t *testing.T) {
 		t.Fatalf("CASE: %v", err)
 	}
 	r.accepted(t)
-	addr := handshake.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID}
+	addr := exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID}
 	rec, _ := r.nodeStore.FindResumptionRecord(addr)
 	rec.SharedSecret = bytes.Repeat([]byte{0x5A}, len(rec.SharedSecret))
 	if err := r.nodeStore.SaveResumptionRecord(rec); err != nil {

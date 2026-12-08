@@ -83,7 +83,7 @@ type GeneralDiagnostics struct {
 	// endpoint and emitter. opMu is taken after it.
 	mu sync.RWMutex
 
-	// log is the server's logger, set by [GeneralDiagnostics.SetLogger].
+	// log is [GeneralDiagnosticsConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
 	clock      clock.Clock
@@ -112,7 +112,7 @@ type GeneralDiagnostics struct {
 	// invalidation. Satisfies [contract.ClusterDataVersion].
 	// Mirrors chip's ember dirty-marking in
 	// src/app/clusters/general-diagnostics-server/.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// testEnableKey and testTrigger are set by [EnableTestEventTriggers]:
 	// the device's 16-byte test enable key and the host's trigger handler
@@ -131,7 +131,7 @@ type GeneralDiagnostics struct {
 	upTimeHighWater atomic.Int64
 
 	// noDataModelTest is a feature selection without DMTEST
-	// ([NewGeneralDiagnosticsWith]); fixed at construction.
+	// ([GeneralDiagnosticsConfig].Features); fixed at construction.
 	noDataModelTest bool
 
 	// opSession is the operational time this process counted up to the
@@ -276,7 +276,7 @@ const (
 	// payloadTestMaxCount is PayloadTestRequest.Count's constraint "max 2048".
 	payloadTestMaxCount = 2048
 	// payloadTestMaxResponse bounds the Payload a response can carry when
-	// the invoke context names no exchange bound ([im.MaxPayloadSizeFromContext]):
+	// the invoke context names no exchange bound ([contract.Subject.MaxPayload]):
 	// one unsegmented UDP message, 1280 minus the message and security
 	// overhead, rounded down. With the bound stamped, the encoded response
 	// is compared with it, as matter.js compares it with
@@ -342,45 +342,46 @@ type GeneralDiagnosticsFeatures struct {
 	DataModelTest bool
 }
 
-// NewGeneralDiagnostics returns the cluster with startTime captured
-// at construction and the DataModelTest feature, matter.js's default
-// selection (GeneralDiagnosticsServer.ts:51-52, "because we use
-// MaxPathsPerInvoke > 1 by default"). bootReason is supplied by the
-// daemon's bootstrap (typically [BootReasonPowerOnReboot] for cold start,
-// or [BootReasonSoftwareUpdate] after an OTA).
-func NewGeneralDiagnostics(bootReason uint8) *GeneralDiagnostics {
-	return NewGeneralDiagnosticsWith(bootReason, GeneralDiagnosticsFeatures{DataModelTest: true})
+// GeneralDiagnosticsConfig is a GeneralDiagnostics server's
+// configuration.
+type GeneralDiagnosticsConfig struct {
+	// BootReason is the BootReason attribute, supplied by the host's
+	// bootstrap (typically [BootReasonPowerOnReboot] for a cold start, or
+	// [BootReasonSoftwareUpdate] after an OTA).
+	BootReason uint8
+	// Features is the feature selection — matter.js
+	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
+	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52,
+	// "because we use MaxPathsPerInvoke > 1 by default"); a pointer to the
+	// zero value selects none.
+	Features *GeneralDiagnosticsFeatures
+	// Clock is the clock the server counts its uptime on, from the
+	// construction's now; nil is [clock.System].
+	Clock clock.Clock
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
 }
 
-// NewGeneralDiagnosticsWith is [NewGeneralDiagnostics] with a feature
-// selection of the host's own — matter.js GeneralDiagnosticsServer.with(…);
-// the zero value selects none.
-func NewGeneralDiagnosticsWith(bootReason uint8, features GeneralDiagnosticsFeatures) *GeneralDiagnostics {
+// NewGeneralDiagnostics returns the server with cfg, its uptime counted
+// from the construction.
+func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, error) {
+	features := GeneralDiagnosticsFeatures{DataModelTest: true}
+	if cfg.Features != nil {
+		features = *cfg.Features
+	}
 	g := &GeneralDiagnostics{
-		clock:           clock.System{},
-		bootReason:      bootReason,
+		clock:           clock.Or(cfg.Clock),
+		bootReason:      cfg.BootReason,
 		noDataModelTest: !features.DataModelTest,
 	}
+	g.log.Store(cfg.Logger)
 	g.startTime = g.clock.Now()
 	g.opLast = g.startTime
 	g.ifWatch = netwatch.New(g.currentClock, g.interfaceSnapshot, g.interfacesChanged)
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 does not
 	// produce false-positive cache hits.
 	g.dataVersion.Bump()
-	return g
-}
-
-// SetClock sets the clock the server counts its uptime on and restarts
-// the count from that clock's now; nil is [clock.System]. Call it right
-// after [NewGeneralDiagnostics], before the persisted counters are set.
-func (g *GeneralDiagnostics) SetClock(c clock.Clock) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.clock = clock.Or(c)
-	g.startTime = g.clock.Now()
-	g.opMu.Lock()
-	g.opSession, g.opLast = 0, g.startTime
-	g.opMu.Unlock()
+	return g, nil
 }
 
 // UpTimeSeconds returns the seconds elapsed since the cluster was
@@ -524,14 +525,10 @@ func (e BootReasonEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // event-receiver (emitter wiring) capability, the command-lister capability,
 // and MatterClusterDataVersion.
 var (
-	_ contract.ClusterServer                 = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterAttributeLister        = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterEventLister            = (*GeneralDiagnostics)(nil)
-	_ contract.EventReceiver                 = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterCommandLister          = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterDataVersion            = (*GeneralDiagnostics)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*GeneralDiagnostics)(nil)
-	_ contract.AttributeChangeNotifier       = (*GeneralDiagnostics)(nil)
+	_ contract.ClusterServer           = (*GeneralDiagnostics)(nil)
+	_ contract.EventReceiver           = (*GeneralDiagnostics)(nil)
+	_ contract.ClusterDataVersion      = (*GeneralDiagnostics)(nil)
+	_ contract.AttributeChangeNotifier = (*GeneralDiagnostics)(nil)
 )
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -543,21 +540,13 @@ func (g *GeneralDiagnostics) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (g *GeneralDiagnostics) MatterClusterID() datatype.ClusterID { return gendiagClusterID }
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// the definition's — TestEventTrigger and PayloadTestRequest require
-// Manage (access "M"), TimeSnapshot Operate.
-func (g *GeneralDiagnostics) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return g.def().MinInvokePrivilege(cmdID)
-}
-
-// MatterRead implements [contract.ClusterServer].
-func (g *GeneralDiagnostics) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) {
 	if attrID == gendiagAttrDeviceLoadStatus {
 		// Without an accessing fabric; the provider runs outside g.mu.
-		return g.MatterReadFiltered(context.Background(), attrID)
+		return g.readScoped(context.Background(), attrID)
 	}
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -611,7 +600,7 @@ func (g *GeneralDiagnostics) MatterRead(attrID datatype.AttributeID) (any, bool)
 		// §11.12.6.9).
 		return g.testEnableKey != nil, true
 
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return g.defLocked().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -633,15 +622,9 @@ func (g *GeneralDiagnostics) defLocked() *specserver.Elements {
 // MatterWrite always rejects — GeneralDiagnostics is read-only: a served
 // attribute answers UNSUPPORTED_WRITE and any other UNSUPPORTED_ATTRIBUTE,
 // as the definition judges them.
-func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := g.def().ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (g *GeneralDiagnostics) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, g.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), status: err}
 }
 
 // MatterInvoke handles GeneralDiagnostics commands per Matter §11.12.7.
@@ -737,15 +720,15 @@ func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex datatype.
 	g.mu.Unlock()
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for
+// readScoped is MatterRead's read by its reader for
 // DeviceLoadStatus, whose CurrentSubscriptionsForFabric counts the
 // accessing fabric's subscriptions; every other attribute reads as
 // MatterRead does.
-func (g *GeneralDiagnostics) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+func (g *GeneralDiagnostics) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != gendiagAttrDeviceLoadStatus {
-		return g.MatterRead(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
+		return g.readPlain(attrID) //nolint:contextcheck // MatterRead is the contract's context-free read; no request state applies
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	g.mu.RLock()
 	fn := g.deviceLoad
 	g.mu.RUnlock()
@@ -753,6 +736,20 @@ func (g *GeneralDiagnostics) MatterReadFiltered(ctx context.Context, attrID data
 		return gendiagdef.DeviceLoadStruct{}, true
 	}
 	return fn(fabricIndex), true
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [GeneralDiagnostics.readScoped] for a reader its value depends on, and
+// [GeneralDiagnostics.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *GeneralDiagnostics) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
 }
 
 // TestEventTriggerHandler performs one test event trigger (Matter §11.12.7.1).
@@ -875,7 +872,7 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 
 // payloadTestResponseFits reports whether resp fits one message of the
 // request's exchange. With the exchange's bound stamped
-// ([im.MaxPayloadSizeFromContext]) it encodes the InvokeResponse that
+// ([contract.Subject.MaxPayload]) it encodes the InvokeResponse that
 // would carry resp alone — not suppressed, MoreChunkedMessages set, the
 // command's path with the response command id 0x04 and CommandRef 0 — and
 // compares its size, as matter.js does (GeneralDiagnosticsServer.ts:262-292
@@ -884,7 +881,8 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 // ([im.CommandPathFromContext]), the root endpoint without one. Without the
 // stamp the Payload is held to [payloadTestMaxResponse].
 func payloadTestResponseFits(ctx context.Context, resp gendiagdef.PayloadTestResponse) bool {
-	limit, ok := im.MaxPayloadSizeFromContext(ctx)
+	limit := contract.SubjectOf(ctx).MaxPayload
+	ok := limit > 0
 	if !ok {
 		return len(resp.Payload) <= payloadTestMaxResponse
 	}
@@ -1021,52 +1019,18 @@ func (l NetworkInterfaceList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	out.EncodeTLV(enc, tag)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-// Lists the command IDs the server handles via MatterInvoke.
-// Mirrors matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts accepted commands.
+// MatterDescribe implements [contract.ClusterServer].
 //
-// TestEventTrigger (0x00) is mandatory (conformance M) and is enumerated;
-// it is refused unless [GeneralDiagnostics.EnableTestEventTriggers] set an
-// enable key. PayloadTestRequest (0x03) is listed when the server selects
-// DataModelTest (DMTEST), the default.
-func (g *GeneralDiagnostics) MatterAcceptedCommands() []datatype.CommandID {
-	return g.def().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// responses of the accepted requests, TimeSnapshotResponse and (DMTEST)
-// gendiagdef.PayloadTestResponse.
-func (g *GeneralDiagnostics) MatterGeneratedCommands() []datatype.CommandID {
-	return g.def().MatterGeneratedCommands()
-}
-
-// MatterReportable returns the attributes that move: UpTime,
+// The description's Reportable returns the attributes that move: UpTime,
 // RebootCount and TotalOperationalHours. BootReason was listed although
 // MatterRead does not serve it (W3-clucore-11).
-func (g *GeneralDiagnostics) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
+func (g *GeneralDiagnostics) MatterDescribe() contract.ClusterDescription {
+	d := g.def().MatterDescribe()
+	d.ID = gendiagClusterID
+	d.FilteredRead = true
+	d.Reportable = []datatype.AttributeID{gendiagAttrRebootCount, gendiagAttrUpTime, gendiagAttrTotalOperationalHours}
+	return d
 }
-
-// MatterAttributes lists every GeneralDiagnostics (0x0033) attribute
-// the server implements via MatterRead. Apple Home's HAP service
-// rebuild reads the full attribute set; without this the dispatcher
-// falls back to MatterReportable's smaller set.
-func (g *GeneralDiagnostics) MatterAttributes() []datatype.AttributeID {
-	// BootReason is not listed, and the three fault lists are listed
-	// only with a fault port ([GeneralDiagnostics.SetFaultSource]): all
-	// four are OPTIONAL per Matter Core §11.12.6. BootReason
-	// surfaces via the §11.12.8.1 BootReason *event* which we emit on
-	// Subscribe-Initial via EmitBootReason() — Apple parses that event
-	// into the `estimated start time` log line and the BootReason
-	// attribute on the wire is redundant.
-	return g.def().MatterAttributes()
-}
-
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute
-// correctly for this cluster.
-func (g *GeneralDiagnostics) MatterEvents() []datatype.EventID { return g.def().MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 // Called by the bridge during topology assembly so [EmitBootReason]
@@ -1597,10 +1561,6 @@ func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
 	g.changes.Notify(gendiagAttrNetworkInterfaces)
 }
-
-// SetLogger sets the logger the server's diagnostics go to; nil is
-// slog.Default(). It is safe to call at any time.
-func (g *GeneralDiagnostics) SetLogger(l *slog.Logger) { g.log.Store(l) }
 
 // logger is the GeneralDiagnostics's logger, slog.Default() until SetLogger gives it one.
 func (g *GeneralDiagnostics) logger() *slog.Logger {

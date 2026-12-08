@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The CommodityMetering server embeds the generated server, which gives it
@@ -23,7 +24,7 @@ var (
 
 // Set records a change the device made to attrID ([CommodityMeteringServer.SetAttributes]).
 func (s *CommodityMeteringServer) Set(attrID datatype.AttributeID, value any) error {
-	return s.SetAttributes(map[datatype.AttributeID]any{attrID: value})
+	return s.SetAttributes(specbase.Values{attrID: value})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change,
@@ -33,7 +34,8 @@ func (s *CommodityMeteringServer) Set(attrID datatype.AttributeID, value any) er
 // definition's checks, which already refuse a MaximumMeteredQuantities
 // below 1 and more than 128 tariff component ids (constraints "min 1",
 // "max 128").
-func (s *CommodityMeteringServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *CommodityMeteringServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
@@ -73,5 +75,5 @@ func (s *CommodityMeteringServer) SetAttributes(values map[datatype.AttributeID]
 			}
 		}
 	}
-	return s.Server.SetAttributes(checked)
+	return s.Server.SetAttributes(specbase.Values(checked))
 }

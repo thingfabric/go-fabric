@@ -149,12 +149,12 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 	if ntp != "" {
 		cfg.Store = &tsSettings{m: map[string]string{"timesync.default_ntp": `"` + ntp + `"`}}
 	}
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	clk := clocktest.New(tsNow)
+	cfg.Clock = clk
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk := clocktest.New(tsNow)
-	srv.SetClock(clk)
 	sig := &tsSignal{ch: make(chan struct{}, 16)}
 	srv.SetMatterEventEmitter(sig)
 	srv.OnAttributeChange(sig.changed)
@@ -165,7 +165,7 @@ func tsClient(t *testing.T, cfg core.TimeSynchronizationConfig, ntp string) (*co
 // setTrusted sets the trusted time source on fabric 1.
 func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID datatype.NodeID) {
 	t.Helper()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: nodeID, Endpoint: 7})}
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, req); err != nil {
 		t.Fatal(err)
@@ -173,8 +173,8 @@ func setTrusted(t *testing.T, srv *core.TimeSynchronization, nodeID datatype.Nod
 }
 
 func readQuality(srv *core.TimeSynchronization) (gran, src any) {
-	gran, _ = srv.MatterRead(tsdef.AttrGranularity)
-	src, _ = srv.MatterRead(tsdef.AttrTimeSource)
+	gran, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrGranularity)
+	src, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeSource)
 	return gran, src
 }
 
@@ -203,7 +203,7 @@ func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 		t.Errorf("events %v, want none", ev)
 	}
 	clk.Set(time.Date(1999, 12, 31, 0, 0, 0, 0, time.UTC))
-	if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrUtcTime); v != nil {
 		t.Errorf("UTCTime %v before the Matter epoch, want null", v)
 	}
 	if gran, src := readQuality(srv); gran != uint8(tsdef.GranularityNoTimeGranularity) || src != uint8(tsdef.TimeSourceNone) {
@@ -231,7 +231,7 @@ func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 			Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime, PeerReader: peer,
 		}, "")
 		setTrusted(t, srv, 0x42)
-		if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrUtcTime); v != nil {
 			t.Fatalf("UTCTime %v without a time, want null", v)
 		}
 		srv.Start(context.Background())
@@ -301,7 +301,7 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 			if !slices.Equal(ev, []datatype.EventID{tsdef.EventTimeFailure}) {
 				t.Errorf("%s: events %v, want TimeFailure", label, ev)
 			}
-			if v, _ := srv.MatterRead(tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrUtcTime); v != nil || gran != uint8(0) || src != uint8(tsdef.TimeSourceNone) {
 				t.Errorf("%s: UTCTime %v Granularity %v TimeSource %v, want no time", label, v, gran, src)
 			}
 			continue
@@ -339,7 +339,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 		t.Fatalf("reads %v before Start, want none", r)
 	}
 	// Started without a source: TimeFailure (:535, :384-388).
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[tsdef.FabricScopedTrustedTimeSourceStruct]()}); err != nil {
 		t.Fatal(err)
 	}
@@ -372,10 +372,10 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	t.Parallel()
 	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{PlatformTime: noPlatformTime}, "")
-	gd := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	gd.SetUTCClock(srv.UTC)
 	set := func(at time.Time, gran tsdef.GranularityEnum) error {
-		_, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetUtcTime,
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 			tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: gran}) //nolint:gosec // after the epoch
 		return err
 	}
@@ -387,7 +387,7 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	if utc, ok := srv.UTC(); !ok || !utc.Equal(day.Add(time.Second)) {
 		t.Errorf("UTC %v %v, want the set time moving with the clock", utc, ok)
 	}
-	snap, err := gd.MatterInvoke(context.Background(), 0x01, nil)
+	snap, err := gd.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	if got := tsStatus(set(tsNow, tsdef.GranularityMillisecondsGranularity)); got != im.StatusFailure {
 		t.Errorf("milliseconds after microseconds: %v, want TimeNotAccepted", got)
 	}
-	_, err = srv.MatterInvoke(context.Background(), tsdef.CmdSetUtcTime,
+	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 		tsdef.SetUtcTimeRequest{UtcTime: (1 << 32) * 1_000_000, Granularity: tsdef.GranularityMicrosecondsGranularity})
 	var cs interface{ MatterClusterStatus() uint8 }
 	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(tsdef.StatusCodeTimeNotAccepted) {

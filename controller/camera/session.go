@@ -16,6 +16,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -199,7 +200,7 @@ type Session struct {
 // end — the camera's End among it — is discarded and Signals closes
 // (review II, R2-P6-bound-2206): a host that reads its Signals gets every
 // signal, and one that dropped its Session holds nothing past the grace.
-func (s *Session) Signals() <-chan Signal { return s.box.out }
+func (s *Session) Signals() <-chan controller.CameraSignal { return s.box.out }
 
 // ProvideAnswer sends the host's SDP answer to a camera's Offer
 // (ModeSolicitOffer); it travels over TCP (the command's Large Message
@@ -333,7 +334,7 @@ const endedSignalsGrace = deviceCleanupBudget
 
 // signalBytes is a signal's size against signalMailboxBytes: its SDP, its
 // candidates as a send counts them, and the ICE servers an Offer carries.
-func signalBytes(sig Signal) int {
+func signalBytes(sig controller.CameraSignal) int {
 	n := len(sig.SDP)
 	for _, c := range sig.Candidates {
 		n += iceCandidateFramingBytes + len(c.Candidate)
@@ -368,14 +369,14 @@ func signalBytes(sig Signal) int {
 // session (review II, R2-P1-cam-b-06).
 type mailbox struct {
 	mu     sync.Mutex
-	queue  []Signal
+	queue  []controller.CameraSignal
 	closed bool
 	// held and heldBytes count the signals put and not yet handed to the
 	// host: the queue's and the ones the pump took and still offers.
 	held, heldBytes int
 	overflowed      bool
 	wake            chan struct{}
-	out             chan Signal
+	out             chan controller.CameraSignal
 	// done closes when the pump has ended.
 	done chan struct{}
 	// abandoned closes when no one will ever read out: the pump drops
@@ -392,7 +393,7 @@ type mailbox struct {
 // newMailbox is a box whose pump runs until life ends at the latest; clk
 // (nil: the system clock) times the grace of an ended session.
 func newMailbox(life context.Context, clk clock.Clock) *mailbox {
-	b := &mailbox{wake: make(chan struct{}, 1), out: make(chan Signal), done: make(chan struct{}), abandoned: make(chan struct{}), ended: make(chan struct{}), clk: clock.Or(clk)}
+	b := &mailbox{wake: make(chan struct{}, 1), out: make(chan controller.CameraSignal), done: make(chan struct{}), abandoned: make(chan struct{}), ended: make(chan struct{}), clk: clock.Or(clk)}
 	go b.pump(life)
 	return b
 }
@@ -400,7 +401,7 @@ func newMailbox(life context.Context, clk clock.Clock) *mailbox {
 // put queues sig. It reports true once, for the signal that took the box
 // past a bound: the box has then dropped its signals and closed, and the
 // caller ends the session. A closed box drops sig.
-func (b *mailbox) put(sig Signal) (overflowed bool) {
+func (b *mailbox) put(sig controller.CameraSignal) (overflowed bool) {
 	n := signalBytes(sig)
 	b.mu.Lock()
 	switch {
@@ -423,7 +424,7 @@ func (b *mailbox) put(sig Signal) (overflowed bool) {
 }
 
 // handed counts a signal the host took off the box.
-func (b *mailbox) handed(sig Signal) {
+func (b *mailbox) handed(sig controller.CameraSignal) {
 	b.mu.Lock()
 	if b.held > 0 {
 		b.held--

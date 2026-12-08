@@ -61,7 +61,7 @@ func (pushPort) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
 // serverOn returns the cluster's server on ep.
 func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv.MatterClusterID() == clusterID {
+		if srv.MatterDescribe().ID == clusterID {
 			return srv
 		}
 	}
@@ -70,7 +70,7 @@ func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.Clus
 
 func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, req any) (any, error) {
 	t.Helper()
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x77})
 	return srv.MatterInvoke(ctx, cmd, req)
 }
 
@@ -79,7 +79,7 @@ func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, 
 // PushAvStreamTransport, declared without TLS lookups, validates its
 // TLSEndpointID against them (brief 26-A3, owner decision 2026-10-28).
 func TestNodeServesTheTLSServers(t *testing.T) {
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam"), Name: "cam"},
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam"), Name: "cam"},
 		padef.Declare{PushTransportPort: pushPort{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		Configure: func(cfg *node.Config) { cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}} },
 	})
 	var root *endpoint.Endpoint
-	for _, ep := range fabrictestseam.Endpoints(d) {
+	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.IsRoot() {
 			root = ep
 		}
@@ -135,7 +135,7 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 		t.Fatal("the camera is not served")
 	}
 	var push *camera.PushTransport
-	for _, ep := range fabrictestseam.Endpoints(d) {
+	for _, ep := range fabrictestseam.DeviceOf(d).Endpoints() {
 		if ep.ID == num {
 			push, _ = serverOn(ep, padef.ClusterID).(*camera.PushTransport)
 		}

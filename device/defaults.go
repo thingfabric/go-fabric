@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/filter"
@@ -56,6 +55,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // defaultBuild is what a cluster's default server is built from: the
@@ -64,6 +64,9 @@ import (
 // device built before it (the endpoint's other clusters a server couples
 // to).
 type defaultBuild struct {
+	// ctx is New's: a factory that reads a host port or the store while
+	// it builds the server reads it under ctx.
+	ctx     context.Context //nolint:containedctx // New's, for the one build call
 	def     *spec.Cluster
 	opts    specserver.Selection
 	clock   clock.Clock
@@ -166,9 +169,9 @@ var selfHeldDefaults = map[datatype.ClusterID]serverFactory{
 	// The appliance, sensor-configuration and energy servers
 	// (defaults_appliance.go).
 	washerdef.ClusterID:   newLaundryWasherControlsServer,                          // LaundryWasherControls: cluster/appliance.
-	rfadef.ClusterID:      alarmServer(alarmbase.NewRefrigeratorAlarm),             // RefrigeratorAlarm: cluster/alarmbase.
-	dwadef.ClusterID:      alarmServer(alarmbase.NewDishwasherAlarm),               // DishwasherAlarm: cluster/alarmbase.
-	tadef.ClusterID:       alarmServer(alarmbase.NewTemperatureAlarm),              // TemperatureAlarm: cluster/alarmbase.
+	rfadef.ClusterID:      alarmServer,                                             // RefrigeratorAlarm: cluster/alarmbase.
+	dwadef.ClusterID:      alarmServer,                                             // DishwasherAlarm: cluster/alarmbase.
+	tadef.ClusterID:       alarmServer,                                             // TemperatureAlarm: cluster/alarmbase.
 	hepadef.ClusterID:     filterServer(filter.NewHepaFilterMonitoring),            // HepaFilterMonitoring: cluster/filter.
 	acfdef.ClusterID:      filterServer(filter.NewActivatedCarbonFilterMonitoring), // ActivatedCarbonFilterMonitoring: cluster/filter.
 	boolcfgdef.ClusterID:  newBooleanStateConfigurationServer,                      // BooleanStateConfiguration: cluster/boolcfg.
@@ -211,14 +214,14 @@ func buildOrder(reqs []ClusterRequirement) []int {
 // base.ts:15-19, 39 BindingServer as the default implementation). It keeps
 // its own list and data version.
 func newBindingServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewBinding(), nil
+	return core.NewBinding(core.BindingConfig{})
 }
 
 // newFixedLabelServer is the module's FixedLabel server
 // ([core.NewFixedLabel]), empty; the declaration's Initial.LabelList is
 // set on it as its labels. Base-optional on every device type (base.go).
 func newFixedLabelServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewFixedLabel(nil)
+	return core.NewFixedLabel(core.FixedLabelConfig{})
 }
 
 // newUserLabelServer is the module's UserLabel server
@@ -238,7 +241,7 @@ func newUserLabelServer(defaultBuild) (contract.ClusterServer, error) {
 // lists). A host whose bridged device belongs to an ecosystem supplies its
 // own server over its directory as the declared HostServer.
 func newEcosystemInformationServer(defaultBuild) (contract.ClusterServer, error) {
-	return core.NewEcosystemInformation(emptyEcosystem{}), nil
+	return core.NewEcosystemInformation(core.EcosystemInformationConfig{Directory: emptyEcosystem{}})
 }
 
 // emptyEcosystem is an ecosystem directory with no devices and no
@@ -297,7 +300,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Bridged as onoff.Config is (newOnOffServer): every device the kit
 	// builds is added under the Aggregator, where matter.js does not apply
 	// StartUpCurrentLevel (LevelControlServer.ts:224).
-	cfg := levelcontrol.HeldConfig{Features: b.opts.Features, Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := levelcontrol.HeldConfig{Features: lvldef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
 	}
@@ -312,7 +315,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // newColorControlServer is the module's ColorControl server
-// ([light.NewColorControl]), gated on the endpoint's OnOff for the
+// ([light.New]), gated on the endpoint's OnOff for the
 // ExecuteIfOff option (ColorControlServer.ts #optionsAllowExecution). Its
 // commands apply their target at once, matter.js's default
 // (managedTransitionTimeHandling false). Bridged as onoff.Config and
@@ -321,7 +324,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // StartUpColorTemperatureMireds (ColorControlServer.ts:378-381 at
 // db91886c, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := light.ColorControlServerConfig{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
 	}
@@ -329,7 +332,7 @@ func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	if err := colorPointsFrom(&cfg, b.initial); err != nil {
 		return nil, err
 	}
-	srv, err := light.NewColorControl(cfg)
+	srv, err := light.New(cfg)
 	if errors.Is(err, light.ErrColorFeatures) {
 		return nil, notServed(err)
 	}
@@ -351,7 +354,7 @@ func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // Initial states — the physical colour-temperature range, the coupling
 // floor, the colour the light starts with and its mode — into cfg, whose
 // fields name them otherwise.
-func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) {
+func colorConfigFrom(cfg *light.Config, initial map[datatype.AttributeID]any) {
 	for id, dst := range map[datatype.AttributeID]*uint16{
 		ccdef.AttrColorTempPhysicalMinMireds: &cfg.MinMireds, ccdef.AttrColorTempPhysicalMaxMireds: &cfg.MaxMireds,
 		ccdef.AttrColorTemperatureMireds: &cfg.InitialMireds, ccdef.AttrCoupleColorTempToLevelMinMireds: &cfg.CoupleColorTempToLevelMinMireds,
@@ -383,7 +386,7 @@ func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.A
 // Intensity null unless stated; the primaries are numbered without a gap,
 // so NumberOfPrimaries counts exactly the PrimaryN the server lists. The
 // white point and the colour points follow the same rule.
-func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) error {
+func colorPointsFrom(cfg *light.Config, initial map[datatype.AttributeID]any) error {
 	primaries := [][3]datatype.AttributeID{
 		{ccdef.AttrPrimary1X, ccdef.AttrPrimary1Y, ccdef.AttrPrimary1Intensity},
 		{ccdef.AttrPrimary2X, ccdef.AttrPrimary2Y, ccdef.AttrPrimary2Intensity},
@@ -440,7 +443,7 @@ func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]datatype.Attr
 // matter.js's WindowCoveringServer without a handleMovement of its own; a
 // declared Mover (windowcoveringdef.Declare) moves the device.
 func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := cover.Config{FeatureMap: b.opts.Features, Clock: b.clock}
+	cfg := cover.Config{Features: wcdef.Feature(b.opts.Features), Clock: b.clock}
 	if d, ok := b.ports.(wcdef.Declare); ok && d.Mover != nil {
 		cfg.Mover = d.Mover
 	}
@@ -465,7 +468,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 		cfg.InitialTiltPositionUnknown = true
 	}
 	srv, err := cover.New(cfg)
-	if errors.Is(err, cover.ErrFeatureMap) {
+	if errors.Is(err, cover.ErrFeatures) {
 		return nil, notServed(err)
 	}
 	return srv, err
@@ -476,7 +479,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 // TestWindowCoveringServer.ts).
 const coverMoveStep = 950 * time.Millisecond
 
-// newThermostatServer is the module's Thermostat server ([thermo.New]),
+// newThermostatServer is the module's Thermostat server ([thermo.NewThermostat]),
 // at its default limits and setpoints; a declared Sink
 // (thermostatdef.Declare) is told every change it admits. An Initial that
 // sets TemperatureSetpointHold or ThermostatRunningState serves it
@@ -490,7 +493,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// packages/model/src/standard/elements/thermostat-cluster.element.ts:
 	// 44-72) — thermo.DefaultThermostatConfig's.
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features, cfg.Clock = b.opts.Features, b.clock
+	cfg.Features, cfg.Clock = thermostatdef.Feature(b.opts.Features), b.clock
 	if d, ok := b.ports.(thermostatdef.Declare); ok {
 		if d.Sink != nil {
 			cfg.Sink = d.Sink
@@ -526,7 +529,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 			delete(b.initial, id)
 		}
 	}
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if errors.Is(err, thermo.ErrFeatures) {
 		return nil, notServed(err)
 	}
@@ -539,7 +542,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 // matter.js's DoorLockServer, whose default handleLockOperation moves
 // nothing. An empty selection is none, as matter.js's.
 func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := lock.DoorLockConfig{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock}
+	cfg := lock.Config{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock}
 	if d, ok := b.ports.(doorlockdef.Declare); ok {
 		if d.StateSource != nil {
 			cfg.Source = d.StateSource
@@ -580,7 +583,7 @@ func onOffOf(srv contract.ClusterServer) onOffPort { return onOffPort{srv: srv} 
 
 // OnOff implements [levelcontrol.OnOff] and [light.OnOffState].
 func (p onOffPort) OnOff() bool {
-	v, _ := p.srv.MatterRead(onoffdef.AttrOnOff)
+	v, _ := p.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff)
 	on, _ := v.(bool)
 	return on
 }
@@ -588,7 +591,7 @@ func (p onOffPort) OnOff() bool {
 // originSetter is an OnOff server that reports a set with the origin it
 // is given ([onoff.Server], a held spec server).
 type originSetter interface {
-	SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error
+	SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error
 }
 
 // SetOnOff implements [levelcontrol.OnOff]. It is called only from a
@@ -598,7 +601,7 @@ type originSetter interface {
 // (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
 // cannot take an origin is set as the host's Set.
 func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
-	values := map[datatype.AttributeID]any{onoffdef.AttrOnOff: on}
+	values := specbase.Values{onoffdef.AttrOnOff: on}
 	if setter, ok := p.srv.(originSetter); ok {
 		return setter.SetAttributesFrom(contract.OriginCommand, values)
 	}
@@ -631,7 +634,7 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.
 	if !ok {
 		return fmt.Errorf("%s: %w: %T", name, specserver.ErrNotSettable, srv)
 	}
-	if err := setter.SetAttributes(initial); err != nil {
+	if err := setter.SetAttributes(specbase.Values(initial)); err != nil {
 		return fmt.Errorf("%s: initial values: %w", name, err)
 	}
 	return nil
@@ -640,26 +643,21 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.
 // checkSelection reports a self-held default that does not advertise the
 // selection the device type and the host made: its FeatureMap, the
 // attributes, commands and events the selection mandates.
-func checkSelection(name string, srv contract.ClusterServer, opts specserver.Selection) error {
-	if fm, ok := srv.MatterRead(spec.AttrFeatureMap); ok {
+func checkSelection(ctx context.Context, name string, srv contract.ClusterServer, opts specserver.Selection) error {
+	if fm, ok := srv.MatterRead(ctx, spec.AttrFeatureMap); ok {
 		if got, _ := fm.(uint32); got != opts.Features {
 			return notServed(fmt.Errorf("device: %s: the server advertises FeatureMap 0x%X, the selection is 0x%X", name, got, opts.Features))
 		}
 	}
-	if l, ok := srv.(contract.ClusterAttributeLister); ok {
-		if missing := absent(opts.Attributes, l.MatterAttributes()); len(missing) > 0 {
-			return notServed(fmt.Errorf("device: %s: the server does not serve attributes %v the selection mandates", name, missing))
-		}
+	desc := srv.MatterDescribe()
+	if missing := absent(opts.Attributes, desc.Attributes); len(missing) > 0 {
+		return notServed(fmt.Errorf("device: %s: the server does not serve attributes %v the selection mandates", name, missing))
 	}
-	if l, ok := srv.(contract.ClusterCommandLister); ok {
-		if missing := absent(opts.Commands, l.MatterAcceptedCommands()); len(missing) > 0 {
-			return notServed(fmt.Errorf("device: %s: the server does not accept commands %v the selection mandates", name, missing))
-		}
+	if missing := absent(opts.Commands, desc.AcceptedCommands); len(missing) > 0 {
+		return notServed(fmt.Errorf("device: %s: the server does not accept commands %v the selection mandates", name, missing))
 	}
-	if l, ok := srv.(contract.ClusterEventLister); ok {
-		if missing := absent(opts.Events, l.MatterEvents()); len(missing) > 0 {
-			return notServed(fmt.Errorf("device: %s: the server does not emit events %v the selection mandates", name, missing))
-		}
+	if missing := absent(opts.Events, desc.Events); len(missing) > 0 {
+		return notServed(fmt.Errorf("device: %s: the server does not emit events %v the selection mandates", name, missing))
 	}
 	return nil
 }

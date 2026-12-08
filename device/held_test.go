@@ -30,17 +30,17 @@ func (nullSink) SetTemperatureSetpointHold(context.Context, uint8) error { retur
 func TestHoldsAttribute(t *testing.T) {
 	t.Parallel()
 	heat := thermostatdef.Declare{Features: thermostatdef.FeatureHeating}
-	held, err := NewThermostat(testOptions("held"), heat)
+	held, err := NewThermostat(context.Background(), testOptions("held"), heat)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sinkDecl := heat
 	sinkDecl.Sink = nullSink{}
-	sunk, err := NewThermostat(testOptions("sunk"), sinkDecl)
+	sunk, err := NewThermostat(context.Background(), testOptions("sunk"), sinkDecl)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosted, err := NewOnOffLight(testOptions("hosted"), HostServer(&hostServer{id: uint32(onoffdef.ClusterID)}))
+	hosted, err := NewOnOffLight(context.Background(), testOptions("hosted"), HostServer(&hostServer{id: uint32(onoffdef.ClusterID)}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -31,7 +31,7 @@ const (
 	// exactly as long as its inputs are, so a config edit to the bridge
 	// label would move the node's identity under every controller cache.
 	// Persisting the value on first boot and feeding it back through
-	// core.Config.UniqueID makes the attribute genuinely fixed — the same
+	// core.BasicInformationConfig.UniqueID makes the attribute genuinely fixed — the same
 	// shape matter.js uses (BasicInformationServer's uniqueId, quality
 	// "FN": created once, restored from state afterwards).
 	SettingUniqueID = "basic_information.unique_id"

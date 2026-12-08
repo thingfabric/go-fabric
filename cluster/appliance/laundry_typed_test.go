@@ -25,7 +25,7 @@ func ptrTo[T any](v T) *T { return &v }
 func TestTypedLaundryWasherControls(t *testing.T) {
 	t.Parallel()
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
+		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
 		SpinSpeeds: []string{"400", "800", "1200"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
@@ -57,7 +57,7 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, lwc.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
 }

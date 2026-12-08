@@ -17,9 +17,9 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
@@ -129,7 +129,7 @@ func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint6
 
 func networksOf(t *testing.T, n *ThreadNetworkCommissioning) spec.List[netcommdef.NetworkInfoStruct] {
 	t.Helper()
-	v, _ := n.MatterRead(netcommAttrNetworks)
+	v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
 	return v.(spec.List[netcommdef.NetworkInfoStruct])
 }
 
@@ -149,14 +149,14 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 		netcommAttrInterfaceEnabled:            true,
 		netcommdef.AttrSupportedThreadFeatures: threadCapabilities,
 		netcommdef.AttrThreadVersion:           uint16(5),
-		cluster.AttrGlobalFeatureMap:           NetworkCommFeatureThread,
+		spec.AttrFeatureMap:                    NetworkCommFeatureThread,
 	} {
-		if v, _ := n.MatterRead(id); v != want {
+		if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, v, v, want)
 		}
 	}
 	for _, id := range []uint32{uint32(netcommAttrLastNetworkingStatus), uint32(netcommAttrLastNetworkID), uint32(netcommAttrLastConnectErrorValue)} {
-		if v, ok := n.MatterRead(datatype.AttributeID(id)); !ok || v != nil {
+		if v, ok := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); !ok || v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
@@ -164,16 +164,16 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	if len(nets) != 1 || !bytes.Equal(nets[0].NetworkId, threadExtPANID) || !nets[0].Connected {
 		t.Errorf("Networks = %+v", nets)
 	}
-	if !slices.Contains(n.MatterAttributes(), netcommdef.AttrThreadVersion) || slices.Contains(n.MatterAttributes(), netcommdef.AttrSupportedWiFiBands) {
-		t.Errorf("attribute list %v", n.MatterAttributes())
+	if !slices.Contains(n.MatterDescribe().Attributes, netcommdef.AttrThreadVersion) || slices.Contains(n.MatterDescribe().Attributes, netcommdef.AttrSupportedWiFiBands) {
+		t.Errorf("attribute list %v", n.MatterDescribe().Attributes)
 	}
-	if _, ok := n.MatterRead(0x7777); ok {
+	if _, ok := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7777); ok {
 		t.Error("an unknown attribute was served")
 	}
-	if n.MatterClusterID() != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterReportable()) == 0 ||
-		len(n.MatterAcceptedCommands()) != 5 || len(n.MatterGeneratedCommands()) == 0 ||
-		n.MinInvokePrivilege(netcommdef.CmdConnectNetwork) == 0 || n.MinReadPrivilege(netcommAttrNetworks) == 0 ||
-		n.MinWritePrivilege(netcommAttrInterfaceEnabled) == 0 {
+	if n.MatterDescribe().ID != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterDescribe().Reportable) == 0 ||
+		len(n.MatterDescribe().AcceptedCommands) != 5 || len(n.MatterDescribe().GeneratedCommands) == 0 ||
+		max(uint8(contract.PrivilegeOperate), n.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) == 0 || max(uint8(contract.PrivilegeView), n.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) == 0 ||
+		max(uint8(contract.PrivilegeOperate), n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
 		t.Error("the plumbing does not answer")
 	}
 	if _, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{}); err == nil {
@@ -189,7 +189,7 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 	br := &simBorderRouter{active: slices.Clone(threadDataset), attached: true, enabled: true, ext: []byte{1, 2, 3, 4, 5, 6, 7, 8}}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	resp, err := n.MatterInvoke(context.Background(), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{Breadcrumb: bc(4)})
+	resp, err := n.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{Breadcrumb: bc(4)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,16 +205,16 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 	if !slices.Equal(crumbs, []uint64{4}) {
 		t.Errorf("breadcrumbs %v", crumbs)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastNetworkingStatus); v != uint8(0) {
+	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != uint8(0) {
 		t.Errorf("LastNetworkingStatus = %v", v)
 	}
 	br.active = nil
-	resp, _ = n.MatterInvoke(context.Background(), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
+	resp, _ = n.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
 	if r := resp.(netcommdef.ScanNetworksResponse); len(*r.ThreadScanResults) != 0 || r.NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Errorf("scan without a dataset = %+v", r)
 	}
 	br.failRead = errors.New("down")
-	resp, _ = n.MatterInvoke(context.Background(), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
+	resp, _ = n.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})
 	if r := resp.(netcommdef.ScanNetworksResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError {
 		t.Errorf("scan of a silent border router = %+v", r)
 	}
@@ -227,7 +227,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	br := &simBorderRouter{}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	invoke := func(cmd datatype.CommandID, req any) (any, im.StatusCode) {
 		resp, err := n.MatterInvoke(ctx, cmd, req)
 		return resp, threadStatusOf(t, err)
@@ -299,7 +299,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	if len(networksOf(t, n)) != 0 || len(br.active) != 0 {
 		t.Errorf("after the fail-safe: Networks %v, active %x", networksOf(t, n), br.active)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastNetworkingStatus); v != nil {
+	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != nil {
 		t.Errorf("LastNetworkingStatus after the revert = %v", v)
 	}
 	// Commissioned: the backup goes, and a later expiry keeps the network.
@@ -327,10 +327,10 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	if r := resp.(netcommdef.ConnectNetworkResponse); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusUnknownError || r.ErrorValue.Null || r.ErrorValue.Value != 0 {
 		t.Errorf("a failed attach = %+v, want UnknownError with ErrorValue 0", r)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastConnectErrorValue); v != int32(0) {
+	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastConnectErrorValue); v != int32(0) {
 		t.Errorf("LastConnectErrorValue = %v after a failed attach, want 0", v)
 	}
-	if v, _ := n.MatterRead(netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), threadExtPANID) {
+	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), threadExtPANID) {
 		t.Errorf("LastNetworkID = %v", v)
 	}
 	for _, cmd := range []datatype.CommandID{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateThreadNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
@@ -350,23 +350,23 @@ func TestThreadNetworkCommissioningInterfaceEnabled(t *testing.T) {
 	br := &simBorderRouter{enabled: true}
 	armed, crumbs := false, []uint64{}
 	n := newThreadNC(t, br, &armed, &crumbs)
-	ctx := context.Background()
-	if err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, true); err != nil {
 		t.Errorf("write of the served value = %v", err)
 	}
-	if err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusFailure {
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); wifiStatusOf(t, err) != im.StatusFailure {
 		t.Errorf("write of false = %v, want FAILURE", err)
 	}
-	if err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, "x"); err == nil {
+	if _, err := n.MatterWrite(ctx, netcommAttrInterfaceEnabled, "x"); err == nil {
 		t.Error("a non-bool write was accepted")
 	}
-	if err := n.MatterWrite(ctx, netcommAttrMaxNetworks, uint8(2)); err == nil {
+	if _, err := n.MatterWrite(ctx, netcommAttrMaxNetworks, uint8(2)); err == nil {
 		t.Error("a write of MaxNetworks was accepted")
 	}
 	v0 := n.MatterDataVersion()
 	br.enabled = false
 	n.Refresh(ctx)
-	if v, _ := n.MatterRead(netcommAttrInterfaceEnabled); v != false || n.MatterDataVersion() == v0 {
+	if v, _ := n.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled); v != false || n.MatterDataVersion() == v0 {
 		t.Errorf("InterfaceEnabled after the border router went down = %v", v)
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }, nil)
@@ -399,12 +399,12 @@ func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		{"RemoveNetwork", uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: threadExtPANID}},
 		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID}},
 	} {
-		other := im.WithFabricFilter(context.Background(), false, 1)
+		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 		if _, err := n.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); threadStatusOf(t, err) != im.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}
-	own := im.WithFabricFilter(context.Background(), false, 2)
+	own := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	resp, err := n.MatterInvoke(own, netcommdef.CmdAddOrUpdateThreadNetwork, add)
 	if err != nil {
 		t.Fatalf("AddOrUpdateThreadNetwork from the arming fabric: %v", err)

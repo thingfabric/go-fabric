@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -33,8 +33,8 @@ import (
 // are read the same way, as a controller reads them.
 //
 // The same walk holds each server's attribute surface together (review II,
-// W3-clucore-13): every attribute it lists — MatterAttributes, or
-// MatterReportable where the dispatcher falls back to it — answers a read
+// W3-clucore-13): every attribute it lists — the description's Attributes, or
+// The description's Reportable where the dispatcher falls back to it — answers a read
 // the way the dispatcher reads it (endpoint/dispatcher.go readOne:
 // MatterReadFiltered first, then MatterRead), and every reportable
 // attribute is a listed one. A listed attribute without an answer reads
@@ -44,7 +44,7 @@ import (
 // at this revision are pinned in unansweredWithDefaults, exactly.
 //
 // And every server says whether a controller's write changed anything
-// (contract.ChangeReportingWriter, review II owner decision 78): a server
+// (contract.ClusterServer.MatterWrite, review II owner decision 78): a server
 // without it advances its cluster's DataVersion and reports the written
 // attribute after every successful write, an unchanged one included,
 // where matter.js changes nothing (Datasource.ts:1456-1457 at db021da0).
@@ -63,7 +63,7 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	}
 	built, refused := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: endpoint.StringKey("rev:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("rev:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 		if err != nil {
 			// A type whose defaults need the host's declarations (a
 			// feature selection, a port); the device package's
@@ -85,17 +85,14 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	clusters := map[uint32]bool{}
 	unanswered := map[string]bool{}
 	for _, s := range all {
-		id := s.srv.MatterClusterID()
+		id := s.srv.MatterDescribe().ID
 		clusters[uint32(id)] = true
 		js := paritytest.ClusterSnapshot(t, id)
-		if _, ok := s.srv.(contract.ChangeReportingWriter); !ok && id != operationalCredentialsClusterID {
-			t.Errorf("%s: %s (0x%04X) %T does not say whether a write changed anything (contract.ChangeReportingWriter)", s.where, js.Name, id, s.srv)
-		}
-		rev, ok := readUint(s.srv, cluster.AttrGlobalClusterRevision)
+		rev, ok := readUint(s.srv, spec.AttrClusterRevision)
 		if !ok || rev != uint64(js.Revision) {
 			t.Errorf("%s: %s (0x%04X) answers ClusterRevision %v (%v), matter.js %d", s.where, js.Name, id, rev, ok, js.Revision)
 		}
-		fm, ok := readUint(s.srv, cluster.AttrGlobalFeatureMap)
+		fm, ok := readUint(s.srv, spec.AttrFeatureMap)
 		if !ok {
 			t.Errorf("%s: %s (0x%04X) answers no FeatureMap", s.where, js.Name, id)
 			continue
@@ -107,14 +104,11 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 		if extra := fm &^ defined; extra != 0 {
 			t.Errorf("%s: %s (0x%04X) FeatureMap 0x%X sets bits 0x%X matter.js does not define", s.where, js.Name, id, fm, extra)
 		}
-		reportable := s.srv.MatterReportable()
-		listed := reportable
-		if lister, ok := s.srv.(contract.ClusterAttributeLister); ok {
-			listed = lister.MatterAttributes()
-			for _, attr := range reportable {
-				if !slices.Contains(listed, attr) {
-					t.Errorf("%s: %s (0x%04X) reports attribute 0x%04X, which MatterAttributes does not list", s.where, js.Name, id, attr)
-				}
+		reportable := s.srv.MatterDescribe().Reportable
+		listed := s.srv.MatterDescribe().Attributes
+		for _, attr := range reportable {
+			if !slices.Contains(listed, attr) {
+				t.Errorf("%s: %s (0x%04X) reports attribute 0x%04X, which the description does not list", s.where, js.Name, id, attr)
 			}
 		}
 		for _, attr := range listed {
@@ -122,7 +116,7 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 			// (synthesizeGlobalRead); FeatureMap, ClusterRevision and a
 			// manufacturer-specific attribute it reads from the server.
 			switch attr {
-			case cluster.AttrGlobalAttributeList, cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList:
+			case spec.AttrAttributeList, spec.AttrAcceptedCommandList, spec.AttrGeneratedCommandList:
 				continue
 			}
 			if !answersRead(s.srv, attr) {
@@ -143,10 +137,6 @@ func TestServedClusterRevisionAndFeatureMap(t *testing.T) {
 	t.Logf("%d servers of %d clusters read (root, %d device types; %d need declarations)", len(all), len(clusters), built, refused)
 }
 
-// operationalCredentialsClusterID is OperationalCredentials (0x003E),
-// whose every write is refused.
-const operationalCredentialsClusterID = 0x003E
-
 // unansweredWithDefaults are the listed attributes that answer no read
 // with a type's bare defaults, as "<where> <cluster> <cluster id>:<attribute id>".
 // None since decision 17: device.New refuses a type whose server would
@@ -156,22 +146,16 @@ const operationalCredentialsClusterID = 0x003E
 var unansweredWithDefaults = map[string]bool{}
 
 // answersRead reports whether srv answers a read of attr on the path the
-// dispatcher takes (endpoint/dispatcher.go readOne): the fabric-aware read
-// first when the server has one, then MatterRead.
+// dispatcher takes (endpoint/dispatcher.go readOne), outside a request.
 func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
-	if fsr, ok := srv.(contract.FabricScopedReader); ok {
-		if _, ok := fsr.MatterReadFiltered(context.Background(), attr); ok {
-			return true
-		}
-	}
-	_, ok := srv.MatterRead(attr)
+	_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	return ok
 }
 
 // readUint reads a global attribute as an unsigned value, whatever unsigned
 // type the server answers it in.
 func readUint(srv contract.ClusterServer, attr datatype.AttributeID) (uint64, bool) {
-	v, ok := srv.MatterRead(attr)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 	if !ok {
 		return 0, false
 	}

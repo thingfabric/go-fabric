@@ -58,14 +58,14 @@ type ctReports struct {
 
 func managedCT(on bool) (*light.ColorControlServer, *ctReports, *onOff) {
 	o := &onOff{on: on}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{
+	srv := mustServer(light.New(light.Config{
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true, OnOff: o,
-	})
+	}))
 	r := &ctReports{}
 	srv.OnAttributeReport(func(change contract.Change) { // the wire's view
 		ids := change.Attributes
 		for _, id := range ids {
-			v, _ := srv.MatterRead(id)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 			r.mu.Lock()
 			switch id {
 			case ccdef.AttrColorTemperatureMireds:
@@ -99,7 +99,7 @@ func ctInvoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandI
 
 func remainingCT(t *testing.T, srv *light.ColorControlServer) uint16 {
 	t.Helper()
-	v, _ := srv.MatterRead(ccdef.AttrRemainingTime)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrRemainingTime)
 	return v.(uint16)
 }
 
@@ -334,7 +334,7 @@ func TestColorControlExecuteIfOff(t *testing.T) {
 // applies its target at once (matter.js managedTransitionTimeHandling
 // false), Move and Step included, and RemainingTime stays 0.
 func TestUnmanagedCommandsApplyAtOnce(t *testing.T) {
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{MinMireds: 153, MaxMireds: 370, InitialMireds: 250})
+	srv := mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 250}))
 	w := &stepWriter{}
 	srv.SetWriter(w)
 	if err := ctInvoke(t, srv, ccdef.CmdMoveColorTemperature, moveCT(1, 1, 0, 0)); err != nil {
@@ -370,7 +370,7 @@ func TestUnmanagedCommandsApplyAtOnce(t *testing.T) {
 // the physical maximum, MaxLevel to CoupleColorTempToLevelMinMireds, the
 // levels between linearly, applied at once.
 func TestSyncColorTemperatureWithLevel(t *testing.T) {
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true})
+	srv := mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true}))
 	for level, want := range map[uint8]uint16{1: 370, 0: 370, 254: 153, 128: 370 - (370-153)*128/254, 64: 370 - (370-153)*64/254} {
 		if err := srv.SyncColorTemperatureWithLevel(context.Background(), level); err != nil {
 			t.Fatal(err)
@@ -382,7 +382,7 @@ func TestSyncColorTemperatureWithLevel(t *testing.T) {
 }
 
 // TestColorTransitionWriterAndQuiesce: a managed transition pushes every
-// step to the writer; a refused step ends it; MatterQuiesce stops it
+// step to the writer; a refused step ends it; MatterClose stops it
 // without a report.
 func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -397,11 +397,11 @@ func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 		if steps < 5 {
 			t.Errorf("the writer saw %d steps in a second, want one per 100 ms", steps)
 		}
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 		at := currentMireds(t, srv)
 		ctSleep(time.Minute)
 		if currentMireds(t, srv) != at || remainingCT(t, srv) != 0 {
-			t.Error("the transition ran on after MatterQuiesce")
+			t.Error("the transition ran on after MatterClose")
 		}
 		if _, times := r.snapshot(); !slices.Equal(times, []uint16{100}) {
 			t.Errorf("RemainingTime reports %v, want [100]", times)
@@ -414,10 +414,10 @@ func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 		if remainingCT(t, srv) != 0 || currentMireds(t, srv) != at {
 			t.Error("a refused step changed the value or left the transition running")
 		}
-		if got := srv.MatterSelfReportedAttributes(); !slices.Equal(got, []datatype.AttributeID{ccdef.AttrColorTemperatureMireds, ccdef.AttrRemainingTime}) {
+		if got := srv.MatterDescribe().SelfReported; !slices.Equal(got, []datatype.AttributeID{ccdef.AttrColorTemperatureMireds, ccdef.AttrRemainingTime}) {
 			t.Errorf("self-reported %v", got)
 		}
-		if len(srv.MatterReportable()) != 0 {
+		if len(srv.MatterDescribe().Reportable) != 0 {
 			t.Error("ColorTemperatureMireds is reported by the server, not by a source notifier")
 		}
 	})

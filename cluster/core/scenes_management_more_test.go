@@ -32,8 +32,7 @@ func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[dataty
 	s.ms = append(s.ms, transitionMs)
 }
 
-func (s *sceneLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
-func (s *sceneLevel) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneLevel) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0:
 		if s.level == nil {
@@ -45,10 +44,19 @@ func (s *sceneLevel) MatterRead(a datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneLevel) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *sceneLevel) MatterReportable() []datatype.AttributeID                     { return []datatype.AttributeID{0, 4} }
 
-func (s *sceneLevel) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 4} }
+func (s *sceneLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneLevel) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0008,
+		Attributes: []datatype.AttributeID{0, 4},
+		Reportable: []datatype.AttributeID{0, 4},
+	}
+}
 
 func (s *sceneLevel) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -61,8 +69,7 @@ type sceneColor struct {
 	mired uint16
 }
 
-func (s *sceneColor) MatterClusterID() datatype.ClusterID { return 0x0300 }
-func (s *sceneColor) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneColor) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0x0007:
 		return s.mired, true
@@ -75,13 +82,18 @@ func (s *sceneColor) MatterRead(a datatype.AttributeID) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneColor) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *sceneColor) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
+
+func (s *sceneColor) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
-func (s *sceneColor) MatterAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneColor) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0300,
+		Attributes: []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001},
+		Reportable: []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001},
+	}
 }
 
 func (s *sceneColor) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
@@ -91,7 +103,7 @@ func (s *sceneColor) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ a
 
 func scenesWith(t *testing.T, siblings ...contract.ClusterServer) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return siblings },
@@ -132,7 +144,7 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	level := &sceneLevel{level: &lvl}
 	color := &sceneColor{mode: 2, mired: 300}
 	s, _ := scenesWith(t, &sceneOnOff{on: true}, level, color)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
@@ -178,13 +190,20 @@ type commandLevel struct {
 	fields []any
 }
 
-func (s *commandLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
+func (s *commandLevel) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
+	return s.level.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a)
+}
 
-func (s *commandLevel) MatterRead(a datatype.AttributeID) (any, bool)                { return s.level.MatterRead(a) }
-func (s *commandLevel) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *commandLevel) MatterReportable() []datatype.AttributeID                     { return s.level.MatterReportable() }
+func (s *commandLevel) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
-func (s *commandLevel) MatterAttributes() []datatype.AttributeID { return s.level.MatterAttributes() }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *commandLevel) MatterDescribe() contract.ClusterDescription {
+	d := s.level.MatterDescribe()
+	d.ID = 0x0008
+	return d
+}
 
 func (s *commandLevel) MatterInvoke(_ context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	s.cmds = append(s.cmds, uint32(cmd))
@@ -208,7 +227,7 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 		t.Fatal("commandLevel must not implement SceneValuesApplier")
 	}
 	s, _ := scenesWith(t, level)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if r, _ := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene: %+v", r)
 	}
@@ -231,7 +250,7 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 func TestScenesRemoveAndCopy(t *testing.T) {
 	t.Parallel()
 	s, st := scenesWith(t, &sceneOnOff{on: true})
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	call := func(cmd datatype.CommandID, f any) any {
 		t.Helper()
 		r, err := s.MatterInvoke(ctx, cmd, f)
@@ -280,7 +299,7 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 	// and a fabric's removal takes its scenes and info along.
 	call(0x05, scenesdef.RecallSceneRequest{GroupId: 0x0202, SceneId: 1})
 	info := func() []core.SceneInfoStruct {
-		v, _ := s.MatterReadFiltered(ctx, 0x0002)
+		v, _ := s.MatterRead(ctx, 0x0002)
 		return v.([]core.SceneInfoStruct)
 	}
 	if !info()[0].SceneValid {
@@ -302,10 +321,10 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 func TestScenesCommandGates(t *testing.T) {
 	t.Parallel()
 	s, _ := scenesWith(t)
-	if _, err := s.MatterInvoke(context.Background(), 0x01, scenesdef.ViewSceneRequest{}); scenesStatus(t, err) != im.StatusUnsupportedAccess {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, scenesdef.ViewSceneRequest{}); scenesStatus(t, err) != im.StatusUnsupportedAccess {
 		t.Errorf("without a fabric: %v", err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, cmd := range []uint32{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x40} {
 		if _, err := s.MatterInvoke(ctx, datatype.CommandID(cmd), "wrong"); scenesStatus(t, err) != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with wrong fields: %v", cmd, err)
@@ -320,13 +339,13 @@ func TestScenesCommandGates(t *testing.T) {
 	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{GroupId: 7}); scenesStatus(t, err) != im.StatusInvalidCommand {
 		t.Errorf("RecallScene in an unknown group: %v", err)
 	}
-	if err := s.MatterWrite(ctx, 0x0001, uint16(1)); err == nil {
+	if _, err := s.MatterWrite(ctx, 0x0001, uint16(1)); err == nil {
 		t.Error("SceneTableSize was writable")
 	}
-	if s.MatterClusterID() != 0x0062 || len(s.MatterAttributes()) == 0 || len(s.MatterReportable()) == 0 {
+	if s.MatterDescribe().ID != 0x0062 || len(s.MatterDescribe().Attributes) == 0 || len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("cluster identity or attribute lists missing")
 	}
-	if s.MinInvokePrivilege(0x00) != 4 || s.MinInvokePrivilege(0x01) != 3 {
+	if max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[0x00]) != 4 || max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[0x01]) != 3 {
 		t.Error("AddScene needs Manage, ViewScene Operate")
 	}
 	if _, err := core.NewScenesManagement(core.ScenesConfig{}); err == nil {
@@ -356,7 +375,7 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 	t.Parallel()
 	color := &sceneApplier{sceneColor: sceneColor{mode: 2, mired: 300}}
 	s, _ := scenesWith(t, color)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1})
 	tt := uint32(1500)
 	if _, err := s.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1, TransitionTime: new(spec.ValueOf(tt))}); err != nil {
@@ -381,8 +400,13 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
 	s, _ := scenesWith(t, light)
-	unicast := im.WithFabricFilter(context.Background(), true, 1)
-	group := im.WithGroupSubject(unicast, im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}})
+	unicast := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	group := contract.WithSubject(unicast, func() contract.Subject {
+		s := contract.SubjectOf(unicast)
+		s.AuthMode = contract.AuthModeGroup
+		s.Group = contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}}
+		return s
+	}())
 	if r, err := s.MatterInvoke(unicast, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene on group 0 over unicast: %+v, %v", r, err)
 	}

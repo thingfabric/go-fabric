@@ -26,7 +26,6 @@ import (
 // vetoedServer is a self-held server whose writes run the host's veto.
 type vetoedServer interface {
 	contract.ClusterServer
-	contract.ClusterAttributeLister
 	SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error)
 }
 
@@ -67,7 +66,7 @@ func (h *valveHost) SetDefaultOpenLevel(_ context.Context, p uint8) error {
 }
 
 func newValveServer() *valve.Server {
-	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
+	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
 	if err != nil {
 		panic(err)
 	}
@@ -119,8 +118,8 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 		t.Run(sc.name, func(t *testing.T) {
 			t.Parallel()
 			probe := sc.build()
-			def := spec.Lookup(probe.MatterClusterID())
-			for _, id := range probe.MatterAttributes() {
+			def := spec.Lookup(probe.MatterDescribe().ID)
+			for _, id := range probe.MatterDescribe().Attributes {
 				a := def.Attribute(id)
 				if a == nil || !a.Access.Writable() || a.Type.Kind == spec.KindList || a.Type.Kind == spec.KindStruct {
 					continue
@@ -140,7 +139,7 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 					}
 					return nil
 				})
-				if err := srv.MatterWrite(context.Background(), id, sc.writes[id]); err != nil {
+				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, sc.writes[id]); err != nil {
 					t.Errorf("attribute 0x%04X: write: %v", id, err)
 					continue
 				}
@@ -148,7 +147,7 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 					t.Errorf("attribute 0x%04X: the veto ran %d times, want once", id, calls)
 					continue
 				}
-				read, _ := srv.MatterRead(id)
+				read, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 				if reflect.TypeOf(heard) != reflect.TypeOf(read) || fmt.Sprint(heard) != fmt.Sprint(read) {
 					t.Errorf("attribute 0x%04X: the veto heard %T %v, a read answers %T %v", id, heard, heard, read, read)
 				}

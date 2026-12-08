@@ -21,7 +21,7 @@ import (
 // missing one fails node.New (no silent fall-back to the test vendor).
 func TestAttestationConfig(t *testing.T) {
 	t.Parallel()
-	if att := attestationConfig(""); att.Files != nil || att.Chain != nil || att.CertificationDeclaration != nil {
+	if att := attestationConfig(""); att != nil {
 		t.Fatalf("empty flag: %+v", att)
 	}
 	chain, err := attestation.BuildTestChain(testVendorID, testProductID)

@@ -101,7 +101,7 @@ type ProfileRule struct {
 	Element ElementPattern
 	Effect  Effect
 	// Level is the level an [EffectLevel] row sets.
-	Level      Level
+	Level      schema.Level
 	Confidence Confidence
 	// Source names the evidence; Reason is the row's one sentence.
 	Source, Reason string
@@ -117,7 +117,7 @@ type Profile struct {
 	Name string
 	// Level is the level a register row sets for the profile; "" when no
 	// row sets one.
-	Level Level
+	Level schema.Level
 	Rules []ProfileRule
 }
 
@@ -188,7 +188,7 @@ func (p Policies) selectedProfiles() []Profile {
 // profileLevel returns the level the selected profiles agree on and the
 // names of the profiles that set it; "" when none sets one. ok is false
 // when two set different levels.
-func (p Policies) profileLevel() (level Level, from []string, ok bool) {
+func (p Policies) profileLevel() (level schema.Level, from []string, ok bool) {
 	for _, q := range p.selectedProfiles() {
 		if q.Level == "" {
 			continue
@@ -286,19 +286,14 @@ func (p Profile) describe() string {
 }
 
 func init() {
-	surfaceseam.WithProfiles = func(policies, profiles any) (any, bool) {
-		p, ok := policies.(Policies)
-		qs, ok2 := profiles.([]Profile)
-		if !ok || !ok2 {
-			return nil, false
-		}
+	surfaceseam.WithProfiles = func(p Policies, qs []Profile) Policies {
 		p.injected = slices.Clone(p.injected)
 		p.Profiles = slices.Clone(p.Profiles)
 		for _, q := range qs {
 			p.injected = append(p.injected, q.clone())
 			p.Profiles = append(p.Profiles, q.Name)
 		}
-		return p, true
+		return p
 	}
 }
 

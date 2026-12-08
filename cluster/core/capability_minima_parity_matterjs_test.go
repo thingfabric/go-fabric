@@ -9,13 +9,16 @@
 //
 // matter.js configures the root's basicInformation state on a
 // MockServerNode and reads it back with stateOf. The Go state is
-// core.Config.CapabilityMinima, which node.Config does not carry (the
+// core.BasicInformationConfig.CapabilityMinima, which node.Config does not carry (the
 // facade serves the defaults), so the port builds the server with it and
 // reads the attribute through MatterRead.
 package core_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -37,7 +40,7 @@ func TestCapabilityMinimaPreservesCallerValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(0x0013) // CapabilityMinima
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0013) // CapabilityMinima
 	cm, ok := v.(core.CapabilityMinimaStruct)
 	if !ok {
 		t.Fatalf("CapabilityMinima = %T", v)

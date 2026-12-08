@@ -65,7 +65,7 @@ func TestContextWiring(t *testing.T) {
 	}
 	names := discovery.NewNames(newFakeMDNS(), discard())
 	t.Cleanup(func() { _ = names.Close() })
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)

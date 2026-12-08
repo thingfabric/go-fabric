@@ -4,6 +4,7 @@
 package energy_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -14,14 +15,14 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestEvseMatterQuiesceStopsTheEnabledTimer: the bridge quiesces a server
-// that leaves the topology through contract.ClusterQuiescer
+// TestEvseMatterCloseStopsTheEnabledTimer: the bridge quiesces a server
+// that leaves the topology through contract.Lifecycle
 // (bridge.reconcileQuiescers). Afterwards the enabled-until timer is not
 // armed — neither the deadline timer nor the 30-s re-check a node without
 // a time re-arms for ever — and advancing the clock past the deadline
 // leaves the supply enabled, tells the host nothing and emits no event
 // (review II, R2-P1-clu-02).
-func TestEvseMatterQuiesceStopsTheEnabledTimer(t *testing.T) {
+func TestEvseMatterCloseStopsTheEnabledTimer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
@@ -63,40 +64,40 @@ func TestEvseMatterQuiesceStopsTheEnabledTimer(t *testing.T) {
 			host.changes = nil
 			host.mu.Unlock()
 
-			q, ok := any(srv).(contract.ClusterQuiescer)
+			q, ok := any(srv).(contract.Lifecycle)
 			if !ok {
-				t.Fatal("EvseServer is not a contract.ClusterQuiescer: the bridge cannot stop its enabled-until timer")
+				t.Fatal("EvseServer is not a contract.Lifecycle: the bridge cannot stop its enabled-until timer")
 			}
-			q.MatterQuiesce()
+			_ = q.MatterClose(context.Background())
 			if n := clk.Pending(); n != 0 {
-				t.Fatalf("%d timers armed after MatterQuiesce, want 0", n)
+				t.Fatalf("%d timers armed after MatterClose, want 0", n)
 			}
 			if !tc.synced {
 				// The time arrives later: nothing may act on the old deadline.
 				srv.AttachMatterTime(func() (uint32, bool) { return demEpoch(clk.Now()), true })
 			}
 			clk.Advance(5 * time.Minute)
-			wantEvse(t, "after MatterQuiesce", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
+			wantEvse(t, "after MatterClose", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 			if evs := ev.take(); len(evs) != 0 {
-				t.Errorf("events %+v after MatterQuiesce", evs)
+				t.Errorf("events %+v after MatterClose", evs)
 			}
 			host.mu.Lock()
 			defer host.mu.Unlock()
 			if len(host.changes) != 0 {
-				t.Errorf("host told %+v after MatterQuiesce", host.changes)
+				t.Errorf("host told %+v after MatterClose", host.changes)
 			}
 		})
 	}
 }
 
-// TestEvseReAddedAfterMatterQuiesceEnforcesTheDeadline (review II,
-// R2-P1-dr-rest-03): a reassembly drops the server (MatterQuiesce) and a
+// TestEvseReAddedAfterMatterCloseEnforcesTheDeadline (review II,
+// R2-P1-dr-rest-03): a reassembly drops the server (MatterClose) and a
 // later one puts the same object back, stamping its endpoint
 // (bridge.Reassemble → SetEndpoint) as node.Aggregator's Remove and Add of
 // the same Endpoint do. The enabled-until deadline the controller set
 // before is enforced again: a deadline still ahead re-arms the timer, one
 // that passed while the server was out disables at once.
-func TestEvseReAddedAfterMatterQuiesceEnforcesTheDeadline(t *testing.T) {
+func TestEvseReAddedAfterMatterCloseEnforcesTheDeadline(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
@@ -127,7 +128,7 @@ func TestEvseReAddedAfterMatterQuiesceEnforcesTheDeadline(t *testing.T) {
 			until := demEpoch(clk.Now()) + 60
 			enableCharging(t, srv, &until, 6000, 60000)
 
-			srv.MatterQuiesce()
+			_ = srv.MatterClose(context.Background())
 			clk.Advance(tc.out)
 			if got := srv.SupplyState(); got != evse.SupplyStateChargingEnabled {
 				t.Fatalf("SupplyState %v while out of the topology; want it untouched", got)

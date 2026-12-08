@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
 )
@@ -140,8 +141,8 @@ const zeroPoliciesDigest = "fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f565000
 
 func TestAheadSet(t *testing.T) {
 	s := surface.AheadSet{
-		rowB: {Features: 0x200, Events: []uint32{3}},
-		rowA: {Features: 0x80, Attributes: []uint32{0x51}, Commands: []uint32{4}},
+		rowB: {Features: 0x200, Events: []datatype.EventID{3}},
+		rowA: {Features: 0x80, Attributes: []datatype.AttributeID{0x51}, Commands: []datatype.CommandID{4}},
 	}
 	if !slices.Equal(s.IDs(), []string{rowA, rowB}) {
 		t.Errorf("IDs() = %v", s.IDs())

@@ -216,7 +216,7 @@ func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source s
 	return SoftwareVersion{}, ErrNotFound
 }
 
-// lookupFailure is :273-280: NOT_FOUND is no update ([ErrNotFound]),
+// lookupFailure is :279-286 at db91886c: NOT_FOUND is no update ([ErrNotFound]),
 // anything else a failed check, logged and returned.
 func (o *OTAVersions) lookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) error {
 	if IsNotFound(err) {

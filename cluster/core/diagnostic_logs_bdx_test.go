@@ -202,7 +202,7 @@ func dlStatusOf(t *testing.T, err error) im.StatusCode {
 // intent or protocol outside its enum InvalidCommand (DLC:194-197).
 func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachCollector(&dlCollector{logs: bytes.Repeat([]byte{1}, 5000)})
 	ctx, _ := invokeCtx()
 	req := bdxRequest("x")
@@ -229,7 +229,7 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	t.Parallel()
 	ctx, _ := invokeCtx()
 	opener := newDLOpener()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachExchangeOpener(opener)
 	resp, err := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
 	if err != nil || resp.(core.RetrieveLogsResponse).Status != core.LogStatusNoLogs {
@@ -253,7 +253,7 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	}
 
 	big := append(bytes.Repeat([]byte("b"), 2000), []byte("end")...)
-	d2 := core.NewDiagnosticLogs()
+	d2 := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d2.AttachCollector(&dlCollector{logs: big})
 	r = mustResp(t, d2, ctx, bdxRequest("logs.txt"))
 	if r.Status != core.LogStatusExhausted || len(r.LogContent) != 1024 || !bytes.HasSuffix(r.LogContent, []byte("end")) {
@@ -286,7 +286,7 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	gate := make(chan struct{})
 	c := &dlCollector{logs: logs, utc: ptr64(1234), boot: ptr64(99), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachCollector(c)
 	d.AttachExchangeOpener(opener)
 
@@ -335,10 +335,10 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 		t.Fatalf("EndLogCollection(%v), want nil", err)
 	}
 	// The transfer's goroutine ends the collection before it releases the
-	// transfer slot; MatterQuiesce returns once the slot is free (the
+	// transfer slot; MatterClose returns once the slot is free (the
 	// transfer already ended, so its cancel is a no-op). Without the wait a
 	// request between the two is answered Busy and opens no exchange.
-	d.MatterQuiesce()
+	_ = d.MatterClose(context.Background())
 	// The next request is no longer Busy.
 	ctx3, after3 := invokeCtx()
 	third := make(chan struct{})
@@ -364,7 +364,7 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 
 	c := &dlCollector{logs: logs, ended: make(chan error, 1)}
 	opener := newDLOpener()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachCollector(c)
 	d.AttachExchangeOpener(opener)
 	ctx, _ := invokeCtx()
@@ -385,7 +385,7 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 		"start fails": {logs: logs, startErr: errors.New("no log store")},
 		"size fails":  {logs: logs, sizeErr: errors.New("no log store")},
 	} {
-		d := core.NewDiagnosticLogs()
+		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 		d.AttachCollector(coll)
 		d.AttachExchangeOpener(newDLOpener())
 		if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != core.LogStatusDenied {
@@ -394,7 +394,7 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 	}
 	noExchange := newDLOpener()
 	noExchange.err = errors.New("session gone")
-	d = core.NewDiagnosticLogs()
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachCollector(&dlCollector{logs: logs})
 	d.AttachExchangeOpener(noExchange)
 	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != core.LogStatusDenied {

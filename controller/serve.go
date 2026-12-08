@@ -103,7 +103,7 @@ type CameraSignal struct {
 type served struct {
 	topology   *endpoint.Topology
 	dispatcher *endpoint.TopologyDispatcher
-	requestor  *camera.Requestor
+	requestor  *CameraRequestor
 
 	mu        sync.Mutex
 	listeners map[uint64]func(CameraSignal)
@@ -177,9 +177,9 @@ func bareEndpoint(id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, 
 	}
 	serverList := []datatype.ClusterID{descdef.ClusterID}
 	for _, srv := range servers {
-		serverList = append(serverList, srv.MatterClusterID())
+		serverList = append(serverList, srv.MatterDescribe().ID)
 	}
-	desc, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, serverList, nil, nil)
+	desc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, ServerList: serverList})
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +301,7 @@ func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16,
 	if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
 		severity = diagevent.SeverityWarning
 	}
-	p.ring.Record(diagevent.Event{
+	p.ring.Record(DiagnosticEvent{
 		Kind: diagevent.KindCamera, Severity: severity,
 		Message: fmt.Sprintf("The controller refused node %s's WebRTC %s for session %d: no such session.", nodeHex(node), signal, id),
 		Detail:  map[string]string{"node_id": nodeHex(node), "fabric_index": strconv.Itoa(int(fabricIndex)), "webrtc_session_id": strconv.Itoa(int(id)), "kind": string(signal)},
@@ -326,7 +326,7 @@ func (s *served) emit(sig CameraSignal) {
 // CameraRequestor is the WebRtcTransportRequestor the controller serves
 // at [CameraControllerEndpoint], nil without [Config.Camera] and once
 // Close has begun.
-func (c *Controller) CameraRequestor() *camera.Requestor {
+func (c *Controller) CameraRequestor() *CameraRequestor {
 	if _, ok := c.open(); !ok || c.served == nil {
 		return nil
 	}

@@ -71,6 +71,7 @@ func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *AppLauncherServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *AppLauncherServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	return s.setAttributes(values)
 }

@@ -7,6 +7,7 @@ import (
 	"context"
 	"math"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -83,8 +84,8 @@ func elementQualitiesFrom(ctx context.Context) ElementQualities {
 // packages/node/src/node/integration/ProtocolService.ts:235 (endpoint 0),
 // :428-431 (Diagnostics cluster, custom cluster) and :474-499 (the global
 // lists, custom, Fixed and Changes Omitted attributes).
-func ApplyWildcardPathFlags(ctx context.Context, d Dispatcher, path ConcreteAttributePath, results []ReadResult) []ReadResult {
-	flags := effectiveWildcardPathFlags(ctx, d, path)
+func ApplyWildcardPathFlags(ctx context.Context, d Dispatcher, subject contract.Subject, path ConcreteAttributePath, results []ReadResult) []ReadResult {
+	flags := effectiveWildcardPathFlags(ctx, d, subject, path)
 	if flags == 0 {
 		return results
 	}
@@ -103,12 +104,12 @@ func ApplyWildcardPathFlags(ctx context.Context, d Dispatcher, path ConcreteAttr
 // expansion: none for a concrete path, none once the node's
 // ConfigurationVersion advanced past the filter version
 // (AttributeReadResponse.ts:166-178).
-func effectiveWildcardPathFlags(ctx context.Context, d Dispatcher, path ConcreteAttributePath) uint32 {
+func effectiveWildcardPathFlags(ctx context.Context, d Dispatcher, subject contract.Subject, path ConcreteAttributePath) uint32 {
 	if path.WildcardPathFlags == 0 || (path.HasEndpoint && path.HasCluster && path.HasAttribute) {
 		return 0
 	}
 	if path.HasWildcardFilterConfigurationVersion && path.WildcardFilterConfigurationVersion != math.MaxUint32 {
-		if current, ok := currentConfigurationVersion(ctx, d); ok && path.WildcardFilterConfigurationVersion < current {
+		if current, ok := currentConfigurationVersion(ctx, d, subject); ok && path.WildcardFilterConfigurationVersion < current {
 			return 0
 		}
 	}
@@ -118,8 +119,8 @@ func effectiveWildcardPathFlags(ctx context.Context, d Dispatcher, path Concrete
 // currentConfigurationVersion reads BasicInformation ConfigurationVersion
 // on endpoint 0, false when the node does not serve it
 // (AttributeReadResponse.ts:137-144).
-func currentConfigurationVersion(ctx context.Context, d Dispatcher) (uint32, bool) {
-	for _, r := range d.Read(ctx, ConcreteAttributePath{
+func currentConfigurationVersion(ctx context.Context, d Dispatcher, subject contract.Subject) (uint32, bool) {
+	for _, r := range d.Read(ctx, subject, ConcreteAttributePath{
 		Endpoint: 0, Cluster: basicInformationCluster, Attribute: basicInfoConfigurationVersionAttr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}) {
@@ -146,8 +147,8 @@ func currentConfigurationVersion(ctx context.Context, d Dispatcher) (uint32, boo
 // request path skip the concrete path — the test [ApplyWildcardPathFlags]
 // applies to each result, for a caller that holds a concrete path already
 // (a subscription's changed attribute).
-func WildcardPathFlagsSkip(ctx context.Context, d Dispatcher, request, concrete ConcreteAttributePath) bool {
-	flags := effectiveWildcardPathFlags(ctx, d, request)
+func WildcardPathFlagsSkip(ctx context.Context, d Dispatcher, subject contract.Subject, request, concrete ConcreteAttributePath) bool {
+	flags := effectiveWildcardPathFlags(ctx, d, subject, request)
 	return flags != 0 && wildcardPathSkipped(concrete, flags, elementQualitiesFrom(ctx))
 }
 

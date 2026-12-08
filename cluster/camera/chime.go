@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // ErrNoChimePort reports a Chime built without its port.
@@ -56,18 +57,13 @@ type Chime struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Chime)(nil)
-	_ contract.ClusterDataVersion             = (*Chime)(nil)
-	_ contract.ClusterAttributeLister         = (*Chime)(nil)
-	_ contract.ClusterCommandLister           = (*Chime)(nil)
-	_ contract.ClusterEventLister             = (*Chime)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Chime)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Chime)(nil)
-	_ contract.AttributeChangeNotifier        = (*Chime)(nil)
-	_ contract.EventReceiver                  = (*Chime)(nil)
-	_ specserver.AttributeSetter              = (*Chime)(nil)
-	_ specserver.CommandRegistrar             = (*Chime)(nil)
-	_ specserver.EventEmitting                = (*Chime)(nil)
+	_ contract.ClusterServer           = (*Chime)(nil)
+	_ contract.ClusterDataVersion      = (*Chime)(nil)
+	_ contract.AttributeChangeNotifier = (*Chime)(nil)
+	_ contract.EventReceiver           = (*Chime)(nil)
+	_ specserver.AttributeSetter       = (*Chime)(nil)
+	_ specserver.CommandRegistrar      = (*Chime)(nil)
+	_ specserver.EventEmitting         = (*Chime)(nil)
 )
 
 // NewChime builds a Chime server on cfg.Port. FeatureMap is 0 and the
@@ -88,7 +84,7 @@ func NewChime(cfg ChimeConfig) (*Chime, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return c, nil
@@ -179,7 +175,8 @@ func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SelectedChime (an installed sound, as a write requires) or Enabled;
 // InstalledChimeSounds is the port's ([specserver.ErrNotHeld]). All or nothing.
-func (c *Chime) SetAttributes(values map[datatype.AttributeID]any) error {
+func (c *Chime) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
@@ -205,7 +202,7 @@ func (c *Chime) SetAttributes(values map[datatype.AttributeID]any) error {
 		c.enabled, _ = v.(bool)
 	}
 	c.mu.Unlock()
-	return c.srv.SetAttributes(checked)
+	return c.srv.SetAttributes(specbase.Values(checked))
 }
 
 // playChimeSound carries out PlayChimeSound: nothing plays while the chime
@@ -249,17 +246,15 @@ func (c *Chime) OnAttributeChange(cb func(change contract.Change)) (unsubscribe 
 }
 
 // MatterRead resolves an attribute.
-func (c *Chime) MatterRead(attrID datatype.AttributeID) (any, bool) { return c.srv.MatterRead(attrID) }
-
-// MatterWrite applies a write of SelectedChime or Enabled.
-func (c *Chime) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	return c.srv.MatterWrite(ctx, attrID, value)
+func (c *Chime) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return c.srv.MatterRead(ctx, attrID)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (c *Chime) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return c.srv.MatterWriteChanged(ctx, attrID, value)
+// MatterWrite applies a write of SelectedChime or Enabled.
+//
+// It names the attributes the generated server's write changed.
+func (c *Chime) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return c.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches PlayChimeSound; a host's handler runs in its
@@ -291,3 +286,13 @@ func portError(what string, err error) error {
 	}
 	return spec.Errorf(im.StatusFailure, "camera: %s refused: %v", what, err)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Chime wraps, whose lifecycle a type assertion on Chime
+// would not otherwise find (decision A35).
+func (c *Chime) MatterStart(ctx context.Context) error { return c.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Chime wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (c *Chime) MatterClose(ctx context.Context) error { return c.srv.MatterClose(ctx) }

@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
@@ -45,14 +47,14 @@ func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	if !ok || len(got) != 1 || got[0].Node != node || got[0].Endpoint != ep || got[0].Cluster != cl {
 		t.Fatalf("append item decoded %#v", av.Value)
 	}
-	srv := mattercore.NewBinding()
+	srv := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 	srv.SetFabricSource(endpointtest.EveryFabric)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	current, ok := srv.MatterReadFiltered(ctx, bindingdef.AttrBinding)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	current, ok := srv.MatterRead(ctx, bindingdef.AttrBinding)
 	if !ok || reflect.TypeOf(current) != reflect.TypeOf(av.Value) {
 		t.Fatalf("the server's list is %T, the appended entry %T: the dispatcher cannot append it", current, av.Value)
 	}
-	if err := srv.MatterWrite(im.WithListAppendWrite(ctx), bindingdef.AttrBinding, got); err != nil {
+	if _, err := srv.MatterWrite(im.WithListAppendWrite(ctx), bindingdef.AttrBinding, got); err != nil {
 		t.Fatalf("the server refused the appended entry: %v", err)
 	}
 	if e := srv.Entries(); len(e) != 1 || e[0].FabricIndex != 1 || *e[0].Node != node {

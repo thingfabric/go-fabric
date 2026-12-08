@@ -91,13 +91,13 @@ func TestWiFiLinkWatcherMovesTheNetworkState(t *testing.T) {
 	if list := wifiNetworksOf(t, w); len(list) != 1 || list[0].Connected {
 		t.Fatalf("Networks after a reported loss %+v, want home disconnected", list)
 	}
-	if v, _ := w.MatterRead(netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusAuthFailure) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus); v != uint8(netcommdef.NetworkCommissioningStatusAuthFailure) {
 		t.Errorf("LastNetworkingStatus %v, want AuthFailure", v)
 	}
-	if v, _ := w.MatterRead(netcommAttrLastConnectErrorValue); v != int32(4) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastConnectErrorValue); v != int32(4) {
 		t.Errorf("LastConnectErrorValue %v, want 4", v)
 	}
-	if v, _ := w.MatterRead(netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), []byte("home")) {
+	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkID); !bytes.Equal(v.([]byte), []byte("home")) {
 		t.Errorf("LastNetworkID %v, want home", v)
 	}
 	clk.Advance(time.Minute)
@@ -125,10 +125,10 @@ func TestFailSafeExpiryDisconnectsWithoutACommittedNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	armed.Store(true)
-	if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("away"), Credentials: []byte("secret12")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("away"), Credentials: []byte("secret12")}); err != nil {
 		t.Fatal(err)
 	}
-	if r, err := w.MatterInvoke(t.Context(), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")}); err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
+	if r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")}); err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Fatalf("join of away: %+v %v", r, err)
 	}
 	awaitJoin(t, d.linkDriver)
@@ -190,17 +190,17 @@ func TestWiFiOnConnectedRunsAfterASuccessfulJoin(t *testing.T) {
 	}
 	armed.Store(true)
 	for _, ssid := range []string{"home", "away"} {
-		if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte(ssid), Credentials: []byte("secret12")}); err != nil {
+		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte(ssid), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")}); err != nil {
+	if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("away")}); err != nil {
 		t.Fatal(err)
 	}
 	if got := joined.Load(); got != 0 {
 		t.Fatalf("OnConnected ran %d times after a refused join, want 0", got)
 	}
-	if r, err := w.MatterInvoke(t.Context(), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")}); err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
+	if r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")}); err != nil || r.(netcommdef.ConnectNetworkResponse).NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Fatalf("join of home: %+v %v", r, err)
 	}
 	if got := joined.Load(); got != 1 {

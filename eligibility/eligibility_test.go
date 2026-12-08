@@ -22,19 +22,25 @@ type fakeClusterServer struct {
 	clusterID datatype.ClusterID
 }
 
-func (f *fakeClusterServer) MatterClusterID() datatype.ClusterID { return f.clusterID }
-func (f *fakeClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (f *fakeClusterServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (f *fakeClusterServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return nil
+func (f *fakeClusterServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (f *fakeClusterServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (f *fakeClusterServer) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fakeClusterServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         f.clusterID,
+		Reportable: nil,
+	}
+}
 
 // fakeEndpointSource implements contract.EndpointSource.
 type fakeEndpointSource struct {
@@ -81,7 +87,7 @@ func TestClassify_EndpointSource_Returns_Mappable(t *testing.T) {
 		clusters:   []contract.ClusterServer{&fakeClusterServer{clusterID: 0x0006}},
 	}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StateMappable {
+	if got.State != contract.EligibilityMappable {
 		t.Errorf("expected Mappable, got %v (reason: %q)", got.State, got.Reason)
 	}
 	if got.DeviceType != 0x010A {
@@ -96,7 +102,7 @@ func TestClassify_MeasurementSource_NonNone_Returns_Mappable(t *testing.T) {
 	t.Parallel()
 	src := &fakeMeasurementSource{class: contract.MeasurementTemperature}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StateMappable {
+	if got.State != contract.EligibilityMappable {
 		t.Errorf("expected Mappable, got %v (reason: %q)", got.State, got.Reason)
 	}
 	if len(got.Clusters) == 0 {
@@ -107,7 +113,7 @@ func TestClassify_MeasurementSource_NonNone_Returns_Mappable(t *testing.T) {
 func TestClassify_Nil_Returns_Unmappable_NilSource(t *testing.T) {
 	t.Parallel()
 	got := eligibility.Classify(nil)
-	if got.State != eligibility.StateUnmappable {
+	if got.State != contract.EligibilityUnmappable {
 		t.Errorf("expected Unmappable, got %v", got.State)
 	}
 	if got.Reason != "nil source" {
@@ -122,7 +128,7 @@ func TestClassify_EndpointSource_ZeroDeviceType_Returns_Unmappable(t *testing.T)
 		clusters:   []contract.ClusterServer{&fakeClusterServer{clusterID: 0x0006}},
 	}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StateUnmappable {
+	if got.State != contract.EligibilityUnmappable {
 		t.Errorf("expected Unmappable for zero device type, got %v", got.State)
 	}
 }
@@ -134,7 +140,7 @@ func TestClassify_EndpointSource_NoClusters_Returns_Unmappable(t *testing.T) {
 		clusters:   nil,
 	}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StateUnmappable {
+	if got.State != contract.EligibilityUnmappable {
 		t.Errorf("expected Unmappable for empty clusters, got %v", got.State)
 	}
 }
@@ -143,7 +149,7 @@ func TestClassify_MeasurementSource_None_Returns_Unmappable(t *testing.T) {
 	t.Parallel()
 	src := &fakeMeasurementSource{class: contract.MeasurementNone}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StateUnmappable {
+	if got.State != contract.EligibilityUnmappable {
 		t.Errorf("expected Unmappable for None class, got %v", got.State)
 	}
 	if !strings.Contains(got.Reason, "None") && !strings.Contains(got.Reason, "none") && !strings.Contains(got.Reason, "measurement class") {
@@ -155,7 +161,7 @@ func TestClassify_OpaqueSource_Returns_Unmappable_NoProjection(t *testing.T) {
 	t.Parallel()
 	src := &opaqueSource{}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StateUnmappable {
+	if got.State != contract.EligibilityUnmappable {
 		t.Errorf("expected Unmappable for opaque source, got %v", got.State)
 	}
 	if !strings.Contains(got.Reason, "no Matter projection") {
@@ -172,12 +178,12 @@ func TestClassify_EligibilitySourceOverride_Partial(t *testing.T) {
 		deviceType: 0x0302,
 		clusters:   []contract.ClusterServer{&fakeClusterServer{clusterID: 0x0402}},
 		verdict: contract.EligibilityVerdict{
-			State:  eligibility.StatePartial,
+			State:  contract.EligibilityPartial,
 			Reason: "siren tones not mappable",
 		},
 	}
 	got := eligibility.Classify(src)
-	if got.State != eligibility.StatePartial {
+	if got.State != contract.EligibilityPartial {
 		t.Errorf("expected Partial, got %v", got.State)
 	}
 	if got.Reason != "siren tones not mappable" {
@@ -198,7 +204,7 @@ func TestDeriveMatterEligibility_CustomDP_Returns_ClusterIDs(t *testing.T) {
 		clusters:   []contract.ClusterServer{srv1, srv2},
 	}
 	got := eligibility.DeriveMatterEligibility(src)
-	if got.State != eligibility.StateMappable {
+	if got.State != contract.EligibilityMappable {
 		t.Errorf("expected Mappable, got %v", got.State)
 	}
 	if len(got.Clusters) != 2 {
@@ -213,7 +219,7 @@ func TestDeriveMatterEligibility_MeasurementSource_UsesClassDeviceTypeAndCluster
 	t.Parallel()
 	src := &fakeMeasurementSource{class: contract.MeasurementHumidity}
 	got := eligibility.DeriveMatterEligibility(src)
-	if got.State != eligibility.StateMappable {
+	if got.State != contract.EligibilityMappable {
 		t.Errorf("expected Mappable, got %v", got.State)
 	}
 	wantDT := contract.MeasurementClassDeviceType(contract.MeasurementHumidity)
@@ -240,7 +246,7 @@ func TestDeriveMatterEligibility_NilClusterServerSkipped(t *testing.T) {
 	}
 	got := eligibility.DeriveMatterEligibility(src)
 	// Should still be Mappable with 1 cluster (nil was skipped).
-	if got.State != eligibility.StateMappable {
+	if got.State != contract.EligibilityMappable {
 		t.Errorf("expected Mappable, got %v (reason: %q)", got.State, got.Reason)
 	}
 	if len(got.Clusters) != 1 || got.Clusters[0] != 0x0006 {

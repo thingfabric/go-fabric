@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,19 +28,19 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	attrs := b.MatterAttributes()
+	attrs := b.MatterDescribe().Attributes
 	for _, a := range []datatype.AttributeID{bdbidef.AttrSerialNumber, bdbidef.AttrNodeLabel} {
 		if slices.Contains(attrs, a) {
 			t.Errorf("attribute 0x%04X listed although the host stated none", a)
 		}
-		if _, ok := b.MatterRead(a); ok {
+		if _, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok {
 			t.Errorf("attribute 0x%04X read although the host stated none", a)
 		}
 	}
-	if slices.Contains(b.MatterReportable(), bdbidef.AttrNodeLabel) {
+	if slices.Contains(b.MatterDescribe().Reportable, bdbidef.AttrNodeLabel) {
 		t.Error("NodeLabel reportable although not served")
 	}
-	err = b.MatterWrite(im.WithFabricFilter(context.Background(), false, 1), bdbidef.AttrNodeLabel, "kitchen")
+	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), bdbidef.AttrNodeLabel, "kitchen")
 	if statusOf(err) != im.StatusUnsupportedAttribute {
 		t.Errorf("NodeLabel write when not served: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
@@ -47,10 +49,10 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := stated.MatterRead(bdbidef.AttrNodeLabel); !ok || v != "" {
+	if v, ok := stated.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrNodeLabel); !ok || v != "" {
 		t.Errorf("stated empty NodeLabel = %v, %v; want served as empty", v, ok)
 	}
-	if v, ok := stated.MatterRead(bdbidef.AttrSerialNumber); !ok || v != "SN-1" {
+	if v, ok := stated.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrSerialNumber); !ok || v != "SN-1" {
 		t.Errorf("stated SerialNumber = %v, %v", v, ok)
 	}
 }

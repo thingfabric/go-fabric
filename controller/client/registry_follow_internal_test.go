@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 )
 
@@ -25,7 +25,7 @@ func TestRegistryRecordFollowsDescriptorSave(t *testing.T) {
 		h.seed(t, "peer1", commissionedRecord(0x10), settings{})
 		r := h.registry(t, nil)
 		n := r.Get("peer1")
-		addr := handshake.PeerAddress{FabricIndex: 1, NodeID: 0x10}
+		addr := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x10}
 		// A known-peer merge with a new operational address saves the
 		// descriptor without a session (PeerSet.ts:315-337).
 		if _, err := h.set.AddKnownPeer(peer.Descriptor{Address: addr, OperationalAddress: &net.UDPAddr{IP: net.ParseIP("fd00::20"), Port: 5540}}); err != nil {

@@ -22,6 +22,7 @@ import (
 	dwadef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	washerdef "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	rfadef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	tadef "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -41,21 +42,31 @@ import (
 // the declaration's Initial, ModifyEnabledAlarms accepted where the
 // selection mandates it. A TemperatureAlarm without the thresholds its
 // features serve keeps the generated server.
-func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) serverFactory {
-	return func(b defaultBuild) (contract.ClusterServer, error) {
-		cfg := alarmbase.Config{
-			Features:            b.opts.Features,
-			ModifyEnabledAlarms: slices.Contains(b.opts.Commands, dwadef.CmdModifyEnabledAlarms),
-			Delegate:            alarmDelegateOf(b.ports),
+func alarmServer(b defaultBuild) (contract.ClusterServer, error) {
+	var in alarmInitial
+	configFrom(&in, b.def, b.initial)
+	commands, delegate := slices.Clone(b.opts.Commands), alarmDelegateOf(b.ports)
+	var (
+		srv *alarmbase.Server
+		err error
+	)
+	switch b.def.ID {
+	case dwadef.ClusterID:
+		srv, err = alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{
+			Features: dwadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
+			Commands: commands, Delegate: delegate,
+		})
+	case rfadef.ClusterID:
+		srv, err = alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: in.Supported, Mask: in.Mask, State: in.State})
+	default:
+		cfg := alarmbase.TemperatureAlarmConfig{
+			Features: tadef.Feature(b.opts.Features), Supported: in.Supported, Latch: in.Latch, Mask: in.Mask, State: in.State,
+			Commands: commands, Delegate: delegate,
 		}
-		configFrom(&cfg, b.def, b.initial)
 		for _, id := range []datatype.AttributeID{
 			tadef.AttrCriticalOverTemperatureThreshold, tadef.AttrMajorOverTemperatureThreshold, tadef.AttrMinorOverTemperatureThreshold,
 			tadef.AttrMinorUnderTemperatureThreshold, tadef.AttrMajorUnderTemperatureThreshold, tadef.AttrCriticalUnderTemperatureThreshold,
 		} {
-			if b.def.ID != tadef.ClusterID {
-				break
-			}
 			if v, ok := b.initial[id].(int16); ok {
 				if cfg.Thresholds == nil {
 					cfg.Thresholds = map[datatype.AttributeID]int16{}
@@ -64,13 +75,17 @@ func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) server
 				delete(b.initial, id)
 			}
 		}
-		srv, err := build(cfg)
-		if errors.Is(err, alarmbase.ErrThresholds) || errors.Is(err, alarmbase.ErrAdjustableThresholds) {
-			return nil, notServed(err)
-		}
-		return srv, err
+		srv, err = alarmbase.NewTemperatureAlarm(cfg)
 	}
+	if errors.Is(err, alarmbase.ErrThresholds) || errors.Is(err, alarmbase.ErrAdjustableThresholds) {
+		return nil, notServed(err)
+	}
+	return srv, err
 }
+
+// alarmInitial are the alarm bitmaps of an AlarmBase derivation's
+// Initial, by attribute name (configFrom).
+type alarmInitial struct{ Supported, Latch, Mask, State uint32 }
 
 // alarmDelegateOf is the Delegate an AlarmBase derivation's declaration
 // carries, nil without one.
@@ -96,17 +111,7 @@ func alarmDelegateOf(ports any) alarmbase.Delegate {
 // BooleanStateConfiguration server without a delegate ([boolcfg.New]),
 // with the optional attributes the selection mandates.
 func newBooleanStateConfigurationServer(b defaultBuild) (contract.ClusterServer, error) {
-	var optional boolcfg.Optional
-	for id, o := range map[datatype.AttributeID]boolcfg.Optional{
-		bscdef.AttrDefaultSensitivityLevel: boolcfg.OptionalDefaultSensitivityLevel,
-		bscdef.AttrAlarmsEnabled:           boolcfg.OptionalAlarmsEnabled,
-		bscdef.AttrSensorFault:             boolcfg.OptionalSensorFault,
-	} {
-		if slices.Contains(b.opts.Attributes, id) {
-			optional |= o
-		}
-	}
-	cfg := boolcfg.Config{Features: bscdef.Feature(b.opts.Features), Optional: optional}
+	cfg := boolcfg.Config{Features: bscdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes)}
 	if d, ok := b.ports.(bscdef.Declare); ok && d.Delegate != nil {
 		cfg.Delegate = d.Delegate
 	}
@@ -132,18 +137,9 @@ func filterServer(build func(filter.Config) (*filter.Server, error)) serverFacto
 		if reset && resetter == nil {
 			return nil, notServed(filter.ErrNoResetter)
 		}
-		var optional filter.Optional
-		if reset {
-			optional |= filter.OptionalResetCondition
-		}
-		if slices.Contains(b.opts.Attributes, hepadef.AttrInPlaceIndicator) {
-			optional |= filter.OptionalInPlaceIndicator
-		}
-		if slices.Contains(b.opts.Attributes, hepadef.AttrLastChangedTime) {
-			optional |= filter.OptionalLastChangedTime
-		}
 		cfg := filter.Config{
-			Features: hepadef.Feature(b.opts.Features), Optional: optional, Resetter: resetter, LastChangedTimeWriter: writer,
+			Features: hepadef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes), Commands: slices.Clone(b.opts.Commands),
+			Resetter: resetter, LastChangedTimeWriter: writer,
 			Clock: b.clock,
 		}
 		configFrom(&cfg, b.def, b.initial)
@@ -190,7 +186,7 @@ func filterPortsOf(ports any) (filter.Resetter, filter.LastChangedTimeWriter) {
 // valid NumberOfRinses): without them that selection keeps the generated
 // server.
 func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := appliance.WasherConfig{Features: b.opts.Features}
+	cfg := appliance.WasherConfig{Features: washerdef.Feature(b.opts.Features)}
 	configFrom(&cfg, b.def, b.initial)
 	srv, err := appliance.NewLaundryWasherControls(cfg)
 	if errors.Is(err, appliance.ErrLaundryValue) {

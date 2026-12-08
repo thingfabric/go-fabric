@@ -10,10 +10,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -107,7 +108,7 @@ func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCre
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // CommissioningComplete
 	before := readCredentials(ctx, t, st, idx)
-	fabCtx := im.WithFabricFilter(ctx, true, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+7)
 	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
 		t.Fatalf("UpdateNOC: %+v, %v", resp, err)
@@ -136,7 +137,7 @@ func TestOpcreds_FailedUpdateRevertKeepsTheMarker(t *testing.T) {
 				ctx := context.Background()
 				inner := open(t)
 				st := &rollbackFailingStore{restartStore: inner}
-				oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -174,14 +175,14 @@ func TestOpcreds_OwedUpdateRevertOutlivesTheNextCommissioning(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &rollbackFailingStore{restartStore: inner}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	idx, before := updateInFailSafe(ctx, t, oc, inner)
 	st.fail.Store(true)
 	oc.OnFailSafeExpiry(ctx, idx)
-	oc.SetFailSafe(armedFailSafe(0))
+	oc.ReplaceFailSafeForTest(armedFailSafe(0))
 	oc.ClearPendingState() // the next fresh arm: the retry fails again
 	_, _, other := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // that window's CommissioningComplete
@@ -208,7 +209,7 @@ func TestOpcreds_OwedAddRevertKeepsItsMarker(t *testing.T) {
 	ctx := context.Background()
 	inner := restartStores["memstore"](t)
 	st := &removeFailingStore{rollbackFailingStore{restartStore: inner}}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

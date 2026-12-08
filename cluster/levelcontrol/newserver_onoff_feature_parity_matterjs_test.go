@@ -11,7 +11,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
-// TestNewServerCouplesToOnOffUnderTheFeatureOnly holds [levelcontrol.NewServer]
+// TestNewServerCouplesToOnOffUnderTheFeatureOnly holds [levelcontrol.New] with a [levelcontrol.PortConfig]
 // to the gate [levelcontrol.New] has (review II, W3-clua2-04): a selection
 // without OO neither couples a "with On/Off" command to the endpoint's
 // OnOff nor asks it whether a plain command may run, whatever
@@ -22,10 +22,10 @@ import (
 func TestNewServerCouplesToOnOffUnderTheFeatureOnly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, false)
-		srv := levelcontrol.NewServer(levelcontrol.Config{
-			Source: d, Features: levelcontrol.FeatureLighting, HasFeatures: true,
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
+			Source: d, Features: lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: d},
-		})
+		}))
 		// A plain command executes although the OnOff port reads off:
 		// without OO there is no On/Off state to gate on.
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 120, TransitionTime: nullable(u16(0))}); err != nil {

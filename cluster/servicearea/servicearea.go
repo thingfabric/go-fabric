@@ -146,7 +146,7 @@ type Server struct {
 	// that a waiter is durably blocked for a testing/synctest bubble.
 	op chan struct{}
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	selector sa.Selector
 	skipper  sa.Skipper
 	quiet    *cluster.Quieter
@@ -163,15 +163,10 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
 // New builds a ServiceArea server and holds its initial state to the
@@ -202,7 +197,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: InitialCurrentArea without CurrentArea", ErrConfig)
 	}
 	s := &Server{selector: cfg.Selector, skipper: cfg.Skipper, op: make(chan struct{}, 1)}
-	srv, err := newHeld(sa.Definition, opts, s.MatterRead, s.invoke)
+	srv, err := newHeld(sa.Definition, opts, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: %w", err)
 	}
@@ -427,7 +422,7 @@ func (s *Server) checkProgress(progress []sa.ProgressStruct) error {
 	return nil
 }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
@@ -470,12 +465,12 @@ func (s *Server) origin() contract.Origin {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
-// MatterReportable lists the attributes whose change is reported at once:
+// The description's Reportable lists the attributes whose change is reported at once:
 // every served one but EstimatedEndTime, whose quality is Q and whose
 // reports go through the quiet throttle.
-func (s *Server) MatterReportable() []datatype.AttributeID {
+func (s *Server) describeReportable() []datatype.AttributeID {
 	out := make([]datatype.AttributeID, 0, 6)
-	for _, id := range s.MatterAttributes() {
+	for _, id := range s.Elements.MatterDescribe().Attributes {
 		if id != sa.AttrEstimatedEndTime {
 			out = append(out, id)
 		}
@@ -483,8 +478,19 @@ func (s *Server) MatterReportable() []datatype.AttributeID {
 	return out
 }
 
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the attributes whose change is reported at once:
+// every served one but EstimatedEndTime, whose quality is Q and whose
+// reports go through the quiet throttle.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.Elements.MatterDescribe()
+	d.Reportable = s.describeReportable()
+	return d
+}
+
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -519,18 +525,15 @@ func nullable(p *uint32) any {
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(sa.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(sa.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke carries out SelectAreas and SkipArea; a host handler
@@ -860,10 +863,17 @@ func (s *Server) RemoveSupportedMapsEntry(mapID uint32) {
 // The host methods the typed server's Host returns (brief CK-2).
 var _ sa.Host = (*Server)(nil)
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it disarms the
 // EstimatedEndTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go. matter.js stops a behaviour's timers on dispose
 // (SwitchServer.ts:379-384 at db91886c is the pattern; W3-club2-02).
-func (s *Server) MatterQuiesce() { s.quiet.Stop() }
+func (s *Server) MatterClose(ctx context.Context) error {
+	s.quiet.Stop()
+	return nil
+}
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }

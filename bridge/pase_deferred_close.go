@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -83,7 +85,7 @@ func (b *Bridge) closePASESessionsOnRevoke(ctx context.Context) {
 	if len(ids) == 0 {
 		return
 	}
-	if im.IsPASEFromContext(ctx) {
+	if contract.SubjectOf(ctx).IsPASE() {
 		// The interaction's session, or — a context that names none —
 		// every one of them: it is one of the PASE sessions.
 		invoking := core.InvokeSessionIDFromContext(ctx)

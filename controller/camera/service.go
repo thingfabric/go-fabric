@@ -73,21 +73,6 @@ func releaseController(ctrl *controller.Controller, s *Service) {
 	}
 }
 
-// Signal is one command a camera invoked on the controller's requestor:
-// its Offer, Answer, ICECandidates or End, or the requestor's refusal of
-// one for a session it does not hold (SignalRefused). An Answer's SDP is
-// narrowed to the directions of the offer the controller sent.
-type Signal = controller.CameraSignal
-
-// The signal kinds.
-const (
-	SignalOffer         = controller.CameraSignalOffer
-	SignalAnswer        = controller.CameraSignalAnswer
-	SignalICECandidates = controller.CameraSignalICECandidates
-	SignalEnd           = controller.CameraSignalEnd
-	SignalRefused       = controller.CameraSignalRefused
-)
-
 // Config configures a [Service].
 type Config struct {
 	// Observer receives what no call's own result reports.
@@ -115,8 +100,8 @@ type Observer struct {
 	StreamEvicted func(StreamEvicted)
 	// Signal is a signal of a session no [Session] of this service holds:
 	// one the raw provider route ([Provider]) opened, or a command the
-	// requestor refused ([SignalRefused]).
-	Signal func(Signal)
+	// requestor refused ([controller.CameraSignalRefused]).
+	Signal func(controller.CameraSignal)
 }
 
 // EndCause says why a session ended.
@@ -534,8 +519,8 @@ func (s *Service) sessionEnded(e cameraSessionEnded) {
 // onSignal routes one requestor signal: an Answer narrowed to the offer
 // sent, an End recorded as the peer's, then to the session's Signals or
 // the observer; a refusal goes to the observer alone.
-func (s *Service) onSignal(sig Signal) {
-	if sig.Kind == SignalRefused {
+func (s *Service) onSignal(sig controller.CameraSignal) {
+	if sig.Kind == controller.CameraSignalRefused {
 		// No session holds it: the requestor knew none of that id.
 		if s.cfg.Observer.Signal != nil {
 			s.cfg.Observer.Signal(sig)
@@ -544,7 +529,7 @@ func (s *Service) onSignal(sig Signal) {
 	}
 	t := target{sig.Session.PeerNodeId, sig.Session.PeerEndpointId}
 	k := sessionKey{t.nodeID, t.endpointID, sig.Session.Id}
-	if sig.Kind == SignalAnswer && answerDirectionsNarrowed {
+	if sig.Kind == controller.CameraSignalAnswer && answerDirectionsNarrowed {
 		if offer, ok := s.ps.offerOf(s.ps.key(t, sig.Session.Id)); ok {
 			sig.SDP, _ = answerWithinOfferedDirections(sig.SDP, offer)
 		}
@@ -562,7 +547,7 @@ func (s *Service) onSignal(sig Signal) {
 	case s.cfg.Observer.Signal != nil:
 		s.cfg.Observer.Signal(sig)
 	}
-	if sig.Kind == SignalEnd {
+	if sig.Kind == controller.CameraSignalEnd {
 		s.ps.sessionEnded(s.ps.key(t, sig.Session.Id))
 		s.m.sessions.peerEnded(t.nodeID, t.endpointID, sig.Session.Id, sig.Reason, true)
 	}

@@ -24,7 +24,7 @@ func ptrOf[T any](v T) *T { return &v }
 // server.
 func typedThermostat(t *testing.T) *tdef.Server {
 	t.Helper()
-	srv, err := thermo.New(thermo.DefaultThermostatConfig())
+	srv, err := thermo.NewThermostat(thermo.DefaultThermostatConfig())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 
 func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedThermostat(t)
 	var got []tdef.SetpointRaiseLowerRequest
 	if err := s.HandleSetpointRaiseLower(func(_ context.Context, req tdef.SetpointRaiseLowerRequest) (struct{}, error) {
@@ -115,7 +115,7 @@ func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 
 func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedThermostat(t)
 	// The server serves none of the event feature TEVT's events.
 	if err := s.RecordSystemModeChange(tdef.SystemModeChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
@@ -132,7 +132,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int64(2100)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int64(2100)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	if len(seen) != 1 || seen[0] != 2100 || s.Get().OccupiedHeatingSetpoint != 2000 {
@@ -146,7 +146,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 // preset list leaves the other attributes of the patch unset.
 func TestThermostatTypedSetPresets(t *testing.T) {
 	t.Parallel()
-	srv, err := thermo.New(unconfiguredPresets())
+	srv, err := thermo.NewThermostat(unconfiguredPresets())
 	if err != nil {
 		t.Fatal(err)
 	}

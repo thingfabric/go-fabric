@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -77,7 +79,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	// The labels of the periods holding component 10, joined and cut at
 	// 128 characters; the day entry ids of the periods reached before the
 	// label filled up, sorted (the third period's are not: :1161-1165).
-	resp, err := srv.MatterInvoke(context.Background(), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +145,7 @@ func TestCommodityTariffNoRandomization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := srv.MatterRead(ct.AttrDefaultRandomizationType); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.AttrDefaultRandomizationType); ok {
 		t.Error("DefaultRandomizationType served without RNDM")
 	}
 	tariff := sample2()

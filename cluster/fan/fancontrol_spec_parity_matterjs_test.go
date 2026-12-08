@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -24,7 +26,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if f&fandef.FeatureAuto != 0 {
 			seq = fandef.FanModeSequenceOffLowMedHighAuto
 		}
-		srv, err := fan.NewServer(fan.Config{
+		srv, err := fan.New(fan.Config{
 			Source: &device{}, Features: f, Sequence: seq, SpeedMax: 10,
 			RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 		})
@@ -42,7 +44,7 @@ func TestStepTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	srv := newFull(t, d)
-	if _, err := srv.MatterInvoke(context.Background(), fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); err != nil {
 		t.Fatalf("Step: %v", err)
 	}
 	if got := d.last(); got.SpeedSetting == nil || got.SpeedSetting.Value != 1 {
@@ -50,7 +52,7 @@ func TestStepTakesTheGeneratedRequest(t *testing.T) {
 	}
 	no, yes := false, true
 	req := fandef.StepRequest{Direction: fandef.StepDirectionDecrease, Wrap: &yes, LowestOff: &no}
-	if _, err := srv.MatterInvoke(context.Background(), fandef.CmdStep, req); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.CmdStep, req); err != nil {
 		t.Fatalf("Step: %v", err)
 	}
 	if got := d.last(); got.SpeedSetting == nil || got.SpeedSetting.Value != 10 {
@@ -75,7 +77,7 @@ func (r *refusingDevice) ApplyFanSettings(ctx context.Context, p fandef.Patch) e
 // write instead of reporting success.
 func TestSetterRefusalReachesTheController(t *testing.T) {
 	t.Parallel()
-	srv, err := fan.NewServer(fan.Config{
+	srv, err := fan.New(fan.Config{
 		Source: &refusingDevice{}, Features: fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection,
 		Sequence: fandef.FanModeSequenceOffHigh, RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
 	})
@@ -86,7 +88,7 @@ func TestSetterRefusalReachesTheController(t *testing.T) {
 		attr  datatype.AttributeID
 		value any
 	}{{fandef.AttrRockSetting, uint8(1)}, {fandef.AttrWindSetting, uint8(1)}, {fandef.AttrAirflowDirection, uint8(1)}} {
-		if err := srv.MatterWrite(context.Background(), w.attr, w.value); !errors.Is(err, errRefused) {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), w.attr, w.value); !errors.Is(err, errRefused) {
 			t.Errorf("attribute 0x%04X: %v, want the host's refusal", w.attr, err)
 		}
 	}

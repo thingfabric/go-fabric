@@ -4,7 +4,10 @@
 package appliance_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
@@ -20,9 +23,9 @@ func TestZeroPowerSettingStartsAtTheMaximum(t *testing.T) {
 		cfg  appliance.MicrowaveConfig
 		want uint8
 	}{
-		{"PWRNUM", appliance.MicrowaveConfig{Features: appliance.MicrowaveFeaturePowerAsNumber}, appliance.DefaultMaxPower},
+		{"PWRNUM", appliance.MicrowaveConfig{Features: mwo.FeaturePowerAsNumber}, appliance.DefaultMaxPower},
 		{"PWRNUM and PWRLMTS", appliance.MicrowaveConfig{
-			Features: appliance.MicrowaveFeaturePowerAsNumber | appliance.MicrowaveFeaturePowerNumberLimits,
+			Features: mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits,
 			MinPower: 20, MaxPower: 80, PowerStep: 20,
 		}, 80},
 	} {
@@ -32,7 +35,7 @@ func TestZeroPowerSettingStartsAtTheMaximum(t *testing.T) {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
 		}
-		if v, _ := srv.MatterRead(mwo.AttrPowerSetting); v != tc.want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrPowerSetting); v != tc.want {
 			t.Errorf("%s: PowerSetting %v, want %d", tc.name, v, tc.want)
 		}
 	}

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
@@ -27,12 +29,12 @@ import (
 // node drops the entries of a fabric it does not hold at start.
 func TestNodeBindingPersisted(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	boot := func() (*node.Node, *mattercore.Binding) {
 		t.Helper()
 		n := newNode(t, minimalConfig(db))
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +64,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 		// the restart (core.TargetStruct's presence flags).
 		{Node: 5, Endpoint: 0, EndpointPresent: true, Cluster: 0, ClusterPresent: true, FabricIndex: 2},
 	}
-	if err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
+	if _, err := b.MatterWrite(ctx, bindingdef.AttrBinding, entries); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Stop(ctx); err != nil {

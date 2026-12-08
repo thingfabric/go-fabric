@@ -22,7 +22,6 @@ import (
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -44,7 +43,7 @@ func testOtaImage(t *testing.T, vendor datatype.VendorID, product uint16, versio
 // matter.js cert requestor runs it), for this vendor and product.
 func TestOtaApplier_Refusals(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +198,7 @@ func (e *otaEvents) saw(id uint32) bool {
 // (#handlePreviousUpdateOnStart, OtaSoftwareUpdateRequestorServer.ts:256-314).
 func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1, SoftwareVersionStr: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +226,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	if err := r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
 		ProviderNodeId: 0xAA, VendorId: testVendorID, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable,
 	}); err != nil {
 		t.Fatal(err)
@@ -237,7 +236,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	var applyingSince time.Time
 	for applyingSince.IsZero() {
-		if v, _ := r.MatterRead(otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
+		if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateApplying) {
 			applyingSince = time.Now()
 			break
 		}
@@ -247,7 +246,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	time.Sleep(otaHarnessApplyHold / 2)
-	if v, _ := r.MatterRead(otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateApplying) {
 		t.Fatalf("state %v %v after entering Applying, want still Applying", v, time.Since(applyingSince))
 	}
 	deadline = time.Now().Add(5 * time.Second)
@@ -272,7 +271,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if v, _ := r.MatterRead(otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
+	if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v != uint8(otadef.UpdateStateIdle) {
 		t.Fatalf("state %v", v)
 	}
 }
@@ -350,7 +349,7 @@ func (e *startUpEvents) count() int {
 // lifetime has ended; within it, it emits StartUp.
 func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	t.Parallel()
-	bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
+	bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: testVendorID, ProductID: testProductID, NodeLabel: "ota", SoftwareVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

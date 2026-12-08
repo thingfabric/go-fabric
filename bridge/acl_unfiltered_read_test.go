@@ -32,7 +32,7 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 		var acl *mattercore.AccessControl
 		h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
 			var err error
-			if acl, err = mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
+			if acl, err = mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
 				t.Fatal(err)
 			}
 			return []contract.ClusterServer{acl}
@@ -48,8 +48,8 @@ func TestAccessControlUnfilteredReadsRedactOtherFabrics(t *testing.T) {
 			t.Fatal(err)
 		}
 		for fabric, data := range map[uint8][]byte{uint8(h.fabric): {0x17, 0x18}, uint8(other): {0x17, 0x24, 0x01, 0x07, 0x18}} {
-			fctx := im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric))
-			if err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
+			fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true})
+			if _, err := acl.MatterWrite(fctx, 0x0001, []mattercore.AccessControlExtensionEntry{{Data: data}}); err != nil {
 				t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 			}
 		}

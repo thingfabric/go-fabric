@@ -150,7 +150,7 @@ func TestRadio(t *testing.T) {
 	} else {
 		<-ex.ATTMTUExchanged()
 	}
-	_ = peer.Disconnect()
+	_ = peer.Disconnect(context.Background())
 	_ = conn.Disconnect()
 	<-peer.Disconnected()
 	if err := r.StopAdvertising(context.Background()); err != nil {

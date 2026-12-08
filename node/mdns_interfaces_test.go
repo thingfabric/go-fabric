@@ -27,7 +27,7 @@ func TestMDNSInterfacesFilter(t *testing.T) {
 	}
 
 	cfg = mdnsTestConfig(t)
-	cfg.Network.MDNS.Interfaces = []string{"br30", "docker0"}
+	cfg.Network.MDNS = MDNSResponder{Interfaces: []string{"br30", "docker0"}}
 	r = newMDNSTestNode(t, cfg).advertiser.(*mdns.Responder)
 	for _, name := range names {
 		if got, want := r.InterfaceFilter(name), name != "br30"; got != want {
@@ -49,7 +49,7 @@ func TestMDNSInterfacesValidate(t *testing.T) {
 		{[]string{"gofabric-none0"}, ""},
 	} {
 		cfg := mdnsTestConfig(t)
-		cfg.Network.MDNS.Interfaces = row.names
+		cfg.Network.MDNS = MDNSResponder{Interfaces: row.names}
 		err := cfg.Validate()
 		if row.want == "" {
 			if err != nil {
@@ -67,7 +67,7 @@ func TestMDNSInterfacesValidate(t *testing.T) {
 // have — the operator's typo — as an error when nothing else is named.
 func TestDiagnoseMDNSNamesUnknownInterface(t *testing.T) {
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Interfaces = []string{"gofabric-none0"}
+	cfg.Network.MDNS = MDNSResponder{Interfaces: []string{"gofabric-none0"}}
 	n := newMDNSTestNode(t, cfg)
 	var found *MDNSFinding
 	for _, f := range n.DiagnoseMDNS() {

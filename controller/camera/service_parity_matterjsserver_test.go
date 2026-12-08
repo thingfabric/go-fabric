@@ -66,11 +66,11 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 	t.Run("drops the camera registry entry when the peer ends a session", func(t *testing.T) {
 		f, _ := svcTracked(t, nil)
 		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint)}
-		f.svc.onSignal(Signal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "v=0"})
+		f.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "v=0"})
 		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); !ok {
 			t.Fatal("an answer dropped the entry")
 		}
-		f.svc.onSignal(Signal{Kind: controller.CameraSignalEnd, Session: on, Reason: 9})
+		f.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: on, Reason: 9})
 		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); ok {
 			t.Error("the peer's End left the entry")
 		}

@@ -64,7 +64,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	if multi {
 		features |= uint32(swdef.FeatureMomentarySwitchMultiPress)
 	}
-	sw, err := device.NewGenericSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
+	sw, err := device.NewGenericSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
 		swdef.Declare{Features: swdef.Feature(features)})
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +248,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		})
 		// matter.js closes the device's sessions; the port loses the
 		// underlying subscription on the controller (as TestLiveClientNode).
-		subs := fabrictestseam.Subscriptions(sp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(sp.pair.Controller).Subscriptions()
 		subs.CloseForPeer(subs.Active()[0].Peer())
 		if err := sp.site.Eventually(parityCtx(t), "the replacement subscription", func() bool {
 			mu.Lock()

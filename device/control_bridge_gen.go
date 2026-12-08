@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -80,8 +81,8 @@ type ControlBridge struct{ *Device }
 // NewControlBridge returns a ControlBridge device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ControlBridgeID (see [New]).
-func NewControlBridge(opts Options, decls ...Declaration) (*ControlBridge, error) {
-	d, err := FromSpec(Spec{Type: ControlBridgeID, Options: opts, Declarations: decls})
+func NewControlBridge(ctx context.Context, opts Options, decls ...Declaration) (*ControlBridge, error) {
+	d, err := FromSpec(ctx, Spec{Type: ControlBridgeID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -167,7 +168,7 @@ var _ endpoint.WritePersister = (*nonVolatile)(nil)
 // key is the settings key of attrID of srv on ep, false for an attribute
 // the persister does not keep.
 func (v *nonVolatile) key(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) (string, bool) {
-	clusterID := srv.MatterClusterID()
+	clusterID := srv.MatterDescribe().ID
 	if !nonVolatileWritable(clusterID, attrID) || !comparableServer(srv) {
 		return "", false
 	}
@@ -339,11 +340,13 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 // heldForm is the stored form (hex of its TLV) of the value k's server
 // holds; false without a server, for an attribute it serves no value of,
 // and for a value the codec does not take (logged).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (v *nonVolatile) heldForm(k *nvKey) (string, bool) {
 	if k.srv == nil {
 		return "", false
 	}
-	val, ok := k.srv.MatterRead(k.attrID)
+	val, ok := k.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), k.attrID)
 	if !ok {
 		return "", false
 	}
@@ -455,7 +458,7 @@ type nvAttr struct {
 // storedForm is the key and the settings value of a write the persister
 // keeps; false for one it does not.
 func (v *nonVolatile) storedForm(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (key, stored string, ok bool) {
-	if srv.MatterClusterID() == userlabeldef.ClusterID && attrID == userlabeldef.AttrLabelList && !ep.IsRoot() && !ep.IsAggregator() {
+	if srv.MatterDescribe().ID == userlabeldef.ClusterID && attrID == userlabeldef.AttrLabelList && !ep.IsRoot() && !ep.IsAggregator() {
 		return v.bridgedUserLabel(ep, value)
 	}
 	key, ok = v.key(ep, srv, attrID)
@@ -496,7 +499,7 @@ func (v *nonVolatile) bridgedUserLabel(ep *endpoint.Endpoint, value im.Attribute
 // back — keeps the state it holds. A different server in the place of one
 // met before (the same endpoint key and cluster) releases that one.
 func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv contract.ClusterServer) {
-	def := spec.Lookup(srv.MatterClusterID())
+	def := spec.Lookup(srv.MatterDescribe().ID)
 	if def == nil {
 		return
 	}
@@ -509,7 +512,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	if len(keys) == 0 {
 		return
 	}
-	slot := nonVolatileSlot(ep, srv.MatterClusterID())
+	slot := nonVolatileSlot(ep, srv.MatterDescribe().ID)
 	v.mu.Lock()
 	if _, met := v.servers[srv]; met || v.stopped {
 		v.mu.Unlock()
@@ -587,7 +590,7 @@ func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[datatype.
 		return
 	}
 	for _, id := range slices.Sorted(maps.Keys(restored)) {
-		if err := setter.SetAttributes(map[datatype.AttributeID]any{id: restored[id]}); err != nil {
+		if err := setter.SetAttributes(specbase.Values{id: restored[id]}); err != nil {
 			v.n.logger.Warn("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
 		}
 	}

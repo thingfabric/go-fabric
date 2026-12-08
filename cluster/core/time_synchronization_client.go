@@ -134,17 +134,18 @@ func (t *TimeSynchronization) quality() timeSyncUTC {
 // and src, and UTCTime, Granularity and TimeSource are reported. A time
 // whose seconds exceed 32 bits is refused, as UpdateUTCTime refuses it
 // (:74-86). t.mu is held.
-func (t *TimeSynchronization) setUTCLocked(utcTime uint64, gran timesyncdef.GranularityEnum, src timesyncdef.TimeSourceEnum, p *pending) error {
+func (t *TimeSynchronization) setUTCLocked(ctx context.Context, utcTime uint64, gran timesyncdef.GranularityEnum, src timesyncdef.TimeSourceEnum, p *pending) error {
 	if utcTime/1_000_000 > math.MaxUint32 {
 		return errTimeSyncUTCRange
 	}
-	t.adoptLocked(time.UnixMicro(int64(utcTime)+matterEpochOffsetSec*1_000_000), gran, src, p) //nolint:gosec // bounded above
+	t.adoptLocked(ctx, time.UnixMicro(int64(utcTime)+matterEpochOffsetSec*1_000_000), gran, src, p) //nolint:gosec // bounded above
 	return nil
 }
 
-// adoptLocked makes at the node's UTC now, with gran and src; t.mu is
-// held.
-func (t *TimeSynchronization) adoptLocked(at time.Time, gran timesyncdef.GranularityEnum, src timesyncdef.TimeSourceEnum, p *pending) {
+// adoptLocked makes at the node's UTC now, with gran and src, and runs
+// the server when it does not run yet ([TimeSynchronization.runLocked]),
+// so the transitions are timed against the new UTC; t.mu is held.
+func (t *TimeSynchronization) adoptLocked(ctx context.Context, at time.Time, gran timesyncdef.GranularityEnum, src timesyncdef.TimeSourceEnum, p *pending) {
 	before := t.quality()
 	t.utc.Store(&timeSyncUTC{offset: at.Sub(t.now()), granularity: gran, source: src, adopted: true})
 	p.changed(timeSyncAttrUTCTime)
@@ -154,6 +155,10 @@ func (t *TimeSynchronization) adoptLocked(at time.Time, gran timesyncdef.Granula
 	if before.source != src && t.instance().Serves(timesyncdef.AttrTimeSource) {
 		p.changed(timesyncdef.AttrTimeSource)
 	}
+	// The transitions lie at other distances from the new UTC.
+	t.runLocked(ctx, p)
+	t.settledAt = 0
+	t.armTransitionLocked()
 }
 
 // AttachTimePeerReader gives the server the node's reader of the trusted
@@ -186,6 +191,13 @@ func (t *TimeSynchronization) peerReader() TimePeerReader {
 // time (SetTrustedTimeSource, :571-593). ctx bounds every attempt until
 // [TimeSynchronization.Stop]; the attempts run in their own goroutine.
 func (t *TimeSynchronization) Start(ctx context.Context) {
+	// The attempts read the trusted time source and DefaultNTP: the stored
+	// state is loaded first, when MatterStart has not loaded it yet.
+	t.mu.Lock()
+	if !t.loaded {
+		t.loadLocked(ctx)
+	}
+	t.mu.Unlock()
 	t.client.mu.Lock()
 	if t.client.ctx != nil {
 		t.client.mu.Unlock()
@@ -313,7 +325,7 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 	}
 	var p pending
 	t.mu.Lock()
-	err = t.setUTCLocked(utc.Value, ours, timesyncdef.TimeSourceNodeTimeCluster, &p)
+	err = t.setUTCLocked(ctx, utc.Value, ours, timesyncdef.TimeSourceNodeTimeCluster, &p)
 	t.mu.Unlock()
 	if err != nil {
 		return false
@@ -361,7 +373,7 @@ func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 	}
 	var p pending
 	t.mu.Lock()
-	t.adoptLocked(at, timesyncdef.GranularityMillisecondsGranularity, timesyncdef.TimeSourceNonMatterSntp, &p)
+	t.adoptLocked(ctx, at, timesyncdef.GranularityMillisecondsGranularity, timesyncdef.TimeSourceNonMatterSntp, &p)
 	t.mu.Unlock()
 	t.flush(contract.OriginHostSet, &p)
 }

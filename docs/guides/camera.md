@@ -229,8 +229,9 @@ outside that range answers `CONSTRAINT_ERROR`, and an unknown id answers
 command for any other stream answers `NOT_FOUND`. `DptzRelativeMove`
 returns the viewport it reached, and the stream reports that viewport.
 
-**Limits.** `SetPanMin`, `SetPanMax`, `SetTiltMin`, `SetTiltMax` and
-`SetZoomMax` hold each limit to its constraint. `SetPosition` records a
+**Limits.** `SetAttributes` with the cluster's `Patch` (`PanMin`,
+`PanMax`, `TiltMin`, `TiltMax`, `ZoomMax`) holds each limit to its
+constraint and its feature. `SetPosition` records a
 position the device reached by itself.
 
 ## The stream model
@@ -617,7 +618,7 @@ not read ends the session (`camera.EndSignalOverflow`, the
 does not hold — chip's camera app only logs a refused Answer and sends
 nothing else — so the refusal is logged (`camera.requestor.refused`, with
 the command, the session id and the node) and surfaces as
-`CameraSignalRefused` (`camera.SignalRefused`), the refused command in
+`controller.CameraSignalRefused`, the refused command in
 `CameraSignal.Refused`; the service passes it to `Observer.Signal`. A new
 session is registered with the requestor when the ProvideOffer or
 SolicitOffer response arrives, on the receive path

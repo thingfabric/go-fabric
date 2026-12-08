@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	colorcontroldef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -94,8 +95,8 @@ type ExtendedColorLight struct{ *Device }
 // NewExtendedColorLight returns a ExtendedColorLight device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ExtendedColorLightID (see [New]).
-func NewExtendedColorLight(opts Options, decls ...Declaration) (*ExtendedColorLight, error) {
-	d, err := FromSpec(Spec{Type: ExtendedColorLightID, Options: opts, Declarations: decls})
+func NewExtendedColorLight(ctx context.Context, opts Options, decls ...Declaration) (*ExtendedColorLight, error) {
+	d, err := FromSpec(ctx, Spec{Type: ExtendedColorLightID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

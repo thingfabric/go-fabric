@@ -56,7 +56,7 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	t.Helper()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 		FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
 		PercentCurrent: new(uint8), Null: []datatype.AttributeID{fancontroldef.AttrPercentSetting},

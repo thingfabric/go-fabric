@@ -12,7 +12,7 @@
 // controllers are commissioned again after each start — the pairing of
 // store/memstore for the credentials.
 //
-//	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+//	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 //
 // with this package imported as epmem.
 //

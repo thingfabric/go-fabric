@@ -24,7 +24,7 @@ import (
 // event).
 func TestTypedFanServer(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{st: fandef.State{FanMode: fandef.FanModeLow, PercentSetting: u8(30), PercentCurrent: 30}}
 	srv := newFull(t, d)
 	s := fandef.Wrap(srv)
@@ -92,13 +92,13 @@ func TestTypedFanServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	applied = len(d.applied)
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(90)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(90)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 	if len(d.applied) != applied {
 		t.Error("a vetoed write reached the StateSource")
 	}
-	if err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
 		t.Errorf("an accepted write: %v, %d applied", err, len(d.applied)-applied)
 	}
 	if len(seen) != 2 || datatype.AttributeID(seen[0]) != fandef.AttrPercentSetting {
@@ -115,9 +115,9 @@ func TestTypedFanServer(t *testing.T) {
 // fan-control.element.ts:73, a present one is taken).
 func TestStepRequestForms(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &stepper{plainDevice: plainDevice{d: &device{}}}
-	srv, err := fan.NewServer(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+	srv, err := fan.New(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

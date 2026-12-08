@@ -234,7 +234,7 @@ func TestJSONCompat(t *testing.T) {
 // write sets its OnTime, and the values read back render as the JSON sent.
 func TestJSONOnASite(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestJSONOnASite(t *testing.T) {
 // 2026-10-25), served by the hand-written cluster/core server.
 func TestJSONAccessControlOnASite(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

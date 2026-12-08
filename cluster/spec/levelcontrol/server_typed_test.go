@@ -82,7 +82,7 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 
 func TestTypedHandleMoveToLevel(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedServer(t)
 	if s.Underlying().(*specserver.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
 		t.Fatal("MoveToLevel accepted before its handler")
@@ -138,7 +138,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 
 func TestTypedOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedServer(t)
 	refusal := errors.New("the dimmer is locked")
 	var next []levelcontroldef.State
@@ -151,18 +151,18 @@ func TestTypedOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(160)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(160)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	// A plain veto carries no status: the dispatcher answers FAILURE.
 	var sce im.StatusCodeError
-	if err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(160)); errors.As(err, &sce) {
+	if _, err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(160)); errors.As(err, &sce) {
 		t.Errorf("a plain veto carries status %v", sce.MatterStatusCode())
 	}
 	if got := s.Get(); got.OnLevel != nil {
 		t.Errorf("a vetoed write stored %d", *got.OnLevel)
 	}
-	if err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(120)); err != nil {
+	if _, err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(120)); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.Get(); got.OnLevel == nil || *got.OnLevel != 120 {
@@ -174,7 +174,7 @@ func TestTypedOnWrite(t *testing.T) {
 	if err := s.OnWrite(nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(180)); err != nil {
+	if _, err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(180)); err != nil {
 		t.Errorf("a removed veto: %v", err)
 	}
 }

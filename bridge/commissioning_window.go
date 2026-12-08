@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -39,8 +41,10 @@ type FailSafeChecker interface {
 // FailSafeExpirer is what RevokeCommissioning expires the fail-safe
 // through (Matter §11.19.8.3 step 1): the fail-safe armed over the PASE
 // session, with the rollback its timeout runs; one an administrator armed
-// over CASE stays (owner decision 42). core.GeneralCommissioning
-// implements it. Implementations must be goroutine-safe.
+// over CASE stays (owner decision 42). The fail-safe's control
+// (core.FailSafeControl), which only the party that built the
+// GeneralCommissioning server holds, implements it. Implementations must
+// be goroutine-safe.
 type FailSafeExpirer interface {
 	ExpireFailSafeArmedOverPASE(ctx context.Context)
 }
@@ -200,7 +204,7 @@ type CommissioningWindow struct {
 	failSafeChecker FailSafeChecker
 
 	// failSafeExpirer, when non-nil, expires the PASE-armed fail-safe on
-	// RevokeWindow ([SetFailSafeExpirer]); nil in unit-test setups that do
+	// RevokeWindow ([CommissioningWindowConfig].FailSafeExpirer); nil in unit-test setups that do
 	// not exercise the fail-safe path.
 	failSafeExpirer FailSafeExpirer
 
@@ -225,29 +229,26 @@ type CommissioningWindow struct {
 // A window already open keeps the timer it was opened with.
 func (w *CommissioningWindow) SetClock(c clock.Clock) { w.clock.Store(c) }
 
-// NewCommissioningWindow returns a fresh, closed window.
-func NewCommissioningWindow() *CommissioningWindow {
-	return &CommissioningWindow{}
+// CommissioningWindowConfig is a commissioning window's link to the
+// node's fail-safe, fixed at construction: no setter replaces it, so no
+// caller that reaches the window through the bridge detaches the guard of
+// an open or the expiry of a revoke (wave v0.36.0, A66).
+type CommissioningWindowConfig struct {
+	// FailSafeChecker is consulted at the start of every [OpenWindow]:
+	// while it reports an armed fail-safe, OpenWindow returns
+	// [core.ErrAdmCommBusy] rather than opening a second window over the
+	// commissioning in progress. nil skips the check — a window without a
+	// GeneralCommissioning server beside it.
+	FailSafeChecker FailSafeChecker
+	// FailSafeExpirer is what [RevokeWindow] expires a PASE-armed
+	// fail-safe through. nil expires nothing.
+	FailSafeExpirer FailSafeExpirer
 }
 
-// SetFailSafeChecker wires (or clears, when nil) the guard consulted at
-// the start of every [OpenWindow] call. When the checker reports an armed
-// FailSafe, OpenWindow returns [core.ErrAdmCommBusy] rather than opening
-// a second window that would overwrite the active commissioning session.
-// Safe to call concurrently with [OpenWindow].
-func (w *CommissioningWindow) SetFailSafeChecker(c FailSafeChecker) {
-	w.mu.Lock()
-	w.failSafeChecker = c
-	w.mu.Unlock()
-}
-
-// SetFailSafeExpirer wires (or clears, when nil) what RevokeWindow
-// expires the PASE-armed fail-safe through. Safe to call concurrently
-// with [OpenWindow].
-func (w *CommissioningWindow) SetFailSafeExpirer(e FailSafeExpirer) {
-	w.mu.Lock()
-	w.failSafeExpirer = e
-	w.mu.Unlock()
+// NewCommissioningWindow returns a fresh, closed window linked to the
+// fail-safe as cfg says.
+func NewCommissioningWindow(cfg CommissioningWindowConfig) *CommissioningWindow {
+	return &CommissioningWindow{failSafeChecker: cfg.FailSafeChecker, failSafeExpirer: cfg.FailSafeExpirer}
 }
 
 // SetPaseSessionCloser wires (or clears, when nil) the hook called at
@@ -738,7 +739,7 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 //
 // Opening a window arms no fail-safe (owner decision 47): the
 // commissioner's ArmFailSafe or the 60 s arm of its PASE session
-// (GeneralCommissioning.ArmOnPaseSession) does, as in matter.js.
+// (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
 func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWindowParams) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err
@@ -921,7 +922,7 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	}
 	if closer != nil {
 		hostClose := func() { _ = closer.ClosePaseSessions(context.WithoutCancel(ctx)) }
-		if !im.IsPASEFromContext(ctx) || !im.DeferAfterResponse(ctx, hostClose) {
+		if !contract.SubjectOf(ctx).IsPASE() || !im.DeferAfterResponse(ctx, hostClose) {
 			hostClose()
 		}
 	}
@@ -931,7 +932,7 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	// timeout runs — an aborted commissioning's fabric does not survive
 	// the revoke (TC-CGEN-2.4) and the next OpenCommissioningWindow is not
 	// Busy. A fail-safe an administrator armed over CASE is left alone
-	// (owner decision 42; GeneralCommissioning.ExpireFailSafeArmedOverPASE
+	// (owner decision 42; core.FailSafeControl.ExpireFailSafeArmedOverPASE
 	// names where matter.js and connectedhomeip differ).
 	w.mu.RLock()
 	expirer := w.failSafeExpirer

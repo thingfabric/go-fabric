@@ -85,13 +85,13 @@ func (r *requestorStack) End(_ context.Context, _ wrdef.WebRTCSessionStruct, rea
 func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 	site := tcpSite(t)
 	ctx := parityCtx(t)
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)
 	}
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{cam}, Configure: withTCP}})
 	stack := &requestorStack{}
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,13 +189,13 @@ func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 func TestCameraProviderLargeSignalOverTCP(t *testing.T) {
 	site := tcpSite(t)
 	ctx := parityCtx(t)
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)
 	}
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{cam}, Configure: withTCP}})
 	stack := &requestorStack{}
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
 	if err != nil {
 		t.Fatal(err)
 	}

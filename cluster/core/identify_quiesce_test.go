@@ -17,7 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The MatterQuiesce tests below are this module's own: matter.js has no
+// The MatterClose tests below are this module's own: matter.js has no
 // test of IdentifyServer's dispose to port — its IdentifyServerTest.ts
 // holds only TriggerEffect cases (packages/node/test/behaviors/identify/
 // IdentifyServerTest.ts:36-160 at db91886c). Each runs in a synctest
@@ -31,7 +31,7 @@ import (
 // from seconds, and the count of the changes it reported.
 func quiescedIdentify(t *testing.T, seconds uint16) (*core.Identify, *recordingIdentify, *atomic.Int32) {
 	t.Helper()
-	id := core.NewIdentify()
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	h := &recordingIdentify{}
 	id.SetHandler(h)
 	var reports atomic.Int32
@@ -42,32 +42,32 @@ func quiescedIdentify(t *testing.T, seconds uint16) (*core.Identify, *recordingI
 
 func identifyFor(t *testing.T, id *core.Identify, seconds uint16) {
 	t.Helper()
-	if _, err := id.MatterInvoke(context.Background(), 0x00, seconds); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, seconds); err != nil {
 		t.Fatalf("MatterInvoke(Identify %d): %v", seconds, err)
 	}
 }
 
 func identifyTimeOf(t *testing.T, id *core.Identify) uint16 {
 	t.Helper()
-	v, ok := id.MatterRead(0x0000)
+	v, ok := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("IdentifyTime not readable")
 	}
 	return v.(uint16)
 }
 
-// TestIdentify_MatterQuiesceEndsTheCountdown: a quiesce mid-countdown ends
+// TestIdentify_MatterCloseEndsTheCountdown: a quiesce mid-countdown ends
 // its goroutine (the bubble exits), leaves IdentifyTime at 0 without a
 // report — a stale non-zero value would claim an identify no timer drives
 // (#654, decision 10) — tells the host to stop once, as Close does, and
 // leaves the server usable: a later Identify counts down again and reports
 // its zero. A second quiesce, and one with no countdown running, call
 // nothing.
-func TestIdentify_MatterQuiesceEndsTheCountdown(t *testing.T) {
+func TestIdentify_MatterCloseEndsTheCountdown(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		id, h, reports := quiescedIdentify(t, 30)
-		var q contract.ClusterQuiescer = id
+		var q contract.Lifecycle = id
 		time.Sleep(5*time.Second + time.Millisecond)
 		synctest.Wait()
 		if v := identifyTimeOf(t, id); v != 25 {
@@ -75,13 +75,13 @@ func TestIdentify_MatterQuiesceEndsTheCountdown(t *testing.T) {
 		}
 		before := id.MatterDataVersion()
 
-		q.MatterQuiesce()
+		_ = q.MatterClose(context.Background())
 		synctest.Wait()
 		if v := identifyTimeOf(t, id); v != 0 {
-			t.Errorf("IdentifyTime %d after MatterQuiesce, want 0", v)
+			t.Errorf("IdentifyTime %d after MatterClose, want 0", v)
 		}
 		if n := reports.Load(); n != 0 {
-			t.Errorf("%d changes reported by MatterQuiesce, want none", n)
+			t.Errorf("%d changes reported by MatterClose, want none", n)
 		}
 		if id.MatterDataVersion() == before {
 			t.Error("DataVersion did not advance with IdentifyTime's move to 0")
@@ -90,7 +90,7 @@ func TestIdentify_MatterQuiesceEndsTheCountdown(t *testing.T) {
 			t.Errorf("the host handled %v, want [30 0]", got)
 		}
 
-		q.MatterQuiesce()
+		_ = q.MatterClose(context.Background())
 		synctest.Wait()
 		time.Sleep(time.Minute)
 		synctest.Wait()
@@ -98,7 +98,7 @@ func TestIdentify_MatterQuiesceEndsTheCountdown(t *testing.T) {
 			t.Errorf("the host handled %v after a second quiesce and a minute, want [30 0]", got)
 		}
 		if v := identifyTimeOf(t, id); v != 0 {
-			t.Errorf("IdentifyTime %d a minute after MatterQuiesce, want 0", v)
+			t.Errorf("IdentifyTime %d a minute after MatterClose, want 0", v)
 		}
 
 		identifyFor(t, id, 3)
@@ -117,16 +117,16 @@ func TestIdentify_MatterQuiesceEndsTheCountdown(t *testing.T) {
 	})
 }
 
-// TestIdentify_MatterQuiesceWithNoCountdownCallsNothing: a server with no
+// TestIdentify_MatterCloseWithNoCountdownCallsNothing: a server with no
 // countdown running is left as it is.
-func TestIdentify_MatterQuiesceWithNoCountdownCallsNothing(t *testing.T) {
+func TestIdentify_MatterCloseWithNoCountdownCallsNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		id := core.NewIdentify()
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 		h := &recordingIdentify{}
 		id.SetHandler(h)
 		before := id.MatterDataVersion()
-		id.MatterQuiesce()
+		_ = id.MatterClose(context.Background())
 		synctest.Wait()
 		if got := h.seen(); len(got) != 0 {
 			t.Errorf("the host handled %v, want nothing", got)
@@ -137,12 +137,12 @@ func TestIdentify_MatterQuiesceWithNoCountdownCallsNothing(t *testing.T) {
 	})
 }
 
-// TestIdentify_MatterQuiesceAndCloseInEitherOrder: a quiesce followed by
+// TestIdentify_MatterCloseAndCloseInEitherOrder: a quiesce followed by
 // Close, and Close followed by a quiesce, each end the countdown once and
 // tell the host to stop once. Close stays terminal after a quiesce: a later
 // Identify starts no countdown. A quiesce after Close changes nothing:
 // Close leaves IdentifyTime where it was (F-db021da0-9).
-func TestIdentify_MatterQuiesceAndCloseInEitherOrder(t *testing.T) {
+func TestIdentify_MatterCloseAndCloseInEitherOrder(t *testing.T) {
 	t.Parallel()
 
 	t.Run("quiesce, then Close", func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestIdentify_MatterQuiesceAndCloseInEitherOrder(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			id, h, _ := quiescedIdentify(t, 30)
 			time.Sleep(2*time.Second + time.Millisecond)
-			id.MatterQuiesce()
+			_ = id.MatterClose(context.Background())
 			id.Close()
 			synctest.Wait()
 			if got := h.seen(); !slices.Equal(got, []uint16{30, 0}) {
@@ -171,7 +171,7 @@ func TestIdentify_MatterQuiesceAndCloseInEitherOrder(t *testing.T) {
 			id, h, reports := quiescedIdentify(t, 30)
 			time.Sleep(2*time.Second + time.Millisecond)
 			id.Close()
-			id.MatterQuiesce()
+			_ = id.MatterClose(context.Background())
 			synctest.Wait()
 			if got := h.seen(); !slices.Equal(got, []uint16{30, 0}) {
 				t.Errorf("the host handled %v, want [30 0]", got)
@@ -186,11 +186,11 @@ func TestIdentify_MatterQuiesceAndCloseInEitherOrder(t *testing.T) {
 	})
 }
 
-// TestIdentify_MatterQuiesceConcurrentWithRequests: quiesces racing
+// TestIdentify_MatterCloseConcurrentWithRequests: quiesces racing
 // Identify commands and TriggerEffect (run under -race) leave no goroutine
 // behind, and a final quiesce leaves the server and the host agreeing:
 // IdentifyTime 0, the host's last call a stop.
-func TestIdentify_MatterQuiesceConcurrentWithRequests(t *testing.T) {
+func TestIdentify_MatterCloseConcurrentWithRequests(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		id, h, _ := quiescedIdentify(t, 5)
@@ -206,15 +206,15 @@ func TestIdentify_MatterQuiesceConcurrentWithRequests(t *testing.T) {
 			})
 			wg.Go(func() {
 				for range 20 {
-					id.MatterQuiesce()
-					if _, err := id.MatterInvoke(context.Background(), 0x40, nil); err != nil {
+					_ = id.MatterClose(context.Background())
+					if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x40, nil); err != nil {
 						t.Errorf("TriggerEffect: %v", err)
 					}
 				}
 			})
 		}
 		wg.Wait()
-		id.MatterQuiesce()
+		_ = id.MatterClose(context.Background())
 		synctest.Wait()
 		if v := identifyTimeOf(t, id); v != 0 {
 			t.Errorf("IdentifyTime %d after the last quiesce, want 0", v)
@@ -256,26 +256,25 @@ func (g gatedTicker) Stop() {
 }
 
 // TestIdentify_RequestDuringTheQuiesceStands: a request that lands while
-// MatterQuiesce waits for the ended countdown's goroutine stands — its
+// MatterClose waits for the ended countdown's goroutine stands — its
 // IdentifyTime is not overwritten by the quiesce's 0, its countdown runs,
 // and the host is not told to stop after it (#654,
 // fact-identify-review item 1). The ended countdown's goroutine is held
 // in its ticker's Stop, so the request lands in that window every run:
-// before the fix MatterQuiesce zeroed IdentifyTime once the goroutine
+// before the fix MatterClose zeroed IdentifyTime once the goroutine
 // returned, after the request.
 func TestIdentify_RequestDuringTheQuiesceStands(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		clk := &gatedStopClock{Clock: clock.System{}, entered: make(chan struct{}), release: make(chan struct{})}
-		id := core.NewIdentify()
-		id.SetClock(clk)
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 		h := &recordingIdentify{}
 		id.SetHandler(h)
 		identifyFor(t, id, 5)
 
 		quiesced := make(chan struct{})
 		go func() {
-			id.MatterQuiesce()
+			_ = id.MatterClose(context.Background())
 			close(quiesced)
 		}()
 		<-clk.entered // the countdown ended; its goroutine is on its way out

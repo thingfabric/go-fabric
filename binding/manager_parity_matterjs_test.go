@@ -31,6 +31,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -108,18 +109,18 @@ func switchHarness(t *testing.T, clients []datatype.ClusterID, listening bool, m
 }
 
 // selfEntry is makeSelfBindingEntry: our node, the endpoint, no cluster.
-func selfEntry(endpoint datatype.EndpointNumber) Entry {
-	return Entry{FabricIndex: 1, Node: parityNode, Endpoint: endpoint, EndpointPresent: true}
+func selfEntry(endpoint datatype.EndpointNumber) core.TargetStruct {
+	return core.TargetStruct{FabricIndex: 1, Node: parityNode, Endpoint: endpoint, EndpointPresent: true}
 }
 
 // remoteEntry is a remote node's endpoint 1, no cluster.
-func remoteEntry(node datatype.NodeID) Entry {
-	return Entry{FabricIndex: 1, Node: node, Endpoint: 1}
+func remoteEntry(node datatype.NodeID) core.TargetStruct {
+	return core.TargetStruct{FabricIndex: 1, Node: node, Endpoint: 1}
 }
 
 // groupEntry is the case's groupEntry: the group, nothing else.
-func groupEntry(group datatype.GroupID) Entry {
-	return Entry{FabricIndex: 1, Group: group}
+func groupEntry(group datatype.GroupID) core.TargetStruct {
+	return core.TargetStruct{FabricIndex: 1, Group: group}
 }
 
 // once registers an observer of established that takes one resolution and
@@ -231,7 +232,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("rejects entry whose cluster filter is not in source's declared clientClusters", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: 0x1234})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), core.TargetStruct{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: 0x1234})
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
@@ -246,7 +247,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("kind=server rejects when target endpoint lacks the cluster server", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: clOnOff})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), core.TargetStruct{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: clOnOff})
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
@@ -265,7 +266,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		h.topo.mu.Lock()
 		h.topo.servers[paritySwitchEP] = append(h.topo.servers[paritySwitchEP], clOnOff)
 		h.topo.mu.Unlock()
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: clOnOff})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), core.TargetStruct{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: clOnOff})
 		h.flush()
 		got := h.takeEstablished()
 		if len(got) != 1 || got[0].Kind != KindServer || got[0].Endpoint != datatype.EndpointNumber(paritySwitchEP) {
@@ -630,7 +631,7 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		if got, want := h.log.reasons(slog.LevelWarn), []string{"Self-binding to non-existent endpoint"}; !slices.Equal(got, want) {
 			t.Fatalf("warnings %q, want %q", got, want)
 		}
-		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode + 1})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), core.TargetStruct{FabricIndex: 1, Node: parityNode + 1})
 		h.flush()
 		want := []string{"Self-binding to non-existent endpoint", "Client binding entry missing endpoint"}
 		if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, want) {

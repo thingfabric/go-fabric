@@ -289,8 +289,8 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(srv.UnimplementedMandatoryCommands(), []datatype.CommandID{tcdef.CmdSetTemperature}) || slices.Contains(srv.MatterAcceptedCommands(), tcdef.CmdSetTemperature) {
-				t.Fatalf("unimplemented %v, accepted %v", srv.UnimplementedMandatoryCommands(), srv.MatterAcceptedCommands())
+			if !slices.Equal(srv.UnimplementedMandatoryCommands(), []datatype.CommandID{tcdef.CmdSetTemperature}) || slices.Contains(srv.MatterDescribe().AcceptedCommands, tcdef.CmdSetTemperature) {
+				t.Fatalf("unimplemented %v, accepted %v", srv.UnimplementedMandatoryCommands(), srv.MatterDescribe().AcceptedCommands)
 			}
 
 			t.Run("refuses it in strict mode", func(t *testing.T) {

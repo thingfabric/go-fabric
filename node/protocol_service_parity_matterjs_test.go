@@ -580,13 +580,13 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				return im.ConcreteAttributePath{Cluster: 0x1234, HasCluster: true, WildcardPathFlags: flags}
 			}
 			ctx := t.Context()
-			if !im.WildcardPathFlagsSkip(ctx, nil, wild(im.WildcardSkipCustomElements), mei) {
+			if !im.WildcardPathFlagsSkip(ctx, nil, contract.InternalSubject(), wild(im.WildcardSkipCustomElements), mei) {
 				t.Error("MEI attribute must be flagged skipCustomElements")
 			}
-			if im.WildcardPathFlagsSkip(ctx, nil, wild(im.WildcardSkipGlobalAttributes), mei) {
+			if im.WildcardPathFlagsSkip(ctx, nil, contract.InternalSubject(), wild(im.WildcardSkipGlobalAttributes), mei) {
 				t.Error("MEI attribute must not be flagged skipGlobalAttributes")
 			}
-			if im.WildcardPathFlagsSkip(ctx, nil, wild(im.WildcardSkipCustomElements), standard) {
+			if im.WildcardPathFlagsSkip(ctx, nil, contract.InternalSubject(), wild(im.WildcardSkipCustomElements), standard) {
 				t.Error("the standard attribute of the standard-range cluster is not custom")
 			}
 		})

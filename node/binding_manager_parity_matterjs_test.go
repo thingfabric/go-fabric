@@ -34,6 +34,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -212,7 +214,7 @@ func newBQSwitch(t *testing.T, o bqOptions) *bqSwitch {
 	bridged := make([]node.Endpoint, 0, o.switches)
 	for i := range o.switches {
 		key := "switch:" + string(rune('1'+i))
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key},
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
 			device.WithClientClusters(o.clients...))
 		if err != nil {
 			t.Fatal(err)
@@ -254,7 +256,8 @@ func (b *bqSwitch) writeBinding(t *testing.T, i int, entries ...core.TargetStruc
 		entries = []core.TargetStruct{}
 	}
 	if err := b.dev.Act(func(*node.Node) error {
-		return b.switches[i].Binding().Underlying().MatterWrite(im.WithFabricFilter(parityCtx(t), false, b.fabric), bindingdef.AttrBinding, entries)
+		_, err := b.switches[i].Binding().Underlying().MatterWrite(contract.WithSubject(parityCtx(t), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: b.fabric}), bindingdef.AttrBinding, entries)
+		return err
 	}); err != nil {
 		t.Fatalf("Binding write: %v", err)
 	}
@@ -274,7 +277,8 @@ func (b *bqSwitch) provisionKey(t *testing.T, group datatype.GroupID, keySet uin
 		}}); err != nil {
 			return err
 		}
-		return gkm.MatterWrite(adminContext(b.fabric), 0x0000, slices.Clone(b.keyMap))
+		_, err := gkm.MatterWrite(adminContext(b.fabric), 0x0000, slices.Clone(b.keyMap))
+		return err
 	}); err != nil {
 		t.Fatalf("provisioning group %d: %v", group, err)
 	}
@@ -394,7 +398,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		if got := updateNOC(t, b.pair, b.pair.Controller.Fabric().FabricID, b.nodeID); got != uint64(core.NOCStatusOK) {
 			t.Fatalf("UpdateNOC StatusCode %d, want Ok", got)
 		}
-		fabrictestseam.Peer(b.pair).Disconnect(parityCtx(t), errors.New("UpdateNOC closed the fabric's sessions"))
+		fabrictestseam.PairOf(b.pair).Peer().Disconnect(parityCtx(t), errors.New("UpdateNOC closed the fabric's sessions"))
 		res, err := fabrictest.Invoke(parityCtx(t), b.pair, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x04}, nil)
 		if err != nil {
 			t.Fatalf("CommissioningComplete: %v", err)

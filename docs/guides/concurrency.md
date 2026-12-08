@@ -23,14 +23,15 @@ gate for these paths.
 | DNS-SD broadcast schedule | the first `Publish` of the node's `mdns.Responder` (timers, no goroutine; the two receive loops start with the sockets) | 1 s doubling to 90 s, until a CASE connection or two days | `Node.Stop` (the advertiser's `Close`) |
 | Session-triggered re-announce | a session teardown or a terminated subscription | once, bounded by the advertise timeout | `bridge.Stop` (cancelled and waited for) |
 | BDX transfer | a peer's BDX init on a secure session | one per exchange | `bridge.Stop` (cancelled and waited for, bounded by its context) |
-| BDX log transfer | a RetrieveLogsRequest answered over BDX | one at a time | `bridge.Stop` (DiagnosticLogs' `MatterQuiesce` cancels it and waits) |
+| BDX log transfer | a RetrieveLogsRequest answered over BDX | one at a time | `bridge.Stop` (DiagnosticLogs' `MatterClose` cancels it and waits) |
+| A server's work after its answer | a ThreadBorderRouterManagement activation, a JointFabricDatastore command's pushes and refreshes, a WebRTC provider's End of a refused offer | per request | the server's `MatterClose` (the bridge's `Stop` or a reassembly that drops the server: cancelled and waited for, bounded by its context) |
 | Binding manager | the first binding work (`Node.Start` registers the entries) | on change | `Node.Stop` |
 | Client stack socket | `node.New` with a non-nil `Config.Client` | per datagram, in arrival order per secure session (below) | `Node.Stop` |
 
 `node.New` starts no goroutine of its own (only the opt-in client stack
 opens its socket there): a node built and dropped leaks nothing it began.
 Call `Stop` on every node `New` returned all the same, even one you never
-started — it closes the store file `Store.Path` opened.
+started — it closes the store file a `StorePath` opened.
 
 Every cadence in the table runs on one clock: `node.Config.Clock`
 (`bridge.Config.Clock` for a host that builds the bridge itself), a
@@ -132,7 +133,13 @@ them, run synchronously on the event's goroutine. For
 fabric events, that is inside the command that caused the event, before
 its response is sent, so a blocking observer delays the response.
 `Node.ObserveAsync` queues the same hooks on the node's callback
-goroutine instead. An observer returns nothing; its panic is logged.
+goroutine instead. An observer returns nothing; its panic is logged and the next observer still runs.
+The `On…(fn) (stop func())` registrations of the root's servers
+(`OperationalCredentials.OnFabricRemoved`, `OnFabricUpdated`,
+`OnFabricLeaving`, `GeneralCommissioning.OnCommissioningComplete`, the
+window's `OnTransition`) keep the same rule: inline, in registration order,
+the facade's own registered first at construction, a panic logged and the
+next one run; `stop` is idempotent.
 An `OnSurfaceChanged` observer runs after the reassembly that announced
 the change has released its locks, so it may call the Aggregator (`Add`,
 `Replace`, `Remove`, `Batch`); the change such a call causes is delivered
@@ -154,7 +161,7 @@ report to a channel.
 **`client/discovery`** runs one goroutine per `Names` that holds all
 cache, service and scanner state. User callbacks never run on that loop.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `internal/sessionturn/sessionturn.go` (`Leave`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `bridge/commissioning_window.go` (`OnTransition`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
 
 ## Changing the topology
 
@@ -176,9 +183,9 @@ on every `Reassemble`, and its result is never cached.
 | Call | Context use |
 | --- | --- |
 | `node.New(ctx, cfg)` | bounds the store open and migration, the group load and the store reads. The node's lifetime is its own: a `ctx` that ends after `New` returned ends nothing, `Stop` does |
-| `Node.Start(ctx)` | used for the start-up work (assembly, loading the stored fabrics). A cancelled `ctx` fails `Start` |
+| `Node.Start(ctx)` | used for the start-up work (assembly, loading the stored fabrics). A cancelled `ctx` fails `Start`, and a failed `Start` leaves the node startable. A step after the bridge's start that fails closed (the stored fabrics, a fabric's CASE identity, the ICD's active mode, the group send socket with a Groups server assembled) does not fail it: the node runs, counts as started, and `Start` returns `node.ErrStartIncomplete` joined with each step's error |
 | `Node.Run(ctx)` | starts, waits for `ctx` to end, then stops with a fresh 5-second budget |
-| `Node.Stop(ctx)` | bounds the bridge's wait for its read loop and for the answers to the subscriptions' final reports. It stops the engine and reapers, reports what each subscription owes, closes the sessions with a CloseSession each, withdraws the mDNS records and closes the advertiser |
+| `Node.Stop(ctx)` | bounds the bridge's wait for its read loop and for the answers to the subscriptions' final reports. It stops the engine and reapers, reports what each subscription owes, closes the sessions with a CloseSession each, withdraws the mDNS records and closes the advertiser. A wait cut short returns `node.ErrStopIncomplete` (the bridge's `ErrStopIncomplete`, joined with a server's `MatterClose` error): the node is stopped, the store file it opened for a `StorePath` stays open, and the next `Stop` closes it |
 
 `Stop` waits for the read loop and the datagram handlers it dispatched,
 the TCP loop with its connection readers and their handler calls, the
@@ -196,4 +203,4 @@ stop budget — runs on the node's clock (`clock.WithTimeout`): on the system
 clock it is `context.WithTimeout`, under a test's fake clock it expires when
 the fake is advanced.
 
-*Source: `node/node.go` (`New`), `node/node.go` (`Node.Start`), `node/node.go` (`Node.Stop`), `bridge/bridge.go` (`Bridge.Stop`), `transport/udp/listener.go` (`Listener.Serve`).*
+*Source: `node/node.go` (`New`), `node/node.go` (`Node.Start`, `ErrStartIncomplete`), `node/node.go` (`Node.Stop`, `ErrStopIncomplete`), `bridge/bridge.go` (`Bridge.Stop`), `transport/udp/listener.go` (`Listener.Serve`).*

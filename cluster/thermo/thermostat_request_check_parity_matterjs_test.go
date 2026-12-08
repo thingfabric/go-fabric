@@ -16,6 +16,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -28,19 +30,19 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 	// Cooling feature alone, CoolingOnly and SystemMode Cool.
 	raiseLowerOnCoolingThermostat := func(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum) im.StatusCode {
 		t.Helper()
-		srv := thermo.NewThermostatServer(thermo.ThermostatConfig{
-			Features:                thermo.ThermostatFeatureCOOL,
+		srv := mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
+			Features:                tdef.FeatureCooling,
 			AbsMinCoolSetpointLimit: 1600,
 			AbsMaxCoolSetpointLimit: 3200,
 			InitialCoolingSetpoint:  2600,
-		})
+		}))
 		// The request passes the endpoint dispatcher's gate first, as an
 		// interaction-layer invoke does (decision 339, endpoint
 		// requestHeld): the server's FeatureMap and attributes.
 		ctx, req := context.Background(), tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: 5}
-		fm, _ := srv.MatterRead(0xFFFC)
+		fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
 		features, _ := fm.(uint32)
-		if err := specserver.CheckRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, srv.MatterRead); err != nil {
+		if err := specserver.CheckRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, specserver.LocalRead(srv)); err != nil {
 			return specserver.StatusOf(err)
 		}
 		_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, req)

@@ -19,15 +19,15 @@ import (
 // (src/app/server-cluster/testing/ClusterTester.h): a CASE session on
 // fabric 1, a PASE session, a group message.
 func caseCtx() context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x1122, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1122})
 }
 
 func paseCtx() context.Context {
-	return im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0, nil))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1})
 }
 
 func groupCtx() context.Context {
-	return im.WithGroupSubject(im.WithFabricFilter(context.Background(), false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true})
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true}})
 }
 
 // statusOf is the IM status err carries; Success for nil, Failure for an
@@ -80,9 +80,9 @@ func (d *dirtyList) clear() {
 
 // clusterAttributes is the cluster's own attributes of its AttributeList:
 // chip's IsAttributesListEqualTo adds the globals itself.
-func clusterAttributes(srv contract.ClusterAttributeLister) []datatype.AttributeID {
+func clusterAttributes(srv contract.ClusterServer) []datatype.AttributeID {
 	var out []datatype.AttributeID
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		if id < 0xF000 {
 			out = append(out, id)
 		}

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -81,7 +82,7 @@ func manyTempSensorsSnapshotter(n int) (Snapshotter, []*fakeTempSource) {
 			Measurement:    src,
 		})
 	}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	return func(ctx context.Context) (*endpoint.Topology, error) {
 		if err != nil {
 			return nil, err

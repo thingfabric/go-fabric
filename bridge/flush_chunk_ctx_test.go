@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -60,7 +62,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 		}
 		const subID uint32 = 0x1201
 		b.routing.subTargets.Store(subID, subTarget{
-			pase:                true, // not ACL-gated
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE}, // not ACL-gated
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,

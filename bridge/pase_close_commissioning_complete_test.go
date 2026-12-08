@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -129,12 +131,9 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 			_ = b.Stop(stopCtx)
 		})
 		b.AttachACLLister(endpoint.UnenforcedACL{})
-		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 		reg := newSessionListingRegistry(
 			operational.SessionInfo{SessionID: datatype.SessionID(paseSession), FabricIndex: 1, IsPASE: true},
@@ -148,7 +147,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: inner, id: caseSession, fabric: 1})
 
 		// The fail-safe of the commissioning AddNOC moved onto fabric 1.
-		if err := gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+		if err := gcRole.Control().ArmFailSafeFor(context.Background(), 60, 1); err != nil {
 			t.Fatalf("ArmFailSafeFor: %v", err)
 		}
 		request := encryptIMFromPeer(t, peerSess, datatype.SessionID(caseSession), message.ProtocolHeader{

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -67,8 +68,8 @@ type AirPurifier struct{ *Device }
 // NewAirPurifier returns a AirPurifier device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type AirPurifierID (see [New]).
-func NewAirPurifier(opts Options, decls ...Declaration) (*AirPurifier, error) {
-	d, err := FromSpec(Spec{Type: AirPurifierID, Options: opts, Declarations: decls})
+func NewAirPurifier(ctx context.Context, opts Options, decls ...Declaration) (*AirPurifier, error) {
+	d, err := FromSpec(ctx, Spec{Type: AirPurifierID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -20,15 +21,15 @@ func TestUnconvertibleInitialIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, build := range map[string]func() error{
 		"LevelControl OnLevel int -1": func() error {
-			_, err := NewDimmableLight(testOptions("on-level"), withInitial(lvldef.ClusterID, map[datatype.AttributeID]any{lvldef.AttrOnLevel: -1}))
+			_, err := NewDimmableLight(context.Background(), testOptions("on-level"), withInitial(lvldef.ClusterID, map[datatype.AttributeID]any{lvldef.AttrOnLevel: -1}))
 			return err
 		},
 		"LevelControl Options 300": func() error {
-			_, err := NewDimmableLight(testOptions("options"), withInitial(lvldef.ClusterID, map[datatype.AttributeID]any{lvldef.AttrOptions: uint64(300)}))
+			_, err := NewDimmableLight(context.Background(), testOptions("options"), withInitial(lvldef.ClusterID, map[datatype.AttributeID]any{lvldef.AttrOptions: uint64(300)}))
 			return err
 		},
 		"ColorControl ColorTempPhysicalMinMireds 70000": func() error {
-			_, err := NewColorTemperatureLight(testOptions("mireds"), withInitial(ccdef.ClusterID, map[datatype.AttributeID]any{ccdef.AttrColorTempPhysicalMinMireds: uint64(70000)}))
+			_, err := NewColorTemperatureLight(context.Background(), testOptions("mireds"), withInitial(ccdef.ClusterID, map[datatype.AttributeID]any{ccdef.AttrColorTempPhysicalMinMireds: uint64(70000)}))
 			return err
 		},
 	} {

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
@@ -21,7 +23,7 @@ import (
 // cluster without deadlocking it.
 func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	var w *WiFiNetworkCommissioning
 	blocked := 0
 	// The write runs on the command's goroutine: the cluster's lock is
@@ -34,7 +36,7 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 			return
 		}
 		w.mu.Unlock()
-		w.MatterRead(netcommAttrNetworks)
+		w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
 	}
 	var err error
 	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
@@ -88,7 +90,7 @@ func (d *stallingWiFiDriver) ConnectNetwork(_ context.Context, _, _ []byte) (sta
 // on a null handle (:850-857).
 func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	armed := true
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}

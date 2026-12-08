@@ -19,6 +19,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -108,7 +110,7 @@ func TestAttributeSubscriptionResponseParity(t *testing.T) {
 			levelcontrol.AttrOnLevel: uint64(100), levelcontrol.AttrStartUpCurrentLevel: uint64(7),
 		}
 		if err := s.m.pair.Device.Act(func(*node.Node) error {
-			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(five)
+			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(specbase.Values(five))
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +145,7 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("dimmer:1"), Name: "dimmer"}, levelcontrol.Declare{HostServer: lvl})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("dimmer:1"), Name: "dimmer"}, levelcontrol.Declare{HostServer: lvl})
 	if err != nil {
 		t.Fatal(err)
 	}

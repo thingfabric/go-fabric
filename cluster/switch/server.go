@@ -39,6 +39,7 @@
 package switchserver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -74,6 +75,13 @@ var ErrConfig = errors.New("switch: configuration outside the cluster's model")
 // wraps it and answers CONSTRAINT_ERROR (matter.js #assertPositionInRange
 // :122-126).
 var ErrPositionOutOfRange = errors.New("switch: position outside 0..NumberOfPositions-1")
+
+// ErrEventNotServed is the error a gesture input ([Server.FireInitialPress]
+// and its siblings) returns for an event the server's features do not
+// serve: the event is not recorded, as the delivery drops one outside
+// EventList ([Server] deliver), and the position change that goes with
+// the gesture is applied all the same.
+var ErrEventNotServed = errors.New("switch: event not in the server's EventList")
 
 // Config carries the construction parameters. The zero value of a delay
 // or a count is matter.js's default.
@@ -236,13 +244,11 @@ func (e statusError) MatterStatusCode() im.StatusCode { return e.code }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterQuiescer        = (*Server)(nil)
-	_ contract.EventReceiver          = (*Server)(nil)
-	_ contract.ClusterAttributeLister = (*Server)(nil)
-	_ contract.ClusterEventLister     = (*Server)(nil)
-	_ contract.SwitchEventEmitter     = (*Server)(nil)
-	_ contract.SwitchPositionSink     = (*Server)(nil)
+	_ contract.ClusterServer      = (*Server)(nil)
+	_ contract.Lifecycle          = (*Server)(nil)
+	_ contract.EventReceiver      = (*Server)(nil)
+	_ contract.SwitchEventEmitter = (*Server)(nil)
+	_ contract.SwitchPositionSink = (*Server)(nil)
 )
 
 // New builds a Switch server. The feature selection is held to the
@@ -731,20 +737,25 @@ func (s *Server) resetLocked() {
 	s.setRawPositionLocked(s.currentPosition)
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it stops the debounce,
 // long-press and multi-press timers, so none fires an event or a position
 // write after the bridge let the server go. The server stays usable; the
 // next input arms them again. Mirrors matter.js
 // packages/node/src/behaviors/switch/SwitchServer.ts:379-384 at db91886c
 // ([Symbol.asyncDispose] stops the three timers and nothing else).
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.debounceTimer.stop()
 	s.longPressTimer.stop()
 	s.multiPressTimer.stop()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
 // hold takes matter.js's switch state lock for another transaction: until
 // [Server.release], queued results wait and ResetState waits. It is the
@@ -837,26 +848,26 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 
 // FireInitialPress implements [contract.SwitchEventEmitter]: InitialPress,
 // then CurrentPosition moves to newPosition (when it is a position).
-func (s *Server) FireInitialPress(newPosition uint8) {
-	s.gesture(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: newPosition}, newPosition, true)
+func (s *Server) FireInitialPress(newPosition uint8) error {
+	return s.gesture(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: newPosition}, newPosition, true)
 }
 
 // FireShortRelease implements [contract.SwitchEventEmitter]: ShortRelease
 // (MSR), then CurrentPosition returns to the neutral position.
-func (s *Server) FireShortRelease(previousPosition uint8) {
-	s.gesture(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
+func (s *Server) FireShortRelease(previousPosition uint8) error {
+	return s.gesture(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
 }
 
 // FireLongPress implements [contract.SwitchEventEmitter]: LongPress (MSL);
 // CurrentPosition stays.
-func (s *Server) FireLongPress(newPosition uint8) {
-	s.gesture(swdef.EventLongPress, swdef.LongPressEvent{NewPosition: newPosition}, 0, false)
+func (s *Server) FireLongPress(newPosition uint8) error {
+	return s.gesture(swdef.EventLongPress, swdef.LongPressEvent{NewPosition: newPosition}, 0, false)
 }
 
 // FireLongRelease implements [contract.SwitchEventEmitter]: LongRelease
 // (MSL), then CurrentPosition returns to the neutral position.
-func (s *Server) FireLongRelease(previousPosition uint8) {
-	s.gesture(swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
+func (s *Server) FireLongRelease(previousPosition uint8) error {
+	return s.gesture(swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
 }
 
 func (s *Server) neutral() uint8 {
@@ -867,10 +878,18 @@ func (s *Server) neutral() uint8 {
 
 // gesture emits one narrated event and, with move, writes position to
 // CurrentPosition; the decided position and rawPosition follow it, so a
-// later position input is decided from there.
-func (s *Server) gesture(event datatype.EventID, payload any, position uint8, move bool) {
+// later position input is decided from there. An event the server does
+// not serve is not queued and answers [ErrEventNotServed].
+func (s *Server) gesture(event datatype.EventID, payload any, position uint8, move bool) error {
+	var err error
+	served := slices.Contains(s.MatterDescribe().Events, event)
+	if !served {
+		err = fmt.Errorf("%w: event 0x%02X", ErrEventNotServed, uint32(event))
+	}
 	s.mu.Lock()
-	s.push(delivery{kind: changeEvent, event: event, payload: payload})
+	if served {
+		s.push(delivery{kind: changeEvent, event: event, payload: payload})
+	}
 	if move && position < s.numberOfPositions && position != s.currentPosition {
 		old := s.currentPosition
 		s.currentPosition, s.rawPosition, s.previouslyReportedPosition = position, position, position
@@ -878,6 +897,7 @@ func (s *Server) gesture(event datatype.EventID, payload any, position uint8, mo
 	}
 	s.mu.Unlock()
 	s.drain()
+	return err
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

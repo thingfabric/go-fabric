@@ -16,12 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// LaundryWasherControls features.
-const (
-	WasherFeatureSpin  = uint32(lwc.FeatureSpin)  // SPIN
-	WasherFeatureRinse = uint32(lwc.FeatureRinse) // RINSE
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // ErrLaundryValue reports a configured or device-set value outside the cluster's
@@ -40,8 +35,8 @@ type WasherListener interface {
 
 // WasherConfig carries the construction parameters.
 type WasherConfig struct {
-	// Features: WasherFeatureSpin, WasherFeatureRinse, or both.
-	Features uint32
+	// Features: [lwc.FeatureSpin], [lwc.FeatureRinse], or both.
+	Features lwc.Feature
 	// SpinSpeeds (SPIN) names the spin speeds: at most 16, each at most
 	// 64 characters.
 	SpinSpeeds []string
@@ -105,20 +100,18 @@ type DryerServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*WasherServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WasherServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*WasherServer)(nil)
-	_ contract.ClusterDataVersion             = (*WasherServer)(nil)
-	_ contract.ClusterServer                  = (*DryerServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*DryerServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*DryerServer)(nil)
-	_ contract.ClusterDataVersion             = (*DryerServer)(nil)
+	_ contract.ClusterServer           = (*WasherServer)(nil)
+	_ contract.AttributeChangeNotifier = (*WasherServer)(nil)
+	_ contract.ClusterDataVersion      = (*WasherServer)(nil)
+	_ contract.ClusterServer           = (*DryerServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DryerServer)(nil)
+	_ contract.ClusterDataVersion      = (*DryerServer)(nil)
 )
 
 // NewLaundryWasherControls builds a LaundryWasherControls server.
 func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 	s := &WasherServer{speeds: slices.Clone(cfg.SpinSpeeds), rinses: slices.Clone(cfg.SupportedRinses), listener: cfg.Listener}
-	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: cfg.Features},
+	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Sink: washerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrywashercontrols: %w", err)
@@ -133,7 +126,7 @@ func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 		values[lwc.AttrSupportedRinses] = uintList[lwc.NumberOfRinsesEnum](slices.Clone(s.rinses))
 		values[lwc.AttrNumberOfRinses] = cfg.NumberOfRinses
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrLaundryValue, err)
 	}
 	if s.HasFeature("SPIN") {
@@ -198,24 +191,19 @@ func (s *WasherServer) OnAttributeChange(cb func(change contract.Change)) (unsub
 }
 
 // MatterRead resolves an attribute.
-func (s *WasherServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *WasherServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's SpinSpeedCurrent or NumberOfRinses
 // write: the definition's checks, then chip's, then the listener hears of
 // a change (LaundryWasherControlsCluster.cpp:49-67, :83-113).
-func (s *WasherServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [WasherServer.MatterWrite] with the generated server's verdict,
+//
+// It names the attributes the generated server's write changed,
 // which also decides whether the listener hears of it.
-func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
-	if err != nil || !changed || s.listener == nil {
+func (s *WasherServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
+	if err != nil || len(changed) == 0 || s.listener == nil {
 		return changed, err
 	}
 	switch attrID {
@@ -224,7 +212,7 @@ func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID datatype.A
 	case lwc.AttrNumberOfRinses:
 		s.listener.NumberOfRinsesChanged(s.NumberOfRinses())
 	}
-	return true, nil
+	return changed, nil
 }
 
 // MatterInvoke answers every command: the cluster has none.
@@ -286,7 +274,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 	if cfg.SelectedDrynessLevel != nil {
 		level = *cfg.SelectedDrynessLevel
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		ldc.AttrSupportedDrynessLevels: uintList[ldc.DrynessLevelEnum](slices.Clone(s.levels)),
 		ldc.AttrSelectedDrynessLevel:   level,
 	}); err != nil {
@@ -329,24 +317,19 @@ func (s *DryerServer) OnAttributeChange(cb func(change contract.Change)) (unsubs
 }
 
 // MatterRead resolves an attribute.
-func (s *DryerServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *DryerServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's SelectedDrynessLevel write: the
 // definition's checks, then chip's, then the listener hears of a change
 // (LaundryDryerControlsCluster.cpp:115-128).
-func (s *DryerServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [DryerServer.MatterWrite] with the generated server's verdict,
+//
+// It names the attributes the generated server's write changed,
 // which also decides whether the listener hears of it.
-func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
-	if err == nil && changed && s.listener != nil {
+func (s *DryerServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
+	if err == nil && len(changed) > 0 && s.listener != nil {
 		s.listener.SelectedDrynessLevelChanged(s.SelectedDrynessLevel())
 	}
 	return changed, err
@@ -387,3 +370,23 @@ func nullable(p *uint8) any {
 	}
 	return *p
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] DryerServer wraps, whose lifecycle a type assertion on DryerServer
+// would not otherwise find (decision A35).
+func (s *DryerServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] DryerServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *DryerServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] WasherServer wraps, whose lifecycle a type assertion on WasherServer
+// would not otherwise find (decision A35).
+func (s *WasherServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] WasherServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *WasherServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

@@ -18,7 +18,7 @@ import (
 // CurrentErrorList) and ClosureDimension (UnitRange and LimitRange).
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	ctl, err := closure.New(closure.Config{FeatureMap: closure.PositioningVentilationFeatureMap})
+	ctl, err := closure.NewControl(closure.ControlConfig{Features: closure.PositioningVentilationFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}

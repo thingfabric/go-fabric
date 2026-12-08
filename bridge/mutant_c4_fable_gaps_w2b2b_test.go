@@ -12,7 +12,9 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"maps"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,8 +23,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -112,9 +116,9 @@ func TestStopBLEWithNothingToStopLogsNothingW2B2b(t *testing.T) {
 // versionedStatusDispatcherW2B2b answers every read with a failure that
 // carries a DataVersion — a host dispatcher may: im.Dispatcher does not
 // restrict HasDataVersion to success.
-type versionedStatusDispatcherW2B2b struct{ im.Dispatcher }
+type versionedStatusDispatcherW2B2b struct{ paritytest.Dispatcher }
 
-func (versionedStatusDispatcherW2B2b) Read(_ context.Context, path im.ConcreteAttributePath) []im.ReadResult {
+func (versionedStatusDispatcherW2B2b) Read(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	return []im.ReadResult{{Path: path, Status: im.StatusFailure, DataVersion: 42, HasDataVersion: true}}
 }
 
@@ -127,7 +131,7 @@ func TestPrimingReportsAStatusWhateverItsVersionW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 6, HasAttribute: true, Attribute: 0}
-	src := b.newPrimingSource(im.WithAuthModePASE(context.Background()), versionedStatusDispatcherW2B2b{}, im.SubscribeRequest{
+	src := b.newPrimingSource(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), versionedStatusDispatcherW2B2b{}, im.SubscribeRequest{
 		AttributeRequests:  []im.ConcreteAttributePath{path},
 		DataVersionFilters: []im.DataVersionFilter{{Endpoint: 1, Cluster: 6, DataVersion: 42}},
 	})
@@ -152,20 +156,23 @@ type valuesServerW2B2b struct {
 	values map[datatype.AttributeID]any
 }
 
-func (s valuesServerW2B2b) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
-func (s valuesServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s valuesServerW2B2b) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := s.values[attrID]
 	return v, ok
 }
 
-func (valuesServerW2B2b) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (valuesServerW2B2b) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (valuesServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (valuesServerW2B2b) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s valuesServerW2B2b) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id), slices.Collect(maps.Keys(s.values))...)
+}
 
 // udpLikeConnW2B2b is a connection with a UDP peer address — the priming
 // report is cut at the UDP budget — that answers every send with the
@@ -206,7 +213,7 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 		big := strings.Repeat("x", 900)
 		srv := valuesServerW2B2b{id: cluster, values: map[datatype.AttributeID]any{0: big, 1: big, 2: openContainersW2B2b{}}}
 		src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{srv}}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -235,10 +242,11 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 			if err != nil {
 				t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)
 			}
-			// A Subscribe without KeepSubscriptions replaces the peer's earlier
-			// one: one subscription after each case.
-			if n := mgr.Active(); n != 1 {
-				t.Errorf("case %d: mgr.Active() = %d, want 1", i, n)
+			// The session is PASE before AddNOC — no fabric — so a Subscribe
+			// without KeepSubscriptions replaces nothing (teardownForSubscribe,
+			// ReplaceSessionDuplicate): one more subscription after each case.
+			if n := mgr.Active(); n != i+1 {
+				t.Errorf("case %d: mgr.Active() = %d, want %d", i, n, i+1)
 			}
 			if got := c.sentCount(); got != tc.chunks+1 {
 				t.Errorf("case %d: %d datagrams sent, want %d priming chunk(s) and the SubscribeResponse", i, got, tc.chunks)

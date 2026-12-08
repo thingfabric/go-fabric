@@ -25,7 +25,7 @@ import (
 func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	clk := clocktest.New(time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC))
 	cfg.Clock = clk
 	n := newMDNSTestNode(t, cfg)

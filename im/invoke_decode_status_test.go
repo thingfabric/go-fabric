@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,9 +26,9 @@ type invokeCountingDispatcher struct {
 	invokes int
 }
 
-func (d *invokeCountingDispatcher) Invoke(ctx context.Context, p ConcreteCommandPath, f any) InvokeResult {
+func (d *invokeCountingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, f any) InvokeResult {
 	d.invokes++
-	return d.fakeDispatcher.Invoke(ctx, p, f)
+	return d.fakeDispatcher.Invoke(ctx, subject, p, f)
 }
 
 // encodeTwoCommandInvoke builds an InvokeRequest with two commands whose
@@ -96,7 +98,7 @@ func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	}
 
 	d := &invokeCountingDispatcher{}
-	resp := HandleInvokeRequest(unchecked(), d, req)
+	resp := HandleInvokeRequest(unchecked(), d, contract.SubjectOf(unchecked()), req)
 	if d.invokes != 1 {
 		t.Errorf("dispatcher.Invoke called %d times, want 1 (the rejected command must not execute)", d.invokes)
 	}

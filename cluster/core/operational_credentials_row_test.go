@@ -16,6 +16,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -23,12 +24,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -262,10 +264,10 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 		TermsAndConditions: tc,
 		Clock:              clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)),
 	})
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{
-		SupportedFabrics:       5,
-		FailSafe:               gc.FailSafeFabric,
-		RearmFailSafeForFabric: gc.SetCurrentFabric,
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            st,
+		SupportedFabrics: 5,
+		FailSafe:         gc.Ctl(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -292,7 +294,7 @@ func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx datatype.Fab
 // armOver arms a fresh fail-safe over CASE of fabric idx.
 func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx datatype.FabricIndex, seconds uint16) {
 	t.Helper()
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
 	if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe(%d) over fabric %d: %+v, %v", seconds, idx, resp, err)
 	}
@@ -302,7 +304,7 @@ func (r *rowRig) armOver(ctx context.Context, t *testing.T, idx datatype.FabricI
 // fabric idx in the armed fail-safe, with a NOC for nodeID.
 func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID) core.NOCResponse {
 	t.Helper()
-	fabCtx := im.WithFabricFilter(ctx, true, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	pub := issueCSRPendingPubKey(fabCtx, t, r.oc, true)
 	noc := buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, nodeID)
 	resp, err := r.oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: noc})
@@ -315,7 +317,7 @@ func (r *rowRig) updateNOC(ctx context.Context, t *testing.T, idx datatype.Fabri
 // restartRow is the node coming back up on what the store holds.
 func restartRow(t *testing.T, st core.StoreFacade) *core.OperationalCredentials {
 	t.Helper()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials after the restart: %v", err)
 	}
@@ -347,7 +349,7 @@ func TestRow_RemovingAnotherFabricKeepsThePendingUpdate(t *testing.T) {
 	for name, open := range rowBackings {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(open(t))
 			r := newRowRig(t, st, nil)
 			first, firstRoot := r.commission(ctx, t)
@@ -379,7 +381,7 @@ func TestRow_RemovingAnotherFabricKeepsThePendingUpdate(t *testing.T) {
 // the fabric added last in this run, and its AddNOC succeeds.
 func TestRow_RemovingAnotherFabricKeepsThePendingCSR(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	r.commission(ctx, t)
@@ -410,7 +412,7 @@ func TestRow_FailedUpdateNOCWritesNothing(t *testing.T) {
 	for name, open := range rowBackings {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(open(t))
 			r := newRowRig(t, st, nil)
 			idx, rootPriv := r.commission(ctx, t)
@@ -445,7 +447,7 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 	for name, open := range rowBackings {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			st := newRowStore(open(t))
 			r := newRowRig(t, st, nil)
 			if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
@@ -494,11 +496,11 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 // rollback erase the fabric's VID verification statement.
 func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := overPASE(context.Background())
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	idx, rootPriv := r.commission(ctx, t)
-	fabCtx := im.WithFabricFilter(ctx, true, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	statement := bytes.Repeat([]byte{0x5A}, 85)
 	if _, err := r.oc.MatterInvoke(fabCtx, 0x0C, opcredsdef.SetVidVerificationStatementRequest{VidVerificationStatement: new(statement)}); err != nil {
 		t.Fatalf("SetVIDVerificationStatement: %v", err)
@@ -510,7 +512,7 @@ func TestRow_UpdateNOCKeepsTheVIDDataOnAReadError(t *testing.T) {
 	_ = r.updateNOC(ctx, t, idx, rootPriv, oldNode+1) // answered OK or not: the disarm restores either way
 	st.setFault(nil)
 	r.armOver(ctx, t, idx, 0)
-	v, _ := r.oc.MatterReadFiltered(fabCtx, 0x0001)
+	v, _ := r.oc.MatterRead(fabCtx, 0x0001)
 	fabrics, _ := v.([]core.FabricDescriptorStruct)
 	if len(fabrics) != 1 || !bytes.Equal(fabrics[0].VidVerificationStatement, statement) {
 		t.Fatalf("Fabrics after the rolled-back UpdateNOC = %+v; want the VID statement kept", fabrics)
@@ -528,7 +530,7 @@ func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 		for _, writes := range []int{0, 1} {
 			t.Run(fmt.Sprintf("%s/%d-writes", name, writes), func(t *testing.T) {
 				t.Parallel()
-				ctx := context.Background()
+				ctx := overPASE(context.Background())
 				st := newRowStore(open(t))
 				r := newRowRig(t, st, nil)
 				idx, _ := r.commission(ctx, t)
@@ -539,7 +541,7 @@ func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 				statement := bytes.Repeat([]byte{0x5A}, 85)
 				vendor := before.VendorID + 1
 				st.crashAfterWrites(writes)
-				_, err = r.oc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x0C, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(vendor), VidVerificationStatement: new(statement)})
+				_, err = r.oc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x0C, opcredsdef.SetVidVerificationStatementRequest{VendorId: new(vendor), VidVerificationStatement: new(statement)})
 				st.crashAfterWrites(-1)
 				after, gerr := st.GetFabric(ctx, idx)
 				if gerr != nil {
@@ -562,9 +564,9 @@ func TestRow_SetVIDVerificationStatementWritesBothOrNeither(t *testing.T) {
 // full table, an AddNOC whose fabric list read fails installs nothing.
 func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 1, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 1, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,7 +591,7 @@ func TestRow_AddNOCFailsWhenTheFabricListCannotBeRead(t *testing.T) {
 // lands, reports it once.
 func TestRow_ExpiryReportsARemovalWhenItLands(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
@@ -626,7 +628,7 @@ func TestRow_ExpiryReportsARemovalWhenItLands(t *testing.T) {
 // administrator's ArmFailSafe is not answered BusyWithOtherAdmin.
 func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
@@ -639,7 +641,7 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 1 {
 		t.Fatalf("%d fabrics after the failed rollback, want the 1 it could not remove", len(fabrics))
 	}
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
 	if err == nil && resp.(core.ArmFailSafeResponse).ErrorCode == core.CommissioningErrorOK {
 		t.Errorf("ArmFailSafe over fabric %d answered OK although its rollback removed that fabric", idx)
 	}
@@ -656,6 +658,78 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 	r.armOver(ctx, t, idx+1, 0)
 }
 
+// TestRow_RefusedArmLeavesThePendingRow is fact-w10 M1 (fix round of
+// PR 2): an ArmFailSafe is judged before a new fail-safe context starts,
+// as matter.js judges it before it builds the context. An AddNOC's fabric
+// whose rollback failed stays pending; while a commissioning window is
+// open, a CASE arm — from another fabric's session or from that fabric's
+// own — is answered BusyWithOtherAdmin and runs no FailSafeStarting: the
+// row stays pending and no fabric removal is reported. Once the window is
+// closed, the arm from the fabric's own session rolls the row back and
+// arms nothing (R2-P2-dr-noc-04, unchanged).
+func TestRow_RefusedArmLeavesThePendingRow(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	st := newRowStore(memstore.New())
+	r := newRowRig(t, st, nil)
+	var windowOpen atomic.Bool
+	r.gc.SetIsCommissioningWindowOpenForTest(windowOpen.Load)
+	var starts atomic.Int32
+	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, r.oc)
+	st.setFault(failOn("RemoveFabric", "RollbackFabric"))
+	r.armOver(ctx, t, idx, 0) // the fail-safe ends; its rollback fails
+	st.setFault(nil)
+	pending := func(when string) {
+		t.Helper()
+		fabrics, _ := st.ListFabrics(ctx)
+		if len(fabrics) != 1 || fabrics[0].Pending == mstore.FabricCommitted {
+			t.Fatalf("%s: fabrics = %+v, want fabric %d still pending", when, fabrics, idx)
+		}
+		if n := r.removed.Load(); n != 0 {
+			t.Fatalf("%s: the fabric-removed hook fired %d time(s)", when, n)
+		}
+	}
+	pending("after the failed rollback")
+	windowOpen.Store(true)
+	r.gc.SetOnFailSafeStartingForTest(func(ctx context.Context) []datatype.FabricIndex {
+		starts.Add(1)
+		return r.oc.PrepareFreshFailSafe(ctx)
+	})
+	for _, c := range []struct {
+		name   string
+		fabric datatype.FabricIndex
+	}{
+		{"another fabric's session", idx + 1},
+		{"the pending fabric's own session", idx},
+	} {
+		resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: c.fabric, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorBusyWithOtherAdmin {
+			t.Fatalf("%s: ArmFailSafe while a window is open = %+v, %v; want BusyWithOtherAdmin", c.name, resp, err)
+		}
+		pending(c.name)
+		if n := starts.Load(); n != 0 {
+			t.Fatalf("%s: the refused arm ran FailSafeStarting %d time(s)", c.name, n)
+		}
+		if fabric, armed := r.gc.FailSafeFabric(); armed {
+			t.Fatalf("%s: fail-safe armed for fabric %d after a refused arm", c.name, fabric)
+		}
+	}
+	windowOpen.Store(false)
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+	if !errors.Is(err, core.ErrGencommArmFabricUnsettled) {
+		t.Errorf("ArmFailSafe over fabric %d whose start removed that fabric = %+v, %v; want FAILURE (errGencommArmFabricUnsettled)", idx, resp, err)
+	}
+	if n := starts.Load(); n != 1 {
+		t.Errorf("the arm with no window open ran FailSafeStarting %d time(s), want once", n)
+	}
+	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
+		t.Fatalf("%d fabrics after the arm with no window open, want the pending one rolled back", len(fabrics))
+	}
+}
+
 // TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle is
 // R2-P2-rr-dev-01: an AddNOC's fabric whose rollback failed at the
 // fail-safe's end, and fails again at the fresh start, keeps its row
@@ -664,7 +738,7 @@ func TestRow_FreshArmDoesNotArmForTheFabricItRollsBack(t *testing.T) {
 // fabric is committed that the next start removes.
 func TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
@@ -673,7 +747,7 @@ func TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle(t *testing.T) {
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
 	st.setFault(failOn("RemoveFabric", "RollbackFabric"))
 	r.armOver(ctx, t, idx, 0) // the fail-safe ends; its rollback fails
-	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
+	resp, err := r.gc.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true}), 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 300})
 	if err == nil && resp.(core.ArmFailSafeResponse).ErrorCode == core.CommissioningErrorOK {
 		t.Errorf("ArmFailSafe over fabric %d answered OK although its row stays pending", idx)
 	}
@@ -698,7 +772,7 @@ func TestRow_FreshArmRefusesTheFabricWhoseRowItCouldNotSettle(t *testing.T) {
 // fabric, or answers FAILURE.
 func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, nil)
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
@@ -707,7 +781,7 @@ func TestRow_CommissioningCompleteCommitsTheRowOfItsFabric(t *testing.T) {
 	_, _, idx := commissionTestFabric(ctx, t, r.oc)
 	st.setFault(failOn("RemoveFabric", "RollbackFabric", "CommitFabric"))
 	r.armOver(ctx, t, idx, 0) // the fail-safe ends; its rollback fails
-	if err := r.gc.ArmFailSafeFor(ctx, 60, idx); err != nil {
+	if err := r.gc.Ctl().ArmFailSafeFor(ctx, 60, idx); err != nil {
 		t.Fatalf("ArmFailSafeFor(%d): %v", idx, err)
 	}
 	if r.commissioningComplete(ctx, t, idx) {
@@ -747,7 +821,7 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := overPASE(context.Background())
 			st := newRowStore(memstore.New())
 			r := newRowRig(t, st, nil)
 			first, firstRoot := r.commission(ctx, t)
@@ -773,7 +847,7 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 			if c.ownFabric {
 				arming = first
 			}
-			armCtx := core.WithInvokeSessionID(im.WithFabricFilter(ctx, true, arming), armingSession)
+			armCtx := core.WithInvokeSessionID(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: arming, FabricFiltered: true}), armingSession)
 			if _, err := r.gc.MatterInvoke(armCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 				t.Fatalf("ArmFailSafe over fabric %d: %v", arming, err)
 			}
@@ -793,7 +867,7 @@ func TestRow_FreshStartReportsAnotherFabricsUpdateWithoutTheArmingSession(t *tes
 // fail-safe's end reverts it.
 func TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newRowStore(memstore.New())
 	r := newRowRig(t, st, &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1})
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
@@ -821,7 +895,7 @@ func TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric(t *testing.T) {
 // wireFailSafeRig is node/root.go's wiring of the two clusters' fail-safe
 // hooks.
 func wireFailSafeRig(gc *core.GeneralCommissioning, oc *core.OperationalCredentials) {
-	gc.SetOnFailSafeStarting(oc.PrepareFreshFailSafe)
+	gc.SetOnFailSafeStartingForTest(oc.PrepareFreshFailSafe)
 	gc.SetOnFailSafeExpiredForTest(oc.OnFailSafeExpiry)
-	gc.SetFailSafeCommit(oc.CommitFailSafe)
+	gc.SetFailSafeCommitForTest(oc.CommitFailSafe)
 }

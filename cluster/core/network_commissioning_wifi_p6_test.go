@@ -32,17 +32,17 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		}
 		w.Start(t.Context())
 		armed.Store(true)
-		if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
+		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
 		w.OnCommissioningComplete(t.Context())
-		if _, err := w.MatterInvoke(t.Context(), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("new"), Credentials: []byte("secret12")}); err != nil {
+		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("new"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
 		answered := make(chan struct{})
 		go func() {
 			defer close(answered)
-			_, _ = w.MatterInvoke(t.Context(), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("new")})
+			_, _ = w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE}), netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("new")})
 		}()
 		if got := awaitStarted(t, d); got != "new" {
 			t.Fatalf("the command joined %q, want new", got)
@@ -88,7 +88,7 @@ func TestWiFiDriverCallsAreBoundedByTheAdvertisedTimes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 		scanned := make(chan error, 1)
 		go func() {
 			_, err := w.MatterInvoke(ctx, netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{})

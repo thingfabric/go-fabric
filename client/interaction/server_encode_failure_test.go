@@ -8,6 +8,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -23,20 +25,20 @@ func (openStructValue) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.StartStruc
 // fails.
 type failingValueDispatcher struct{ *fakeDispatcher }
 
-func (d failingValueDispatcher) Read(ctx context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d failingValueDispatcher) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	if p.Cluster == servedCluster && p.Attribute == 30 {
 		return []im.ReadResult{{Path: p, Value: im.AttributeValue{Value: openStructValue{}}, DataVersion: 7}}
 	}
-	return d.fakeDispatcher.Read(ctx, p)
+	return d.fakeDispatcher.Read(ctx, subject, p)
 }
 
-func (d failingValueDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, f any) im.InvokeResult {
+func (d failingValueDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	if p.Cluster == servedCluster && p.Command == 30 {
 		resp := p
 		resp.Command = 0x80
 		return im.InvokeResult{Path: resp, Response: openStructValue{}}
 	}
-	return d.fakeDispatcher.Invoke(ctx, p, f)
+	return d.fakeDispatcher.Invoke(ctx, subject, p, f)
 }
 
 // TestServeValueThatCannotBeEncoded (#625): the client stack's served

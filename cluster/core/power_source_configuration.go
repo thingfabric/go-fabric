@@ -41,10 +41,20 @@ type PowerSourceConfiguration struct {
 	provider func() []datatype.EndpointNumber
 }
 
+// PowerSourceConfigurationConfig is a PowerSourceConfiguration server's
+// configuration.
+type PowerSourceConfigurationConfig struct {
+	// Sources holds the PowerSource endpoint ids in priority order (the
+	// first is the most preferred); entries past the sixth are dropped.
+	// [PowerSourceConfiguration.SetSourcesProvider] answers it instead
+	// once the topology is known.
+	Sources []datatype.EndpointNumber
+}
+
 // NewPowerSourceConfiguration builds the server with Sources holding
-// sources, the PowerSource endpoint ids in priority order (the first is
-// the most preferred); entries past the sixth are dropped.
-func NewPowerSourceConfiguration(sources []datatype.EndpointNumber) (*PowerSourceConfiguration, error) {
+// cfg.Sources.
+func NewPowerSourceConfiguration(cfg PowerSourceConfigurationConfig) (*PowerSourceConfiguration, error) {
+	sources := cfg.Sources
 	p := &PowerSourceConfiguration{}
 	srv, err := specserver.New(pscfgdef.Definition, specserver.Selection{}, specserver.Config{
 		Source: pscfgSource{p},

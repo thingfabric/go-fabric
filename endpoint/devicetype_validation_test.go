@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -436,35 +436,40 @@ type dtServer struct {
 	events   []datatype.EventID
 }
 
-func (s dtServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
-func (s dtServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	if attrID == cluster.AttrGlobalFeatureMap && s.features != nil {
+func (s dtServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if attrID == spec.AttrFeatureMap && s.features != nil {
 		return s.features, true
 	}
 	return nil, false
 }
 
-func (dtServer) MatterWrite(context.Context, datatype.AttributeID, any) error       { return nil }
+func (dtServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
 func (dtServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (s dtServer) MatterReportable() []datatype.AttributeID { return s.attrs }
-
-func (s dtServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
-
-func (s dtServer) MatterAcceptedCommands() []datatype.CommandID { return s.cmds }
-func (dtServer) MatterGeneratedCommands() []datatype.CommandID  { return nil }
-func (s dtServer) MatterEvents() []datatype.EventID             { return s.events }
+// MatterDescribe implements [contract.ClusterServer].
+func (s dtServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:                datatype.ClusterID(s.id),
+		Attributes:        s.attrs,
+		AcceptedCommands:  s.cmds,
+		GeneratedCommands: nil,
+		Events:            s.events,
+		Reportable:        s.attrs,
+	}
+}
 
 // listedServer answers its AttributeList itself, in a shape the facts
 // cannot read.
 type listedServer struct{ dtServer }
 
-func (s listedServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	if attrID == cluster.AttrGlobalAttributeList {
+func (s listedServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if attrID == spec.AttrAttributeList {
 		return "not a list", true
 	}
-	return s.dtServer.MatterRead(attrID)
+	return s.dtServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...datatype.DeviceTypeID) *mattercore.Descriptor {
@@ -473,7 +478,7 @@ func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...da
 	for _, id := range deviceTypes {
 		dts = append(dts, descdef.DeviceTypeStruct{DeviceType: id, Revision: 1})
 	}
-	d, err := mattercore.NewDescriptor(dts, nil, clients, nil)
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: dts, ClientList: clients})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -538,7 +543,7 @@ func TestTopologyFacts(t *testing.T) {
 			t.Errorf("features of 0x%04X = %v, want %v", cl, got, want)
 		}
 	}
-	if !f.supports(0, clOnOff, schema.RequirementAttribute, 0x4000) || !f.supports(0, clOnOff, schema.RequirementAttribute, uint32(cluster.AttrGlobalFeatureMap)) ||
+	if !f.supports(0, clOnOff, schema.RequirementAttribute, 0x4000) || !f.supports(0, clOnOff, schema.RequirementAttribute, uint32(spec.AttrFeatureMap)) ||
 		!f.supports(0, clOnOff, schema.RequirementCommand, 0x40) || !f.supports(0, clOnOff, schema.RequirementEvent, 1) ||
 		f.supports(0, clOnOff, schema.RequirementFeature, 0) || f.supports(0, 0x9999, schema.RequirementAttribute, 0) ||
 		f.supports(0, clIdentify, schema.RequirementAttribute, 0) {

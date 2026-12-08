@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -43,7 +45,7 @@ func (l *laterHost) SetOnLevel(context.Context, *uint8) error {
 // not to a write of Options or OnLevel.
 func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range []struct {
 		name          string
 		attr          datatype.AttributeID
@@ -56,7 +58,7 @@ func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterHost{fakeHost: &fakeHost{level: 50, levelKnown: true, onLevel: 100, onKnown: true}}
-			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host, Features: lvldef.FeatureOnOff}))
 			e := serve(t, srv)
 			v0 := e.version()
 			if changed, err := e.write(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || e.version() != v0 {

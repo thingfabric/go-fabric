@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -28,7 +30,7 @@ import (
 // db021da0) and holds an equal value — a list deep-equal to the one held
 // included — as no change (:1479). A list ADD always changes the list. A
 // host server that does not say whether a write changed anything
-// (contract.ChangeReportingWriter) advances the version with every
+// (contract.ClusterServer.MatterWrite) advances the version with every
 // successful write, as before.
 func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	t.Parallel()
@@ -83,7 +85,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no DataVersion", s.name)
 		}
-		out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: s.writes})
+		out := im.HandleWrite(caseCtx(false), d, contract.SubjectOf(caseCtx(false)), im.WriteRequest{Writes: s.writes})
 		resp := out.Response
 		if len(resp.Responses) != len(s.writes) {
 			t.Fatalf("%s: %+v", s.name, resp.Responses)

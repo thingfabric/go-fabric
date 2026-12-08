@@ -38,8 +38,8 @@ func lockUser(index uint16, creator, modifier uint8, creds ...store.DoorLockCred
 
 // fabricRecords is a lock whose users and credentials were created and
 // changed by the pair's fabric and by removedFabric, persisted in memory.
-func fabricRecords(auth *memoryAuth) func(*lock.DoorLockConfig) {
-	return func(c *lock.DoorLockConfig) {
+func fabricRecords(auth *memoryAuth) func(*lock.Config) {
+	return func(c *lock.Config) {
 		pin2 := store.DoorLockCredentialRef{Type: uint8(lockdef.CredentialTypePin), Index: 2}
 		available := lockUser(4, removedFabric, removedFabric)
 		available.UserStatus = uint8(lockdef.UserStatusAvailable)
@@ -78,7 +78,7 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 	auth := newMemoryAuth()
 	srv, _ := newLocal(t, fabricRecords(auth))
 	ctx := withPairFabric()
-	removed := im.WithFabricFilter(context.Background(), false, removedFabric)
+	removed := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: removedFabric})
 
 	fs, ok := any(srv).(contract.FabricScopedState)
 	if !ok {

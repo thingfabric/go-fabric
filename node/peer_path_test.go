@@ -17,7 +17,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -49,7 +48,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 	t.Helper()
 	holdSite(t)
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: slog.New(slog.DiscardHandler)})
-	cam, err := device.NewCamera(device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
+	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +58,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 		}
 	}}})
 	stack := &requestorStack{}
-	ctl, err := device.NewCameraController(device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +109,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 func (cp *cameraPeers) requestorOpens(ctx context.Context, t *testing.T, tr route.Transport) {
 	t.Helper()
 	err := cp.site.Run(ctx, func(ctx context.Context) error {
-		pr, err := cp.ctl.Node().Peers().For(handshake.PeerAddress{FabricIndex: cp.ctlFabric.FabricIndex, NodeID: cp.camFabric.NodeID})
+		pr, err := cp.ctl.Node().Peers().For(exchange.PeerAddress{FabricIndex: cp.ctlFabric.FabricIndex, NodeID: cp.camFabric.NodeID})
 		if err != nil {
 			return err
 		}

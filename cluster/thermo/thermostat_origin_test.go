@@ -25,10 +25,10 @@ import (
 func TestThermostatOrigins(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features |= thermo.ThermostatFeatureOCC
+	cfg.Features |= tdef.FeatureOccupancy
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		return thermo.NewThermostatServer(cfg)
+		return mustServer(thermo.NewThermostat(cfg))
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()

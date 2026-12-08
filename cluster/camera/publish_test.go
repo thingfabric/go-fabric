@@ -9,6 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
@@ -28,7 +31,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.MaxPresets = 2 })
 	at := avdef.MPTZStruct{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}
 	three := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: at}, {PresetId: 2, Name: "b", Settings: at}, {PresetId: 3, Name: "c", Settings: at}}
-	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("3 presets with MaxPresets 2: %v, want ErrInvalidValue", err)
 	}
 	if n := len(a.Presets()); n != 0 {
@@ -39,7 +42,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	}
 	// Full is full: with MaxPresets presets held a save under a new id
 	// is RESOURCE_EXHAUSTED.
-	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: three[:2]}); err != nil {
+	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: three[:2]}); err != nil {
 		t.Fatal(err)
 	}
 	if err := invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "c"}); statusOf(err) != im.StatusResourceExhausted {
@@ -75,7 +78,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 
 	a := newAvSettings(t)
 	pan := int16(5)
-	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: avdef.MPTZStruct{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
+	if err := a.SetAttributes(specbase.Values{avdef.AttrMptzPresets: []avdef.MPTZPresetStruct{{PresetId: 1, Name: "a", Settings: avdef.MPTZStruct{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
 		t.Fatal(err)
 	}
 	pan = 6
@@ -100,7 +103,7 @@ func TestAvSettingsHostChangesAreAllOrNothing(t *testing.T) {
 	a := newAvSettings(t)
 	panMin := readAv[int16](t, a, avdef.AttrPanMin)
 	bad := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(5))}}}
-	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
+	if err := a.SetAttributes(specbase.Values{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
 		t.Fatal("a preset without Tilt stored under MTILT")
 	}
 	if got := readAv[int16](t, a, avdef.AttrPanMin); got != panMin {
@@ -187,11 +190,11 @@ func TestProviderEndsTheSessionItCouldNotStore(t *testing.T) {
 }
 
 func readList[T spec.Encodable](t *testing.T, srv interface {
-	MatterRead(datatype.AttributeID) (any, bool)
+	MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 }, attrID datatype.AttributeID,
 ) spec.List[T] {
 	t.Helper()
-	v, ok := srv.MatterRead(attrID)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}

@@ -10,7 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -32,7 +32,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 			written = append(written, string(key.(endpoint.StringKey))+"="+label)
 		}),
 	}
-	store := endpointtest.NewFakeStore()
+	store := memstore.New()
 	a, err := endpoint.New(store, cfg, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 	}
 	label := func(d *endpoint.TopologyDispatcher, ep datatype.EndpointNumber) any {
 		t.Helper()
-		res := d.Read(context.Background(), im.ConcreteAttributePath{
+		res := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: 0x0039, Attribute: 0x0005,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		})
@@ -62,7 +62,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 	if got := label(d, ep); got != "Flow Meter" {
 		t.Fatalf("initial NodeLabel %v", got)
 	}
-	res := d.Write(context.Background(), im.ConcreteAttributePath{
+	res := d.Write(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: ep, Cluster: 0x0039, Attribute: 0x0005,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}, im.AttributeValue{Value: "Garden"})

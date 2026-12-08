@@ -196,7 +196,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 		err = site.Run(ctx, func(ctx context.Context) error {
 			if x == nil {
 				var err error
-				if x, err = fabrictestseam.Interaction(p).Provider().InitiateExchange(ctx, interaction.ExchangeOptions{}); err != nil {
+				if x, err = fabrictestseam.PairOf(p).Interaction().Provider().InitiateExchange(ctx, interaction.ExchangeOptions{}); err != nil {
 					return err
 				}
 			}

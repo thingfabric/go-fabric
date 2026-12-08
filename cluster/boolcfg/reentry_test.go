@@ -13,6 +13,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -49,7 +50,7 @@ func newSetterServer(t *testing.T, d *setterDelegate) *boolcfg.Server {
 	srv, err := boolcfg.New(boolcfg.Config{
 		Features: def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress |
 			def.FeatureSensitivityLevel,
-		Optional:                   boolcfg.OptionalAlarmsEnabled | boolcfg.OptionalSensorFault,
+		Attributes:                 []datatype.AttributeID{def.AttrAlarmsEnabled, def.AttrSensorFault},
 		SupportedSensitivityLevels: 3,
 		AlarmsSupported:            def.AlarmModeVisual | def.AlarmModeAudible,
 		AlarmsEnabled:              def.AlarmModeVisual | def.AlarmModeAudible,
@@ -102,7 +103,7 @@ func TestDelegateSetterListenerCommandCompletes(t *testing.T) {
 						def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual | def.AlarmModeAudible})
 				})
 				start := time.Now()
-				_, err := srv.MatterInvoke(context.Background(), def.CmdEnableDisableAlarm,
+				_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), def.CmdEnableDisableAlarm,
 					def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual})
 				if err != nil {
 					t.Fatalf("outer EnableDisableAlarm: %v", err)
@@ -139,7 +140,7 @@ func TestSuppressAlarmOutsideSupportedAnswersWhileACommandRuns(t *testing.T) {
 		}
 		doneA := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterInvoke(context.Background(), def.CmdSuppressAlarm,
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), def.CmdSuppressAlarm,
 				def.SuppressAlarmRequest{AlarmsToSuppress: def.AlarmModeVisual})
 			doneA <- err
 		}()

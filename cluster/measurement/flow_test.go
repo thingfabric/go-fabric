@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -44,8 +44,8 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv := NewFlowServer(flowSrc{value: tc.m3h, observed: true})
-			got, ok := srv.MatterRead(attrMeasuredValue)
+			srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: tc.m3h, observed: true}}))
+			got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 			if !ok {
 				t.Fatal("MeasuredValue ok = false")
 			}
@@ -59,10 +59,10 @@ func TestFlowServerMeasuredValueScalesAndClamps(t *testing.T) {
 func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 	t.Parallel()
 	for name, srv := range map[string]*FlowServer{
-		"unobserved": NewFlowServer(flowSrc{value: 3, observed: false}),
-		"nil source": NewFlowServer(nil),
+		"unobserved": mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 3, observed: false}})),
+		"nil source": mustServer(NewFlow(FlowConfig{Source: nil})),
 	} {
-		got, ok := srv.MatterRead(attrMeasuredValue)
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 		if !ok || got != nil {
 			t.Errorf("%s: MeasuredValue = (%v, %v), want (nil, true)", name, got, ok)
 		}
@@ -71,28 +71,28 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 
 func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	t.Parallel()
-	srv := NewFlowServer(flowSrc{value: 1, observed: true})
+	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
 	want := map[datatype.AttributeID]any{
-		attrMinMeasuredValue:              uint16(0),
-		attrMaxMeasuredValue:              uint16(65534),
-		attrTolerance:                     uint16(0),
-		cluster.AttrGlobalFeatureMap:      uint32(0),
-		cluster.AttrGlobalClusterRevision: FlowRevision(),
+		attrMinMeasuredValue:     uint16(0),
+		attrMaxMeasuredValue:     uint16(65534),
+		attrTolerance:            uint16(0),
+		spec.AttrFeatureMap:      uint32(0),
+		spec.AttrClusterRevision: FlowRevision(),
 	}
 	for id, w := range want {
-		got, ok := srv.MatterRead(id)
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v, %v), want (%v, true)", id, got, ok, w)
 		}
 	}
-	if _, ok := srv.MatterRead(0x0004); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); ok {
 		t.Error("MatterRead(0x0004) ok = true for an attribute the cluster does not define")
 	}
-	if srv.MatterClusterID() != flowdef.ClusterID {
-		t.Errorf("MatterClusterID = 0x%04X", srv.MatterClusterID())
+	if srv.MatterDescribe().ID != flowdef.ClusterID {
+		t.Errorf("description ID = 0x%04X", srv.MatterDescribe().ID)
 	}
-	if !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{attrMeasuredValue}) {
-		t.Errorf("MatterReportable = %v", srv.MatterReportable())
+	if !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{attrMeasuredValue}) {
+		t.Errorf("description Reportable = %v", srv.MatterDescribe().Reportable)
 	}
 	if srv.MatterDataVersion() == 0 {
 		t.Error("MatterDataVersion = 0; a DataVersion of zero is reserved")
@@ -101,11 +101,11 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 
 func TestFlowServerIsReadOnlyAndCommandless(t *testing.T) {
 	t.Parallel()
-	srv := NewFlowServer(flowSrc{})
-	if err := srv.MatterWrite(context.Background(), attrMeasuredValue, uint64(1)); !errors.Is(err, errReadOnly) {
+	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{}}))
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue, uint64(1)); !errors.Is(err, errReadOnly) {
 		t.Errorf("MatterWrite err = %v, want errReadOnly", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), 0, nil); !errors.Is(err, errNoCommands) {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); !errors.Is(err, errNoCommands) {
 		t.Errorf("MatterInvoke err = %v, want errNoCommands", err)
 	}
 }

@@ -4,11 +4,13 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -18,7 +20,12 @@ type illegalIDServer struct {
 	attrs []datatype.AttributeID
 }
 
-func (l *illegalIDServer) MatterAttributes() []datatype.AttributeID { return l.attrs }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *illegalIDServer) MatterDescribe() contract.ClusterDescription {
+	d := l.hostServer.MatterDescribe()
+	d.Attributes = l.attrs
+	return d
+}
 
 // TestValidatedElementsHostedParityMatterJS ports matter.js
 // packages/node/test/behavior/cluster/ValidatedElementsTest.ts:655-668 at
@@ -30,7 +37,7 @@ func (l *illegalIDServer) MatterAttributes() []datatype.AttributeID { return l.a
 func TestValidatedElementsHostedParityMatterJS(t *testing.T) {
 	t.Parallel()
 	illegal := &illegalIDServer{hostServer: hostServer{id: 0xFFF1_FC01}, attrs: []datatype.AttributeID{0x0000, 0xFFF1_5000}}
-	_, err := NewOnOffLight(testOptions("lamp"), HostServer(illegal))
+	_, err := NewOnOffLight(context.Background(), testOptions("lamp"), HostServer(illegal))
 	if !errors.Is(err, ErrConfiguration) || !errors.Is(err, spec.ErrIllegalID) {
 		t.Fatalf("err = %v, want ErrConfiguration wrapping spec.ErrIllegalID", err)
 	}
@@ -38,10 +45,10 @@ func TestValidatedElementsHostedParityMatterJS(t *testing.T) {
 		t.Errorf("%q does not name the attribute", err)
 	}
 	legal := &illegalIDServer{hostServer: hostServer{id: 0xFFF1_FC01}, attrs: []datatype.AttributeID{0x0000, 0xFFF1_4FFF}}
-	if _, err := NewOnOffLight(testOptions("lamp"), HostServer(legal)); err != nil {
+	if _, err := NewOnOffLight(context.Background(), testOptions("lamp"), HostServer(legal)); err != nil {
 		t.Errorf("legal ids refused: %v", err)
 	}
-	if _, err := NewOnOffLight(testOptions("lamp"), HostServer(&hostServer{id: 0xFFF1_0001})); !errors.Is(err, spec.ErrIllegalID) {
+	if _, err := NewOnOffLight(context.Background(), testOptions("lamp"), HostServer(&hostServer{id: 0xFFF1_0001})); !errors.Is(err, spec.ErrIllegalID) {
 		t.Errorf("illegal cluster id: %v, want spec.ErrIllegalID", err)
 	}
 }

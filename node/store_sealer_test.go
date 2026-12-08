@@ -30,7 +30,7 @@ func TestStoreSealerSealsTheBuiltStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := minimalConfig(db)
-	cfg.Store.Sealer = sealer
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Sealer = sealer })
 	n := newNode(t, cfg)
 	const sealedKey = "netcomm.wifi.networks" // a sealed setting (store/seal.go isSealedSetting)
 	if err := n.Store().SetSetting(ctx, sealedKey, "[]"); err != nil {
@@ -53,7 +53,7 @@ func TestStoreSealerSealsTheBuiltStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrong := minimalConfig(db)
-	wrong.Store.Sealer = other
+	wrong.Store = withStore(wrong.Store, func(f *storeFields) { f.Sealer = other })
 	if m, err := node.New(ctx, wrong); !errors.Is(err, store.ErrUnseal) {
 		if m != nil {
 			_ = m.Stop(context.Background())
@@ -62,8 +62,8 @@ func TestStoreSealerSealsTheBuiltStore(t *testing.T) {
 	}
 
 	bad := minimalConfig(nil)
-	bad.Store = node.Store{DB: db, Credentials: store.New(db), Sealer: sealer}
-	if err := bad.Validate(); !errors.Is(err, node.ErrInvalidConfig) || !strings.Contains(err.Error(), "Store.Sealer") {
+	bad.Store = node.StoreDB{DB: db, Credentials: store.New(db), Sealer: sealer}
+	if err := bad.Validate(); !errors.Is(err, node.ErrInvalidConfig) || !strings.Contains(err.Error(), "StoreDB.Sealer") {
 		t.Errorf("Sealer beside Credentials: %v, want ErrInvalidConfig", err)
 	}
 }

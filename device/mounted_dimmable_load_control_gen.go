@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -84,8 +85,8 @@ type MountedDimmableLoadControl struct{ *Device }
 // NewMountedDimmableLoadControl returns a MountedDimmableLoadControl device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type MountedDimmableLoadControlID (see [New]).
-func NewMountedDimmableLoadControl(opts Options, decls ...Declaration) (*MountedDimmableLoadControl, error) {
-	d, err := FromSpec(Spec{Type: MountedDimmableLoadControlID, Options: opts, Declarations: decls})
+func NewMountedDimmableLoadControl(ctx context.Context, opts Options, decls ...Declaration) (*MountedDimmableLoadControl, error) {
+	d, err := FromSpec(ctx, Spec{Type: MountedDimmableLoadControlID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

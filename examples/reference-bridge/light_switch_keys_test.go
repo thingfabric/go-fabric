@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
@@ -61,7 +63,7 @@ func TestLightSwitchEntryKeys(t *testing.T) {
 // manager, and sends to no resolution of a kind it does not know.
 func TestLightSwitchSendRefusals(t *testing.T) {
 	t.Parallel()
-	sw, err := newDemoLightSwitch(newFleet(), slog.New(slog.DiscardHandler))
+	sw, err := newDemoLightSwitch(t.Context(), newFleet(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,9 +86,9 @@ func TestLightSwitchSendRefusals(t *testing.T) {
 		t.Fatal("the switch serves no Binding")
 	}
 	b.SetFabricSource(endpointtest.EveryFabric) // the node hands the store's list (decision 158)
-	fabricCtx := im.WithFabricFilter(ctx, true, 1)
+	fabricCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	entry := mattercore.TargetStruct{Node: 0x99, Endpoint: 1, FabricIndex: 1}
-	if err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []mattercore.TargetStruct{entry}); err != nil {
+	if _, err := b.MatterWrite(im.WithListAppendWrite(fabricCtx), bindingdef.AttrBinding, []mattercore.TargetStruct{entry}); err != nil {
 		t.Fatal(err)
 	}
 	sw.mu.Lock()

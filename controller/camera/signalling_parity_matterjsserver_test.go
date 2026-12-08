@@ -57,14 +57,14 @@ func TestSignallingHoldParityMatterjsServer(t *testing.T) {
 		sess := &Session{box: newMailbox(life, nil)}
 		s.sessions[sessionKey{5, 1, 7}] = sess
 		var elsewhere []wrdef.WebRTCSessionStruct
-		s.cfg.Observer.Signal = func(sig Signal) { elsewhere = append(elsewhere, sig.Session) }
+		s.cfg.Observer.Signal = func(sig controller.CameraSignal) { elsewhere = append(elsewhere, sig.Session) }
 		for _, other := range []wrdef.WebRTCSessionStruct{{Id: 7, PeerNodeId: 6, PeerEndpointId: 1}, {Id: 7, PeerNodeId: 5, PeerEndpointId: 2}, {Id: 8, PeerNodeId: 5, PeerEndpointId: 1}} {
-			s.onSignal(Signal{Kind: controller.CameraSignalICECandidates, Session: other})
+			s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Session: other})
 		}
 		if len(elsewhere) != 3 {
 			t.Fatalf("signals of other sessions reached %d times elsewhere", len(elsewhere))
 		}
-		s.onSignal(Signal{Kind: controller.CameraSignalICECandidates, Session: wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: 5, PeerEndpointId: 1}})
+		s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Session: wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: 5, PeerEndpointId: 1}})
 		if sig := <-sess.Signals(); sig.Session.Id != 7 || len(elsewhere) != 3 {
 			t.Errorf("the session's own signal: %+v", sig)
 		}
@@ -76,8 +76,8 @@ func TestSignallingHoldParityMatterjsServer(t *testing.T) {
 		sess := &Session{box: newMailbox(life, nil)}
 		s.sessions[sessionKey{5, 1, 7}] = sess
 		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: 5, PeerEndpointId: 1}
-		s.onSignal(Signal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "event-1"})
-		s.onSignal(Signal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "event-2"})
+		s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "event-1"})
+		s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "event-2"})
 		got := make([]string, 0, 2)
 		for range 2 {
 			got = append(got, (<-sess.Signals()).SDP)

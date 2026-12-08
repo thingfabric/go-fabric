@@ -58,15 +58,14 @@ func startNodeWith(t *testing.T, adv mdns.Advertiser, listen string, passcode ui
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
-		Network:            node.Network{Listen: listen, PreferIPv4: listen == "127.0.0.1:0"},
-		Advertiser:         adv,
+		Network:            node.Network{Listen: listen, PreferIPv4: listen == "127.0.0.1:0", MDNS: advertising(adv)},
 		Commissioning:      node.Commissioning{Passcode: passcode, Discriminator: discriminator, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric test", ProductName: "commissioner test", NodeLabel: "commissioned node", SerialNumber: "COM-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:  node.Store{DB: db},
+		Store:  node.StoreDB{DB: db},
 		Logger: discard(),
 	})
 	if err != nil {
@@ -151,7 +150,7 @@ func newControllerWith(t *testing.T, names *discovery.Names, listen string, auth
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: discard()})
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: discard()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,12 +306,12 @@ func TestFinalizeCommissioning(t *testing.T) {
 	c := newController(t, discovery.NewNames(newFakeMDNS(), discard()), "127.0.0.1:0")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	var finalized handshake.PeerAddress
+	var finalized exchange.PeerAddress
 	var params *sessionparams.Parameters
 	res, err := c.com.Commission(ctx, Options{
 		Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr},
 		OnAttestationFailure: attestation.Accept(),
-		FinalizeCommissioning: func(_ context.Context, a handshake.PeerAddress, _ *discovery.Device, p *sessionparams.Parameters) error {
+		FinalizeCommissioning: func(_ context.Context, a exchange.PeerAddress, _ *discovery.Device, p *sessionparams.Parameters) error {
 			finalized, params = a, p
 			return nil
 		},
@@ -404,7 +403,7 @@ func TestAcceptedFailedAttestation(t *testing.T) {
 			seen = f
 			return true, "", nil
 		}},
-		FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+		FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 			return nil
 		},
 	})
@@ -465,4 +464,13 @@ func TestCommissionForgetsTheDevice(t *testing.T) {
 	if len(rec.calls) != 1 || rec.calls[0] == nil || *rec.calls[0] != (discovery.CommissionedIdentity{D: nodeDiscriminator, VP: "65521+32769"}) || len(rec.addrs[0]) != 0 {
 		t.Fatalf("forgot %+v at %v, want the device's identity once and no BLE address", rec.calls, rec.addrs)
 	}
+}
+
+// advertising is adv as the node's MDNS: the host's advertiser, or for nil
+// the node's own responder.
+func advertising(adv mdns.Advertiser) node.MDNS {
+	if adv == nil {
+		return nil
+	}
+	return node.MDNSAdvertiser{Advertiser: adv}
 }

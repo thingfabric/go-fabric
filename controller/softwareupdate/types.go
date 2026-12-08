@@ -9,17 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-// Peer is a node's address on our fabric.
-type Peer = exchange.PeerAddress
-
-// Status is an update's status as the provider reports it — matter.js
-// OtaUpdateStatus (OtaProgress.ts:16-25 at db91886c),
-// cluster/core's OTAUpdateStatus.
-type Status = mattercore.OTAUpdateStatus
 
 // ProgressTimeout is how long an update may go without a status change or
 // BDX activity before it counts as stalled — OTA_PROGRESS_TIMEOUT
@@ -92,7 +83,7 @@ type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUp
 
 // PeerUpdate is a node with an update, as [Manager.QueryUpdates] returns it.
 type PeerUpdate struct {
-	Peer Peer
+	Peer exchange.PeerAddress
 	Info SoftwareUpdateInfo
 }
 
@@ -114,14 +105,14 @@ const (
 // PendingUpdate is one entry of [Manager.QueuedUpdates] — PendingUpdateInfo
 // (SoftwareUpdateManager.ts:193-216 at db91886c).
 type PendingUpdate struct {
-	Peer                  Peer
+	Peer                  exchange.PeerAddress
 	VendorID              datatype.VendorID
 	ProductID             uint16
 	TargetSoftwareVersion uint32
 	Status                PendingStatus
 	// LastProgressStatus is the last status the provider reported; nil
 	// before any.
-	LastProgressStatus *Status
+	LastProgressStatus *mattercore.OTAUpdateStatus
 	// LastProgressUpdateTime is when the update last moved; zero while
 	// queued.
 	LastProgressUpdateTime time.Time
@@ -140,9 +131,3 @@ type AvailableDetails struct {
 	Filename        string
 	ConsentRequired bool
 }
-
-// ConsentState is the answer of a [Config].RequestConsent hook.
-type ConsentState = mattercore.OTAConsentState
-
-// QueryImageRequest is a requestor's QueryImage.
-type QueryImageRequest = provdef.QueryImageRequest

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -69,7 +71,11 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 	b := r.dev.br
 	turn := b.enterSessionTurn(r.sid)
 	after := &im.AfterResponse{}
-	ctx := im.WithAfterResponse(im.WithAuthModePASE(core.WithInvokeSessionID(context.Background(), r.sid)), after)
+	ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), r.sid), func() contract.Subject {
+		s := contract.SubjectOf(core.WithInvokeSessionID(context.Background(), r.sid))
+		s.AuthMode = contract.AuthModePASE
+		return s
+	}()), after)
 	if err := r.w.RevokeWindow(ctx); err != nil {
 		t.Fatalf("RevokeWindow: %v", err)
 	}

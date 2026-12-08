@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -187,13 +188,9 @@ type ThreadDirectoryServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterDataVersion             = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterAttributeLister         = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterCommandLister           = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ThreadDirectoryServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ThreadDirectoryServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*ThreadDirectoryServer)(nil)
+	_ contract.ClusterServer           = (*ThreadDirectoryServer)(nil)
+	_ contract.ClusterDataVersion      = (*ThreadDirectoryServer)(nil)
+	_ contract.AttributeChangeNotifier = (*ThreadDirectoryServer)(nil)
 )
 
 // NewThreadDirectory builds a ThreadNetworkDirectory server over the
@@ -345,7 +342,7 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.srv.SetAttributes(changes)
+	return s.srv.SetAttributes(specbase.Values(changes))
 }
 
 // sameNetworks compares a stored ThreadNetworks value with a new list.
@@ -485,7 +482,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	if !exists {
 		s.order = append(s.order, id)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -516,7 +513,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -571,14 +568,15 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 // SetPreferredExtendedPanID sets the preferred network from the host,
 // nil for none, under the write's rule; the store saves it.
 func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(extendedPanID []byte) error {
-	return s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
+	return s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: extendedPanID})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: PreferredExtendedPanID
 // under the write's rule, saved through the store; ThreadNetworks and
 // ThreadNetworkTableSize are the store's ([specserver.ErrNotHeld] for a value
 // other than the one served).
-func (s *ThreadDirectoryServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ThreadDirectoryServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	set := map[datatype.AttributeID]any{}
@@ -616,7 +614,7 @@ func (s *ThreadDirectoryServer) SetAttributes(values map[datatype.AttributeID]an
 	if len(set) == 0 {
 		return nil
 	}
-	if err := s.srv.SetAttributes(set); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(set)); err != nil {
 		undo()
 		return err
 	}
@@ -636,8 +634,8 @@ func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ThreadDirectoryServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *ThreadDirectoryServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite implements [contract.ClusterServer]: PreferredExtendedPanID
@@ -645,32 +643,26 @@ func (s *ThreadDirectoryServer) MatterRead(attrID datatype.AttributeID) (any, bo
 // attribute storage (:150) — a store's error answers FAILURE — then the
 // definition's checks and the host's veto, whose refusal puts the store
 // back; every other attribute is read-only (:97-106).
-func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [ThreadDirectoryServer.MatterWrite] with the generated server's
-// verdict on the value it stores.
-func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+//
+// It names the attributes the generated server's write changed on the value it stores.
+func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != tdir.AttrPreferredExtendedPanId {
-		return s.srv.MatterWriteChanged(ctx, attrID, value)
+		return s.srv.MatterWrite(ctx, attrID, value)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored, err := s.checkPreferredLocked(value)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	undo, err := s.savePreferredLocked(ctx, stored)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, stored)
+	changed, err := s.srv.MatterWrite(ctx, attrID, stored)
 	if err != nil {
 		undo()
-		return false, err
+		return nil, err
 	}
 	return changed, nil
 }
@@ -681,15 +673,21 @@ func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID datatype
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.srv.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.srv.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ThreadDirectoryServer) MatterDescribe() contract.ClusterDescription {
+	d := s.srv.MatterDescribe()
+	return d
 }
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ tdir.Host = (*ThreadDirectoryServer)(nil)
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] ThreadDirectoryServer wraps, whose lifecycle a type assertion on ThreadDirectoryServer
+// would not otherwise find (decision A35).
+func (s *ThreadDirectoryServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] ThreadDirectoryServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *ThreadDirectoryServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

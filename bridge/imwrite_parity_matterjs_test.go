@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -110,27 +111,30 @@ type storeServer struct {
 	write int
 }
 
-func (s *storeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-func (s *storeServer) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *storeServer) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.vals[a]
 	return v, ok
 }
 
-func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) error {
+func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) ([]datatype.AttributeID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.write++
 	s.vals[a] = v
-	return nil
+	return []datatype.AttributeID{a}, nil
 }
 
 func (s *storeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (s *storeServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *storeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
 
 func (s *storeServer) writes() int {
 	s.mu.Lock()
@@ -171,7 +175,7 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 		if got := p.status(); got != im.StatusInvalidAction {
 			t.Fatalf("status %v, want INVALID_ACTION", got)
 		}
-		if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
 			t.Fatalf("OnTime %v after %d writes, want 7 after one", v, srv.writes())
 		}
 	})
@@ -387,7 +391,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 			if !p.silent(300 * time.Millisecond) {
 				t.Error("the bridge answered a suppressed continuation chunk")
 			}
-			if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
 				t.Fatalf("OnTime %v after %d writes, want 5 after one", v, srv.writes())
 			}
 		})
@@ -406,7 +410,7 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 			if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
 				t.Fatalf("chunk 2: reply %+v (ok %t), want a WriteResponse", proto, ok)
 			}
-			if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
 				t.Fatalf("OnTime %v after %d writes, want 9 after two", v, srv.writes())
 			}
 		})
@@ -448,15 +452,19 @@ type countingInvokeServer struct {
 	invokes atomic.Int32
 }
 
-func (s *countingInvokeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
-func (s *countingInvokeServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
-
-func (s *countingInvokeServer) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return nil
+func (s *countingInvokeServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
 }
 
-func (s *countingInvokeServer) MatterReportable() []datatype.AttributeID { return nil }
+func (s *countingInvokeServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *countingInvokeServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id))
+	return d
+}
 
 func (s *countingInvokeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.invokes.Add(1)

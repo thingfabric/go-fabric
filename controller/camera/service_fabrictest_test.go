@@ -143,7 +143,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	video := first.Streams[0]
 
 	// The answer reached the session, narrowed to the offer's directions.
-	if sig := next(t, first.Signals()); sig.Kind != camera.SignalAnswer || !strings.Contains(sig.SDP, "a=sendonly") {
+	if sig := next(t, first.Signals()); sig.Kind != controller.CameraSignalAnswer || !strings.Contains(sig.SDP, "a=sendonly") {
 		t.Fatalf("answer %+v", sig)
 	}
 	eventually("the camera's Answer came back", func() bool { sent, _ := port.AnsweredAfterResponse(first.ID); return sent })
@@ -154,7 +154,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	run(func(ctx context.Context) error {
 		return cam.IceCandidates(ctx, first.ID, []wpdef.ICECandidateStruct{{Candidate: "candidate:1 1 UDP 1 192.0.2.1 9 typ host", SdpMid: spec.Nullable[string]{Value: "0"}}})
 	})
-	if sig := next(t, first.Signals()); sig.Kind != camera.SignalICECandidates || len(sig.Candidates) != 1 {
+	if sig := next(t, first.Signals()); sig.Kind != controller.CameraSignalICECandidates || len(sig.Candidates) != 1 {
 		t.Fatalf("candidates %+v", sig)
 	}
 	run(func(ctx context.Context) error {
@@ -194,7 +194,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	// The camera ends the second: End arrives, then Signals close and the
 	// observer hears the peer's end.
 	run(func(ctx context.Context) error { return cam.End(ctx, second.ID, 3) })
-	if sig := next(t, second.Signals()); sig.Kind != camera.SignalEnd || sig.Reason != 3 {
+	if sig := next(t, second.Signals()); sig.Kind != controller.CameraSignalEnd || sig.Reason != 3 {
 		t.Fatalf("end %+v", sig)
 	}
 	if _, open := <-second.Signals(); open {
@@ -228,7 +228,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 		t.Fatalf("mode %s", solicited.Mode)
 	}
 	run(func(ctx context.Context) error { return cam.Offer(ctx, solicited.ID, "v=0 camera offer") })
-	if sig := next(t, solicited.Signals()); sig.Kind != camera.SignalOffer {
+	if sig := next(t, solicited.Signals()); sig.Kind != controller.CameraSignalOffer {
 		t.Fatalf("offer %+v", sig)
 	}
 	run(func(ctx context.Context) error { return solicited.ProvideAnswer(ctx, "v=0 host answer") })
@@ -299,7 +299,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 	run(func(ctx context.Context) error {
 		return cam.IceCandidates(ctx, solicited.ID, []wpdef.ICECandidateStruct{{Candidate: "candidate:3 1 UDP 1 192.0.2.3 9 typ host", SdpMid: spec.Nullable[string]{Value: "0"}}})
 	})
-	if sig := next(t, solicited.Signals()); sig.Kind != camera.SignalICECandidates {
+	if sig := next(t, solicited.Signals()); sig.Kind != controller.CameraSignalICECandidates {
 		t.Fatalf("after the restart %+v", sig)
 	}
 	// The controller's peer set adopts the session the camera opened as it
@@ -363,7 +363,7 @@ func errString(err error) string {
 	return err.Error()
 }
 
-func next(t *testing.T, signals <-chan camera.Signal) camera.Signal {
+func next(t *testing.T, signals <-chan controller.CameraSignal) controller.CameraSignal {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -375,7 +375,7 @@ func next(t *testing.T, signals <-chan camera.Signal) camera.Signal {
 		return sig
 	case <-ctx.Done():
 		t.Fatal("no signal")
-		return camera.Signal{}
+		return controller.CameraSignal{}
 	}
 }
 

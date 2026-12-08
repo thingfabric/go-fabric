@@ -44,7 +44,7 @@ import (
 type WiFiNetworkCommissioning struct {
 	// mu guards busy, committed, interfaceEnabled, lastConnectErr, lastNetworkID, lastStatus and networks.
 	mu          sync.Mutex
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 	// switchMu serialises the changes of InterfaceEnabled: the driver's
 	// switch runs outside mu, and the value it switched to is set before
 	// the next change asks the driver ([WiFiNetworkCommissioning.switchInterface]).
@@ -239,7 +239,7 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 // never overwritten with one built over a list it could not read (review
 // II, seal F5). That refusal fails a commissioning closed only where
 // StoreNetworks runs inside the fail-safe's durable commit
-// ([GeneralCommissioning.SetFailSafeCommit], as the node wires it):
+// ([FailSafeContext].FailSafeCommit, as the node plays it):
 // without that wiring OnCommissioningComplete's own save refuses the same
 // way, but its failure is only logged and the commissioning completes
 // with the networks in force in memory alone (review II, DR5b-F-04).
@@ -305,7 +305,7 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 
 // StoreNetworks writes the staged networks as the stored committed list,
 // ahead of the fabric's commit: CommissioningComplete runs it inside its
-// durable commit ([GeneralCommissioning.SetFailSafeCommit]), before the
+// durable commit ([FailSafeContext].FailSafeCommit), before the
 // commit of the fabric row, so a store that refuses the list fails
 // CommissioningComplete with nothing committed, and the window that
 // remains — a crash after this write and before the fabric's — leaves a
@@ -715,14 +715,9 @@ func (w *WiFiNetworkCommissioning) anyFailSafeArmed() bool {
 }
 
 var (
-	_ contract.ClusterServer                  = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeLister         = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterCommandLister           = (*WiFiNetworkCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*WiFiNetworkCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*WiFiNetworkCommissioning)(nil)
+	_ contract.ClusterServer           = (*WiFiNetworkCommissioning)(nil)
+	_ contract.ClusterDataVersion      = (*WiFiNetworkCommissioning)(nil)
+	_ contract.AttributeChangeNotifier = (*WiFiNetworkCommissioning)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
@@ -738,51 +733,19 @@ func (w *WiFiNetworkCommissioning) OnAttributeChange(cb func(change contract.Cha
 	return w.changes.OnAttributeChange(cb)
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (w *WiFiNetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (w *WiFiNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return w.dataVersion.Current()
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// Wi-Fi feature's attributes.
-func (w *WiFiNetworkCommissioning) MatterAttributes() []datatype.AttributeID {
-	return wifiNetcommInst.MatterAttributes()
-}
-
-// MatterReportable lists the subscribe-able attributes.
-func (w *WiFiNetworkCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ScanNetworks, AddOrUpdateWiFiNetwork, RemoveNetwork, ConnectNetwork,
-// ReorderNetwork.
-func (w *WiFiNetworkCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return wifiNetcommInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (w *WiFiNetworkCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return wifiNetcommInst.MatterGeneratedCommands()
-}
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (w *WiFiNetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	return wifiNetcommInst.MinReadPrivilege(attrID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (w *WiFiNetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return wifiNetcommInst.MinWritePrivilege(attrID)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// Administer for every command.
-func (w *WiFiNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return wifiNetcommInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (w *WiFiNetworkCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := wifiNetcommInst.MatterDescribe()
+	d.ID = netcommClusterID
+	d.Reportable = []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+	return d
 }
 
 // wifiBands is SupportedWiFiBands: 2.4 GHz.
@@ -798,7 +761,7 @@ func (b wifiBands) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // MatterRead implements [contract.ClusterServer]
 // (ReadAttribute, NetworkCommissioningCluster.cpp:1067-1113).
-func (w *WiFiNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (w *WiFiNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch attrID {
@@ -833,40 +796,30 @@ func (w *WiFiNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any,
 		return *w.lastConnectErr, true
 	case netcommdef.AttrSupportedWiFiBands:
 		return wifiBands{netcommdef.WiFiBandV2G4}, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return wifiNetcommInst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
 // MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136):
-// [WiFiNetworkCommissioning.switchInterface].
-func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+// [WiFiNetworkCommissioning.switchInterface], changed when it moved
+// InterfaceEnabled — the comparison that advances the server's own
+// version.
+func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := wifiNetcommInst.ValidateWrite(attrID, value, nil)
-		return refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return nil, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
 	}
-	_, err := w.switchInterface(ctx, v)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [WiFiNetworkCommissioning.MatterWrite], changed when it moved
-// InterfaceEnabled — the comparison that advances the server's own
-// version ([WiFiNetworkCommissioning.switchInterface]).
-func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	if attrID != netcommAttrInterfaceEnabled {
-		return false, w.MatterWrite(ctx, attrID, value)
+	changed, err := w.switchInterface(ctx, v)
+	if err != nil || !changed {
+		return nil, err
 	}
-	v, ok := value.(bool)
-	if !ok {
-		return false, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
-	}
-	return w.switchInterface(ctx, v)
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter] for InterfaceEnabled,
@@ -877,7 +830,8 @@ func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrI
 // carry out — one an earlier version took without switching anything —
 // leaves InterfaceEnabled true, the interface's state, and is returned as
 // the error.
-func (w *WiFiNetworkCommissioning) SetAttributes(values map[datatype.AttributeID]any) error {
+func (w *WiFiNetworkCommissioning) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	enabled, set, err := netcommInterfaceEnabledOf(wifiNetcommInst, values)
 	if err != nil || !set {
 		return err
@@ -1231,8 +1185,7 @@ func validCredentials(c []byte) bool {
 // for the accessing fabric (FailSafeContext.h:76-79). Without the
 // FailSafe port it reads as disarmed.
 func (w *WiFiNetworkCommissioning) armedFor(ctx context.Context) bool {
-	_, accessing := im.FabricFilterFromContext(ctx)
-	return FailSafeArmedFor(w.failSafe, accessing)
+	return FailSafeArmedFor(w.failSafe, contract.SubjectOf(ctx))
 }
 
 // expiryWindow is the count of fail-safe expiries, read before the gate

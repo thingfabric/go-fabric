@@ -22,7 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -167,7 +167,7 @@ func TestRemoteDescriptorSessionIntervalsParityMatterJS(t *testing.T) {
 	t.Run("stores advertised intervals apart from the session parameters", func(t *testing.T) {
 		t.Parallel()
 		p := reported
-		long := &Record{PeerAddress: &handshake.PeerAddress{FabricIndex: 1, NodeID: 1}, ReportedSessionParameters: &p}
+		long := &Record{PeerAddress: &exchange.PeerAddress{FabricIndex: 1, NodeID: 1}, ReportedSessionParameters: &p}
 		long.applyTXT(discovery.TXTData{SII: rdMs(500), SAI: rdMs(300), SAT: rdMs(4000)})
 		want := &AdvertisedIntervals{IdleInterval: rdMs(500), ActiveInterval: rdMs(300), ActiveThreshold: rdMs(4000)}
 		if !reflect.DeepEqual(long.AdvertisedIntervals, want) {

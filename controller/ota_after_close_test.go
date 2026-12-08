@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -38,7 +39,7 @@ func TestSoftwareUpdatesAfterCloseFail(t *testing.T) {
 	if err := site.Run(ctx, c.Close); err != nil {
 		t.Fatal(err)
 	}
-	p := softwareupdate.Peer{FabricIndex: 1, NodeID: 2}
+	p := exchange.PeerAddress{FabricIndex: 1, NodeID: 2}
 	tgt := softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2}
 	closedErr := func(name string, err error) {
 		t.Helper()

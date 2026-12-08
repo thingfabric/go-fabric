@@ -16,7 +16,7 @@ import (
 // by endpoint.TopologyDispatcher with the server's FeatureMap and
 // attributes).
 func admit(ctx context.Context, srv *specserver.Server, cmd datatype.CommandID, fields any) error {
-	return specserver.CheckRequest(ctx, srv.Definition(), srv.FeatureMap(), cmd, fields, srv.MatterRead)
+	return specserver.CheckRequest(ctx, srv.Definition(), srv.FeatureMap(), cmd, fields, specserver.LocalRead(srv))
 }
 
 // answered holds resp, the server's answer to cmd, to srv's definition as
@@ -25,7 +25,7 @@ func answered(ctx context.Context, srv *specserver.Server, cmd datatype.CommandI
 	if err != nil {
 		return resp, err
 	}
-	if err := specserver.CheckResponse(ctx, srv.Definition(), srv.FeatureMap(), cmd, fields, resp, srv.MatterRead); err != nil {
+	if err := specserver.CheckResponse(ctx, srv.Definition(), srv.FeatureMap(), cmd, fields, resp, specserver.LocalRead(srv)); err != nil {
 		return nil, err
 	}
 	return resp, nil

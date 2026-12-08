@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
@@ -18,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The spec's bounds (connectedhomeip TLSClientManagementCluster.cpp:43-45,
@@ -106,19 +108,14 @@ func (m *ClientManagement) locked(f func()) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ClientManagement)(nil)
-	_ contract.ClusterDataVersion             = (*ClientManagement)(nil)
-	_ contract.ClusterAttributeLister         = (*ClientManagement)(nil)
-	_ contract.ClusterCommandLister           = (*ClientManagement)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ClientManagement)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ClientManagement)(nil)
-	_ contract.AttributeChangeNotifier        = (*ClientManagement)(nil)
-	_ contract.FabricScopedReader             = (*ClientManagement)(nil)
-	_ specserver.CommandRegistrar             = (*ClientManagement)(nil)
-	_ tcldef.Host                             = (*ClientManagement)(nil)
-	_ tcmdef.DependencyChecker                = (*ClientManagement)(nil)
-	_ contract.FabricScopedState              = (*ClientManagement)(nil)
-	_ CertificateLookup                       = (*CertificateManagement)(nil)
+	_ contract.ClusterServer           = (*ClientManagement)(nil)
+	_ contract.ClusterDataVersion      = (*ClientManagement)(nil)
+	_ contract.AttributeChangeNotifier = (*ClientManagement)(nil)
+	_ specserver.CommandRegistrar      = (*ClientManagement)(nil)
+	_ tcldef.Host                      = (*ClientManagement)(nil)
+	_ tcmdef.DependencyChecker         = (*ClientManagement)(nil)
+	_ contract.FabricScopedState       = (*ClientManagement)(nil)
+	_ CertificateLookup                = (*CertificateManagement)(nil)
 )
 
 // NewClientManagement builds a TlsClientManagement server with the
@@ -148,7 +145,7 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 		return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
 	}
 	m.srv, m.Elements, m.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		tcldef.AttrMaxProvisioned:       cfg.MaxProvisioned,
 		tcldef.AttrProvisionedEndpoints: m.listValue(),
 	}); err != nil {
@@ -204,7 +201,7 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 func (m *ClientManagement) publish() {
 	var v spec.List[tcldef.TLSEndpointStruct]
 	m.locked(func() { v = m.listValue() })
-	_ = m.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tcldef.AttrProvisionedEndpoints: v})
+	_ = m.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})
 }
 
 func cloneEndpoints(r endpointRecord) endpointRecord {
@@ -504,20 +501,23 @@ func (m *ClientManagement) OnAttributeChange(cb func(change contract.Change)) (u
 	return m.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute for a local caller: ProvisionedEndpoints
+// readPlain resolves an attribute for a local caller: ProvisionedEndpoints
 // holds every fabric's endpoints.
-func (m *ClientManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return m.srv.MatterRead(attrID)
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (m *ClientManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return m.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a peer's
+// readScoped is MatterRead's read by its reader: a peer's
 // read of ProvisionedEndpoints sees its own fabric's endpoints only, as
 // chip's EncodeProvisionedEndpoints (:141-146) iterates the accessing
 // fabric's.
-func (m *ClientManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+func (m *ClientManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, _, remote := subject.FabricView()
 	if !remote || attrID != tcldef.AttrProvisionedEndpoints {
-		return m.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+		return m.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -530,16 +530,34 @@ func (m *ClientManagement) MatterReadFiltered(ctx context.Context, attrID dataty
 	return out, true
 }
 
-// MatterWrite answers every write by the definition: the cluster has no
-// writable attribute.
-func (m *ClientManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	return m.srv.MatterWrite(ctx, attrID, value)
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (m *ClientManagement) MatterDescribe() contract.ClusterDescription {
+	d := m.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (m *ClientManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return m.srv.MatterWriteChanged(ctx, attrID, value)
+// MatterRead implements [contract.ClusterServer]: the read of
+// [ClientManagement.readScoped] for a reader its value depends on, and
+// [ClientManagement.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (m *ClientManagement) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := m.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, m.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return m.readPlain(attrID)
+}
+
+// MatterWrite answers every write by the definition: the cluster has no
+// writable attribute.
+//
+// It names the attributes the generated server's write changed.
+func (m *ClientManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return m.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
@@ -547,3 +565,13 @@ func (m *ClientManagement) MatterWriteChanged(ctx context.Context, attrID dataty
 func (m *ClientManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &m.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] ClientManagement wraps, whose lifecycle a type assertion on ClientManagement
+// would not otherwise find (decision A35).
+func (m *ClientManagement) MatterStart(ctx context.Context) error { return m.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] ClientManagement wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (m *ClientManagement) MatterClose(ctx context.Context) error { return m.srv.MatterClose(ctx) }

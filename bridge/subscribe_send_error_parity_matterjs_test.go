@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -73,8 +72,13 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		// Routed to a session the lookup does not know: every send fails
 		// before a datagram leaves.
 		r.b.routing.subTargets.Store(sub.ID, subTarget{
-			src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 21, sessionID: sessionID + 100, peerInitiator: true, pase: true,
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          21,
+			sessionID:           sessionID + 100,
+			peerInitiator:       true,
+			subject:             contract.Subject{AuthMode: contract.AuthModePASE},
 		})
 		return r
 	}
@@ -173,7 +177,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	// The silent peer: a socket nobody reads.
 	peerAddr := memPeer(t, nw).UDPAddr()
 	for _, sid := range []uint16{uint16(r.reportSID), uint16(r.siblingSID)} {
-		if _, err := sessionseam.OpenAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(datatype.SessionID(sid), peerAddr)
@@ -188,7 +192,9 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		t.Fatal(err)
 	}
 	dev.br.routing.subTargets.Store(r.sub.ID, subTarget{
-		src: peerAddr, sessionID: r.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: datatype.NodeID(resumeCtrlNode),
+		src:       peerAddr,
+		sessionID: r.reportSID,
+		subject:   contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
 	})
 	dev.br.mu.RLock()
 	r.outbound = dev.br.outboundReliable

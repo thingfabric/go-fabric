@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// rawExchange (internal/fabrictestseam.Exchange) sends one Interaction Model message — opcode and its TLV
+// rawExchange (internal/fabrictestseam.Pair.Exchange) sends one Interaction Model message — opcode and its TLV
 // payload — on a new exchange over the pair's session and returns the
 // device's first answer. It is for the request the controller's own
 // formulation refuses to send: a wildcard write carrying a DataVersion, a

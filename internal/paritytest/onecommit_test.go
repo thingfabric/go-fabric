@@ -4,6 +4,7 @@
 package paritytest_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -13,9 +14,11 @@ import (
 	"testing"
 
 	_ "thingfabric.dev/go-fabric/cluster/spec/levelcontrol" // registers the LevelControl definition
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // fakeSetter is a server whose SetAttributes stores the values and tells
@@ -31,12 +34,13 @@ type fakeSetter struct {
 	listens []func(contract.Change)
 }
 
-func (f *fakeSetter) MatterRead(id datatype.AttributeID) (any, bool) {
+func (f *fakeSetter) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
 	v, ok := f.values[id]
 	return v, ok
 }
 
-func (f *fakeSetter) SetAttributes(values map[datatype.AttributeID]any) error {
+func (f *fakeSetter) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	if f.fail != nil {
 		return f.fail
 	}
@@ -159,7 +163,13 @@ type reportSetter struct {
 	rls     []func(contract.Change)
 }
 
-func (r *reportSetter) MatterClusterID() datatype.ClusterID { return r.cluster }
+// MatterDescribe implements [contract.ClusterServer].
+func (r *reportSetter) MatterDescribe() contract.ClusterDescription {
+	d := contract.ClusterDescription{}
+	d.ID = r.cluster
+	return d
+}
+
 func (r *reportSetter) MatterDataVersion() datatype.DataVersion {
 	return datatype.DataVersion(r.version)
 }
@@ -182,12 +192,13 @@ func (r *reportSetter) report() {
 	}
 }
 
-func (r *reportSetter) SetAttributes(values map[datatype.AttributeID]any) error {
+func (r *reportSetter) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	r.version += r.bumps
 	if r.early {
 		r.report()
 	}
-	if err := r.fakeSetter.SetAttributes(values); err != nil {
+	if err := r.fakeSetter.SetAttributes(specbase.Values(values)); err != nil {
 		return err
 	}
 	if !r.early {

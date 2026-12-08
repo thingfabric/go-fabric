@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
@@ -256,13 +258,13 @@ func (c *CommissionerControl) Close() {
 // caseSubject is CCC GetNodeId (:30-39): the CASE subject of the request,
 // 0 for PASE or a group.
 func caseSubject(ctx context.Context) datatype.NodeID {
-	if im.IsPASEFromContext(ctx) {
+	if contract.SubjectOf(ctx).IsPASE() {
 		return 0
 	}
-	if _, group := im.GroupSubjectFromContext(ctx); group {
+	if group := contract.SubjectOf(ctx).IsGroup(); group {
 		return 0
 	}
-	nodeID, _ := im.SubjectFromContext(ctx)
+	nodeID := contract.SubjectOf(ctx).NodeID
 	return nodeID
 }
 
@@ -292,7 +294,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	request := CommissioningApprovalRequest{
 		RequestID: req.RequestId, VendorID: req.VendorId, ProductID: req.ProductId,
 		ClientNodeID: clientNodeID, FabricIndex: fabricIndex, Label: req.Label,
@@ -385,7 +387,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	request, err := c.validateCommissionNode(clientNodeID, fabricIndex, req.RequestId)
 	if err != nil {
 		return nil, err

@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"testing"
@@ -30,14 +31,13 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: device.StringKey("rec:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("rec:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}
 		built++
 		for _, srv := range dev.Servers() {
-			lister, ok := srv.(contract.ClusterEventLister)
-			if !ok || len(lister.MatterEvents()) == 0 {
+			if len(srv.MatterDescribe().Events) == 0 {
 				continue
 			}
 			em := &countingEmitter{}
@@ -52,11 +52,11 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 				EmitEvent(eventID datatype.EventID, data any) error
 			})
 			if !ok {
-				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterClusterID())
+				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterDescribe().ID)
 				continue
 			}
-			if err := emitter.EmitEvent(lister.MatterEvents()[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
-				t.Errorf("%s: %T (cluster 0x%04X) mounted: EmitEvent %v", ty.Name, srv, srv.MatterClusterID(), err)
+			if err := emitter.EmitEvent(srv.MatterDescribe().Events[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
+				t.Errorf("%s: %T (cluster 0x%04X) mounted: EmitEvent %v", ty.Name, srv, srv.MatterDescribe().ID, err)
 			}
 		}
 	}

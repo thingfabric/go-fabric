@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -22,18 +22,21 @@ import (
 func TestStopWaitsForTheFailSafeRollback(t *testing.T) {
 	t.Parallel()
 	n, fake, _ := commissionedKeeperNode(t, mdns.NewNoop())
-	gc := n.root.GeneralCommissioning
 	entered := make(chan struct{})
 	gate := make(chan struct{})
 	var running atomic.Bool
-	gc.SetOnFailSafeExpiry(func(context.Context, mattercore.FailSafeExpiry) {
+	// A topology participant whose revert blocks: it runs inside the
+	// node's role's rollback (failSafeRole.FailSafeExpired).
+	n.failSafe.mu.Lock()
+	n.failSafe.participants = append(n.failSafe.participants, &blockingParticipant{expired: func() {
 		running.Store(true)
 		close(entered)
 		<-gate
 		running.Store(false)
-	})
+	}})
+	n.failSafe.mu.Unlock()
 	defer close(gate)
-	if err := gc.ArmFailSafeFor(t.Context(), 1, 0); err != nil {
+	if err := n.root.failSafe.ArmFailSafeFor(t.Context(), 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	fake.Advance(2 * time.Second)
@@ -51,3 +54,10 @@ func TestStopWaitsForTheFailSafeRollback(t *testing.T) {
 		t.Fatal("Stop returned nil, yet the rollback it would have waited for never ended")
 	}
 }
+
+// blockingParticipant is a fail-safe participant whose revert runs expired.
+type blockingParticipant struct{ expired func() }
+
+func (*blockingParticipant) AttachFailSafe(func() (datatype.FabricIndex, bool), func(uint64)) {}
+func (p *blockingParticipant) OnFailSafeExpired(context.Context)                              { p.expired() }
+func (*blockingParticipant) OnCommissioningComplete(context.Context)                          {}

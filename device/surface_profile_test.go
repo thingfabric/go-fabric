@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"math/bits"
 	"slices"
 	"testing"
@@ -32,7 +33,7 @@ func TestSurfaceProfile(t *testing.T) {
 	policies := surfacetest.WithProfiles(surface.Policies{}, prof)
 	opts := testOptions("light")
 	opts.Surface = policies
-	d, err := New(OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
+	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(datatype.ClusterID(onOffID), base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	waterheatermanagementdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
@@ -59,8 +60,8 @@ type WaterHeater struct{ *Device }
 // NewWaterHeater returns a WaterHeater device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterHeaterID (see [New]).
-func NewWaterHeater(opts Options, decls ...Declaration) (*WaterHeater, error) {
-	d, err := FromSpec(Spec{Type: WaterHeaterID, Options: opts, Declarations: decls})
+func NewWaterHeater(ctx context.Context, opts Options, decls ...Declaration) (*WaterHeater, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterHeaterID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

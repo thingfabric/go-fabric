@@ -25,6 +25,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	airquality "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	booleanstate "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	carbondioxideconcentrationmeasurement "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
@@ -312,10 +314,10 @@ func mountedEndpoint(t *testing.T, br *matterbridge.Bridge, deviceAddress string
 func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, attrID datatype.AttributeID) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != clusterID {
+		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		value, ok := srv.MatterRead(attrID)
+		value, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Fatalf("endpoint %d cluster 0x%04X does not serve attribute 0x%04X", ep.ID, clusterID, attrID)
 		}
@@ -403,7 +405,7 @@ func TestAirQualitySensorMountsEveryConcentrationCluster(t *testing.T) {
 	}
 	seen := map[uint32]int{}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		seen[uint32(srv.MatterClusterID())]++
+		seen[uint32(srv.MatterDescribe().ID)]++
 	}
 	for _, id := range want {
 		if seen[id] != 1 {

@@ -16,7 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/device"
@@ -92,7 +92,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
 	site := NewSite(t, Options{Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler)})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("b:1"), Name: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	if err != nil || len(bf) != 1 {
 		t.Fatalf("b's fabrics %v, %v", bf, err)
 	}
-	addr := handshake.PeerAddress{FabricIndex: af[0].FabricIndex, NodeID: bf[0].NodeID}
+	addr := exchange.PeerAddress{FabricIndex: af[0].FabricIndex, NodeID: bf[0].NodeID}
 	connect := func(ctx context.Context) error {
 		return site.Run(ctx, func(ctx context.Context) error {
 			pr, err := a.Node().Peers().For(addr)
@@ -187,13 +187,13 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 
 // copyOn is the genuine Sigma1 on exchange with a later counter, and —
 // when not zero — another initiator session id and another source node id.
-func (r *resumeReplayRig) copyOn(exchange datatype.ExchangeID, counter datatype.MessageCounter, sessionID datatype.SessionID, sourceDelta uint64) []byte {
+func (r *resumeReplayRig) copyOn(xid datatype.ExchangeID, counter datatype.MessageCounter, sessionID datatype.SessionID, sourceDelta uint64) []byte {
 	t, n := r.t, r.n
 	t.Helper()
 	{
 		c := append([]byte(nil), r.genuine...)
 		binary.LittleEndian.PutUint32(c[4:8], uint32(r.hdr.MessageCounter+counter))
-		binary.LittleEndian.PutUint16(c[n+2:n+4], uint16(exchange))
+		binary.LittleEndian.PutUint16(c[n+2:n+4], uint16(xid))
 		if sourceDelta != 0 && r.hdr.HasSourceNodeID {
 			binary.LittleEndian.PutUint64(c[8:16], r.hdr.SourceNodeID+sourceDelta)
 		}
@@ -218,13 +218,13 @@ func (r *resumeReplayRig) send(datagram []byte) { r.site.net.send(r.other, r.b.A
 // answer is the first opcode other than an acknowledgement b answered on
 // exchange, waited for under the site's quiet protocol ([Site.Eventually],
 // bounded by [Options].Wait).
-func (r *resumeReplayRig) answer(exchange datatype.ExchangeID) mrp.SCOpcode {
+func (r *resumeReplayRig) answer(xid datatype.ExchangeID) mrp.SCOpcode {
 	r.t.Helper()
 	var answered mrp.SCOpcode
-	err := r.site.Eventually(context.Background(), fmt.Sprintf("an answer on exchange %#x", exchange), func() bool {
+	err := r.site.Eventually(context.Background(), fmt.Sprintf("an answer on exchange %#x", xid), func() bool {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		for _, op := range r.answers[uint16(exchange)] {
+		for _, op := range r.answers[uint16(xid)] {
 			if op != mrp.StandaloneAckOpcode {
 				answered = op
 				return true
@@ -239,9 +239,9 @@ func (r *resumeReplayRig) answer(exchange datatype.ExchangeID) mrp.SCOpcode {
 }
 
 // await fails unless b answered exchange with want.
-func (r *resumeReplayRig) await(exchange datatype.ExchangeID, want mrp.SCOpcode) {
+func (r *resumeReplayRig) await(xid datatype.ExchangeID, want mrp.SCOpcode) {
 	r.t.Helper()
-	if op := r.answer(exchange); op != want {
-		r.t.Fatalf("exchange %#x answered with opcode %#x, want %#x", exchange, op, want)
+	if op := r.answer(xid); op != want {
+		r.t.Fatalf("exchange %#x answered with opcode %#x, want %#x", xid, op, want)
 	}
 }

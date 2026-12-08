@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -490,28 +492,38 @@ type phasedWriter struct {
 	holds *writeHoldTable
 }
 
-func (w phasedWriter) Write(ctx context.Context, path im.ConcreteAttributePath, value im.AttributeValue) []im.WriteResult {
+// A phased writer is the dispatcher it wraps, every capability included.
+var (
+	_ im.GroupDispatcher  = phasedWriter{}
+	_ im.EndpointExpander = phasedWriter{}
+	_ im.CommandTargeter  = phasedWriter{}
+	_ im.EventPathChecker = phasedWriter{}
+)
+
+func (w phasedWriter) Write(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue) []im.WriteResult {
 	phase := w.holds.beginAttributeData(path)
-	results := w.TopologyDispatcher.Write(ctx, path, value)
+	results := w.TopologyDispatcher.Write(ctx, subject, path, value)
 	w.holds.noteAttributeData(phase, results)
 	return results
 }
 
-func (w phasedWriter) WriteAuthorized(ctx context.Context, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult {
+func (w phasedWriter) WriteAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult {
 	phase := w.holds.beginAttributeData(path)
-	results := w.TopologyDispatcher.WriteAuthorized(ctx, path, value, authorize)
+	results := w.TopologyDispatcher.WriteAuthorized(ctx, subject, path, value, authorize)
 	w.holds.noteAttributeData(phase, results)
 	return results
 }
 
-// applyWriteHeld applies req through d with the notifications of the
-// endpoints it names held for its duration ([Bridge.holdWrite]).
+// applyWriteHeld applies req through d, for the subject ctx carries
+// ([contract.SubjectOf]; the zero subject is refused), with the
+// notifications of the endpoints it names held for its duration
+// ([Bridge.holdWrite]).
 func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.WriteRequest) (out im.WriteOutcome) {
 	if td, ok := d.(*endpointpkg.TopologyDispatcher); ok {
 		d = phasedWriter{TopologyDispatcher: td, holds: &b.writeHolds}
 	}
 	b.holdWrite(writeScopeOf(req), func() []im.WriteResult {
-		out = im.HandleWrite(ctx, d, req)
+		out = im.HandleWrite(ctx, d, contract.SubjectOf(ctx), req)
 		return out.Results
 	})
 	return out

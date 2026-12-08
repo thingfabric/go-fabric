@@ -21,7 +21,7 @@ import (
 // view of the same cluster (ADR 0013, amendment of 2026-10-25).
 func TestCoreServerMatchesDefinition(t *testing.T) {
 	t.Parallel()
-	srv, err := core.NewGroupKeyManagement(memstore.New(), core.GroupKeyMgmtConfig{})
+	srv, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: memstore.New()})
 	if err != nil {
 		t.Fatal(err)
 	}

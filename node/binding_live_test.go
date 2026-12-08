@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"github.com/miekg/dns"
@@ -21,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/binding"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -291,7 +294,7 @@ func waitLive(t *testing.T, what string, cond func() bool) {
 }
 
 func onOff(srv *onoff.Server) bool {
-	v, _ := srv.MatterRead(onoffdef.AttrOnOff)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff)
 	b, _ := v.(bool)
 	return b
 }
@@ -323,7 +326,7 @@ func TestLiveBinding(t *testing.T) {
 		c.Logger = slog.New(dutLog)
 	}, func(n *node.Node) error {
 		var err error
-		if sw, err = device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
+		if sw, err = device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
 			return err
 		}
 		return n.Aggregator().Add(context.Background(), sw)
@@ -371,7 +374,7 @@ func TestLiveBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption})
 	if err != nil {
 		t.Fatal(err)
@@ -458,7 +461,7 @@ func TestLiveBinding(t *testing.T) {
 		// written on the DUT as the bridge would hand them over — on the
 		// session's fabric (report AO, open question 1).
 		t.Logf("Binding write over the wire: %v %v; writing it locally", st, err)
-		if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, local); err != nil {
+		if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, local); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -518,7 +521,7 @@ func TestLiveBinding(t *testing.T) {
 	// TH1 has written a key set and mapped the group, the manager asks for
 	// the group's sender and, finding none, drops the entry.
 	const group, keySet = datatype.GroupID(0x0101), uint16(0x01A1)
-	if err := b.MatterWrite(im.WithFabricFilter(ctx, false, dutFabric), bindingdef.AttrBinding, []mattercore.TargetStruct{
+	if _, err := b.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: dutFabric}), bindingdef.AttrBinding, []mattercore.TargetStruct{
 		{Node: bindTH2, Endpoint: targets[bindTH2].ep, Cluster: onoffdef.ClusterID}, {Group: group},
 	}); err != nil {
 		t.Fatal(err)
@@ -553,7 +556,7 @@ func TestLiveBinding(t *testing.T) {
 	// the binding manager registers it (BindingServer.ts:120-126), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)
-	sw2, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

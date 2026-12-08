@@ -4,13 +4,14 @@
 package measurement
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -62,9 +63,9 @@ func loadFlowSnapshot(t *testing.T) flowSnapshot {
 func TestParityMatterJS_FlowMeasurementSurface(t *testing.T) {
 	t.Parallel()
 	js := loadFlowSnapshot(t)
-	srv := NewFlowServer(flowSrc{value: 1, observed: true})
+	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
 
-	if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != js.FeatureMap {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != js.FeatureMap {
 		t.Errorf("FeatureMap = %v, want %d", fm, js.FeatureMap)
 	}
 
@@ -96,8 +97,8 @@ func TestParityMatterJS_FlowMeasurementSurface(t *testing.T) {
 		want = append(want, datatype.AttributeID(a.ID))
 	}
 	slices.Sort(want)
-	if got := srv.MatterAttributes(); !slices.Equal(got, want) {
-		t.Errorf("MatterAttributes = %v, want %v (matter.js)", got, want)
+	if got := srv.MatterDescribe().Attributes; !slices.Equal(got, want) {
+		t.Errorf("description Attributes = %v, want %v (matter.js)", got, want)
 	}
 	if len(js.Commands) != 0 || len(js.Events) != 0 {
 		t.Errorf("matter.js FlowMeasurement has %d commands / %d events; the server serves none", len(js.Commands), len(js.Events))
@@ -122,11 +123,11 @@ func TestParityMatterJS_FlowMeasurementConstraints(t *testing.T) {
 		t.Fatalf("matter.js FlowMeasurement constraints moved: %v — re-derive the static range", constraint)
 	}
 
-	srv := NewFlowServer(flowSrc{value: 1e9, observed: true})
-	minV, _ := srv.MatterRead(attrMinMeasuredValue)
-	maxV, _ := srv.MatterRead(attrMaxMeasuredValue)
-	tol, _ := srv.MatterRead(attrTolerance)
-	measured, _ := srv.MatterRead(attrMeasuredValue)
+	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1e9, observed: true}}))
+	minV, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinMeasuredValue)
+	maxV, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMaxMeasuredValue)
+	tol, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrTolerance)
+	measured, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMeasuredValue)
 	lo, _ := minV.(uint16)
 	hi, _ := maxV.(uint16)
 	if lo > 65533 {

@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -637,19 +638,23 @@ type noopCluster struct {
 	id uint32
 }
 
-func (n *noopCluster) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(n.id) }
-func (n *noopCluster) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (n *noopCluster) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (n *noopCluster) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return nil
+func (n *noopCluster) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (n *noopCluster) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (n *noopCluster) MatterReportable() []datatype.AttributeID { return nil }
+
+// MatterDescribe implements [contract.ClusterServer].
+func (n *noopCluster) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(n.id))
+	return d
+}
 
 // mustAttachRoot attaches servers as the root's cluster servers and fails
 // the test when the bridge refuses them: a fixture whose server lost a

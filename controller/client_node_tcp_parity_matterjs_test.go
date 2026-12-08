@@ -63,7 +63,7 @@ func newTCPPair(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP bool) 
 func newTCPPairWith(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP *node.TCPConfig) *tcpPair {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -177,9 +179,9 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 func TestReadPathNamingAnotherNode(t *testing.T) {
 	t.Parallel()
 	d := &wideCountingDispatcher{endpoints: 2, attrs: 2}
-	ctx := im.WithLocalNodeID(im.WithAuthModePASE(context.Background()), 0x77)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, LocalNodeID: 0x77})
 	concrete := im.ConcreteAttributePath{Node: 0x78, Endpoint: 1, Cluster: 0x0006, Attribute: 1, HasNode: true, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	rd := im.HandleReadRequest(ctx, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
+	rd := im.HandleReadRequest(ctx, d, contract.SubjectOf(ctx), im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
 		concrete,
 		{Node: 0x78, HasNode: true},
 		{Node: 0x77, Endpoint: 1, HasNode: true, HasEndpoint: true},

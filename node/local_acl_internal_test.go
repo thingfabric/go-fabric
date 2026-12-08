@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
@@ -39,7 +41,7 @@ func (p *pausingACLPort) ListACL(ctx context.Context, fabricIndex datatype.Fabri
 				return acl, err
 			default:
 			}
-			if blockedIn("MatterWriteChanged") {
+			if blockedIn("(*AccessControl).MatterWrite") {
 				break
 			}
 		}
@@ -58,13 +60,13 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 	for _, site := range []string{"requestor", "ota provider"} {
 		t.Run(site, func(t *testing.T) {
 			t.Parallel()
-			ctx := t.Context()
+			ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 			n, _, idx := commissionedKeeperNode(t, mdns.NewNoop())
 			port := &pausingACLPort{Port: n.st, entered: make(chan struct{}), release: make(chan struct{})}
 			// The entry is the AccessControl server's write
 			// (AccessControl.EnsureEntry): the server reads through the
 			// pausing port.
-			server, err := core.NewAccessControlWith(ctx, core.AccessControlConfig{Store: port})
+			server, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: port})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,9 +87,12 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			admin := uint64(0x0000_0000_0000_1122)
 			written := make(chan error, 1)
 			go func() {
-				written <- n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
-					Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
-				}})
+				written <- func() error {
+					_, err := n.root.AccessControl.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{{
+						Privilege: 5, AuthMode: 2, Subjects: []uint64{admin}, FabricIndex: idx,
+					}})
+					return err
+				}()
 				close(port.release)
 			}()
 			<-done

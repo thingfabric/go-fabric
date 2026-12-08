@@ -7,8 +7,10 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -17,16 +19,16 @@ import (
 
 func TestTimeSync_ClusterID(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	if got := ts.MatterClusterID(); got != 0x0038 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0038", got)
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	if got := ts.MatterDescribe().ID; got != 0x0038 {
+		t.Fatalf("description ID = 0x%04X, want 0x0038", got)
 	}
 }
 
 func TestTimeSync_ReadUTCTimePositive(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(0x0000)
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("UTCTime: ok=false")
 	}
@@ -39,8 +41,8 @@ func TestTimeSync_ReadUTCTimePositive(t *testing.T) {
 
 func TestTimeSync_ReadGranularity(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(0x0001)
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("Granularity: ok=false")
 	}
@@ -52,8 +54,8 @@ func TestTimeSync_ReadGranularity(t *testing.T) {
 
 func TestTimeSync_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(cluster.AttrGlobalFeatureMap)
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -64,8 +66,8 @@ func TestTimeSync_ReadFeatureMapZero(t *testing.T) {
 
 func TestTimeSync_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	v, ok := ts.MatterRead(cluster.AttrGlobalClusterRevision)
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	v, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -76,19 +78,19 @@ func TestTimeSync_ReadClusterRevision(t *testing.T) {
 
 func TestTimeSync_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	if _, ok := ts.MatterRead(0xBEEF); ok {
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	if _, ok := ts.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF); ok {
 		t.Fatal("MatterRead(0xBEEF) = true, want false")
 	}
 }
 
 func TestTimeSync_WriteReturnsError(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
 	for attrID, want := range map[uint32]im.StatusCode{
-		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
+		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedWrite,
 	} {
-		err := ts.MatterWrite(context.Background(), datatype.AttributeID(attrID), nil)
+		_, err := ts.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
@@ -97,10 +99,10 @@ func TestTimeSync_WriteReturnsError(t *testing.T) {
 
 func TestTimeSync_InvokeSetUTCTimeAccepted(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
 	// SetUTCTime (0x00) is accepted and returns nil (Success) — the bridge
 	// does not adjust the host clock but must not return UnsupportedCommand.
-	_, err := ts.MatterInvoke(context.Background(), 0x00, tsdef.SetUtcTimeRequest{UtcTime: 1, Granularity: tsdef.GranularityMillisecondsGranularity})
+	_, err := ts.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, tsdef.SetUtcTimeRequest{UtcTime: 1, Granularity: tsdef.GranularityMillisecondsGranularity})
 	if err != nil {
 		t.Errorf("MatterInvoke(SetUTCTime/0x00) expected nil, got %v", err)
 	}
@@ -108,9 +110,9 @@ func TestTimeSync_InvokeSetUTCTimeAccepted(t *testing.T) {
 
 func TestTimeSync_InvokeUnknownCmdReturnsError(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
 	for _, cmdID := range []uint32{0x01, 0xFF} {
-		_, err := ts.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
+		_, err := ts.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -119,30 +121,30 @@ func TestTimeSync_InvokeUnknownCmdReturnsError(t *testing.T) {
 
 func TestTimeSync_MatterReportable(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	list := ts.MatterReportable()
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	list := ts.MatterDescribe().Reportable
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterReportable() missing attr 0x%04X", want)
+			t.Errorf("description Reportable missing attr 0x%04X", want)
 		}
 	}
 }
 
 func TestTimeSync_MatterAttributes(t *testing.T) {
 	t.Parallel()
-	ts := core.NewTimeSynchronization()
-	list := ts.MatterAttributes()
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{}))
+	list := ts.MatterDescribe().Attributes
 	have := make(map[uint32]bool)
 	for _, a := range list {
 		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
-			t.Errorf("MatterAttributes() missing attr 0x%04X", want)
+			t.Errorf("description Attributes missing attr 0x%04X", want)
 		}
 	}
 }

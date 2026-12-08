@@ -19,7 +19,7 @@
 // (notes/parity/by_design.md BD-Matter-LevelControl-NativeRamp).
 //
 // A device that cannot ramp turns on the module's transition engine with
-// [Config.Transitions]. The server then runs matter.js LevelControlServer
+// [PortConfig.Transitions]. The server then runs matter.js LevelControlServer
 // itself — MoveToLevel, Move, Step and Stop, their On/Off coupling, the
 // ExecuteIfOff gate, CoupleColorTempToLevel — on the transition engine of
 // [transition] (matter.js behavior/Transitions.ts), and the host receives
@@ -35,7 +35,7 @@
 // :65, :49-50), and MinLevel (0x2) / MaxLevel (0x3), whose "Rev >= v7, O"
 // makes them mandatory at the revision served (:34-41; matter.js sets both
 // on every LevelControl, LevelControlServer.ts:114-120). With
-// [Config.Lighting] the server advertises the LT feature and adds the two
+// LT in its Features the server advertises the LT feature and adds the two
 // attributes LT makes mandatory, RemainingTime (0x1) and
 // StartUpCurrentLevel (0x4000) (element :33, :68-71); MinLevel is then 1.
 // Every other attribute is feature-gated or optional and is absent here,
@@ -111,32 +111,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// FeatureMap bits, named so a later projection has the verified bit
-// positions rather than a guess. The element gives each one as a
-// constraint, which is the bit index (element :24-26).
-const (
-	// FeatureOnOff is the OO bit — this cluster is coupled to an OnOff
-	// cluster on the same endpoint. Conformance "O", default 1 (:24).
-	FeatureOnOff = uint32(lvldef.FeatureOnOff)
-	// FeatureLighting is the LT bit — the lighting profile, which adds
-	// RemainingTime and StartUpCurrentLevel. Conformance "O" (:25).
-	FeatureLighting = uint32(lvldef.FeatureLighting)
-	// FeatureFrequency is the FQ bit — a frequency axis alongside the
-	// level one. Conformance "P" (:26).
-	FeatureFrequency = uint32(lvldef.FeatureFrequency)
-)
-
-// featureMap is what this server advertises by default: OO alone.
-//
-// OO is the element's own default (default 1, :24) and it gates no
-// attribute, so advertising it promises nothing this server does not
-// serve — it says the four "with On/Off" commands act on a real OnOff
-// cluster, which is exactly what the port's four WithOnOff methods do.
-// LT is added with [Config.Lighting], together with the attributes it
-// gates; FQ stays clear because this server serves none of its
-// attributes.
-const featureMap uint32 = FeatureOnOff
-
 // OptionsBitmap bits (element :127-130). ExecuteIfOff carries
 // conformance "LT | OO" and CoupleColorTempToLevel carries "LT".
 const (
@@ -145,13 +119,13 @@ const (
 	OptionExecuteIfOff = uint8(lvldef.OptionsExecuteIfOff)
 	// OptionCoupleColorTempToLevel, when set, moves the ColorControl
 	// colour temperature along with the level. LT-gated: accepted with
-	// [Config.Lighting] only.
+	// [lvldef.FeatureLighting] only.
 	OptionCoupleColorTempToLevel = uint8(lvldef.OptionsCoupleColorTempToLevel)
 )
 
-// optionsSupportedMask is the set of Options bits that are conformant
-// under [featureMap]: ExecuteIfOff exists under "LT | OO" and OO is
-// advertised; CoupleColorTempToLevel needs LT ([Server.optionsMask]). A
+// optionsSupportedMask is the set of Options bits this server serves
+// without LT: ExecuteIfOff ("LT | OO"); CoupleColorTempToLevel needs LT
+// ([Server.optionsMask]). A
 // write carrying any other bit is refused rather than stored, because a
 // stored bit would be read back as a capability the cluster does not
 // have.
@@ -179,7 +153,7 @@ const optionsSupportedMask = OptionExecuteIfOff
 // other is a decision the host writes down; forgetting the coupling is
 // not something it can do by accident.
 //
-// Under [Config.Transitions] the server calls MoveToLevel alone, with
+// Under [PortConfig.Transitions] the server calls MoveToLevel alone, with
 // TransitionTime 0 and ExecuteIfOff forced, once per level it applies;
 // the other seven command methods are not called.
 //
@@ -245,35 +219,37 @@ func EffectiveOptions(attribute, mask, override uint8) uint8 {
 	return ((attribute &^ mask) | (override & mask)) & optionsSupportedMask
 }
 
-// Config carries the construction parameters for [Server].
-type Config struct {
+// Config is the construction parameters of [New], one of two variants
+// that exclude each other: [HeldConfig], a server that holds its level
+// itself, and [PortConfig], a server over the host's port. It is sealed:
+// no other package implements it.
+type Config interface{ levelConfig() }
+
+// PortConfig carries the construction parameters of a [Server] over the
+// host's port ([New]).
+type PortConfig struct {
 	// Source is the level the server drives: a host's [lvldef.LevelSource] or the
 	// module's own ([NativeSource]). A nil Source makes every attribute
 	// read null and every command fail — the server never pretends to have
 	// moved a device it cannot reach.
 	Source lvldef.LevelSource
-	// Lighting advertises the LT feature: MinLevel 1, RemainingTime,
-	// StartUpCurrentLevel and the CoupleColorTempToLevel option
-	// (level-control.element.ts:25, :33, :68-71, :127-130). A light needs
-	// it — every lighting device type marks LT mandatory. This server
+	// Features is the FeatureMap the server advertises: OO and LT, each
+	// optional, so every subset conforms; zero selects none, as for a
+	// [HeldConfig] — matter.js's LevelControlServer drops the features
+	// its base enables and leaves the selection to its consumer
+	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:864-865
+	// at db91886c, `LevelControlBaseServer.with()`).
+	// [lvldef.FeatureFrequency] is not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
+	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
+	// option (level-control.element.ts:25, :33, :68-71, :127-130). A light
+	// needs it — every lighting device type marks LT mandatory. This server
 	// keeps StartUpCurrentLevel itself and reports it, but does not apply
 	// it: the level is the host's port's, and a host that powers up its
 	// device applies the value itself. The server that holds its own
 	// level ([New]) applies it at start-up unless it is bridged, as
 	// matter.js skips start-up behaviour only on an endpoint an Aggregator
 	// owns (LevelControlServer.ts:222-245, [HeldConfig.StartUpCurrentLevel]).
-	Lighting bool
-	// Features, with HasFeatures, is the FeatureMap the server advertises
-	// — OO and LT, each optional, so every subset conforms — in place of
-	// OO with Lighting above: a device kit's selection, which matter.js's
-	// LevelControlServer starts empty: it is LevelControlBaseServer.with()
-	// (LevelControlServer.ts:865), and a defined feature list, the empty
-	// one included, is applied as the selection (packages/node/src/
-	// behavior/cluster/ClusterBehaviorType.ts:75-76, `features !==
-	// undefined` → applyFeatureSelection). LT then decides the Lighting
-	// surface.
-	Features    uint32
-	HasFeatures bool
+	Features lvldef.Feature
 	// Transitions, when non-nil, runs the module's transition engine
 	// instead of forwarding the commands (see the package doc). Nil keeps
 	// the hand-off path, where the host ramps natively and RemainingTime
@@ -281,12 +257,15 @@ type Config struct {
 	Transitions *Transitions
 }
 
+func (HeldConfig) levelConfig() {}
+func (PortConfig) levelConfig() {}
+
 // Server implements [contract.ClusterServer] for LevelControl (0x0008).
 type Server struct {
 	src      source
 	lighting bool
 	// featureBits is the advertised FeatureMap: OO, and LT with lighting.
-	featureBits uint32
+	featureBits lvldef.Feature
 	inst        *specserver.Elements
 
 	// held is the server's own state when [New] built it; nil over a
@@ -309,7 +288,7 @@ type Server struct {
 	// engine.
 	changes cluster.AttributeChanges
 	quiet   *cluster.Quieter
-	// quiescing suppresses the quieter's report while MatterQuiesce drops
+	// quiescing suppresses the quieter's report while MatterClose drops
 	// the one it holds back.
 	quiescing atomic.Bool
 	// levelOrigin is the contract.Origin of the last level change, for the
@@ -361,26 +340,34 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ChangeNotifier                 = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.AttributeReportNotifier        = (*Server)(nil)
-	_ contract.SelfReportedAttributeLister    = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ChangeNotifier          = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.AttributeReportNotifier = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
 )
 
-// NewServer constructs a LevelControl server over the host port in cfg.
-func NewServer(cfg Config) *Server {
-	features := featureMap
-	if cfg.Lighting {
-		features |= FeatureLighting
+// New constructs a LevelControl server: one that holds its own level for
+// a [HeldConfig], one over the host's port for a [PortConfig]. A
+// configuration of neither variant — a nil Config, or a pointer to a
+// variant — is refused with [ErrConfig], naming its type.
+func New(cfg Config) (*Server, error) {
+	switch c := cfg.(type) {
+	case HeldConfig:
+		return newHeldServer(c)
+	case PortConfig:
+		return newPortServer(c)
+	default:
+		return nil, fmt.Errorf("%w: %T", ErrConfig, cfg)
 	}
-	if cfg.HasFeatures {
-		features = cfg.Features & (featureMap | FeatureLighting)
+}
+
+// newPortServer constructs a LevelControl server over the host port in cfg.
+func newPortServer(cfg PortConfig) (*Server, error) {
+	if extra := cfg.Features &^ servedFeatures; extra != 0 {
+		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
+	features := cfg.Features
 	s := newServer(sourceOf(cfg.Source), features)
 	if cfg.Transitions != nil {
 		t := *cfg.Transitions
@@ -390,24 +377,27 @@ func NewServer(cfg Config) *Server {
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:558
 		// at db021da0 (`const coupleOnOff = this.features.onOff && withOnOff && …`)
 		// and :729-736 (`#optionsAllowExecution`).
-		if features&FeatureOnOff == 0 {
+		if features&lvldef.FeatureOnOff == 0 {
 			t.OnOff = nil
 		}
 		s.initEngine(t, true)
 	} else if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel()
 	}
-	return s
+	return s, nil
 }
+
+// servedFeatures are the features either variant serves: OO and LT.
+const servedFeatures = lvldef.FeatureOnOff | lvldef.FeatureLighting
 
 // newServer is a server over src advertising features — OO and LT, each
 // optional: every subset is a conformant selection, so the instance has
 // nothing to refuse. MinLevel and MaxLevel are "Rev >= v7, O": served at
 // the revision advertised.
-func newServer(src source, features uint32) *Server {
-	s := &Server{src: src, lighting: features&FeatureLighting != 0, featureBits: features}
+func newServer(src source, features lvldef.Feature) *Server {
+	s := &Server{src: src, lighting: features&lvldef.FeatureLighting != 0, featureBits: features}
 	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
-		Features:   features,
+		Features:   uint32(features),
 		Attributes: []datatype.AttributeID{lvldef.AttrMinLevel, lvldef.AttrMaxLevel},
 	})
 	return s
@@ -437,7 +427,7 @@ func (s *Server) optionsMask() uint8 {
 }
 
 // features is the advertised FeatureMap.
-func (s *Server) features() uint32 { return s.featureBits }
+func (s *Server) features() lvldef.Feature { return s.featureBits }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
 // forwarding the host port's own notifier. CurrentLevel carries quality "N ... Q"
@@ -541,9 +531,6 @@ func (s *Server) reconcileHost() {
 // this value, and a hand-written copy would not follow.
 func Revision() uint16 { return lvldef.Revision }
 
-// MatterClusterID returns 0x0008.
-func (*Server) MatterClusterID() datatype.ClusterID { return lvldef.ClusterID }
-
 // MatterRead resolves the three conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
 //
@@ -552,7 +539,7 @@ func (*Server) MatterClusterID() datatype.ClusterID { return lvldef.ClusterID }
 // on Options — but the alternative is a bitmap the host never stated,
 // and a value invented here is indistinguishable on the wire from one
 // the host confirmed.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
 	case lvldef.AttrCurrentLevel, lvldef.AttrOptions, lvldef.AttrOnLevel:
 		if s.src == nil {
@@ -611,22 +598,9 @@ func nullableLevel(level uint8, known bool) (any, bool) {
 	return level, true
 }
 
-// MatterWrite applies the writable attributes: Options and OnLevel
-// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [Config.Lighting].
-// The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
-// otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
-// OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
-// nullable uint8 range of StartUpCurrentLevel; the Options bits the
-// FeatureMap does not make conformant are the server's to refuse.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it moved the attribute — the
+// writeChanged applies the write, changed when it moved the attribute — the
 // comparison that gives the commit its verdict and notifies.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, s.peer)
 	if err != nil {
 		return false, err
@@ -663,6 +637,23 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 		}
 		return changed, nil
 	}
+}
+
+// MatterWrite applies the writable attributes: Options and OnLevel
+// ("RW VO"), and StartUpCurrentLevel ("RW VM") with [lvldef.FeatureLighting].
+// The definition checks the write — served (UNSUPPORTED_ATTRIBUTE
+// otherwise), writable (UNSUPPORTED_WRITE), the type and null, the
+// OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
+// nullable uint8 range of StartUpCurrentLevel; the Options bits the
+// FeatureMap does not make conformant are the server's to refuse.
+//
+// It names the written attribute when [Server.writeChanged] reports a change.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // equalLevel reports whether two nullable levels are the same value.
@@ -753,12 +744,6 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	}
 	s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrOnLevel)
 	return true, nil
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// StartUpCurrentLevel is "RW VM", Options and OnLevel "RW VO".
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
 }
 
 // MatterInvoke dispatches the eight conformance-M commands. Forwarded,
@@ -1070,33 +1055,45 @@ func errNoSource(what string) error {
 	return fmt.Errorf("levelcontrol: %s has no host port", what)
 }
 
-// MatterReportable lists the attributes that move while the device runs
+// The description's Reportable lists the attributes that move while the device runs
 // and that the host's change notification reports. Options and OnLevel
 // are absent: both change only through a write, which already bumps the
 // DataVersion the dispatcher reports. Under the engine the list is
 // empty: the server reports CurrentLevel and RemainingTime itself
-// ([Server.MatterSelfReportedAttributes]).
-func (s *Server) MatterReportable() []datatype.AttributeID {
+// ([Server.MatterDescribe]).
+func (s *Server) describeReportable() []datatype.AttributeID {
 	if s.engine != nil {
 		return []datatype.AttributeID{}
 	}
 	return []datatype.AttributeID{lvldef.AttrCurrentLevel}
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister], in id
-// order and without the universal globals — the dispatcher merges those.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister], in
-// command-id order.
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0008.
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]).
 // All eight commands declare response "status", so the server emits no
 // command payloads.
-func (*Server) MatterGeneratedCommands() []datatype.CommandID { return nil }
+//
+// The description's Reportable lists the attributes that move while the device runs
+// and that the host's change notification reports. Options and OnLevel
+// are absent: both change only through a write, which already bumps the
+// DataVersion the dispatcher reports. Under the engine the list is
+// empty: the server reports CurrentLevel and RemainingTime itself
+// ([Server.MatterDescribe]).
+//
+// The description's SelfReported implements
+// [contract.ClusterDescription]: under the engine the server
+// reports CurrentLevel and RemainingTime itself.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = lvldef.ClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = s.describeReportable()
+	d.SelfReported = s.describeSelfReported()
+	return d
+}
 
 // constraintErr maps onto the Matter ConstraintError status.
 type constraintErr struct{ msg string }

@@ -5,6 +5,7 @@ package core
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"sync"
@@ -27,7 +28,7 @@ import (
 // which then joins nothing.
 func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
 		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
@@ -41,7 +42,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	}
 	off := func() {
 		t.Helper()
-		if err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
+		if _, err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -49,7 +50,10 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 		_, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte(id)})
 		return err
 	}
-	enabled := func() any { v, _ := w.MatterRead(netcommAttrInterfaceEnabled); return v }
+	enabled := func() any {
+		v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled)
+		return v
+	}
 
 	off()
 	before := w.MatterDataVersion()
@@ -103,7 +107,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 // the earlier write does not outlive it across a restart.
 func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
 		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
@@ -138,7 +142,7 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
+	if _, err := w.MatterWrite(ctx, netcommAttrInterfaceEnabled, false); err != nil {
 		t.Fatal(err)
 	}
 	n := len(snapshot())

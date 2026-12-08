@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -63,7 +65,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &ioFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,12 +108,12 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := &ioFailStore{fakeStore: newFakeStore()}
-			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: armedFailSafe(0), SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatal(err)
 			}
 			_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
-			fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true})
 			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID+1)
 			before, err := st.fakeStore.GetFabric(ctx, fabricIndex)
 			if err != nil {
@@ -145,12 +147,12 @@ func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &ioFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{FailSafe: armedFailSafe(0), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
-	sctx := core.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, true, fabricIndex), make([]byte, 16))
+	sctx := core.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabricIndex, FabricFiltered: true}), make([]byte, 16))
 	challenge := make([]byte, 32)
 	st.failGetFabric.Store(true)
 	resp, err := oc.MatterInvoke(sctx, 0x0D, opcredsdef.SignVidVerificationRequestRequest{FabricIndex: fabricIndex, ClientChallenge: challenge})

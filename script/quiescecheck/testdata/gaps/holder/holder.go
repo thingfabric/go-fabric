@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package holder is a fixture: a server that holds another package's
-// timer helper and declares no MatterQuiesce.
+// timer helper and declares no MatterClose.
 package holder
 
 import "fixture/gaps/helper"

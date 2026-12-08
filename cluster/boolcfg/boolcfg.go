@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -32,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // allKnownAlarmModes is every AlarmModeBitmap member (chip
@@ -46,25 +48,16 @@ const (
 	MaxSupportedSensitivityLevels uint8 = 10
 )
 
-// Optional names the optional attributes a host serves.
-type Optional uint32
-
-// Optional attributes, the set chip's OptionalAttributesSet names
-// (BooleanStateConfigurationCluster.h:36-40).
-const (
-	// OptionalDefaultSensitivityLevel serves DefaultSensitivityLevel
-	// ("[SENSLVL]").
-	OptionalDefaultSensitivityLevel Optional = 1 << iota
-	// OptionalAlarmsEnabled serves AlarmsEnabled ("[VIS | AUD]").
-	OptionalAlarmsEnabled
-	// OptionalSensorFault serves SensorFault ("O").
-	OptionalSensorFault
-)
-
 // Config carries the construction parameters.
 type Config struct {
 	Features def.Feature
-	Optional Optional
+	// Attributes lists the optional attributes the server serves, the
+	// set chip's OptionalAttributesSet names
+	// (BooleanStateConfigurationCluster.h:36-40): DefaultSensitivityLevel
+	// ("[SENSLVL]", served with SENSLVL), AlarmsEnabled ("[VIS | AUD]",
+	// served with VIS or AUD) and SensorFault ("O"). Every other id is
+	// ignored.
+	Attributes []datatype.AttributeID
 	// SupportedSensitivityLevels is fixed (SENSLVL); clamped into
 	// [MinSupportedSensitivityLevels, MaxSupportedSensitivityLevels] as
 	// chip clamps it (.cpp:85-86).
@@ -145,15 +138,10 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.EventReceiver           = (*Server)(nil)
 )
 
 // New builds a BooleanStateConfiguration server.
@@ -167,13 +155,13 @@ func New(cfg Config) (*Server, error) {
 	}
 	var opts specserver.Selection
 	opts.Features = features
-	if cfg.Optional&OptionalDefaultSensitivityLevel != 0 && cfg.Features&def.FeatureSensitivityLevel != 0 {
+	if slices.Contains(cfg.Attributes, def.AttrDefaultSensitivityLevel) && cfg.Features&def.FeatureSensitivityLevel != 0 {
 		opts.Attributes = append(opts.Attributes, def.AttrDefaultSensitivityLevel)
 	}
-	if cfg.Optional&OptionalAlarmsEnabled != 0 && alarms {
+	if slices.Contains(cfg.Attributes, def.AttrAlarmsEnabled) && alarms {
 		opts.Attributes = append(opts.Attributes, def.AttrAlarmsEnabled)
 	}
-	if cfg.Optional&OptionalSensorFault != 0 {
+	if slices.Contains(cfg.Attributes, def.AttrSensorFault) {
 		opts.Attributes = append(opts.Attributes, def.AttrSensorFault)
 	}
 
@@ -220,7 +208,7 @@ func New(cfg Config) (*Server, error) {
 		def.AttrAlarmsSupported:            s.alarmsSup,
 		def.AttrSensorFault:                def.SensorFaultBitmap(0),
 	})
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	return s, nil
@@ -298,17 +286,14 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a CurrentSensitivityLevel write, the one writable
 // attribute; the definition answers every other write.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
+//
+// It names the attributes the generated server's write changed.
 //
 // A write's Sink sets the field and the generated server stores the
 // written level after it, so a host's SetCurrentSensitivityLevel between
@@ -316,8 +301,8 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // written one. After every accepted CurrentSensitivityLevel write, the
 // field is published again, so the store ends at the field as after every
 // publish (R3-conc-3203); the publish stores nothing when they agree.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
 	if err == nil && attrID == def.AttrCurrentSensitivityLevel {
 		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrCurrentSensitivityLevel: nil})
 	}
@@ -726,3 +711,13 @@ func (s *Server) alarmsStateChanged() {
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ def.Host = (*Server)(nil)
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
+// would not otherwise find (decision A35).
+func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Server wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

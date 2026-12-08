@@ -23,7 +23,7 @@ type payloadBoundServer struct {
 }
 
 func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
-	if n, ok := im.MaxPayloadSizeFromContext(ctx); ok {
+	if n, ok := contract.SubjectOf(ctx).MaxPayload, contract.SubjectOf(ctx).MaxPayload > 0; ok {
 		s.bound.Store(int64(n))
 	} else {
 		s.bound.Store(-1)

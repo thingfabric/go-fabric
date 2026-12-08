@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -32,7 +33,8 @@ var (
 // SelectedWattIndex an index into SupportedWatts (WATTS,
 // [MicrowaveServer.SetSelectedWattIndex]). The other attributes are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *MicrowaveServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *MicrowaveServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -59,5 +61,5 @@ func (s *MicrowaveServer) SetAttributes(values map[datatype.AttributeID]any) err
 		}
 		checked[id] = v
 	}
-	return s.srv.SetAttributes(checked)
+	return s.srv.SetAttributes(specbase.Values(checked))
 }

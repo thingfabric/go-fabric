@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	laundrydryercontrolsdef "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	laundrywashermodedef "thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
@@ -70,8 +71,8 @@ type LaundryDryer struct{ *Device }
 // NewLaundryDryer returns a LaundryDryer device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type LaundryDryerID (see [New]).
-func NewLaundryDryer(opts Options, decls ...Declaration) (*LaundryDryer, error) {
-	d, err := FromSpec(Spec{Type: LaundryDryerID, Options: opts, Declarations: decls})
+func NewLaundryDryer(ctx context.Context, opts Options, decls ...Declaration) (*LaundryDryer, error) {
+	d, err := FromSpec(ctx, Spec{Type: LaundryDryerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

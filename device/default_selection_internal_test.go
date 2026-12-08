@@ -4,9 +4,12 @@
 package device
 
 import (
+	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	generaldiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -42,17 +45,17 @@ func TestBareDevicesServeTheDefaultSelection(t *testing.T) {
 		}
 	}
 	for _, ty := range Types() {
-		d, err := New(ty, testOptions(ty.Name))
+		d, err := New(context.Background(), ty, testOptions(ty.Name))
 		if err != nil {
 			continue // refused bare: TestEveryTypeConstructsAndConforms lists why
 		}
 		for _, srv := range d.Servers() {
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			r, ok := ty.Server(id)
 			if !ok || r.Definition == nil || d.hosted[id] {
 				continue
 			}
-			v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
 				t.Errorf("%s: cluster 0x%04X answers FeatureMap %v (%v)", ty.Name, id, v, ok)

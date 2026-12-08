@@ -47,7 +47,7 @@ func (w *clusterWatch) stepAll(what func(), attrs ...datatype.AttributeID) (adva
 }
 
 // TestWriteCommitSiblingsReportedOnceBesideAHostNotifier (F-db021da0-57):
-// a write whose MatterWriteCommit names siblings it moved — FanControl's
+// a write whose MatterWrite names siblings it moved — FanControl's
 // PercentSetting moving FanMode and SpeedSetting, WindowCovering's Mode
 // moving ConfigStatus — advances the cluster's DataVersion once and
 // reports the written attribute and each sibling once, while the host's
@@ -72,7 +72,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 		if notifying {
 			src = dev
 		}
-		srv, err := matterfan.NewServer(matterfan.Config{
+		srv, err := matterfan.New(matterfan.Config{
 			Source:   src,
 			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -127,7 +127,7 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("WindowCovering Mode, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
+			srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 			if err != nil {
 				t.Fatal(err)
 			}

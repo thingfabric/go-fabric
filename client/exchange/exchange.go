@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -237,8 +238,8 @@ type Exchange struct {
 	signal          chan struct{}
 	sentToAck       *pending
 	receivedToAck   *Message
-	ackTimer        Timer
-	retransTimer    Timer
+	ackTimer        clock.Timer
+	retransTimer    clock.Timer
 	retransInterval time.Duration
 	retransArmed    bool     // the retransmission timer runs (no transmission in flight)
 	ackWaitEnded    *pending // the pending message whose ack wait AckWaitAbort ended
@@ -263,7 +264,7 @@ type Exchange struct {
 	closing       bool
 	closed        bool
 	closeCause    error
-	closeTimer    Timer
+	closeTimer    clock.Timer
 	receivedCount int
 	lastActive    time.Time
 	// registeredBefore is the manager's registration count when the

@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -40,11 +42,11 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			st := newFakeStore()
-			oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(tc.fabric)})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(tc.fabric)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			if _, err := st.AddFabric(ctx, mstore.FabricRecord{FabricID: 1, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}
@@ -58,7 +60,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 				free = oc.NOCLockFree()
 			})
 			if tc.fabric != 0 {
-				ctx = im.WithFabricFilter(ctx, false, tc.fabric)
+				ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tc.fabric})
 			}
 			if _, err := oc.MatterInvoke(ctx, tc.cmd, tc.fields); err != nil {
 				t.Logf("%s: %v", tc.name, err)
@@ -79,8 +81,8 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 // II, R2-P6-conc-1005).
 func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +93,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
 	expired := make(chan struct{})
 	var once sync.Once
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) {
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) {
 		first := false
 		once.Do(func() { first = true })
 		if !first {
@@ -111,12 +113,12 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		case <-expired:
 		}
 		return 0, true
-	})
+	}))
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {
 		t.Fatal(err)
 	}
 	<-expired
-	v, _ := oc.MatterRead(0x0004)
+	v, _ := oc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if roots := reflect.ValueOf(v); roots.Len() != 0 {
 		t.Errorf("TrustedRootCertificates after the window ended = %d entries, want none", roots.Len())
 	}
@@ -130,9 +132,9 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 // not match a fabric's fail-safe).
 func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newFakeStore()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +195,7 @@ func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &removeFabricFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +217,7 @@ func TestRemoveFabricStoreFailureIsFailure(t *testing.T) {
 func TestCSRBuildFailureDropsTheDrawnKeyPair(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +238,7 @@ func TestFailSafeExpiryRollsBackThePendingRowWhateverFabricItNames(t *testing.T)
 	for _, named := range []uint8{0, 1, 7} {
 		ctx := context.Background()
 		st := newFakeStore()
-		oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 		if err != nil {
 			t.Fatal(err)
 		}

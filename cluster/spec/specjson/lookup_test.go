@@ -249,7 +249,7 @@ func TestAttributeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var v specjson.Encodable = spec.List[descdef.Semtag](tags)
+	var v spec.Encodable = spec.List[descdef.Semtag](tags)
 	if got, err := specjson.Marshal(f, v); err != nil || string(got) != tagsJSON {
 		t.Fatalf("TagList round trip %s, %v", got, err)
 	}

@@ -33,10 +33,6 @@ import (
 // verification's stage machine and the Vendor ID Verification are
 // client/jcm's.
 
-// TrustInfo is what the trust verification found about the device's
-// administrator (connectedhomeip TrustVerificationInfo).
-type TrustInfo = jcm.Info
-
 // JointFabricOptions turns on Joint Commissioning ([Options].JointFabric).
 type JointFabricOptions struct {
 	// Consent is asked, after the administrator and its vendor id
@@ -56,7 +52,7 @@ type JointFabricOptions struct {
 	// returned; a Consent that ignores ctx runs on until it returns and
 	// its answer is dropped (review II, R2-P6-fsm-1860, owner decision
 	// 215).
-	Consent func(ctx context.Context, info TrustInfo) (bool, error)
+	Consent func(ctx context.Context, info jcm.Info) (bool, error)
 	// TrustAnchors finds the globally trusted root of the administrator's
 	// vendor (the DCL's Operational Trust Anchors). nil fails the Vendor ID
 	// Verification (VENDOR_ID_VERIFICATION_FAILED, cause

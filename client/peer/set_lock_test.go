@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 )
 
@@ -18,7 +19,7 @@ func TestAddKnownPeerCallsFabricsWithoutTheLock(t *testing.T) {
 	var set *Set
 	h := newHarness(t, func(c *Context) {
 		inner := c.Fabrics
-		c.Fabrics = func(a handshake.PeerAddress) (handshake.Fabric, bool) {
+		c.Fabrics = func(a exchange.PeerAddress) (handshake.Fabric, bool) {
 			_ = set.Size() // takes the set's lock
 			return inner(a)
 		}

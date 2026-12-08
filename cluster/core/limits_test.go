@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -19,7 +21,7 @@ import (
 // AccessControlServer.ts:179-198 at db91886c throws.
 func TestAccessControlLimits(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{
 		Store:  &fakeACLStore{},
 		Limits: core.AccessControlLimits{EntriesPerFabric: 6, TargetsPerEntry: 5},
 	})
@@ -34,7 +36,7 @@ func TestAccessControlLimits(t *testing.T) {
 		{0x0003, 5},
 		{0x0004, 6},
 	} {
-		v, ok := ac.MatterRead(tc.attr)
+		v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attr)
 		if !ok || v.(uint16) != tc.want {
 			t.Errorf("attribute %#x = %v (%v), want %d", tc.attr, v, ok, tc.want)
 		}

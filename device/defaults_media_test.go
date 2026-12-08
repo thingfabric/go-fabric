@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/media"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
@@ -120,7 +122,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	t.Parallel()
 	inputs := []inputdef.InputInfoStruct{{Index: 1, Name: "HDMI"}, {Index: 2, Name: "HDMI"}}
 	current := uint8(1)
-	d, err := NewCastingVideoPlayer(testOptions("player"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}, Initial: inputdef.Patch{InputList: &inputs, CurrentInput: &current}})...)
+	d, err := NewCastingVideoPlayer(context.Background(), testOptions("player"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}, Initial: inputdef.Patch{InputList: &inputs, CurrentInput: &current}})...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,17 +133,17 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	if err := d.MediaInput().Set(inputdef.Patch{InputList: &more}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(context.Background(), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
+	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
 		t.Fatalf("SelectInput 3 after the typed Set: %v", err)
 	}
 	if st := d.MediaInput().Get(); st.CurrentInput != 3 || len(st.InputList) != 3 {
 		t.Errorf("MediaInput state %+v after the command", st)
 	}
 
-	if _, err := NewCastingVideoPlayer(testOptions("bare"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}})...); !errors.Is(err, ErrConfiguration) || !errors.Is(err, media.ErrMissingState) {
+	if _, err := NewCastingVideoPlayer(context.Background(), testOptions("bare"), req("CastingVideoPlayer", inputdef.Declare{Inputs: selectingInputs{}})...); !errors.Is(err, ErrConfiguration) || !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("a port without InputList: %v, want ErrConfiguration wrapping media.ErrMissingState", err)
 	}
-	app, err := NewContentApp(testOptions("app"), req("ContentApp")...)
+	app, err := NewContentApp(context.Background(), testOptions("app"), req("ContentApp")...)
 	if err != nil {
 		t.Fatal(err)
 	}

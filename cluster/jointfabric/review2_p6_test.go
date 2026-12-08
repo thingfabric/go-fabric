@@ -38,7 +38,7 @@ func anchorAt(t *testing.T, d *Datastore, idx datatype.FabricIndex) {
 
 // peerOf is a request of a node of the fabric over CASE.
 func peerOf(fabric datatype.FabricIndex) context.Context {
-	return im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), 0x77, nil)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: 0x77, FabricFiltered: true})
 }
 
 // TestDatastoreCommandsAreTheAnchorFabrics (R2-P6-sec-1103, owner
@@ -48,7 +48,7 @@ func peerOf(fabric datatype.FabricIndex) context.Context {
 // calls run. The loop over the whole command table is the guard for a
 // command added later.
 func TestDatastoreCommandsAreTheAnchorFabrics(t *testing.T) {
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := newStore(t, &refreshSync{trackingSync: *newTrackingSync()})
 	for id := range d.commandTable() {
 		if _, err := d.MatterInvoke(peerOf(2), id, nil); statusOf(err) != im.StatusUnsupportedAccess {
@@ -382,16 +382,27 @@ func TestNextListIDAtTheTop(t *testing.T) {
 // TestAccessingIsCASE (R2-P6-sec-1111): a group message has a fabric and
 // is not PASE, and is not CASE either.
 func TestAccessingIsCASE(t *testing.T) {
-	base := im.WithFabricFilter(context.Background(), true, 3)
+	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	for name, tc := range map[string]struct {
 		ctx  context.Context
 		want bool
 	}{
-		"CASE":       {im.WithSubject(base, 0x77, nil), true},
-		"PASE":       {im.WithAuthModePASE(im.WithSubject(base, 0x77, nil)), false},
-		"group":      {im.WithGroupSubject(base, im.GroupSubject{GroupID: 1}), false},
+		"CASE": {contract.WithSubject(base, func() contract.Subject { s := contract.SubjectOf(base); s.NodeID = 0x77; s.CATs = nil; return s }()), true},
+		"PASE": {contract.WithSubject(base, func() contract.Subject {
+			s := contract.SubjectOf(base)
+			s.AuthMode = contract.AuthModePASE
+			s.NodeID = 0x77
+			s.CATs = nil
+			return s
+		}()), false},
+		"group": {contract.WithSubject(base, func() contract.Subject {
+			s := contract.SubjectOf(base)
+			s.AuthMode = contract.AuthModeGroup
+			s.Group = contract.GroupSubject{GroupID: 1}
+			return s
+		}()), false},
 		"no subject": {base, false},
-		"no fabric":  {im.WithSubject(context.Background(), 0x77, nil), false},
+		"no fabric":  {contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, NodeID: 0x77}), false},
 	} {
 		if _, got := accessing(tc.ctx); got != tc.want {
 			t.Errorf("%s: CASE %v", name, got)
@@ -463,14 +474,14 @@ func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
 // empty, every other attribute zero; the anchor fabric and the host read
 // the tables.
 func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
-	ctx := t.Context()
+	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
 	d := newStore(t, nil)
 	key := make([]byte, 16)
 	key[0] = 0xAA
 	mustOK(t, d.AddGroupKeySetEntry(ctx, dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: 5, GroupKeySecurityPolicy: dsdef.DatastoreGroupKeySecurityPolicyTrustFirst, EpochKey0: spec.Nullable[[]byte]{Value: key}}))
 	mustOK(t, d.SetAnchorRootCA(ctx, []byte{1, 2, 3}))
 	keySets := func(ctx context.Context) int {
-		v, ok := d.MatterReadFiltered(ctx, dsdef.AttrGroupKeySetList)
+		v, ok := d.MatterRead(ctx, dsdef.AttrGroupKeySetList)
 		if !ok {
 			t.Fatal("GroupKeySetList not read")
 		}
@@ -484,12 +495,12 @@ func TestDatastoreReadsAreTheAnchorFabrics(t *testing.T) {
 		t.Fatalf("fabric 2 read %d key sets", n)
 	}
 	for id := range attrIDs() {
-		v, ok := d.MatterReadFiltered(peerOf(2), id)
+		v, ok := d.MatterRead(peerOf(2), id)
 		if !ok || v == nil {
 			t.Errorf("attribute 0x%04X of fabric 2: %v %v", id, v, ok)
 		}
 	}
-	if v, _ := d.MatterReadFiltered(peerOf(2), dsdef.AttrAnchorRootCa); len(v.([]byte)) != 0 {
+	if v, _ := d.MatterRead(peerOf(2), dsdef.AttrAnchorRootCa); len(v.([]byte)) != 0 {
 		t.Fatalf("fabric 2 read AnchorRootCA %X", v)
 	}
 	if n := keySets(peerOf(1)); n != 1 {
@@ -711,7 +722,7 @@ func TestEveryAttributeIsWithheld(t *testing.T) {
 		t.Fatalf("definition %d attributes, allAttrs %d", len(dsdef.Definition.Attributes), len(allAttrs))
 	}
 	for _, a := range dsdef.Definition.Attributes {
-		got, ok := d.MatterReadFiltered(peerOf(2), a.ID)
+		got, ok := d.MatterRead(peerOf(2), a.ID)
 		want, known := withheld(a.ID)
 		if !ok || !known || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s (0x%04X) of fabric 2: %#v %v", a.Name, a.ID, got, ok)
@@ -786,7 +797,7 @@ func TestAReusedIndexIsNotTheAnchor(t *testing.T) {
 	}
 	table.fabrics[0].RootPublicKey = []byte{4, 0xB}
 	mustOK(t, d3.SetFriendlyName(ctx, "x"))
-	if v, _ := d3.MatterReadFiltered(peerOf(4), dsdef.AttrFriendlyName); v != "" {
+	if v, _ := d3.MatterRead(peerOf(4), dsdef.AttrFriendlyName); v != "" {
 		t.Fatalf("a fabric of another root read FriendlyName %q", v)
 	}
 }
@@ -896,7 +907,7 @@ func TestIdentityAdoptionReports(t *testing.T) {
 	if d.MatterDataVersion() == dv {
 		t.Fatal("the adoption reported nothing")
 	}
-	if v, _ := d.MatterReadFiltered(peerOf(4), dsdef.AttrFriendlyName); v != "x" {
+	if v, _ := d.MatterRead(peerOf(4), dsdef.AttrFriendlyName); v != "x" {
 		t.Fatalf("the anchor reads FriendlyName %q", v)
 	}
 

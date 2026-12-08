@@ -4,11 +4,14 @@
 package node_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	generaldiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -37,11 +40,11 @@ import (
 // (review II, F-db021da0-23, R2-P5-apidev-12).
 func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	contact, err := device.NewContactSensor(device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
+	contact, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("features:contact"), Name: "contact"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +64,13 @@ func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			fm, isUint32 := v.(uint32)
 			if !ok || !isUint32 {
-				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterClusterID(), v, ok)
+				t.Errorf("endpoint %d cluster 0x%04X answers FeatureMap %v (%v)", ep.ID, srv.MatterDescribe().ID, v, ok)
 				continue
 			}
-			featureMaps[uint32(srv.MatterClusterID())] = append(featureMaps[uint32(srv.MatterClusterID())], fm)
+			featureMaps[uint32(srv.MatterDescribe().ID)] = append(featureMaps[uint32(srv.MatterDescribe().ID)], fm)
 		}
 	}
 	for _, row := range []struct {

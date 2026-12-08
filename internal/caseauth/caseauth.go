@@ -12,22 +12,14 @@ package caseauth
 import (
 	"context"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // IsCASE reports whether the request behind ctx arrived over a CASE
-// session. The bridge stamps the session's fabric and subject on every
-// request and marks a PASE session and a group message
-// (im.IsPASEFromContext, im.GroupSubjectFromContext); a CASE request is
-// one with a fabric and a node subject that is neither.
+// session: its subject ([contract.SubjectOf]) has the CASE auth mode, a
+// fabric in 1..254 and a node. A PASE session, a group message, the node
+// itself and a request whose subject was never stated are not.
 func IsCASE(ctx context.Context) bool {
-	if im.IsPASEFromContext(ctx) {
-		return false
-	}
-	if _, group := im.GroupSubjectFromContext(ctx); group {
-		return false
-	}
-	_, fabric := im.FabricFilterFromContext(ctx)
-	node, _ := im.SubjectFromContext(ctx)
-	return fabric != 0 && node != 0
+	s := contract.SubjectOf(ctx)
+	return s.AuthMode == contract.AuthModeCASE && s.Fabric.IsValid() && s.NodeID != 0
 }

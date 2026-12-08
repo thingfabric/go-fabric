@@ -85,7 +85,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 			t.Fatalf("ProcessSigma2: %v", err)
 		}
 		_, _ = adapter.ProcessSigma3(sigma3)
-		if snap := bridgeseam.CaseResponder(adapter); snap != nil {
+		if snap := bridgeseam.AdapterOf(adapter).Responder(); snap != nil {
 			est.complete(snap.SessionID(), true)
 		}
 		if rec, err := st.GetResumptionByPeer(context.Background(), 1, fx.peer.NodeID); err == nil {

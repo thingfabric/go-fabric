@@ -19,7 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/eligibility"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 // The host's own Matter projection: Flow Sensor (device type 0x0306)
@@ -75,9 +75,7 @@ type hostFlowServer struct {
 	endpoint datatype.EndpointNumber
 }
 
-func (s *hostFlowServer) MatterClusterID() datatype.ClusterID { return hostFlowClusterID }
-
-func (s *hostFlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *hostFlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
 	}
@@ -89,14 +87,20 @@ func (s *hostFlowServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return uint16(v * 10), true //nolint:gosec // test fixture value range is controlled
 }
 
-func (s *hostFlowServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *hostFlowServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (s *hostFlowServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *hostFlowServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{hostFlowMeasuredValue}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *hostFlowServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         hostFlowClusterID,
+		Reportable: []datatype.AttributeID{hostFlowMeasuredValue},
+	}
 }
 
 // TestHostRegisteredMeasurementKindMaterialisesAnEndpoint is the
@@ -116,7 +120,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 
 	// Half one: the advertised verdict.
 	verdict := eligibility.Classify(src)
-	if verdict.State != eligibility.StateMappable {
+	if verdict.State != contract.EligibilityMappable {
 		t.Fatalf("Classify(host source) state = %v (%s), want Mappable", verdict.State, verdict.Reason)
 	}
 	if verdict.DeviceType != hostFlowDeviceType {
@@ -127,7 +131,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	}
 
 	// Half two: the endpoint the verdict promises.
-	assembler, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{
+	assembler, err := endpoint.New(memstore.New(), endpoint.Config{
 		VendorID:  0xFFF1,
 		ProductID: 0x8001,
 	}, nil)
@@ -158,7 +162,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 
 	var flow contract.ClusterServer
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv != nil && srv.MatterClusterID() == hostFlowClusterID {
+		if srv != nil && srv.MatterDescribe().ID == hostFlowClusterID {
 			flow = srv
 			break
 		}
@@ -166,7 +170,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 	if flow == nil {
 		t.Fatalf("no cluster 0x%04X on the bridged endpoint; the registry advertised an exposure the assembler did not build", hostFlowClusterID)
 	}
-	got, ok := flow.MatterRead(hostFlowMeasuredValue)
+	got, ok := flow.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hostFlowMeasuredValue)
 	if !ok || got != uint16(42) {
 		t.Errorf("MeasuredValue = %v, %v; want 42, true — the mounted server is not reading the host source", got, ok)
 	}
@@ -191,7 +195,7 @@ func TestHostRegisteredMeasurementKindMaterialisesAnEndpoint(t *testing.T) {
 func TestHostRegisteredMeasurementKindReceivesTheEndpointID(t *testing.T) {
 	t.Parallel()
 
-	assembler, err := endpoint.New(endpointtest.NewFakeStore(), endpoint.Config{
+	assembler, err := endpoint.New(memstore.New(), endpoint.Config{
 		VendorID:  0xFFF1,
 		ProductID: 0x8001,
 	}, nil)

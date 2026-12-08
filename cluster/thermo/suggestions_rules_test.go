@@ -18,6 +18,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -197,7 +200,7 @@ func TestSuggestionUniqueIDSkipsAnExpiredEntryNotYetRemoved(t *testing.T) {
 func TestSetpointOfTheOtherOccupancyIsNoOverride(t *testing.T) {
 	t.Parallel()
 	withOccupancy := func(cfg *thermo.ThermostatConfig) {
-		cfg.Features |= thermo.ThermostatFeatureOCC
+		cfg.Features |= tdef.FeatureOccupancy
 		heat, cool := int16(1800), int16(2800)
 		cfg.InitialUnoccupiedHeatingSetpoint, cfg.InitialUnoccupiedCoolingSetpoint = &heat, &cool
 		occupied := true
@@ -237,7 +240,7 @@ func TestDeviceReasonsKeepTheThermostatOffTheSuggestion(t *testing.T) {
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	schedule := tdef.ThermostatSuggestionNotFollowingReasonSchedule
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: schedule}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestionNotFollowingReason: schedule}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -258,7 +261,7 @@ func TestDeviceReasonsKeepTheThermostatOffTheSuggestion(t *testing.T) {
 	if r := readReason(t, srv); r == nil || *r != uint16(schedule|tdef.ThermostatSuggestionNotFollowingReasonOngoingHold) {
 		t.Errorf("reason %v, want Schedule and OngoingHold", r)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: nil}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestionNotFollowingReason: nil}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -295,7 +298,7 @@ func TestRefusedPresetLeavesTheActivePreset(t *testing.T) {
 	if got := srv.ActivePresetHandle(); got != nil {
 		t.Errorf("ActivePresetHandle %q after the Sink refused", got)
 	}
-	if v, _ := srv.MatterRead(tdef.AttrOccupiedHeatingSetpoint); v != int16(2000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint); v != int16(2000) {
 		t.Errorf("OccupiedHeatingSetpoint %v, want 2000 kept", v)
 	}
 }
@@ -308,11 +311,11 @@ func TestRefusedPresetLeavesTheActivePreset(t *testing.T) {
 func TestSuggestionConfiguration(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
-	if _, err := thermo.New(tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 4 })); !errors.Is(err, thermo.ErrFeatures) {
+	if _, err := thermo.NewThermostat(tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 4 })); !errors.Is(err, thermo.ErrFeatures) {
 		t.Errorf("MaxThermostatSuggestions 4: %v, want ErrFeatures", err)
 	}
 	srv := newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 7 }))
-	if v, _ := srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
 		t.Errorf("MaxThermostatSuggestions %v, want 7", v)
 	}
 	for _, id := range []datatype.AttributeID{tdef.AttrMaxThermostatSuggestions, tdef.AttrCurrentThermostatSuggestion} {
@@ -320,7 +323,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 		if id == tdef.AttrMaxThermostatSuggestions {
 			v = uint8(7)
 		}
-		if err := srv.SetAttributes(map[datatype.AttributeID]any{id: v}); !errors.Is(err, specserver.ErrNotHeld) {
+		if err := srv.SetAttributes(specbase.Values{id: v}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Errorf("SetAttributes 0x%04X: %v, want ErrNotHeld", id, err)
 		}
 	}
@@ -344,7 +347,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 		t.Error("the removed suggestion is current")
 	}
 
-	never, err := thermo.New(tsuggestConfig(clk)) // no Matter time attached
+	never, err := thermo.NewThermostat(tsuggestConfig(clk)) // no Matter time attached
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,19 +366,19 @@ func TestSuggestionConfiguration(t *testing.T) {
 		t.Errorf("the node's attached time: %v, want success", err)
 	}
 	clk.setSynced(false)
-	if _, err := never.MatterInvoke(context.Background(), tdef.CmdAddThermostatSuggestion, "junk"); statusOfErr(t, err) != im.StatusInvalidCommand {
+	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdAddThermostatSuggestion, "junk"); statusOfErr(t, err) != im.StatusInvalidCommand {
 		t.Errorf("a junk payload: %v, want INVALID_COMMAND", err)
 	}
-	if _, err := never.MatterInvoke(context.Background(), tdef.CmdRemoveThermostatSuggestion, (*tdef.RemoveThermostatSuggestionRequest)(nil)); statusOfErr(t, err) != im.StatusInvalidCommand {
+	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdRemoveThermostatSuggestion, (*tdef.RemoveThermostatSuggestionRequest)(nil)); statusOfErr(t, err) != im.StatusInvalidCommand {
 		t.Errorf("a nil payload: %v, want INVALID_COMMAND", err)
 	}
 
 	plainClk := newSuggestClock()
-	plain := newTSUGGEST(t, tsuggestConfig(plainClk, func(cfg *thermo.ThermostatConfig) { cfg.Features &^= thermo.ThermostatFeatureTSUGGEST }))
+	plain := newTSUGGEST(t, tsuggestConfig(plainClk, func(cfg *thermo.ThermostatConfig) { cfg.Features &^= tdef.FeatureThermostatSuggestions }))
 	if _, err := addSuggestion(plain, handleB, nil, 30); statusOfErr(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("without TSUGGEST: %v, want UNSUPPORTED_COMMAND", err)
 	}
-	if _, ok := plain.MatterRead(tdef.AttrThermostatSuggestions); ok {
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestions); ok {
 		t.Error("ThermostatSuggestions served without TSUGGEST")
 	}
 	plain.SetTemperatureSetpointHold(uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)) // arms nothing
@@ -520,11 +523,11 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	for id := range uint8(6) {
 		six = append(six, entry(id, handleB))
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("six entries over MaxThermostatSuggestions 5: %v, want ErrInvalidValue", err)
 	}
 	long := spec.List[tdef.ThermostatSuggestionStruct]{entry(1, make([]byte, 17))}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a PresetHandle of 17 bytes: %v, want ErrInvalidValue", err)
 	}
 	if got := srv.Suggestions(); len(got) != 0 {
@@ -533,7 +536,7 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 
 	changes := recordChanges(srv)
 	unknown := spec.List[tdef.ThermostatSuggestionStruct]{entry(3, []byte{9})}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestions: unknown}); err != nil {
 		t.Fatalf("an entry naming no preset: %v, want accepted", err)
 	}
 	clk.Advance(0)
@@ -543,7 +546,7 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	if got := changes(); !slices.Contains(got, tdef.AttrThermostatSuggestions) {
 		t.Errorf("changes %v, want ThermostatSuggestions", got)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestions: unknown}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -598,7 +601,7 @@ func TestSuggestionsSurviveARestart(t *testing.T) {
 	if st.saves != saves {
 		t.Errorf("a re-evaluation that changed nothing saved")
 	}
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 
 	again := newTSUGGEST(t, cfg)
 	clk.Advance(0)
@@ -629,12 +632,12 @@ func TestSuggestionsSetAttributesAnnouncesCurrentOnce(t *testing.T) {
 	now := clk.epoch()
 	first := tdef.ThermostatSuggestionStruct{UniqueId: 1, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
 	next := tdef.ThermostatSuggestionStruct{UniqueId: 2, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[tdef.ThermostatSuggestionStruct]{first}}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestions: spec.List[tdef.ThermostatSuggestionStruct]{first}}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
 	changes := recordChanges(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[tdef.ThermostatSuggestionStruct]{next}}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrThermostatSuggestions: spec.List[tdef.ThermostatSuggestionStruct]{next}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := changes(); slices.Contains(got, tdef.AttrCurrentThermostatSuggestion) {

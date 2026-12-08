@@ -49,7 +49,7 @@ does not set it:
 | --- | --- | --- |
 | `MATTER_ENABLED` | `false` | — (nothing is built) |
 | `MATTER_LISTEN` | `:5540` | `Network.Listen` |
-| `MATTER_STORE_PATH` | a file next to the config file | `Store.Path` |
+| `MATTER_STORE_PATH` | a file next to the config file | `node.StorePath` |
 | `MATTER_PASSCODE`, `MATTER_DISCRIMINATOR` | `20202021`, `3840` | `Commissioning.Passcode`, `.Discriminator` |
 | `MATTER_VENDOR_ID`, `MATTER_PRODUCT_ID` | `0xFFF1`, `0x8001` (CSA test vendor) | `ProductDescription` |
 | `MATTER_LABEL` | the daemon's name | `BasicInformation.NodeLabel` |
@@ -88,7 +88,7 @@ the typed form (since `v0.10.9`; the daemon's v0.10.8 form follows
 below) the declaration is:
 
 ```go
-dev, err := device.NewElectricalSensor(device.Options{
+dev, err := device.NewElectricalSensor(ctx, device.Options{
 	StableKey: device.StringKey("zendure:" + sn), Name: name, Vendor: "Zendure", DeviceAddress: sn,
 },
 	powertopologydef.Declare{Features: powertopologydef.FeatureNodeTopology},
@@ -259,7 +259,7 @@ needed none of them:
   that Apple Home and Google Home browse for;
 - no `secure`, `transport` or session code: PASE, CASE, MRP and the
   commissioning window are the node's own;
-- no `store`: `Store.Path` is one SQLite file that the node opens and closes.
+- no `store`: `node.StorePath` is one SQLite file that the node opens and closes.
 
 ## What a controller sees
 

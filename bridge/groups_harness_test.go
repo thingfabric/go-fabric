@@ -17,12 +17,14 @@ import (
 	"testing"
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -38,9 +40,7 @@ type recordingOnOff struct {
 	invoked chan uint32
 }
 
-func (s *recordingOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
-func (s *recordingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *recordingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if attrID == 0x0000 {
@@ -49,8 +49,8 @@ func (s *recordingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (s *recordingOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error {
-	return errors.New("read-only")
+func (s *recordingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, errors.New("read-only")
 }
 
 func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
@@ -76,16 +76,12 @@ func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandI
 	return nil, nil
 }
 
-func (s *recordingOnOff) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0000}
-}
-
-func (s *recordingOnOff) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{0x00, 0x01, 0x02}
-}
-
-func (s *recordingOnOff) MatterGeneratedCommands() []datatype.CommandID {
-	return nil
+// MatterDescribe implements [contract.ClusterServer].
+func (s *recordingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0x0000}...)
+	d.AcceptedCommands = []datatype.CommandID{0x00, 0x01, 0x02}
+	d.Reportable = []datatype.AttributeID{0x0000}
+	return d
 }
 
 func (s *recordingOnOff) received() []uint32 {
@@ -147,7 +143,7 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		gh.groups = mgr
 		cfg := endpointtest.AssemblerConfig()
 		cfg.Groups = mgr
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+		asm, err := endpoint.New(memstore.New(), cfg, nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
 		}
@@ -161,14 +157,14 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "lamps", Endpoints: specs}})
 		}
-		gkm, err := mattercore.NewGroupKeyManagement(st, mattercore.GroupKeyMgmtConfig{Groups: mgr})
+		gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st, Groups: mgr})
 		if err != nil {
 			t.Fatalf("NewGroupKeyManagement: %v", err)
 		}
 		if !withGroupcast {
 			return snap, []contract.ClusterServer{gkm}
 		}
-		acl, err := mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st})
+		acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatalf("NewAccessControl: %v", err)
 		}

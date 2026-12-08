@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -82,7 +83,7 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: log})
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption, Logger: log})
 	if err != nil {
 		t.Fatal(err)

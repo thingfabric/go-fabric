@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	otaprov "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -270,14 +272,14 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 	// one long step fires — MockTime.resolve(queryImagePromise) (:1108).
 	r.eventually(t, "the device's query", queried.Load)
 	r.eventually(t, "the requestor idle", func() bool {
-		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(otareq.AttrUpdateState)
+		v, _ := r.dev.Node().Root().OTARequestor.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otareq.AttrUpdateState)
 		return fmt.Sprint(v) == strconv.Itoa(int(otareq.UpdateStateIdle))
 	})
 	statuses, done, _ := r.snapshot()
 	if done != 0 || slices.Contains(statuses, mattercore.OTAUpdateDownloading) {
 		t.Errorf("statuses %v, done %d: the image was downloaded", statuses, done)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(0x0009); v != uint32(1) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(1) {
 		t.Errorf("device SoftwareVersion %v, want 1", v)
 	}
 }

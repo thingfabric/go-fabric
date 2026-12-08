@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -97,8 +98,8 @@ type Pump struct{ *Device }
 // NewPump returns a Pump device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type PumpID (see [New]).
-func NewPump(opts Options, decls ...Declaration) (*Pump, error) {
-	d, err := FromSpec(Spec{Type: PumpID, Options: opts, Declarations: decls})
+func NewPump(ctx context.Context, opts Options, decls ...Declaration) (*Pump, error) {
+	d, err := FromSpec(ctx, Spec{Type: PumpID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

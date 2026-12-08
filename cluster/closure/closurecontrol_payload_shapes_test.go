@@ -8,8 +8,10 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -45,22 +47,22 @@ func closureMoveToPayload(t *testing.T, fields func(e *tlv.Encoder)) []byte {
 // advertised without Positioning.
 func TestClosureControlAdvertisesItsClusterIDAndFeatureMap(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer((&recordingHandlers{}).config())
+	srv := mustServer(closure.NewControl((&recordingHandlers{}).config()))
 
-	if got := srv.MatterClusterID(); got != closuredef.ClusterID {
-		t.Errorf("MatterClusterID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
+	if got := srv.MatterDescribe().ID; got != closuredef.ClusterID {
+		t.Errorf("description ID = 0x%04X, want 0x%04X", got, closuredef.ClusterID)
 	}
-	if got := srv.FeatureMap(); got != closure.PositioningVentilationFeatureMap {
-		t.Errorf("FeatureMap = 0x%X, want 0x%X", got, closure.PositioningVentilationFeatureMap)
+	if got := srv.FeatureMap(); got != uint32(closure.PositioningVentilationFeatures) {
+		t.Errorf("FeatureMap = 0x%X, want 0x%X", got, uint32(closure.PositioningVentilationFeatures))
 	}
 	// The same value must reach a controller through the global
 	// attribute, not only through the Go accessor.
-	raw, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap): ok = false")
 	}
-	if raw != closure.PositioningVentilationFeatureMap {
-		t.Errorf("MatterRead(FeatureMap) = %v, want 0x%X", raw, closure.PositioningVentilationFeatureMap)
+	if raw != uint32(closure.PositioningVentilationFeatures) {
+		t.Errorf("MatterRead(FeatureMap) = %v, want 0x%X", raw, uint32(closure.PositioningVentilationFeatures))
 	}
 }
 
@@ -84,7 +86,7 @@ func TestClosureControlMoveToAcceptsEveryPayloadShape(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
-			srv := ready(closure.NewControlServer(h.config()))
+			srv := ready(mustServer(closure.NewControl(h.config())))
 			if _, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, fields); err != nil {
 				t.Fatalf("MoveTo: %v", err)
 			}
@@ -132,7 +134,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := &recordingHandlers{}
-			srv := ready(closure.NewControlServer(h.config()))
+			srv := ready(mustServer(closure.NewControl(h.config())))
 			_, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, fields)
 			if err == nil {
 				t.Fatal("MoveTo accepted a payload it cannot read")
@@ -158,7 +160,7 @@ func TestClosureControlMoveToRejectsAPayloadItCannotRead(t *testing.T) {
 func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 
 	_, err := invokeWire(context.Background(), srv, closuredef.CmdMoveTo, map[uint8]any{
 		1: true,
@@ -178,7 +180,7 @@ func TestClosureControlMoveToTagMapCarriesLatchAndSpeed(t *testing.T) {
 // when nothing was wired to move it.
 func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer(closure.Config{})
+	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
 	pos := closuredef.TargetPositionMoveToFullyOpen
 
 	if _, err := srv.MatterInvoke(
@@ -188,13 +190,13 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The state must not claim a move that never left the process.
-	if raw, ok := srv.MatterRead(closuredef.AttrMainState); !ok ||
+	if raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); !ok ||
 		raw.(uint8) != uint8(closuredef.MainStateSetupRequired) {
 		t.Errorf("MainState = %v, want SetupRequired after a failed MoveTo", raw)
 	}
 	// Stop acts only on a closure in motion (cluster§5.4.8.1); in
 	// SetupRequired it changes nothing and answers SUCCESS, handler or not.
-	if _, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil {
 		t.Errorf("Stop outside a motion: %v, want SUCCESS", err)
 	}
 	srv.SetMainState(closuredef.MainStateMoving)
@@ -213,14 +215,14 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("drive is jammed")
 	h := &recordingHandlers{stopErr: sentinel}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 	srv.SetMainState(closuredef.MainStateMoving) // Stop acts on a closure in motion only
 
-	_, err := srv.MatterInvoke(context.Background(), closuredef.CmdStop, nil)
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil)
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("err = %v, want it to wrap %v", err, sentinel)
 	}
-	if raw, ok := srv.MatterRead(closuredef.AttrMainState); !ok ||
+	if raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); !ok ||
 		raw.(uint8) != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v, want Moving — a refused Stop is not a stop", raw)
 	}
@@ -233,9 +235,9 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 func TestClosureControlUnknownCommandIsRefused(t *testing.T) {
 	t.Parallel()
 	h := &recordingHandlers{}
-	srv := ready(closure.NewControlServer(h.config()))
+	srv := ready(mustServer(closure.NewControl(h.config())))
 
-	if _, err := srv.MatterInvoke(context.Background(), 0x7F, nil); err == nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7F, nil); err == nil {
 		t.Fatal("an unknown command reported success")
 	}
 	if h.stopped != 0 || len(h.moved) != 0 {

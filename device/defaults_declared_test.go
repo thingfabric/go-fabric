@@ -31,6 +31,7 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	tadef "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -141,7 +142,7 @@ func declaredCases() []struct {
 			return newWith(PumpType(), testOptions("pump"), pumpdef.Declare{Features: pumpdef.FeatureConstantPressure, StateSource: fakePump{}})
 		}, (*pump.Server)(nil)},
 		{valvedef.ClusterID, func() (*Device, error) {
-			return New(WaterValveType(), testOptions("valve"), valvedef.Declare{StateSource: fakeValve{}})
+			return New(context.Background(), WaterValveType(), testOptions("valve"), valvedef.Declare{StateSource: fakeValve{}})
 		}, (*valve.Server)(nil)},
 		{msdef.ClusterID, func() (*Device, error) {
 			return newWith(ModeSelectType(), testOptions("ms"), msdef.Declare{ModeSource: fakeModes2{}})
@@ -162,7 +163,7 @@ func declaredCases() []struct {
 			})
 		}, (*closure.DimensionServer)(nil)},
 		{tcdef.ClusterID, func() (*Device, error) {
-			return New(TemperatureControlledCabinetType(), testOptions("tc"), tcdef.Declare{
+			return New(context.Background(), TemperatureControlledCabinetType(), testOptions("tc"), tcdef.Declare{
 				Features: tcdef.FeatureTemperatureNumber, TemperatureSetter: fakeTemp{},
 				Initial: tcdef.Patch{MinTemperature: &minT, MaxTemperature: &maxT, TemperatureSetpoint: &setT},
 			})
@@ -188,22 +189,22 @@ func declaredCases() []struct {
 			return newWith(LaundryDryerType(), testOptions("ldc"), ldcdef.Declare{Initial: ldcdef.Patch{SupportedDrynessLevels: &levels}})
 		}, (*appliance.DryerServer)(nil)},
 		{smokedef.ClusterID, func() (*Device, error) {
-			return New(SmokeCoAlarmType(), testOptions("smoke"), smokedef.Declare{Features: smokedef.FeatureSmokeAlarm, StateSource: fakeSmoke{}})
+			return New(context.Background(), SmokeCoAlarmType(), testOptions("smoke"), smokedef.Declare{Features: smokedef.FeatureSmokeAlarm, StateSource: fakeSmoke{}})
 		}, (*alarm.Server)(nil)},
 		{tadef.ClusterID, func() (*Device, error) {
-			return New(TemperatureControlledCabinetType(), testOptions("ta"), tadef.Declare{
+			return New(context.Background(), TemperatureControlledCabinetType(), testOptions("ta"), tadef.Declare{
 				Features: tadef.FeatureOverTemperature, Initial: tadef.Patch{CriticalOverTemperatureThreshold: &critical},
 			})
 		}, (*alarmbase.Server)(nil)},
 		{ctdef.ClusterID, func() (*Device, error) {
-			return New(ElectricalEnergyTariffType(), testOptions("ct"), ctdef.Declare{Features: ctdef.FeaturePricing})
+			return New(context.Background(), ElectricalEnergyTariffType(), testOptions("ct"), ctdef.Declare{Features: ctdef.FeaturePricing})
 		}, (*energy.CommodityTariffServer)(nil)},
 		{bsdef.ClusterID, func() (*Device, error) {
-			return New(ContactSensorType(), testOptions("bs"), bsdef.Declare{Features: bsdef.FeatureChangeEvent})
+			return New(context.Background(), ContactSensorType(), testOptions("bs"), bsdef.Declare{Features: bsdef.FeatureChangeEvent})
 		}, (*measurement.HeldBooleanState)(nil)},
 		{epdef.ClusterID, func() (*Device, error) {
 			zero := uint8(0)
-			return New(ThermostatType(), testOptions("ep"), withFeatures(0x0201, thermo.ThermostatFeatureHEAT), epdef.Declare{
+			return New(context.Background(), ThermostatType(), testOptions("ep"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), epdef.Declare{
 				Features: epdef.FeatureEnergyBalance,
 				Initial:  epdef.Patch{EnergyBalances: &balances, EnergyPriorities: &priorities, CurrentEnergyBalance: &zero},
 			})

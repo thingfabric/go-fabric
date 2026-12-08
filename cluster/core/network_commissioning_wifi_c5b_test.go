@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/datatype"
@@ -37,7 +39,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 	} {
 		t.Run(cmd.name, func(t *testing.T) {
 			t.Parallel()
-			ctx := im.WithFabricFilter(context.Background(), false, 1)
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			st := memstore.New()
 			var w *WiFiNetworkCommissioning
 			expireNext := false

@@ -10,7 +10,7 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -19,10 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
-
-// Entry is one Binding entry: the Binding cluster's TargetStruct as the
-// server keeps it.
-type Entry = mattercore.TargetStruct
 
 // Kind is what a binding entry resolved to — matter.js BindingResolution's
 // `kind` (BindingManager.ts:25-28).
@@ -59,7 +55,7 @@ func (k Kind) String() string {
 type Resolution struct {
 	Kind Kind
 	// Entry is the binding entry.
-	Entry Entry
+	Entry mattercore.TargetStruct
 	// SourceEndpoint is the endpoint whose Binding server holds the entry.
 	SourceEndpoint datatype.EndpointNumber
 	// Peer is the bound node's peer (KindClient).
@@ -83,17 +79,17 @@ type Resolution struct {
 // Peers is where the manager takes the peer of a node entry from —
 // matter.js `node.peers.forAddress` (BindingManager.ts:333);
 // client/peer.Set satisfies it. A Peers that also reports whether it holds
-// a peer (`Has(handshake.PeerAddress) bool`, as client/peer.Set does) lets
+// a peer (`Has(exchange.PeerAddress) bool`, as client/peer.Set does) lets
 // the manager release the peers it created once no entry names their node
 // any more; with any other Peers it releases none.
 type Peers interface {
-	For(addr handshake.PeerAddress) (*peer.Peer, error)
+	For(addr exchange.PeerAddress) (*peer.Peer, error)
 }
 
 // peerSet is the optional face of [Peers] that tells a peer the manager
 // creates from one the set already held.
 type peerSet interface {
-	Has(addr handshake.PeerAddress) bool
+	Has(addr exchange.PeerAddress) bool
 }
 
 // GroupTarget sends to one group — the IM face of a group peer, matter.js
@@ -164,7 +160,7 @@ var ErrNoTopology = errors.New("binding: a Manager needs a Topology")
 // (#isRegisteredGroup compares items, :543-548); seq orders a wake.
 type item struct {
 	source datatype.EndpointNumber
-	entry  Entry
+	entry  mattercore.TargetStruct
 	key    string
 	seq    uint64
 }
@@ -312,7 +308,7 @@ type Manager struct {
 	// created are the peers the manager made for a client entry — the set
 	// held none for the node before (peerSet.Has) — by node address, with
 	// their binding periods (releaseUnbound).
-	created map[handshake.PeerAddress]*createdPeer
+	created map[exchange.PeerAddress]*createdPeer
 }
 
 // New returns a manager over cfg. Its worker starts with the first work
@@ -325,7 +321,7 @@ func New(cfg Config) (*Manager, error) {
 	m := &Manager{
 		cfg: cfg, log: cfg.Logger, link: realLink{},
 		wake: make(chan struct{}, 1), attached: map[datatype.EndpointNumber]attachment{}, rechecks: map[datatype.FabricIndex]bool{},
-		registered: map[regKey]*item{}, records: map[datatype.EndpointNumber]*record{}, created: map[handshake.PeerAddress]*createdPeer{},
+		registered: map[regKey]*item{}, records: map[datatype.EndpointNumber]*record{}, created: map[exchange.PeerAddress]*createdPeer{},
 	}
 	if m.log == nil {
 		m.log = slog.New(slog.DiscardHandler)
@@ -466,7 +462,7 @@ func (m *Manager) Attached() []datatype.EndpointNumber {
 // 119-129), which records a group entry as registered at once and
 // resolves it later. An entry already registered under its key is left
 // alone.
-func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry Entry) {
+func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry mattercore.TargetStruct) {
 	m.mu.Lock()
 	m.seq++
 	it := &item{source: sourceEndpoint, entry: entry, key: entry.Key(), seq: m.seq}
@@ -513,7 +509,7 @@ func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
 // background, emitting removed when it was established — matter.js
 // BindingManager.unregister (BindingManager.ts:147-157).
-func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry Entry) {
+func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry mattercore.TargetStruct) {
 	key := entry.Key()
 	// The group entry is no longer registered from now on, also for a
 	// resolution under way (BindingManager.ts:131-136).

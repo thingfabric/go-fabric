@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
@@ -19,13 +20,13 @@ import (
 // was checked for, in the targets' order, and reaches its cause.
 func TestProductCheckErrorNamesTheProductAndItsNodes(t *testing.T) {
 	t.Parallel()
-	a, b := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x11}, softwareupdate.Peer{FabricIndex: 1, NodeID: 0x22}
+	a, b := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x11}, exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}
 	err := productCheckFailed(0xFFF1, 0x8001, 3, []prepared{{peer: a}, {peer: b}}, fmt.Errorf("%w: no checksum", softwareupdate.ErrOTA))
 	var pe *softwareupdate.ProductCheckError
 	if !errors.As(err, &pe) || !errors.Is(err, softwareupdate.ErrOTA) {
 		t.Fatalf("%v: want a *ProductCheckError reaching ErrOTA", err)
 	}
-	if pe.VendorID != 0xFFF1 || pe.ProductID != 0x8001 || pe.SoftwareVersion != 3 || !slices.Equal(pe.Peers, []softwareupdate.Peer{a, b}) {
+	if pe.VendorID != 0xFFF1 || pe.ProductID != 0x8001 || pe.SoftwareVersion != 3 || !slices.Equal(pe.Peers, []exchange.PeerAddress{a, b}) {
 		t.Fatalf("%+v, want product fff1-8001 at version 3 for both nodes", pe)
 	}
 	if got, want := err.Error(), "softwareupdate: check of product fff1-8001 at version 3 for 2 node(s): softwareupdate: OTA update failed: no checksum"; got != want {
@@ -61,11 +62,11 @@ func TestQueryUpdatesNamesTheFailedProducts(t *testing.T) {
 	r := newManagerRig(t, nil)
 	failed := productCheckFailed(0xFFF1, 0x8000, 1, []prepared{{peer: testPeer}}, softwareupdate.ErrOTA)
 	r.m.query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
-		return []softwareupdate.PeerUpdate{{Peer: softwareupdate.Peer{FabricIndex: 1, NodeID: 0x33}}}, true, errors.Join(failed)
+		return []softwareupdate.PeerUpdate{{Peer: exchange.PeerAddress{FabricIndex: 1, NodeID: 0x33}}}, true, errors.Join(failed)
 	}
 	got, err := r.m.QueryUpdates(context.Background(), nil, true)
 	pes := softwareupdate.ProductCheckErrors(err)
-	if len(got) != 1 || len(pes) != 1 || !slices.Equal(pes[0].Peers, []softwareupdate.Peer{testPeer}) {
+	if len(got) != 1 || len(pes) != 1 || !slices.Equal(pes[0].Peers, []exchange.PeerAddress{testPeer}) {
 		t.Fatalf("QueryUpdates = %v, %v; want the update found and the failed product with its node", got, err)
 	}
 	if pes := softwareupdate.ProductCheckErrors(r.m.CheckForUpdates(context.Background())); len(pes) != 1 || pes[0].ProductID != 0x8000 {

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -31,9 +33,8 @@ const (
 // sceneInvoke runs a ScenesManagement command on ep as fabric 1.
 func sceneInvoke(t *testing.T, n *node.Node, ep datatype.EndpointNumber, cmd datatype.CommandID, fields any) im.InvokeResult {
 	t.Helper()
-	ctx := im.WithFabricFilter(t.Context(), true, 1)
-	return endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(ctx,
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
+	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	return endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(ctx, contract.SubjectOf(ctx), im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
 }
 
 // sceneStatus is a scene command's answer: the IM status when it failed
@@ -56,7 +57,7 @@ func sceneStatus(r im.InvokeResult) im.StatusCode {
 func lightNode(t *testing.T, st *refusingKeys) (n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n = newNode(t, cfg)
 	if err := n.Aggregator().Add(t.Context(), light(t, "lamp", nil)); err != nil {
 		t.Fatal(err)

@@ -157,7 +157,7 @@ func newDemoDishwasher(name string) *demoDishwasher { return &demoDishwasher{nam
 func (d *demoDishwasher) device(opts device.Options) (*device.Dishwasher, error) {
 	stopped := opdef.OperationalStateStopped
 	supported, latch, mask := dishwasherAlarms, dishwasherLatch, dishwasherAlarms
-	dev, err := device.NewDishwasher(opts,
+	dev, err := device.NewDishwasher(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(d.name, &d.ops),
 			Commands:       []datatype.CommandID{opdef.CmdStart, opdef.CmdStop},
@@ -220,11 +220,11 @@ func newDemoOven(name string) *demoOven {
 // cluster of its own — with its cavity as a part: a
 // TemperatureControlledCabinet stating the Heater condition.
 func (o *demoOven) device(opts device.Options) (*device.Oven, error) {
-	oven, err := device.NewOven(opts)
+	oven, err := device.NewOven(context.Background(), opts)
 	if err != nil {
 		return nil, err
 	}
-	cavity, err := device.NewTemperatureControlledCabinet(partOf(opts, "demo:oven:cavity", conditionHeater), o.cavity.declarations()...)
+	cavity, err := device.NewTemperatureControlledCabinet(context.Background(), partOf(opts, "demo:oven:cavity", conditionHeater), o.cavity.declarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -409,7 +409,7 @@ func (m *demoMicrowave) device(opts device.Options) (*device.MicrowaveOven, erro
 	}
 	modes := []mwomdef.ModeOptionStruct{mode("Normal", microwaveNormal, mwomdef.ModeTagNormal), mode("Defrost", microwaveDefrost, mwomdef.ModeTagDefrost)}
 	normal, maxCook, power := microwaveNormal, microwaveMaxCookTime, microwaveMaxPower
-	d, err := device.NewMicrowaveOven(opts,
+	d, err := device.NewMicrowaveOven(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: m,
 			Commands:       []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStart, opdef.CmdStop},
@@ -531,7 +531,7 @@ func (d *demoDryer) device(opts device.Options) (*device.LaundryDryer, error) {
 	stopped := opdef.OperationalStateStopped
 	levels := []ldcdef.DrynessLevelEnum{ldcdef.DrynessLevelLow, ldcdef.DrynessLevelNormal, ldcdef.DrynessLevelExtra}
 	normal := ldcdef.DrynessLevelNormal
-	dev, err := device.NewLaundryDryer(opts,
+	dev, err := device.NewLaundryDryer(context.Background(), opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(d.name, &d.ops),
 			Commands:       []datatype.CommandID{opdef.CmdStart, opdef.CmdStop},

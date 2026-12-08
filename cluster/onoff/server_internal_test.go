@@ -4,8 +4,11 @@
 package onoff
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -66,13 +69,13 @@ func TestStaleTickDoesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterInvoke(t.Context(), onoffdef.CmdOnWithTimedOff, timedOffReq(50)); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), onoffdef.CmdOnWithTimedOff, timedOffReq(50)); err != nil {
 		t.Fatal(err)
 	}
 	stale := rc.f
-	s.MatterQuiesce()
+	_ = s.MatterClose(context.Background())
 	stale()
-	if v, _ := s.MatterRead(onoffdef.AttrOnTime); v != uint16(50) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnTime); v != uint16(50) {
 		t.Errorf("OnTime %v after a stale tick", v)
 	}
 }

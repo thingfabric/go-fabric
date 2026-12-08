@@ -55,10 +55,10 @@ const (
 
 func (s *ThermostatServer) setpointState() setpointState {
 	st := setpointState{
-		heat:       s.features&ThermostatFeatureHEAT != 0,
-		cool:       s.features&ThermostatFeatureCOOL != 0,
-		auto:       s.features&ThermostatFeatureAUTO != 0,
-		occ:        s.features&ThermostatFeatureOCC != 0,
+		heat:       s.features&tdef.FeatureHeating != 0,
+		cool:       s.features&tdef.FeatureCooling != 0,
+		auto:       s.features&tdef.FeatureAutoMode != 0,
+		occ:        s.features&tdef.FeatureOccupancy != 0,
 		absMinHeat: int(s.absMinHeat), absMaxHeat: int(s.absMaxHeat),
 		absMinCool: int(s.absMinCool), absMaxCool: int(s.absMaxCool),
 		minHeat: int(s.minHeat), maxHeat: int(s.maxHeat),

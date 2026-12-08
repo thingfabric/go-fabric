@@ -4,11 +4,13 @@
 package measurement
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	codef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
@@ -23,7 +25,6 @@ import (
 	radondef "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -82,14 +83,14 @@ func clusterByID(s *matterSchema, id uint32) (matterCluster, bool) {
 }
 
 // TestParityMatterJS_PowerSourceMandatoryAttributes asserts that
-// PowerSourceServer.MatterAttributes() covers every mandatory attribute
+// PowerSourceServer.MatterDescribe().Attributes covers every mandatory attribute
 // required by matter.js HEAD (packages/model/src/standard/elements/
 // power-source.element.ts), including EndpointList (0x001F).
 func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	t.Parallel()
-	srv := NewPowerSourceServer(stubBoolSrc(false))
-	attrs := make(map[uint32]bool, len(srv.MatterAttributes()))
-	for _, id := range srv.MatterAttributes() {
+	srv := mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))
+	attrs := make(map[uint32]bool, len(srv.MatterDescribe().Attributes))
+	for _, id := range srv.MatterDescribe().Attributes {
 		attrs[uint32(id)] = true
 	}
 	mandatory := []struct {
@@ -106,12 +107,12 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	}
 	for _, m := range mandatory {
 		if !attrs[m.id] {
-			t.Errorf("PowerSource MatterAttributes() missing mandatory %s", m.name)
+			t.Errorf("PowerSource description Attributes missing mandatory %s", m.name)
 		}
 	}
 	// Also verify MatterRead returns (_, true) for each mandatory attr.
 	for _, m := range mandatory {
-		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
+		_, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("PowerSource MatterRead(0x%04X) returned ok=false for mandatory %s", m.id, m.name)
 		}
@@ -223,38 +224,37 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	// the dispatcher reads when it answers a wildcard read.
 	type listingServer interface {
 		contract.ClusterServer
-		contract.ClusterAttributeLister
 	}
 	cases := []struct {
 		name string
 		srv  listingServer
 	}{
-		{"PowerSource", NewPowerSourceServer(stubBoolSrc(false))},
-		{"ElectricalEnergyMeasurement", NewElectricalEnergyServer(stubFloatSrc(0))},
-		{"ElectricalPowerMeasurement", NewElectricalPowerServer(stubFloatSrc(0))},
+		{"PowerSource", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: stubBoolSrc(false)}}))},
+		{"ElectricalEnergyMeasurement", mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: stubFloatSrc(0)}))},
+		{"ElectricalPowerMeasurement", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: stubFloatSrc(0)}))},
 		// The concentration selections (contract.ConcentrationSelection):
 		// the numeric reading alone, every feature, the levels alone, and
 		// MED closed onto LEV.
-		{"CO2/MEA", NewCO2ConcentrationServer(stubFloatSrc(0))},
-		{"CO2/all", NewCO2ConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{
+		{"CO2/MEA", mustServer(NewCO2Concentration(ConcentrationConfig{Source: stubFloatSrc(0)}))},
+		{"CO2/all", mustServer(NewCO2Concentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{
 			Level: true, MediumLevel: true, CriticalLevel: true, Peak: true, Average: true,
-		}})},
-		{"PM10/LEV", NewPM10ConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{Level: true}})},
-		{"Radon/PEA", NewRadonConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{Peak: true}})},
-		{"TVOC/AVG+MED", NewTVOCConcentrationServer(selectedFloatSrc{sel: contract.ConcentrationSelection{Average: true, MediumLevel: true}})},
+		}}}))},
+		{"PM10/LEV", mustServer(NewPM10Concentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Level: true}}}))},
+		{"Radon/PEA", mustServer(NewRadonConcentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Peak: true}}}))},
+		{"TVOC/AVG+MED", mustServer(NewTVOCConcentration(ConcentrationConfig{Source: selectedFloatSrc{sel: contract.ConcentrationSelection{Average: true, MediumLevel: true}}}))},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			js, ok := clusterByID(schema, uint32(c.srv.MatterClusterID()))
+			js, ok := clusterByID(schema, uint32(c.srv.MatterDescribe().ID))
 			if !ok {
-				t.Fatalf("matter.js schema has no cluster 0x%04X", c.srv.MatterClusterID())
+				t.Fatalf("matter.js schema has no cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
-			bits, ok := featureBitsByCluster[uint32(c.srv.MatterClusterID())]
+			bits, ok := featureBitsByCluster[uint32(c.srv.MatterDescribe().ID)]
 			if !ok {
-				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterClusterID())
+				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterDescribe().ID)
 			}
-			raw, ok := c.srv.MatterRead(cluster.AttrGlobalFeatureMap)
+			raw, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 			if !ok {
 				t.Fatal("MatterRead(FeatureMap) ok = false")
 			}
@@ -262,8 +262,8 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 			if !ok {
 				t.Fatalf("FeatureMap is %T, want uint32", raw)
 			}
-			advertised := make(map[uint32]bool, len(c.srv.MatterAttributes()))
-			for _, id := range c.srv.MatterAttributes() {
+			advertised := make(map[uint32]bool, len(c.srv.MatterDescribe().Attributes))
+			for _, id := range c.srv.MatterDescribe().Attributes {
 				advertised[uint32(id)] = true
 			}
 			for _, a := range js.Attributes {

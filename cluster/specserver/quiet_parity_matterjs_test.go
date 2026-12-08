@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ import (
 // (Datasource.ts:1446-1457) and on the quiet emit only for a dynamic one
 // (ServerBehaviorBacking.ts:259 → Datasource.ts:679-688) — so the emit adds
 // none; a Source-computed change (MarkQuietChanged) advances it at the
-// emit. MatterQuiesce drops a held report (R2-P5-apispec-03,
+// emit. MatterClose drops a held report (R2-P5-apispec-03,
 // F-db021da0-22).
 func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -78,10 +79,10 @@ func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	}
 	clk.Advance(time.Second)
 	set(190)
-	srv.MatterQuiesce()
+	_ = srv.MatterClose(context.Background())
 	clk.Advance(time.Minute)
 	if reports != 3 || srv.MatterDataVersion() != v0+6 {
-		t.Errorf("after MatterQuiesce: %d reports, version +%d; want the held report dropped, the change's advance kept", reports, srv.MatterDataVersion()-v0)
+		t.Errorf("after MatterClose: %d reports, version +%d; want the held report dropped, the change's advance kept", reports, srv.MatterDataVersion()-v0)
 	}
 	if err := srv.MarkQuietChanged(powersource.AttrBatChargeLevel); !errors.Is(err, specserver.ErrNotReportable) {
 		t.Errorf("MarkQuietChanged of an attribute without Q: %v", err)

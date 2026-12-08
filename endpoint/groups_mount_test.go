@@ -75,14 +75,14 @@ func (d deviceTypeSource) MatterClusterServers() []contract.ClusterServer { retu
 func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
 	ids := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
-		ids = append(ids, s.MatterClusterID())
+		ids = append(ids, s.MatterDescribe().ID)
 	}
 	return ids
 }
 
 func countCluster(servers []contract.ClusterServer, id uint32) (n int, stack bool) {
 	for _, s := range servers {
-		if s.MatterClusterID() == datatype.ClusterID(id) {
+		if s.MatterDescribe().ID == datatype.ClusterID(id) {
 			n++
 			_, stack = s.(*mattercore.Groups)
 		}
@@ -140,7 +140,7 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 				if !ok {
 					continue
 				}
-				v, _ := d.MatterRead(0x0001)
+				v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 				list, _ := v.([]datatype.ClusterID)
 				seen := 0
 				for _, id := range list {
@@ -230,7 +230,7 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	var scenes contract.ClusterServer
 	n := 0
 	for _, s := range servers {
-		if s.MatterClusterID() == 0x0062 {
+		if s.MatterDescribe().ID == 0x0062 {
 			scenes = s
 			n++
 		}
@@ -241,10 +241,10 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	if _, ok := scenes.(*mattercore.ScenesManagement); !ok {
 		t.Fatalf("ScenesManagement is %T, want the stack's server", scenes)
 	}
-	if v, _ := scenes.MatterRead(0x0001); v != uint16(128) {
+	if v, _ := scenes.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); v != uint16(128) {
 		t.Fatalf("SceneTableSize = %v, want 128", v)
 	}
-	if v, _ := scenes.MatterRead(0xFFFC); v != uint32(1) {
+	if v, _ := scenes.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(1) {
 		t.Fatalf("FeatureMap = %v, want 1 (SceneNames)", v)
 	}
 }
@@ -321,12 +321,12 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	if !light.MatterInvalidatesScenes() {
 		t.Fatal("the OnOff server has no scenes port after the mount")
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
 	valid := func() bool {
-		v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		v, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := v.([]mattercore.SceneInfoStruct)
 		return len(si) == 1 && si[0].SceneValid
 	}
@@ -376,12 +376,12 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		if scenes == nil {
 			t.Fatal("no stack ScenesManagement server")
 		}
-		ctx := im.WithFabricFilter(context.Background(), true, 1)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := scenes.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{GroupId: 0, SceneId: 1}); err != nil {
 			t.Fatal(err)
 		}
 		valid := func() bool {
-			v, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+			v, _ := scenes.MatterRead(ctx, 0x0002)
 			si, _ := v.([]mattercore.SceneInfoStruct)
 			return len(si) == 1 && si[0].SceneValid
 		}
@@ -390,7 +390,7 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		}
 		d := NewTopologyDispatcher(makeTopology(ep))
 		path := im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: !wildcard, Cluster: 0x0006, HasCluster: true, Command: 0x00, HasCommand: true}
-		if res := d.InvokeAuthorized(ctx, path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
+		if res := d.InvokeAuthorized(ctx, contract.SubjectOf(ctx), path, nil, nil); len(res) != 1 || res[0].Status != im.StatusSuccess {
 			t.Fatalf("wildcard=%v: results %+v", wildcard, res)
 		}
 		if valid() {

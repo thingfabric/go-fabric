@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	jointfabricadministratordef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	jointfabricdatastoredef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type JointFabricAdministrator struct{ *Device }
 // NewJointFabricAdministrator returns a JointFabricAdministrator device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type JointFabricAdministratorID (see [New]).
-func NewJointFabricAdministrator(opts Options, decls ...Declaration) (*JointFabricAdministrator, error) {
-	d, err := FromSpec(Spec{Type: JointFabricAdministratorID, Options: opts, Declarations: decls})
+func NewJointFabricAdministrator(ctx context.Context, opts Options, decls ...Declaration) (*JointFabricAdministrator, error) {
+	d, err := FromSpec(ctx, Spec{Type: JointFabricAdministratorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

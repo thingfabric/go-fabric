@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -26,9 +27,7 @@ type changingOnRead struct {
 	onChange func()
 }
 
-func (*changingOnRead) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
-func (c *changingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (c *changingOnRead) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -36,9 +35,16 @@ func (c *changingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return false, true
 }
 
-func (*changingOnRead) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *changingOnRead) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
-func (*changingOnRead) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*changingOnRead) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*changingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -117,9 +123,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 // panics once armed.
 type panickingOnRead struct{ armed atomic.Bool }
 
-func (*panickingOnRead) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
-func (p *panickingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (p *panickingOnRead) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -129,9 +133,16 @@ func (p *panickingOnRead) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return false, true
 }
 
-func (*panickingOnRead) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (p *panickingOnRead) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
-func (*panickingOnRead) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*panickingOnRead) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*panickingOnRead) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil

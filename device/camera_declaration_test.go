@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
@@ -33,7 +35,7 @@ func (ptzPort) MptzRelativeMove(context.Context, avdef.MPTZStruct) error { retur
 // without a RequestorPort.
 func TestCameraControllerServesTheKitRequestor(t *testing.T) {
 	t.Parallel()
-	d, err := device.NewCameraController(device.Options{StableKey: device.StringKey("cam"), Name: "cam"})
+	d, err := device.NewCameraController(context.Background(), device.Options{StableKey: device.StringKey("cam"), Name: "cam"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func TestCameraControllerServesTheKitRequestor(t *testing.T) {
 func TestCameraServesTheKitAvSettings(t *testing.T) {
 	t.Parallel()
 	panMax := int16(90)
-	d, err := device.NewCamera(device.Options{StableKey: device.StringKey("ptz"), Name: "ptz"},
+	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("ptz"), Name: "ptz"},
 		required("Camera", avdef.Declare{Features: avdef.FeatureMechanicalPan, Initial: avdef.Patch{PanMax: &panMax}, MechanicalPTZ: ptzPort{}})...)
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +67,7 @@ func TestCameraServesTheKitAvSettings(t *testing.T) {
 	if !ok {
 		t.Fatalf("CameraAvSettingsUserLevelManagement is %T", d.Server(avdef.ClusterID))
 	}
-	if v, _ := av.MatterRead(avdef.AttrPanMax); v != int16(90) {
+	if v, _ := av.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax); v != int16(90) {
 		t.Fatalf("PanMax %v, want the declared 90", v)
 	}
 }
@@ -76,7 +78,7 @@ func TestCameraServesTheKitAvSettings(t *testing.T) {
 func TestChimeServesTheKitChimeWithItsPort(t *testing.T) {
 	t.Parallel()
 	one := uint8(1)
-	d, err := device.NewChime(device.Options{StableKey: device.StringKey("chime"), Name: "chime"},
+	d, err := device.NewChime(context.Background(), device.Options{StableKey: device.StringKey("chime"), Name: "chime"},
 		chimedef.Declare{Initial: chimedef.Patch{SelectedChime: &one}, ChimePort: chimePort{}})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +90,7 @@ func TestChimeServesTheKitChimeWithItsPort(t *testing.T) {
 	if c.SelectedChime() != 1 {
 		t.Fatalf("SelectedChime %d", c.SelectedChime())
 	}
-	plain, err := device.NewChime(device.Options{StableKey: device.StringKey("chime-plain"), Name: "chime"}, required("Chime")...)
+	plain, err := device.NewChime(context.Background(), device.Options{StableKey: device.StringKey("chime-plain"), Name: "chime"}, required("Chime")...)
 	if err != nil {
 		t.Fatal(err)
 	}

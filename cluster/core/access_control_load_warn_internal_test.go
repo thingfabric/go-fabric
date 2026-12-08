@@ -52,12 +52,12 @@ func (h *countingHandler) WithGroup(string) slog.Handler      { return h }
 func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 	t.Parallel()
 	st := &failingSettings{}
-	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := &countingHandler{msg: "matter.access_control.extension_load_failed"}
-	a.SetLogger(slog.New(h))
+	a.log.Store(slog.New(h))
 	st.fail = true
 	a.loadExtensions(context.Background())
 	if h.count != 1 {

@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -45,7 +46,7 @@ type NetworkCommissioning struct {
 	// NetworkCommissioning behavior layer auto-tracking and chip
 	// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 	// ember dirty-marking mechanism.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 	// changes reports Networks when a write of InterfaceEnabled moves its
 	// Connected ([NetworkCommissioning.OnAttributeChange]).
 	changes cluster.AttributeChanges
@@ -125,7 +126,7 @@ type NetworkCommissioningConfig struct {
 }
 
 // NewNetworkCommissioning constructs the cluster.
-func NewNetworkCommissioning(cfg NetworkCommissioningConfig) *NetworkCommissioning {
+func NewNetworkCommissioning(cfg NetworkCommissioningConfig) (*NetworkCommissioning, error) {
 	id := cfg.InterfaceID
 	if len(id) == 0 {
 		id = []byte("eth0")
@@ -147,19 +148,16 @@ func NewNetworkCommissioning(cfg NetworkCommissioningConfig) *NetworkCommissioni
 	// controllers does not falsely suppress the initial cluster report.
 	// A write that changes InterfaceEnabled bumps it again (MatterWrite).
 	n.dataVersion.Bump()
-	return n
+	return n, nil
 }
 
 // Compile-time assertions: NetworkCommissioning satisfies
 // MatterClusterServer, the attribute-lister capability, and
 // MatterClusterDataVersion.
 var (
-	_ contract.ClusterServer                  = (*NetworkCommissioning)(nil)
-	_ contract.ClusterAttributeLister         = (*NetworkCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*NetworkCommissioning)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*NetworkCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*NetworkCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*NetworkCommissioning)(nil)
+	_ contract.ClusterServer           = (*NetworkCommissioning)(nil)
+	_ contract.ClusterDataVersion      = (*NetworkCommissioning)(nil)
+	_ contract.AttributeChangeNotifier = (*NetworkCommissioning)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
@@ -179,31 +177,8 @@ func (n *NetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (n *NetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-// MaxNetworks / Networks / LastNetworkingStatus / LastNetworkId /
-// LastConnectErrorValue are all read-access "R A" (Administer) per Matter
-// §11.9 — a merely-View subject must not read them, nor have them streamed
-// via a wildcard subscribe. InterfaceEnabled is "RW VA" (View read); the
-// WiFi/Thread-only ScanMaxTimeSeconds / ConnectMaxTimeSeconds are "R V".
-// Mirrors matter.js
-// packages/model/src/standard/elements/network-commissioning.element.ts:29-59.
-func (n *NetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	return netcommInst.MinReadPrivilege(attrID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-// InterfaceEnabled (0x0004) requires Administer (5) per Matter §11.9
-// (access "RW VA"). Mirrors matter.js
-// packages/model/src/standard/elements/network-commissioning.element.ts:47.
-func (n *NetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return netcommInst.MinWritePrivilege(attrID)
-}
-
 // MatterRead implements [contract.ClusterServer].
-func (n *NetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	switch attrID {
@@ -231,28 +206,16 @@ func (n *NetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, boo
 			return nil, true
 		}
 		return *n.lastConnectErrorVal, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return netcommInst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
-// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.4).
-// Other attributes are read-only. A write that changes the value advances
-// the DataVersion — the server keeps its own, so the dispatcher does not —
-// and reports Networks; an unchanged one does neither. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// db91886c (a commit that changed a value calls advanceVersion).
-func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := n.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [NetworkCommissioning.MatterWrite], changed when it moved
+// writeChanged applies the write, changed when it moved
 // InterfaceEnabled — the comparison that advances the server's own
 // version.
-func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := netcommInst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
@@ -274,13 +237,30 @@ func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID da
 	return changed, nil
 }
 
+// MatterWrite handles InterfaceEnabled writes (Matter §11.9.6.4).
+// Other attributes are read-only. A write that changes the value advances
+// the DataVersion — the server keeps its own, so the dispatcher does not —
+// and reports Networks; an unchanged one does neither. Mirrors matter.js
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c (a commit that changed a value calls advanceVersion).
+//
+// It names the written attribute when [NetworkCommissioning.writeChanged] reports a change.
+func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := n.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
+}
+
 // SetAttributes implements [specserver.AttributeSetter] for the one attribute
 // the server holds, InterfaceEnabled. It is the restore only — the node
 // restores a controller's write of it through this after a restart
 // (node/nonvolatile.go:583) — not a runtime set. Every other attribute is
 // the interface's ([specserver.ErrNotHeld]); nothing is set unless every
 // value is accepted.
-func (n *NetworkCommissioning) SetAttributes(values map[datatype.AttributeID]any) error {
+func (n *NetworkCommissioning) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	enabled, set, err := netcommInterfaceEnabledOf(netcommInst, values)
 	if err != nil || !set {
 		return err
@@ -317,24 +297,16 @@ func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID datatype.Co
 	return nil, im.UnsupportedCommandf("core: NetworkCommissioning command 0x%02X not supported (Ethernet-only)", cmdID)
 }
 
-// MatterReportable lists the subscribe-able attributes.
-func (n *NetworkCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (n *NetworkCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := netcommInst.MatterDescribe()
+	d.ID = netcommClusterID
+	d.Reportable = []datatype.AttributeID{
 		netcommAttrNetworks,
 		netcommAttrInterfaceEnabled,
 		netcommAttrLastNetworkingStatus,
 	}
-}
-
-// MatterAttributes lists the NetworkCommissioning (0x0031) attributes
-// the server implements via MatterRead. Apple Home's HAP service rebuild
-// reads the full attribute set; without this the dispatcher falls back
-// to MatterReportable's three-attribute surface.
-//
-// ScanMaxTimeSeconds (0x0002) and ConnectMaxTimeSeconds (0x0003) have
-// conformance WI|TH in Matter §11.9 — they apply only to Wi-Fi and
-// Thread interfaces. go-fabric is Ethernet-only (FeatureMap=ETH)
-// so these two attributes are excluded from the advertised set.
-func (n *NetworkCommissioning) MatterAttributes() []datatype.AttributeID {
-	return netcommInst.MatterAttributes()
+	return d
 }

@@ -4,10 +4,11 @@
 package node
 
 import (
+	"context"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,7 +27,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 	served := func(n *Node) contract.ClusterServer {
 		t.Helper()
 		for _, s := range n.Root().Servers() {
-			if s.MatterClusterID() == gendiagdef.ClusterID {
+			if s.MatterDescribe().ID == gendiagdef.ClusterID {
 				return s
 			}
 		}
@@ -34,7 +35,7 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 		return nil
 	}
 	attrs := func(s contract.ClusterServer) []datatype.AttributeID {
-		return s.(contract.ClusterAttributeLister).MatterAttributes()
+		return s.MatterDescribe().Attributes
 	}
 
 	off := served(newMDNSTestNode(t, mdnsTestConfig(t)))
@@ -50,10 +51,10 @@ func TestConfigFaultsServedByRootGeneralDiagnostics(t *testing.T) {
 			t.Fatalf("attribute 0x%04X not listed with Config.Faults", a)
 		}
 	}
-	if _, ok := on.MatterRead(gendiagdef.AttrActiveHardwareFaults); !ok {
+	if _, ok := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.AttrActiveHardwareFaults); !ok {
 		t.Fatal("ActiveHardwareFaults not served")
 	}
-	if fm, _ := on.MatterRead(cluster.AttrGlobalFeatureMap); fm == nil {
+	if fm, _ := on.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm == nil {
 		t.Fatal("no FeatureMap")
 	}
 }

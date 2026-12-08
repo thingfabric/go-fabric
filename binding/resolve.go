@@ -12,9 +12,9 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -99,7 +99,7 @@ func (m *Manager) resolveAndEmit(it *item) {
 			m.drop(reasonClientStackDisabled, it)
 			return
 		}
-		addr := handshake.PeerAddress{FabricIndex: e.FabricIndex, NodeID: e.Node}
+		addr := exchange.PeerAddress{FabricIndex: e.FabricIndex, NodeID: e.Node}
 		// Has then For are two calls — client/peer.Set offers no atomic
 		// "for, and did you create it": a host that adds the node's peer
 		// between them has it counted as the manager's, whose release then
@@ -170,7 +170,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 // of the cluster the entry names, or all without one, split into the
 // bindable ones and those left out as not bindable — matter.js
 // #selectClientClusters (BindingManager.ts:556-577).
-func selectClientClusters(declared []datatype.ClusterID, e Entry) (clients, unbindable []datatype.ClusterID) {
+func selectClientClusters(declared []datatype.ClusterID, e core.TargetStruct) (clients, unbindable []datatype.ClusterID) {
 	for _, c := range declared {
 		if e.HasCluster() && c != e.Cluster {
 			continue
@@ -340,7 +340,7 @@ func (m *Manager) establishClientKind(it *item, res Resolution) {
 	// lifetime, in a period no release ends.
 	period := &bindingPeriod{ctx: m.life}
 	m.stateMu.Lock()
-	addr := handshake.PeerAddress{FabricIndex: it.entry.FabricIndex, NodeID: it.entry.Node}
+	addr := exchange.PeerAddress{FabricIndex: it.entry.FabricIndex, NodeID: it.entry.Node}
 	if c := m.created[addr]; c != nil && c.peer == p && c.period != nil {
 		period = c.period
 	}
@@ -504,7 +504,7 @@ func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 // is no longer the set's (another peer at addr) is dropped, and its open
 // period ended: the set closed that peer, and nothing else would end the
 // period's context before the manager's (R2-P6-bound-2104).
-func (m *Manager) trackCreated(addr handshake.PeerAddress, p *peer.Peer, creates bool) {
+func (m *Manager) trackCreated(addr exchange.PeerAddress, p *peer.Peer, creates bool) {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
 	rec := m.created[addr]
@@ -528,7 +528,7 @@ func (m *Manager) trackCreated(addr handshake.PeerAddress, p *peer.Peer, creates
 // dropCreated forgets the record of a peer the set no longer holds and
 // ends its open period; the set closed the peer, so there is no process
 // left to stop. The caller holds stateMu.
-func dropCreated(created map[handshake.PeerAddress]*createdPeer, addr handshake.PeerAddress, rec *createdPeer) {
+func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.PeerAddress, rec *createdPeer) {
 	if rec.period != nil {
 		rec.period.cancel()
 	}
@@ -570,8 +570,8 @@ func (m *Manager) releaseUnbound() {
 		peer   *peer.Peer
 		period *bindingPeriod
 	}
-	ended := make(map[handshake.PeerAddress]end)
-	addrs := make([]handshake.PeerAddress, 0, len(m.created))
+	ended := make(map[exchange.PeerAddress]end)
+	addrs := make([]exchange.PeerAddress, 0, len(m.created))
 	for addr, rec := range m.created {
 		addrs = append(addrs, addr)
 		if rec.period != nil && !inUse[rec.peer] {
@@ -603,12 +603,12 @@ func (m *Manager) releaseUnbound() {
 // the record would otherwise keep it until the node is bound again
 // (R2-P6-bound-2104). The set is asked outside stateMu; the records
 // change only on the worker, where this runs.
-func (m *Manager) dropClosed(addrs []handshake.PeerAddress) {
+func (m *Manager) dropClosed(addrs []exchange.PeerAddress) {
 	set, ok := m.cfg.Peers.(peerSet)
 	if !ok {
 		return
 	}
-	var gone []handshake.PeerAddress
+	var gone []exchange.PeerAddress
 	for _, addr := range addrs {
 		if !set.Has(addr) {
 			gone = append(gone, addr)

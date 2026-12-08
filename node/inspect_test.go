@@ -36,7 +36,7 @@ func TestObserveAfterStart(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	var (
 		mu     sync.Mutex
 		events []string
@@ -203,11 +203,11 @@ func TestNewWindowCredentials(t *testing.T) {
 // names and revisions, and its device type's revision.
 func TestTopologyClusters(t *testing.T) {
 	t.Parallel()
-	owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
+	part, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

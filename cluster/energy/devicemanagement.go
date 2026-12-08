@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // DeviceEnergyManagement (0x0098). Two chip sources carry its rules, cited
@@ -157,10 +158,10 @@ type DeviceEnergyManagementServer struct {
 	pauseTimer            clock.Timer
 	pauseUntil            time.Time
 	pauseGen              uint64
-	// quiescedTimers are the timers MatterQuiesce stopped, which the
+	// quiescedTimers are the timers MatterClose stopped, which the
 	// SetEndpoint of a reassembly arms again for the time left.
 	quiescedPowerAdjust, quiescedPause bool
-	// quiesced is set by MatterQuiesce and cleared by SetEndpoint; a timer
+	// quiesced is set by MatterClose and cleared by SetEndpoint; a timer
 	// a command arms meanwhile keeps its deadline but is not armed
 	// (R2-P6-conc-1606 follow-on).
 	quiesced bool
@@ -172,16 +173,12 @@ type DeviceEnergyManagementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterDataVersion            = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterAttributeLister        = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterCommandLister          = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterEventLister            = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*DeviceEnergyManagementServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*DeviceEnergyManagementServer)(nil)
-	_ contract.AttributeReportNotifier       = (*DeviceEnergyManagementServer)(nil)
-	_ contract.ClusterQuiescer               = (*DeviceEnergyManagementServer)(nil)
-	_ contract.EventReceiver                 = (*DeviceEnergyManagementServer)(nil)
+	_ contract.ClusterServer           = (*DeviceEnergyManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*DeviceEnergyManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*DeviceEnergyManagementServer)(nil)
+	_ contract.AttributeReportNotifier = (*DeviceEnergyManagementServer)(nil)
+	_ contract.Lifecycle               = (*DeviceEnergyManagementServer)(nil)
+	_ contract.EventReceiver           = (*DeviceEnergyManagementServer)(nil)
 )
 
 // NewDeviceEnergyManagement builds a DeviceEnergyManagement server.
@@ -228,7 +225,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	if s.Serves(dem.AttrOptOutState) {
 		values[dem.AttrOptOutState] = dem.OptOutStateNoOptOut
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
 	return s, nil
@@ -655,7 +652,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(gen uint64) {
 	defer s.mu.Unlock()
 	if !s.powerAdjustInProgress || s.powerAdjustTimer == nil || gen != s.powerAdjustGen {
 		// Stopped or re-armed after it fired, before it got the lock
-		// (MatterQuiesce, Close, a cancel, a new request): it does nothing.
+		// (MatterClose, Close, a cancel, a new request): it does nothing.
 		return
 	}
 	s.powerAdjustTimer = nil
@@ -1085,7 +1082,7 @@ func (s *DeviceEnergyManagementServer) cancelRequest(ctx context.Context, _ any)
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A timer
-// [DeviceEnergyManagementServer.MatterQuiesce] stopped is armed again here
+// [DeviceEnergyManagementServer.MatterClose] stopped is armed again here
 // — a reassembly that puts the same server back — for the time left to its
 // deadline, at once for one that passed meanwhile, as EvseServer re-arms
 // its own (review II, R2-P6-conc-1605).
@@ -1148,16 +1145,16 @@ func (s *DeviceEnergyManagementServer) OnAttributeReport(cb func(change contract
 	return s.srv.OnAttributeReport(cb)
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. The power-adjustment and
 // pause timers stop, so neither changes ESAState, emits PowerAdjustEnd or
 // Resumed, nor calls the host's PowerAdjustCompleted or PauseCompleted
 // afterwards; their deadlines are kept for the
 // [DeviceEnergyManagementServer.SetEndpoint] of a reassembly that puts the
 // server back. A quieter attribute's held report is dropped as well
-// ([specserver.Server.MatterQuiesce]). Before, only the uncalled Close stopped
+// ([specserver.Server.MatterClose]). Before, only the uncalled Close stopped
 // the timers (review II, R2-P6-conc-1605).
-func (s *DeviceEnergyManagementServer) MatterQuiesce() {
+func (s *DeviceEnergyManagementServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	s.quiesced = true
 	if s.powerAdjustTimer != nil {
@@ -1169,23 +1166,23 @@ func (s *DeviceEnergyManagementServer) MatterQuiesce() {
 	s.stopPowerAdjustTimerLocked()
 	s.stopPauseTimerLocked()
 	s.mu.Unlock()
-	s.srv.MatterQuiesce()
+	return s.srv.MatterClose(ctx)
 }
 
+// MatterStart implements [contract.Lifecycle]: DeviceEnergyManagementServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*DeviceEnergyManagementServer) MatterStart(context.Context) error { return nil }
+
 // MatterRead resolves an attribute.
-func (s *DeviceEnergyManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *DeviceEnergyManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *DeviceEnergyManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *DeviceEnergyManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *DeviceEnergyManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the eight requests: the host's handler where it
@@ -1214,7 +1211,8 @@ func (s *DeviceEnergyManagementServer) command(fn specserver.CommandHandler) spe
 // OptOutState ([DeviceEnergyManagementServer.SetOptOutState], which
 // cancels what it opts out of). EsaType and EsaCanGenerate are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *DeviceEnergyManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *DeviceEnergyManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var apply []func(*specserver.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)

@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	booleanstateconfiguration "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
@@ -42,7 +44,7 @@ func TestMeterTestEventTriggers(t *testing.T) {
 	ctx := context.Background()
 	read := func(id uint32) any {
 		t.Helper()
-		v, _ := f.meter.srv.Underlying().MatterRead(datatype.AttributeID(id))
+		v, _ := f.meter.srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		return v
 	}
 	beforeType, beforeSerial := read(uint32(mtrid.AttrMeterType)), read(uint32(mtrid.AttrMeterSerialNumber))

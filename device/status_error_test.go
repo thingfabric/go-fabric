@@ -27,7 +27,7 @@ import (
 func TestHostStatusError(t *testing.T) {
 	t.Parallel()
 	clusterStatus := uint8(0x42)
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		onoffdef.Declare{
 			HandleToggle: func(context.Context, onoffdef.ToggleRequest) (struct{}, error) {
 				return struct{}{}, contract.StatusError{Status: contract.StatusTimeout, Message: "the device did not answer"}

@@ -58,7 +58,7 @@ func (n *Node) attachFailSafe(ctx context.Context, t *endpoint.Topology) {
 				continue
 			}
 			p.AttachFailSafe(gc.FailSafeFabric, func(v uint64) {
-				_ = gc.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
+				_, _ = gc.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
 			})
 			participants = append(participants, p)
 		}

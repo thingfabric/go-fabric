@@ -9,10 +9,12 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -34,7 +36,7 @@ func TestManagementEdges(t *testing.T) {
 	br := newFake()
 	br.active = []byte{0x0e, 0x09, 0}
 	s := newManagement(t, failingBorderRouter{br}.fakeBorderRouter, 0, true, nil)
-	if v, _ := s.MatterRead(tbrm.AttrActiveDatasetTimestamp); v != nil {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrActiveDatasetTimestamp); v != nil {
 		t.Errorf("timestamp of an unframed dataset = %v", v)
 	}
 	if s.BorderRouter() == nil {
@@ -51,7 +53,7 @@ func TestManagementEdges(t *testing.T) {
 	if _, st := invoke(p, tbrm.CmdSetPendingDatasetRequest, tbrm.SetPendingDatasetRequestRequest{PendingDataset: chipDataset}); st != im.StatusSuccess {
 		t.Errorf("SetPendingDatasetRequest = %v", st)
 	}
-	if err := p.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrInterfaceEnabled: true}); err != nil {
+	if err := p.SetAttributes(specbase.Values{tbrm.AttrInterfaceEnabled: true}); err != nil {
 		t.Errorf("Set of the served InterfaceEnabled = %v", err)
 	}
 }
@@ -71,7 +73,7 @@ func TestDiagnosticsEdges(t *testing.T) {
 	if v := read(t, s, uint32(tnd.AttrExtAddress)); v != nil {
 		t.Errorf("ExtAddress of 3 bytes = %v", v)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tnd.AttrExtAddress: nil}); err != nil {
+	if err := s.SetAttributes(specbase.Values{tnd.AttrExtAddress: nil}); err != nil {
 		t.Errorf("Set of the served null = %v", err)
 	}
 	br.set(func(f *fakeBorderRouter) {

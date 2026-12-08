@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -17,10 +19,12 @@ import (
 // than once against endpoint 0. Mirrors the resolve-then-authorize order in
 // matter.js AttributeReadResponse.ts:238-274.
 type endpointScopedACLDispatcher struct {
+	testCapabilities
+
 	allowedEndpoint uint16
 }
 
-func (d *endpointScopedACLDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *endpointScopedACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	if p.HasEndpoint {
 		r := p
 		if !r.HasAttribute {
@@ -40,15 +44,16 @@ func (d *endpointScopedACLDispatcher) Read(_ context.Context, p ConcreteAttribut
 	return out
 }
 
-func (d *endpointScopedACLDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *endpointScopedACLDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *endpointScopedACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
-func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+func (d *endpointScopedACLDispatcher) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+	fabricIndex := subject.Fabric
 	if fabricIndex == 0 {
 		return StatusSuccess // PASE bypass
 	}
@@ -82,9 +87,9 @@ func TestHandleReadRequest_WildcardEndpoint_PerEndpointACL(t *testing.T) {
 			{Cluster: 0x0006, HasCluster: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1) // fabricIndex=1
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}) // fabricIndex=1
 
-	rd := HandleReadRequest(ctx, d, req)
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1 (only the authorized endpoint), got %+v", len(rd.Reports), rd.Reports)
@@ -112,9 +117,9 @@ func TestHandleReadRequest_ConcreteDenied_StillReturnsStatus(t *testing.T) {
 			{Endpoint: 3, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
-	rd := HandleReadRequest(ctx, d, req)
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1 status report", len(rd.Reports))
@@ -139,9 +144,9 @@ func TestHandleReadRequest_WildcardEndpoint_AllDenied_OmitsAll(t *testing.T) {
 			{Cluster: 0x0006, HasCluster: true},
 		},
 	}
-	ctx := WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
-	rd := HandleReadRequest(ctx, d, req)
+	rd := HandleReadRequest(ctx, d, contract.SubjectOf(ctx), req)
 
 	if len(rd.Reports) != 0 {
 		t.Fatalf("reports=%d, want 0 (all wildcard-expanded results omitted), got %+v", len(rd.Reports), rd.Reports)

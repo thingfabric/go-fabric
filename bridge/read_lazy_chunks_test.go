@@ -18,6 +18,10 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -30,6 +34,8 @@ import (
 // wideCountingDispatcher is a node of endpoints × attrs attributes (one
 // cluster per endpoint) that counts every result it hands out.
 type wideCountingDispatcher struct {
+	paritytest.DispatcherCapabilities
+
 	endpoints, attrs int
 	produced         atomic.Int64
 }
@@ -58,7 +64,7 @@ func (d *wideCountingDispatcher) endpointResults(ep datatype.EndpointNumber, pat
 	return out
 }
 
-func (d *wideCountingDispatcher) Read(_ context.Context, path im.ConcreteAttributePath) []im.ReadResult {
+func (d *wideCountingDispatcher) Read(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
 	if path.HasEndpoint {
 		if int(path.Endpoint) >= d.endpoints {
 			return []im.ReadResult{{Path: path, Status: im.StatusUnsupportedEndpoint}}
@@ -80,15 +86,15 @@ func (d *wideCountingDispatcher) ExpansionEndpoints(im.ConcreteAttributePath) []
 	return out
 }
 
-func (d *wideCountingDispatcher) ReadAtEndpoint(_ context.Context, path im.ConcreteAttributePath, ep datatype.EndpointNumber) []im.ReadResult {
+func (d *wideCountingDispatcher) ReadAtEndpoint(_ context.Context, subject contract.Subject, path im.ConcreteAttributePath, ep datatype.EndpointNumber) []im.ReadResult {
 	return d.endpointResults(ep, path)
 }
 
-func (d *wideCountingDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (d *wideCountingDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (d *wideCountingDispatcher) Invoke(context.Context, im.ConcreteCommandPath, any) im.InvokeResult {
+func (d *wideCountingDispatcher) Invoke(context.Context, contract.Subject, im.ConcreteCommandPath, any) im.InvokeResult {
 	return im.InvokeResult{}
 }
 

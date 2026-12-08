@@ -10,7 +10,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -24,7 +23,7 @@ type aclReadingEmitterP8G struct {
 }
 
 func (e *aclReadingEmitterP8G) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
-	if _, ok := e.a.MatterReadFiltered(e.ctx, accessControlAttrACL); ok {
+	if _, ok := e.a.MatterRead(e.ctx, accessControlAttrACL); ok {
 		e.reads.Add(1)
 	}
 }
@@ -39,11 +38,11 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3
 	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wctx := im.WithFabricFilter(ctx, true, f)
+	wctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true})
 	em := &aclReadingEmitterP8G{a: a, ctx: wctx}
 	a.SetEndpoint(0)
 	a.SetMatterEventEmitter(em)
@@ -56,7 +55,7 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		werr = a.MatterWrite(wctx, accessControlAttrACL, rows)
+		_, werr = a.MatterWrite(wctx, accessControlAttrACL, rows)
 	}()
 	if WaitParkedOnMutexA1(t, done, "listACLMarking") {
 		t.Fatal("the hook's Acl read waits for writeMu, which the emitting write holds: the write never returns")
@@ -79,12 +78,12 @@ func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 	ctx := context.Background()
 	const f datatype.FabricIndex = 3
 	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
-	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.mu.Lock()
-	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: im.WithFabricFilter(ctx, true, f), 1: ctx}
+	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: f, FabricFiltered: true}), 1: ctx}
 	a.mu.Unlock()
 	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {

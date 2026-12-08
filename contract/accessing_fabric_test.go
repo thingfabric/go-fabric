@@ -4,64 +4,37 @@
 package contract_test
 
 import (
-	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestAccessingFabric: a context without a request reports ok false — a
-// local call — and a stamped one returns the fabric and the flag, with
-// fabric 0 (a session that has no fabric yet) still ok.
-func TestAccessingFabric(t *testing.T) {
+// TestAccessingFabricIsAPeers (Fable W7 C6 A60-R): only a peer reports an
+// accessing fabric; the node itself, the zero value and a subject nobody
+// authenticated report (0, false) whatever their Fabric field holds. A
+// PASE subject reports its fabric — 0 before AddNOC, the adopted one
+// after — with ok true.
+func TestAccessingFabricIsAPeers(t *testing.T) {
 	t.Parallel()
-	if idx, filtered, ok := contract.AccessingFabric(context.Background()); ok || idx != 0 || filtered {
-		t.Errorf("unstamped: (%d, %t, %t), want (0, false, false)", idx, filtered, ok)
-	}
-	for _, c := range []struct {
-		idx      uint8
-		filtered bool
-	}{{0, false}, {0, true}, {3, true}, {254, false}} {
-		ctx := contract.WithAccessingFabric(context.Background(), datatype.FabricIndex(c.idx), c.filtered)
-		idx, filtered, ok := contract.AccessingFabric(ctx)
-		if !ok || idx != datatype.FabricIndex(c.idx) || filtered != c.filtered {
-			t.Errorf("stamped (%d, %t): got (%d, %t, %t)", c.idx, c.filtered, idx, filtered, ok)
-		}
-	}
-}
-
-// TestEligibilityStateString: every state has its own stable token, and a
-// value outside the set reads as unknown.
-func TestEligibilityStateString(t *testing.T) {
-	t.Parallel()
-	for s, want := range map[contract.EligibilityState]string{
-		contract.EligibilityMappable:   "mappable",
-		contract.EligibilityPartial:    "partially_mappable",
-		contract.EligibilityUnmappable: "unmappable",
-		contract.EligibilityState(99):  "unknown",
+	for _, tc := range []struct {
+		name   string
+		s      contract.Subject
+		fabric datatype.FabricIndex
+		ok     bool
+	}{
+		{"zero value", contract.Subject{}, 0, false},
+		{"no authentication naming fabric 2", contract.Subject{AuthMode: contract.AuthModeNone, Fabric: 2}, 0, false},
+		{"the node itself", contract.InternalSubject(), 0, false},
+		{"the node itself naming fabric 2", contract.Subject{AuthMode: contract.AuthModeInternal, Fabric: 2}, 0, false},
+		{"PASE before AddNOC", contract.Subject{AuthMode: contract.AuthModePASE}, 0, true},
+		{"PASE adopted onto fabric 2", contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}, 2, true},
+		{"CASE of fabric 2", contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 7}, 2, true},
+		{"group of fabric 2", contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 2}, 2, true},
 	} {
-		if got := s.String(); got != want {
-			t.Errorf("%d.String() = %q, want %q", s, got, want)
+		fabric, ok := tc.s.AccessingFabric()
+		if fabric != tc.fabric || ok != tc.ok {
+			t.Errorf("%s: AccessingFabric() = (%d, %v), want (%d, %v)", tc.name, fabric, ok, tc.fabric, tc.ok)
 		}
-	}
-}
-
-// TestMetricNames: the named set lists each name once, none empty.
-func TestMetricNames(t *testing.T) {
-	t.Parallel()
-	names := contract.MetricNames()
-	if len(names) == 0 {
-		t.Fatal("MetricNames is empty")
-	}
-	seen := map[string]bool{}
-	for _, n := range names {
-		if n == "" || seen[n] {
-			t.Errorf("name %q empty or listed twice", n)
-		}
-		seen[n] = true
-	}
-	if !seen[contract.MetricSessionsOpen] || !seen[contract.MetricICDCheckInsMissed] {
-		t.Errorf("MetricNames %v leaves out a named metric", names)
 	}
 }

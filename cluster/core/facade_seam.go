@@ -12,15 +12,10 @@ import (
 )
 
 func init() {
-	facadeseam.SetOwedFabricEvent = func(server any, fn func(context.Context, func(context.Context), func(context.Context))) bool {
-		o, ok := server.(*OperationalCredentials)
-		if !ok || o == nil {
-			return false
-		}
+	facadeseam.SetOwedFabricEvent = func(o *OperationalCredentials, fn func(ctx context.Context, hooks, ack func(context.Context))) {
 		o.mu.Lock()
 		o.facadeOwedFabricEvent = fn
 		o.mu.Unlock()
-		return true
 	}
 }
 

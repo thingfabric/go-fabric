@@ -4,14 +4,17 @@
 package appliance_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -21,12 +24,12 @@ import (
 func TestTypedLaundrySetRefusals(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features: uint32(lwc.FeatureSpin), SpinSpeeds: []string{"400", "800"},
+		Features: lwc.FeatureSpin, SpinSpeeds: []string{"400", "800"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := washer.SetAttributes(map[datatype.AttributeID]any{lwc.AttrNumberOfRinses: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := washer.SetAttributes(specbase.Values{lwc.AttrNumberOfRinses: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("NumberOfRinses without RINSE: %v", err)
 	}
 
@@ -34,7 +37,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := dryer.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := dryer.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := ldc.Wrap(dryer)
@@ -51,7 +54,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 func TestTypedWasherConfiguredLists(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
-		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
+		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
 		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
@@ -72,8 +75,8 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 		t.Errorf("a NumberOfRinses outside SupportedRinses: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The stored list form compares as the configured list too.
-	stored, _ := washer.MatterRead(lwc.AttrSupportedRinses)
-	if err := washer.SetAttributes(map[datatype.AttributeID]any{lwc.AttrSupportedRinses: stored}); err != nil {
+	stored, _ := washer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lwc.AttrSupportedRinses)
+	if err := washer.SetAttributes(specbase.Values{lwc.AttrSupportedRinses: stored}); err != nil {
 		t.Errorf("the stored SupportedRinses: %v", err)
 	}
 }

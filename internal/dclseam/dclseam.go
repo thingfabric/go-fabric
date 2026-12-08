@@ -30,25 +30,29 @@ import (
 	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
-// LedgerURLClient returns the client of the download of a URL a ledger
-// record names, for the *dcl.Client c: the host's HTTPClient, else the
-// destination-guarded client unless AllowPrivateDestinations, each refusing
-// a redirect away from https. A nil *dcl.Client gets the module's guarded
-// client.
-//
-// The client is threaded through as any because this package must not
-// import dcl: dcl imports this one to install the hook, and the reverse edge
-// would close an import cycle. Anything that is not a *dcl.Client is read as
-// a nil one, so a wrong type gets the guarded client, never an unguarded one.
-var LedgerURLClient func(c any) *http.Client
+// Client is the view of a *dcl.Client.
+type Client interface {
+	// LedgerURLClient returns the client of the download of a URL a
+	// ledger record names: the host's HTTPClient, else the
+	// destination-guarded client unless AllowPrivateDestinations, each
+	// refusing a redirect away from https. A nil *dcl.Client gets the
+	// module's guarded client.
+	LedgerURLClient() *http.Client
+	// HTTPClient returns the client of a request to a URL the host
+	// configured: its HTTPClient, else http.DefaultClient. The
+	// *dcl.Client must not be nil.
+	HTTPClient() *http.Client
+	// SetTestGuard gives the client a destination guard built from cfg in
+	// place of the module's, for a test of a ledger-named download. The
+	// *dcl.Client must not be nil. Production code does not call it.
+	SetTestGuard(cfg dclguard.GuardConfig)
+}
 
-// HTTPClient returns the client of a request to a URL the host configured,
-// for the *dcl.Client c: its HTTPClient, else http.DefaultClient. c must be a
-// non-nil *dcl.Client.
-var HTTPClient func(c any) *http.Client
-
-// SetTestGuard gives the *dcl.Client c a destination guard built from cfg (a dclguard.GuardConfig) in
-// place of the module's, for a test of a ledger-named download. It reports
-// false when c is not a non-nil *dcl.Client. Production code does not call
-// it.
-var SetTestGuard func(c any, cfg dclguard.GuardConfig) bool
+// Of returns the view of c, a *dcl.Client (nil allowed where the view's
+// method says so). The client is threaded through as any because this
+// package must not import dcl: dcl imports this one to install the
+// resolver, and the reverse edge would close an import cycle. Form R: the
+// resolver asserts once, and anything that is not a *dcl.Client panics in
+// it — a build defect, which never yields an unguarded client. Set by dcl's
+// init; nil until that package is linked.
+var Of func(c any) Client

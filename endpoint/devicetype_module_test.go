@@ -15,6 +15,7 @@ import (
 	lightcluster "thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -139,10 +140,10 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	servers := func(features colorcontrol.Feature) []contract.ClusterServer {
 		return []contract.ClusterServer{
 			lightingOnOff(),
-			levelcontrol.NewServer(levelcontrol.Config{Lighting: true}),
-			lightcluster.NewColorControlServer(lightcluster.ColorControlServerConfig{
+			mustServer(levelcontrol.New(levelcontrol.PortConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting})),
+			mustServer(lightcluster.New(lightcluster.Config{
 				Features: features, MinMireds: 153, MaxMireds: 500, InitialMireds: 300,
-			}),
+			})),
 		}
 	}
 	for _, tc := range []struct {
@@ -177,7 +178,7 @@ func TestBooleanStateServerMeetsTheDetectorDeviceTypes(t *testing.T) {
 	for name, dt := range map[string]uint16{"WaterLeakDetector": 0x0043, "WaterFreezeDetector": 0x0041, "RainSensor": 0x0044} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			server := measurement.NewBooleanStateServer(measurementSource{contract.MeasurementContact})
+			server := mustServer(measurement.NewBooleanState(measurement.BooleanStateConfig{Source: measurementSource{contract.MeasurementContact}}))
 			wantKinds(t, bridgedViolations(t, Spec{
 				StableKey: StringKey(name), DeviceType: datatype.DeviceTypeID(dt), FriendlyName: name,
 				Source: deviceTypeSource{dt: datatype.DeviceTypeID(dt), servers: []contract.ClusterServer{server}},

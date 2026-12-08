@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
@@ -21,7 +21,7 @@ import (
 // handoff is what the initiating commissioner's FinalizeCommissioning
 // hands over.
 type handoff struct {
-	addr   handshake.PeerAddress
+	addr   exchange.PeerAddress
 	dd     *discovery.Device
 	params *sessionparams.Parameters
 }
@@ -35,7 +35,7 @@ func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID da
 	err := site.Run(parityCtx(t), func(ctx context.Context) error {
 		_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 			Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), NodeID: nodeID, Addresses: []*net.UDPAddr{u.Device.Addr()},
-			FinalizeCommissioning: func(_ context.Context, addr handshake.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error {
+			FinalizeCommissioning: func(_ context.Context, addr exchange.PeerAddress, dd *discovery.Device, params *sessionparams.Parameters) error {
 				h = handoff{addr, dd, params}
 				return nil
 			},

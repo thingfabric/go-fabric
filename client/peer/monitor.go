@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -54,7 +55,7 @@ type monitor struct {
 
 	// mu guards closed, fibCurr, fibPrev, lastProbeAt, running and timer.
 	mu          sync.Mutex
-	timer       exchange.Timer
+	timer       clock.Timer
 	running     *monitorRun
 	closed      bool
 	lastProbeAt time.Time

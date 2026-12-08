@@ -4,6 +4,7 @@
 package opstate
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -27,7 +28,7 @@ import (
 // Datasource.ts:679-688), which OperationalStateServer declares none of.
 func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	t.Parallel()
-	srv, err := NewServer(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, CountdownTime: true})
+	srv, err := NewOperationalState(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	version := srv.MatterDataVersion()
 	set(u(599)) // within the second: held
 	set(u(599)) // unchanged: nothing
-	if v, _ := srv.MatterRead(opdef.AttrCountdownTime); v != uint32(599) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); v != uint32(599) {
 		t.Errorf("CountdownTime read %v, want 599 at once", v)
 	}
 	if got := srv.MatterDataVersion(); got != version+1 {

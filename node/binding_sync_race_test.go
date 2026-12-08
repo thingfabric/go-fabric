@@ -22,7 +22,7 @@ import (
 // Binding server.
 func lightSwitch(t *testing.T, key string) *device.OnOffLightSwitch {
 	t.Helper()
-	sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}

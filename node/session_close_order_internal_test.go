@@ -37,7 +37,7 @@ func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {
 	var got sessionEventCounts
 	metrics := &closeOrderMetrics{record: got.add}
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.Metrics = metrics
 	n := newMDNSTestNode(t, cfg)
 	entry, err := n.sec.sessions.OpenFromSigma(1, 2, 3, sigma.SessionKeys{})

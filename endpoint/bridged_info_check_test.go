@@ -56,10 +56,10 @@ func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 		}
 	}
 	for _, srv := range ClusterServers(lamp) {
-		if srv.MatterClusterID() != core.BridgedDeviceBasicInformationClusterID {
+		if srv.MatterDescribe().ID != core.BridgedDeviceBasicInformationClusterID {
 			continue
 		}
-		if v, _ := srv.MatterRead(bdbidef.AttrVendorName); v != wide {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrVendorName); v != wide {
 			t.Errorf("VendorName served %q, want the 32-byte value as stated", v)
 		}
 		return

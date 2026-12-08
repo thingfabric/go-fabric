@@ -7,6 +7,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -39,10 +40,12 @@ type endCall struct {
 }
 
 // endPeers is a PeerConnector that hands every Invoke to calls; while gate
-// is non-nil each Invoke waits for it to be closed.
+// is non-nil each Invoke waits for it to be closed, and with untilDone
+// each Invoke waits for its context to end and hands nothing.
 type endPeers struct {
-	calls chan endCall
-	gate  chan struct{}
+	calls     chan endCall
+	gate      chan struct{}
+	untilDone bool
 }
 
 func newEndPeers() *endPeers { return &endPeers{calls: make(chan endCall, 64)} }
@@ -57,7 +60,11 @@ type endPeerSession struct {
 	node   datatype.NodeID
 }
 
-func (s endPeerSession) Invoke(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
+func (s endPeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
+	if s.e.untilDone {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if s.e.gate != nil {
 		<-s.e.gate
 	}
@@ -463,5 +470,34 @@ func TestProviderSessionBoundParityChip(t *testing.T) {
 	}
 	if len(p.Sessions()) != 5 {
 		t.Fatalf("%d sessions, want 5", len(p.Sessions()))
+	}
+}
+
+// TestProviderCloseEndsTheEndQueue (review #14): the End of a refused
+// SolicitOffer is sent after the answer under the provider's own context;
+// MatterClose cancels the send in flight and returns once the sender
+// ended, and the fabric's End slot is free again.
+func TestProviderCloseEndsTheEndQueue(t *testing.T) {
+	t.Parallel()
+	ctx := peer(1, 0x55)
+	p, _, peers := capProvider(t, 1, 0)
+	peers.untilDone = true
+	if err := p.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := solicitNew(ctx, t, p, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := solicitNew(ctx, t, p, 1); err != nil { // refused: its End blocks in flight
+		t.Fatal(err)
+	}
+	closeCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := p.MatterClose(closeCtx); err != nil {
+		t.Fatalf("MatterClose: %v, want the End's send ended and waited for", err)
+	}
+	peers.untilDone = false
+	if _, err := solicitNew(ctx, t, p, 1); err != nil {
+		t.Fatalf("SolicitOffer after MatterClose: %v, want the End slot free", err)
 	}
 }

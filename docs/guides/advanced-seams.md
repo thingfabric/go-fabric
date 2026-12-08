@@ -19,10 +19,10 @@ A host names none of the packages below for these:
 
 | Need | Facade route |
 | --- | --- |
-| The store | `Config.Store.Path` (the node opens and closes the SQLite file), or `Store.DB` for the host's own handle |
-| DNS-SD | a nil `Config.Advertiser`: the module's mDNS responder, shaped by `Network.MDNS` (`Off`, `HostName`) and `Network.InterfaceCheck` (how often it and GeneralDiagnostics compare the host's interfaces; negative disables); `Node.MDNSEnabled`, `MDNSServices`, `DiagnoseMDNS`, `TriggerReannounce` |
+| The store | `node.StorePath` (the node opens and closes the SQLite file), `node.StoreDB` for the host's own handle, or `node.StorePorts` for the host's own stores |
+| DNS-SD | a nil `Network.MDNS`: the module's mDNS responder, shaped by `MDNSResponder` (`HostName`, `Interfaces`) or turned off by `MDNSOff`, and `Network.InterfaceCheck` (how often it and GeneralDiagnostics compare the host's interfaces; negative disables); `Node.MDNSEnabled`, `MDNSServices`, `DiagnoseMDNS`, `TriggerReannounce` |
 | The socket | `Network.Listen`, or `Network.OpenListener` for a socket the host bound or an in-memory network's (`udp.NewFromConn`); `ClientConfig.OpenListener` and `Config.PeerClient` for the client stacks' sockets |
-| Attestation | `Config.Attestation.Files`; `Attestation.BlockCommissioningOnError` and `Node.AttestationError` for a host that keeps running on a broken chain |
+| Attestation | `node.AttestationFromFiles`; its `BlockCommissioningOnError` and `Node.AttestationError` for a host that keeps running on a broken chain |
 | Credentials | `node.NewCommissioningCredentials`, `node.NewWindowCredentials(timeout)`, `Commissioning.WindowCredentials`, `node.ValidateSetupPIN`, `node.MaxDiscriminator`, `node.PBKDFIterationsMin`/`Max`, `node.PBKDFSaltMin`/`Max`; `Node.PairingCodesFor`, `Node.SetupPayload` (the configured passcode, discriminator, vendor and product id with both codes) |
 | The commissioning window | `Node.Window()`: open, kind (`WindowOwn`, `WindowBasic`, `WindowEnhanced`, `WindowAdministratorBasic`), advertised discriminator and mode, opened-at, deadline and timeout on the node's clock — the value `OnWindowTransition` receives; `Node.OpenOwnWindow` (the configured credentials), `Node.OpenBasicWindow` (the host's), `Node.CloseWindow` (whoever opened it), `Node.SetCommissioningBlocked`. The bridge's window type with its `Set…` wiring is reached only through `Node.Bridge()`: its `OnTransition` adds a host callback that runs after the facade's own |
 | Health | `Config.Health{Interval}`, `Node.OnHealthSample` / `OnHealthSampleAsync`, `Node.Health`, `Node.LocalAddr` |
@@ -35,10 +35,10 @@ A host names none of the packages below for these:
 | A bridged NodeLabel | `device.ComposeNodeLabel(base, suffix)`: the parameter suffix and the 32-byte cap of the generated definition; `device.New`, `Rename` and `Update` cap a name with it |
 | Served values and events | `Node.ReadAttribute`, `Node.ReadCluster` (`node.AttributeValue` with its DataVersion and `JSON()`), `Node.Events(node.EventQuery)` (`node.Event`), `Observers.OnEvent` — the node's own read path and event log without `Bridge().Dispatcher()` or `Bridge().EventLog()`; see [Observability](observability.md#served-values-and-events) |
 | Who changed an attribute | `contract.Change.Origin` in every `OnChanged` callback (`OriginHostSet`, `OriginControllerWrite`, `OriginCommand`) |
-| Field and return types | the aliases `node.Groups` (`Config.Groups`, `Node.Groups`), `node.Advertiser` (`Config.Advertiser`), `node.Snapshotter`, `Topology`, `TCPConfig`, `DiagnosticEvent`, `HealthSample`, `MDNSFinding`, `MDNSService`, `AttestationFiles`, `AttestationChain`, `WindowStatus`, `DeviceTypeValidationMode`, `CapabilityMinimaStruct`, `GeneralDiagnosticsFeatures`; the host ports `node.OTAImageSource`, `OTAConsent`, `OTAConsentState`, `OTAUpdateManager`, `OTAUpdateAttempt`, `OTAPeer`, `OTAUpdateStatus`, `OTAApplier`, `WiFiReporter`, `CommissioningApprover`, `ReverseCommissioner`; `device.SourceKey` |
+| Field and return types | the aliases `node.Groups` (`Config.Groups`, `Node.Groups`), `node.Advertiser` (`MDNSAdvertiser.Advertiser`), `node.Snapshotter`, `Topology`, `TCPConfig`, `DiagnosticEvent`, `HealthSample`, `MDNSFinding`, `MDNSService`, `AttestationFiles`, `AttestationChain`, `WindowStatus`, `DeviceTypeValidationMode`, `CapabilityMinimaStruct`, `GeneralDiagnosticsFeatures`; the host ports `node.OTAImageSource`, `OTAConsent`, `OTAConsentState`, `OTAUpdateManager`, `OTAUpdateAttempt`, `OTAPeer`, `OTAUpdateStatus`, `OTAApplier`, `WiFiReporter`, `CommissioningApprover`, `ReverseCommissioner`; `device.SourceKey` |
 | The camera's signals to a requestor | `camera.Provider.Offer`, `Answer`, `IceCandidates`, `End`: the requestor's commands invoked on the session's peer node, fabric and endpoint over a CASE session the node initiates; the node attaches the route (`camera.PeerConnector`) to every provider it assembles |
-| Peers (seam) | `Node.Peers()` returns the client stack's `*peer.Set` (nil without `Config.Client`); no facade route yet, the type stays the controller package's |
-| Bindings (seam) | `Node.Bindings()` returns the `*binding.Manager` that resolves the Binding servers' entries into peers; no facade route yet |
+| Peers (seam) | `Node.Peers()` returns the client stack's peer set, `*node.PeerSet` (`peer.Set`; nil without `Config.Client`); no facade route yet |
+| Bindings (seam) | `Node.Bindings()` returns the `*node.BindingManager` (`binding.Manager`) that resolves the Binding servers' entries into peers; no facade route yet |
 | The commissioner's collaborators (seam) | `controller/commissioner.Context` (what a `Commissioner` works with: the exchange manager, the peer set, the attestation trust store, the clock — matter.js ControllerCommissionerContext) and `commissioner.Channel` (the PASE carrier when it is not the UDP socket: a BLE connection's BTP session, `controller/ble.Channel`); a host that commissions through `controller/client` never builds either |
 | A controller program | `controller.New(ctx, controller.Config{DB, Attestation, …})` builds the role's stack in one call and `Controller.Pair` commissions by pairing code, `Controller.PairDiscovered` a device `Controller.Discover` found by its passcode; `Controller.Registry()`, `Commissioner()`, `Fabric()` and `Peers()` are the role's seams, for a host that drives the registry, the commissioner's options, the fabric record or a peer it did not pair through the registry itself; `Config.CAKey` takes the CA root key out of the database |
 | The controller's reads and writes | the role's own types in `controller/client` (`AttributePath`, `ReadRequest`, `SubscribeRequest`, `Report`, `WriteRequest`, `Result`, `StatusError`, `PeerAddress`, `Device`, `Timing`, …, with `AttributeAt`, `ClusterAt`, `CommandAt`, `EventAt`); a written scalar is a `spec.Value` (`spec.Int16(2250)`, `spec.Null[uint16]()`); a typed read is the generated `<cluster>def.StateFrom` over a client cluster or `Report.Values` |
@@ -46,16 +46,16 @@ A host names none of the packages below for these:
 | OTA provider values and image files | `node.OTAImage`, `node.OTAFileDesignator`, `node.OTABlob` (what an `OTAImageSource` returns), `node.OTAConsentGranted` … `OTAConsentUnknown`; `node.CreateOTAImage(node.OTAImageOptions)` and `node.ReadOTAImage` (the image file format, `node.OTAImageHeader`) |
 | The ledger's software versions | `node.NewDCLClient(node.DCLProductionURL)`, `node.DCLOTAVersions` (Lookup, CheckForUpdate, Download — a download stops at the type's `MaxImageSize`, 256 MiB when unset, with `dcl.ErrOTAImageTooLarge` as the error's cause; the facade has no route for that sentinel), `node.VerifyOTAImage`, `node.DCLSoftwareVersion` |
 | Aggregator Actions, EcosystemInformation | `node.NewActions(node.ActionsConfig{Host})` for `Config.AggregatorServers` (`node.ActionsHost`, `ActionRequest`); `node.NewEcosystemInformation(dir)` over a `node.EcosystemDirectory`, declared with `ecosysteminformationdef.Declare{HostServer: …}` |
-| Root servers a host drives after Start | `Node.Root()`'s fields, named `node.BasicInformationServer`, `node.OTARequestorServer`, `node.WiFiNetworkDiagnosticsServer`, `node.PowerSourceConfigurationServer` (its `SetSourcesProvider`) — `RootClusters` itself stays the seam |
+| Root servers a host drives after Start | `Node.Root()`'s fields, each named `node.<Cluster>Server` — `node.BasicInformationServer`, `node.OTARequestorServer`, `node.WiFiNetworkDiagnosticsServer`, `node.PowerSourceConfigurationServer` (its `SetSourcesProvider`), `node.AccessControlServer`, `node.GeneralCommissioningServer` and the rest, `node.TLSCertificateManagementServer`, `node.TLSClientManagementServer` — `RootClusters` itself stays the seam |
 | FixedLabel and UserLabel on a device | `fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &labels}}` and `userlabeldef.Declare{…}` on any device type: the clusters the Base device type allows on every endpoint; `Device.FixedLabel()` and `Device.UserLabel()` are their typed servers, and a node keeps a UserLabel list under the device's stable key |
 | PowerSource on a bridged device | `powersourcedef.Declare{Features: …, Initial: …}` on any device type that does not list it: BridgedNode allows PowerSource under the condition `BridgedPowerSourceInfo`, which the device then states; `Device.PowerSource()` is the typed server, its EndpointList names the device's own endpoint, and a part refuses it |
 | A PowerSource's EndpointList | a declared PowerSource names its own endpoint unless `powersourcedef.Declare{Initial: Patch{EndpointList: …}}` names others; Status, Description, BatChargeLevel, BatReplaceability and WiredCurrentType take matter.js's defaults |
 | ContentControl | `contentcontroldef.Declare{ContentControl: port}` (Enable/Disable, each feature's commands a further interface of the port) |
-| ClosureControl's host state | `closurecontroldef.Server.Set(Patch{MainState, CurrentErrorList, OverallCurrentState})`: the typed Set reaches the server's own setters (MainState Error with a list raises OperationalError, Disengaged the EngageStateChanged event); `closure.ControlServer`'s `SetCurrentPosition`, `SetMainState`, `SetErrorList` and `ReportError` stay its server methods on `cluster/wire` types |
+| ClosureControl's host state | `closurecontroldef.Server.Set(Patch{MainState, CurrentErrorList, OverallCurrentState})`: the typed Set reaches the server's own setters (MainState Error with a list raises OperationalError, Disengaged the EngageStateChanged event); `closure.ControlServer`'s `SetCurrentPosition`, `SetMainState`, `SetErrorList` and `ReportError` stay its server methods, on the generated `closurecontroldef` types |
 | The EV charger | the kit's `energy.EvseServer` is the EnergyEvse default: a state machine whose hardware inputs (`SetHardwareState`, `SetFault`, the hardware limits, `ReportRFID`, `DiagnosticsComplete`) and `Close` are `energyevsedef.Server.Host()`, the attributes it computes refused by `Set`; a charger with an `EvseHost` is `cluster/energy.NewEnergyEvse` mounted with `energyevsedef.Declare{HostServer: …}` (seam), and `Host()` reaches it too, since it is the kit's type |
 | A kit server's own methods | `<cluster>def.Server.Host()`: the methods of the kit's server that `Set`, `Get` and the typed handlers do not reach, as the cluster's `Host` interface ([Host ports](ports.md#clusterdefhost-the-kit-servers-host-methods)); nil over a server that does not implement it |
 | ContentAppObserver (seam) | CastingVideoClient serves it optionally, as matter.js's `casting-video-client.ts` lists it, through the generated `contentappobserverdef.Declare`; `cluster/media.NewContentAppObserver` through `device.HostServer` is the seam for the hand-written server (matter.js's ContentApp lists the cluster as a client, `ObserverClient`) |
-| Lower-layer types on `Node` (seams) | `Node.SessionParameters()` (`node.SessionParameters`), `Node.OTAProvider()` (`node.OTAProviderServer`), `Node.BDX()` (`node.BDXResponder`), `Node.CommissionerControl()` (`node.CommissionerControlServer`), `ClientConfig.Names` (`node.DiscoveryNames`): the lower packages' types under names the facade owns, for a host that drives the provider's transfers, the commissioner control or its own DNS-SD cache |
+| Lower-layer types on `Node` (seams) | `Node.SessionParameters()` (`node.SessionParameters`), `Node.OTAProvider()` (`node.OTAProviderServer`), `Node.BDX()` (`node.BDXResponder`), `Node.CommissionerControl()` (`node.CommissionerControlServer`), `ClientConfig.Names` (`node.DiscoveryNames`), `Node.Bridge()` (`node.Bridge`), `Node.Store()` (`node.StorePort`), `Node.Clock()` (`node.Clock`), `Node.Surface()` (`node.SurfaceReport`), `Network.OpenListener` (`node.UDPListener`), `StoreDB.Endpoints` (`node.EndpointStore`), `Endpoint.Spec` (`node.EndpointSpec`): the lower packages' types under names the facade owns — `script/archcheck` holds every exported signature of `node` and `controller` to them (wave v0.36.0, C7) — for a host that drives the provider's transfers, the commissioner control or its own DNS-SD cache |
 | Window errors | `node.ErrAdministratorWindowOpen`, `ErrCommissioningBlocked` (the bridge's values, for `errors.Is`) |
 
 An alias is the type of the lower package under a second name, not a new
@@ -96,10 +96,13 @@ endpoints behind `Config.Snapshotter`. The facade's own ports are listed in
 order, required or optional, with what a skip of an optional one costs
 ([`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go)).
 
-**Costs.** The facade attaches every port in the documented order. An
-`Attach…` call replaces what the facade attached for that port, and with
-it the facade's wiring behind it — the fabric fan-out, the window
-semantics, the persistence the facade threads through. Four events are
+**Costs.** The facade attaches every port in the documented order, at
+`node.New`. Before `Node.Start` an `Attach…` call replaces what the facade
+attached for that port, and with it the facade's wiring behind it — the
+fabric fan-out, the window semantics, the persistence the facade threads
+through. From `Node.Start` on the required ports and the commissioning
+window are fixed: their `Attach…` returns `bridge.ErrRequiredPortFixed` and
+changes nothing. Four events are
 the exception: `OperationalCredentials.OnFabricRemoved` and
 `OnFabricUpdated`, `GeneralCommissioning.OnCommissioningComplete` and the
 window's `OnTransition` take any number of callbacks, in registration
@@ -114,7 +117,7 @@ itself instead of `node.New` takes over the whole order: `Bridge.Start`
 refuses to run until every required port is attached (the error names
 each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister` replaces, on a running bridge at once; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
 
 ## `endpoint`
 
@@ -155,7 +158,7 @@ schema `store.Apply` writes, `store/memstore` in memory.
 **When.** A host that keeps its own values in the settings table (the
 reference daemon keeps a blind's position there), a host that hands the
 node a store it built on a shared handle or a backend of its own design
-(`Config.Store.Credentials`, any `store.Port`, proved by
+(`node.StorePorts.Credentials`, any `store.Port`, proved by
 `store/storetest`), or a host whose migration tool applies the schema
 itself (`store.Schema`). The port and its contract are in
 [Persistence](persistence.md#the-persistence-port).
@@ -198,7 +201,7 @@ settings of the host's own.
 broadcast events and `Err`.
 
 **When.** A host with its own advertiser — another mDNS stack on the
-machine, a test spy — sets `Config.Advertiser`.
+machine, a test spy — sets `Network.MDNS` to `node.MDNSAdvertiser`.
 
 **Costs.** A host's advertiser replaces the node's: the subtype records
 (the `_L<discriminator>._sub` answers commissioners filtering by
@@ -222,9 +225,9 @@ all of them. `Node.Stop` closes it either way.
 
 **When.** A host with a chain the files cannot express — a DAC key held
 in an HSM — builds an `attestation.Chain` and sets
-`Config.Attestation.Chain` (or returns it from `Config.Attestation.Provider`);
+`node.AttestationMaterial.Chain` (or returns it from a `node.AttestationProvider`);
 its DAC and PAI must name `Config.ProductDescription`'s vendor and product
-id, as a chain `Attestation.Files` loads must — another product's fails
+id, as a chain `AttestationFromFiles` loads must — another product's fails
 `node.New` (from the provider: that commissioner's request) with
 `attestation.ErrProductMismatch`. A host that prints a payload for a node it
 does not run encodes it with `secure/setup`.
@@ -251,7 +254,7 @@ and sessions into its own hands. Reading them is a facade route,
 seam, for a host that needs what the diagnostics leave out. Closing is
 the node's.
 
-*Source: `node/attestation.go`, `node/config.go` (`Attestation.Chain`), `node/root.go` (`checkProduct`), `node/node.go` (`Sessions`, `Subscriptions`), `node/facade.go` (the re-exports), `secure/setup/setup.go` (`MaxDiscriminator`, `IsValidSetupPIN`), `secure/spake2/spake2.go` (`IterationsMin`, `IterationsMax`), `secure/spake2/wire.go` (`PBKDFMinSaltSize`, `PBKDFMaxSaltSize`), `secure/attestation/files.go` (`LoadChainFiles`).*
+*Source: `node/attestation.go`, `node/config.go` (`AttestationMaterial`), `node/root.go` (`checkProduct`), `node/node.go` (`Sessions`, `Subscriptions`), `node/facade.go` (the re-exports), `secure/setup/setup.go` (`MaxDiscriminator`, `IsValidSetupPIN`), `secure/spake2/spake2.go` (`IterationsMin`, `IterationsMax`), `secure/spake2/wire.go` (`PBKDFMinSaltSize`, `PBKDFMaxSaltSize`), `secure/attestation/files.go` (`LoadChainFiles`).*
 
 ## `groups`
 

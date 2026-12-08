@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
@@ -47,10 +49,10 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	const key = "switch:1"
 	st := &erasingHook{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	build := func() node.Endpoint {
-		sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey(key), Name: key})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +74,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	}
 	var late im.StatusCode
 	st.onDelete = func() {
-		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, path, im.AttributeValue{Value: "late"})
+		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.SubjectOf(ctx), path, im.AttributeValue{Value: "late"})
 		if len(res) == 1 {
 			late = res[0].Status
 		}
@@ -117,7 +119,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 	}{
 		{"device", "switch:1", nil, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			sw, err := device.NewOnOffLightSwitch(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,7 +127,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 		}, false},
 		{"device with part", "switch:1", []string{partKey}, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +138,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 		}, false},
 		{"device with part removed before the batch", "switch:1", []string{partKey}, func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -152,7 +154,7 @@ func TestForgetAndAddInOneBatchStartsNew(t *testing.T) {
 			key := tc.key
 			st := memstore.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			if err := n.Aggregator().Add(ctx, tc.build(t)); err != nil {
 				t.Fatal(err)
@@ -231,7 +233,7 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 		}},
 		{"part key", func(t *testing.T) node.Endpoint {
 			t.Helper()
-			nd, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("fresh"), Name: "fresh"})
+			nd, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("fresh"), Name: "fresh"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -247,9 +249,9 @@ func TestForgetAndAddFormerPartKeyInOneBatch(t *testing.T) {
 			st := memstore.New()
 			eps := epmem.New()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: st, Endpoints: eps}
+			cfg.Store = node.StorePorts{Credentials: st, Endpoints: eps}
 			n := newNode(t, cfg)
-			owner, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+			owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
 			if err != nil {
 				t.Fatal(err)
 			}

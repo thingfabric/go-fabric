@@ -6,6 +6,7 @@ package core
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -73,12 +74,12 @@ type EcosystemDirectory interface {
 //     the accessing fabric otherwise.
 //
 // Reading needs Manage ("R F M"), which the embedded definition instance
-// answers through [contract.ClusterAttributeReadPrivilege].
+// answers through [contract.ClusterDescription].
 type EcosystemInformation struct {
 	*specserver.Elements
 	cluster.AttributeChanges
 
-	dv  cluster.DataVersionTracker
+	dv  contract.DataVersionTracker
 	dir EcosystemDirectory
 
 	host   specserver.HostHandlers
@@ -88,17 +89,14 @@ type EcosystemInformation struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*EcosystemInformation)(nil)
-	_ contract.ClusterDataVersion            = (*EcosystemInformation)(nil)
-	_ contract.ClusterAttributeLister        = (*EcosystemInformation)(nil)
-	_ contract.ClusterAttributeReadPrivilege = (*EcosystemInformation)(nil)
-	_ contract.FabricScopedReader            = (*EcosystemInformation)(nil)
-	_ contract.AttributeChangeNotifier       = (*EcosystemInformation)(nil)
-	_ contract.EventReceiver                 = (*EcosystemInformation)(nil)
-	_ specserver.AttributeSetter             = (*EcosystemInformation)(nil)
-	_ specserver.CommandRegistrar            = (*EcosystemInformation)(nil)
-	_ specserver.EventEmitting               = (*EcosystemInformation)(nil)
-	_ specserver.BeforeWriteSetter           = (*EcosystemInformation)(nil)
+	_ contract.ClusterServer           = (*EcosystemInformation)(nil)
+	_ contract.ClusterDataVersion      = (*EcosystemInformation)(nil)
+	_ contract.AttributeChangeNotifier = (*EcosystemInformation)(nil)
+	_ contract.EventReceiver           = (*EcosystemInformation)(nil)
+	_ specserver.AttributeSetter       = (*EcosystemInformation)(nil)
+	_ specserver.CommandRegistrar      = (*EcosystemInformation)(nil)
+	_ specserver.EventEmitting         = (*EcosystemInformation)(nil)
+	_ specserver.BeforeWriteSetter     = (*EcosystemInformation)(nil)
 )
 
 // ecoInst is the definition bound: no features, both attributes
@@ -111,9 +109,20 @@ var ecoInst = func() *specserver.Elements {
 	return inst
 }()
 
-// NewEcosystemInformation builds the server over dir.
-func NewEcosystemInformation(dir EcosystemDirectory) *EcosystemInformation {
-	return &EcosystemInformation{Elements: ecoInst, dir: dir}
+// EcosystemInformationConfig is an EcosystemInformation server's
+// configuration.
+type EcosystemInformationConfig struct {
+	// Directory is the host's directory of devices and locations the
+	// server serves; required.
+	Directory EcosystemDirectory
+}
+
+// NewEcosystemInformation builds the server over cfg.Directory.
+func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformation, error) {
+	if cfg.Directory == nil {
+		return nil, errors.New("core: EcosystemInformation: a directory is required")
+	}
+	return &EcosystemInformation{Elements: ecoInst, dir: cfg.Directory}, nil
 }
 
 // DirectoryChanged tells the server the host's directory moved: both
@@ -127,19 +136,44 @@ func (e *EcosystemInformation) DirectoryChanged() {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (e *EcosystemInformation) MatterDataVersion() datatype.DataVersion { return e.dv.Current() }
 
-// MatterRead answers a read with no Interaction Model request behind it:
+// readPlain answers a read with no Interaction Model request behind it:
 // every fabric's entries in full.
-func (e *EcosystemInformation) MatterRead(attrID datatype.AttributeID) (any, bool) {
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (e *EcosystemInformation) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return e.read(context.Background(), attrID, false, 0, false)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader].
-func (e *EcosystemInformation) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+// readScoped is MatterRead's read by its reader.
+func (e *EcosystemInformation) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, request := subject.FabricView()
 	if !request {
-		return e.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return e.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	return e.read(ctx, attrID, filtered, fabric, true)
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (e *EcosystemInformation) MatterDescribe() contract.ClusterDescription {
+	d := e.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [EcosystemInformation.readScoped] for a reader its value depends on, and
+// [EcosystemInformation.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (e *EcosystemInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := e.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, e.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return e.readPlain(attrID)
 }
 
 // read projects the directory for one reader. scoped is false for a local
@@ -167,7 +201,7 @@ func (e *EcosystemInformation) read(ctx context.Context, attrID datatype.Attribu
 			}
 		}
 		return out, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return e.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -257,15 +291,12 @@ func validFabricIndex(f datatype.FabricIndex) bool {
 }
 
 // MatterWrite refuses: both attributes are read-only (access "R F M").
-func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := e.ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (e *EcosystemInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, e.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.
@@ -279,7 +310,8 @@ func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID datatype.Co
 // read from the host's [EcosystemDirectory], which tells a change with
 // [EcosystemInformation.DirectoryChanged]. Each refuses with
 // [specserver.ErrNotHeld]; an empty map changes nothing.
-func (e *EcosystemInformation) SetAttributes(values map[datatype.AttributeID]any) error {
+func (e *EcosystemInformation) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := e.CheckSet(id, values[id], nil); err != nil {

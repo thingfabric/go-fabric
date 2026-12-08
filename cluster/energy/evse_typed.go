@@ -45,7 +45,8 @@ var evseDerived = map[datatype.AttributeID]bool{
 // are. The attributes the state machine computes are refused
 // ([specserver.ErrNotHeld]): its inputs are [EvseServer.SetHardwareState],
 // [EvseServer.SetFault] and the commands.
-func (s *EvseServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *EvseServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err

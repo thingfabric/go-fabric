@@ -63,10 +63,10 @@ func TestBindingPersist(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries := []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6}}
-	if err := b.MatterWrite(fabricCtx(1), 0, entries); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, entries); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 3}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := st.stored(); len(got) != 2 || got[0].FabricIndex != 1 || got[1].Group != 3 {
@@ -96,7 +96,7 @@ func TestBindingPersist(t *testing.T) {
 
 	// Nothing stored keeps the list; a stored empty list empties it.
 	kept := sourcedBinding()
-	if err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil {
+	if _, err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil {
 		t.Fatal(err)
 	}
 	if err := kept.Persist(core.BindingConfig{Load: func() ([]core.TargetStruct, error) { return nil, nil }}); err != nil {
@@ -114,7 +114,7 @@ func TestBindingPersist(t *testing.T) {
 		t.Fatal("a stored empty list was not restored, or the observers did not hear it")
 	}
 	// Without Save, nothing is stored and the write commits.
-	if err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil || len(coreEntries(kept)) != 1 {
+	if _, err := kept.MatterWrite(fabricCtx(1), 0, entries); err != nil || len(coreEntries(kept)) != 1 {
 		t.Fatalf("write without Save: %v", err)
 	}
 }
@@ -131,7 +131,7 @@ func TestBindingPersistFailures(t *testing.T) {
 	}); err == nil {
 		t.Fatal("a failed Load restored")
 	}
-	if err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,7 +142,7 @@ func TestBindingPersistFailures(t *testing.T) {
 	st.failing = true
 	r := &changeRecorder{}
 	b.OnChange(r.fn)
-	if err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 3, Endpoint: 1}}); err == nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 3, Endpoint: 1}}); err == nil {
 		t.Fatal("a write whose save failed committed")
 	}
 	if got := coreEntries(b); len(got) != 1 || got[0].Node != 2 || len(r.take()) != 0 {

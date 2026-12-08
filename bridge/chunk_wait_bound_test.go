@@ -48,6 +48,12 @@ func (l pasePeersLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
 	return ok, ok
 }
 
+// FabricFor answers a PASE session before AddNOC: no fabric.
+func (l pasePeersLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+	_, ok := l[id]
+	return 0, ok
+}
+
 // chunkWaitPeers wires one PASE session per id onto b, each with its own
 // peer socket.
 func chunkWaitPeers(t *testing.T, b *Bridge, n *memnet.Network, ids ...uint16) []chunkWaitPeer {

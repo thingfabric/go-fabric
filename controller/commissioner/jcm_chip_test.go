@@ -145,7 +145,7 @@ type delegate struct {
 func (d *delegate) options() *JointFabricOptions {
 	return &JointFabricOptions{
 		Progress: func(s jcm.Stage, r jcm.Result) { d.progress++; d.lastStage, d.lastResult = s, r },
-		Consent: func(_ context.Context, info TrustInfo) (bool, error) {
+		Consent: func(_ context.Context, info jcm.Info) (bool, error) {
 			d.asked, d.lastVendorID = true, info.AdminVendorID
 			return d.consent, nil
 		},

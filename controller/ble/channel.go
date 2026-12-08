@@ -53,7 +53,7 @@ const DisconnectTimeout = 5 * time.Second
 type DialOptions struct {
 	// Clock paces the BTP timers, the handshake timeout and the channel's
 	// exchanges.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Logger receives the channel's diagnostics.
 	Logger *slog.Logger
 	// LocalParameters are our session parameters in PASE.
@@ -82,7 +82,7 @@ type Channel struct {
 	mgr        *exchange.Manager
 	route      route.Route
 	log        *slog.Logger
-	clock      exchange.Clock
+	clock      clock.Clock
 	// gattCtx is the context of the session's GATT operations; they
 	// outlive Dial's context.
 	gattCtx context.Context
@@ -196,7 +196,7 @@ func (h *handshakeState) onC2(data []byte) {
 // GATT connection closes the session and the channel.
 func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, error) {
 	if opts.Clock == nil {
-		opts.Clock = exchange.SystemClock{}
+		opts.Clock = clock.System{}
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)
@@ -255,7 +255,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 // landing, the timeout or the connection going settles it, and the
 // context ending fails it. "Deriving the BTP segment size from an unknown
 // MTU would pin the session to the 20-byte minimum for its whole life".
-func segmentSizeFor(ctx context.Context, conn Connection, clk exchange.Clock, log *slog.Logger, address string) (int, error) {
+func segmentSizeFor(ctx context.Context, conn Connection, clk clock.Clock, log *slog.Logger, address string) (int, error) {
 	mtu := conn.ATTMTU()
 	if mtu <= 0 {
 		if x, ok := conn.(MTUExchange); ok {
@@ -289,7 +289,7 @@ func segmentSizeFor(ctx context.Context, conn Connection, clk exchange.Clock, lo
 // (packages/nodejs-ble/src/NobleBleChannel.ts:573-588 at b25ed960): the
 // unsubscribe under [DisconnectTimeout] on the clock, so a peripheral that
 // vanished without a disconnect event cannot hold the caller.
-func unsubscribeC2(ctx context.Context, conn Connection, c exchange.Clock) error {
+func unsubscribeC2(ctx context.Context, conn Connection, c clock.Clock) error {
 	bounded, cancel := clock.WithTimeout(ctx, c, DisconnectTimeout)
 	defer cancel()
 	err := conn.UnsubscribeC2(bounded)
@@ -305,7 +305,7 @@ func unsubscribeC2(ctx context.Context, conn Connection, c exchange.Clock) error
 // await below must end on abort or timeout"), so a write that never
 // completes ends in [ErrHandshakeTimeout]. A context that ends meanwhile
 // is the caller's abort (:645-647 at 862ad75f).
-func handshake(ctx context.Context, conn Connection, h *handshakeState, segment int, c exchange.Clock) ([]byte, error) {
+func handshake(ctx context.Context, conn Connection, h *handshakeState, segment int, c clock.Clock) ([]byte, error) {
 	req := btp.EncodeHandshakeRequest(btp.HandshakeRequest{Versions: btp.SupportedVersions, ATTMTU: uint16(segment), ClientWindowSize: btp.MaximumWindowSize}) //nolint:gosec // a segment size, at most 244
 	attempt, cancel := clock.WithTimeout(ctx, c, btp.ConnRspTimeout)
 	defer cancel()

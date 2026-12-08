@@ -27,8 +27,8 @@
 // the change (checked against the definition, a data-version bump and a
 // change report for what moved); one that fails leaves the state as it
 // was, as a matter.js transaction rolls back when its command throws. A
-// change the device makes on its own goes through the server's SetState or
-// its SetAttributes — the typed Set of the cluster's generated server — and
+// change the device makes on its own goes through the server's
+// SetAttributes with the cluster's generated Patch, and
 // is the state the next command is handed. A command's changes report
 // [contract.OriginCommand], the host's [contract.OriginHostSet].
 //
@@ -59,6 +59,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // Construction errors; each error a constructor returns wraps one of these
@@ -313,7 +314,7 @@ func nullOr[T any](p *T) any {
 }
 
 // stateful is the command transaction of a server with state S: one
-// command or SetState at a time, the port changing a copy that is committed
+// command or host change at a time, the port changing a copy that is committed
 // only when the command succeeds.
 type stateful[S any] struct {
 	srv *specserver.Server
@@ -329,7 +330,7 @@ type stateful[S any] struct {
 	// op is the command queue: a command holds it from its copy of the
 	// state through its commit, across the port call, so commands run one
 	// at a time; the host never takes it. mu guards state and is released
-	// while the port runs, so the port may call SetState (ADR 0026 P6,
+	// while the port runs, so the port may call SetAttributes (ADR 0026 P6,
 	// by_design BD-Matter-HostPort-OutsideTheSetterLock).
 	op sync.Mutex
 	// mu guards clone, read, srv, state and values.
@@ -344,7 +345,7 @@ func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[data
 	if err != nil {
 		return err
 	}
-	if err := srv.SetAttributes(vals); err != nil {
+	if err := srv.SetAttributes(specbase.Values(vals)); err != nil {
 		return err
 	}
 	s.state = clone(st)
@@ -367,15 +368,6 @@ func (s *stateful[S]) State() S {
 	return s.clone(s.state)
 }
 
-// SetState commits st, a change the device made: every value is checked
-// against the definition (an error changes nothing), and what moved is
-// reported with one data-version bump.
-func (s *stateful[S]) SetState(st S) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.commitLocked(contract.OriginHostSet, st)
-}
-
 // setAttributes is the server's [specserver.AttributeSetter]: the host's own
 // change, checked and stored all or nothing by the store and reported as
 // [contract.OriginHostSet]; the state then holds what the store holds, so
@@ -383,7 +375,7 @@ func (s *stateful[S]) SetState(st S) error {
 func (s *stateful[S]) setAttributes(values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
 		return err
 	}
 	s.state = s.clone(s.read(s.srv))
@@ -396,7 +388,7 @@ func (s *stateful[S]) commitLocked(origin contract.Origin, st S) error {
 	if err != nil {
 		return err
 	}
-	if err := s.srv.SetAttributesFrom(origin, vals); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values(vals)); err != nil {
 		return err
 	}
 	s.state = s.clone(st)
@@ -405,7 +397,7 @@ func (s *stateful[S]) commitLocked(origin contract.Origin, st S) error {
 
 // transact runs fn on a copy of the state and commits the copy when fn
 // succeeds; a state the definition refuses fails the command with
-// FAILURE. fn — the host port — runs without mu: a SetState it makes
+// FAILURE. fn — the host port — runs without mu: a SetAttributes it makes
 // meanwhile is overwritten by the command's commit (the command wins the
 // overlap).
 func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {

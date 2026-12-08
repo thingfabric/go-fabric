@@ -13,26 +13,31 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // sceneableOnOff is an OnOff server whose OnOff attribute a scene stores.
 type sceneableOnOff struct{ on bool }
 
-func (s *sceneableOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
-func (s *sceneableOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneableOnOff) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	if a == 0 {
 		return s.on, true
 	}
 	return nil, false
 }
 
-func (s *sceneableOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *sceneableOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
-func (s *sceneableOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
-
-func (s *sceneableOnOff) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneableOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006)
+	d.Attributes = []datatype.AttributeID{0}
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
 	s.on = cmd == 0x01
@@ -101,14 +106,14 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 
 	onoff := &sceneableOnOff{}
 	srv, err := mattercore.NewScenesManagement(mattercore.ScenesConfig{
-		State:       mattercore.NewScenesState(nil),
+		State:       mustNew(mattercore.NewScenesState(mattercore.ScenesStateConfig{})),
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	resp, err := srv.MatterInvoke(ctx, scenesdef.CmdAddScene, fields)
 	if err != nil {
 		t.Fatal(err)

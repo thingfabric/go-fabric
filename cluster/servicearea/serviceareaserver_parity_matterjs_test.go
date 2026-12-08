@@ -28,6 +28,7 @@
 package servicearea_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -66,7 +67,7 @@ func createNode(t *testing.T, cfg servicearea.Config) error {
 		return err
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	rvc, err := devicelayer.NewRoboticVacuumCleaner(devicelayer.Options{StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
+	rvc, err := devicelayer.NewRoboticVacuumCleaner(context.Background(), devicelayer.Options{StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
 		sadef.Declare{HostServer: srv},
 		// createNode's run mode and operational state
 		// (ServiceAreaServerTest.ts:27-49 at db91886c), which device.New

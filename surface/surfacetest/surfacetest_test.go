@@ -42,3 +42,17 @@ func TestPolicies(t *testing.T) {
 		t.Errorf("Describe = %q", d)
 	}
 }
+
+// TestPolicyNames: each policy names its constructor, the name a chain
+// records a decision under.
+func TestPolicyNames(t *testing.T) {
+	for want, p := range map[string]surface.Policy{
+		"surfacetest.Remove":  surfacetest.Remove(0, surfacetest.Match{}),
+		"surfacetest.Refuse":  surfacetest.Refuse(0, surfacetest.Match{}),
+		"surfacetest.KeepAll": surfacetest.KeepAll(),
+	} {
+		if got := p.Name(); got != want {
+			t.Errorf("Name() = %q, want %q", got, want)
+		}
+	}
+}

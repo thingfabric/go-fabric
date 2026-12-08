@@ -180,7 +180,7 @@ func collect(srv *levelcontrol.Server, subscribe func(func(contract.Change)) fun
 	subscribe(func(change contract.Change) {
 		ids := change.Attributes
 		for _, id := range ids {
-			v, _ := srv.MatterRead(id)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 			r.mu.Lock()
 			switch id {
 			case lvldef.AttrCurrentLevel:
@@ -202,15 +202,15 @@ func (r *reports) snapshot() (levels []uint8, times []uint16) {
 
 // engineServer is a Lighting LevelControl server with the engine over d.
 func engineServer(d *device, ct levelcontrol.ColorTemperatureCoupling) *levelcontrol.Server {
-	return levelcontrol.NewServer(levelcontrol.Config{
-		Source: d, Lighting: true,
+	return mustServer(levelcontrol.New(levelcontrol.PortConfig{
+		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 		Transitions: &levelcontrol.Transitions{OnOff: d, ColorTemperature: ct},
-	})
+	}))
 }
 
 func invoke(t *testing.T, srv *levelcontrol.Server, cmd datatype.CommandID, fields any) error {
 	t.Helper()
-	_, err := srv.MatterInvoke(context.Background(), cmd, forCommand(cmd, fields))
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, forCommand(cmd, fields))
 	return err
 }
 
@@ -228,7 +228,7 @@ func nullable[T any](p *T) spec.Nullable[T] {
 
 func level(t *testing.T, srv *levelcontrol.Server) uint8 {
 	t.Helper()
-	v, ok := srv.MatterRead(lvldef.AttrCurrentLevel)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel)
 	if !ok || v == nil {
 		t.Fatalf("CurrentLevel = %v, %v", v, ok)
 	}
@@ -237,7 +237,7 @@ func level(t *testing.T, srv *levelcontrol.Server) uint8 {
 
 func remaining(t *testing.T, srv *levelcontrol.Server) uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(lvldef.AttrRemainingTime)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime)
 	if !ok {
 		t.Fatal("RemainingTime unreadable")
 	}
@@ -644,7 +644,7 @@ func TestExecuteIfOff(t *testing.T) {
 		}
 		// The Options attribute's own ExecuteIfOff lets the plain command
 		// run.
-		if err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionExecuteIfOff); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOptions, levelcontrol.OptionExecuteIfOff); err != nil {
 			t.Fatal(err)
 		}
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: nullable(u16(0))}); err != nil {
@@ -665,11 +665,11 @@ func TestExecuteIfOff(t *testing.T) {
 // transition couples.
 func TestColorTemperatureCoupling(t *testing.T) {
 	newCT := func() *light.ColorControlServer {
-		return light.NewColorControlServer(light.ColorControlServerConfig{MinMireds: 153, MaxMireds: 370, InitialMireds: 300})
+		return mustServer(light.New(light.Config{MinMireds: 153, MaxMireds: 370, InitialMireds: 300}))
 	}
 	mireds := func(t *testing.T, ct *light.ColorControlServer) uint16 {
 		t.Helper()
-		v, _ := ct.MatterRead(0x0007)
+		v, _ := ct.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 		return v.(uint16)
 	}
 	couple := levelcontrol.OptionCoupleColorTempToLevel
@@ -740,64 +740,64 @@ func TestColorTemperatureCoupling(t *testing.T) {
 // reported, never applied), the CoupleColorTempToLevel option, OnLevel
 // constrained to MinLevel..MaxLevel (level-control.element.ts).
 func TestLightingSurface(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := newDevice(50, true)
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true})
-	if v, _ := srv.MatterRead(0xFFFC); v != levelcontrol.FeatureOnOff|levelcontrol.FeatureLighting {
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v != uint32(lvldef.FeatureOnOff|lvldef.FeatureLighting) {
 		t.Errorf("FeatureMap = %v, want OO|LT", v)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrMinLevel); v != uint8(1) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrMinLevel); v != uint8(1) {
 		t.Errorf("MinLevel = %v, want 1", v)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrRemainingTime); v != uint16(0) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); v != uint16(0) {
 		t.Errorf("RemainingTime on the hand-off path = %v, want 0", v)
 	}
-	if !slices.Contains(srv.MatterAttributes(), lvldef.AttrRemainingTime) || !slices.Contains(srv.MatterAttributes(), lvldef.AttrStartUpCurrentLevel) {
-		t.Errorf("attributes %v lack the LT ones", srv.MatterAttributes())
+	if !slices.Contains(srv.MatterDescribe().Attributes, lvldef.AttrRemainingTime) || !slices.Contains(srv.MatterDescribe().Attributes, lvldef.AttrStartUpCurrentLevel) {
+		t.Errorf("attributes %v lack the LT ones", srv.MatterDescribe().Attributes)
 	}
-	if v, ok := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrStartUpCurrentLevel); !ok || v != nil {
 		t.Errorf("StartUpCurrentLevel = %v, %v; want null", v, ok)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(77)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(77)); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); v != uint8(77) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrStartUpCurrentLevel); v != uint8(77) {
 		t.Errorf("StartUpCurrentLevel = %v, want 77", v)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(255)); err == nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(255)); err == nil {
 		t.Error("StartUpCurrentLevel 255 accepted")
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, nil); err != nil {
 		t.Error(err)
 	}
-	if srv.MinWritePrivilege(lvldef.AttrStartUpCurrentLevel) != 4 || srv.MinWritePrivilege(lvldef.AttrOnLevel) != 3 {
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[lvldef.AttrStartUpCurrentLevel]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[lvldef.AttrOnLevel]) != 3 {
 		t.Error("StartUpCurrentLevel is RW VM, OnLevel RW VO")
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Errorf("CoupleColorTempToLevel refused under LT: %v", err)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOptions); v != levelcontrol.OptionCoupleColorTempToLevel {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOptions); v != levelcontrol.OptionCoupleColorTempToLevel {
 		t.Errorf("Options = %v, want the coupling bit readable", v)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint8(0)); err == nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint8(0)); err == nil {
 		t.Error("OnLevel 0 accepted under LT (constraint minLevel to maxLevel)")
 	}
-	if len(srv.MatterSelfReportedAttributes()) != 0 || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
+	if len(srv.MatterDescribe().SelfReported) != 0 || !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{lvldef.AttrCurrentLevel}) {
 		t.Error("the hand-off path reports CurrentLevel through the host notifier")
 	}
 
-	plain := levelcontrol.NewServer(levelcontrol.Config{Source: d})
-	if _, ok := plain.MatterRead(lvldef.AttrRemainingTime); ok {
+	plain := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d}))
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); ok {
 		t.Error("RemainingTime served without LT")
 	}
-	if err := plain.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(1)); err == nil {
+	if _, err := plain.MatterWrite(ctx, lvldef.AttrStartUpCurrentLevel, uint64(1)); err == nil {
 		t.Error("StartUpCurrentLevel written without LT")
 	}
 
 	eng := engineServer(d, nil)
-	if !slices.Equal(eng.MatterSelfReportedAttributes(), []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrRemainingTime}) || len(eng.MatterReportable()) != 0 {
+	if !slices.Equal(eng.MatterDescribe().SelfReported, []datatype.AttributeID{lvldef.AttrCurrentLevel, lvldef.AttrRemainingTime}) || len(eng.MatterDescribe().Reportable) != 0 {
 		t.Errorf("under the engine the server reports CurrentLevel and RemainingTime itself: %v / %v",
-			eng.MatterSelfReportedAttributes(), eng.MatterReportable())
+			eng.MatterDescribe().SelfReported, eng.MatterDescribe().Reportable)
 	}
 	called := false
 	eng.OnMatterValueChanged(func() { called = true })()
@@ -821,7 +821,7 @@ func TestHostChangeIsReported(t *testing.T) {
 	})
 }
 
-// TestQuiesceAndRefusal: MatterQuiesce stops a transition where it is,
+// TestQuiesceAndRefusal: MatterClose stops a transition where it is,
 // silently; a host that refuses a step ends the transition; a null
 // CurrentLevel cannot be stepped from (Status.Failure, matter.js
 // currentLevel getter).
@@ -832,11 +832,11 @@ func TestQuiesceAndRefusal(t *testing.T) {
 		r := listen(t, srv)
 		_ = invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 254, TransitionTime: nullable(u16(100))})
 		sleep(2 * time.Second)
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 		at := level(t, srv)
 		sleep(time.Minute)
 		if level(t, srv) != at || remaining(t, srv) != 0 {
-			t.Error("the transition ran on after MatterQuiesce")
+			t.Error("the transition ran on after MatterClose")
 		}
 		if _, times := r.snapshot(); !slices.Equal(times, []uint16{100}) {
 			t.Errorf("RemainingTime reports %v, want [100]: quiescing reports nothing", times)
@@ -885,19 +885,19 @@ func TestRatedMoveAtANullLevel(t *testing.T) {
 		{false, lvldef.MoveModeDown, uint8(1)},
 		{true, lvldef.MoveModeUp, nil},
 	} {
-		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, ManageTransitions: tc.managed})
+		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, ManageTransitions: tc.managed})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := invoke(t, srv, lvldef.CmdMove, lvldef.MoveRequest{MoveMode: tc.mode, Rate: spec.ValueOf(uint8(10))}); err != nil {
 			t.Errorf("managed=%v mode %d: Move with Rate 10 at a null level = %v, want SUCCESS", tc.managed, tc.mode, err)
 		}
-		if got, _ := srv.MatterRead(lvldef.AttrCurrentLevel); got != tc.want {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); got != tc.want {
 			t.Errorf("managed=%v mode %d: CurrentLevel = %v, want %v", tc.managed, tc.mode, got, tc.want)
 		}
-		srv.MatterQuiesce()
+		_ = srv.MatterClose(context.Background())
 	}
-	srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting})
+	srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

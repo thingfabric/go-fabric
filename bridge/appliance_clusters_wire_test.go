@@ -69,9 +69,9 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &washer{}
-		srv, err := opstate.NewServer(opstate.Config{
+		srv, err := opstate.NewOperationalState(opstate.Config{
 			Handler:  dev,
-			Commands: opstate.CommandPause | opstate.CommandResume | opstate.CommandStart | opstate.CommandStop,
+			Commands: []datatype.CommandID{operationalstate.CmdPause, operationalstate.CmdResume, operationalstate.CmdStart, operationalstate.CmdStop},
 			States: []opstate.StateEntry{
 				{ID: opstate.StateStopped},
 				{ID: opstate.StateRunning},
@@ -80,7 +80,7 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 				{ID: 0x80, Label: "Pre-soak"},
 			},
 			Phases: []string{"pre-soak", "wash", "spin"}, CurrentPhase: new(uint8),
-			CountdownTime: true, DeviceType: opstate.DeviceTypeLaundryWasher,
+			Attributes: []datatype.AttributeID{operationalstate.AttrCountdownTime}, DeviceType: opstate.DeviceTypeLaundryWasher,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -163,9 +163,9 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		dev := &washer{}
-		srv, err := opstate.NewRvcServer(opstate.Config{
+		srv, err := opstate.NewRvcOperationalState(opstate.Config{
 			Handler:  dev,
-			Commands: opstate.CommandPause | opstate.CommandResume | opstate.CommandGoHome,
+			Commands: []datatype.CommandID{operationalstate.CmdPause, operationalstate.CmdResume, rvcoperationalstate.CmdGoHome},
 			States: []opstate.StateEntry{
 				{ID: opstate.StateStopped},
 				{ID: opstate.StateRunning},
@@ -277,7 +277,7 @@ func TestModeBaseOverTheWire(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rvc, err := opstate.NewRvcServer(opstate.Config{
+		rvc, err := opstate.NewRvcOperationalState(opstate.Config{
 			States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}, {ID: opstate.StateDocked}},
 			DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 		})
@@ -355,7 +355,7 @@ func TestLaundryWasherModeOverTheWire(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		state, err := opstate.NewServer(opstate.Config{
+		state, err := opstate.NewOperationalState(opstate.Config{
 			States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}}, DeviceType: opstate.DeviceTypeLaundryDryer,
 		})
 		if err != nil {
@@ -379,9 +379,9 @@ func TestLaundryWasherModeOverTheWire(t *testing.T) {
 func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := opstate.NewServer(opstate.Config{
-			States:        []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}},
-			CountdownTime: true,
+		srv, err := opstate.NewOperationalState(opstate.Config{
+			States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}},
+			Attributes: []datatype.AttributeID{operationalstate.AttrCountdownTime},
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -15,19 +15,23 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/paritytest"
+
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
 // timedStampDispatcher records the timed stamp each Write sees.
 type timedStampDispatcher struct {
-	im.Dispatcher
+	paritytest.Dispatcher
 	mu           sync.Mutex
 	timed, known []bool
 }
 
-func (d *timedStampDispatcher) Write(ctx context.Context, path im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
-	timed, known := im.TimedInteractionFromContext(ctx)
+func (d *timedStampDispatcher) Write(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, _ im.AttributeValue) []im.WriteResult {
+	timed, known := subject.Timed, subject.IsPeer()
 	d.mu.Lock()
 	d.timed, d.known = append(d.timed, timed), append(d.known, known)
 	d.mu.Unlock()
@@ -43,7 +47,8 @@ func TestDispatchWriteRequest_StampsTheTimedWindow(t *testing.T) {
 		req := im.WriteRequest{Writes: []im.AttributeWrite{{Path: im.ConcreteAttributePath{
 			Endpoint: 1, Cluster: 0x0006, Attribute: 0x4001, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		}, Value: im.AttributeValue{Value: uint16(5)}}}}
-		_ = b.dispatchWriteRequest(im.WithAuthModePASE(context.Background()), src, &message.Header{}, message.ProtocolHeader{ExchangeID: 7}, d, req)
+		attachPASETestPeer(t, b)
+		_ = b.dispatchWriteRequest(context.Background(), src, &message.Header{SessionID: paseTestSessionID}, message.ProtocolHeader{ExchangeID: 7}, d, req)
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		if len(d.known) != 1 || !d.known[0] || d.timed[0] {

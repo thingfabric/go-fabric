@@ -70,18 +70,27 @@ func (s *Session) Close() {
 	s.c.forget(s)
 }
 
-// closed reports whether the session is gone — closed by [Session.Close],
-// by the device's CloseSession (the exchange manager's Secure Channel
-// handler closes it) or by the commissioner.
-func (s *Session) closed() bool { return s.s.IsClosed() }
+// closed reports whether the session is gone or going — closed by
+// [Session.Close], by the device's CloseSession (the exchange manager's
+// Secure Channel handler closes it) or by the commissioner, or closing or
+// lost to its peer while its close waits for a last exchange. It is the
+// rule matter.js applies in choosing a session for a peer: one closing or
+// peer-lost is skipped (packages/protocol/src/peer/Peer.ts:578-580 at
+// db91886c).
+func (s *Session) closed() bool { return s.s.IsClosing() || s.s.IsPeerLost() }
 
 // failure maps an error of client/interaction onto this package's:
 // a status the device ended the interaction with is a [*StatusError], an
-// error on a session that closed meanwhile wraps [ErrSessionClosed].
+// error on a session that closed meanwhile, or the exchange manager's
+// refusal of an exchange on such a session ([exchange.ErrSessionClosed]),
+// wraps [ErrSessionClosed].
 func (s *Session) failure(err error) error {
 	var se *interaction.StatusError
 	if errors.As(err, &se) && se.Path == nil {
 		return &StatusError{Status: se.Status}
+	}
+	if errors.Is(err, exchange.ErrSessionClosed) {
+		return fmt.Errorf("%w: %w", ErrSessionClosed, err)
 	}
 	if s.closed() && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
 		return fmt.Errorf("%w: %w", ErrSessionClosed, err)

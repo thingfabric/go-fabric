@@ -21,17 +21,25 @@ import (
 // sceneOnOff is an OnOff server whose On/Off commands set its state.
 type sceneOnOff struct{ on bool }
 
-func (s *sceneOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
-func (s *sceneOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *sceneOnOff) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	if a == 0 {
 		return s.on, true
 	}
 	return nil, false
 }
-func (s *sceneOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (s *sceneOnOff) MatterReportable() []datatype.AttributeID                     { return []datatype.AttributeID{0} }
 
-func (s *sceneOnOff) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+func (s *sceneOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *sceneOnOff) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0x0006,
+		Attributes: []datatype.AttributeID{0},
+		Reportable: []datatype.AttributeID{0},
+	}
+}
 
 func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
 	s.on = cmd == 0x01
@@ -40,7 +48,7 @@ func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ a
 
 func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := core.NewScenesState(persist)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Persist: persist}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
@@ -55,7 +63,7 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 	return srv, st
 }
 
-var fabric1 = im.WithFabricFilter(context.Background(), true, 1)
+var fabric1 = contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 func invoke(t *testing.T, s *core.ScenesManagement, cmd datatype.CommandID, fields any) any {
 	t.Helper()
@@ -92,7 +100,7 @@ func TestScenesAddAndRecallOnOff(t *testing.T) {
 	if !light.on {
 		t.Fatal("RecallScene did not switch the light on")
 	}
-	info, _ := s.MatterReadFiltered(fabric1, 0x0002)
+	info, _ := s.MatterRead(fabric1, 0x0002)
 	si := info.([]core.SceneInfoStruct)
 	if len(si) != 1 || si[0].CurrentScene != 1 || si[0].CurrentGroup != 0x0101 || !si[0].SceneValid || si[0].SceneCount != 1 {
 		t.Fatalf("FabricSceneInfo after recall: %+v", si)
@@ -205,7 +213,7 @@ func TestScenesStateRoundTrip(t *testing.T) {
 // reaches FabricSceneInfo subscribers.
 func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	t.Parallel()
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2, 3}, nil },
@@ -222,7 +230,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	})
 	defer unsub()
 	add := func(fabric datatype.FabricIndex, scene uint8) im.StatusCode {
-		ctx := im.WithFabricFilter(context.Background(), true, fabric)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 		resp, err := srv.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{SceneId: scene})
 		if err != nil {
 			t.Fatal(err)
@@ -230,7 +238,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		return resp.(core.SceneStatusResponse).Status
 	}
 	remaining := func(fabric datatype.FabricIndex) uint8 {
-		v, _ := srv.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, fabric), 0x0002)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
 		return v.([]core.SceneInfoStruct)[0].RemainingCapacity
 	}
 	for f := uint8(1); f <= 2; f++ {
@@ -255,7 +263,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		t.Fatalf("AddScene into a full table: %v, want RESOURCE_EXHAUSTED", s)
 	}
 	before := reports
-	ctx := im.WithFabricFilter(context.Background(), true, 3)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, FabricFiltered: true})
 	if _, err := srv.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{SceneId: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -274,16 +282,16 @@ func TestScenesParityWithSchema(t *testing.T) {
 	if !ok {
 		t.Fatal("ScenesManagement missing from the schema")
 	}
-	if got, _ := s.MatterRead(0xFFFD); got != want {
+	if got, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); got != want {
 		t.Fatalf("ClusterRevision %v, schema %d", got, want)
 	}
-	if got, _ := s.MatterRead(0xFFFC); got != uint32(1) {
+	if got, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); got != uint32(1) {
 		t.Fatalf("FeatureMap %v, want SceneNames (1)", got)
 	}
-	if got := s.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
+	if got := s.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 6, 0x40}) {
+	if got := s.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 6, 0x40}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 }
@@ -299,14 +307,12 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	t.Parallel()
 	light := &sceneOnOff{on: true}
 	refuse := false
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) { return nil, nil },
-		func(context.Context, []byte) error {
-			if refuse {
-				return errors.New("the store refuses")
-			}
-			return nil
-		})
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error {
+		if refuse {
+			return errors.New("the store refuses")
+		}
+		return nil
+	}}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
@@ -322,7 +328,7 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 1})
 	info := func() core.SceneInfoStruct {
 		t.Helper()
-		v, _ := s.MatterReadFiltered(fabric1, 0x0002)
+		v, _ := s.MatterRead(fabric1, 0x0002)
 		si, _ := v.([]core.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo = %+v", v)
@@ -353,9 +359,7 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 // command created stayed (ScenesState.Fabrics listed the fabric).
 func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	t.Parallel()
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) { return nil, nil },
-		func(context.Context, []byte) error { return errors.New("the store refuses") })
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) { return nil, nil }, Save: func(context.Context, []byte) error { return errors.New("the store refuses") }}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
@@ -384,14 +388,12 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	t.Parallel()
 	refuse := true
 	stored := []byte(`[{"f":1,"g":257,"s":1}]`)
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) {
-			if refuse {
-				return nil, errors.New("the store refuses")
-			}
-			return stored, nil
-		},
-		func(context.Context, []byte) error { return nil })
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+		if refuse {
+			return nil, errors.New("the store refuses")
+		}
+		return stored, nil
+	}, Save: func(context.Context, []byte) error { return nil }}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return nil },
@@ -401,17 +403,24 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := s.MatterReadFiltered(fabric1, 0x0002); ok || v != nil {
+	if err := s.MatterStart(context.Background()); err == nil {
+		t.Error("MatterStart with the table unloadable succeeded")
+	}
+	if v, ok := s.MatterRead(fabric1, 0x0002); ok || v != nil {
 		t.Errorf("FabricSceneInfo with the table unloadable = %+v, %v; want (nil, false)", v, ok)
 	}
-	if _, ok := s.MatterRead(0x0002); ok {
+	if _, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); ok {
 		t.Error("FabricSceneInfo without a request is served with the table unloadable")
 	}
-	if _, ok := s.MatterReadFiltered(fabric1, 0x0001); !ok {
+	if _, ok := s.MatterRead(fabric1, 0x0001); !ok {
 		t.Error("SceneTableSize is not served while the table does not load")
 	}
 	refuse = false
-	v, ok := s.MatterReadFiltered(fabric1, 0x0002)
+	// The read does no store I/O (review #116): the next start loads it.
+	if err := s.MatterStart(context.Background()); err != nil {
+		t.Fatalf("MatterStart once the table loads: %v", err)
+	}
+	v, ok := s.MatterRead(fabric1, 0x0002)
 	si, _ := v.([]core.SceneInfoStruct)
 	if !ok || len(si) != 1 || si[0].SceneCount != 1 {
 		t.Errorf("FabricSceneInfo once the table loads = %+v, %v; want fabric 1 with its stored scene", v, ok)

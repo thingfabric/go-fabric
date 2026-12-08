@@ -228,7 +228,7 @@ func TestSetIgnoresAnUnservedMode(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	defer slog.SetDefault(prev)
 
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig()) // CT only
+	srv := mustServer(light.New(light.DefaultConfig())) // CT only
 	r := watch(srv, ccdef.AttrColorTemperatureMireds)
 	before := srv.Color()
 	srv.Set(ccdef.Color{Mode: light.ColorModeXY, X: 100, Y: 100})
@@ -306,14 +306,14 @@ func TestSetFromInsideTheWriter(t *testing.T) {
 		}
 	})
 	t.Run("from a transition step", func(t *testing.T) {
-		srv, err := light.NewColorControl(light.ColorControlServerConfig{
+		srv, err := light.New(light.Config{
 			MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true,
 			TransitionStepInterval: 10 * time.Millisecond,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer srv.MatterQuiesce()
+		defer func() { _ = srv.MatterClose(context.Background()) }()
 		returned := make(chan struct{})
 		var once sync.Once
 		w := &hookWriter{}

@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -81,7 +83,9 @@ func TestSessionSupersededGuards(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, sessionID: datatype.SessionID(former), fabricIndex: 1, subjectNodeID: subject,
+			src:       &net.UDPAddr{IP: net.IPv6loopback, Port: 5540},
+			sessionID: datatype.SessionID(former),
+			subject:   contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: subject},
 		})
 		return b, sub
 	}

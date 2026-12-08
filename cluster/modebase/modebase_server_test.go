@@ -24,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
@@ -92,7 +91,7 @@ func newRun(t *testing.T, c *changer) *modebase.Server {
 
 func change(t *testing.T, srv *modebase.Server, mode uint8) modeResponse {
 	t.Helper()
-	resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, mode))
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, mode))
 	if err != nil {
 		t.Fatalf("ChangeToMode %d: %v", mode, err)
 	}
@@ -119,7 +118,7 @@ func responseOf(srv *modebase.Server, resp any) (modeResponse, bool) {
 	if !ok {
 		return modeResponse{}, false
 	}
-	if clusterID, cmd := p.ResponseCommand(); clusterID != srv.MatterClusterID() || cmd != 0x01 {
+	if clusterID, cmd := p.ResponseCommand(); clusterID != srv.MatterDescribe().ID || cmd != 0x01 {
 		return modeResponse{}, false
 	}
 	v := reflect.ValueOf(resp)
@@ -130,7 +129,7 @@ func responseOf(srv *modebase.Server, resp any) (modeResponse, bool) {
 // generated ModeOptionStruct, back as [modebase.ModeOption]s.
 func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
 	t.Helper()
-	v, _ := srv.MatterRead(rvcrunmode.AttrSupportedModes)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrSupportedModes)
 	list := reflect.ValueOf(v)
 	if list.Kind() != reflect.Slice || list.Type().Elem().Name() != "ModeOptionStruct" ||
 		list.Type().Elem().PkgPath() == "thingfabric.dev/go-fabric/cluster/wire" {
@@ -155,7 +154,7 @@ func supportedModes(t *testing.T, srv *modebase.Server) []modebase.ModeOption {
 }
 
 func current(srv *modebase.Server) uint8 {
-	v, _ := srv.MatterRead(rvcrunmode.AttrCurrentMode)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode)
 	return v.(uint8)
 }
 
@@ -225,13 +224,13 @@ func TestReadsAndLists(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if srv.MatterClusterID() != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
+		if srv.MatterDescribe().ID != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
 			t.Errorf("0x%04X: id / revision", tc.id)
 		}
-		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
+		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != srv.Revision() {
 			t.Errorf("0x%04X ClusterRevision %v", tc.id, rev)
 		}
-		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(0) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 			t.Errorf("0x%04X FeatureMap %v", tc.id, fm)
 		}
 		if current(srv) != tc.modes[1].Mode {
@@ -241,13 +240,13 @@ func TestReadsAndLists(t *testing.T) {
 		if !reflect.DeepEqual(list, tc.modes) {
 			t.Errorf("0x%04X SupportedModes %+v", tc.id, list)
 		}
-		if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1}) || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{1}) ||
-			!slices.Equal(srv.MatterAcceptedCommands(), []datatype.CommandID{0}) || !slices.Equal(srv.MatterGeneratedCommands(), []datatype.CommandID{1}) ||
-			len(srv.MatterEvents()) != 0 {
+		if !slices.Equal(srv.MatterDescribe().Attributes, []datatype.AttributeID{0, 1}) || !slices.Equal(srv.MatterDescribe().Reportable, []datatype.AttributeID{1}) ||
+			!slices.Equal(srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{0}) || !slices.Equal(srv.MatterDescribe().GeneratedCommands, []datatype.CommandID{1}) ||
+			len(srv.MatterDescribe().Events) != 0 {
 			t.Errorf("0x%04X lists", tc.id)
 		}
 		for _, attr := range []uint32{0x0002, 0x0003} { // StartUpMode, OnMode: "X"
-			if _, ok := srv.MatterRead(datatype.AttributeID(attr)); ok {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr)); ok {
 				t.Errorf("0x%04X serves attribute 0x%04X", tc.id, attr)
 			}
 		}
@@ -256,7 +255,7 @@ func TestReadsAndLists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(1<<20) {
+	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(1<<20) {
 		t.Errorf("FeatureMap with DIRECTMODECH = %v", fm)
 	}
 }
@@ -304,21 +303,21 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	var sce im.StatusCodeError
 	for _, st := range []modebase.Status{modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode), modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress), 0x04, 0xC0, 0xFF} {
 		c.status = st
-		_, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0))
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0))
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure || !strings.Contains(err.Error(), modebase.ErrInvalidHostStatus.Error()) {
 			t.Errorf("host status 0x%02X: %v", uint8(st), err)
 		}
 	}
 	// A device error fails the invoke.
 	c.status, c.err = modebase.Status(rvcrunmode.ModeChangeStatusSuccess), errors.New("offline")
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0)); err == nil || current(srv) != 1 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequest(srv, 0)); err == nil || current(srv) != 1 {
 		t.Errorf("device error: %v", err)
 	}
 	// Malformed fields and other commands.
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, map[uint8]any{0: uint64(1)}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("untyped fields: %v", err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToModeResponse, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 		t.Errorf("ChangeToModeResponse invoked: %v", err)
 	}
 	// RvcCleanMode answers its own CleaningInProgress.
@@ -347,10 +346,10 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 		t.Errorf("out-of-band change: %v, %d notes", err, notes)
 	}
 	var sce im.StatusCodeError
-	if err := srv.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("CurrentMode write: %v", err)
 	}
-	if err := srv.MatterWrite(context.Background(), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Errorf("StartUpMode write: %v", err)
 	}
 	if err := srv.SetCurrentMode(1); err != nil || notes != 2 {
@@ -395,7 +394,7 @@ func TestRvcRunModeDirectModeChange(t *testing.T) {
 // changeRequest is the ChangeToMode request of srv's derivation, as the
 // bridge decodes it: the derivation's generated request.
 func changeRequest(srv *modebase.Server, mode uint8) any {
-	switch srv.MatterClusterID() {
+	switch srv.MatterDescribe().ID {
 	case laundrywashermode.ClusterID:
 		return laundrywashermode.ChangeToModeRequest{NewMode: mode}
 	case rvcrunmode.ClusterID:

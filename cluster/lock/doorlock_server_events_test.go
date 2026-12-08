@@ -59,7 +59,7 @@ var errInvokeFailed = errors.New("doorlock: invoke failed")
 // already wired, plus the source and emitter for assertions.
 func newWiredServer(t *testing.T, src *eventTestSource, endpoint datatype.EndpointNumber) (*lock.DoorLockServer, *fakeEventEmitter) {
 	t.Helper()
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
+	srv := mustServer(lock.New(lock.Config{Features: lockdef.FeatureUnbolting, Source: src}))
 	emitter := &fakeEventEmitter{}
 	srv.SetMatterEventEmitter(emitter)
 	srv.SetEndpoint(endpoint)
@@ -78,8 +78,7 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 	src := &eventTestSource{observed: true}
 	srv, emitter := newWiredServer(t, src, 7)
 
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
-	ctx = im.WithSubject(ctx, 0xAABB, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
 
 	if _, err := srv.MatterInvoke(ctx, lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke(LockDoor): %v", err)
@@ -129,7 +128,9 @@ func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
 
 // fabricCtx is the context of a CASE requester on fabric 1 without a
 // node subject.
-func fabricCtx() context.Context { return im.WithFabricFilter(context.Background(), false, 1) }
+func fabricCtx() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
+}
 
 // TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies
 // the LockOperationType wire value per command: UnlockDoor→Unlock(1),
@@ -180,7 +181,7 @@ func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 	for _, cmdID := range []uint32{uint32(lockdef.CmdLockDoor), uint32(lockdef.CmdUnlockDoor), uint32(lockdef.CmdUnboltDoor)} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 3)
-		_, err := srv.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil)
 		if got := statusOf(err); got != im.StatusUnsupportedAccess {
 			t.Errorf("0x%02X: status = %v (%v), want UnsupportedAccess", cmdID, got, err)
 		}
@@ -262,7 +263,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 		srv, emitter := newWiredServer(t, src, 4)
 		dvBefore := srv.MatterDataVersion()
 
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0xAABB, nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0xAABB})
 		_, err := srv.MatterInvoke(ctx, lockdef.CmdUnboltDoor, nil)
 		if got := statusOf(err); got != tc.want {
 			t.Errorf("%v: status = %v (%v), want %v", tc.err, got, err, tc.want)
@@ -302,7 +303,7 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 	} {
 		src := &eventTestSource{observed: true}
 		srv, emitter := newWiredServer(t, src, 5)
-		if err := srv.MatterWrite(context.Background(), lockdef.AttrOperatingMode, uint8(3)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrOperatingMode, uint8(3)); err != nil {
 			t.Fatalf("write OperatingMode=3: %v", err)
 		}
 		_, err := srv.MatterInvoke(fabricCtx(), tc.cmdID, nil)
@@ -327,7 +328,7 @@ func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) 
 func TestDoorLockServer_EmitLockOperation_NoEmitterWired(t *testing.T) {
 	t.Parallel()
 	src := &eventTestSource{observed: true}
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
+	srv := mustServer(lock.New(lock.Config{Features: lockdef.FeatureUnbolting, Source: src}))
 
 	if _, err := srv.MatterInvoke(fabricCtx(), lockdef.CmdLockDoor, nil); err != nil {
 		t.Fatalf("MatterInvoke without emitter: %v", err)
@@ -335,29 +336,29 @@ func TestDoorLockServer_EmitLockOperation_NoEmitterWired(t *testing.T) {
 }
 
 // TestDoorLockServer_MatterEvents_AdvertisesThreeEvents verifies that
-// MatterEvents() returns exactly the three conformance-M DoorLock
+// The description's Events() returns exactly the three conformance-M DoorLock
 // event IDs (DoorLockAlarm 0x00, LockOperation 0x02,
 // LockOperationError 0x03).
 func TestDoorLockServer_MatterEvents_AdvertisesThreeEvents(t *testing.T) {
 	t.Parallel()
-	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &eventTestSource{observed: true}})
+	srv := mustServer(lock.New(lock.Config{Features: lockdef.FeatureUnbolting, Source: &eventTestSource{observed: true}}))
 
-	got := srv.MatterEvents()
+	got := srv.MatterDescribe().Events
 	want := map[uint32]bool{
 		uint32(lockdef.EventDoorLockAlarm):      true,
 		uint32(lockdef.EventLockOperation):      true,
 		uint32(lockdef.EventLockOperationError): true,
 	}
 	if len(got) != len(want) {
-		t.Fatalf("MatterEvents() = %v (len %d), want %d distinct ids", got, len(got), len(want))
+		t.Fatalf("description Events = %v (len %d), want %d distinct ids", got, len(got), len(want))
 	}
 	for _, id := range got {
 		if !want[uint32(id)] {
-			t.Errorf("MatterEvents() contains unexpected id 0x%02X", id)
+			t.Errorf("description Events contains unexpected id 0x%02X", id)
 		}
 		delete(want, uint32(id))
 	}
 	if len(want) != 0 {
-		t.Errorf("MatterEvents() missing ids: %v", want)
+		t.Errorf("description Events missing ids: %v", want)
 	}
 }

@@ -56,7 +56,7 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			hs := ColorModeHueSaturation
-			s, err := NewColorControl(ColorControlServerConfig{
+			s, err := New(Config{
 				Features:         ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop | ccdef.FeatureXy,
 				InitialColorMode: &hs,
 			})
@@ -67,14 +67,14 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 			s.SetScenes(sc)
 			s.SetColorWriter(w)
 			w.refuse.Store(true)
-			if _, err := s.MatterInvoke(context.Background(), tc.cmd, tc.fields); !errors.Is(err, errDeviceRefused) {
+			if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.fields); !errors.Is(err, errDeviceRefused) {
 				t.Fatalf("err = %v, want the device's refusal", err)
 			}
 			if n := sc.invalidated.Load(); n != 0 {
 				t.Errorf("a failed %s invalidated the scene %d time(s); the rollback keeps it", tc.name, n)
 			}
 			w.refuse.Store(false)
-			if _, err := s.MatterInvoke(context.Background(), tc.cmd, tc.fields); err != nil {
+			if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.fields); err != nil {
 				t.Fatal(err)
 			}
 			if n := sc.invalidated.Load(); n != 1 {
@@ -86,11 +86,11 @@ func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 
 // TestColorQuiesceDropsQuieterReports holds R2-P6-fsm-1403: a report the
 // quieters hold back when the server is quiesced is dropped with its
-// timer, as LevelControl's MatterQuiesce drops its own.
+// timer, as LevelControl's MatterClose drops its own.
 func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	fc := clocktest.New(time.Unix(1000, 0))
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
+	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs, Clock: fc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,14 +102,14 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 	if fc.Pending() == 0 {
 		t.Fatal("no report is held back; the test proves nothing")
 	}
-	s.MatterQuiesce()
+	_ = s.MatterClose(context.Background())
 	at := reports.Load()
 	fc.Advance(2 * time.Second)
 	if n := reports.Load() - at; n != 0 {
-		t.Errorf("%d report(s) after MatterQuiesce, want 0", n)
+		t.Errorf("%d report(s) after MatterClose, want 0", n)
 	}
 	if n := fc.Pending(); n != 0 {
-		t.Errorf("%d timer(s) armed after MatterQuiesce, want 0", n)
+		t.Errorf("%d timer(s) armed after MatterClose, want 0", n)
 	}
 	// The quieters stay usable.
 	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
@@ -125,7 +125,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 // step of a running transition may have moved since.
 func TestHueTransitionRateFromTheEngineRead(t *testing.T) {
 	hs := ColorModeHueSaturation
-	s, err := NewColorControl(ColorControlServerConfig{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
+	s, err := New(Config{Features: ccdef.FeatureHueSaturation, InitialColorMode: &hs})
 	if err != nil {
 		t.Fatal(err)
 	}

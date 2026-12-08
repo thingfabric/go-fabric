@@ -23,8 +23,8 @@ func alarm[T any](v T) *T { return &v }
 // cluster defines goes out, and every attribute is read-only.
 func TestTypedAlarmBaseServer(t *testing.T) {
 	t.Parallel()
-	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.Config{
-		Features: uint32(dwa.FeatureReset), Supported: 0x3, Latch: 0x1, ModifyEnabledAlarms: true,
+	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{
+		Features: dwa.FeatureReset, Supported: 0x3, Latch: 0x1, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), dwa.CmdReset, &dwa.ResetRequest{Alarms: 0x1}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, &dwa.ResetRequest{Alarms: 0x1}); err != nil {
 		t.Fatal(err)
 	}
 	if len(resets) != 1 || s.Get().State != 0x1 {
@@ -69,7 +69,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	if err := s.HandleReset(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), dwa.CmdReset, dwa.ResetRequest{Alarms: 0x1}); err != nil || s.Get().State != 0 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, dwa.ResetRequest{Alarms: 0x1}); err != nil || s.Get().State != 0 {
 		t.Errorf("handed back: %v, State %v", err, s.Get().State)
 	}
 
@@ -83,7 +83,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, dwa.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), dwa.AttrMask, uint64(1)); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.AttrMask, uint64(1)); err == nil {
 		t.Error("a write of the read-only Mask succeeded")
 	}
 }

@@ -6,13 +6,15 @@ package softwareupdate
 import (
 	"context"
 	"time"
+
+	"thingfabric.dev/go-fabric/client/exchange"
 )
 
 // StoredConsent is a consent as a [ConsentStore] keeps it: the peer, the
 // update it is for, and when the update to its version failed — zero
 // while it did not.
 type StoredConsent struct {
-	Peer     Peer
+	Peer     exchange.PeerAddress
 	Target   Target
 	FailedAt time.Time
 }

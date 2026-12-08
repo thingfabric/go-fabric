@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -89,8 +90,8 @@ type otaTH struct {
 	endpoint datatype.EndpointNumber
 
 	mu        sync.Mutex
-	queries   map[softwareupdate.Peer][]controllerseam.QueryImageScript
-	applies   map[softwareupdate.Peer][]controllerseam.ApplyUpdateScript
+	queries   map[exchange.PeerAddress][]controllerseam.QueryImageScript
+	applies   map[exchange.PeerAddress][]controllerseam.ApplyUpdateScript
 	exchanges []controllerseam.ProviderExchange
 	transfers []*bdxTransfer
 	observers []func(cluster datatype.ClusterID, event datatype.EventID, number uint64, value any)
@@ -132,7 +133,7 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	th.t.Cleanup(func() { _ = db.Close() })
 	o := &otaTH{
 		th: th, images: softwareupdate.NewImages(softwareupdate.ImagesConfig{Logger: th.log}),
-		queries: map[softwareupdate.Peer][]controllerseam.QueryImageScript{}, applies: map[softwareupdate.Peer][]controllerseam.ApplyUpdateScript{},
+		queries: map[exchange.PeerAddress][]controllerseam.QueryImageScript{}, applies: map[exchange.PeerAddress][]controllerseam.ApplyUpdateScript{},
 	}
 	c, err := gocontroller.New(th.ctx, gocontroller.Config{
 		DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log,
@@ -161,19 +162,19 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 // commission commissions a device with the default subscription on: the
 // update manager reads a node's identity and requestor from it
 // (preparePeerForUpdate).
-func (o *otaTH) commission(code string) (*client.Node, softwareupdate.Peer, error) {
+func (o *otaTH) commission(code string) (*client.Node, exchange.PeerAddress, error) {
 	ctx, cancel := context.WithTimeout(o.th.ctx, 2*time.Minute)
 	defer cancel()
 	n, err := o.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
 	if err != nil {
-		return nil, softwareupdate.Peer{}, fmt.Errorf("commission: %w", err)
+		return nil, exchange.PeerAddress{}, fmt.Errorf("commission: %w", err)
 	}
 	p, ok := n.PeerAddress()
 	if !ok {
-		return nil, softwareupdate.Peer{}, errors.New("the commissioned node has no operational address")
+		return nil, exchange.PeerAddress{}, errors.New("the commissioned node has no operational address")
 	}
 	if !waitFor(o.th.ctx, time.Minute, n.SubscriptionActive) {
-		return nil, softwareupdate.Peer{}, errors.New("the default subscription did not start")
+		return nil, exchange.PeerAddress{}, errors.New("the default subscription did not start")
 	}
 	return n, p, nil
 }
@@ -181,14 +182,14 @@ func (o *otaTH) commission(code string) (*client.Node, softwareupdate.Peer, erro
 // script installs a requestor's scripted answers, replacing earlier ones:
 // one entry per command, in order; a spent list lets the provider answer
 // for itself (scriptOtaProvider, InProcessControllerAdapter.ts:1906-1917).
-func (o *otaTH) script(p softwareupdate.Peer, queries []controllerseam.QueryImageScript, applies []controllerseam.ApplyUpdateScript) {
+func (o *otaTH) script(p exchange.PeerAddress, queries []controllerseam.QueryImageScript, applies []controllerseam.ApplyUpdateScript) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.queries[p] = slices.Clone(queries)
 	o.applies[p] = slices.Clone(applies)
 }
 
-func (o *otaTH) scriptQuery(p softwareupdate.Peer, _ softwareupdate.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
+func (o *otaTH) scriptQuery(p exchange.PeerAddress, _ provdef.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	q := o.queries[p]
@@ -199,7 +200,7 @@ func (o *otaTH) scriptQuery(p softwareupdate.Peer, _ softwareupdate.QueryImageRe
 	return q[0], true
 }
 
-func (o *otaTH) scriptApply(p softwareupdate.Peer, _ provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
+func (o *otaTH) scriptApply(p exchange.PeerAddress, _ provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	a := o.applies[p]
@@ -232,7 +233,7 @@ type otaExchanges struct {
 	notify []controllerseam.ProviderExchange
 }
 
-func (o *otaTH) since(p softwareupdate.Peer, mark int) otaExchanges {
+func (o *otaTH) since(p exchange.PeerAddress, mark int) otaExchanges {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var e otaExchanges
@@ -399,7 +400,7 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
 // 2038-2146), stageOtaImage (:1018-1056) and #runOtaTransfer (:2178-2245
 // at db021da0).
-func (o *otaTH) serve(n *client.Node, p softwareupdate.Peer, opts serveOpts) (*otaServed, error) {
+func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
 	if err != nil {
 		return nil, err
@@ -523,7 +524,7 @@ type announced struct {
 // unless opts names another — and waits for its QueryImage
 // (announceOtaProvider, InProcessControllerAdapter.ts:1919-1981; the
 // default reason UpdateAvailable, :1988-1990).
-func (o *otaTH) announce(n *client.Node, p softwareupdate.Peer, opts announceOpts) (*announced, error) {
+func (o *otaTH) announce(n *client.Node, p exchange.PeerAddress, opts announceOpts) (*announced, error) {
 	reason := opts.reason
 	req := otar.AnnounceOtaProviderRequest{
 		ProviderNodeId: o.nodeID, VendorId: o.ctrl.Fabric().RootVendorID, AnnouncementReason: reason, Endpoint: o.endpoint,
@@ -647,7 +648,7 @@ func singleApply(e otaExchanges) (*controllerseam.ApplyUpdateExchange, error) {
 type suRun struct {
 	o    *otaTH
 	n    *client.Node
-	peer softwareupdate.Peer
+	peer exchange.PeerAddress
 }
 
 // precondition is the SU cases' step 0: the TH commissions the DUT and the
@@ -705,7 +706,7 @@ func caseSU11() goCertCase {
 	var (
 		o              *otaTH
 		requestor      *client.Node
-		requestorPeer  softwareupdate.Peer
+		requestorPeer  exchange.PeerAddress
 		providerDaemon *bridgeProcess
 	)
 	return goCertCase{

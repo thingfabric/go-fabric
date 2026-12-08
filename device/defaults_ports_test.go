@@ -120,7 +120,7 @@ func portCases() (cases []struct {
 			}
 			opts := testOptions("ovenops")
 			opts.Conditions = []string{"Heater"}
-			return New(TemperatureControlledCabinetType(), opts, ovendef.Declare{
+			return New(context.Background(), TemperatureControlledCabinetType(), opts, ovendef.Declare{
 				CommandHandler: &fakeOps[ovendef.ErrorStateStruct]{},
 				Initial:        ovendef.Patch{OperationalStateList: opStates(mk, 0, 1, 3)},
 			})
@@ -167,7 +167,7 @@ func portCases() (cases []struct {
 			}
 			opts := testOptions("ovenm")
 			opts.Conditions = []string{"Heater"}
-			return New(TemperatureControlledCabinetType(), opts, ovenmdef.Declare{
+			return New(context.Background(), TemperatureControlledCabinetType(), opts, ovenmdef.Declare{
 				ModeChanger: ch,
 				Initial:     ovenmdef.Patch{SupportedModes: modes(mk, modebase.OvenTagBake, modebase.OvenTagGrill)},
 			})
@@ -176,7 +176,7 @@ func portCases() (cases []struct {
 			mk := func(l string, m uint8, tag uint16) rtccdef.ModeOptionStruct {
 				return rtccdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []rtccdef.ModeTagStruct{{Value: rtccdef.ModeTag(tag)}}}
 			}
-			return New(RefrigeratorType(), testOptions("rtcc"), rtccdef.Declare{
+			return New(context.Background(), RefrigeratorType(), testOptions("rtcc"), rtccdef.Declare{
 				ModeChanger: ch,
 				Initial:     rtccdef.Patch{SupportedModes: modes(mk, uint16(rtccdef.ModeTagAuto), uint16(rtccdef.ModeTagQuick))},
 			})

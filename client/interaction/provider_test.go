@@ -101,7 +101,7 @@ func peerSet(t *testing.T, s *scripted) *peer.Set {
 	templates.Unknown = templates.Fast
 	set, err := peer.NewSet(peer.Context{
 		Exchanges: s.mgr, Names: names, Clock: s.clock,
-		Fabrics:  func(a handshake.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
+		Fabrics:  func(a exchange.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
 		Networks: peer.NewNetworkProfiles(s.clock, &templates, nil),
 	})
 	if err != nil {

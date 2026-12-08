@@ -3,7 +3,12 @@
 
 package softwareupdate
 
-import "errors"
+import (
+	"errors"
+
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/core"
+)
 
 // UpdateEventKind is what an [UpdateEvent] reports.
 type UpdateEventKind uint8
@@ -17,11 +22,12 @@ type UpdateEventKind uint8
 // SoftwareUpdateManager.ts:2021-2050 at db91886c; #dequeue,
 // SoftwareUpdateManager.ts:529-537 at db91886c, from #completeUpdate,
 // #retarget, #failUpdate and removeConsent). ConsentChanged,
-// CheckFinished, Queued and TransferStarted are this module's own:
-// matter.js emits nothing when a consent is added, removed or expires,
-// when a check ends, when #queueUpdate queues an entry or #retarget moves
-// its target, or when an attempt first reports Downloading. One update
-// reports Queued, TransferStarted, Applying, then Done or Failed.
+// CheckFinished, Queued, TransferStarted, Status and TransferProgress are
+// this module's own: matter.js emits nothing when a consent is added,
+// removed or expires, when a check ends, when #queueUpdate queues an
+// entry or #retarget moves its target, or when an attempt first reports
+// Downloading. One update reports Queued, TransferStarted, TransferProgress
+// while the image transfers, Applying, then Done or Failed.
 const (
 	// UpdateAvailable: a check found an update for a node the manager
 	// holds no consent for (requestConsentForUpdate); Info
@@ -57,13 +63,15 @@ const (
 	// UpdateQueued: an update entered the queue (#queueUpdate)
 	// — a consent that queues, ForceUpdate, or a check that found an
 	// update with a consent held — or a queued entry not yet in progress
-	// took a different target; not when a periodic check queues the same
-	// target again. Go-only.
+	// took a different target, or a new consent to the version whose
+	// update failed made the waiting entry a new update; not when a
+	// periodic check queues the same target again. Go-only.
 	UpdateQueued
 	// UpdateTransferStarted: the node began downloading the image — the
-	// entry's first Downloading status, which the provider reports when
+	// update's first Downloading status, which the provider reports when
 	// the node's BDX session starts; a retry's new session does not
-	// report it again. Go-only.
+	// report it again. A new update — a different target, or a new
+	// consent after the update failed — reports it again. Go-only.
 	UpdateTransferStarted
 	// UpdateStatus: the provider reported a status of a node's update
 	// attempt — every status, and Done with the version a node's
@@ -71,10 +79,24 @@ const (
 	// delivered as every event is, never on the path that received the
 	// node's message. Go-only.
 	UpdateStatus
+	// UpdateTransferProgress: the node's BDX download of the queued
+	// update moved; Transferred and Length carry the values
+	// [PendingUpdate].BDXTransferred and BDXDataLength report for it.
+	// Throttled per update to one event a second on the manager's clock,
+	// with the newest value; the transfer's final value is reported though
+	// it falls inside the second, so the count reaches its end before
+	// UpdateApplying. Reported after the update's TransferStarted and never
+	// after its Applying, Done or Failed; only the node's running transfer
+	// reports, so a late report of a transfer a retry replaced is dropped.
+	// A retry's new transfer reports from its own counter, so Transferred
+	// may fall below the value last reported; no other mark tells the
+	// retry. Go-only.
+	UpdateTransferProgress
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
-// applying, done, failed, queued, transfer_started, status.
+// applying, done, failed, queued, transfer_started, status,
+// transfer_progress.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -95,6 +117,8 @@ func (k UpdateEventKind) String() string {
 		return "transfer_started"
 	case UpdateStatus:
 		return "status"
+	case UpdateTransferProgress:
+		return "transfer_progress"
 	}
 	return "unknown"
 }
@@ -117,7 +141,7 @@ var ErrUpdateCancelled = errors.New("softwareupdate: the update was cancelled")
 type UpdateEvent struct {
 	Kind UpdateEventKind
 	// Peer is the node; zero for an [UpdateCheckFinished] of every node.
-	Peer Peer
+	Peer exchange.PeerAddress
 	// Target is the update: the found version of UpdateAvailable, the
 	// consent's of UpdateConsentChanged, the queued entry's otherwise.
 	Target Target
@@ -132,6 +156,11 @@ type UpdateEvent struct {
 	Err error
 	// Status and Version are the status an UpdateStatus reports and the
 	// version of the attempt it belongs to.
-	Status  Status
+	Status  core.OTAUpdateStatus
 	Version uint32
+	// Transferred and Length, for UpdateTransferProgress, are the bytes
+	// the transfer sent and its length, nil while unknown — the values of
+	// [PendingUpdate].BDXTransferred and BDXDataLength.
+	Transferred uint64
+	Length      *uint64
 }

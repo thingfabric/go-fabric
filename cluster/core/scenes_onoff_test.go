@@ -30,7 +30,7 @@ import (
 // again, and the next Off invalidates it (OnOffServer.ts:119-122 →
 // ScenesManagementServer.ts:966-975).
 func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	var light *onoff.Server
 	sm, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
@@ -44,7 +44,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	invokeOnOff := func(cmd datatype.CommandID, fields any) {
 		t.Helper()
 		if _, err := light.MatterInvoke(ctx, cmd, fields); err != nil {
@@ -53,7 +53,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	}
 	info := func() core.SceneInfoStruct {
 		t.Helper()
-		v, _ := sm.MatterReadFiltered(ctx, 0x0002)
+		v, _ := sm.MatterRead(ctx, 0x0002)
 		si, _ := v.([]core.SceneInfoStruct)
 		if len(si) != 1 {
 			t.Fatalf("FabricSceneInfo %+v", v)

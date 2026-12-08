@@ -15,6 +15,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -24,14 +27,14 @@ import (
 
 func TestEventsNeedTEVT(t *testing.T) {
 	t.Parallel()
-	srv, rec := tevtServer(t, thermo.ThermostatFeatureHEAT|thermo.ThermostatFeatureCOOL|thermo.ThermostatFeatureAUTO)
-	if got := srv.MatterEvents(); len(got) != 0 {
+	srv, rec := tevtServer(t, tdef.FeatureHeating|tdef.FeatureCooling|tdef.FeatureAutoMode)
+	if got := srv.MatterDescribe().Events; len(got) != 0 {
 		t.Fatalf("EventList %v without TEVT", got)
 	}
 	v := int16(2100)
 	srv.SetLocalTemperature(&v)
 	srv.SetSystemMode(uint8(tdef.SystemModeCool))
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeHeat)); !isStatus(err, im.StatusUnsupportedAttribute) {
@@ -43,12 +46,12 @@ func TestEventsNeedTEVT(t *testing.T) {
 func TestEventListFollowsTheSelection(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		features uint32
+		features tdef.Feature
 		want     []datatype.EventID
 	}{
 		"heat": {featHeatTEVT, []datatype.EventID{tdef.EventSystemModeChange, tdef.EventLocalTemperatureChange, tdef.EventSetpointChange, tdef.EventRunningStateChange}},
-		"ltne": {featHeatTEVT | thermo.ThermostatFeatureLTNE, []datatype.EventID{tdef.EventSystemModeChange, tdef.EventSetpointChange, tdef.EventRunningStateChange}},
-		"auto+occ": {featAutoTEVT | thermo.ThermostatFeatureOCC, []datatype.EventID{
+		"ltne": {featHeatTEVT | tdef.FeatureLocalTemperatureNotExposed, []datatype.EventID{tdef.EventSystemModeChange, tdef.EventSetpointChange, tdef.EventRunningStateChange}},
+		"auto+occ": {featAutoTEVT | tdef.FeatureOccupancy, []datatype.EventID{
 			tdef.EventSystemModeChange, tdef.EventLocalTemperatureChange, tdef.EventOccupancyChange,
 			tdef.EventSetpointChange, tdef.EventRunningStateChange, tdef.EventRunningModeChange,
 		}},
@@ -56,7 +59,7 @@ func TestEventListFollowsTheSelection(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			srv, _ := tevtServer(t, tc.features)
-			got := srv.MatterEvents()
+			got := srv.MatterDescribe().Events
 			slices.Sort(got)
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("EventList %v, want %v", got, tc.want)
@@ -69,7 +72,7 @@ func TestEventsOnlyForAChange(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
 	srv.SetSystemMode(uint8(tdef.SystemModeAuto)) // the default
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.SetThermostatRunningMode(uint8(tdef.ThermostatRunningModeOff)); err != nil {
@@ -93,9 +96,9 @@ func TestEventsOnlyForAChange(t *testing.T) {
 func TestSetpointChangeEvents(t *testing.T) {
 	t.Parallel()
 	occ := false
-	srv, rec := tevtServer(t, featAutoTEVT|thermo.ThermostatFeatureOCC, func(c *thermo.ThermostatConfig) { c.Occupied = &occ })
-	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tdef.AttrUnoccupiedHeatingSetpoint, int16(1800)); err != nil {
+	srv, rec := tevtServer(t, featAutoTEVT|tdef.FeatureOccupancy, func(c *thermo.ThermostatConfig) { c.Occupied = &occ })
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterWrite(ctx, tdef.AttrUnoccupiedHeatingSetpoint, int16(1800)); err != nil {
 		t.Fatal(err)
 	}
 	got := rec.take()
@@ -103,13 +106,13 @@ func TestSetpointChangeEvents(t *testing.T) {
 	if e := got[0].data.(tdef.SetpointChangeEvent); e.SystemMode != tdef.SystemModeHeat || e.Occupancy == nil || *e.Occupancy != 0 || *e.PreviousSetpoint != 2000 || e.CurrentSetpoint != 1800 {
 		t.Errorf("event %+v", e)
 	}
-	if err := srv.MatterWrite(ctx, tdef.AttrMinHeatSetpointLimit, int16(800)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrMinHeatSetpointLimit, int16(800)); err != nil {
 		t.Fatal(err)
 	}
 	wantIDs(t, rec.take())
 	// The deadband (2.0 °C) pushes the occupied cooling setpoint up with
 	// the heating one.
-	if err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
+	if _, err := srv.MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 		t.Fatal(err)
 	}
 	got = rec.take()
@@ -133,7 +136,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 	if got[0].endpoint != 7 || got[0].data.(tdef.SetpointChangeEvent).CurrentSetpoint != 2100 {
 		t.Errorf("command event %+v", got[0])
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrLocalTemperature: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrLocalTemperature: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	got = rec.take()
@@ -153,7 +156,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 	t.Parallel()
 	cfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle([]byte{0x01}))})
-	cfg.Features |= thermo.ThermostatFeatureTEVT
+	cfg.Features |= tdef.FeatureEvents
 	srv := mustNew(t, cfg)
 	rec := &payloadRecorder{}
 	srv.SetMatterEventEmitter(rec)
@@ -162,7 +165,7 @@ func TestDirectSetpointWriteClearsThePresetWithAnEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = rec.take()
-	if err := srv.MatterWrite(context.Background(), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
 	got := rec.take()
@@ -205,7 +208,7 @@ func TestStartupEventsWaitForTheEndpoint(t *testing.T) {
 
 	presetHandle := []byte{0x01}
 	pcfg := thermostatConfig(5, []tdef.PresetStruct{newPreset(withHandle(presetHandle))})
-	pcfg.Features |= thermo.ThermostatFeatureTEVT
+	pcfg.Features |= tdef.FeatureEvents
 	pcfg.ActivePresetHandle = presetHandle
 	pcfg.InitialHeatingSetpoint = 3100
 	psrv := mustNew(t, pcfg)
@@ -236,7 +239,7 @@ func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 	c.record()
 	invoke := func(h []byte) {
 		t.Helper()
-		if _, err := c.srv.MatterInvoke(context.Background(), tdef.CmdSetActiveScheduleRequest, tdef.SetActiveScheduleRequestRequest{ScheduleHandle: h}); err != nil {
+		if _, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetActiveScheduleRequest, tdef.SetActiveScheduleRequestRequest{ScheduleHandle: h}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -265,7 +268,7 @@ func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 func TestLocalTemperatureChangeThresholdWithoutTheEvent(t *testing.T) {
 	t.Parallel()
 	zero := int16(0)
-	srv := mustNew(t, configBase(featAutoTEVT|thermo.ThermostatFeatureLTNE, func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &zero }))
+	srv := mustNew(t, configBase(featAutoTEVT|tdef.FeatureLocalTemperatureNotExposed, func(cfg *thermo.ThermostatConfig) { cfg.LocalTemperatureChangeThreshold = &zero }))
 	if err := srv.SetLocalTemperatureChangeThreshold(-5); err != nil {
 		t.Errorf("SetLocalTemperatureChangeThreshold under LTNE: %v, want accepted", err)
 	}
@@ -276,7 +279,7 @@ func TestOccupancyChangeFromSetAttributes(t *testing.T) {
 	t.Parallel()
 	c := onlineEvents(t, fullConfig())
 	c.record()
-	if err := c.srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrOccupancy: uint8(0)}); err != nil {
+	if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupancy: uint8(0)}); err != nil {
 		t.Fatal(err)
 	}
 	got := c.rec.take()

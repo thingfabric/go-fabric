@@ -41,14 +41,15 @@ func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5, DACSigner: opaqueDACSigner{key},
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 	challenge := bytes.Repeat([]byte{0xA7}, 16)
-	ctx := core.WithInvokeAttestationChallenge(context.Background(), challenge)
+	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), challenge)
 	verify := func(t *testing.T, elements, sig []byte) {
 		t.Helper()
 		if len(sig) != 64 {
@@ -83,10 +84,11 @@ func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{FailSafe: armedFailSafe(0), DACSigner: p384}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: armedFailSafe(0), DACSigner: p384}); err == nil {
 		t.Fatal("NewOperationalCredentials accepted a P-384 DAC signer")
 	}
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0),
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
 			return core.OpcredsAttestation{DACSigner: p384, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}, nil
@@ -95,7 +97,7 @@ func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	ctx := core.WithInvokeAttestationChallenge(context.Background(), bytes.Repeat([]byte{0xA7}, 16))
+	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), bytes.Repeat([]byte{0xA7}, 16))
 	if resp, err := oc.MatterInvoke(ctx, 0x00, opcredsdef.AttestationRequestRequest{AttestationNonce: bytes.Repeat([]byte{0x42}, 32)}); specserver.StatusOf(err) != im.StatusFailure {
 		t.Fatalf("AttestationRequest with a P-384 provider signer answered %T, %v; want FAILURE", resp, err)
 	}

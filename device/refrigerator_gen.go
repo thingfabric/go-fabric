@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	activatedcarbonfiltermonitoringdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	refrigeratoralarmdef "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
@@ -55,8 +56,8 @@ type Refrigerator struct{ *Device }
 // NewRefrigerator returns a Refrigerator device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type RefrigeratorID (see [New]).
-func NewRefrigerator(opts Options, decls ...Declaration) (*Refrigerator, error) {
-	d, err := FromSpec(Spec{Type: RefrigeratorID, Options: opts, Declarations: decls})
+func NewRefrigerator(ctx context.Context, opts Options, decls ...Declaration) (*Refrigerator, error) {
+	d, err := FromSpec(ctx, Spec{Type: RefrigeratorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

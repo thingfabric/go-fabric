@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -173,17 +174,14 @@ type AmbientContext struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AmbientContext)(nil)
-	_ contract.ClusterQuiescer                = (*AmbientContext)(nil)
-	_ contract.ClusterDataVersion             = (*AmbientContext)(nil)
-	_ contract.ClusterAttributeLister         = (*AmbientContext)(nil)
-	_ contract.ClusterEventLister             = (*AmbientContext)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AmbientContext)(nil)
-	_ contract.AttributeChangeNotifier        = (*AmbientContext)(nil)
-	_ contract.EventReceiver                  = (*AmbientContext)(nil)
-	_ specserver.AttributeSetter              = (*AmbientContext)(nil)
-	_ specserver.EventEmitting                = (*AmbientContext)(nil)
-	_ def.Host                                = (*AmbientContext)(nil)
+	_ contract.ClusterServer           = (*AmbientContext)(nil)
+	_ contract.Lifecycle               = (*AmbientContext)(nil)
+	_ contract.ClusterDataVersion      = (*AmbientContext)(nil)
+	_ contract.AttributeChangeNotifier = (*AmbientContext)(nil)
+	_ contract.EventReceiver           = (*AmbientContext)(nil)
+	_ specserver.AttributeSetter       = (*AmbientContext)(nil)
+	_ specserver.EventEmitting         = (*AmbientContext)(nil)
+	_ def.Host                         = (*AmbientContext)(nil)
 )
 
 // sourced are the attributes the server answers from its state; HoldTime
@@ -247,7 +245,7 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 		}
 		c.st.occ = cfg.ObjectCountConfig.Clone() // the server's own copy, not the host's pointees
 	}
-	if err := srv.SetAttributes(c.storedValues(c.st)); err != nil {
+	if err := srv.SetAttributes(specbase.Values(c.storedValues(c.st))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
 	}
 	return c, nil
@@ -772,7 +770,8 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 // (:468-478). The detections and the attributes derived from them are the
 // server's ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
 // All or nothing, in that order.
-func (c *AmbientContext) SetAttributes(values map[datatype.AttributeID]any) error {
+func (c *AmbientContext) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if !c.Serves(id) {
 			return fmt.Errorf("%w: AmbientContextSensing 0x%04X", specserver.ErrNotServed, id)
@@ -906,19 +905,15 @@ func (c *AmbientContext) OnAttributeChange(cb func(change contract.Change)) (uns
 }
 
 // MatterRead resolves an attribute.
-func (c *AmbientContext) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return c.srv.MatterRead(attrID)
+func (c *AmbientContext) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return c.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a write of ObjectCountConfig or HoldTime.
-func (c *AmbientContext) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (c *AmbientContext) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return c.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (c *AmbientContext) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return c.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers every command: the cluster has none.
@@ -941,17 +936,17 @@ func (c *AmbientContext) SetEndpoint(endpoint datatype.EndpointNumber) {
 }
 
 // Close stops the hold-time timer (chip Shutdown, .cpp:90-98); it is
-// [AmbientContext.MatterQuiesce].
-func (c *AmbientContext) Close() { c.MatterQuiesce() }
+// [AmbientContext.MatterClose].
+func (c *AmbientContext) Close() { _ = c.MatterClose(context.Background()) }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it cancels the
 // hold-time timer, so no AmbientContextDetectEnded is emitted after the
 // bridge let the server go. Mirrors connectedhomeip
 // src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:90-98
 // at 6170af84 (Shutdown: mHoldTimeDelegate.CancelTimer); it used to have
 // no caller (W3-club2-02).
-func (c *AmbientContext) MatterQuiesce() {
+func (c *AmbientContext) MatterClose(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.gen++
@@ -959,4 +954,9 @@ func (c *AmbientContext) MatterQuiesce() {
 		c.timer.Stop()
 		c.timer = nil
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: AmbientContext arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*AmbientContext) MatterStart(context.Context) error { return nil }

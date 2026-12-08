@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -29,6 +31,7 @@ import (
 type failSafeRig struct {
 	b   *Bridge
 	gc  *core.GeneralCommissioning
+	fs  *core.FailSafeControl
 	clk *clocktest.Fake
 	reg *sessionListingRegistry
 	// send dispatches an ArmFailSafe on the CASE session and reads its
@@ -72,13 +75,11 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 	var nw *memnet.Network
 	r.b, nw = newStartedBridgeNet(t)
 	r.b.AttachACLLister(endpoint.UnenforcedACL{})
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: r.clk,
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	r.gc = gc
+	r.fs = gcRole.Control()
 	mustAttachRoot(t, r.b, []contract.ClusterServer{gc})
 	r.reg = newSessionListingRegistry(
 		operational.SessionInfo{SessionID: failSafeRigPASE, FabricIndex: 1, IsPASE: true},
@@ -169,7 +170,7 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newFailSafeRig(t)
 			r.send(0x3004, 60)
-			r.gc.ExpireFailSafe(context.Background())
+			r.fs.ExpireFailSafe(context.Background())
 			if got := r.waitClosed(t); !slices.Equal(got, []datatype.SessionID{failSafeRigPASE}) {
 				t.Fatalf("sessions closed after ExpireFailSafe = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
 			}
@@ -212,7 +213,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("no closer wired", func(t *testing.T) {
 		t.Parallel()
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		b.AttachCommissioningWindow(w)
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
@@ -226,10 +227,10 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		// The close waits for the command's response
 		// (TC-CADMIN-1.10 step 9).
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		b.AttachCommissioningWindow(w)
 		after := &im.AfterResponse{}
-		ctx := im.WithAfterResponse(im.WithAuthModePASE(context.Background()), after)
+		ctx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), after)
 		if err := w.RevokeWindow(ctx); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
 		}
@@ -244,7 +245,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("the host's closer still runs", func(t *testing.T) {
 		t.Parallel()
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		host := &countingPaseCloser{}
 		w.SetPaseSessionCloser(host)
 		b.AttachCommissioningWindow(w)
@@ -262,7 +263,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		t.Parallel()
 		// Without a bridge there are no sessions to own: the revoke is
 		// what it was.
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
 		}

@@ -14,8 +14,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -35,9 +37,7 @@ func newNotifyingServer(id uint32) *notifyingServer {
 	return &notifyingServer{id: id, cbs: map[int]func(){}}
 }
 
-func (s *notifyingServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
-func (s *notifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *notifyingServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -46,13 +46,20 @@ func (s *notifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.value, true
 }
 
-func (*notifyingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*notifyingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*notifyingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (*notifyingServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (s *notifyingServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id), []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 func (s *notifyingServer) OnMatterValueChanged(cb func()) func() {
 	s.mu.Lock()
@@ -106,7 +113,7 @@ func (s selfServingSource) MatterClusterServers() []contract.ClusterServer {
 func newSourceHarness(t *testing.T, src contract.EndpointSource) (h *secureHarness, ep datatype.EndpointNumber) {
 	t.Helper()
 	h = newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
 		}

@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	relativehumiditymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type HumiditySensor struct{ *Device }
 // NewHumiditySensor returns a HumiditySensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type HumiditySensorID (see [New]).
-func NewHumiditySensor(opts Options, decls ...Declaration) (*HumiditySensor, error) {
-	d, err := FromSpec(Spec{Type: HumiditySensorID, Options: opts, Declarations: decls})
+func NewHumiditySensor(ctx context.Context, opts Options, decls ...Declaration) (*HumiditySensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: HumiditySensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

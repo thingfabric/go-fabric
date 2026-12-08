@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -52,8 +53,8 @@ type ContactSensor struct{ *Device }
 // NewContactSensor returns a ContactSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type ContactSensorID (see [New]).
-func NewContactSensor(opts Options, decls ...Declaration) (*ContactSensor, error) {
-	d, err := FromSpec(Spec{Type: ContactSensorID, Options: opts, Declarations: decls})
+func NewContactSensor(ctx context.Context, opts Options, decls ...Declaration) (*ContactSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: ContactSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

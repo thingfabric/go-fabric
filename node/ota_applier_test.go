@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/clock"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -100,7 +102,7 @@ func (a *inPlaceOTAApplier) restartedWhenIdle(n *node.Node) {
 	r := n.Root().OTARequestor
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if v, _ := r.MatterRead(otadef.AttrUpdateState); v == uint8(otadef.UpdateStateIdle) {
+		if v, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateState); v == uint8(otadef.UpdateStateIdle) {
 			break
 		}
 		if !clock.Sleep(clock.System{}, 10*time.Millisecond, a.life.Done()) {

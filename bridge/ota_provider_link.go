@@ -925,7 +925,7 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 }
 
 // invokeMaxPayloadSize is the largest payload one message of a request's
-// exchange carries, for the invoke context ([im.WithMaxPayloadSize]) and
+// exchange carries, for the invoke subject ([contract.Subject.MaxPayload]) and
 // for an exchange of the session this node opens or answers on
 // ([initiatedSecureExchange.MaxPayloadSize]): the route's message limit
 // ([Bridge.connMessageLimit] — over TCP the connection's maximum bounded

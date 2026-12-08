@@ -17,7 +17,7 @@
 // The cases run on a MockServerNode in matter.js; the port runs them on a
 // fabrictest device (parity_matterjs_helpers_test.go). node.close is the
 // device's Stop, which quiesces every cluster server (bridge Stop,
-// contract.ClusterQuiescer). MockTime.timerCountFor counts the timers of
+// contract.Lifecycle). MockTime.timerCountFor counts the timers of
 // one name; the port gives the LevelControl server a fake clock of its own
 // and counts that clock's armed timers — the transition's step timer and
 // the CurrentLevel quieter's deferred report, matter.js's
@@ -90,9 +90,9 @@ func testStopsTimersWhenDestroyed(t *testing.T) {
 func testAnonymousClass(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	d := newDevice(1, true)
-	srv := struct{ *levelcontrol.Server }{levelcontrol.NewServer(levelcontrol.Config{
-		Source: d, Lighting: true, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
-	})}
+	srv := struct{ *levelcontrol.Server }{mustServer(levelcontrol.New(levelcontrol.PortConfig{
+		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
+	}))}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{
 		fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeDimmableLight), []contract.ClusterServer{srv}...),
 	}})

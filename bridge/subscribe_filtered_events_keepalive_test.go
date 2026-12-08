@@ -57,9 +57,13 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		target := subTarget{
-			fabricIndex: 1, subjectNodeID: 0xBBBB5555,
-			src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB5555,
-			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB5555,
+			exchangeID:          31,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+			subject:             contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB5555},
 		}
 		b.routing.subTargets.Store(sub.ID, target)
 		t0 = time.Now()

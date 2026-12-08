@@ -63,7 +63,7 @@ type nodeLightOptions struct {
 	options uint8
 	// color, when set, adds the ColorControl server of a colour
 	// temperature light; its OnOff and Clock are filled in.
-	color *light.ColorControlServerConfig
+	color *light.Config
 	// clock, when set, paces the LevelControl server instead of the
 	// site's clock — a test that counts the server's own timers.
 	clock clock.Clock
@@ -98,13 +98,13 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 	if o.color != nil {
 		cfg := *o.color
 		cfg.OnOff, cfg.Clock = l.lamp, site.Clock()
-		color, err := light.NewColorControl(cfg)
+		color, err := light.New(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
 		l.color, tr.ColorTemperature, deviceType = color, color, deviceTypeColorTemperatureLight
 	}
-	l.srv = levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true, Transitions: tr})
+	l.srv = mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: tr}))
 	servers = append(servers, l.srv)
 	if l.color != nil {
 		servers = append(servers, l.color)
@@ -117,7 +117,7 @@ func newNodeLight(t *testing.T, o nodeLightOptions) *nodeLight {
 func (l *nodeLight) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
-		_, err := l.srv.MatterInvoke(context.Background(), cmd, forCommand(cmd, fields))
+		_, err := l.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, forCommand(cmd, fields))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func (l *nodeLight) advance(n int, d time.Duration) {
 // mireds reads ColorTemperatureMireds.
 func (l *nodeLight) mireds(t *testing.T) uint16 {
 	t.Helper()
-	v, ok := l.color.MatterRead(datatype.AttributeID(colorTemperatureMireds))
+	v, ok := l.color.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(colorTemperatureMireds))
 	m, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("ColorTemperatureMireds %v (%T)", v, v)

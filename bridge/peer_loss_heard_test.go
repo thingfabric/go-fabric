@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -40,7 +39,7 @@ func newHeardRig(t *testing.T) *heardRig {
 	const sid = datatype.SessionID(0x0E01)
 	keys := peerLossKeys(t)
 	// The device initiated the session: it seals with I2R, the peer with R2I.
-	if _, err := sessionseam.OpenAt(dev.sessions, sid, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, keys); err != nil {
+	if _, err := openAt(dev.sessions, sid, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	peer, err := channel.New(channel.Config{

@@ -34,13 +34,13 @@ func TestTheChangesOrigin(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1}); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), rvcrunmode.AttrCurrentMode, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only CurrentMode succeeded")
 			}
 		}},
@@ -75,7 +75,7 @@ func TestTypedServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2}); err != nil {
 		t.Errorf("ChangeToMode through the host handler: %v", err)
 	}
 	if len(c.asked) != 0 {

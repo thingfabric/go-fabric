@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -38,14 +40,14 @@ func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID)
 }
 
 // TestDiagLogsRequestWhileQuiescingIsBusy (review II, P10-test-6802): a
-// RetrieveLogsRequest for BDX that arrives while MatterQuiesce waits — the
+// RetrieveLogsRequest for BDX that arrives while MatterClose waits — the
 // transfer it cancelled has ended (busy fell) but the quiesce has not
 // returned — answers Busy and starts no transfer behind the quiesce's
 // cancel (R4-conc-4155). The transfer's end is set without its signal, so
 // the quiesce stays parked while the request is served.
 func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	t.Parallel()
-	d := NewDiagnosticLogs()
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{}))
 	d.AttachCollector(quiesceCollectorP10{})
 	d.AttachExchangeOpener(quiesceOpenerP10{})
 	d.mu.Lock()
@@ -55,9 +57,9 @@ func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	quiesced := make(chan struct{})
 	go func() {
 		defer close(quiesced)
-		d.MatterQuiesce()
+		_ = d.MatterClose(context.Background())
 	}()
-	// quiescing is set under mu, which MatterQuiesce holds until idle.Wait
+	// quiescing is set under mu, which MatterClose holds until idle.Wait
 	// releases it: seen true, the quiesce waits.
 	for {
 		d.mu.Lock()
@@ -73,7 +75,7 @@ func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	}
 
 	designator := "logs.txt"
-	resp, err := d.MatterInvoke(context.Background(), diaglogsCmdRetrieveLogsRequest, diaglogsdef.RetrieveLogsRequestRequest{
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), diaglogsCmdRetrieveLogsRequest, diaglogsdef.RetrieveLogsRequestRequest{
 		Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator,
 	})
 	if err != nil {

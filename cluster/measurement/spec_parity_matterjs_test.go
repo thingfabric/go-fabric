@@ -35,6 +35,7 @@ import (
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // specReadings is a consolidated electrical group for the parity check.
@@ -72,35 +73,35 @@ func TestServersMatchTheGeneratedDefinitions(t *testing.T) {
 		def      *spec.Cluster
 		features uint32
 	}{
-		{"Temperature", NewTemperatureServer(f), tmpdef.Definition, 0},
-		{"Humidity", NewHumidityServer(f), rhdef.Definition, 0},
-		{"Illuminance", NewIlluminanceServer(f), illdef.Definition, 0},
-		{"Pressure", NewPressureServer(f), prsdef.Definition, 0},
-		{"Flow", NewFlowServer(f), flowdef.Definition, 0},
-		{"BooleanState", NewBooleanStateServer(b), booldef.Definition, uint32(booldef.FeatureChangeEvent)},
-		{"OccupancySensing", NewOccupancySensingServer(b), occdef.Definition, uint32(occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent)},
-		{"OccupancySensing selected", NewOccupancySensingServer(selectingOccupancy{
+		{"Temperature", mustServer(NewTemperature(TemperatureConfig{Source: f})), tmpdef.Definition, 0},
+		{"Humidity", mustServer(NewHumidity(HumidityConfig{Source: f})), rhdef.Definition, 0},
+		{"Illuminance", mustServer(NewIlluminance(IlluminanceConfig{Source: f})), illdef.Definition, 0},
+		{"Pressure", mustServer(NewPressure(PressureConfig{Source: f})), prsdef.Definition, 0},
+		{"Flow", mustServer(NewFlow(FlowConfig{Source: f})), flowdef.Definition, 0},
+		{"BooleanState", mustServer(NewBooleanState(BooleanStateConfig{Source: b})), booldef.Definition, uint32(booldef.FeatureChangeEvent)},
+		{"OccupancySensing", mustServer(NewOccupancySensing(OccupancySensingConfig{Source: b})), occdef.Definition, uint32(occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent)},
+		{"OccupancySensing selected", mustServer(NewOccupancySensing(OccupancySensingConfig{Source: selectingOccupancy{
 			contract.OccupancySelection{Detectors: contract.OccupancyDetectorUltrasonic | contract.OccupancyDetectorRadar, NoOccupancyEvent: true},
-		}), occdef.Definition, uint32(occdef.FeatureUltrasonic | occdef.FeatureRadar)},
-		{"AirQuality", NewAirQualityServer(contract.MeasurementCO2, f), aqdef.Definition, 0},
-		{"CO2", NewCO2ConcentrationServer(f), co2def.Definition, uint32(co2def.FeatureNumericMeasurement)},
-		{"PM2.5", NewPM25ConcentrationServer(f), pm25def.Definition, uint32(pm25def.FeatureNumericMeasurement)},
-		{"PM10", NewPM10ConcentrationServer(f), pm10def.Definition, uint32(pm10def.FeatureNumericMeasurement)},
-		{"CO", NewCOConcentrationServer(f), codef.Definition, uint32(codef.FeatureNumericMeasurement)},
-		{"NO2", NewNO2ConcentrationServer(f), no2def.Definition, uint32(no2def.FeatureNumericMeasurement)},
-		{"Ozone", NewOzoneConcentrationServer(f), o3def.Definition, uint32(o3def.FeatureNumericMeasurement)},
-		{"Formaldehyde", NewFormaldehydeConcentrationServer(f), hchodef.Definition, uint32(hchodef.FeatureNumericMeasurement)},
-		{"PM1", NewPM1ConcentrationServer(f), pm1def.Definition, uint32(pm1def.FeatureNumericMeasurement)},
-		{"TVOC", NewTVOCConcentrationServer(f), tvocdef.Definition, uint32(tvocdef.FeatureNumericMeasurement)},
-		{"Radon", NewRadonConcentrationServer(f), radondef.Definition, uint32(radondef.FeatureNumericMeasurement)},
-		{"PowerSource bool", NewPowerSourceServer(b), psdef.Definition, uint32(psdef.FeatureBattery)},
-		{"PowerSource float", NewPowerSourceServerFromFloat(f), psdef.Definition, uint32(psdef.FeatureBattery)},
-		{"PowerSource wired", NewWiredPowerSourceServer(contract.WiredCurrentDC), psdef.Definition, uint32(psdef.FeatureWired)},
-		{"PowerTopology", NewPowerTopologyServer(), ptdef.Definition, uint32(ptdef.FeatureNodeTopology)},
-		{"ElectricalPower", NewElectricalPowerServer(f), epmdef.Definition, uint32(epmdef.FeatureAlternatingCurrent)},
-		{"ElectricalPower readings", NewElectricalPowerServerFromReadings(specReadings{f}), epmdef.Definition, uint32(epmdef.FeatureAlternatingCurrent)},
-		{"ElectricalEnergy", NewElectricalEnergyServer(f), eemdef.Definition, uint32(eemdef.FeatureImportedEnergy | eemdef.FeatureCumulativeEnergy)},
-		{"SoilMeasurement", NewSoilMeasurementServer(&soilStub{value: 40, observed: true, limits: demoSoilLimits()}), soildef.Definition, 0},
+		}})), occdef.Definition, uint32(occdef.FeatureUltrasonic | occdef.FeatureRadar)},
+		{"AirQuality", mustServer(NewAirQuality(AirQualityConfig{Class: contract.MeasurementCO2, Source: f})), aqdef.Definition, 0},
+		{"CO2", mustServer(NewCO2Concentration(ConcentrationConfig{Source: f})), co2def.Definition, uint32(co2def.FeatureNumericMeasurement)},
+		{"PM2.5", mustServer(NewPM25Concentration(ConcentrationConfig{Source: f})), pm25def.Definition, uint32(pm25def.FeatureNumericMeasurement)},
+		{"PM10", mustServer(NewPM10Concentration(ConcentrationConfig{Source: f})), pm10def.Definition, uint32(pm10def.FeatureNumericMeasurement)},
+		{"CO", mustServer(NewCOConcentration(ConcentrationConfig{Source: f})), codef.Definition, uint32(codef.FeatureNumericMeasurement)},
+		{"NO2", mustServer(NewNO2Concentration(ConcentrationConfig{Source: f})), no2def.Definition, uint32(no2def.FeatureNumericMeasurement)},
+		{"Ozone", mustServer(NewOzoneConcentration(ConcentrationConfig{Source: f})), o3def.Definition, uint32(o3def.FeatureNumericMeasurement)},
+		{"Formaldehyde", mustServer(NewFormaldehydeConcentration(ConcentrationConfig{Source: f})), hchodef.Definition, uint32(hchodef.FeatureNumericMeasurement)},
+		{"PM1", mustServer(NewPM1Concentration(ConcentrationConfig{Source: f})), pm1def.Definition, uint32(pm1def.FeatureNumericMeasurement)},
+		{"TVOC", mustServer(NewTVOCConcentration(ConcentrationConfig{Source: f})), tvocdef.Definition, uint32(tvocdef.FeatureNumericMeasurement)},
+		{"Radon", mustServer(NewRadonConcentration(ConcentrationConfig{Source: f})), radondef.Definition, uint32(radondef.FeatureNumericMeasurement)},
+		{"PowerSource bool", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: b}})), psdef.Definition, uint32(psdef.FeatureBattery)},
+		{"PowerSource float", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryPercentRemaining{Source: f}})), psdef.Definition, uint32(psdef.FeatureBattery)},
+		{"PowerSource wired", mustServer(NewPowerSource(PowerSourceConfig{Supply: WiredSupply{Current: contract.WiredCurrentDC}})), psdef.Definition, uint32(psdef.FeatureWired)},
+		{"PowerTopology", mustServer(NewPowerTopology(PowerTopologyConfig{})), ptdef.Definition, uint32(ptdef.FeatureNodeTopology)},
+		{"ElectricalPower", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: f})), epmdef.Definition, uint32(epmdef.FeatureAlternatingCurrent)},
+		{"ElectricalPower readings", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: specReadings{f}, Readings: specReadings{f}})), epmdef.Definition, uint32(epmdef.FeatureAlternatingCurrent)},
+		{"ElectricalEnergy", mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: f})), eemdef.Definition, uint32(eemdef.FeatureImportedEnergy | eemdef.FeatureCumulativeEnergy)},
+		{"SoilMeasurement", mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: &soilStub{value: 40, observed: true, limits: demoSoilLimits()}})), soildef.Definition, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -111,25 +112,18 @@ func TestServersMatchTheGeneratedDefinitions(t *testing.T) {
 	}
 }
 
-// writeChangesNothing holds MatterWriteChanged of a server that stores no
-// written value: every listed attribute, and one the cluster does not
-// define, answers unchanged with the refusal MatterWrite gives.
+// writeChangesNothing holds the write of a server that stores no written
+// value: every listed attribute, and one the cluster does not define,
+// answers a refusal that names no changed attribute, the same refusal a
+// second time.
 func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 	t.Helper()
-	w, ok := srv.(contract.ChangeReportingWriter)
-	if !ok {
-		t.Fatalf("%T does not give the write verdict (contract.ChangeReportingWriter)", srv)
-	}
-	lister, ok := srv.(contract.ClusterAttributeLister)
-	if !ok {
-		t.Fatalf("%T lists no attributes", srv)
-	}
-	ctx := context.Background()
-	for _, id := range append(lister.MatterAttributes(), 0x7FF0) {
-		changed, err := w.MatterWriteChanged(ctx, id, uint64(0))
-		werr := srv.MatterWrite(ctx, id, uint64(0))
-		if changed || err == nil || werr == nil || err.Error() != werr.Error() || specserver.StatusOf(err) != specserver.StatusOf(werr) {
-			t.Errorf("attribute 0x%04X: MatterWriteChanged = %v, %v; want unchanged and MatterWrite's refusal %v", id, changed, err, werr)
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	for _, id := range slices.Concat(srv.MatterDescribe().Attributes, []datatype.AttributeID{0x7FF0}) {
+		changed, err := srv.MatterWrite(ctx, id, uint64(0))
+		_, werr := srv.MatterWrite(ctx, id, uint64(0))
+		if len(changed) > 0 || err == nil || werr == nil || err.Error() != werr.Error() || specserver.StatusOf(err) != specserver.StatusOf(werr) {
+			t.Errorf("attribute 0x%04X: MatterWrite = %v, %v; want no change and the refusal %v", id, changed, err, werr)
 		}
 	}
 }
@@ -141,7 +135,7 @@ func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	t.Parallel()
 	f := stubFloatSrc(12.5)
-	v, ok := NewElectricalPowerServer(f).MatterRead(epmdef.AttrAccuracy)
+	v, ok := mustServer(NewElectricalPower(ElectricalPowerConfig{Source: f})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), epmdef.AttrAccuracy)
 	list, isList := v.([]AccuracyStruct)
 	if !ok || !isList || len(list) != 4 {
 		t.Fatalf("ElectricalPowerMeasurement Accuracy = %T (%v), want an entry per served measurement type", v, ok)
@@ -149,7 +143,7 @@ func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	if _, err := epmdef.Definition.Attribute(epmdef.AttrAccuracy).Decode(spectest.Decode(t, spectest.Encode(t, AccuracyList(list)))); err != nil {
 		t.Errorf("ElectricalPowerMeasurement Accuracy does not decode: %v", err)
 	}
-	v, ok = NewElectricalEnergyServer(f).MatterRead(eemdef.AttrAccuracy)
+	v, ok = mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: f})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), eemdef.AttrAccuracy)
 	acc, isStruct := v.(AccuracyStruct)
 	if !ok || !isStruct {
 		t.Fatalf("ElectricalEnergyMeasurement Accuracy = %T (%v), want one AccuracyStruct", v, ok)
@@ -160,7 +154,7 @@ func TestElectricalValuesDecodeThroughTheGeneratedCodecs(t *testing.T) {
 	} else if d, _ := got.(eemdef.MeasurementAccuracyStruct); d.MeasurementType != eemdef.MeasurementTypeElectricalEnergy || len(d.AccuracyRanges) != 1 || d.AccuracyRanges[0].FixedMax == nil {
 		t.Errorf("ElectricalEnergyMeasurement Accuracy decoded as %+v", got)
 	}
-	v, _ = NewElectricalEnergyServer(f).MatterRead(eemdef.AttrCumulativeEnergyImported)
+	v, _ = mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: f})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), eemdef.AttrCumulativeEnergyImported)
 	e, isEnergy := v.(eemdef.EnergyMeasurementStruct)
 	if !isEnergy {
 		t.Fatalf("CumulativeEnergyImported = %T", v)
@@ -203,40 +197,36 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 		srv  contract.ClusterServer
 		def  *spec.Cluster
 	}{
-		{"Temperature", NewTemperatureServer(f), tmpdef.Definition},
-		{"Humidity", NewHumidityServer(f), rhdef.Definition},
-		{"Illuminance", NewIlluminanceServer(f), illdef.Definition},
-		{"Pressure", NewPressureServer(f), prsdef.Definition},
-		{"Flow", NewFlowServer(f), flowdef.Definition},
-		{"BooleanState", NewBooleanStateServer(b), booldef.Definition},
-		{"OccupancySensing", NewOccupancySensingServer(b), occdef.Definition},
-		{"AirQuality", NewAirQualityServer(contract.MeasurementCO2, f), aqdef.Definition},
-		{"CO2", NewCO2ConcentrationServer(f), co2def.Definition},
-		{"PM2.5", NewPM25ConcentrationServer(f), pm25def.Definition},
-		{"PM10", NewPM10ConcentrationServer(f), pm10def.Definition},
-		{"CO", NewCOConcentrationServer(f), codef.Definition},
-		{"NO2", NewNO2ConcentrationServer(f), no2def.Definition},
-		{"Ozone", NewOzoneConcentrationServer(f), o3def.Definition},
-		{"Formaldehyde", NewFormaldehydeConcentrationServer(f), hchodef.Definition},
-		{"PM1", NewPM1ConcentrationServer(f), pm1def.Definition},
-		{"TVOC", NewTVOCConcentrationServer(f), tvocdef.Definition},
-		{"Radon", NewRadonConcentrationServer(f), radondef.Definition},
-		{"PowerSource bool", NewPowerSourceServer(b), psdef.Definition},
-		{"PowerSource float", NewPowerSourceServerFromFloat(f), psdef.Definition},
-		{"ElectricalPower", NewElectricalPowerServer(f), epmdef.Definition},
-		{"ElectricalPower readings", NewElectricalPowerServerFromReadings(unobservedReadings{}), epmdef.Definition},
-		{"ElectricalEnergy", NewElectricalEnergyServer(f), eemdef.Definition},
-		{"SoilMeasurement", NewSoilMeasurementServer(&soilStub{limits: demoSoilLimits()}), soildef.Definition},
+		{"Temperature", mustServer(NewTemperature(TemperatureConfig{Source: f})), tmpdef.Definition},
+		{"Humidity", mustServer(NewHumidity(HumidityConfig{Source: f})), rhdef.Definition},
+		{"Illuminance", mustServer(NewIlluminance(IlluminanceConfig{Source: f})), illdef.Definition},
+		{"Pressure", mustServer(NewPressure(PressureConfig{Source: f})), prsdef.Definition},
+		{"Flow", mustServer(NewFlow(FlowConfig{Source: f})), flowdef.Definition},
+		{"BooleanState", mustServer(NewBooleanState(BooleanStateConfig{Source: b})), booldef.Definition},
+		{"OccupancySensing", mustServer(NewOccupancySensing(OccupancySensingConfig{Source: b})), occdef.Definition},
+		{"AirQuality", mustServer(NewAirQuality(AirQualityConfig{Class: contract.MeasurementCO2, Source: f})), aqdef.Definition},
+		{"CO2", mustServer(NewCO2Concentration(ConcentrationConfig{Source: f})), co2def.Definition},
+		{"PM2.5", mustServer(NewPM25Concentration(ConcentrationConfig{Source: f})), pm25def.Definition},
+		{"PM10", mustServer(NewPM10Concentration(ConcentrationConfig{Source: f})), pm10def.Definition},
+		{"CO", mustServer(NewCOConcentration(ConcentrationConfig{Source: f})), codef.Definition},
+		{"NO2", mustServer(NewNO2Concentration(ConcentrationConfig{Source: f})), no2def.Definition},
+		{"Ozone", mustServer(NewOzoneConcentration(ConcentrationConfig{Source: f})), o3def.Definition},
+		{"Formaldehyde", mustServer(NewFormaldehydeConcentration(ConcentrationConfig{Source: f})), hchodef.Definition},
+		{"PM1", mustServer(NewPM1Concentration(ConcentrationConfig{Source: f})), pm1def.Definition},
+		{"TVOC", mustServer(NewTVOCConcentration(ConcentrationConfig{Source: f})), tvocdef.Definition},
+		{"Radon", mustServer(NewRadonConcentration(ConcentrationConfig{Source: f})), radondef.Definition},
+		{"PowerSource bool", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{Source: b}})), psdef.Definition},
+		{"PowerSource float", mustServer(NewPowerSource(PowerSourceConfig{Supply: BatteryPercentRemaining{Source: f}})), psdef.Definition},
+		{"ElectricalPower", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: f})), epmdef.Definition},
+		{"ElectricalPower readings", mustServer(NewElectricalPower(ElectricalPowerConfig{Source: unobservedReadings{}, Readings: unobservedReadings{}})), epmdef.Definition},
+		{"ElectricalEnergy", mustServer(NewElectricalEnergy(ElectricalEnergyConfig{Source: f})), eemdef.Definition},
+		{"SoilMeasurement", mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: &soilStub{limits: demoSoilLimits()}})), soildef.Definition},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			lister, ok := tc.srv.(contract.ClusterAttributeLister)
-			if !ok {
-				t.Fatalf("%T lists no attributes", tc.srv)
-			}
-			for _, id := range lister.MatterAttributes() {
-				v, ok := tc.srv.MatterRead(id)
+			for _, id := range tc.srv.MatterDescribe().Attributes {
+				v, ok := tc.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 				if !ok || v != nil {
 					continue
 				}
@@ -264,9 +254,9 @@ func TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows(t *testing.T) {
 // Review II, phase 4.
 func TestElectricalPowerReportsItsServedReadings(t *testing.T) {
 	t.Parallel()
-	srv := NewElectricalPowerServerFromReadings(specReadings{})
-	reportable := srv.MatterReportable()
-	for _, id := range srv.MatterAttributes() {
+	srv := mustServer(NewElectricalPower(ElectricalPowerConfig{Source: specReadings{}, Readings: specReadings{}}))
+	reportable := srv.MatterDescribe().Reportable
+	for _, id := range srv.MatterDescribe().Attributes {
 		a := epmdef.Definition.Attribute(id)
 		if a == nil || !a.Quality.Quieter {
 			continue

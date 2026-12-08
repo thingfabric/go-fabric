@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -58,7 +59,7 @@ func TestBooleanStateChangeEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &fakeContact{}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,8 +95,8 @@ func TestBooleanStateChangeEvent(t *testing.T) {
 func readFeatureMap(t *testing.T, b *Bridge, ep datatype.EndpointNumber) (uint32, bool) {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-		if srv.MatterClusterID() == 0x0045 {
-			v, ok := srv.MatterRead(0xFFFC)
+		if srv.MatterDescribe().ID == 0x0045 {
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
 			u, _ := v.(uint32)
 			return u, ok
 		}
@@ -110,7 +111,7 @@ func readFeatureMap(t *testing.T, b *Bridge, ep datatype.EndpointNumber) (uint32
 func TestPathValuesReportOnlyMovedAttributes(t *testing.T) {
 	t.Parallel()
 	src := &fakeContact{}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestOccupancyChangedEvent(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+				asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 				if err != nil {
 					t.Fatal(err)
 				}

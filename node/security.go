@@ -117,7 +117,7 @@ type caseIdentities struct {
 	latest *caseFabric
 	logger *slog.Logger
 	// clock is the certificate verifiers' time; nil is clock.System.
-	clock clock.Clock
+	clock Clock
 	// groups holds key set 0, the IPK key set, per fabric; nil keeps the
 	// AddNOC key alone.
 	groups *groups.Manager
@@ -549,7 +549,7 @@ type security struct {
 	casep  *bridge.PerExchangeCaseProvider
 	// br is the node's bridge, whose CASE handshake lifetime sizes the CASE
 	// provider's reaper TTL at start ([caseAdapterTTL]).
-	br *bridge.Bridge
+	br *Bridge
 	// responderParams is what every PASE and CASE responder advertises.
 	responderParams *sessionparams.Parameters
 	// peerGone is the queue that ends a lost requestor's WebRTC sessions
@@ -600,8 +600,8 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 // drops every PBKDFParamRequest at debug level and the commissioner just
 // times out.
 func wireSecurity(
-	br *bridge.Bridge,
-	st store.Port,
+	br *Bridge,
+	st StorePort,
 	root *RootClusters,
 	ids *caseIdentities,
 	pase paseParams,
@@ -1061,7 +1061,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// src/app/server/CommissioningWindowManager.cpp:240-242 at
 		// 6170af84, MarkForEviction and HandleFailedAttempt; review II,
 		// R2-P3-pase-03).
-		if err := root.GeneralCommissioning.ArmOnPaseSession(life, sessionID); err != nil {
+		if err := root.failSafe.ArmOnPaseSession(life, sessionID); err != nil {
 			sessions.CloseEntry(entry)
 			return fmt.Errorf("node: the PASE session's fail-safe: %w", err)
 		}
@@ -1610,7 +1610,7 @@ const (
 // TTL lies one reap interval above that bound, so the reaper takes only
 // adapters no event ends — one whose Sigma1 is still judged, one a host
 // keeps without its bridge — and it is never below the PASE adapters' TTL.
-func caseAdapterTTL(br *bridge.Bridge) time.Duration {
+func caseAdapterTTL(br *Bridge) time.Duration {
 	if br == nil {
 		return handshakeAdapterTTL
 	}
@@ -1624,6 +1624,6 @@ func caseAdapterTTL(br *bridge.Bridge) time.Duration {
 // packages/node/src/node/server/ServerSubscription.ts:819-834 at db91886c).
 // The bridge's method closes what it moved onto a newer session already
 // closed (bridge.Bridge.SessionSuperseded).
-func wireSupersession(sessions *operational.Manager, br *bridge.Bridge) {
+func wireSupersession(sessions *operational.Manager, br *Bridge) {
 	sessions.SetOnSessionSuperseded(br.SessionSuperseded)
 }

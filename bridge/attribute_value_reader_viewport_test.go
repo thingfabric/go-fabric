@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -54,7 +56,7 @@ func TestAttributeValueReader_Viewport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), csdef.AttrViewport, av.Value); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), csdef.AttrViewport, av.Value); err != nil {
 		t.Fatalf("the decoded Viewport %T was refused: %v", av.Value, err)
 	}
 }

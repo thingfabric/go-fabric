@@ -17,6 +17,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -34,7 +36,7 @@ const (
 // keypadLockoutOf reads KeypadLockout.
 func keypadLockoutOf(t *testing.T, srv *thermo.ThermostatUIServer) tsuic.KeypadLockoutEnum {
 	t.Helper()
-	v, ok := srv.MatterRead(tsuic.AttrKeypadLockout)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout)
 	if !ok {
 		t.Fatal("KeypadLockout not served")
 	}

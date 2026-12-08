@@ -58,12 +58,11 @@ func minimalConfig(db *sql.DB) node.Config {
 			VendorName: "go-fabric test", ProductName: "node test", NodeLabel: "test node", SerialNumber: "NODE-TEST-1",
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:  node.Store{DB: db},
+		Store:  node.StoreDB{DB: db},
 		Logger: slog.New(slog.DiscardHandler),
 		// A unit test publishes nothing on the network: its advertiser is
 		// the no-op one (a test that watches the records sets its own).
-		Network:    node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
-		Advertiser: mdns.NewNoop(),
+		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 	}
 }
 
@@ -460,8 +459,8 @@ func readAttr(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber,
 		t.Fatalf("endpoint %d missing", ep)
 	}
 	for _, srv := range e.AttachedClusterServers() {
-		if srv.MatterClusterID() == cluster {
-			v, _ := srv.MatterRead(attr)
+		if srv.MatterDescribe().ID == cluster {
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 			return v
 		}
 	}
@@ -504,7 +503,7 @@ func TestConfigValidate(t *testing.T) {
 		{"iterations high", func(c *node.Config) { c.Commissioning.PBKDFIterations = 100001 }},
 		{"salt short", func(c *node.Config) { c.Commissioning.Salt = []byte("short") }},
 		{"vendor", func(c *node.Config) { c.ProductDescription.VendorID = 0 }},
-		{"store", func(c *node.Config) { c.Store = node.Store{} }},
+		{"store", func(c *node.Config) { c.Store = nil }},
 		{"ota dir", func(c *node.Config) { c.OTA = &node.OTAConfig{Applier: newInPlaceOTAApplier()} }},
 		{"ota applier", func(c *node.Config) { c.OTA = &node.OTAConfig{Dir: "x"} }},
 	}
@@ -537,7 +536,7 @@ func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 		t.Fatalf("Validate: %v", err)
 	}
 	n := newNode(t, cfg)
-	v, ok := n.Root().BasicInformation.MatterRead(0x0005)
+	v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005)
 	if s, _ := v.(tlv.BoundedString); !ok || s.Value != cfg.BasicInformation.ProductName {
 		t.Errorf("NodeLabel (%#v, %v), want the ProductName %q", v, ok, cfg.BasicInformation.ProductName)
 	}
@@ -664,7 +663,7 @@ func TestBootReason(t *testing.T) {
 			if err := n.Stop(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			cfg.Store.DB = openDB(t, path)
+			cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.DB = openDB(t, path) })
 			m := newNode(t, cfg) // SoftwareVersion 1 runs
 			if got := m.BootReason(); got != tc.want {
 				t.Errorf("BootReason %d, want %d", got, tc.want)
@@ -694,14 +693,14 @@ func TestLocales(t *testing.T) {
 		n := newNode(t, cfg)
 		var found bool
 		for _, srv := range n.Root().Servers() {
-			if srv.MatterClusterID() != 0x002B {
+			if srv.MatterDescribe().ID != 0x002B {
 				continue
 			}
 			found = true
-			if v, _ := srv.MatterRead(0x0000); v != tc.active {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != tc.active {
 				t.Errorf("%s: ActiveLocale %v, want %s", name, v, tc.active)
 			}
-			if v, _ := srv.MatterRead(0x0001); !slices.Equal(v.([]string), tc.supported) {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001); !slices.Equal(v.([]string), tc.supported) {
 				t.Errorf("%s: SupportedLocales %v, want %v", name, v, tc.supported)
 			}
 		}
@@ -754,7 +753,7 @@ func TestStartFailureLeavesTheNodeStartable(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Path: filepath.Join(t.TempDir(), "n.db")}
+	cfg.Store = node.StorePath{Path: filepath.Join(t.TempDir(), "n.db")}
 	cfg.Network.Listen = held.LocalAddr().String()
 	n := newNode(t, cfg)
 	if err := n.Start(ctx); err == nil {
@@ -834,7 +833,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 	t.Parallel()
 	read := func(t *testing.T, n *node.Node) []mattercore.NetworkInterfaceStruct {
 		t.Helper()
-		v, ok := n.Root().GeneralDiagnostics.MatterRead(0x0000)
+		v, ok := n.Root().GeneralDiagnostics.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 		if !ok {
 			t.Fatal("NetworkInterfaces is not served")
 		}
@@ -853,8 +852,7 @@ func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 		t.Parallel()
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 		cfg.Network.WiFi = &node.WiFi{Reporter: wifiLink{}}
-		cfg.Network.MDNS = node.MDNS{Interfaces: []string{"gf-absent0"}}
-		cfg.Advertiser = nil // the node's own advertiser, which the MDNS configures
+		cfg.Network.MDNS = node.MDNSResponder{Interfaces: []string{"gf-absent0"}} // the node's own advertiser
 		n := newNode(t, cfg)
 		for _, e := range read(t, n) {
 			if e.InterfaceType != mattercore.InterfaceTypeWiFi || e.IsOperational {

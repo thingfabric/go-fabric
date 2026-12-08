@@ -4,12 +4,12 @@
 package node_test
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -32,7 +32,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	t.Parallel()
 	level := map[string]uint8{"V": 1, "O": 3, "M": 4, "A": 5}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.ICD = &node.ICDConfig{
 		IdleModeDuration: 4 * time.Second, MaximumCheckInBackoff: 4 * time.Second,
 		ActiveModeDuration: 2 * time.Second, ActiveModeThreshold: time.Second,
@@ -46,7 +46,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	ctx := t.Context()
 	added, refused := 0, 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(ty, device.Options{StableKey: endpoint.StringKey("read:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler), Surface: cfg.Surface})
+		dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("read:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler), Surface: cfg.Surface})
 		if err != nil {
 			refused++ // a type whose defaults need the host's declarations
 			continue
@@ -69,7 +69,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	checked, elevated := 0, map[string]bool{}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			js := paritytest.ClusterSnapshot(t, id)
 			want := map[uint32]uint8{}
 			for _, a := range js.Attributes {
@@ -82,10 +82,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 				}
 				want[a.ID] = p
 			}
-			listed := srv.MatterReportable()
-			if lister, ok := srv.(contract.ClusterAttributeLister); ok {
-				listed = lister.MatterAttributes()
-			}
+			listed := srv.MatterDescribe().Attributes
 			for _, attr := range listed {
 				p, known := want[uint32(attr)]
 				if !known {

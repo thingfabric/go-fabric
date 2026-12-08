@@ -5,7 +5,6 @@ package peer
 
 import (
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
@@ -45,7 +44,7 @@ type peerEvents struct {
 // setEvents are a set's observers.
 type setEvents struct {
 	peerAdded, peerRemoved, disconnected observe.Listeners[*Peer]
-	sessionMigrated                      observe.Listeners[handshake.PeerAddress]
+	sessionMigrated                      observe.Listeners[exchange.PeerAddress]
 }
 
 // signal adapts an observer without a value; nil stays nil, so it
@@ -102,11 +101,14 @@ func (p *Peer) OnReachabilityVerified(fn func(r Reachability)) (stop func()) {
 // per peer right after it joined and outside the set's lock, before the
 // peer's connection process starts and before the call that created it
 // (AddKnownPeer, Adopt, For) gives it a session — so a peer observer
-// registered here sees the sessions the peer's own connection establishes.
-// A session another goroutine hands the already published peer in between
-// (an Adopt of the same address) may precede it. This module's event:
-// matter.js's PeerSet emits no per-peer addition (the controller's
-// diagnostic trace observes its peers from here).
+// registered here sees every session of the peer: a session another
+// goroutine hands the already published peer in between (an Adopt of the
+// same address), or fn itself, is announced once every fn returned. Mirrors
+// matter.js PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
+// at db91886c, emitted inside BasicSet.add,
+// `#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
+// call adds its session (PeerSet.ts:121-124). The controller's reboot
+// armer and diagnostic trace observe its peers from here.
 func (s *Set) OnPeerAdded(fn func(p *Peer)) (stop func()) { return s.events.peerAdded.Add(fn) }
 
 // OnPeerRemoved registers fn for every closed peer that left the set,
@@ -133,6 +135,6 @@ func (s *Set) OnDisconnected(fn func(p *Peer)) (stop func()) {
 // an address — a subscription is registered by its peer and its id — so
 // the close serves the peer's reports alone; the controller does it
 // with interaction.Subscriptions.CloseForPeer.
-func (s *Set) OnSessionMigrated(fn func(addr handshake.PeerAddress)) (stop func()) {
+func (s *Set) OnSessionMigrated(fn func(addr exchange.PeerAddress)) (stop func()) {
 	return s.events.sessionMigrated.Add(fn)
 }

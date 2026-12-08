@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -18,7 +18,7 @@ import (
 type Descriptor struct {
 	// Address is the peer's logical address: our fabric index and its node
 	// id (:40-43).
-	Address handshake.PeerAddress
+	Address exchange.PeerAddress
 	// OperationalAddress is where the peer was last reached, nil when
 	// unknown (:45-48). It is kept as a UDP address: matter.js
 	// OperationalAddress.from (:22-31) tags an untyped address as UDP; a

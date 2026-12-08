@@ -38,25 +38,12 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-)
-
-// FeatureMap bits. TS carries conformance "desc" and constraint "0"; LVL
-// carries "O" and constraint "1" (element :24-25).
-const (
-	// FeatureTimeSync is the TS bit — the valve expresses AutoCloseTime
-	// against synchronized UTC time (resource :21-26), the node's Matter
-	// time ([Server.AttachMatterTime]).
-	FeatureTimeSync = uint32(valvedef.FeatureTimeSync)
-	// FeatureLevel is the LVL bit — the valve can be driven to a
-	// percentage of its range (resource :29-32); it needs a [valvedef.LevelSource].
-	FeatureLevel = uint32(valvedef.FeatureLevel)
 )
 
 // maxLevel is the full level, 100 %: the level of an Open without
@@ -82,10 +69,11 @@ type Config struct {
 	// (ValveStateChanged, ValveFault), which the host emits through the
 	// typed server's Emit.
 	Events []datatype.EventID
-	// Features is the FeatureMap: zero, [FeatureLevel] (the Source
-	// implements [valvedef.LevelSource]) and [FeatureTimeSync] (AutoCloseTime on the
+	// Features is the FeatureMap: zero, [valvedef.FeatureLevel] (LVL,
+	// conformance "O": the Source implements [valvedef.LevelSource]) and
+	// [valvedef.FeatureTimeSync] (TS, conformance "desc": AutoCloseTime on the
 	// node's Matter time).
-	Features uint32
+	Features valvedef.Feature
 	// Attributes are the optional attributes the server serves beyond the
 	// selection's mandatory ones: DefaultOpenLevel (the Source implements
 	// [valvedef.DefaultOpenLevelSource]) and LevelStep, both "[LVL]".
@@ -99,7 +87,7 @@ type Config struct {
 // Server implements [contract.ClusterServer] for
 // ValveConfigurationAndControl (0x0081).
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	src      valvedef.StateSource
 	inst     *specserver.Elements // the definition with the selection and Config.Events
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
@@ -136,10 +124,8 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterDataVersion     = (*Server)(nil)
-	_ contract.ClusterAttributeLister = (*Server)(nil)
-	_ contract.ClusterCommandLister   = (*Server)(nil)
+	_ contract.ClusterServer      = (*Server)(nil)
+	_ contract.ClusterDataVersion = (*Server)(nil)
 )
 
 // New constructs a [Server] over the host port in cfg. A selection the
@@ -151,17 +137,17 @@ var (
 // hands the server as it joins the topology ([Server.AttachMatterTime]).
 func New(cfg Config) (*Server, error) {
 	s := &Server{src: cfg.Source}
-	if cfg.Features&^(FeatureLevel|FeatureTimeSync) != 0 {
+	if cfg.Features&^(valvedef.FeatureLevel|valvedef.FeatureTimeSync) != 0 {
 		return nil, fmt.Errorf("%w: FeatureMap 0x%X names an undefined feature", ErrSelection, cfg.Features)
 	}
-	if cfg.Features&FeatureLevel != 0 {
+	if cfg.Features&valvedef.FeatureLevel != 0 {
 		l, ok := cfg.Source.(valvedef.LevelSource)
 		if !ok {
 			return nil, fmt.Errorf("%w: Level needs a StateSource that implements valveconfigurationandcontrol.LevelSource", ErrSelection)
 		}
 		s.level = l
 	}
-	s.timeSync = cfg.Features&FeatureTimeSync != 0
+	s.timeSync = cfg.Features&valvedef.FeatureTimeSync != 0
 	if slices.Contains(cfg.Attributes, valvedef.AttrDefaultOpenLevel) {
 		d, ok := cfg.Source.(valvedef.DefaultOpenLevelSource)
 		if !ok {
@@ -178,7 +164,7 @@ func New(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
 		}
 	}
-	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: cfg.Features, Attributes: cfg.Attributes, Events: cfg.Events}, s.MatterRead, s.invoke)
+	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes, Events: cfg.Events}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSelection, err)
 	}
@@ -186,23 +172,8 @@ func New(cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// NewServer constructs a [Server] from cfg, as [New] does; it panics on a
-// selection [New] refuses — a wiring error, not a runtime condition. A
-// host that builds its selection at run time calls [New].
-func NewServer(cfg Config) *Server {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
-// MatterEvents implements [contract.ClusterEventLister]: the optional
-// events Config.Events declares.
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
-
 // tracker returns the server's DataVersion counter.
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
@@ -211,15 +182,12 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 // and a hand-written copy would not follow.
 func Revision() uint16 { return valvedef.Revision }
 
-// MatterClusterID returns 0x0081.
-func (*Server) MatterClusterID() datatype.ClusterID { return valvedef.ClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterRead resolves the served attributes plus the two universal
 // globals every cluster server answers itself.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -334,24 +302,9 @@ func (s *Server) admitState(attrID datatype.AttributeID, last *atomic.Uint32, st
 	return uint8(prev - 1), true //nolint:gosec // a stored ValveStateEnum value
 }
 
-// MatterWrite applies the writable attributes: DefaultOpenDuration and,
-// where served, DefaultOpenLevel.
-//
-// Both carry access "RW VO"; the others are "R V" and are rejected as
-// UNSUPPORTED_WRITE rather than silently dropped, an id the cluster does
-// not serve as UNSUPPORTED_ATTRIBUTE. The definition checks the value: a
-// null DefaultOpenDuration clears the default (resource :50-52), any other
-// value must satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR
-// rather than a duration of no seconds; DefaultOpenLevel is 1 to 100.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], unchanged for the value in effect (chip's
+// writeChanged applies the write, unchanged for the value in effect (chip's
 // no-op) — the comparison that leaves the server's own version.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -387,6 +340,25 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 	}
 	s.tracker().Bump()
 	return true, nil
+}
+
+// MatterWrite applies the writable attributes: DefaultOpenDuration and,
+// where served, DefaultOpenLevel.
+//
+// Both carry access "RW VO"; the others are "R V" and are rejected as
+// UNSUPPORTED_WRITE rather than silently dropped, an id the cluster does
+// not serve as UNSUPPORTED_ATTRIBUTE. The definition checks the value: a
+// null DefaultOpenDuration clears the default (resource :50-52), any other
+// value must satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR
+// rather than a duration of no seconds; DefaultOpenLevel is 1 to 100.
+//
+// It names the written attribute when [Server.writeChanged] reports a change.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // writeDefaultOpenLevel applies a checked DefaultOpenLevel: a level that
@@ -629,12 +601,12 @@ var errTargetLevel = constraintError{
 	"valve: Open carries TargetLevel, which needs the Level feature this server does not advertise",
 }
 
-// MatterReportable lists the attributes that move while the valve runs:
+// The description's Reportable lists the attributes that move while the valve runs:
 // the durations and states, and with the features AutoCloseTime and the
 // two levels. DefaultOpenDuration and DefaultOpenLevel are absent: they
 // change only through a write, which the dispatcher already reflects in
 // the endpoint's DataVersion; LevelStep is fixed.
-func (s *Server) MatterReportable() []datatype.AttributeID {
+func (s *Server) describeReportable() []datatype.AttributeID {
 	out := []datatype.AttributeID{valvedef.AttrOpenDuration}
 	if s.timeSync {
 		out = append(out, valvedef.AttrAutoCloseTime)
@@ -646,20 +618,20 @@ func (s *Server) MatterReportable() []datatype.AttributeID {
 	return out
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister], in id
-// order and without the universal globals — the dispatcher merges those.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-// Open and Close both declare response "status", so the server emits no
-// command payloads.
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0081.
+//
+// The description's Reportable lists the attributes that move while the valve runs:
+// the durations and states, and with the features AutoCloseTime and the
+// two levels. DefaultOpenDuration and DefaultOpenLevel are absent: they
+// change only through a write, which the dispatcher already reflects in
+// the endpoint's DataVersion; LevelStep is fixed.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = valvedef.ClusterID
+	d.Reportable = s.describeReportable()
+	return d
 }
 
 // FeatureMap reports the advertised feature set.

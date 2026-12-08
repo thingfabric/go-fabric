@@ -264,5 +264,5 @@ func productionCD(t *testing.T) func(*node.Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func(cfg *node.Config) { cfg.Attestation.CertificationDeclaration = cd }
+	return func(cfg *node.Config) { cfg.Attestation = node.AttestationMaterial{CertificationDeclaration: cd} }
 }

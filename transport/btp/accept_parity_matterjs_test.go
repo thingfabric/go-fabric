@@ -66,7 +66,7 @@ func (f *fakeGATT) Indicate(ctx context.Context, value []byte) error {
 	}
 }
 
-func (f *fakeGATT) Disconnect() error {
+func (f *fakeGATT) Disconnect(context.Context) error {
 	f.mu.Lock()
 	f.disconnects++
 	err := f.disconnectErr

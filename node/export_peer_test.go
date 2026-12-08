@@ -7,7 +7,6 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -23,7 +22,7 @@ func PeerPathClientSessions(n *Node, fabricIndex datatype.FabricIndex, nodeID da
 	if cs == nil {
 		return nil
 	}
-	p := cs.peers.Get(handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID})
+	p := cs.peers.Get(exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID})
 	if p == nil {
 		return nil
 	}

@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
@@ -18,8 +18,8 @@ func TestClusterSurfaceReadsAsTheDispatcher(t *testing.T) {
 	want := surface.Cluster{
 		ID: 0x0006, Revision: 7, FeatureMap: 0x42,
 		Attributes: []uint32{
-			uint32(cluster.AttrGlobalGeneratedCommandList), uint32(cluster.AttrGlobalAcceptedCommandList),
-			uint32(cluster.AttrGlobalAttributeList), uint32(cluster.AttrGlobalFeatureMap), uint32(cluster.AttrGlobalClusterRevision),
+			uint32(spec.AttrGeneratedCommandList), uint32(spec.AttrAcceptedCommandList),
+			uint32(spec.AttrAttributeList), uint32(spec.AttrFeatureMap), uint32(spec.AttrClusterRevision),
 		},
 		Accepted: []uint32{}, Generated: []uint32{}, Events: []uint32{},
 	}

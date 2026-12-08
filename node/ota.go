@@ -13,7 +13,7 @@ import (
 // buildOtaRequestor builds the root's OTA Software Update Requestor
 // (ota.go:183-216 at b4ea1f96^) with the host's applier, which
 // [Config.Validate] requires ([ErrOTAApplierRequired]).
-func buildOtaRequestor(cfg *Config, connector mattercore.OtaProviderConnector, basicInfo *mattercore.BasicInformation) (*mattercore.OTASoftwareUpdateRequestor, error) {
+func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OtaProviderConnector, basicInfo *BasicInformationServer) (*OTARequestorServer, error) {
 	ota := cfg.OTA
 	if ota.Applier == nil {
 		return nil, ErrOTAApplierRequired
@@ -25,7 +25,7 @@ func buildOtaRequestor(cfg *Config, connector mattercore.OtaProviderConnector, b
 		NodeInformation: basicInfo.OtaNodeInformation,
 		Connector:       connector,
 		Applier:         ota.Applier,
-		Store:           cfg.Store.Credentials,
+		Store:           st,
 		DownloadDir:     ota.Dir,
 		CanConsent:      ota.CanConsent,
 		Logger:          cfg.Logger,

@@ -75,7 +75,7 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: log})
+	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func commission(t *testing.T, com *commissioner.Commissioner, fabric *commission
 	defer cancel()
 	_, err := com.Commission(ctx, commissioner.Options{
 		Fabric: fabric, Passcode: 20202021, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: policy,
-		FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+		FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 			return nil
 		},
 	})

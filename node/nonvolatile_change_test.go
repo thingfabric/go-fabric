@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -40,9 +41,7 @@ var nvHeat = nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermos
 // nvRaise invokes SetpointRaiseLower(Heat, +1 °C) on ep.
 func nvRaise(t *testing.T, n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(),
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower, HasEndpoint: true},
-		thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
+	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(t.Context(), contract.InternalSubject(), im.ConcreteCommandPath{Endpoint: ep, Cluster: thermostatdef.ClusterID, Command: thermostatdef.CmdSetpointRaiseLower, HasEndpoint: true}, thermostatdef.SetpointRaiseLowerRequest{Mode: thermostatdef.SetpointRaiseLowerModeHeat, Amount: 10})
 	if res.Status != im.StatusSuccess {
 		t.Fatalf("SetpointRaiseLower: %v", res.Status)
 	}
@@ -88,7 +87,7 @@ func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 				t.Fatalf("write: %v", st)
 			}
 			srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-			if err := srv.(specserver.AttributeSetter).SetAttributes(map[datatype.AttributeID]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+			if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -106,7 +105,7 @@ func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n, ep := nvRun(t, cfg, c.tc)
 			c.change(t, n, ep)
 			served := make([]string, len(c.paths))
@@ -133,7 +132,7 @@ func TestNonVolatileRejoinKeepsTheServedValue(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	dev := nvHeat.build(t, nvHeat.key)
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, dev); err != nil {
@@ -172,7 +171,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 	ctx := t.Context()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	if st := dispatchWrite(t, n, path, int64(2100)); st != im.StatusSuccess {
@@ -185,7 +184,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 	if _, ok := endpointOf(t, n, nvHeat.key); ok {
 		t.Fatal("the device is still served after Forget")
 	}
-	if err := srv.(specserver.AttributeSetter).SetAttributes(map[datatype.AttributeID]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	key := "nonvolatile.thermo.0201.0012"
@@ -243,7 +242,7 @@ func TestNonVolatileForgetErasesTheStoredValues(t *testing.T) {
 	ctx := t.Context()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvLabelled)
 	heat, labels := nvForgetCase(t, n, ep)
 	if err := n.Aggregator().Forget(ctx, endpoint.StringKey(nvLabelled.key)); err != nil {
@@ -263,7 +262,7 @@ func TestNonVolatileForgetBeforeStartErasesTheStoredValues(t *testing.T) {
 	ctx := t.Context()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvLabelled)
 	heat, labels := nvForgetCase(t, n, ep)
 	if err := n.Stop(ctx); err != nil {
@@ -288,7 +287,7 @@ func TestNonVolatileForgetReportsAStoreError(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	if s := dispatchWrite(t, n, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int64(2100)); s != im.StatusSuccess {
 		t.Fatalf("write: %v", s)
@@ -306,7 +305,7 @@ func TestNonVolatileChangeOwedWhileTheStoreRefuses(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	if s := dispatchWrite(t, n, path, int64(2100)); s != im.StatusSuccess {
@@ -332,7 +331,7 @@ func TestNonVolatileHostRootServerIsTheHosts(t *testing.T) {
 	t.Parallel()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: mem, Endpoints: epmem.New()}
 	hostFan := func(t *testing.T) contract.ClusterServer {
 		t.Helper()
 		srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
@@ -377,7 +376,7 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 		return nil
 	}})
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	ctx := t.Context()
 	for key, build := range map[string]func(*testing.T, string) node.Endpoint{"slow": slow, "quick": nvDevice(device.NewDimmableLight)} {
@@ -391,7 +390,7 @@ func TestNonVolatileWriteNotHeldBehindAnotherAttributesVeto(t *testing.T) {
 	slowEP, _ := endpointOf(t, n, "slow")
 	quickEP, _ := endpointOf(t, n, "quick")
 	write := func(ep datatype.EndpointNumber, level uint64, out chan<- im.StatusCode) {
-		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, attrPath(ep, levelcontroldef.ClusterID, levelcontroldef.AttrStartUpCurrentLevel), im.AttributeValue{Value: level})
+		res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Write(ctx, contract.InternalSubject(), attrPath(ep, levelcontroldef.ClusterID, levelcontroldef.AttrStartUpCurrentLevel), im.AttributeValue{Value: level})
 		status := im.StatusFailure
 		if len(res) == 1 {
 			status = res[0].Status
@@ -433,7 +432,7 @@ func TestNonVolatileWriteToAReplacedServerIsNotStored(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	old := endpoint.NewTopologyDispatcher(n.Bridge().Topology())
 	if err := n.Aggregator().Remove(ctx, endpoint.StringKey(nvHeat.key)); err != nil {
@@ -444,13 +443,13 @@ func TestNonVolatileWriteToAReplacedServerIsNotStored(t *testing.T) {
 	}
 	// The write a controller sent before the replace, answered by the old
 	// Device's server on the topology it was resolved on.
-	old.Write(ctx, attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), im.AttributeValue{Value: int64(2100)})
+	old.Write(ctx, contract.SubjectOf(ctx), attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), im.AttributeValue{Value: int64(2100)})
 	ep, ok := endpointOf(t, n, nvHeat.key)
 	if !ok {
 		t.Fatal("the new Device is not served")
 	}
 	srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-	if err := srv.(specserver.AttributeSetter).SetAttributes(map[datatype.AttributeID]any{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	path := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
@@ -492,7 +491,7 @@ func TestNonVolatileRestoreStoresNoValueNobodyChose(t *testing.T) {
 	t.Parallel()
 	st := &recordingSettings{Port: memstore.New(), prefix: "nonvolatile."}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	auto := nvCase{key: "thermo", build: nvDevice(device.NewThermostat, thermostatdef.Declare{Features: thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureAutoMode})}
 	heat := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 		return attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
@@ -556,7 +555,7 @@ func TestForgetErasesEveryKeyedRoot(t *testing.T) {
 	ctx := t.Context()
 	st := &readCountingStore{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	const bdbi, nodeLabel, configVersion = 0x0039, 0x0005, 0x0018
 	declared := dispatchRead(t, n, attrPath(ep, bdbi, nodeLabel))
@@ -634,7 +633,7 @@ func TestNonVolatileWriteOfTheStoredValueStoresNothing(t *testing.T) {
 	t.Parallel()
 	st := &writeCountingStore{Port: memstore.New(), key: "nonvolatile.thermo.0201.0012"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	for range 2 {
@@ -659,7 +658,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	t.Parallel()
 	st := &writeCountingStore{Port: memstore.New(), key: "nonvolatile.thermo.0201.0012"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	held, err := strconv.ParseInt(dispatchRead(t, n, path), 10, 64)
@@ -692,7 +691,7 @@ func TestNonVolatileWriteOfTheHeldValueStoresAnOwedKey(t *testing.T) {
 	t.Parallel()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"nonvolatile."}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, ep := nvRun(t, cfg, nvHeat)
 	path := attrPath(ep, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint)
 	const key = "nonvolatile.thermo.0201.0012"

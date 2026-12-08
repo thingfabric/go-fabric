@@ -110,7 +110,7 @@ by platform: a linux build does not link `github.com/mattn/go-isatty` and
 `github.com/google/uuid`. The first four are the direct runtime
 dependencies in `go.mod`; the rest are reached through them. `modernc.org/sqlite` is the pure-Go SQLite driver:
 `store.OpenSQLite` (`store/sqlite.go`) imports it, and the node
-(`Config.Store.Path`) and the controller (`controller.OpenDB`) open their
+(`node.StorePath`) and the controller (`controller.OpenDB`) open their
 databases with it, so a build that imports `node` or `controller` links it
 and the modules it depends on.
 

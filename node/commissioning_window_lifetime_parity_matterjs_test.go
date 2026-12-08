@@ -200,7 +200,7 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					_, results[i] = fabrictestseam.Interaction(p).Invoke(ctx, openCommissioningWindowPath, newOpenWindowRequest(t), interaction.InvokeOptions{Timed: true})
+					_, results[i] = fabrictestseam.PairOf(p).Interaction().Invoke(ctx, openCommissioningWindowPath, newOpenWindowRequest(t), interaction.InvokeOptions{Timed: true})
 				}()
 			}
 			wg.Wait()

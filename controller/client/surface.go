@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
@@ -115,7 +115,7 @@ type (
 
 	// PeerAddress is a node on a fabric: the fabric's index and the
 	// node's id.
-	PeerAddress = handshake.PeerAddress
+	PeerAddress = exchange.PeerAddress
 	// Device is a commissionable node as DNS-SD reports it: its TXT data,
 	// discriminator, commissioning mode and addresses ([Registry.ForDevice]).
 	Device = discovery.Device

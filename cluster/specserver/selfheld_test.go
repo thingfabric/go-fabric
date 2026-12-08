@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 func hepaInstance(t *testing.T) *specserver.Elements {
@@ -137,14 +138,14 @@ func newHeldServer(t *testing.T) *heldServer {
 func TestSelfHeld(t *testing.T) {
 	t.Parallel()
 	s := newHeldServer(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var _ specserver.AttributeSetter = &s.SelfHeld
 	var _ specserver.CommandRegistrar = &s.SelfHeld
 	var _ specserver.EventEmitting = &s.SelfHeld
 	var _ specserver.BeforeWriteSetter = &s.SelfHeld
 	var _ contract.EventReceiver = &s.SelfHeld
 
-	if err := s.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(10)}); err != nil {
+	if err := s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(10) {
@@ -158,7 +159,7 @@ func TestSelfHeld(t *testing.T) {
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(100) {
 		t.Errorf("Condition %v after the server's ResetCondition", v)
 	}
-	_ = s.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(10)})
+	_ = s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)})
 	called := false
 	if err := s.Handle(hepa.CmdResetCondition, func(context.Context, any) (any, error) { called = true; return nil, nil }); err != nil {
 		t.Fatal(err)
@@ -190,7 +191,7 @@ func TestSelfHeld(t *testing.T) {
 
 	refusal := errors.New("locked")
 	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return refusal })
-	if err := s.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, refusal) {
+	if _, err := s.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 }
@@ -222,7 +223,7 @@ func TestRequestOf(t *testing.T) {
 func TestServerHandleRefusesAndRestores(t *testing.T) {
 	t.Parallel()
 	s := newHeldServer(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if err := s.srv.Handle(0x7F, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("unaccepted: %v", err)
 	}

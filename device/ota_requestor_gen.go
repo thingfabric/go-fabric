@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	otasoftwareupdaterequestordef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -47,8 +48,8 @@ type OtaRequestor struct{ *Device }
 // NewOtaRequestor returns a OtaRequestor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OtaRequestorID (see [New]).
-func NewOtaRequestor(opts Options, decls ...Declaration) (*OtaRequestor, error) {
-	d, err := FromSpec(Spec{Type: OtaRequestorID, Options: opts, Declarations: decls})
+func NewOtaRequestor(ctx context.Context, opts Options, decls ...Declaration) (*OtaRequestor, error) {
+	d, err := FromSpec(ctx, Spec{Type: OtaRequestorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

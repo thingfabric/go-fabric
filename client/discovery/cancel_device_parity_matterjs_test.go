@@ -119,7 +119,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 		return false
 	})
 
-	sc := discovery.NewScanner(fabrictestseam.Names(c))
+	sc := discovery.NewScanner(fabrictestseam.ControllerOf(c).Names())
 	defer sc.Close()
 	scanner := &failingScanner{Transport: discovery.IPTransport(sc), fail: make(chan error, 1)}
 	reg := c.Registry()

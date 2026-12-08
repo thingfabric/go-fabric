@@ -36,6 +36,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	specgroups "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -120,7 +122,7 @@ func (g *gcNode) leave(t *testing.T, fabric datatype.FabricIndex, groupID dataty
 // membership is node.stateOf(GroupcastServer).membership.
 func (g *gcNode) membership(t *testing.T) []core.GroupcastMembershipStruct {
 	t.Helper()
-	v, ok := g.dev.Node().Root().Groupcast.MatterRead(0x0000)
+	v, ok := g.dev.Node().Root().Groupcast.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("Membership unreadable")
 	}
@@ -536,7 +538,8 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
 		g.join(t, g.fabric, ianaJoin(0x0202, []datatype.EndpointNumber{1}, true))
 		if err := g.dev.Act(func(n *node.Node) error {
-			return n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []core.GroupKeyMapStruct{})
+			_, err := n.Root().GroupKeyManagement.MatterWrite(adminContext(g.fabric), 0x0000, []core.GroupKeyMapStruct{})
+			return err
 		}); err != nil {
 			t.Fatalf("clearing GroupKeyMap: %v", err)
 		}
@@ -581,7 +584,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 			for _, e := range table {
 				eps[e.GroupID] = slices.Sorted(slices.Values(e.Endpoints))
 			}
-			v, ok := g.dev.Node().Root().AccessControl.MatterRead(0x0007)
+			v, ok := g.dev.Node().Root().AccessControl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0007)
 			if !ok {
 				t.Fatal("AuxiliaryAcl unreadable")
 			}

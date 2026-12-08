@@ -58,7 +58,7 @@ func (s *sceneStore) table(t *testing.T) []core.SceneEntry {
 
 func persistedScenes(t *testing.T, store *sceneStore, light *sceneOnOff) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := core.NewPersistedScenesState(store.load, store.save)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: store.load, Save: store.save}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
@@ -125,7 +125,12 @@ func TestScenesStoreGlobalSceneLoadsFirst(t *testing.T) {
 	failing.mu.Lock()
 	failing.refuse = false
 	failing.mu.Unlock()
-	if _, ok := s2.MatterReadFiltered(fabric1, 0x0002); !ok {
+	// The read does no store I/O (review #116): the table loads when the
+	// server starts — the bridge starts it at every reassembly.
+	if err := s2.MatterStart(context.Background()); err != nil {
+		t.Fatalf("MatterStart once the store loads: %v", err)
+	}
+	if _, ok := s2.MatterRead(fabric1, 0x0002); !ok {
 		t.Fatal("FabricSceneInfo once the store loads")
 	}
 	if n := globalScenes(failing.table(t), 1); n != 1 {
@@ -145,7 +150,7 @@ func TestScenesRecallGlobalSceneLoadsFirst(t *testing.T) {
 	if !light.on {
 		t.Fatal("RecallGlobalScene on an unloaded table applied nothing")
 	}
-	v, _ := s.MatterReadFiltered(fabric1, 0x0002)
+	v, _ := s.MatterRead(fabric1, 0x0002)
 	si := v.([]core.SceneInfoStruct)
 	if len(si) != 1 || si[0].CurrentScene != 0 || si[0].CurrentGroup != 0 || !si[0].SceneValid {
 		t.Errorf("FabricSceneInfo after the recall: %+v", si)

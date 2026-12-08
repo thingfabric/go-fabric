@@ -40,7 +40,7 @@ func TestClientStartUpParity(t *testing.T) {
 			}})
 		}}})
 		addr, _ := cp.node.PeerAddress()
-		live := fabrictestseam.Peers(cp.pair.Controller).Get(addr).NewestSession()
+		live := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(addr).NewestSession()
 		if live == nil {
 			t.Fatal("no live session")
 		}
@@ -62,7 +62,7 @@ func TestClientStartUpParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		kept := false
-		for _, s := range fabrictestseam.Exchanges(cp.pair.Controller).SessionsFor(addr) {
+		for _, s := range fabrictestseam.ControllerOf(cp.pair.Controller).Exchanges().SessionsFor(addr) {
 			kept = kept || s == live
 		}
 		if !kept || live.IsPeerLost() {

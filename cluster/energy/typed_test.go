@@ -59,7 +59,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{}); err != nil || called != 1 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{}); err != nil || called != 1 {
 		t.Errorf("host handler: %v, called %d", err, called)
 	}
 	srv.SetEndpoint(3) // Record<Event> emits on the endpoint the server is mounted on

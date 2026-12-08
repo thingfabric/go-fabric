@@ -14,7 +14,6 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -175,7 +174,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	address := PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
+	address := exchange.PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
 	var record *ResumptionRecord
 	if c.opts.Resumption != nil {
 		if rec, ok := c.opts.Resumption.FindResumptionRecord(address); ok {
@@ -321,7 +320,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// (CASESession.cpp:2315-2339 → PairingSession.cpp:42-66 at 6170af84)
 	// and drops what arrives before (SessionManager.cpp:1007-1012).
 	// BD-Matter-CASEClient-SessionBeforeSigma3, owner decision 269.
-	registered, err := exchangeseam.NewEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
+	s, err := newEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
 		ID:    sessionID,
 		Route: c.us.Route(),
 		Channel: channel.Config{
@@ -341,10 +340,6 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	if err != nil {
 		return nil, ResumptionRecord{}, err
 	}
-	s, ok := registered.(*exchange.Session)
-	if !ok {
-		return nil, ResumptionRecord{}, errors.New("handshake: establishing session of a foreign type")
-	}
 	if err := send(ctx, c.x, mrp.SCOpcodeSigma3, sigma3, exchange.SendOptions{ExpectedProcessingTime: c.ept()}); err != nil {
 		s.Close()
 		return nil, ResumptionRecord{}, err
@@ -353,9 +348,9 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 		s.Close()
 		return nil, ResumptionRecord{}, err
 	}
-	exchangeseam.ActivateSecureSession(s)
+	activateSecureSession(s)
 	return s, ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)},
+		Peer:                  exchange.PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)},
 		SharedSecret:          res.SharedSecret,
 		ResumptionID:          res.ResumptionID,
 		SessionParameters:     s.Parameters(),

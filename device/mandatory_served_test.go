@@ -11,12 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	tempdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -31,21 +32,17 @@ func unserved(t *testing.T) []string {
 	t.Helper()
 	var out []string
 	for _, typ := range device.Types() {
-		d, err := device.New(typ, device.Options{StableKey: device.StringKey("k")}, device.InitialFor(typ.Name)...)
+		d, err := device.New(context.Background(), typ, device.Options{StableKey: device.StringKey("k")}, device.InitialFor(typ.Name)...)
 		if err != nil {
 			continue // a type whose default selection the host must make
 		}
 		for _, srv := range d.Servers() {
-			l, ok := srv.(contract.ClusterAttributeLister)
-			if !ok {
-				continue
-			}
-			def := spec.Lookup(srv.MatterClusterID())
-			for _, a := range l.MatterAttributes() {
-				if _, ok := srv.MatterRead(a); ok {
+			def := spec.Lookup(srv.MatterDescribe().ID)
+			for _, a := range srv.MatterDescribe().Attributes {
+				if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok {
 					continue
 				}
-				name, cname := fmt.Sprintf("0x%04X", a), fmt.Sprintf("0x%04X", srv.MatterClusterID())
+				name, cname := fmt.Sprintf("0x%04X", a), fmt.Sprintf("0x%04X", srv.MatterDescribe().ID)
 				if def != nil {
 					cname = def.Name
 					if at := def.Attribute(a); at != nil {
@@ -84,21 +81,21 @@ func TestEveryListedAttributeHasAValue(t *testing.T) {
 // Normal.
 func TestMandatoryDefaultsOnTheWire(t *testing.T) {
 	t.Parallel()
-	temp, err := device.NewTemperatureSensor(device.Options{StableKey: device.StringKey("t"), Name: "t"})
+	temp, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: device.StringKey("t"), Name: "t"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fan, err := device.NewFan(device.Options{StableKey: device.StringKey("f"), Name: "f"}, required("Fan",
+	fan, err := device.NewFan(context.Background(), device.Options{StableKey: device.StringKey("f"), Name: "f"}, required("Fan",
 		fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	occ, err := device.NewOccupancySensor(device.Options{StableKey: device.StringKey("o"), Name: "o"},
+	occ, err := device.NewOccupancySensor(context.Background(), device.Options{StableKey: device.StringKey("o"), Name: "o"},
 		occdef.Declare{Features: occdef.FeaturePassiveInfrared})
 	if err != nil {
 		t.Fatal(err)
 	}
-	smoke, err := device.NewSmokeCoAlarm(device.Options{StableKey: device.StringKey("s"), Name: "s"},
+	smoke, err := device.NewSmokeCoAlarm(context.Background(), device.Options{StableKey: device.StringKey("s"), Name: "s"},
 		smokedef.Declare{Features: smokedef.FeatureSmokeAlarm})
 	if err != nil {
 		t.Fatal(err)

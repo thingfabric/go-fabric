@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -67,7 +68,7 @@ func (s dsSource) MatterClusterServers() []contract.ClusterServer { return nil }
 // dsTree is a fabrictest device serving the specs the test assembles.
 type dsTree struct {
 	t     *testing.T
-	store *endpointtest.FakeStore
+	store *memstore.Store
 	a     *endpoint.Assembler
 	dev   *fabrictest.Device
 
@@ -77,7 +78,7 @@ type dsTree struct {
 
 func newDSTree(t *testing.T) *dsTree {
 	t.Helper()
-	st := endpointtest.NewFakeStore()
+	st := memstore.New()
 	a, err := endpoint.New(st, endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +145,7 @@ func idOf(t *testing.T, topo *endpoint.Topology, key string) datatype.EndpointNu
 // dispatcher, as a controller's read reaches it.
 func partsListOf(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber) []datatype.EndpointNumber {
 	t.Helper()
-	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), im.ConcreteAttributePath{
+	res := endpoint.NewTopologyDispatcher(topo).Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{
 		Endpoint: ep, Cluster: 0x001D, Attribute: 0x0003, HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
 	if len(res) != 1 || res[0].Status != im.StatusSuccess {
@@ -215,7 +216,7 @@ type dsTagLabel struct {
 
 func tagsOf(t *testing.T, d *core.Descriptor) []dsTagLabel {
 	t.Helper()
-	v, ok := d.MatterRead(0x0004)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("TagList not served")
 	}
@@ -240,7 +241,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	t.Parallel()
 	createTagged := func(t *testing.T) *core.Descriptor {
 		t.Helper()
-		d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,14 +291,14 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	})
 	t.Run("requires the TagList feature", func(t *testing.T) {
 		t.Parallel()
-		d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, nil, nil, nil)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := d.AddTags(dsTag(1)); !errors.Is(err, core.ErrTagListNotEnabled) {
 			t.Errorf("AddTags without the feature = %v, want ErrTagListNotEnabled", err)
 		}
-		if fm, _ := createTagged(t).MatterRead(0xFFFC); fm != uint32(1) {
+		if fm, _ := createTagged(t).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(1) {
 			t.Errorf("FeatureMap with TagList = %v, want TAGLIST (1)", fm)
 		}
 	})

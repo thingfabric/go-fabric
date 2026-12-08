@@ -36,7 +36,8 @@ var (
 // of Mask and State to its last store, so a command cannot move them
 // between the check and the change, and every value is checked before any
 // is stored (R2-P6-conc-1586).
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	s.op.Lock()
 	defer s.op.Unlock()

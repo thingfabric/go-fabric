@@ -11,6 +11,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
@@ -83,7 +85,7 @@ func TestMessagesRepresentWaitsForAVisibleCancel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx := im.WithFabricFilter(context.Background(), true, 1)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := m.MatterInvoke(ctx, messagesdef.CmdPresentMessagesRequest, flightReq(1)); err != nil {
 			t.Fatal(err)
 		}
@@ -130,8 +132,8 @@ func testMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx1 := im.WithFabricFilter(context.Background(), true, 1)
-	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
+	ctx1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 	for _, c := range []struct {
 		ctx context.Context
 		id  byte
@@ -176,8 +178,8 @@ func TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx1 := im.WithFabricFilter(context.Background(), true, 1)
-		ctx2 := im.WithFabricFilter(context.Background(), true, 2)
+		ctx1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+		ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 		if _, err := m.MatterInvoke(ctx1, messagesdef.CmdPresentMessagesRequest, flightReq(1)); err != nil {
 			t.Fatal(err)
 		}
@@ -218,8 +220,8 @@ func TestMessagesRemoveFabricDoesNotWaitForThePresenter(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				ctx1 := im.WithFabricFilter(context.Background(), true, 1)
-				ctx2 := im.WithFabricFilter(context.Background(), true, 2)
+				ctx1 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+				ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
 				if _, err := m.MatterInvoke(ctx1, messagesdef.CmdPresentMessagesRequest, flightReq(1)); err != nil {
 					t.Fatal(err)
 				}

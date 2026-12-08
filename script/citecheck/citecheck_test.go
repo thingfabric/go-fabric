@@ -197,7 +197,7 @@ import (
 // E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
-const citecheckDriftRatchet = 400
+const citecheckDriftRatchet = 399
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -303,7 +303,15 @@ const citecheckDriftRatchet = 400
 // whose lines hold at db91886c onto the pin (FailsafeContext.ts,
 // Session.ts, GroupKeyManagementServer.ts, MessageCodec.ts,
 // NodeSession.ts, ExchangeManager.ts, MessageChannel.ts, MessageExchange).
-const citecheckOffPinRatchet = 3202
+// 3184 after B7 (IM-Subject): the context-stamp helpers of im/fabric_context.go
+// and their comments were removed, with the db021da0 lines they carried; no
+// citation moved off the pin.
+// 3173 after W10: the two Observable.ts :55/:70 citations in node/node.go and
+// node/observers.go lifted to db91886c (fact-w2-b5).
+// 3171 after the Fable read of W10: contract/description.go's
+// CommandInvokeResponse.ts and node/observers.go's FabricManager.ts
+// citations lifted to db91886c (fact-w10 marke 6, P14).
+const citecheckOffPinRatchet = 3170
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

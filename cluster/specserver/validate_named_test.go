@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 )
@@ -22,7 +24,7 @@ type namedEpoch uint32
 func TestValidateWriteUnwrapsANamedScalar(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
-	if err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, namedEpoch(1000)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, namedEpoch(1000)); err != nil {
 		t.Errorf("MatterWrite(LastChangedTime, namedEpoch(1000)) = %v, want nil", err)
 	}
 	if v, _ := srv.Value(hepa.AttrLastChangedTime); v != uint32(1000) {

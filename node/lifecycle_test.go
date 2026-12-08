@@ -32,7 +32,7 @@ func TestDeviceReachableAndRename(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +88,11 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 	opts := func(key string) device.Options {
 		return device.Options{StableKey: endpoint.StringKey(key), Name: key}
 	}
-	lamp, err := device.NewOnOffLight(opts("lamp"))
+	lamp, err := device.NewOnOffLight(context.Background(), opts("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	plug, err := device.NewOnOffPlugInUnit(opts("plug"))
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), opts("plug"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestAggregatorReplaceAndTopology(t *testing.T) {
 		t.Fatalf("the priming report carried the DeviceTypeList %d times, want once", primed)
 	}
 
-	dimmer, err := device.NewDimmableLight(opts("lamp"))
+	dimmer, err := device.NewDimmableLight(context.Background(), opts("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestDeviceReachableReachesSubscription(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	lamp, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
+	lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("lamp"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

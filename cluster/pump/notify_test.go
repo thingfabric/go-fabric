@@ -27,7 +27,7 @@ func (n *notifyingDevice) OnMatterValueChanged(cb func()) func() {
 // change takes to a subscriber — and the change moves its data version.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingDevice{device: &device{}}
-	srv, err := pump.NewServer(pump.Config{Source: src, Features: pumpdef.FeatureConstantSpeed})
+	srv, err := pump.New(pump.Config{Source: src, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		t.Fatal(err)
 	}

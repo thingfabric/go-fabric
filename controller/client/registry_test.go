@@ -14,7 +14,6 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -43,7 +42,7 @@ const (
 	cmdRemove      uint32               = 0x0A
 )
 
-var scriptedAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: 0x2222}
+var scriptedAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}
 
 type scriptedRegistry struct {
 	*scripted

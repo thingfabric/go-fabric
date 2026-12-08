@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 )
@@ -76,7 +76,7 @@ func (s *icdSaveBlocker) Save(id string, ep datatype.EndpointNumber, cluster dat
 // the decommissioned peer with its key and handler.
 func TestICDDecommissionDuringACommitRemovesThePeer(t *testing.T) {
 	t.Parallel()
-	table := icd.NewPeerTable(exchange.SystemClock{}, slog.New(slog.DiscardHandler))
+	table := icd.NewPeerTable(clock.System{}, slog.New(slog.DiscardHandler))
 	st := &icdSaveBlocker{MemoryStore: &MemoryStore{}, saving: make(chan struct{}), release: make(chan struct{})}
 	saving := st.saving
 	c := icdTestClient(t, st, table)

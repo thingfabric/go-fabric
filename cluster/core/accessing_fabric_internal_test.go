@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core
+
+import (
+	"context"
+	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+// TestNetworkCommissioningArmedForNeedsAPeer (Fable W7 C6 A60-R):
+// network_commissioning_wifi.go and network_commissioning_thread.go
+// armedFor. On a fail-safe armed over PASE the network commands of a
+// subject that is not a peer read disarmed — FAILSAFE_REQUIRED — while a
+// PASE subject's read armed.
+func TestNetworkCommissioningArmedForNeedsAPeer(t *testing.T) {
+	t.Parallel()
+	armed := func() (datatype.FabricIndex, bool) { return 0, true }
+	w := &WiFiNetworkCommissioning{failSafe: armed}
+	n := &ThreadNetworkCommissioning{failSafe: armed}
+	for name, s := range map[string]contract.Subject{
+		"the node itself":                   contract.InternalSubject(),
+		"no authentication":                 {},
+		"no authentication naming fabric 1": {AuthMode: contract.AuthModeNone, Fabric: 1},
+	} {
+		ctx := contract.WithSubject(context.Background(), s)
+		if w.armedFor(ctx) || n.armedFor(ctx) {
+			t.Errorf("%s reads the PASE-armed fail-safe as armed for it", name)
+		}
+	}
+	pase := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+	if !w.armedFor(pase) || !n.armedFor(pase) {
+		t.Error("a PASE subject reads the PASE-armed fail-safe as disarmed")
+	}
+}

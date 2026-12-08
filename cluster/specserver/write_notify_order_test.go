@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -68,8 +69,8 @@ func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 			mu.Unlock()
 		}
 	})
-	if _, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); err == nil {
-		t.Fatal("the Sink's refusal was not the write's error")
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("write: %v, want the Sink's refusal", err)
 	}
 	if setErr != nil {
 		t.Fatalf("Set: %v", setErr)

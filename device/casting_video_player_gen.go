@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	accountlogindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	applicationlauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	audiooutputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
@@ -111,8 +112,8 @@ type CastingVideoPlayer struct{ *Device }
 // NewCastingVideoPlayer returns a CastingVideoPlayer device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CastingVideoPlayerID (see [New]).
-func NewCastingVideoPlayer(opts Options, decls ...Declaration) (*CastingVideoPlayer, error) {
-	d, err := FromSpec(Spec{Type: CastingVideoPlayerID, Options: opts, Declarations: decls})
+func NewCastingVideoPlayer(ctx context.Context, opts Options, decls ...Declaration) (*CastingVideoPlayer, error) {
+	d, err := FromSpec(ctx, Spec{Type: CastingVideoPlayerID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

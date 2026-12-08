@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -144,7 +146,7 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 		t.Errorf("MoveToLevel with ExecuteIfOff over a NativeSource invalidated the scene %d times, want 1", n)
 	}
 
-	host := levelcontrol.NewServer(levelcontrol.Config{Source: newDevice(100, false), Lighting: true})
+	host := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: newDevice(100, false), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	host.SetScenes(port)
 	if err := invoke(t, host, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 		t.Fatal(err)
@@ -214,7 +216,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	srv := engineServer(d, ct)
 	port := &scenesPort{}
 	srv.SetScenes(port)
-	if err := srv.MatterWrite(context.Background(), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Fatal(err)
 	}
 	for _, values := range []map[datatype.AttributeID]uint64{

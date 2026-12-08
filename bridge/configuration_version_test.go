@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -21,7 +22,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-		bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,7 +43,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if got.Node != 2 {
 			t.Errorf("node version %d, want 2 (raised once for the device)", got.Node)
 		}
-		if v, _ := bi.MatterRead(0x0018); v != uint32(2) {
+		if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(2) {
 			t.Errorf("BasicInformation.ConfigurationVersion = %v, want 2", v)
 		}
 		if none := b.IncreaseConfigurationVersion("ccu1", "NO-SUCH-DEVICE"); len(none.Bridged) != 0 || none.Node != 0 {
@@ -60,7 +61,7 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-		bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +96,7 @@ func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-		bi, err := mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}

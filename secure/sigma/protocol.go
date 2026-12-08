@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
 // ErrFabricIDMismatch is returned by [Responder.ProcessSigma3] when the
@@ -218,7 +219,7 @@ type Established struct {
 	IdentityOK  bool
 	// PeerSessionParams are the initiator's Sigma1 SessionParameters;
 	// PeerSessionParamsOK is false when it stated none.
-	PeerSessionParams   SessionParameters
+	PeerSessionParams   sessionparams.Parameters
 	PeerSessionParamsOK bool
 	// Resume describes the resumption for a resumed session
 	// ([ResumeInfo]); its Resumed is false for a full handshake.
@@ -287,7 +288,7 @@ type Responder struct {
 	idPending bool
 	// sessionParams, when non-nil and non-empty, is emitted as Sigma2
 	// context-tag 5 (responderSessionParams).
-	sessionParams *SessionParameters
+	sessionParams *sessionparams.Parameters
 
 	// ephPubBytes is the handshake's ephemeral public key; its private
 	// key never leaves the Sigma1 step's locals.
@@ -308,7 +309,7 @@ type Responder struct {
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
 	// retransmission backoff to the peer (matter.js MRP.ts:129).
-	peerSessionParams *SessionParameters
+	peerSessionParams *sessionparams.Parameters
 	sigma2            Sigma2
 	sigma2Bytes       []byte // full Sigma2 wire bytes; reused for S3K + final salts
 	shared            []byte
@@ -386,11 +387,11 @@ func (r *Responder) ResumeInfo() ResumeInfo {
 // callers copy them onto the operational entry so the retransmission
 // backoff honours the peer's advertised idle/active intervals
 // (matter.js MRP.ts:129 retransmissionIntervalOf).
-func (r *Responder) PeerSessionParameters() (SessionParameters, bool) {
+func (r *Responder) PeerSessionParameters() (sessionparams.Parameters, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.peerSessionParams == nil {
-		return SessionParameters{}, false
+		return sessionparams.Parameters{}, false
 	}
 	return *r.peerSessionParams, true
 }
@@ -566,7 +567,7 @@ func (r *Responder) nextSessionIDLocked(pending bool) (datatype.SessionID, error
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:258-264.
 // Pass nil to detach.
-func (r *Responder) SetSessionParameters(p *SessionParameters) {
+func (r *Responder) SetSessionParameters(p *sessionparams.Parameters) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sessionParams = p
@@ -574,7 +575,7 @@ func (r *Responder) SetSessionParameters(p *SessionParameters) {
 
 // SessionParameters returns the parameters Sigma2 carries, nil when none
 // are set.
-func (r *Responder) SessionParameters() *SessionParameters {
+func (r *Responder) SessionParameters() *sessionparams.Parameters {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.sessionParams

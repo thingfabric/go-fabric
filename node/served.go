@@ -123,13 +123,15 @@ func (n *Node) ReadCluster(ctx context.Context, endpoint datatype.EndpointNumber
 	return out, nil
 }
 
-// readServed runs path through the node's dispatcher.
+// readServed runs path through the node's dispatcher as the node itself
+// ([contract.InternalSubject]): the host's read of its own node sees every
+// fabric's entries whole, as no peer asked for it.
 func (n *Node) readServed(ctx context.Context, path im.ConcreteAttributePath) ([]im.ReadResult, error) {
 	d := n.br.Dispatcher()
 	if d == nil {
 		return nil, ErrNotStarted
 	}
-	return d.Read(ctx, path), nil
+	return d.Read(ctx, contract.InternalSubject(), path), nil
 }
 
 func attributeValueOf(r im.ReadResult) AttributeValue {

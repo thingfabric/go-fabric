@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -16,65 +17,81 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// init installs the seams the module's own tests reach below the harness
-// (internal/fabrictestseam, review 2026-11 W5-ex-12): a site's device's
-// advertiser and endpoints, a controller's client machinery and a pair's
-// transport. They are not this package's API.
+// init installs the resolvers the module's own tests reach below the
+// harness with (internal/fabrictestseam, review 2026-11 W5-ex-12): a site's
+// device's advertiser and endpoints, a controller's client machinery and a
+// pair's transport. They are not this package's API.
 func init() {
-	fabrictestseam.Advertiser = func(d any) mdns.Advertiser {
-		dev := asDevice(d)
-		dev.mu.Lock()
-		defer dev.mu.Unlock()
-		return dev.adv
-	}
-	fabrictestseam.Endpoints = func(d any) []*endpoint.Endpoint {
-		if t := asDevice(d).Node().Bridge().Topology(); t != nil {
-			return t.Endpoints
-		}
-		return nil
-	}
-	fabrictestseam.Exchanges = func(c any) *exchange.Manager {
-		ctl := asController(c)
-		ctl.mu.RLock()
-		defer ctl.mu.RUnlock()
-		return ctl.mgr
-	}
-	fabrictestseam.Names = func(c any) *discovery.Names {
-		ctl := asController(c)
-		ctl.mu.RLock()
-		defer ctl.mu.RUnlock()
-		return ctl.names
-	}
-	fabrictestseam.Peers = func(c any) *peer.Set {
-		ctl := asController(c)
-		ctl.mu.RLock()
-		defer ctl.mu.RUnlock()
-		return ctl.set
-	}
-	fabrictestseam.Resumption = func(c any) *peer.MemoryResumptionStore {
-		ctl := asController(c)
-		ctl.mu.RLock()
-		defer ctl.mu.RUnlock()
-		return ctl.resume
-	}
-	fabrictestseam.Subscriptions = func(c any) *interaction.Subscriptions {
-		ctl := asController(c)
-		ctl.mu.RLock()
-		defer ctl.mu.RUnlock()
-		return ctl.subs
-	}
-	fabrictestseam.Peer = func(p any) *peer.Peer { return asPair(p).peer }
-	fabrictestseam.Interaction = func(p any) *interaction.Interaction { return asPair(p).interaction }
-	fabrictestseam.PASESession = func(p any) *exchange.Session { return asPair(p).paseSession }
-	fabrictestseam.Connect = func(ctx context.Context, p any) (*interaction.Interaction, error) {
-		return connect(ctx, asPair(p))
-	}
-	fabrictestseam.Exchange = func(ctx context.Context, p any, opcode uint8, payload []byte) (*exchange.Message, error) {
-		return rawExchange(ctx, asPair(p), opcode, payload)
-	}
+	fabrictestseam.DeviceOf = func(d any) fabrictestseam.Device { return seamDevice{asDevice(d)} }
+	fabrictestseam.ControllerOf = func(c any) fabrictestseam.Controller { return seamController{asController(c)} }
+	fabrictestseam.PairOf = func(p any) fabrictestseam.Pair { return seamPair{asPair(p)} }
 }
 
-// asDevice, asController and asPair take a seam's argument back to
+// seamDevice is the fabrictestseam view of a device.
+type seamDevice struct{ d *Device }
+
+func (s seamDevice) Advertiser() mdns.Advertiser {
+	s.d.mu.Lock()
+	defer s.d.mu.Unlock()
+	return s.d.adv
+}
+
+func (s seamDevice) Endpoints() []*endpoint.Endpoint {
+	if t := s.d.Node().Bridge().Topology(); t != nil {
+		return t.Endpoints
+	}
+	return nil
+}
+
+// seamController is the fabrictestseam view of a controller.
+type seamController struct{ c *Controller }
+
+func (s seamController) Exchanges() *exchange.Manager {
+	s.c.mu.RLock()
+	defer s.c.mu.RUnlock()
+	return s.c.mgr
+}
+
+func (s seamController) Names() *discovery.Names {
+	s.c.mu.RLock()
+	defer s.c.mu.RUnlock()
+	return s.c.names
+}
+
+func (s seamController) Peers() *peer.Set {
+	s.c.mu.RLock()
+	defer s.c.mu.RUnlock()
+	return s.c.set
+}
+
+func (s seamController) Resumption() *handshake.MemoryResumptionStore {
+	s.c.mu.RLock()
+	defer s.c.mu.RUnlock()
+	return s.c.resume
+}
+
+func (s seamController) Subscriptions() *interaction.Subscriptions {
+	s.c.mu.RLock()
+	defer s.c.mu.RUnlock()
+	return s.c.subs
+}
+
+// seamPair is the fabrictestseam view of a pair.
+type seamPair struct{ p *Pair }
+
+func (s seamPair) Peer() *peer.Peer                      { return s.p.peer }
+func (s seamPair) Interaction() *interaction.Interaction { return s.p.interaction }
+func (s seamPair) PASESession() *exchange.Session        { return s.p.paseSession }
+
+func (s seamPair) Connect(ctx context.Context) (*interaction.Interaction, error) {
+	return connect(ctx, s.p)
+}
+
+func (s seamPair) Exchange(ctx context.Context, opcode uint8, payload []byte) (*exchange.Message, error) {
+	return rawExchange(ctx, s.p, opcode, payload)
+}
+
+// asDevice, asController and asPair take a resolver's argument back to
 // fabrictest's own type; another value is a test's programming error.
 func asDevice(v any) *Device {
 	d, ok := v.(*Device)

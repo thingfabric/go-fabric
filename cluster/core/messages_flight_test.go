@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/im"
@@ -78,7 +80,7 @@ func fullQueueWithBlockedRepresent(t *testing.T) (*Messages, *flightPresenter, <
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for i := byte(1); i <= messagesMax; i++ {
 		if _, err := m.MatterInvoke(ctx, messagesdef.CmdPresentMessagesRequest, flightReq(i)); err != nil {
 			t.Fatalf("present %d: %v", i, err)
@@ -97,7 +99,7 @@ func fullQueueWithBlockedRepresent(t *testing.T) (*Messages, *flightPresenter, <
 }
 
 func queuedIDs(m *Messages) [][]byte {
-	v, _ := m.MatterRead(messagesdef.AttrMessages)
+	v, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 	list := v.(spec.List[messagesdef.MessageStruct])
 	ids := make([][]byte, 0, len(list))
 	for _, msg := range list {
@@ -113,7 +115,7 @@ func queuedIDs(m *Messages) [][]byte {
 func TestMessagesCancelDuringRepresentWins(t *testing.T) {
 	t.Parallel()
 	m, p, done := fullQueueWithBlockedRepresent(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := m.MatterInvoke(ctx, messagesdef.CmdCancelMessagesRequest, messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{flightID(1)}}); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
@@ -147,7 +149,7 @@ func TestMessagesRepresentRechecksTheBound(t *testing.T) {
 	if !m.Complete(flightID(1), MessageOutcome{}) {
 		t.Fatal("Complete of a queued id answered false")
 	}
-	if _, err := m.MatterInvoke(context.Background(), messagesdef.CmdPresentMessagesRequest, flightReq(10)); err != nil {
+	if _, err := m.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.CmdPresentMessagesRequest, flightReq(10)); err != nil {
 		t.Fatalf("present 10: %v", err)
 	}
 	close(p.release)

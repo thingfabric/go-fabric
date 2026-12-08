@@ -93,10 +93,12 @@ func TestFailedStartStopsTheNodeOnTheSitesClock(t *testing.T) {
 	d := site.AddDevice(fabrictest.Topology{
 		Bridged: []node.Endpoint{newPlug(t)},
 		Configure: func(cfg *node.Config) {
+			ports := cfg.Store.(node.StorePorts)
 			if st.Port == nil {
-				st.Port, st.clk = cfg.Store.Credentials, cfg.Clock
+				st.Port, st.clk = ports.Credentials, cfg.Clock
 			}
-			cfg.Store.Credentials = st
+			ports.Credentials = st
+			cfg.Store = ports
 		},
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

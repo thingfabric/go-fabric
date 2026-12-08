@@ -156,7 +156,7 @@ func resubscribedClustersOf(t *testing.T, req client.SubscribeRequest) map[uint3
 	mu.Lock()
 	got = map[uint32]uint32{}
 	mu.Unlock()
-	subs := fabrictestseam.Subscriptions(cp.pair.Controller)
+	subs := fabrictestseam.ControllerOf(cp.pair.Controller).Subscriptions()
 	subs.CloseForPeer(subs.Active()[0].Peer())
 	cp.eventually(t, "the replacement subscription", func() bool {
 		mu.Lock()

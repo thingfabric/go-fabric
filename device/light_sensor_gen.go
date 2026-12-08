@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	illuminancemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/illuminancemeasurement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type LightSensor struct{ *Device }
 // NewLightSensor returns a LightSensor device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type LightSensorID (see [New]).
-func NewLightSensor(opts Options, decls ...Declaration) (*LightSensor, error) {
-	d, err := FromSpec(Spec{Type: LightSensorID, Options: opts, Declarations: decls})
+func NewLightSensor(ctx context.Context, opts Options, decls ...Declaration) (*LightSensor, error) {
+	d, err := FromSpec(ctx, Spec{Type: LightSensorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

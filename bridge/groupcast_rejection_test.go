@@ -10,6 +10,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -85,7 +87,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		// its own address under key set 0x0051, and key set 0x0053 (key Z)
 		// that no group is mapped to.
 		fabric2 := addHarnessFabric(t, gh.store, rejectionFabricID, rejectionCompressedID)
-		admin2 := im.WithAuthority(im.WithSubject(im.WithFabricFilter(ctx, true, fabric2), harnessControllerNodeID, nil),
+		admin2 := im.WithAuthority(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric2, NodeID: harnessControllerNodeID, FabricFiltered: true}),
 			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)

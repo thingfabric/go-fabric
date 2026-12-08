@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -270,14 +272,20 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	b.recordSubscriptionsActive(m)
 	target := subTarget{
-		src:            link.addr,
-		sessionID:      link.sessionID,
-		exchangeID:     b.nextOutboundExchangeID(),
-		peerInitiator:  false, // this node opens the exchange
-		fabricIndex:    fabricIndex,
-		subjectNodeID:  subjectNodeID,
-		subjectCATs:    subjectCATs,
-		fabricFiltered: rec.IsFabricFiltered,
+		src:           link.addr,
+		sessionID:     link.sessionID,
+		exchangeID:    b.nextOutboundExchangeID(),
+		peerInitiator: false, // this node opens the exchange
+		// A persisted subscription is a CASE peer's
+		// ([Bridge.persistSubscription] keeps no PASE one).
+		subject: contract.Subject{
+			AuthMode:       contract.AuthModeCASE,
+			Fabric:         fabricIndex,
+			NodeID:         subjectNodeID,
+			CATs:           subjectCATs,
+			LocalNodeID:    localNodeID,
+			FabricFiltered: rec.IsFabricFiltered,
+		},
 	}
 	b.routing.subTargets.Store(sub.ID, target)
 	// A newer session that superseded link's while the route was stored
@@ -287,10 +295,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
 	}
 
-	readCtx := im.WithFabricFilter(ctx, rec.IsFabricFiltered, fabricIndex)
-	readCtx = im.WithSubject(readCtx, subjectNodeID, subjectCATs)
-	readCtx = im.WithLocalNodeID(readCtx, localNodeID)
-	readCtx = withReadAuthority(readCtx, dispatcher)
+	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
 	primingReq := im.SubscribeRequest{
 		MinIntervalFloor:   rec.MinIntervalFloor,
 		MaxIntervalCeiling: rec.MaxIntervalCeiling,

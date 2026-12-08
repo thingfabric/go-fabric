@@ -44,10 +44,10 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if got := newMSCH(t, mschConfig(withSchedules(newBuiltIn))).Schedules(); len(got) != 1 || !got[0].BuiltIn.Value {
 		t.Errorf("schedules %+v, want the configured built-in schedule", got)
 	}
-	if _, err := thermo.New(mschConfig(withSchedules(builtInSchedule(0x01), builtInSchedule(0x01)))); !errors.Is(err, thermo.ErrSchedules) {
+	if _, err := thermo.NewThermostat(mschConfig(withSchedules(builtInSchedule(0x01), builtInSchedule(0x01)))); !errors.Is(err, thermo.ErrSchedules) {
 		t.Errorf("a repeated handle: %v, want ErrSchedules", err)
 	}
-	if _, err := thermo.New(mschConfig(func(cfg *thermo.ThermostatConfig) { cfg.ScheduleTypes = nil })); !errors.Is(err, thermo.ErrSchedules) {
+	if _, err := thermo.NewThermostat(mschConfig(func(cfg *thermo.ThermostatConfig) { cfg.ScheduleTypes = nil })); !errors.Is(err, thermo.ErrSchedules) {
 		t.Errorf("no schedule type: %v, want ErrSchedules (ScheduleTypes is 1 to 3)", err)
 	}
 
@@ -88,7 +88,7 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if n, m := len(port.activeCalls()), len(port.commitCalls()); n != 0 || m != 0 {
 		t.Errorf("the setters called the port %d and %d times", n, m)
 	}
-	plain := thermo.NewThermostatServer(thermo.DefaultThermostatConfig())
+	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 	if err := plain.SetSchedules(nil); err == nil {
 		t.Error("SetSchedules without MSCH succeeded")
 	}

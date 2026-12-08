@@ -21,9 +21,9 @@
 // stays here is the host's own: its device models and the servers whose
 // rules need a host port (fleet*.go), the out-of-band test controls
 // (control.go), the OTA applier (ota.go) and the operator's banner. The
-// node opens its SQLite file (node.Store.Path), builds its DNS-SD
-// advertiser (a nil node.Config.Advertiser, shaped by Network.MDNS),
-// loads a vendor attestation chain (node.Attestation.Files) and runs the
+// node opens its SQLite file (node.StorePath), builds its DNS-SD
+// advertiser (the module's responder, or none with node.MDNSOff),
+// loads a vendor attestation chain (node.AttestationFromFiles) and runs the
 // health probe (node.Config.Health); it names none of mdns, secure/* or
 // bridge for them, and it lists its endpoints through the facade too
 // (Node.Topology for the banner's count of bridged devices, Node.Endpoints
@@ -118,7 +118,7 @@ type flags struct {
 func parseFlags() flags {
 	var f flags
 	flag.StringVar(&f.dbPath, "db", "reference-bridge.db", "SQLite file holding fabrics, credentials and endpoint numbers")
-	flag.StringVar(&f.sealKey, "seal-key", "", "seal the secrets of --db under a key outside it (node.Store.Sealer, AES-256-GCM): file:<path> holding 64 hex digits, created with a new random key when missing; every later start needs it; see sealkey.go")
+	flag.StringVar(&f.sealKey, "seal-key", "", "seal the secrets of --db under a key outside it (node.StorePath.Sealer, AES-256-GCM): file:<path> holding 64 hex digits, created with a new random key when missing; every later start needs it; see sealkey.go")
 	flag.StringVar(&f.listen, "listen", ":5540", "UDP listen address for Matter traffic")
 	flag.StringVar(&f.tcp, "tcp", "true", "Matter TCP: true (accept and open connections), false, or incoming / outgoing comma-separated; incoming listens on the UDP port, both are advertised in the operational T key")
 	flag.StringVar(&f.label, "label", "go-fabric reference bridge", "operator-visible bridge name (BasicInformation.NodeLabel)")
@@ -303,7 +303,7 @@ type dumpEnv struct {
 // one composition run() starts and --dump-surface reports. dump, when set,
 // replaces the store and the OTA directory and disables mDNS.
 func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32, discriminator uint16, tcpConfig node.TCPConfig, dump *dumpEnv) (*node.Node, *fleet, error) { //nolint:funlen // the composition root: one sequential pass, readable top to bottom
-	// The node opens --db itself (node.Store.Path) and builds its
+	// The node opens --db itself (node.StorePath) and builds its
 	// advertiser: the module's mDNS responder (mdns.NewResponder), which
 	// publishes and answers the subtype records too — the
 	// `_L<discriminator>._sub` browse every commissioner filtering by
@@ -352,8 +352,8 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		// assembles before it opens its listener, and no other public
 		// path installs a topology), on a loopback port the system
 		// assigns.
-		cfg.Store = node.Store{DB: dump.db}
-		cfg.Network.MDNS = node.MDNS{Off: true}
+		cfg.Store = node.StoreDB{DB: dump.db}
+		cfg.Network.MDNS = node.MDNSOff{}
 		cfg.Network.Listen, cfg.Network.PreferIPv4 = "127.0.0.1:0", true
 	}
 	if f.otaProvider {
@@ -384,7 +384,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	if f.media {
 		// The video player and content app (media.go), TESTING ONLY.
-		if devices.media, err = newDemoMedia(policies, logger, f.mediaMessages); err != nil {
+		if devices.media, err = newDemoMedia(ctx, policies, logger, f.mediaMessages); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -397,14 +397,14 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	if f.lightSwitch {
 		// The light switch and its client stack (light_switch.go), TESTING
 		// ONLY.
-		if devices.lightSwitch, err = newDemoLightSwitch(devices, logger); err != nil {
+		if devices.lightSwitch, err = newDemoLightSwitch(ctx, devices, logger); err != nil {
 			return nil, nil, err
 		}
 		cfg.Client = &node.ClientConfig{}
 	}
 	if f.bridgeSim {
 		// The simulated bridge (bridge_sim.go), TESTING ONLY.
-		if devices.bridgeSim, err = newDemoBridgeSim(devices); err != nil {
+		if devices.bridgeSim, err = newDemoBridgeSim(ctx, devices); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -425,7 +425,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	if f.otbr != "" {
 		// The ThreadBorderRouter endpoint (otbr.go), off by default.
-		if devices.otbr, err = newDemoBorderRouter(f.otbr, policies, logger); err != nil {
+		if devices.otbr, err = newDemoBorderRouter(ctx, f.otbr, policies, logger); err != nil {
 			return nil, nil, err
 		}
 		if dump == nil {
@@ -491,7 +491,7 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	}
 	devices.thermostat.attachStore(store.NewThermostatPresetStore(n.Store(), thermostatStoreKey), n.Store())
 
-	eps, err := devices.endpoints() //nolint:contextcheck // thermo.New takes no context; its PresetStore load runs once, at construction
+	eps, err := devices.endpoints() //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
 	if err != nil {
 		return nil, err
 	}
@@ -558,7 +558,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 		},
 		// The node opens the SQLite file and applies both schemas
 		// (persist.go has the daemon's own settings).
-		Store: node.Store{Path: f.dbPath},
+		Store: node.StorePath{Path: f.dbPath},
 		// The OTA Software Update Requestor (ADR 0019) on the root, with
 		// the daemon's applier (ota.go) and --ota-harness's settings.
 		OTA: otaConfig(applier),
@@ -614,7 +614,10 @@ func commissioningFlow(v uint) node.CommissioningFlow {
 // --advertise=false, the OS host name as SRV target under
 // --mdns-os-hostname.
 func mdnsConfig(f flags) node.MDNS {
-	m := node.MDNS{Off: !f.advertise}
+	if !f.advertise {
+		return node.MDNSOff{}
+	}
+	var m node.MDNSResponder
 	if f.osHostName {
 		if h, err := os.Hostname(); err == nil && h != "" {
 			m.HostName = strings.TrimSuffix(h, ".local")

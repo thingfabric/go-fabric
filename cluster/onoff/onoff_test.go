@@ -4,11 +4,14 @@
 package onoff_test
 
 import (
+	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -23,7 +26,7 @@ func TestRevisionIsWhatTheServerAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); got != onoffdef.Revision {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); got != onoffdef.Revision {
 		t.Errorf("the server answers ClusterRevision %v, Revision() is %d", got, onoffdef.Revision)
 	}
 }

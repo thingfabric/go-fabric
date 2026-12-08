@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -94,18 +95,18 @@ func fullyObservedHost() *fakeHost {
 
 func TestServer_ClusterIdentity(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
-	if got := srv.MatterClusterID(); got != 0x0081 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0081", got)
+	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
+	if got := srv.MatterDescribe().ID; got != 0x0081 {
+		t.Fatalf("description ID = 0x%04X, want 0x0081", got)
 	}
-	rev, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision)
+	rev, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
 	if rev != valve.Revision() {
 		t.Fatalf("ClusterRevision = %v, want %v", rev, valve.Revision())
 	}
-	fm, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap)
+	fm, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -121,7 +122,7 @@ func TestServer_ClusterIdentity(t *testing.T) {
 func TestServer_MandatoryAttributesReadBackFromPort(t *testing.T) {
 	t.Parallel()
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 
 	cases := []struct {
 		name   string
@@ -137,7 +138,7 @@ func TestServer_MandatoryAttributesReadBackFromPort(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := srv.MatterRead(tc.attrID)
+			got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID)
 			if !ok {
 				t.Fatalf("MatterRead(0x%04X): ok=false", tc.attrID)
 			}
@@ -153,7 +154,7 @@ func TestServer_MandatoryAttributesReadBackFromPort(t *testing.T) {
 // ok=true), not a fabricated Closed / zero duration.
 func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: &fakeHost{}})
+	srv := mustServer(valve.New(valve.Config{Source: &fakeHost{}}))
 
 	for _, attrID := range []datatype.AttributeID{
 		valvedef.AttrOpenDuration,
@@ -162,7 +163,7 @@ func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 		valvedef.AttrCurrentState,
 		valvedef.AttrTargetState,
 	} {
-		got, ok := srv.MatterRead(attrID)
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X): ok=false, want ok=true with a null value", attrID)
 		}
@@ -181,14 +182,14 @@ func TestServer_UnknownAttributeMatchesSiblingServers(t *testing.T) {
 	const unknown datatype.AttributeID = 0x1234
 
 	servers := map[string]interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}{
-		"valve":          valve.NewServer(valve.Config{Source: fullyObservedHost()}),
-		"closurecontrol": closure.NewControlServer(closure.Config{}),
-		"doorlock":       lock.NewDoorLockServer(lock.DoorLockConfig{}),
+		"valve":          mustServer(valve.New(valve.Config{Source: fullyObservedHost()})),
+		"closurecontrol": mustServer(closure.NewControl(closure.ControlConfig{})),
+		"doorlock":       mustServer(lock.New(lock.Config{})),
 	}
 	for name, srv := range servers {
-		value, ok := srv.MatterRead(unknown)
+		value, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unknown)
 		if ok || value != nil {
 			t.Fatalf("%s.MatterRead(0x%04X) = (%#v, %v), want (nil, false)", name, unknown, value, ok)
 		}
@@ -228,7 +229,7 @@ func TestServer_OpenReachesPort(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := fullyObservedHost()
-			srv := valve.NewServer(valve.Config{Source: host})
+			srv := mustServer(valve.New(valve.Config{Source: host}))
 
 			resp, err := invokeWire(context.Background(), srv, valvedef.CmdOpen, tc.fields)
 			if err != nil {
@@ -257,9 +258,9 @@ func TestServer_OpenReachesPort(t *testing.T) {
 func TestServer_CloseReachesPort(t *testing.T) {
 	t.Parallel()
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 
-	if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdClose, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdClose, nil); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 	if host.closeCalls != 1 {
@@ -280,8 +281,8 @@ func TestServer_HostRefusalIsNotSuccess(t *testing.T) {
 		t.Parallel()
 		host := fullyObservedHost()
 		host.openErr = want
-		srv := valve.NewServer(valve.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, nil); !errors.Is(err, want) {
+		srv := mustServer(valve.New(valve.Config{Source: host}))
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, nil); !errors.Is(err, want) {
 			t.Fatalf("Open error = %v, want wrapped %v", err, want)
 		}
 	})
@@ -289,15 +290,15 @@ func TestServer_HostRefusalIsNotSuccess(t *testing.T) {
 		t.Parallel()
 		host := fullyObservedHost()
 		host.closeErr = want
-		srv := valve.NewServer(valve.Config{Source: host})
-		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdClose, nil); !errors.Is(err, want) {
+		srv := mustServer(valve.New(valve.Config{Source: host}))
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdClose, nil); !errors.Is(err, want) {
 			t.Fatalf("Close error = %v, want wrapped %v", err, want)
 		}
 	})
 	t.Run("no host port", func(t *testing.T) {
 		t.Parallel()
-		srv := valve.NewServer(valve.Config{})
-		if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, nil); err == nil {
+		srv := mustServer(valve.New(valve.Config{}))
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, nil); err == nil {
 			t.Fatal("Open without a host port returned success")
 		}
 	})
@@ -319,7 +320,7 @@ func TestServer_OpenRejectsFieldsTheFeatureSetCannotHonour(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := fullyObservedHost()
-			srv := valve.NewServer(valve.Config{Source: host})
+			srv := mustServer(valve.New(valve.Config{Source: host}))
 			_, err := invokeWire(context.Background(), srv, valvedef.CmdOpen, tc.fields)
 			if err == nil {
 				t.Fatal("Open accepted a request it cannot honour")
@@ -336,8 +337,8 @@ func TestServer_OpenRejectsFieldsTheFeatureSetCannotHonour(t *testing.T) {
 
 func TestServer_UnknownCommand(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
-	_, err := srv.MatterInvoke(context.Background(), 0x07, nil)
+	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x07, nil)
 	if err == nil {
 		t.Fatal("unknown command returned success")
 	}
@@ -352,14 +353,14 @@ func TestServer_UnknownCommand(t *testing.T) {
 func TestServer_WriteDefaultOpenDurationReachesPort(t *testing.T) {
 	t.Parallel()
 	host := fullyObservedHost()
-	srv := valve.NewServer(valve.Config{Source: host})
+	srv := mustServer(valve.New(valve.Config{Source: host}))
 
 	// Unsigned TLV writes arrive as uint64.
-	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrDefaultOpenDuration, uint64(900)); err != nil {
 		t.Fatalf("write DefaultOpenDuration: %v", err)
 	}
 	// A null write clears the default.
-	if err := srv.MatterWrite(context.Background(), valvedef.AttrDefaultOpenDuration, nil); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrDefaultOpenDuration, nil); err != nil {
 		t.Fatalf("write null DefaultOpenDuration: %v", err)
 	}
 	if len(host.defaultSets) != 2 {
@@ -391,8 +392,8 @@ func TestServer_WriteStatuses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := fullyObservedHost()
-			srv := valve.NewServer(valve.Config{Source: host})
-			err := srv.MatterWrite(context.Background(), tc.attrID, tc.value)
+			srv := mustServer(valve.New(valve.Config{Source: host}))
+			_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.attrID, tc.value)
 			if err == nil {
 				t.Fatal("write was accepted")
 			}
@@ -408,7 +409,7 @@ func TestServer_WriteStatuses(t *testing.T) {
 
 func TestServer_AdvertisedSurface(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
+	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
 
 	wantAttrs := []datatype.AttributeID{
 		valvedef.AttrOpenDuration,
@@ -417,36 +418,36 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 		valvedef.AttrCurrentState,
 		valvedef.AttrTargetState,
 	}
-	gotAttrs := srv.MatterAttributes()
+	gotAttrs := srv.MatterDescribe().Attributes
 	if len(gotAttrs) != len(wantAttrs) {
-		t.Fatalf("MatterAttributes = %v, want %v", gotAttrs, wantAttrs)
+		t.Fatalf("description Attributes = %v, want %v", gotAttrs, wantAttrs)
 	}
 	for i, want := range wantAttrs {
 		if gotAttrs[i] != want {
-			t.Fatalf("MatterAttributes[%d] = 0x%04X, want 0x%04X", i, gotAttrs[i], want)
+			t.Fatalf("description Attributes[%d] = 0x%04X, want 0x%04X", i, gotAttrs[i], want)
 		}
 	}
 	// Every advertised attribute must be answerable, or a wildcard read
 	// reports UnsupportedAttribute for something the server claims.
 	for _, attrID := range gotAttrs {
-		if _, ok := srv.MatterRead(attrID); !ok {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID); !ok {
 			t.Fatalf("advertised attribute 0x%04X is not readable", attrID)
 		}
 	}
-	gotCmds := srv.MatterAcceptedCommands()
+	gotCmds := srv.MatterDescribe().AcceptedCommands
 	if len(gotCmds) != 2 || gotCmds[0] != valvedef.CmdOpen || gotCmds[1] != valvedef.CmdClose {
-		t.Fatalf("MatterAcceptedCommands = %v, want [Open Close]", gotCmds)
+		t.Fatalf("description AcceptedCommands = %v, want [Open Close]", gotCmds)
 	}
-	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
-		t.Fatalf("MatterGeneratedCommands = %v, want none", got)
+	if got := srv.MatterDescribe().GeneratedCommands; len(got) != 0 {
+		t.Fatalf("description GeneratedCommands = %v, want none", got)
 	}
 }
 
 func TestServer_DataVersionAdvancesOnCommand(t *testing.T) {
 	t.Parallel()
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
+	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
 	before := srv.MatterDataVersion()
-	if _, err := srv.MatterInvoke(context.Background(), valvedef.CmdOpen, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, nil); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	if after := srv.MatterDataVersion(); after == before {

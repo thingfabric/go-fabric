@@ -34,8 +34,8 @@ func TestPeerClientFollowsTheFabricHooks(t *testing.T) {
 	// The configured stack becomes the peer path's own.
 	n.peerClient.cs, n.client = n.client, nil
 	cs := n.peerClient.cs
-	removed, updated := handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77}, handshake.PeerAddress{FabricIndex: 4, NodeID: 0x78}
-	for _, a := range []handshake.PeerAddress{removed, updated} {
+	removed, updated := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}, exchange.PeerAddress{FabricIndex: 4, NodeID: 0x78}
+	for _, a := range []exchange.PeerAddress{removed, updated} {
 		if _, err := cs.peers.For(a); err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +76,7 @@ func TestFabricUpdateEndsAHandshakeInFlight(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	n := clientNode(t)
-	addr := handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77}
+	addr := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}
 	p, err := n.client.peers.For(addr)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestFabricUpdateEndsAHandshakeInFlight(t *testing.T) {
 // stack to addr and adopts it into the peer set: a session the node opened.
 // Nobody answers at its address, so a failed send does not count as the
 // peer's loss (SuppressPeerLoss): only the sweep under test closes it.
-func clientSessionTo(t *testing.T, n *Node, id uint16, addr handshake.PeerAddress) *exchange.Session {
+func clientSessionTo(t *testing.T, n *Node, id uint16, addr exchange.PeerAddress) *exchange.Session {
 	t.Helper()
 	key := bytes.Repeat([]byte{byte(id)}, 16)
 	s, err := n.client.exchanges.NewSecureSession(exchange.SecureSessionConfig{
@@ -135,7 +135,7 @@ func clientSessionTo(t *testing.T, n *Node, id uint16, addr handshake.PeerAddres
 // (review II, Fable R2-1).
 func TestClientSessionCommandGetsItsResponse(t *testing.T) {
 	t.Parallel()
-	addr := handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77}
+	addr := exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77}
 	invokeOn := func(s *exchange.Session) (context.Context, *im.AfterResponse) {
 		after := &im.AfterResponse{}
 		return im.WithAfterResponse(mattercore.WithInvokeSession(context.Background(), s), after), after
@@ -183,7 +183,7 @@ func TestClientSessionCommandGetsItsResponse(t *testing.T) {
 func TestClientServerStampsTheSessionIdentity(t *testing.T) {
 	t.Parallel()
 	n := clientNode(t)
-	s := clientSessionTo(t, n, 0x0304, handshake.PeerAddress{FabricIndex: 3, NodeID: 0x77})
+	s := clientSessionTo(t, n, 0x0304, exchange.PeerAddress{FabricIndex: 3, NodeID: 0x77})
 	ctx := n.clientServerConfig().RequestContext(context.Background(), s)
 	if got, _ := mattercore.InvokeSessionFromContext(ctx).(*exchange.Session); got != s {
 		t.Errorf("identity %v, want the session", mattercore.InvokeSessionFromContext(ctx))

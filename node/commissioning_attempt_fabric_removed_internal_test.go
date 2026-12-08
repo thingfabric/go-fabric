@@ -21,7 +21,7 @@ import (
 func TestCommissioningAttemptCapThroughFabricRemoved(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -32,7 +32,7 @@ func TestCommissioningAttemptCapThroughFabricRemoved(t *testing.T) {
 	if win == nil || !win.IsOwnWindow() {
 		t.Fatal("precondition: the uncommissioned node's own window is open")
 	}
-	gc := n.root.GeneralCommissioning
+	gc := n.root.failSafe
 	const attemptsBeforeCap = 19 // bridge's paseMaxErrors - 1
 	for range attemptsBeforeCap {
 		if err := gc.ArmFailSafeFor(ctx, 60, 0); err != nil {

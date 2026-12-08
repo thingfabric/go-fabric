@@ -20,7 +20,7 @@ import (
 // as no values and no error, as the testing guide says.
 func TestReadClusterOnARemovedEndpoint(t *testing.T) {
 	t.Parallel()
-	plug, err := device.NewOnOffPlugInUnit(device.Options{StableKey: device.StringKey("plug"), Name: "plug"})
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "plug"})
 	if err != nil {
 		t.Fatal(err)
 	}

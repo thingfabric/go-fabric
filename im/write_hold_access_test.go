@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -24,8 +26,8 @@ type aclLabelDispatcher struct {
 	labelDispatcher
 }
 
-func (d *aclLabelDispatcher) CheckACL(_ context.Context, _ datatype.FabricIndex, subject datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
-	if subject == holdRefused {
+func (d *aclLabelDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+	if subject.NodeID == holdRefused {
 		return StatusUnsupportedAccess
 	}
 	return StatusSuccess
@@ -45,8 +47,8 @@ func (x fabricExchange) write(more bool, writes ...holdWrite) []StatusCode {
 	for _, w := range writes {
 		req.Writes = append(req.Writes, AttributeWrite{Path: w.path, Value: AttributeValue{Value: w.value}})
 	}
-	ctx := WithSubject(WithFabricFilter(context.Background(), false, x.fabric), datatype.NodeID(x.subject), nil)
-	resp := HandleWriteRequest(WithWriteTransaction(ctx, x.tx), x.d, req)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: x.fabric, NodeID: datatype.NodeID(x.subject)})
+	resp := HandleWriteRequest(WithWriteTransaction(ctx, x.tx), x.d, contract.SubjectOf(WithWriteTransaction(ctx, x.tx)), req)
 	out := make([]StatusCode, 0, len(resp.Responses))
 	for _, r := range resp.Responses {
 		out = append(out, r.Status.Status)

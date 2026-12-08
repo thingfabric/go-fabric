@@ -67,7 +67,7 @@ func TestSinkSynchronousEcho(t *testing.T) {
 	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	within(t, "On", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
 		}
 	})
@@ -103,7 +103,7 @@ func TestSinkEchoFromAnotherGoroutine(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "On", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOn, nil); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOn, nil); err != nil {
 			t.Errorf("On: %v", err)
 		}
 	})
@@ -131,7 +131,7 @@ func TestHostChangeDuringSinkLosesToTheCommand(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "Off", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOff, nil); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOff, nil); err != nil {
 			t.Errorf("Off: %v", err)
 		}
 	})
@@ -160,7 +160,7 @@ func TestSinkEchoInTheTimedOffTick(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	within(t, "OnWithTimedOff", func() {
-		if _, err := srv.MatterInvoke(context.Background(), onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 			t.Errorf("OnWithTimedOff: %v", err)
 		}
 	})
@@ -208,7 +208,7 @@ func TestSinkEchoInvalidatesScenes(t *testing.T) {
 			}
 			srv.Set(c.start)
 			within(t, c.name, func() {
-				if _, err := srv.MatterInvoke(context.Background(), c.cmd, nil); err != nil {
+				if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, nil); err != nil {
 					t.Errorf("%s: %v", c.name, err)
 				}
 			})

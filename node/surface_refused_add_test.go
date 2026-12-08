@@ -28,7 +28,7 @@ func TestRefusedAddKeepsTheServedSurface(t *testing.T) {
 	low := surface.Policies{Level: "1.4.2"}
 	const key = "dup"
 	closure := func() node.Endpoint {
-		d, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
+		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})
 		if d == nil {
 			t.Fatalf("closure: %v", err)
@@ -95,7 +95,7 @@ func TestReplaceByAWithheldDeclaration(t *testing.T) {
 	keepAll := surface.Policies{Level: "1.4.2", Custom: []surface.Policy{surfacetest.KeepAll()}}
 	const key = "k"
 	closure := func(k string) node.Endpoint {
-		d, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low},
+		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low},
 			closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})
 		if d == nil {
 			t.Fatalf("closure: %v", err)

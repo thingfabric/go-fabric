@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -200,7 +200,7 @@ type persister struct {
 	store    Store
 	nodeID   string
 	interval time.Duration
-	clock    exchange.Clock
+	clock    clock.Clock
 	log      *slog.Logger
 	// image is the node's lock, which guards the caches.
 	image sync.Locker
@@ -216,7 +216,7 @@ type persister struct {
 	// mu guards dirty, flushing, stopped and timer.
 	mu      sync.Mutex
 	dirty   []*cache
-	timer   exchange.Timer
+	timer   clock.Timer
 	stopped bool
 	// flushing counts the timer's flushes armed or running, so stop can
 	// wait for one that is writing — matter.js serializes its flushes

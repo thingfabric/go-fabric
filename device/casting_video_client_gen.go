@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	contentappobserverdef "thingfabric.dev/go-fabric/cluster/spec/contentappobserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -101,8 +102,8 @@ type CastingVideoClient struct{ *Device }
 // NewCastingVideoClient returns a CastingVideoClient device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CastingVideoClientID (see [New]).
-func NewCastingVideoClient(opts Options, decls ...Declaration) (*CastingVideoClient, error) {
-	d, err := FromSpec(Spec{Type: CastingVideoClientID, Options: opts, Declarations: decls})
+func NewCastingVideoClient(ctx context.Context, opts Options, decls ...Declaration) (*CastingVideoClient, error) {
+	d, err := FromSpec(ctx, Spec{Type: CastingVideoClientID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,6 +26,8 @@ import (
 // and 4, records what runs where, and grants access per (endpoint,
 // privilege) through a table.
 type groupFakeDispatcher struct {
+	testCapabilities
+
 	mu       sync.Mutex
 	invoked  []uint16
 	written  []uint16
@@ -35,17 +39,19 @@ type groupFakeDispatcher struct {
 	timedStamp struct{ timed, known bool }
 }
 
-func (d *groupFakeDispatcher) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
+func (d *groupFakeDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
+	return nil
+}
 
-func (d *groupFakeDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *groupFakeDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	return []WriteResult{{Path: p}}
 }
 
-func (d *groupFakeDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *groupFakeDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p}
 }
 
-func (d *groupFakeDispatcher) InvokeAuthorized(_ context.Context, p ConcreteCommandPath, _ any, authorize CommandAuthorizer) []InvokeResult {
+func (d *groupFakeDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any, authorize CommandAuthorizer) []InvokeResult {
 	var out []InvokeResult
 	for _, ep := range []uint16{0, 2, 3, 4} {
 		if ep == 0 || p.Cluster != 6 || p.Command > 2 {
@@ -62,9 +68,9 @@ func (d *groupFakeDispatcher) InvokeAuthorized(_ context.Context, p ConcreteComm
 	return out
 }
 
-func (d *groupFakeDispatcher) WriteAuthorized(ctx context.Context, p ConcreteAttributePath, _ AttributeValue, authorize WriteAuthorizer) []WriteResult {
+func (d *groupFakeDispatcher) WriteAuthorized(ctx context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue, authorize WriteAuthorizer) []WriteResult {
 	d.mu.Lock()
-	d.timedStamp.timed, d.timedStamp.known = TimedInteractionFromContext(ctx)
+	d.timedStamp.timed, d.timedStamp.known = subject.Timed, subject.IsPeer()
 	d.mu.Unlock()
 	if d.readOnly {
 		return nil
@@ -83,11 +89,12 @@ func (d *groupFakeDispatcher) WriteAuthorized(ctx context.Context, p ConcreteAtt
 	return nil
 }
 
-func (d *groupFakeDispatcher) CheckACL(ctx context.Context, fabric datatype.FabricIndex, node datatype.NodeID, cats []uint32, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
+func (d *groupFakeDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
+	fabric, node, cats := subject.Fabric, subject.NodeID, subject.CATs
 	d.mu.Lock()
 	d.acl = append(d.acl, privilege)
 	d.mu.Unlock()
-	if _, ok := GroupSubjectFromContext(ctx); !ok || node != 0 || cats != nil || fabric != 7 {
+	if _, ok := subject.Group, subject.IsGroup(); !ok || node != 0 || cats != nil || fabric != 7 {
 		return StatusUnsupportedAccess
 	}
 	if d.deny[uint16(endpoint)] {
@@ -108,8 +115,13 @@ func (d *groupFakeDispatcher) MinWritePrivilege(datatype.EndpointNumber, datatyp
 }
 
 func groupCtx(endpoints ...datatype.EndpointNumber) context.Context {
-	ctx := WithFabricFilter(context.Background(), false, 7)
-	return WithGroupSubject(ctx, GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: endpoints})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7})
+	return contract.WithSubject(ctx, func() contract.Subject {
+		s := contract.SubjectOf(ctx)
+		s.AuthMode = contract.AuthModeGroup
+		s.Group = contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: endpoints}
+		return s
+	}())
 }
 
 func wildcardInvoke(cluster datatype.ClusterID, cmd datatype.CommandID) CommandInvocation {
@@ -145,7 +157,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	}
 	for _, tc := range cases {
 		d := &groupFakeDispatcher{deny: tc.deny}
-		if got := HandleGroupInvokeRequest(groupCtx(tc.members...), d, tc.req, tc.timed); got != tc.want {
+		if got := HandleGroupInvokeRequest(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req, tc.timed); got != tc.want {
 			t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 		}
 		if !slices.Equal(d.invoked, tc.ran) {
@@ -156,7 +168,7 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	// The command's own privilege is what the Group subject is checked
 	// for (#wildcardTargetOf: limits.writeLevel).
 	d := &groupFakeDispatcher{}
-	HandleGroupInvokeRequest(groupCtx(2), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}}, nil)
+	HandleGroupInvokeRequest(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 1)}}, nil)
 	if !slices.Equal(d.acl, []uint8{4}) {
 		t.Errorf("privileges checked = %v, want the command's Manage (4)", d.acl)
 	}
@@ -164,31 +176,34 @@ func TestGroupInvokeParityMatterJS(t *testing.T) {
 	// No Group subject in the context, or a dispatcher that cannot
 	// authorize a wildcard command: nothing runs.
 	d = &groupFakeDispatcher{}
-	HandleGroupInvokeRequest(WithFabricFilter(context.Background(), false, 7), d, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	HandleGroupInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7}, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if len(d.invoked) != 0 {
 		t.Error("a group invoke without a Group subject ran")
 	}
 }
 
-// plainDispatcher has no ACL checker and no authorizing paths.
-type plainDispatcher struct{}
+// plainDispatcher grants nothing ([testCapabilities]) and has no
+// authorizing paths.
+type plainDispatcher struct {
+	testCapabilities
+}
 
-func (plainDispatcher) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
-func (plainDispatcher) Write(context.Context, ConcreteAttributePath, AttributeValue) []WriteResult {
+func (plainDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
 }
 
-func (plainDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (plainDispatcher) Write(context.Context, contract.Subject, ConcreteAttributePath, AttributeValue) []WriteResult {
+	return nil
+}
+
+func (plainDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p}
 }
 
 func TestGroupInteractionsFailClosed(t *testing.T) {
 	t.Parallel()
 	toggle := InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(6, 2)}}
-	if got := HandleGroupInvokeRequest(groupCtx(2), plainDispatcher{}, toggle, nil); got != StatusSuccess {
-		t.Errorf("dispatcher without wildcard invoke: %v", got)
-	}
-	// Without an ACL checker every location is denied.
+	// An access check that grants nothing denies every location.
 	type noACL struct {
 		AuthorizingInvoker
 		AuthorizingWriter
@@ -196,17 +211,17 @@ func TestGroupInteractionsFailClosed(t *testing.T) {
 	}
 	inner := &groupFakeDispatcher{}
 	d := noACL{AuthorizingInvoker: inner, AuthorizingWriter: inner, Dispatcher: plainDispatcher{}}
-	HandleGroupInvokeRequest(groupCtx(2, 3), d, toggle, nil)
+	HandleGroupInvokeRequest(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), toggle, nil)
 	if len(inner.invoked) != 0 {
-		t.Errorf("ran on %v without any ACL checker", inner.invoked)
+		t.Errorf("ran on %v though the access check grants nothing", inner.invoked)
 	}
-	HandleGroupWriteRequest(groupCtx(2, 3), d, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}}})
+	HandleGroupWriteRequest(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}}})
 	if len(inner.written) != 0 {
-		t.Errorf("wrote on %v without any ACL checker", inner.written)
+		t.Errorf("wrote on %v though the access check grants nothing", inner.written)
 	}
 	// A Group subject without a fabric is denied as well.
 	d2 := &groupFakeDispatcher{}
-	HandleGroupInvokeRequest(WithGroupSubject(context.Background(), GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}), d2, toggle, nil)
+	HandleGroupInvokeRequest(context.Background(), d2, contract.Subject{AuthMode: contract.AuthModeGroup, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}}, toggle, nil)
 	if len(d2.invoked) != 0 {
 		t.Errorf("ran on %v without a fabric", d2.invoked)
 	}
@@ -249,7 +264,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 	}
 	for _, tc := range cases {
 		d := &groupFakeDispatcher{deny: tc.deny}
-		if got := HandleGroupWriteRequest(groupCtx(tc.members...), d, tc.req); got != tc.want {
+		if got := HandleGroupWriteRequest(groupCtx(tc.members...), d, contract.SubjectOf(groupCtx(tc.members...)), tc.req); got != tc.want {
 			t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 		}
 		if !slices.Equal(d.written, tc.wrote) {
@@ -261,7 +276,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 			}
 		}
 	}
-	if got := HandleGroupWriteRequest(WithFabricFilter(context.Background(), true, 7), &groupFakeDispatcher{}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}); got != StatusSuccess {
+	if got := HandleGroupWriteRequest(context.Background(), &groupFakeDispatcher{}, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true}, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}); got != StatusSuccess {
 		t.Errorf("write without a Group subject: %v", got)
 	}
 }
@@ -307,7 +322,7 @@ func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 			t.Fatalf("%s: decode: %v", tc.name, err)
 		}
 		d := &groupFakeDispatcher{}
-		if got := HandleGroupWrite(groupCtx(2), d, req).Status; got != tc.want {
+		if got := HandleGroupWrite(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), req).Status; got != tc.want {
 			t.Errorf("%s: status %v, want %v", tc.name, got, tc.want)
 		}
 		if !slices.Equal(d.written, tc.wrote) {
@@ -328,7 +343,7 @@ func TestGroupWriteIsNeverTimed(t *testing.T) {
 	t.Parallel()
 	attr := AttributeWrite{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}
 	d := &groupFakeDispatcher{}
-	if got := HandleGroupWriteRequest(groupCtx(2), d, WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}); got != StatusSuccess {
+	if got := HandleGroupWriteRequest(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), WriteRequest{SuppressResponse: true, Writes: []AttributeWrite{attr}}); got != StatusSuccess {
 		t.Fatalf("group write: status %v, want Success", got)
 	}
 	if !d.timedStamp.known || d.timedStamp.timed {

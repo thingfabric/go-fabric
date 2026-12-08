@@ -52,7 +52,7 @@ func TestEventNumberCeilingRefusedWriteIsRetried(t *testing.T) {
 	t.Parallel()
 	st := &failingCounter{Port: memstore.New()}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	first := appendEvent(n) // stores the first ceiling, one epoch ahead
 	stored, _, err := st.Port.GetMetadataCounter(t.Context(), store.MetadataKeyEventNumber)
@@ -84,7 +84,7 @@ func TestNewFailsWhenTheEventNumberCeilingCannotBeRead(t *testing.T) {
 	st := &failingCounter{Port: memstore.New()}
 	st.failRead.Store(true)
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, err := node.New(t.Context(), cfg)
 	if err == nil {
 		_ = n.Stop(context.Background())

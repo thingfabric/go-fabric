@@ -91,7 +91,7 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 		if reply, err := h.ProcessSigma1(sigma1); err != nil || reply.Opcode != mrp.SCOpcodeSigma2 {
 			t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", reply.Opcode, err)
 		}
-		return uint16(bridgeseam.CaseResponder(h).SessionID())
+		return uint16(bridgeseam.AdapterOf(h).Responder().SessionID())
 	}
 	first := bridge.HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: 1}
 	staked := begin(first)

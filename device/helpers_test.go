@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -71,7 +72,7 @@ func assemble(t *testing.T, devices ...*Device) *endpoint.Topology {
 	}
 	cfg := endpointtest.AssemblerConfig()
 	cfg.Groups = mgr
-	a, err := endpoint.New(endpointtest.NewFakeStore(), cfg, nil)
+	a, err := endpoint.New(memstore.New(), cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,5 +133,5 @@ func withOptional(clusterID datatype.ClusterID) Declaration {
 
 // withServer states the host's own server of a cluster.
 func withServer(srv contract.ClusterServer) Declaration {
-	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterDescribe().ID, Server: srv}}
 }

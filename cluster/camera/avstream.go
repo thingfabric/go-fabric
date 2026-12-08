@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -133,15 +134,11 @@ type AvStream struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AvStream)(nil)
-	_ contract.ClusterDataVersion             = (*AvStream)(nil)
-	_ contract.ClusterAttributeLister         = (*AvStream)(nil)
-	_ contract.ClusterCommandLister           = (*AvStream)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AvStream)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*AvStream)(nil)
-	_ contract.AttributeChangeNotifier        = (*AvStream)(nil)
-	_ specserver.AttributeSetter              = (*AvStream)(nil)
-	_ specserver.CommandRegistrar             = (*AvStream)(nil)
+	_ contract.ClusterServer           = (*AvStream)(nil)
+	_ contract.ClusterDataVersion      = (*AvStream)(nil)
+	_ contract.AttributeChangeNotifier = (*AvStream)(nil)
+	_ specserver.AttributeSetter       = (*AvStream)(nil)
+	_ specserver.CommandRegistrar      = (*AvStream)(nil)
 )
 
 // NewAvStream builds a CameraAvStreamManagement server. The feature and
@@ -183,11 +180,11 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
 	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(a.served(chipDefaults())); err != nil {
+	if err := srv.SetAttributes(specbase.Values(a.served(chipDefaults()))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
 	if len(cfg.Initial) > 0 {
-		if err := a.SetAttributes(cfg.Initial); err != nil {
+		if err := a.SetAttributes(specbase.Values(cfg.Initial)); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 		}
 	}
@@ -210,7 +207,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	a.mu.Lock()
 	values := a.held()
 	a.mu.Unlock()
-	if err := srv.SetAttributes(a.served(values)); err != nil {
+	if err := srv.SetAttributes(specbase.Values(a.served(values))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
 	return a, nil
@@ -438,7 +435,7 @@ func (a *AvStream) change(origin contract.Origin, edit func() []datatype.Attribu
 			return fmt.Errorf("camera: CameraAvStreamManagement: %w", err)
 		}
 	}
-	if err := a.srv.SetAttributesFrom(origin, a.served(values)); err != nil {
+	if err := a.srv.SetAttributesFrom(origin, specbase.Values(a.served(values))); err != nil {
 		return fmt.Errorf("camera: CameraAvStreamManagement: %w", err)
 	}
 	a.mu.Lock()
@@ -537,7 +534,8 @@ func aspectRatio(w, h uint16) float32 {
 // ranked list (chip SetStreamUsagePriorities, :271-279). The allocated
 // streams are the server's ([specserver.ErrNotHeld]): the persisted ones arrive
 // through [AvStreamConfig]. All or nothing.
-func (a *AvStream) SetAttributes(values map[datatype.AttributeID]any) error {
+func (a *AvStream) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	rest := make(map[datatype.AttributeID]any, len(values))
 	var priorities []csdef.StreamUsageEnum
@@ -574,7 +572,7 @@ func (a *AvStream) SetAttributes(values map[datatype.AttributeID]any) error {
 	}
 	a.pub.Lock()
 	defer a.pub.Unlock()
-	if err := a.srv.SetAttributes(rest); err != nil {
+	if err := a.srv.SetAttributes(specbase.Values(rest)); err != nil {
 		return err
 	}
 	if setPriorities {
@@ -1337,20 +1335,16 @@ func (a *AvStream) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 }
 
 // MatterRead resolves an attribute.
-func (a *AvStream) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return a.srv.MatterRead(attrID)
+func (a *AvStream) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's write: the definition's checks, then
 // the Viewport rule.
-func (a *AvStream) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (a *AvStream) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return a.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (a *AvStream) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
@@ -1358,3 +1352,13 @@ func (a *AvStream) MatterWriteChanged(ctx context.Context, attrID datatype.Attri
 func (a *AvStream) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] AvStream wraps, whose lifecycle a type assertion on AvStream
+// would not otherwise find (decision A35).
+func (a *AvStream) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] AvStream wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (a *AvStream) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

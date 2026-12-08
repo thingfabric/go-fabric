@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -40,7 +40,7 @@ func onboardingNode(t *testing.T, st Store, mode uint8) (*Node, *bytes.Buffer) {
 	}
 	n.updateRecord(func(r *Record) {
 		v, p, d := datatype.VendorID(onbVendor), uint16(onbProduct), uint16(onbDiscriminator)
-		r.PeerAddress = &handshake.PeerAddress{FabricIndex: 1, NodeID: 7}
+		r.PeerAddress = &exchange.PeerAddress{FabricIndex: 1, NodeID: 7}
 		r.VendorID, r.ProductID, r.Discriminator, r.CommissioningMode = &v, &p, &d, mode
 	})
 	return n, &logs
@@ -264,7 +264,7 @@ func TestOnboardingCodeOfANodePairedByAddress(t *testing.T) {
 	d.D, d.CM = 0, 0
 	n.updateRecord(func(r *Record) {
 		r.applyDevice(&d, n.clock.Now())
-		r.PeerAddress = &handshake.PeerAddress{FabricIndex: 1, NodeID: 7}
+		r.PeerAddress = &exchange.PeerAddress{FabricIndex: 1, NodeID: 7}
 	})
 	if rec := n.Record(); rec.Discriminator == nil || *rec.Discriminator != 0 || rec.CommissioningMode != 0 {
 		t.Fatalf("the premise moved: mode %d", rec.CommissioningMode)

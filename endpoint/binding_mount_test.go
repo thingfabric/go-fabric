@@ -73,12 +73,12 @@ func TestDeclaredClientMountsBinding(t *testing.T) {
 		t.Fatal("the Binding server is rebuilt per dispatch")
 	}
 	for _, srv := range ClusterServers(bound) {
-		if srv.MatterClusterID() == 0x001D {
-			v, _ := srv.MatterRead(0x0002)
+		if srv.MatterDescribe().ID == 0x001D {
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 			if l, _ := v.([]datatype.ClusterID); !slices.Equal(l, []datatype.ClusterID{onOff}) {
 				t.Fatalf("ClientList = %v", v)
 			}
-			v, _ = srv.MatterRead(0x0001)
+			v, _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 			if l, _ := v.([]datatype.ClusterID); !slices.Contains(l, bindingClusterID) {
 				t.Fatalf("ServerList %v lacks Binding", v)
 			}
@@ -134,7 +134,7 @@ func TestBaseMandatesBinding(t *testing.T) {
 // bindingOf is the Binding server ep mounts, or nil.
 func bindingOf(ep *Endpoint) contract.ClusterServer {
 	for _, srv := range ClusterServers(ep) {
-		if srv.MatterClusterID() == bindingClusterID {
+		if srv.MatterDescribe().ID == bindingClusterID {
 			return srv
 		}
 	}
@@ -204,7 +204,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource(own)})
 		n := 0
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() == bindingClusterID {
+			if srv.MatterDescribe().ID == bindingClusterID {
 				n++
 				if srv != contract.ClusterServer(own) {
 					t.Errorf("Binding server %T replaced the source's", srv)
@@ -283,7 +283,7 @@ func TestBindingMountParityMatterJS(t *testing.T) {
 	// :611-622: a Binding server the source declares is kept.
 	t.Run("keeps the Binding server the developer declares", func(t *testing.T) {
 		t.Parallel()
-		own := mattercore.NewBinding()
+		own := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
 		_, ep := assembleOne(t, Spec{StableKey: StringKey("sw"), DeviceType: onOffSwitch, FriendlyName: "sw", ClientClusters: []datatype.ClusterID{identify, onOff}, Source: switchSource(own)})
 		if got := bindingOf(ep); got != contract.ClusterServer(own) {
 			t.Errorf("Binding server = %p, want the source's %p", got, own)

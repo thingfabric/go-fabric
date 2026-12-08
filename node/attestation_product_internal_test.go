@@ -31,8 +31,8 @@ func productChain(t *testing.T, pid uint16) *attestation.Chain {
 func TestAttestationChainMustMatchTheProduct(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t) // ProductDescription 0xFFF1/0x8001
-	cfg.Network.MDNS.Off = true
-	cfg.Attestation.Chain = productChain(t, 0x8000)
+	cfg.Network.MDNS = MDNSOff{}
+	cfg.Attestation = AttestationMaterial{Chain: productChain(t, 0x8000)}
 	if n, err := New(t.Context(), cfg); !errors.Is(err, attestation.ErrProductMismatch) {
 		if n != nil {
 			_ = n.Stop(context.Background())
@@ -40,8 +40,8 @@ func TestAttestationChainMustMatchTheProduct(t *testing.T) {
 		t.Fatalf("New with another product's chain: %v, want ErrProductMismatch", err)
 	}
 	cfg = mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
-	cfg.Attestation.Chain = productChain(t, 0x8001)
+	cfg.Network.MDNS = MDNSOff{}
+	cfg.Attestation = AttestationMaterial{Chain: productChain(t, 0x8001)}
 	newMDNSTestNode(t, cfg)
 }
 
@@ -64,7 +64,7 @@ func TestAttestationProviderChainMustMatchTheProduct(t *testing.T) {
 			t.Parallel()
 			cfg := mdnsTestConfig(t)
 			chain := productChain(t, tc.pid)
-			cfg.Attestation.Provider = func(context.Context) (*attestation.Chain, []byte, error) { return chain, nil, nil }
+			cfg.Attestation = AttestationProvider(func(context.Context) (*attestation.Chain, []byte, error) { return chain, nil, nil })
 			var opcreds mattercore.OpcredsConfig
 			if err := withAttestation(&cfg, &opcreds); err != nil {
 				t.Fatal(err)

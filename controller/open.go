@@ -54,7 +54,7 @@ func OpenDB(path string) (*sql.DB, error) {
 // set), and nothing else. It reaches no network: a controller that also
 // asks the online ledger layers a dcl.CertificateStore over it with
 // attestation.Trust.
-func ProductionTrust() (attestation.PAAStore, error) {
+func ProductionTrust() (PAAStore, error) {
 	return Trust(attestation.Production)
 }
 
@@ -85,13 +85,13 @@ func ProductionTrust() (attestation.PAAStore, error) {
 // test ledger's on top with fetchTestCertificates (:1095-1104), and
 // acceptsTestCertificates follows that option (:433-434), as
 // attestation.Trust documents.
-func Trust(mode attestation.TrustMode) (attestation.PAAStore, error) {
+func Trust(mode TrustMode) (PAAStore, error) {
 	return trustFrom(mode, snapshot.Embedded)
 }
 
 // trustFrom is [Trust] over the snapshot load gives (the test seam for a
 // malformed snapshot).
-func trustFrom(mode attestation.TrustMode, load func() (*snapshot.Snapshot, error)) (attestation.PAAStore, error) {
+func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (PAAStore, error) {
 	switch mode {
 	case attestation.None:
 		return nil, nil

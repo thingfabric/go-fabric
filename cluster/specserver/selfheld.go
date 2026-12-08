@@ -199,8 +199,8 @@ func NewSelfHeld(srv *Server) SelfHeld { return SelfHeld{srv: srv} }
 // SetAttributes implements [AttributeSetter]: the host's own change,
 // checked against the attribute's type and constraint, stored and
 // reported, all or nothing ([Server.SetAttributes]).
-func (h *SelfHeld) SetAttributes(values map[datatype.AttributeID]any) error {
-	return h.srv.SetAttributes(values)
+func (h *SelfHeld) SetAttributes(patch Patch) error {
+	return h.srv.SetAttributes(patch)
 }
 
 // Handle implements [CommandRegistrar] ([HostHandlers]).

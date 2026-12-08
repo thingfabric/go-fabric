@@ -16,20 +16,17 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// errSeamManager is the error of a seam hook handed something other than a
-// *Manager.
-var errSeamManager = errors.New("operational: sessionseam: not a *operational.Manager")
+// errSeamManager is the error of the seam's install handed a nil manager.
+var errSeamManager = errors.New("operational: sessionseam: nil manager")
 
 func init() {
-	sessionseam.OpenAt = func(mgr any, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (any, error) {
-		m, ok := mgr.(*Manager)
-		if !ok || m == nil {
-			return nil, errSeamManager
-		}
-		e, err := m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false)
-		if err != nil {
-			return nil, err
-		}
-		return e, nil
+	sessionseam.OpenAt = openAt
+}
+
+// openAt is the install under a chosen id (sessionseam.OpenAt).
+func openAt(m *Manager, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
+	if m == nil {
+		return nil, errSeamManager
 	}
+	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false)
 }

@@ -26,8 +26,8 @@ import (
 // (W3-clucore-04).
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	id := core.NewIdentify()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	t.Cleanup(id.Close)
 	for _, c := range []struct {
 		value any
@@ -39,15 +39,15 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 		{int(1 << 20), im.StatusConstraintError},
 		{"bad", im.StatusInvalidAction},
 	} {
-		err := id.MatterWrite(ctx, 0x0000, c.value)
+		_, err := id.MatterWrite(ctx, 0x0000, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("IdentifyTime %T(%v): %v, want status 0x%02X", c.value, c.value, err, c.want)
 		}
-		if v, _ := id.MatterRead(0x0000); v != uint16(0) {
+		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != uint16(0) {
 			t.Fatalf("IdentifyTime %v after the refused %v, want 0", v, c.value)
 		}
 	}
-	if err := id.MatterWrite(ctx, 0x0000, uint64(65535)); err != nil {
+	if _, err := id.MatterWrite(ctx, 0x0000, uint64(65535)); err != nil {
 		t.Fatalf("IdentifyTime 65535: %v", err)
 	}
 }
@@ -58,8 +58,8 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 // where it used to coerce them to 0 and answer success.
 func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	id := core.NewIdentify()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	t.Cleanup(id.Close)
 	if _, err := id.MatterInvoke(ctx, 0x00, map[uint8]any{0: uint64(30)}); err != nil {
 		t.Fatalf("Identify(30): %v", err)
@@ -77,7 +77,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("Identify(%T %v): %v, want status %v", c.fields, c.fields, err, c.want)
 		}
-		if v, _ := id.MatterRead(0x0000); v == uint16(0) {
+		if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v == uint16(0) {
 			t.Fatalf("the refused Identify(%v) stopped the running identify", c.fields)
 		}
 	}
@@ -90,8 +90,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
-	id := core.NewIdentify()
-	id.SetClock(clk)
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
 	t.Cleanup(id.Close)
 	var (
 		mu      sync.Mutex
@@ -102,7 +101,7 @@ func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 		changes = append(changes, c.Attributes)
 		mu.Unlock()
 	})
-	if _, err := id.MatterInvoke(context.Background(), 0x00, uint16(3)); err != nil {
+	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(3)); err != nil {
 		t.Fatal(err)
 	}
 	version := id.MatterDataVersion()
@@ -115,7 +114,7 @@ func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 		}
 		clk.Advance(time.Second)
 		for range 10_000 {
-			if v, _ := id.MatterRead(0x0000); v == want {
+			if v, _ := id.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v == want {
 				break
 			}
 			clk.Yield()

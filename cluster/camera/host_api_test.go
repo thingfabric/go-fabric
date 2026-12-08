@@ -20,34 +20,25 @@ import (
 )
 
 // TestAvSettingsHostAPI covers the host's side of the camera settings: the
-// limit setters (chip :339-407), the stream bookkeeping (:469-580), the
-// typed Set, and the data version a change moves.
+// limits through SetAttributes (chip's setters, :339-407), the stream
+// bookkeeping (:469-580), the typed Set, and the data version a change
+// moves.
 func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per host call
 	t.Run("limits", func(t *testing.T) {
 		a := newAvSettings(t)
 		v := a.MatterDataVersion()
-		if err := a.SetPanMin(-90); err != nil {
-			t.Fatal(err)
-		}
-		if err := a.SetPanMax(90); err != nil {
-			t.Fatal(err)
-		}
-		if err := a.SetTiltMin(-45); err != nil {
-			t.Fatal(err)
-		}
-		if err := a.SetTiltMax(45); err != nil {
-			t.Fatal(err)
-		}
-		if err := a.SetZoomMax(10); err != nil {
+		if err := a.SetAttributes(avdef.Patch{
+			PanMin: new(int16(-90)), PanMax: new(int16(90)), TiltMin: new(int16(-45)), TiltMax: new(int16(45)), ZoomMax: new(uint8(10)),
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if a.MatterDataVersion() == v {
 			t.Fatal("the data version did not move")
 		}
-		if err := a.SetPanMin(1); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := a.SetAttributes(avdef.Patch{PanMin: new(int16(1))}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("PanMin 1: %v", err)
 		}
-		if err := a.SetZoomMax(1); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := a.SetAttributes(avdef.Patch{ZoomMax: new(uint8(1))}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("ZoomMax 1: %v", err)
 		}
 		far := int16(91)
@@ -57,7 +48,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 	})
 	t.Run("a limit without its feature", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = avdef.FeatureDigitalPtz })
-		if err := a.SetTiltMax(10); !errors.Is(err, specserver.ErrNotServed) {
+		if err := a.SetAttributes(avdef.Patch{TiltMax: new(int16(10))}); !errors.Is(err, specserver.ErrNotServed) {
 			t.Fatalf("TiltMax without MTILT: %v", err)
 		}
 	})
@@ -102,7 +93,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxPresets: %v", err)
 		}
-		if err := a.MatterWrite(context.Background(), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
+		if _, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
 			t.Fatal("a write of PanMax succeeded")
 		}
 	})
@@ -157,17 +148,17 @@ func TestRequestorHostAPI(t *testing.T) {
 	if len(got) != 2 || got[1].VideoStreamId == nil || got[1].VideoStreamId.Value != 10 {
 		t.Fatalf("CurrentSessions %+v", got)
 	}
-	filtered, _ := r.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), wrdef.AttrCurrentSessions)
+	filtered, _ := r.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), wrdef.AttrCurrentSessions)
 	if l := filtered.(spec.List[wrdef.WebRTCSessionStruct]); len(l) != 1 || l[0].FabricIndex != 2 {
 		t.Fatalf("fabric 2 reads %+v", l)
 	}
 	if err := r.UpsertSession(makeSession(withFabric(0))); err == nil {
 		t.Fatal("a session of fabric 0 was stored")
 	}
-	if err := r.MatterWrite(context.Background(), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
+	if _, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.AttrCurrentSessions, nil); statusOf(err) == im.StatusSuccess {
 		t.Fatal("a write of CurrentSessions succeeded")
 	}
-	if _, err := r.MatterInvoke(context.Background(), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != im.StatusFailure {
+	if _, err := r.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: 1}); statusOf(err) != im.StatusFailure {
 		t.Fatalf("End without a peer: %v", err)
 	}
 }

@@ -231,7 +231,7 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 			t.Parallel()
 			d := &TopologyDispatcher{}
 			d.SetACLLister(tt.lister)
-			got := d.CheckACL(ctx, tt.fabric, tt.subjNodeID, tt.subjCATs, ep, tt.cluster, tt.required)
+			got := d.CheckACL(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: tt.fabric, NodeID: tt.subjNodeID, CATs: tt.subjCATs}, ep, tt.cluster, tt.required)
 			if got != tt.want {
 				t.Fatalf("CheckACL = 0x%02X, want 0x%02X", got, tt.want)
 			}
@@ -265,9 +265,9 @@ func TestEndpointHasDeviceType(t *testing.T) {
 	part := &Endpoint{ID: 7, Part: true, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
 	// A root whose attached Descriptor lists more than RootNode (OTA
 	// Requestor, 0x0012): the ACL answers from that list.
-	rootDesc, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{
+	rootDesc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{
 		{DeviceType: deviceTypeRootNode, Revision: 1}, {DeviceType: 0x0012, Revision: 1},
-	}, nil, nil, nil)
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

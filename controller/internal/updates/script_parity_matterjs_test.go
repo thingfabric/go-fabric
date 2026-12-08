@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
 )
 
@@ -43,7 +43,7 @@ func newScriptRig(t *testing.T) *scriptRig {
 		OnExchange: func(x controllerseam.ProviderExchange) { s.exchanges = append(s.exchanges, x) },
 		// One entry per command, in order; a spent list lets the provider
 		// answer for itself (OtaProviderScript, controller-adapter.ts:617-620).
-		QueryImage: func(softwareupdate.Peer, softwareupdate.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
+		QueryImage: func(exchange.PeerAddress, provdef.QueryImageRequest) (controllerseam.QueryImageScript, bool) {
 			if len(s.queries) == 0 {
 				return controllerseam.QueryImageScript{}, false
 			}
@@ -51,7 +51,7 @@ func newScriptRig(t *testing.T) *scriptRig {
 			s.queries = s.queries[1:]
 			return q, true
 		},
-		ApplyUpdate: func(softwareupdate.Peer, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
+		ApplyUpdate: func(exchange.PeerAddress, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
 			if len(s.applies) == 0 {
 				return controllerseam.ApplyUpdateScript{}, false
 			}

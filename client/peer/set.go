@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -41,9 +42,9 @@ type Context struct {
 	Names *discovery.Names
 	// Fabrics returns our side of the fabric of a peer address — matter.js
 	// SessionManager.fabricFor (session/SessionManager.ts:404-409).
-	Fabrics func(handshake.PeerAddress) (handshake.Fabric, bool)
+	Fabrics func(exchange.PeerAddress) (handshake.Fabric, bool)
 	// Resumption keeps the CASE resumption records; nil keeps none.
-	Resumption ResumptionStore
+	Resumption handshake.ResumptionStore
 	// Store keeps the peer descriptors; nil keeps none.
 	Store Store
 	// Timing overrides [DefaultTiming] field-wise; nil is the defaults.
@@ -55,7 +56,7 @@ type Context struct {
 	Logger *slog.Logger
 	// Clock paces the connection process and the address monitor; nil is
 	// the system clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Rand returns the jitter draw in [0, 1) of a Busy delay; nil is
 	// math/rand/v2.Float64.
 	Rand func() float64
@@ -80,7 +81,7 @@ type Context struct {
 type Set struct {
 	ctx   Context
 	log   *slog.Logger
-	clock exchange.Clock
+	clock clock.Clock
 	rand  func() float64
 
 	// networks is [Context].Networks or the default profiles.
@@ -113,7 +114,7 @@ func NewSet(c Context) (*Set, error) {
 		s.log = slog.Default()
 	}
 	if s.clock == nil {
-		s.clock = exchange.SystemClock{}
+		s.clock = clock.System{}
 	}
 	if s.rand == nil {
 		s.rand = rand.Float64
@@ -173,7 +174,7 @@ func (s *Set) isDisconnected() bool {
 // For returns the peer at addr, creating it when the set does not know it
 // (PeerSet.ts:159-175). It fails when no fabric of ours has the address's
 // fabric index (matter.js fabricFor throws).
-func (s *Set) For(addr handshake.PeerAddress) (*Peer, error) {
+func (s *Set) For(addr exchange.PeerAddress) (*Peer, error) {
 	if p := s.Get(addr); p != nil {
 		return p, nil
 	}
@@ -181,7 +182,7 @@ func (s *Set) For(addr handshake.PeerAddress) (*Peer, error) {
 }
 
 // Get returns the peer at addr, nil when unknown (PeerSet.ts:241-246).
-func (s *Set) Get(addr handshake.PeerAddress) *Peer {
+func (s *Set) Get(addr exchange.PeerAddress) *Peer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, p := range s.peers {
@@ -193,7 +194,7 @@ func (s *Set) Get(addr handshake.PeerAddress) *Peer {
 }
 
 // Has reports whether the set knows addr (PeerSet.ts:183-185).
-func (s *Set) Has(addr handshake.PeerAddress) bool { return s.Get(addr) != nil }
+func (s *Set) Has(addr exchange.PeerAddress) bool { return s.Get(addr) != nil }
 
 // Peers returns the peers in the order they joined.
 func (s *Set) Peers() []*Peer {
@@ -242,8 +243,15 @@ func (s *Set) AddKnownPeer(d Descriptor) (*Peer, error) {
 	p.preferTCP = s.ctx.TransportPreference == route.TransportTCP
 	s.peers = append(s.peers, p)
 	s.mu.Unlock()
-	s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
-	p.start()
+	func() {
+		// Deferred, so a peer-added observer that ends its goroutine
+		// (runtime.Goexit) leaves no session unannounced.
+		defer func() {
+			p.announce()
+			p.start()
+		}()
+		s.events.peerAdded.Emit(s.log, observerPanic, "peer_added", p)
+	}()
 	return p, nil
 }
 
@@ -259,7 +267,7 @@ func (s *Set) Adopt(session *exchange.Session) *Peer {
 	if session == nil || !session.IsSecure() || session.FabricIndex() == 0 || session.IsClosed() {
 		return nil
 	}
-	addr := handshake.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
+	addr := exchange.PeerAddress{FabricIndex: session.FabricIndex(), NodeID: session.PeerNodeID()}
 	p, err := s.AddKnownPeer(Descriptor{Address: addr, OperationalAddress: session.Route().UDPAddr()})
 	if err != nil {
 		s.log.Debug("matter.controller.peer.adopt_failed", slog.String("peer", addressString(addr)), slog.Any("err", err))
@@ -307,6 +315,6 @@ func (s *Set) remove(p *Peer) {
 
 // addressString formats a peer address as matter.js PeerAddress.toString
 // does (PeerAddress.ts:59-63): "@<fabric index>:<node id>", both hex.
-func addressString(a handshake.PeerAddress) string {
+func addressString(a exchange.PeerAddress) string {
 	return fmt.Sprintf("@%x:%x", a.FabricIndex, a.NodeID)
 }

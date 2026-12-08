@@ -21,6 +21,9 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -241,7 +244,7 @@ func newChipAvStream(t *testing.T, edit ...func(*camera.AvStreamConfig)) (*camer
 // readAv reads an attribute as T.
 func readStream[T any](t *testing.T, a *camera.AvStream, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := a.MatterRead(attrID)
+	v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}
@@ -258,11 +261,14 @@ func writeStream(a *camera.AvStream, attrID datatype.AttributeID, v any) im.Stat
 	if rv := reflect.ValueOf(v); rv.CanUint() {
 		v = rv.Uint()
 	}
-	return statusOf(a.MatterWrite(context.Background(), attrID, v))
+	return statusOf(func() error {
+		_, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID, v)
+		return err
+	}())
 }
 
 func invokeStream(a *camera.AvStream, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
-	resp, err := a.MatterInvoke(context.Background(), cmdID, req)
+	resp, err := a.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, req)
 	return resp, statusOf(err)
 }
 
@@ -322,7 +328,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 			uint32(csdef.AttrImageFlipVertical), uint32(csdef.AttrStatusLightEnabled), uint32(csdef.AttrStatusLightBrightness),
 		}
 		var got []uint32
-		for _, id := range a.MatterAttributes() {
+		for _, id := range a.MatterDescribe().Attributes {
 			if id < 0xFFF0 {
 				got = append(got, uint32(id))
 			}
@@ -340,7 +346,7 @@ func TestChipAvStreamAttributes(t *testing.T) { //nolint:funlen // one subtest p
 			csdef.CmdAudioStreamAllocate, csdef.CmdAudioStreamDeallocate, csdef.CmdSnapshotStreamAllocate,
 			csdef.CmdSnapshotStreamDeallocate, csdef.CmdSnapshotStreamModify, csdef.CmdSetStreamPriorities, csdef.CmdCaptureSnapshot,
 		}
-		got := slices.Clone(a.MatterAcceptedCommands())
+		got := slices.Clone(a.MatterDescribe().AcceptedCommands)
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
@@ -541,7 +547,7 @@ func TestChipAvStreamReadWrite(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a, _ := newChipAvStream(t)
 			same := func(want any) bool {
-				got, ok := a.MatterRead(c.attrID)
+				got, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attrID)
 				if !ok {
 					return false
 				}
@@ -827,7 +833,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		id := resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		privacy := func(on bool) {
 			t.Helper()
-			if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrSoftLivestreamPrivacyModeEnabled: on, csdef.AttrHardPrivacyModeOn: on}); err != nil {
+			if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: on, csdef.AttrHardPrivacyModeOn: on}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -848,7 +854,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	})
 	t.Run("TestCaptureSnapshotCommand_NoStreamAllocated", func(t *testing.T) { // :1581-1598
 		a, _ := newChipAvStream(t)
-		if err := a.SetAttributes(map[datatype.AttributeID]any{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
+		if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
 		}
 		_, st := invokeStream(a, csdef.CmdCaptureSnapshot, csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)})

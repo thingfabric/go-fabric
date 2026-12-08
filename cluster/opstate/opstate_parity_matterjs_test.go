@@ -89,7 +89,7 @@ func commandNames(c opstate.Command) map[string]bool {
 }
 
 // TestParityMatterJS_OperationalStateCommandConformance builds every
-// command set and checks that NewServer accepts exactly the sets matter.js's
+// command set and checks that NewOperationalState accepts exactly the sets matter.js's
 // conformance allows ("Resume, O", "Start, O", "Pause, O", "O"; the
 // derivation's "X" for Start / Stop) and that AcceptedCommandList /
 // GeneratedCommandList follow ("Pause | Stop | Start | Resume").
@@ -100,8 +100,8 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 		build  func(opstate.Config) (*opstate.Server, error)
 		states []opstate.StateEntry
 	}{
-		{uint32(opdef.ClusterID), opstate.NewServer, washerStates},
-		{uint32(rvcdef.ClusterID), opstate.NewRvcServer, rvcStates},
+		{uint32(opdef.ClusterID), opstate.NewOperationalState, washerStates},
+		{uint32(rvcdef.ClusterID), opstate.NewRvcOperationalState, rvcStates},
 	} {
 		js := paritytest.ClusterSnapshot(t, datatype.ClusterID(c.id))
 		base := paritytest.ClusterSnapshot(t, opdef.ClusterID)
@@ -130,9 +130,15 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 					legal = false
 				}
 			}
-			srv, err := c.build(opstate.Config{Handler: &device{}, Commands: set, States: c.states})
+			var ids []datatype.CommandID
+			for i, id := range []datatype.CommandID{opdef.CmdPause, opdef.CmdStop, opdef.CmdStart, opdef.CmdResume, rvcdef.CmdGoHome} {
+				if set&(1<<i) != 0 {
+					ids = append(ids, id)
+				}
+			}
+			srv, err := c.build(opstate.Config{Handler: &device{}, Commands: ids, States: c.states})
 			if (err == nil) != legal {
-				t.Errorf("0x%04X commands %05b: NewServer err=%v, matter.js conformance legal=%v", c.id, set, err, legal)
+				t.Errorf("0x%04X commands %05b: NewOperationalState err=%v, matter.js conformance legal=%v", c.id, set, err, legal)
 				continue
 			}
 			if err != nil {
@@ -145,13 +151,13 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 				}
 			}
 			slices.Sort(accepted)
-			if got := srv.MatterAcceptedCommands(); !slices.Equal(got, accepted) && len(got)+len(accepted) > 0 {
+			if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, accepted) && len(got)+len(accepted) > 0 {
 				t.Errorf("0x%04X commands %05b: AcceptedCommandList %v, want %v", c.id, set, got, accepted)
 			}
 			response := conformanceOf("OperationalCommandResponse")
 			required, _ := paritytest.Conformance(t, response, names)
-			if got := len(srv.MatterGeneratedCommands()) == 1; got != (required || set&opstate.CommandGoHome != 0) {
-				t.Errorf("0x%04X commands %05b: GeneratedCommandList %v (%q)", c.id, set, srv.MatterGeneratedCommands(), response)
+			if got := len(srv.MatterDescribe().GeneratedCommands) == 1; got != (required || set&opstate.CommandGoHome != 0) {
+				t.Errorf("0x%04X commands %05b: GeneratedCommandList %v (%q)", c.id, set, srv.MatterDescribe().GeneratedCommands, response)
 			}
 		}
 	}
@@ -164,7 +170,11 @@ func TestParityMatterJS_OperationalStateAttributeConformance(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, opdef.ClusterID)
 	for _, countdown := range []bool{false, true} {
-		srv, err := opstate.NewServer(opstate.Config{States: washerStates, CountdownTime: countdown})
+		cfg := opstate.Config{States: washerStates}
+		if countdown {
+			cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+		}
+		srv, err := opstate.NewOperationalState(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +183,7 @@ func TestParityMatterJS_OperationalStateAttributeConformance(t *testing.T) {
 				continue
 			}
 			required, allowed := paritytest.Conformance(t, a.Conformance, nil)
-			has := slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID))
+			has := slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("countdown=%v: %s (%q) served=%v", countdown, a.Name, a.Conformance, has)
 			}
@@ -186,7 +196,10 @@ func TestParityMatterJS_OperationalStateAttributeConformance(t *testing.T) {
 func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, opdef.ClusterID)
-	srv := newWasher(t, &device{}, func(c *opstate.Config) { c.OperationCompletion = true; c.State = opstate.StateRunning })
+	srv := newWasher(t, &device{}, func(c *opstate.Config) {
+		c.Events = []datatype.EventID{opdef.EventOperationCompletion}
+		c.State = opstate.StateRunning
+	})
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
@@ -207,11 +220,11 @@ func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 				t.Errorf("%s priority %d, matter.js %q", e.Name, got.priority, e.Priority)
 			}
 		}
-		if required, _ := paritytest.Conformance(t, e.Conformance, nil); required && !slices.Contains(newWasher(t, &device{}, nil).MatterEvents(), datatype.EventID(e.ID)) {
+		if required, _ := paritytest.Conformance(t, e.Conformance, nil); required && !slices.Contains(newWasher(t, &device{}, nil).MatterDescribe().Events, datatype.EventID(e.ID)) {
 			t.Errorf("mandatory event %s missing from EventList", e.Name)
 		}
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, ids) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, ids) {
 		t.Errorf("EventList %v, want %v", got, ids)
 	}
 }
@@ -238,10 +251,10 @@ func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 		if !schema.DeviceTypeRequiresServerCluster(tc.dt, tc.cluster) {
 			t.Errorf("%s does not mandate 0x%04X in the snapshot", tc.name, tc.cluster)
 		}
-		build := opstate.NewServer
+		build := opstate.NewOperationalState
 		states := washerStates
 		if tc.cluster == rvcdef.ClusterID {
-			build, states = opstate.NewRvcServer, rvcStates
+			build, states = opstate.NewRvcOperationalState, rvcStates
 		}
 		srv, err := build(opstate.Config{States: states, DeviceType: tc.dt})
 		if err != nil {
@@ -249,7 +262,7 @@ func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 			continue
 		}
 		// <device>.element.ts: Requirement OperationCompletion "M".
-		if !slices.Contains(srv.MatterEvents(), opdef.EventOperationCompletion) {
+		if !slices.Contains(srv.MatterDescribe().Events, opdef.EventOperationCompletion) {
 			t.Errorf("%s: OperationCompletion is mandatory for the device type", tc.name)
 		}
 	}
@@ -299,11 +312,11 @@ func TestParityMatterJS_OperationalStateManufacturerRanges(t *testing.T) {
 		want error
 	}{{0x80, nil}, {0xBF, nil}, {0xC0, opstate.ErrUnknownState}, {0x7F, opstate.ErrUnknownState}} {
 		states := append(slices.Clone(base), opstate.StateEntry{ID: c.id, Label: "mfg"})
-		if _, err := opstate.NewServer(opstate.Config{States: states}); !errors.Is(err, c.want) {
+		if _, err := opstate.NewOperationalState(opstate.Config{States: states}); !errors.Is(err, c.want) {
 			t.Errorf("state 0x%02X: err = %v, want %v", uint8(c.id), err, c.want)
 		}
 	}
-	srv, err := opstate.NewServer(opstate.Config{States: base, State: opstate.StateStopped})
+	srv, err := opstate.NewOperationalState(opstate.Config{States: base, State: opstate.StateStopped})
 	if err != nil {
 		t.Fatal(err)
 	}

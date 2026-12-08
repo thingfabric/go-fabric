@@ -25,7 +25,7 @@ import (
 // (decision 112; R2-P5-apispec-05, F-db021da0-31).
 func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	lc := engineServer(newDevice(100, true), nil)
-	st := core.NewScenesState(nil)
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
 	scenes, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{lc} },
@@ -40,7 +40,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	if err := lc.Handle(lvldef.CmdMoveToLevel, func(context.Context, any) (any, error) { calls++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	run := func(cmd datatype.CommandID, fields any) any {
 		t.Helper()
 		resp, err := scenes.MatterInvoke(ctx, cmd, forCommand(cmd, fields))
@@ -60,7 +60,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	}
 	valid := func() bool {
 		t.Helper()
-		info, _ := scenes.MatterReadFiltered(ctx, 0x0002)
+		info, _ := scenes.MatterRead(ctx, 0x0002)
 		si, _ := info.([]core.SceneInfoStruct)
 		return len(si) == 1 && si[0].CurrentScene == 1 && si[0].SceneValid
 	}
@@ -74,7 +74,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	if !valid() {
 		t.Error("the recalled scene is not the valid current scene")
 	}
-	if _, err := lc.MatterInvoke(context.Background(), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
+	if _, err := lc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 50, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 1 || !valid() {

@@ -73,15 +73,20 @@ func TestResolveSessionFabric_WithResolver_ReturnsCorrectFabric(t *testing.T) {
 	})
 }
 
-func TestResolveSessionFabric_WithResolver_UnknownSession_ReturnsZero(t *testing.T) {
+// TestResolveSessionFabric_WithResolver_UnknownSession_IsUnresolvable pins
+// the low of the F1 read (notes/review/fact-f1-f3.md §2): a wired resolver
+// that does not know the session leaves its fabric unknown,
+// FabricIndexUnresolvable, not 0 — which would read as "PASE before
+// AddNOC".
+func TestResolveSessionFabric_WithResolver_UnknownSession_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{
 			fabricMap: map[datatype.SessionID]uint8{5: 3},
 		})
-		if idx := b.resolveSessionFabric(99); idx != 0 {
-			t.Errorf("unknown sessionID: want 0, got %d", idx)
+		if idx := b.resolveSessionFabric(99); idx != endpointpkg.FabricIndexUnresolvable {
+			t.Errorf("unknown sessionID: want FabricIndexUnresolvable, got %d", idx)
 		}
 	})
 }

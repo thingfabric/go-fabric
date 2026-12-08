@@ -259,10 +259,16 @@ type OTAUpdateAttempts struct {
 	ended []*OTAUpdateAttempt
 }
 
-// NewOTAUpdateAttempts returns an empty set on clk; nil is [clock.System],
-// as for the zero value, an empty set on the system clock.
-func NewOTAUpdateAttempts(clk clock.Clock) *OTAUpdateAttempts {
-	return &OTAUpdateAttempts{clock: clock.Or(clk)}
+// OTAUpdateAttemptsConfig is an [OTAUpdateAttempts] set's configuration.
+type OTAUpdateAttemptsConfig struct {
+	// Clock is the clock the attempts are timed on; nil is [clock.System].
+	Clock clock.Clock
+}
+
+// NewOTAUpdateAttempts returns an empty set on cfg.Clock; the zero value
+// is an empty set on the system clock too.
+func NewOTAUpdateAttempts(cfg OTAUpdateAttemptsConfig) (*OTAUpdateAttempts, error) {
+	return &OTAUpdateAttempts{clock: clock.Or(cfg.Clock)}, nil
 }
 
 // otaAttemptsPerFabric is the share of running attempts one fabric's

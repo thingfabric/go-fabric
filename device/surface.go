@@ -5,6 +5,7 @@ package device
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"math/bits"
@@ -63,7 +64,7 @@ func (d *Device) effective() surface.Surface {
 // once the hooks are installed. With the zero-value policies every
 // candidate is kept and the servers are the ones the device layer has
 // always built.
-func compose(t *Type, s *settings, opts Options) ([]contract.ClusterServer, surface.Report, error) {
+func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contract.ClusterServer, surface.Report, error) {
 	policies := opts.Surface
 	rep := policies.Report()
 	candidates := candidatesOf(t, s, endpoint.RenderSourceKey(opts.StableKey))
@@ -95,7 +96,7 @@ func compose(t *Type, s *settings, opts Options) ([]contract.ClusterServer, surf
 		}
 		srv, ok := s.servers[r.ID]
 		if !ok {
-			if srv, err = defaultServer(t, r, s, sibling); err != nil {
+			if srv, err = defaultServer(ctx, t, r, s, sibling); err != nil {
 				return nil, rep, err
 			}
 		}

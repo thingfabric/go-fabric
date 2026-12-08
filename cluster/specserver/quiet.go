@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -82,6 +83,8 @@ func (s *Server) MarkQuietChanged(attrID datatype.AttributeID) error {
 // collects for this server (a [Tx]'s): the change listeners learn of the
 // change when the host set commits, and the throttle runs after them
 // ([Tx.MarkQuietChanged]).
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
 		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)
@@ -90,7 +93,7 @@ func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) 
 	if qa == nil {
 		return fmt.Errorf("%w: %s attribute 0x%04X is not quieter; report it with MarkChanged", ErrNotReportable, s.def.Name, attrID)
 	}
-	v, _ := s.MatterRead(attrID)
+	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	s.mu.Lock()
 	wasNull := qa.null
 	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true
@@ -116,11 +119,16 @@ func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) 
 	return nil
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: every quieter
+// MatterClose implements [contract.Lifecycle]: every quieter
 // attribute's deferred report is disarmed and dropped, unreported. The
 // server stays usable; the next change reports as before.
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	for _, qa := range s.quiet {
 		qa.q.Stop()
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }

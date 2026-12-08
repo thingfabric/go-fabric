@@ -71,7 +71,7 @@ func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRi
 	if _, err := adapter.ProcessSigma3(sigma3); err != nil {
 		t.Fatalf("ProcessSigma3: %v", err)
 	}
-	snap := bridgeseam.CaseResponder(adapter)
+	snap := bridgeseam.AdapterOf(adapter).Responder()
 	if snap == nil {
 		t.Fatal("no responder")
 	}

@@ -42,20 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-)
-
-// Optional names the optional elements a host serves.
-type Optional uint32
-
-// Optional elements (all conformance "O").
-const (
-	// OptionalInPlaceIndicator serves InPlaceIndicator.
-	OptionalInPlaceIndicator Optional = 1 << iota
-	// OptionalLastChangedTime serves LastChangedTime, writable "RW VO".
-	OptionalLastChangedTime
-	// OptionalResetCondition accepts ResetCondition; it needs
-	// Config.Resetter.
-	OptionalResetCondition
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // State is the cluster's changing state.
@@ -87,15 +74,21 @@ type LastChangedTimeWriter interface {
 // Config carries the construction parameters.
 type Config struct {
 	Features hepa.Feature
-	Optional Optional
+	// Attributes lists the optional attributes the server serves:
+	// InPlaceIndicator and LastChangedTime (writable "RW VO"); every other
+	// id is ignored.
+	Attributes []datatype.AttributeID
+	// Commands lists the optional commands the server accepts:
+	// ResetCondition, which needs a Resetter; every other id is ignored.
+	Commands []datatype.CommandID
 	// DegradationDirection is fixed (quality "F"); served with CON.
 	DegradationDirection hepa.DegradationDirectionEnum
 	// ReplacementProducts is fixed; served with REP, at most five.
 	ReplacementProducts []hepa.ReplacementProductStruct
 	// Initial is the state the server starts with.
 	Initial State
-	// Resetter carries out ResetCondition; required with
-	// OptionalResetCondition.
+	// Resetter carries out ResetCondition; required when Commands lists
+	// it.
 	Resetter Resetter
 	// LastChangedTimeWriter, optional, is told about a controller's write.
 	LastChangedTimeWriter LastChangedTimeWriter
@@ -106,7 +99,7 @@ type Config struct {
 
 // Configuration errors.
 var (
-	ErrNoResetter   = errors.New("filter: OptionalResetCondition needs a Resetter")
+	ErrNoResetter   = errors.New("filter: ResetCondition needs a Resetter")
 	ErrInvalidValue = errors.New("filter: value outside the cluster's model")
 )
 
@@ -139,14 +132,9 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
 // NewHepaFilterMonitoring builds a HepaFilterMonitoring (0x0071) server.
@@ -160,13 +148,14 @@ func NewActivatedCarbonFilterMonitoring(cfg Config) (*Server, error) {
 
 func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 	opts := specserver.Selection{Features: uint32(cfg.Features)}
-	if cfg.Optional&OptionalInPlaceIndicator != 0 {
+	if slices.Contains(cfg.Attributes, hepa.AttrInPlaceIndicator) {
 		opts.Attributes = append(opts.Attributes, hepa.AttrInPlaceIndicator)
 	}
-	if cfg.Optional&OptionalLastChangedTime != 0 {
+	if slices.Contains(cfg.Attributes, hepa.AttrLastChangedTime) {
 		opts.Attributes = append(opts.Attributes, hepa.AttrLastChangedTime)
 	}
-	if cfg.Optional&OptionalResetCondition != 0 {
+	reset := slices.Contains(cfg.Commands, hepa.CmdResetCondition)
+	if reset {
 		if cfg.Resetter == nil {
 			return nil, ErrNoResetter
 		}
@@ -177,7 +166,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		sc.Sink = lastChangedSink{cfg.LastChangedTimeWriter}
 	}
 	s := &Server{cfg: cfg}
-	if cfg.Optional&OptionalResetCondition != 0 {
+	if reset {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
 	}
 	srv, err := specserver.New(def, opts, sc)
@@ -305,23 +294,21 @@ func (s *Server) setState(origin contract.Origin, st State, extra map[datatype.A
 	s.mu.Lock()
 	s.last = st
 	s.mu.Unlock()
-	return s.srv.SetAttributesFrom(origin, values)
+	return s.srv.SetAttributesFrom(origin, specbase.Values(values))
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a LastChangedTime write, the one writable attribute;
 // the definition answers every other write and every value outside the
 // nullable epoch-s range.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // lastChangedSink hands a controller's LastChangedTime write to the host.
@@ -411,3 +398,13 @@ func (s *Server) MatterTimeChanged() {}
 // LastChangedTime as it was, as connectedhomeip does when
 // GetClock_RealTimeMS fails (:379-384).
 func (s *Server) RequiresMatterTime() bool { return false }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
+// would not otherwise find (decision A35).
+func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Server wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

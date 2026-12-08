@@ -273,11 +273,11 @@ func (s *ColorControlServer) OnAttributeReport(cb func(change contract.Change)) 
 	return s.changes.OnAttributeReport(cb)
 }
 
-// MatterSelfReportedAttributes implements
-// [contract.SelfReportedAttributeLister]: every attribute the server
+// The description's SelfReported implements
+// [contract.ClusterDescription]: every attribute the server
 // changes is reported by the server — the "Q" ones, RemainingTime, the
 // colour modes where the server has more than one, and the colour loop's.
-func (s *ColorControlServer) MatterSelfReportedAttributes() []datatype.AttributeID {
+func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 	ids := append(slices.Clone(quietAttributes), ccdef.AttrRemainingTime)
 	modes := 0
 	for _, m := range []ccdef.EnhancedColorModeEnum{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {
@@ -299,17 +299,22 @@ func (s *ColorControlServer) MatterSelfReportedAttributes() []datatype.Attribute
 	return out
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: a transition stops
+// MatterClose implements [contract.Lifecycle]: a transition stops
 // where it is, without a report (matter.js ColorControlServer
 // [Symbol.asyncDispose]), and a report a quieter holds back is dropped
 // with its timer, so no timer of the server outlives it, as LevelControl's
-// MatterQuiesce drops its own (R2-P6-fsm-1403). The quieters stay usable.
-func (s *ColorControlServer) MatterQuiesce() {
+// MatterClose drops its own (R2-P6-fsm-1403). The quieters stay usable.
+func (s *ColorControlServer) MatterClose(ctx context.Context) error {
 	s.engine.StopAll()
 	for _, q := range s.quiet {
 		q.Stop()
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: ColorControlServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*ColorControlServer) MatterStart(context.Context) error { return nil }
 
 // executes is matter.js #optionsAllowExecution.
 func (s *ColorControlServer) executes(mask, override uint8) bool {

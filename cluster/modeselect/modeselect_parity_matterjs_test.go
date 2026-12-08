@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -18,7 +20,7 @@ import (
 // it serves (none, DEPONOFF clear).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, modeselect.NewServer(modeselect.Config{Source: coffeeSource()}), msdef.Definition, 0)
+	spectest.CheckServer(t, mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()})), msdef.Definition, 0)
 }
 
 // TestBoundsMatchTheDefinition pins Description's encode-time bound to the
@@ -33,8 +35,8 @@ func TestBoundsMatchTheDefinition(t *testing.T) {
 		}
 		return a.Constraint.Max.Int
 	}
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	v, _ := srv.MatterRead(msdef.AttrDescription)
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrDescription)
 	if got, ok := v.(tlv.BoundedString); !ok || int64(got.MaxBytes) != maxOf("Description") {
 		t.Errorf("Description = %#v, want the bound %d", v, maxOf("Description"))
 	}
@@ -45,8 +47,8 @@ func TestBoundsMatchTheDefinition(t *testing.T) {
 func TestChangeToModeTakesTheGeneratedRequest(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	if _, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatalf("ChangeToMode: %v", err)
 	}
 	if len(src.changed) != 1 || src.changed[0] != 1 {

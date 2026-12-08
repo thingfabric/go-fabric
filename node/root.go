@@ -22,14 +22,11 @@ import (
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
-	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/attestation"
-	"thingfabric.dev/go-fabric/store"
 )
 
 // Device types of the two system endpoints.
@@ -57,43 +54,52 @@ func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
 // RootClusters is endpoint 0's server set: matter.js's root endpoint
 // composition (ServerNode.ts:274-309) as the reference daemon builds it
 // (examples/reference-bridge/wiring.go:93-299 at b4ea1f96^, buildRootClusters, and
-// root_optional.go). The fields are the servers a host may need a hook
-// on; [RootClusters.Servers] is the mounted set in mount order.
+// root_optional.go). The fields are the servers a host may read or add a
+// callback to ([Node.Root]).
+// [RootClusters.Servers] is the mounted set in mount order.
 type RootClusters struct {
-	BasicInformation           *mattercore.BasicInformation
-	AccessControl              *mattercore.AccessControl
-	GeneralCommissioning       *mattercore.GeneralCommissioning
-	AdministratorCommissioning *mattercore.AdministratorCommissioning
+	BasicInformation           *BasicInformationServer
+	AccessControl              *AccessControlServer
+	GeneralCommissioning       *GeneralCommissioningServer
+	AdministratorCommissioning *AdministratorCommissioningServer
 	// NetworkCommissioning is the Ethernet server; nil when
 	// [Network].WiFi has a Driver.
-	NetworkCommissioning *mattercore.NetworkCommissioning
+	NetworkCommissioning *NetworkCommissioningServer
 	// WiFiNetworkCommissioning is the Wi-Fi server, nil unless
 	// [Network].WiFi has a Driver.
-	WiFiNetworkCommissioning *mattercore.WiFiNetworkCommissioning
-	GeneralDiagnostics       *mattercore.GeneralDiagnostics
-	DiagnosticLogs           *mattercore.DiagnosticLogs
-	// TimeSynchronization is nil when [Config].TimeSynchronization.Off
-	// is set.
-	TimeSynchronization    *mattercore.TimeSynchronization
-	OperationalCredentials *mattercore.OperationalCredentials
-	GroupKeyManagement     *mattercore.GroupKeyManagement
-	Groupcast              *mattercore.Groupcast
-	Descriptor             *mattercore.Descriptor
+	WiFiNetworkCommissioning *WiFiNetworkCommissioningServer
+	GeneralDiagnostics       *GeneralDiagnosticsServer
+	DiagnosticLogs           *DiagnosticLogsServer
+	// TimeSynchronization is nil with [TimeSynchronizationOff].
+	TimeSynchronization    *TimeSynchronizationServer
+	OperationalCredentials *OperationalCredentialsServer
+	GroupKeyManagement     *GroupKeyManagementServer
+	Groupcast              *GroupcastServer
+	Descriptor             *DescriptorServer
 	// OTARequestor is nil unless [Config].OTA is set.
-	OTARequestor *mattercore.OTASoftwareUpdateRequestor
+	OTARequestor *OTARequestorServer
 	// WiFiNetworkDiagnostics is nil unless [Network].WiFi has a Reporter.
-	WiFiNetworkDiagnostics *mattercore.WiFiNetworkDiagnostics
+	WiFiNetworkDiagnostics *WiFiNetworkDiagnosticsServer
 	// PowerSourceConfiguration lists the node's PowerSource endpoints;
 	// it starts empty, for the host to fill once the topology exists.
-	PowerSourceConfiguration *mattercore.PowerSourceConfiguration
+	PowerSourceConfiguration *PowerSourceConfigurationServer
 	// ICDManagement is nil unless [Config].ICD is set.
-	ICDManagement *mattercore.ICDManagement
+	ICDManagement *ICDManagementServer
 	// TLSCertificateManagement and TLSClientManagement are nil unless
 	// [Config].TLS is set.
-	TLSCertificateManagement *tls.CertificateManagement
-	TLSClientManagement      *tls.ClientManagement
+	TLSCertificateManagement *TLSCertificateManagementServer
+	TLSClientManagement      *TLSClientManagementServer
 
 	servers []contract.ClusterServer
+	// failSafe is the control of GeneralCommissioning's fail-safe, which
+	// the node's role received at construction (failSafeRole): the
+	// expiries, the PASE arm and the terms reset are the node's, no
+	// method of a server a host reaches.
+	failSafe *mattercore.FailSafeControl
+	// fabrics is the node's count of its fabrics (fabricCountCache),
+	// AdministratorCommissioning's FabricCounter, shared with the
+	// commissioning window and the bridge.
+	fabrics *fabricCountCache
 	// bootReason is the GeneralDiagnostics BootReason of this start
 	// (startBootReason).
 	bootReason uint8
@@ -108,7 +114,7 @@ type RootClusters struct {
 // (OtaSoftwareUpdateRequestorServer.ts:153-155 at db91886c); the node has
 // the record and states it. A record that cannot be read is logged and
 // leaves the configured value.
-func startBootReason(ctx context.Context, d rootDeps, basicInfo *mattercore.BasicInformation) uint8 {
+func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer) uint8 {
 	if d.cfg.OTA == nil || d.st == nil {
 		return d.bootReason
 	}
@@ -131,7 +137,7 @@ type rootDeps struct {
 	cfg        *Config
 	logger     *slog.Logger
 	bootReason uint8
-	st         store.Port
+	st         StorePort
 	groups     *groups.Manager
 	connector  mattercore.OtaProviderConnector
 	// wifiDriver is [Network].WiFi's Driver as the node hands it to the
@@ -158,7 +164,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	pd := cfg.ProductDescription
 	r := &RootClusters{}
 
-	basicInfo, err := mattercore.NewBasicInformation(mattercore.Config{
+	basicInfo, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{
 		VendorName:         bi.VendorName,
 		VendorID:           pd.VendorID,
 		ProductName:        bi.ProductName,
@@ -180,36 +186,23 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	// TESTING ONLY (internal/nodeseam.UseSpecificationVersion); 0, every
 	// release node's value, leaves the server's own.
-	coreseam.SetSpecificationVersion(basicInfo, cfg.specificationVersion)
+	setSpecificationVersion(basicInfo, cfg.specificationVersion)
 	r.BasicInformation = basicInfo
 
 	r.bootReason = startBootReason(ctx, d, basicInfo)
-	// RebootCount and the operational time carry over from the previous
-	// boots (wiring.go:118-128 at b4ea1f96^).
-	if f := cfg.GeneralDiagnosticsFeatures; f != nil {
-		r.GeneralDiagnostics = mattercore.NewGeneralDiagnosticsWith(r.bootReason, *f)
-	} else {
-		r.GeneralDiagnostics = mattercore.NewGeneralDiagnostics(r.bootReason)
-	}
-	r.GeneralDiagnostics.SetClock(d.cfg.Clock)
-	r.GeneralDiagnostics.SetLogger(d.logger)
-	r.GeneralDiagnostics.SetInterfaceCheckInterval(cfg.Network.interfaceCheck())
-	r.GeneralDiagnostics.SetFaultSource(cfg.Faults) // nil serves no fault list
-	reboots, err := countBoot(ctx, d.st)
-	if err != nil {
+	if r.GeneralDiagnostics, err = d.generalDiagnostics(ctx, cfg, r.bootReason); err != nil {
 		return nil, fmt.Errorf("general diagnostics: %w", err)
 	}
-	opTime, err := loadOperationalTime(ctx, d.st)
-	if err != nil {
-		return nil, fmt.Errorf("general diagnostics: %w", err)
-	}
-	r.GeneralDiagnostics.SetPersistedCounters(reboots, 0)
-	r.GeneralDiagnostics.SetPersistedOperationalTime(opTime)
 
-	if r.GeneralCommissioning, err = newGeneralCommissioning(ctx, d); err != nil {
+	// The node plays the fail-safe's role (failSafeRole): the start, the
+	// commit and the rollback of a fail-safe context, given to the server at
+	// construction, never replaced.
+	role := &failSafeRole{participants: d.onFailSafeExpired, without: cfg.withoutFailSafeHooks}
+	if r.GeneralCommissioning, err = newGeneralCommissioning(ctx, d, role); err != nil {
 		return nil, err
 	}
 	generalCom := r.GeneralCommissioning
+	r.failSafe = role.ctl
 
 	supportedFabrics := cfg.Limits.SupportedFabrics
 	if supportedFabrics == 0 {
@@ -221,26 +214,23 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		// The CASE identity is rebuilt from the freshly written fabric
 		// (wiring.go:166-170 at b4ea1f96^).
 		OnFabricInstalled: d.onFabricInstalled,
-		FailSafe:          generalCom.FailSafeFabric,
-		// A successful AddNOC re-arms the fail-safe onto its fabric, Matter
+		// The fail-safe's control: the commands' check of the window, and
+		// a successful AddNOC re-arms the fail-safe onto its fabric, Matter
 		// §11.18.6.16 (wiring.go:172-178 at b4ea1f96^).
-		RearmFailSafeForFabric: generalCom.SetCurrentFabric,
+		FailSafe: role.ctl,
 	}
 	if err := withAttestation(cfg, &opcredsCfg); err != nil {
 		return nil, err
 	}
-	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(d.st, opcredsCfg) //nolint:contextcheck // the constructor takes no context; it reads the store once
+	opcredsCfg.Store = d.st
+	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(opcredsCfg) //nolint:contextcheck // the constructor takes no context; it reads the store once
 	if err != nil {
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
-	opCreds := r.OperationalCredentials
-
-	without := cfg.withoutFailSafeHooks
-	expired := wireFailSafeHooks(generalCom, opCreds, d.onFailSafeExpired, without)
 
 	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
 	if cfg.OTA != nil {
-		r.OTARequestor, err = buildOtaRequestor(cfg, d.connector, basicInfo)
+		r.OTARequestor, err = buildOtaRequestor(cfg, d.st, d.connector, basicInfo)
 		if err != nil {
 			return nil, fmt.Errorf("ota requestor: %w", err)
 		}
@@ -263,12 +253,12 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 
 	// The limits are given at construction and judged there: one outside
 	// its range fails New (review II, R4-api-4157).
-	r.AccessControl, err = mattercore.NewAccessControlWith(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl()})
+	r.AccessControl, err = mattercore.NewAccessControl(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl(), Logger: d.logger})
 	if err != nil {
 		return nil, fmt.Errorf("access control: %w", err)
 	}
-	r.AccessControl.SetLogger(d.logger)
-	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(d.st, mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
+	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
+		Store:                 d.st,
 		MaxGroupsPerFabric:    cfg.Limits.MaxGroupsPerFabric,
 		MaxGroupKeysPerFabric: cfg.Limits.MaxGroupKeysPerFabric,
 		Groups:                d.groups,
@@ -285,53 +275,43 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("groupcast: %w", err)
 	}
-	r.Descriptor, err = mattercore.NewDescriptor(deviceTypes, nil, nil, nil)
+	r.Descriptor, err = mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes})
 	if err != nil {
 		return nil, fmt.Errorf("root descriptor: %w", err)
 	}
-	r.AdministratorCommissioning = mattercore.NewAdministratorCommissioningWith(mattercore.AdministratorCommissioningConfig{BasicCommissioning: cfg.Commissioning.BasicCommissioning})
+	// The node's count of its fabrics, shared by AdministratorCommissioning,
+	// the commissioning window and the bridge (wireCommissioningWindow).
+	r.fabrics = &fabricCountCache{
+		list: func(ctx context.Context) (int, error) {
+			recs, err := d.st.ListFabrics(ctx)
+			return len(recs), err
+		},
+		armed: generalCom.FailSafeArmed,
+	}
+	if r.AdministratorCommissioning, err = mattercore.NewAdministratorCommissioning(mattercore.AdministratorCommissioningConfig{
+		BasicCommissioning: cfg.Commissioning.BasicCommissioning,
+		FailSafeArmed:      generalCom.FailSafeArmed,
+		VendorIDResolver: func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
+			rec, err := d.st.GetFabric(ctx, fabricIndex)
+			if err != nil {
+				return 0
+			}
+			return rec.VendorID
+		},
+		FabricCounter: r.fabrics.count,
+	}); err != nil {
+		return nil, fmt.Errorf("administrator commissioning: %w", err)
+	}
 	if r.TimeSynchronization, err = d.timeSynchronization(cfg, r.GeneralDiagnostics); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
 		return nil, err
 	}
-	r.DiagnosticLogs = mattercore.NewDiagnosticLogs()
-	r.DiagnosticLogs.SetClock(cfg.Clock)
+	if r.DiagnosticLogs, err = mattercore.NewDiagnosticLogs(mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger}); err != nil {
+		return nil, fmt.Errorf("diagnostic logs: %w", err)
+	}
 	r.wireLogsUTC()
-	var netComm contract.ClusterServer
-	if drv := d.wifiDriver; drv != nil {
-		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{ //nolint:contextcheck // the constructor takes no context; it reads the store once
-			Driver: drv, OnConnected: d.onWiFiConnected, FailSafe: generalCom.FailSafeFabric,
-			// The committed network survives a restart, as chip's driver
-			// keeps it (NetworkCommissioningWiFiDriver.cpp:135-167);
-			// Node.Start reconnects to it.
-			Store: d.st, Logger: d.logger, Clock: cfg.Clock,
-			SetBreadcrumb: func(v uint64) {
-				_ = generalCom.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
-			},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("wi-fi network commissioning: %w", err)
-		}
-		wifiNC := r.WiFiNetworkCommissioning
-		// The network list is committed with the commissioning and reverted
-		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014).
-		generalCom.SetOnFailSafeExpiry(func(ctx context.Context, e mattercore.FailSafeExpiry) {
-			expired(ctx, expiredFabric(e))
-			wifiNC.OnFailSafeExpired()
-		})
-		complete = func(ctx context.Context, fi datatype.FabricIndex) {
-			wifiNC.OnCommissioningComplete(ctx)
-			commissioned(ctx, fi)
-		}
-		// The network list is stored before the fabric row is committed,
-		// and written back when that commit fails (review II,
-		// R2-P2-store-01).
-		if !without.has(failSafeHookCommit) {
-			generalCom.SetFailSafeCommit(wifiFailSafeCommit(opCreds, wifiNC))
-		}
-		netComm = wifiNC
-	} else {
-		r.NetworkCommissioning = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{})
-		netComm = r.NetworkCommissioning
+	netComm, complete, err := d.networkCommissioning(ctx, cfg, r, role, complete)
+	if err != nil {
+		return nil, err
 	}
 	// The facade's callback is the server's first: generalCom is not yet
 	// reachable by a host ([Node.Root] hands it out after New), so every
@@ -364,7 +344,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("root labels and diagnostics: %w", err)
 	}
-	r.PowerSourceConfiguration, err = mattercore.NewPowerSourceConfiguration(nil)
+	r.PowerSourceConfiguration, err = mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("root power source configuration: %w", err)
 	}
@@ -384,7 +364,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		servers = append(servers, r.TimeSynchronization)
 	}
 	servers = append(servers,
-		opCreds,
+		r.OperationalCredentials,
 		r.GroupKeyManagement,
 		r.Groupcast,
 		r.Descriptor,
@@ -416,12 +396,12 @@ func (r *RootClusters) configured() []contract.ClusterServer {
 }
 
 // withAttestation puts the attestation material into opcredsCfg: with
-// Attestation.Provider a provider the server calls on the commissioner's
+// an AttestationProvider a provider the server calls on the commissioner's
 // first ask, never here (OperationalCredentialsServer.ts:560-572), else the
 // configured or test material; a host's chain is checked against the
 // product description either way (checkProduct).
 func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
-	if provider := cfg.Attestation.Provider; provider != nil {
+	if provider, ok := cfg.Attestation.(AttestationProvider); ok {
 		opcredsCfg.AttestationProvider = func(ctx context.Context) (mattercore.OpcredsAttestation, error) {
 			chain, cd, err := provider(ctx)
 			if err != nil {
@@ -434,10 +414,11 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 		}
 		return nil
 	}
-	if err := checkProduct(cfg, cfg.Attestation.Chain); err != nil {
+	material, _ := cfg.Attestation.(AttestationMaterial) // nil after resolveAttestation is the test material
+	if err := checkProduct(cfg, material.Chain); err != nil {
 		return fmt.Errorf("node: attestation chain: %w", err)
 	}
-	m, err := attestationMaterialOf(cfg, cfg.Attestation.Chain, cfg.Attestation.CertificationDeclaration)
+	m, err := attestationMaterialOf(cfg, material.Chain, material.CertificationDeclaration)
 	if err != nil {
 		return err
 	}
@@ -446,10 +427,10 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 	return nil
 }
 
-// checkProduct holds a host's chain — Attestation.Chain at New, the one
-// Attestation.Provider returns on the commissioner's ask — to the product
-// description, as resolveAttestation holds the one Attestation.Files
-// loads: matter.js validates every certification against the product,
+// checkProduct holds a host's chain — AttestationMaterial.Chain at New,
+// the one an AttestationProvider returns on the commissioner's ask — to
+// the product description, as resolveAttestation holds the one
+// AttestationFromFiles loads: matter.js validates every certification against the product,
 // whether configured or supplied by a function (DeviceCertification.ts:45,
 // :76-77 at db021da0). A nil chain is the test chain built for the
 // product, and a product description without ids checks nothing.
@@ -489,8 +470,8 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 // and Gregorian), UnitLocalization,
 // SoftwareDiagnostics (the Go heap), the host's WiFiNetworkDiagnostics when
 // it has one, and EthernetNetworkDiagnostics (every value null).
-func buildRootOptional(ctx context.Context, st store.Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
-	timeFormatCfg *TimeFormatConfig, wifi *mattercore.WiFiNetworkDiagnostics,
+func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
+	timeFormatCfg *TimeFormatConfig, wifi *WiFiNetworkDiagnosticsServer,
 ) ([]contract.ClusterServer, error) {
 	fixedLabel, userLabel, err := buildLabels(ctx, st, logger, rootUserLabelsKey, fixed)
 	if err != nil {
@@ -534,8 +515,8 @@ func buildRootOptional(ctx context.Context, st store.Settings, logger *slog.Logg
 
 // buildLabels constructs one endpoint's FixedLabel and UserLabel, the
 // latter restored from and persisted under key (root_optional.go:93-127 at b4ea1f96^).
-func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
-	fixedLabel, err = mattercore.NewFixedLabel(fixed)
+func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
+	fixedLabel, err = mattercore.NewFixedLabel(mattercore.FixedLabelConfig{Labels: fixed})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -576,11 +557,8 @@ func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, ke
 // Descriptor, FixedLabel ("role" "aggregator"), UserLabel and the host's
 // extra servers (wiring.go:332-345 at b4ea1f96^). Identify counts down on clk, the
 // node's clock.
-func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slog.Logger, extra []contract.ClusterServer, clk clock.Clock) ([]contract.ClusterServer, error) {
-	descriptor, err := mattercore.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}},
-		nil, nil, nil,
-	)
+func buildAggregatorClusters(ctx context.Context, st Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk Clock) ([]contract.ClusterServer, error) {
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}}})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator descriptor: %w", err)
 	}
@@ -590,8 +568,10 @@ func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slo
 	if err != nil {
 		return nil, fmt.Errorf("aggregator labels: %w", err)
 	}
-	identify := mattercore.NewIdentify()
-	identify.SetClock(clk)
+	identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: ident.Type, Handler: ident.Handler, Clock: clk})
+	if err != nil {
+		return nil, fmt.Errorf("aggregator identify: %w", err)
+	}
 	// The host's servers, and the CommissionerControl the node mounts,
 	// under the root's rule: a cluster the Aggregator serves already is
 	// refused (review II, R2-P6-api-2408).
@@ -615,8 +595,8 @@ func withRootServers(servers, extra []contract.ClusterServer) ([]contract.Cluste
 // per cluster.
 func withHostServers(servers, extra []contract.ClusterServer, where, field string) ([]contract.ClusterServer, error) {
 	for _, srv := range extra {
-		id := srv.MatterClusterID()
-		if slices.ContainsFunc(servers, func(s contract.ClusterServer) bool { return s.MatterClusterID() == id }) {
+		id := srv.MatterDescribe().ID
+		if slices.ContainsFunc(servers, func(s contract.ClusterServer) bool { return s.MatterDescribe().ID == id }) {
 			return nil, fmt.Errorf("node: %s: %s names cluster 0x%04x, which the %s serves already", where, field, id, where)
 		}
 		servers = append(servers, srv)
@@ -631,7 +611,7 @@ func clusterIDsOf(servers []contract.ClusterServer) func() []datatype.ClusterID 
 		ids := make([]datatype.ClusterID, 0, len(servers))
 		seen := make(map[datatype.ClusterID]struct{}, len(servers))
 		for _, srv := range servers {
-			id := srv.MatterClusterID()
+			id := srv.MatterDescribe().ID
 			if _, dup := seen[id]; dup {
 				continue
 			}
@@ -696,24 +676,89 @@ func (unknownEthernet) FullDuplex() (duplex, ok bool)           { return false, 
 func (unknownEthernet) CarrierDetect() (carrier, ok bool)       { return false, false }
 func (unknownEthernet) TimeSinceReset() (uint64, bool)          { return 0, false }
 
+// networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
+// server over the host's driver, whose network list the fail-safe role
+// commits and reverts and which hears the commissioning's completion
+// before complete, or the Ethernet server.
+func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *RootClusters, role *failSafeRole, complete func(context.Context, datatype.FabricIndex)) (contract.ClusterServer, func(context.Context, datatype.FabricIndex), error) {
+	var err error
+	generalCom := r.GeneralCommissioning
+	commissioned := complete
+	if drv := d.wifiDriver; drv != nil {
+		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{ //nolint:contextcheck // the constructor takes no context; it reads the store once
+			Driver: drv, OnConnected: d.onWiFiConnected, FailSafe: generalCom.FailSafeFabric,
+			// The committed network survives a restart, as chip's driver
+			// keeps it (NetworkCommissioningWiFiDriver.cpp:135-167);
+			// Node.Start reconnects to it.
+			Store: d.st, Logger: d.logger, Clock: cfg.Clock,
+			SetBreadcrumb: func(v uint64) {
+				_, _ = generalCom.MatterWrite(context.WithoutCancel(ctx), gencommdef.AttrBreadcrumb, v)
+			},
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("wi-fi network commissioning: %w", err)
+		}
+		wifiNC := r.WiFiNetworkCommissioning
+		// The network list is committed with the commissioning and reverted
+		// with the failsafe (NetworkCommissioningCluster.cpp:984-1014): the
+		// role commits and reverts it (failSafeRole).
+		role.wifi = wifiNC
+		complete = func(ctx context.Context, fi datatype.FabricIndex) {
+			wifiNC.OnCommissioningComplete(ctx)
+			commissioned(ctx, fi)
+		}
+		return wifiNC, complete, nil
+	}
+	if r.NetworkCommissioning, err = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}); err != nil {
+		return nil, nil, fmt.Errorf("network commissioning: %w", err)
+	}
+	return r.NetworkCommissioning, complete, nil
+}
+
+// generalDiagnostics builds the root GeneralDiagnostics. RebootCount and
+// the operational time carry over from the previous boots
+// (wiring.go:118-128 at b4ea1f96^).
+func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8) (*GeneralDiagnosticsServer, error) {
+	gd, err := mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
+		BootReason: bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
+	})
+	if err != nil {
+		return nil, err
+	}
+	gd.SetInterfaceCheckInterval(cfg.Network.interfaceCheck())
+	gd.SetFaultSource(cfg.Faults) // nil serves no fault list
+	reboots, err := countBoot(ctx, d.st)
+	if err != nil {
+		return nil, err
+	}
+	opTime, err := loadOperationalTime(ctx, d.st)
+	if err != nil {
+		return nil, err
+	}
+	gd.SetPersistedCounters(reboots, 0)
+	gd.SetPersistedOperationalTime(opTime)
+	return gd, nil
+}
+
 // timeSynchronization builds the root TimeSynchronization: without
-// features, or with [Config].TimeSynchronization.Config's on the node's store;
-// nil with TimeSynchronization.Off.
+// features, or with [TimeSynchronizationFeatures]' on the node's store;
+// nil with [TimeSynchronizationOff].
 // GeneralDiagnostics takes its UTC clock.
-func (d rootDeps) timeSynchronization(cfg *Config, gd *mattercore.GeneralDiagnostics) (*mattercore.TimeSynchronization, error) {
-	if cfg.TimeSynchronization.Off {
+func (d rootDeps) timeSynchronization(cfg *Config, gd *GeneralDiagnosticsServer) (*TimeSynchronizationServer, error) {
+	off, tc := timeSynchronizationOf(cfg.TimeSynchronization)
+	if off {
 		return nil, nil
 	}
-	ts := mattercore.NewTimeSynchronization()
-	if tc := cfg.TimeSynchronization.Config; tc != nil {
-		c := *tc
+	c := mattercore.TimeSynchronizationConfig{}
+	if tc != nil {
+		c = *tc
 		c.Store, c.Logger = d.st, cmp.Or(c.Logger, d.logger)
-		var err error
-		if ts, err = mattercore.NewTimeSynchronizationWith(c); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
-			return nil, fmt.Errorf("time synchronization: %w", err)
-		}
 	}
-	ts.SetClock(cfg.Clock)
+	c.Clock = cfg.Clock
+	ts, err := mattercore.NewTimeSynchronization(c)
+	if err != nil {
+		return nil, fmt.Errorf("time synchronization: %w", err)
+	}
 	gd.SetUTCClock(ts.UTC)
 	return ts, nil
 }
@@ -728,7 +773,7 @@ func (r *RootClusters) wireLogsUTC() {
 
 // buildWiFiDiagnostics is the root's WiFiNetworkDiagnostics server of
 // [Network].WiFi; nil without one.
-func buildWiFiDiagnostics(wifi *WiFi) (*mattercore.WiFiNetworkDiagnostics, error) {
+func buildWiFiDiagnostics(wifi *WiFi) (*WiFiNetworkDiagnosticsServer, error) {
 	if wifi == nil || wifi.Reporter == nil {
 		return nil, nil //nolint:nilnil // no Wi-Fi interface, no server
 	}
@@ -744,7 +789,7 @@ func buildWiFiDiagnostics(wifi *WiFi) (*mattercore.WiFiNetworkDiagnostics, error
 // newGeneralCommissioning builds the root's GeneralCommissioning server
 // and restores the committed terms-and-conditions acceptance from the
 // node's store ([Commissioning].TermsAndConditions).
-func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.GeneralCommissioning, error) {
+func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole) (*GeneralCommissioningServer, error) {
 	cfg := d.cfg
 	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{
 		Logger:                       d.logger,
@@ -753,11 +798,12 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.Gener
 		TermsAndConditions:           cfg.Commissioning.TermsAndConditions.core(),
 		Settings:                     d.st,
 		Clock:                        cfg.Clock,
+		FailSafeContext:              role,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("general commissioning: %w", err)
 	}
-	if err := gc.RestoreTermsAcceptance(ctx); err != nil {
+	if err := role.ctl.RestoreTermsAcceptance(ctx); err != nil {
 		// A malformed stored acceptance reads as none: the commissioner
 		// acknowledges the terms again (TCAcknowledgementsRequired true);
 		// the node starts.
@@ -766,33 +812,75 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.Gener
 	return gc, nil
 }
 
-// wireFailSafeHooks wires the fail-safe hooks between the two clusters
-// (wiring.go:184-200 at b4ea1f96^) but those without names, and returns
-// the expiry handler it installed, which a Wi-Fi node extends. A fresh
-// fail-safe context starts before its arm is recorded, so an arm from a
-// fabric whose earlier rollback it lands arms nothing (review II,
-// R2-P2-dr-noc-04). CommissioningComplete commits the fabric row the
-// fail-safe's NOC command wrote, as its last store write (owner decision
-// 36); a Wi-Fi node stores its network list before it (buildRoot). The
-// topology's fail-safe participants revert after the root's own rollback
-// (failsafe.go).
-func wireFailSafeHooks(generalCom *mattercore.GeneralCommissioning, opCreds *mattercore.OperationalCredentials, participants func(ctx context.Context, fabricIndex datatype.FabricIndex), without failSafeHooks) func(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	if !without.has(failSafeHookStarting) {
-		generalCom.SetOnFailSafeStarting(opCreds.PrepareFreshFailSafe)
+// failSafeRole is the node's part of the root's fail-safe
+// ([mattercore.FailSafeContext]), given to GeneralCommissioning at
+// construction (wiring.go:184-200 at b4ea1f96^): a fresh fail-safe context
+// starts with OperationalCredentials' rollback of what an earlier one left
+// pending, before its arm is recorded, so an arm from a fabric whose
+// earlier rollback it lands arms nothing (review II, R2-P2-dr-noc-04).
+// CommissioningComplete commits the fabric row the fail-safe's NOC command
+// wrote, as its last store write (owner decision 36); a Wi-Fi node stores
+// its network list before it. The expiry rolls OperationalCredentials back,
+// then the topology's fail-safe participants (failsafe.go), then the Wi-Fi
+// network list. The fields are set while the root is built, before any arm.
+// The Go method set is this module's own; the name follows matter.js's
+// ServerNodeFailsafeContext, the node's subclass of FailsafeContext
+// (packages/node/src/behaviors/general-commissioning/ServerNodeFailsafeContext.ts:16).
+type failSafeRole struct {
+	// ctl is the fail-safe's control, bound by NewGeneralCommissioning.
+	ctl *mattercore.FailSafeControl
+	// wifi is the root's Wi-Fi NetworkCommissioning; nil without Wi-Fi.
+	wifi *WiFiNetworkCommissioningServer
+	// participants are the topology's fail-safe participants (failsafe.go).
+	participants func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	// without leaves the named paths out, TESTING ONLY
+	// (Config.withoutFailSafeHooks).
+	without failSafeHooks
+}
+
+var _ mattercore.FailSafeContext = (*failSafeRole)(nil)
+
+// BindFailSafe implements [mattercore.FailSafeContext].
+func (r *failSafeRole) BindFailSafe(c *mattercore.FailSafeControl) { r.ctl = c }
+
+// FailSafeStarting implements [mattercore.FailSafeContext]:
+// OperationalCredentials' pending state, through the control
+// (FailSafeControl.PrepareCredentials).
+func (r *failSafeRole) FailSafeStarting(ctx context.Context) []datatype.FabricIndex {
+	if r.without.has(failSafeHookStarting) {
+		return nil
 	}
-	if !without.has(failSafeHookCommit) {
-		generalCom.SetFailSafeCommit(opCreds.CommitFailSafe)
+	return r.ctl.PrepareCredentials(ctx)
+}
+
+// FailSafeCommit implements [mattercore.FailSafeContext]: the Wi-Fi network
+// list, when the node has one, then the fabric row
+// (FailSafeControl.CommitCredentials).
+func (r *failSafeRole) FailSafeCommit(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
+	switch {
+	case r.without.has(failSafeHookCommit):
+		complete(nil)
+	case r.wifi != nil:
+		wifiFailSafeCommit(r.ctl, r.wifi)(ctx, complete)
+	default:
+		r.ctl.CommitCredentials(ctx, complete)
 	}
-	expired := func(ctx context.Context, fi datatype.FabricIndex) {
-		if !without.has(failSafeHookExpiry) {
-			opCreds.OnFailSafeExpiry(ctx, fi)
-		}
-		if participants != nil {
-			participants(ctx, fi)
-		}
+}
+
+// FailSafeExpired implements [mattercore.FailSafeContext]:
+// OperationalCredentials' rollback, the participants, the Wi-Fi network
+// list.
+func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSafeExpiry) {
+	fi := expiredFabric(e)
+	if !r.without.has(failSafeHookExpiry) {
+		r.ctl.RollBackCredentials(ctx, fi)
 	}
-	generalCom.SetOnFailSafeExpiry(func(ctx context.Context, e mattercore.FailSafeExpiry) { expired(ctx, expiredFabric(e)) })
-	return expired
+	if r.participants != nil {
+		r.participants(ctx, fi)
+	}
+	if r.wifi != nil {
+		r.wifi.OnFailSafeExpired()
+	}
 }
 
 // expiredFabric is the fabric the expired fail-safe was armed for at its
@@ -810,13 +898,12 @@ func expiredFabric(e mattercore.FailSafeExpiry) datatype.FabricIndex {
 	return e.ArmedFabric
 }
 
-// failSafeHooks names fail-safe hooks between GeneralCommissioning and
-// OperationalCredentials, each a path that clears the pending credential
-// state: CommissioningComplete's commit (CommitFailSafe, through
+// failSafeHooks names the paths of the node's fail-safe role
+// (failSafeRole) that clear the pending credential state:
+// CommissioningComplete's commit (CommitCredentials, through
 // wifiFailSafeCommit on a Wi-Fi node), a fresh fail-safe's start
-// (PrepareFreshFailSafe) and the fail-safe's expiry (OnFailSafeExpiry).
-// Config.withoutFailSafeHooks, TESTING ONLY, leaves the named ones
-// unwired.
+// (PrepareCredentials) and the fail-safe's expiry (RollBackCredentials).
+// Config.withoutFailSafeHooks, TESTING ONLY, leaves the named ones out.
 type failSafeHooks uint8
 
 const (
@@ -831,9 +918,9 @@ func (h failSafeHooks) has(hook failSafeHooks) bool { return h&hook != 0 }
 // node: the network list is stored, then the fabric row committed; a
 // fabric commit that fails writes the committed list back (review II,
 // R2-P2-store-01).
-func wifiFailSafeCommit(opCreds *mattercore.OperationalCredentials, wifiNC *mattercore.WiFiNetworkCommissioning) mattercore.FailSafeCommitFunc {
+func wifiFailSafeCommit(ctl *mattercore.FailSafeControl, wifiNC *WiFiNetworkCommissioningServer) func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	return func(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
-		opCreds.CommitFailSafe(ctx, func(commitFabric func(ctx context.Context) error) {
+		ctl.CommitCredentials(ctx, func(commitFabric func(ctx context.Context) error) {
 			complete(func(ctx context.Context) error {
 				restore, err := wifiNC.StoreNetworks(ctx)
 				if err != nil {

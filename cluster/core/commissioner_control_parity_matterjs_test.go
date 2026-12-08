@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 )
@@ -31,7 +33,7 @@ func TestCommissionerControlMatchesTheGeneratedDefinition(t *testing.T) {
 	}
 	defer c.Close()
 	spectest.CheckServer(t, c, commctrldef.Definition, 0)
-	if v, ok := c.MatterRead(commctrldef.AttrSupportedDeviceCategories); !ok || v != uint32(commctrldef.SupportedDeviceCategoryFabricSynchronization) {
+	if v, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), commctrldef.AttrSupportedDeviceCategories); !ok || v != uint32(commctrldef.SupportedDeviceCategoryFabricSynchronization) {
 		t.Fatalf("SupportedDeviceCategories %v %v", v, ok)
 	}
 	if !c.Emits(commctrldef.EventCommissioningRequestResult) {

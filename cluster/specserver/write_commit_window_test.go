@@ -45,7 +45,7 @@ func TestOverlappingWritesLeaveNoCommitOpen(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, v := range []uint64{1000, 2000} {
 			wg.Go(func() {
-				if _, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, v); err != nil {
+				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, v); err != nil {
 					t.Errorf("write %d: %v", v, err)
 				}
 			})
@@ -88,7 +88,7 @@ func (k *nestingSink) MatterWriteAttribute(ctx context.Context, _ datatype.Attri
 		return nil
 	}
 	k.nested = true
-	_, err := k.srv.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, uint64(7))
+	_, err := k.srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(7))
 	return err
 }
 
@@ -101,7 +101,7 @@ func TestNestedWriteJoinsTheOpenCommit(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	sk.srv = srv
 	v0 := srv.MatterDataVersion()
-	got, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+	got, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestNestedWriteJoinsTheOpenCommit(t *testing.T) {
 	if d := srv.MatterDataVersion() - v0; d != 1 {
 		t.Errorf("the nested write advanced the version %d times, want once", d)
 	}
-	if v, _ := srv.MatterRead(hepa.AttrLastChangedTime); v != uint32(1000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); v != uint32(1000) {
 		t.Errorf("LastChangedTime = %v, want the outer write's 1000", v)
 	}
 }
@@ -128,7 +128,7 @@ func TestConcurrentWritesAndSets(t *testing.T) {
 	for i := range 8 {
 		wg.Go(func() {
 			for j := range 20 {
-				_, _ = srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000+i*100+j))
+				_, _ = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000+i*100+j))
 			}
 		})
 		wg.Go(func() {
@@ -139,7 +139,7 @@ func TestConcurrentWritesAndSets(t *testing.T) {
 	}
 	wg.Wait()
 	v := srv.MatterDataVersion()
-	c, _ := srv.MatterRead(hepa.AttrCondition)
+	c, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition)
 	n, _ := c.(uint8)
 	if err := srv.Set(hepa.AttrCondition, (n+1)%100); err != nil {
 		t.Fatal(err)
@@ -186,11 +186,11 @@ func TestListenerWritingTheServerCompletes(t *testing.T) {
 			return
 		}
 		wrote = true
-		_, inner = srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(2000))
+		_, inner = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(2000))
 	})
 	v0 := srv.MatterDataVersion()
 	within(t, "the write whose listener writes the server", func() {
-		if _, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 			t.Error(err)
 		}
 	})
@@ -215,7 +215,7 @@ func TestCrossServerWritesJoin(t *testing.T) {
 			return nil
 		}
 		aNested = true
-		_, err := b.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, uint64(500))
+		_, err := b.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(500))
 		return err
 	}
 	kb.fn = func(ctx context.Context, _ datatype.AttributeID, _ any) error {
@@ -223,12 +223,12 @@ func TestCrossServerWritesJoin(t *testing.T) {
 			return nil
 		}
 		bNested = true
-		_, err := a.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, uint64(7))
+		_, err := a.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(7))
 		return err
 	}
 	va, vb := a.MatterDataVersion(), b.MatterDataVersion()
 	within(t, "A → B → A", func() {
-		if _, err := a.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); err != nil {
+		if _, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 			t.Error(err)
 		}
 	})
@@ -253,7 +253,7 @@ func TestCrossServerWritesDoNotDeadlock(t *testing.T) {
 				return nil
 			}
 			first.Do(func() { started.Done(); started.Wait() })
-			_, err := other.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, uint64(9))
+			_, err := other.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(9))
 			return err
 		}
 	}
@@ -265,7 +265,7 @@ func TestCrossServerWritesDoNotDeadlock(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, srv := range []*specserver.Server{a, b} {
 			wg.Go(func() {
-				if _, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); err != nil {
+				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 					mu.Lock()
 					refused++
 					mu.Unlock()
@@ -305,23 +305,23 @@ func TestWindowWaitRules(t *testing.T) {
 			return nil
 		}}
 		srv := hepaServer(t, specserver.Config{Sink: k})
-		if _, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1)); err != nil {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1)); err != nil {
 			t.Fatal(err)
 		}
 		v0 := srv.MatterDataVersion()
 		first := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+			_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 			first <- err
 		}()
 		synctest.Wait()
 		// S3: the kept ctx joins no later write.
 		keptDone := make(chan error, 1)
-		go func() { _, err := srv.MatterWriteCommit(kept, hepa.AttrLastChangedTime, uint64(3)); keptDone <- err }()
+		go func() { _, err := srv.MatterWrite(kept, hepa.AttrLastChangedTime, uint64(3)); keptDone <- err }()
 		// S5: a waiting write ends with its ctx.
 		ctx, cancel := context.WithCancel(context.Background())
 		cancelled := make(chan error, 1)
-		go func() { _, err := srv.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, uint64(4)); cancelled <- err }()
+		go func() { _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(4)); cancelled <- err }()
 		synctest.Wait()
 		select {
 		case <-keptDone:
@@ -375,7 +375,7 @@ func TestSecondWriteOfTheSameValueAnnouncesNothing(t *testing.T) {
 		v0 := srv.MatterDataVersion()
 		first := make(chan error, 1)
 		go func() {
-			_, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+			_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 			first <- err
 		}()
 		synctest.Wait()
@@ -383,7 +383,7 @@ func TestSecondWriteOfTheSameValueAnnouncesNothing(t *testing.T) {
 		secondDone := make(chan error, 1)
 		go func() {
 			var err error
-			second, err = srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+			second, err = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 			secondDone <- err
 		}()
 		synctest.Wait()

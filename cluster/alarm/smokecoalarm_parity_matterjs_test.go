@@ -4,12 +4,13 @@
 package alarm_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
@@ -113,27 +114,27 @@ func TestParityMatterJS_SmokeCoAlarmRevisionAndIDs(t *testing.T) {
 func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 	t.Parallel()
 	js := smokeSnapshot(t)
-	optionals := []alarm.Optional{
-		alarm.OptionalDeviceMuted, alarm.OptionalInterconnectSmokeAlarm, alarm.OptionalInterconnectCOAlarm,
-		alarm.OptionalContaminationState, alarm.OptionalSmokeSensitivityLevel, alarm.OptionalExpiryDate,
-		alarm.OptionalUnmounted,
+	optionals := []datatype.AttributeID{
+		sdef.AttrDeviceMuted, sdef.AttrInterconnectSmokeAlarm, sdef.AttrInterconnectCoAlarm,
+		sdef.AttrContaminationState, sdef.AttrSmokeSensitivityLevel, sdef.AttrExpiryDate,
+		sdef.AttrUnmounted,
 	}
 	built := 0
 	for features := sdef.Feature(0); features <= 3; features++ {
 		for mask := range 1 << len(optionals) {
-			var opt alarm.Optional
+			var opt []datatype.AttributeID
 			for i, o := range optionals {
 				if mask&(1<<i) != 0 {
-					opt |= o
+					opt = append(opt, o)
 				}
 			}
-			srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: features, Optional: opt})
+			srv, err := alarm.New(alarm.Config{Source: &device{}, Features: features, Attributes: opt})
 			if err != nil {
 				continue
 			}
 			built++
 			names := featureNames(features)
-			if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(features) {
+			if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(features) {
 				t.Fatalf("FeatureMap = %v, want %d", fm, features)
 			}
 			check := func(kind string, elems []snapElement, served []uint32) {
@@ -151,15 +152,15 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 					}
 				}
 			}
-			check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterAttributes()))
-			check("event", js.Events, paritytest.Uint32s(srv.MatterEvents()))
+			check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterDescribe().Attributes))
+			check("event", js.Events, paritytest.Uint32s(srv.MatterDescribe().Events))
 		}
 	}
 	if built == 0 {
 		t.Fatal("no configuration was accepted")
 	}
 	// The "O.a+" choice: no configuration without a feature is accepted.
-	if _, err := alarm.NewServer(alarm.Config{Source: &device{}}); err == nil {
+	if _, err := alarm.New(alarm.Config{Source: &device{}}); err == nil {
 		t.Error("a SmokeCoAlarm without SMOKE and CO was accepted")
 	}
 }
@@ -201,7 +202,7 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 			t.Errorf("event 0x%02X priority %d, want %d (matter.js)", e.event, e.priority, want[uint32(e.event)])
 		}
 	}
-	for _, id := range srv.MatterEvents() {
+	for _, id := range srv.MatterDescribe().Events {
 		if !seen[uint32(id)] {
 			t.Errorf("event 0x%02X is listed but no transition emitted it", id)
 		}
@@ -247,17 +248,19 @@ func TestParityMatterJS_SmokeCoAlarmEnumValues(t *testing.T) {
 // matter.js smoke-co-alarm-cluster.element.ts (spectest.CheckServer).
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	all := alarm.OptionalDeviceMuted | alarm.OptionalInterconnectSmokeAlarm | alarm.OptionalInterconnectCOAlarm |
-		alarm.OptionalExpiryDate | alarm.OptionalUnmounted
+	all := []datatype.AttributeID{
+		sdef.AttrDeviceMuted, sdef.AttrInterconnectSmokeAlarm, sdef.AttrInterconnectCoAlarm,
+		sdef.AttrExpiryDate, sdef.AttrUnmounted,
+	}
 	for _, f := range []sdef.Feature{sdef.FeatureSmokeAlarm, sdef.FeatureCoAlarm, sdef.FeatureSmokeAlarm | sdef.FeatureCoAlarm} {
-		opts := []alarm.Optional{0, all}
+		opts := [][]datatype.AttributeID{nil, all}
 		if f&sdef.FeatureSmokeAlarm != 0 {
-			opts = append(opts, all|alarm.OptionalContaminationState|alarm.OptionalSmokeSensitivityLevel)
+			opts = append(opts, append(slices.Clone(all), sdef.AttrContaminationState, sdef.AttrSmokeSensitivityLevel))
 		}
 		for _, o := range opts {
-			srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: f, Optional: o})
+			srv, err := alarm.New(alarm.Config{Source: &device{}, Features: f, Attributes: o})
 			if err != nil {
-				t.Fatalf("features 0x%X optional 0x%X: %v", f, o, err)
+				t.Fatalf("features 0x%X optional %v: %v", f, o, err)
 			}
 			spectest.CheckServer(t, srv, sdef.Definition, uint32(f))
 		}

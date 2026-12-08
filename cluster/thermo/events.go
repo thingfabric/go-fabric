@@ -54,32 +54,29 @@ import (
 // ([ThermostatServer.SetEndpoint]): before it the server has no endpoint
 // to emit on, and matter.js records them with the start.
 
-// ThermostatFeatureTEVT is the Events feature (bit 9).
-const ThermostatFeatureTEVT = uint32(tdef.FeatureEvents)
-
 // servedEvents are the TEVT events the selection emits. Each is
 // provisional ("P, TEVT…", thermostat-cluster.element.ts:287-333 at
 // db91886c), which the definition reads as optional, so the server names
 // them: every event whose feature condition the selection meets.
-func servedEvents(features uint32) []datatype.EventID {
-	if features&ThermostatFeatureTEVT == 0 {
+func servedEvents(features tdef.Feature) []datatype.EventID {
+	if features&tdef.FeatureEvents == 0 {
 		return nil
 	}
 	out := []datatype.EventID{tdef.EventSystemModeChange}
-	if features&ThermostatFeatureLTNE == 0 {
+	if features&tdef.FeatureLocalTemperatureNotExposed == 0 {
 		out = append(out, tdef.EventLocalTemperatureChange)
 	}
-	if features&ThermostatFeatureOCC != 0 {
+	if features&tdef.FeatureOccupancy != 0 {
 		out = append(out, tdef.EventOccupancyChange)
 	}
 	out = append(out, tdef.EventSetpointChange, tdef.EventRunningStateChange)
-	if features&ThermostatFeatureAUTO != 0 {
+	if features&tdef.FeatureAutoMode != 0 {
 		out = append(out, tdef.EventRunningModeChange)
 	}
-	if features&ThermostatFeatureMSCH != 0 {
+	if features&tdef.FeatureMatterScheduleConfiguration != 0 {
 		out = append(out, tdef.EventActiveScheduleChange)
 	}
-	if features&ThermostatFeaturePRES != 0 {
+	if features&tdef.FeaturePresets != 0 {
 		out = append(out, tdef.EventActivePresetChange)
 	}
 	return out
@@ -97,7 +94,7 @@ type eventState struct {
 // eventStateLocked reads the evented state; the caller holds s.mu.
 func (s *ThermostatServer) eventStateLocked() eventState {
 	local := s.localTemp
-	if s.features&ThermostatFeatureLTNE != 0 {
+	if s.features&tdef.FeatureLocalTemperatureNotExposed != 0 {
 		local = nil // the attribute stays null under LTNE: no LocalTemperatureChange
 	}
 	return eventState{
@@ -113,14 +110,14 @@ func (s *ThermostatServer) eventStateLocked() eventState {
 // asserts an order between the events of one change.
 func (s *ThermostatServer) emitChanges(ctx context.Context, before, after eventState) {
 	defer s.flushSetpointEvents(ctx)
-	if s.features&ThermostatFeatureTEVT == 0 {
+	if s.features&tdef.FeatureEvents == 0 {
 		return
 	}
 	if before.systemMode != after.systemMode {
 		prev := tdef.SystemModeEnum(before.systemMode)
 		s.emit(ctx, tdef.EventSystemModeChange, tdef.SystemModeChangeEvent{PreviousSystemMode: &prev, CurrentSystemMode: tdef.SystemModeEnum(after.systemMode)})
 	}
-	if s.features&ThermostatFeatureOCC != 0 && before.occupied != after.occupied {
+	if s.features&tdef.FeatureOccupancy != 0 && before.occupied != after.occupied {
 		prev, cur := occupancyBitmap(before.occupied), occupancyBitmap(after.occupied)
 		s.emit(ctx, tdef.EventOccupancyChange, tdef.OccupancyChangeEvent{PreviousOccupancy: &prev, CurrentOccupancy: cur})
 	}
@@ -155,7 +152,7 @@ func occupancyBitmap(occupied bool) tdef.OccupancyBitmap {
 // The caller holds s.mu; [ThermostatServer.flushSetpointEvents] emits the
 // queue once it let go.
 func (s *ThermostatServer) queueSetpointEventLocked(attrID datatype.AttributeID, was, is int16) {
-	if s.features&ThermostatFeatureTEVT == 0 {
+	if s.features&tdef.FeatureEvents == 0 {
 		return
 	}
 	var (
@@ -176,7 +173,7 @@ func (s *ThermostatServer) queueSetpointEventLocked(attrID datatype.AttributeID,
 	}
 	prev := was
 	event := tdef.SetpointChangeEvent{SystemMode: mode, PreviousSetpoint: &prev, CurrentSetpoint: is}
-	if s.features&ThermostatFeatureOCC != 0 {
+	if s.features&tdef.FeatureOccupancy != 0 {
 		occ := occupancyBitmap(occupied)
 		event.Occupancy = &occ
 	}
@@ -227,7 +224,7 @@ func activeScheduleChange(previous, current []byte) tdef.ActiveScheduleChangeEve
 // ThermostatServer.ts:2126-2134 at b25ed960 (activePresetChange, emitted
 // on every committed change of the handle, whatever source changed it).
 func (s *ThermostatServer) emitActivePresetChange(ctx context.Context, previous, current []byte) {
-	if s.features&ThermostatFeatureTEVT == 0 || sameHandle(previous, current) {
+	if s.features&tdef.FeatureEvents == 0 || sameHandle(previous, current) {
 		return
 	}
 	s.emit(ctx, tdef.EventActivePresetChange, activePresetChange(previous, current))
@@ -237,7 +234,7 @@ func (s *ThermostatServer) emitActivePresetChange(ctx context.Context, previous,
 // for ActiveScheduleHandle. Mirrors matter.js
 // ThermostatServer.ts:2136-2144 at b25ed960 (activeScheduleChange).
 func (s *ThermostatServer) emitActiveScheduleChange(ctx context.Context, previous, current []byte) {
-	if s.features&ThermostatFeatureTEVT == 0 || sameHandle(previous, current) {
+	if s.features&tdef.FeatureEvents == 0 || sameHandle(previous, current) {
 		return
 	}
 	s.emit(ctx, tdef.EventActiveScheduleChange, activeScheduleChange(previous, current))
@@ -253,7 +250,7 @@ type startupEvent struct {
 // queueStartupEventLocked queues an event of the start; the caller owns s
 // (the constructor) or holds s.mu.
 func (s *ThermostatServer) queueStartupEventLocked(id datatype.EventID, data any) {
-	if s.features&ThermostatFeatureTEVT == 0 {
+	if s.features&tdef.FeatureEvents == 0 {
 		return
 	}
 	s.startupEvents = append(s.startupEvents, startupEvent{id: id, data: data})
@@ -273,7 +270,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 
 // SetEndpoint stamps the endpoint the events of a host change are
 // addressed to; the bridge calls it at reassembly, for every server of the
-// new topology. A server [ThermostatServer.MatterQuiesce] stopped comes
+// new topology. A server [ThermostatServer.MatterClose] stopped comes
 // back here — a reassembly that puts the same object back — and its
 // suggestions are re-evaluated and the timer armed from the state, as a
 // moved Matter time does (review II, R2-P1-dr-rest-03).
@@ -315,11 +312,11 @@ func (s *ThermostatServer) SetThermostatRunningMode(mode uint8) error {
 	switch tdef.ThermostatRunningModeEnum(mode) {
 	case tdef.ThermostatRunningModeOff:
 	case tdef.ThermostatRunningModeCool:
-		if s.features&ThermostatFeatureCOOL == 0 {
+		if s.features&tdef.FeatureCooling == 0 {
 			return spec.Errorf(im.StatusConstraintError, "thermo: running mode Cool needs the Cooling feature")
 		}
 	case tdef.ThermostatRunningModeHeat:
-		if s.features&ThermostatFeatureHEAT == 0 {
+		if s.features&tdef.FeatureHeating == 0 {
 			return spec.Errorf(im.StatusConstraintError, "thermo: running mode Heat needs the Heating feature")
 		}
 	default:
@@ -409,7 +406,7 @@ type localTempEvent struct {
 // event: TEVT without LTNE (thermostat-cluster.element.ts:292 at db91886c,
 // "P, TEVT & !LTNE").
 func (s *ThermostatServer) servesLocalTemperatureChange() bool {
-	return s.features&ThermostatFeatureTEVT != 0 && s.features&ThermostatFeatureLTNE == 0
+	return s.features&tdef.FeatureEvents != 0 && s.features&tdef.FeatureLocalTemperatureNotExposed == 0
 }
 
 // checkLocalTemperatureChangeThreshold refuses a threshold of 0 or below.

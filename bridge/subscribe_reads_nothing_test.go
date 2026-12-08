@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -33,9 +34,7 @@ const readsNothingSubject uint64 = 0x1111
 // reads of its OnOff attribute.
 type countingOnOff struct{ reads atomic.Int64 }
 
-func (*countingOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
-func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (c *countingOnOff) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -43,9 +42,16 @@ func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return false, true
 }
 
-func (*countingOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingOnOff) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0}...)
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
-func (*countingOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*countingOnOff) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*countingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -114,7 +120,7 @@ func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterSe
 // readsNothingSubscription is a CASE subscription of the test's subject on
 // fabric 1 to paths.
 func readsNothingSubscription(paths ...im.ConcreteAttributePath) (subTarget, *subscription.Subscription) {
-	target := subTarget{fabricIndex: 1, subjectNodeID: datatype.NodeID(readsNothingSubject), fabricFiltered: true}
+	target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 	return target, &subscription.Subscription{ID: 7, FabricIndex: 1, AttributePaths: paths}
 }
 
@@ -165,6 +171,45 @@ func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
 				t.Fatalf("observation %d: the subscription's only path names an endpoint the node does not serve, and that counts as a refusal", i+1)
 			}
+		}
+	})
+}
+
+// TestSubjectReadsNothingCountsNoPathOfAnotherNode: a path that names a
+// node other than this node's id on the subject's fabric is not this
+// node's to answer — a concrete one reads UnsupportedNode, a wildcard one
+// selects nothing — and is no refusal, even under an ACL that refuses the
+// subject everything; the same path naming this node is one (W5 B7 L5).
+func TestSubjectReadsNothingCountsNoPathOfAnotherNode(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		const local, other = datatype.NodeID(0x1111), datatype.NodeID(0x9999)
+		acl := &switchableACL{}
+		acl.set(otherAdminEntry(0xA0AD))
+		b := readsNothingBridge(t, acl, &countingOnOff{})
+		concrete := rootOnOffPath()
+		concrete.Node, concrete.HasNode = other, true
+		wildcard := im.ConcreteAttributePath{Node: other, HasNode: true, Cluster: 0x0006, HasCluster: true}
+		for name, path := range map[string]im.ConcreteAttributePath{"concrete": concrete, "wildcard": wildcard} {
+			target, sub := readsNothingSubscription(path)
+			target.subject.LocalNodeID = local
+			for i := range 3 {
+				if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+					t.Fatalf("%s, observation %d: a path of node %#x counts as a refusal of the subject on node %#x", name, i+1, other, local)
+				}
+			}
+		}
+
+		// The control: the path naming this node is refused, and two
+		// observations of the ACL find the subject reading nothing.
+		own := rootOnOffPath()
+		own.Node, own.HasNode = local, true
+		target, sub := readsNothingSubscription(own)
+		target.subject.LocalNodeID = local
+		sub.ID = 8
+		b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
+		if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+			t.Fatal("control: the subject refused the path of this node is not found to read nothing")
 		}
 	})
 }
@@ -224,7 +269,12 @@ func TestSubjectReadsNothingWalksOnlyAfterAChange(t *testing.T) {
 // countingLevel is countingOnOff served as LevelControl.
 type countingLevel struct{ countingOnOff }
 
-func (*countingLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
+// MatterDescribe implements [contract.ClusterServer].
+func (c *countingLevel) MatterDescribe() contract.ClusterDescription {
+	d := c.countingOnOff.MatterDescribe()
+	d.ID = 0x0008
+	return d
+}
 
 // TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly: what the
 // refusal is judged by is the fabric's ACL and which of the subscription's
@@ -318,7 +368,7 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := subTarget{fabricIndex: 1, subjectNodeID: datatype.NodeID(readsNothingSubject), fabricFiltered: true}
+		target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: datatype.NodeID(readsNothingSubject), FabricFiltered: true}}
 		acl.close = func() { _ = m.Close(sub.ID) }
 		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
 		if _, ok := b.subAccess.Load(sub.ID); ok {

@@ -57,7 +57,7 @@ func init() {
 	}
 }
 
-// newFanControlServer is the module's FanControl server ([fan.NewServer])
+// newFanControlServer is the module's FanControl server ([fan.New])
 // on the declared StateSource and Stepper (fancontroldef.Declare), with
 // FanModeSequence, SpeedMax, RockSupport and WindSupport from the
 // declaration's Initial — matter.js's FanControlServer, whose state the
@@ -83,23 +83,20 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	if v, ok := consume8(b.initial, fandef.AttrWindSupport); ok {
 		cfg.WindSupport = fandef.WindBitmap(v)
 	}
-	return fan.NewServer(cfg)
+	return fan.New(cfg)
 }
 
 // newLevelControlPortServer is the module's LevelControl server on the
-// declared LevelSource ([levelcontrol.NewServer] with Config.Source), with
+// declared LevelSource ([levelcontrol.New] with a [levelcontrol.PortConfig]), with
 // the Lighting feature of the selection and the declaration's Transitions.
 // A transition couples to the endpoint's OnOff and ColorControl as the
 // held server does: a "with On/Off" command switches the OnOff server,
 // and the colour temperature follows the level (CoupleColorTempToLevel).
 func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.ClusterServer, error) {
-	cfg := levelcontrol.Config{
-		Source:   d.LevelSource,
-		Features: b.opts.Features, HasFeatures: true,
-	}
+	cfg := levelcontrol.PortConfig{Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
-		// The server couples to it under OO only ([levelcontrol.NewServer]),
+		// The server couples to it under OO only ([levelcontrol.New]),
 		// as the held server does.
 		if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 			t.OnOff = onOffOf(srv)
@@ -109,7 +106,14 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 		}
 		cfg.Transitions = t
 	}
-	return levelcontrol.NewServer(cfg), nil
+	// A selection the server refuses fails as the held server's does
+	// (newLevelControlServer): with [ErrSelectionNotServed], the identity
+	// the kit documents for it (review PR 2, C-5).
+	srv, err := levelcontrol.New(cfg)
+	if errors.Is(err, levelcontrol.ErrFeatures) {
+		return nil, notServed(err)
+	}
+	return srv, err
 }
 
 // nativeSource is the kit's [levelcontrol.NativeSource] on a declared
@@ -123,7 +127,7 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 // feature, Options and OnLevel from the declaration's Initial, and the
 // ramp's [lvldef.NativePersister], when it has one, as Persist.
 func nativeSource(b defaultBuild, ramp lvldef.NativeRamp) *levelcontrol.NativeSource {
-	cfg := levelcontrol.NativeConfig{Lighting: b.opts.Features&levelcontrol.FeatureLighting != 0, Clock: b.clock}
+	cfg := levelcontrol.NativeConfig{Lighting: lvldef.Feature(b.opts.Features)&lvldef.FeatureLighting != 0, Clock: b.clock}
 	if v, ok := consume8(b.initial, lvldef.AttrOptions); ok {
 		cfg.Options = v
 	}
@@ -136,7 +140,7 @@ func nativeSource(b defaultBuild, ramp lvldef.NativeRamp) *levelcontrol.NativeSo
 		}
 	}
 	var onOff levelcontrol.OnOff
-	if srv := b.sibling(onoffdef.ClusterID); srv != nil && b.opts.Features&levelcontrol.FeatureOnOff != 0 {
+	if srv := b.sibling(onoffdef.ClusterID); srv != nil && lvldef.Feature(b.opts.Features)&lvldef.FeatureOnOff != 0 {
 		onOff = onOffOf(srv)
 	}
 	return levelcontrol.NewNativeSource(ramp, onOff, cfg)

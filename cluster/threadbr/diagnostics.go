@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -100,7 +101,6 @@ type DiagnosticsServer struct {
 var (
 	_ contract.ClusterServer           = (*DiagnosticsServer)(nil)
 	_ contract.ClusterDataVersion      = (*DiagnosticsServer)(nil)
-	_ contract.ClusterAttributeLister  = (*DiagnosticsServer)(nil)
 	_ contract.AttributeChangeNotifier = (*DiagnosticsServer)(nil)
 )
 
@@ -152,7 +152,7 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 // to the provider, DTNDP :735-738): OverrunCount reads 0 again, which it
 // always does here.
 func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
-	return nil, s.srv.SetAttributes(map[datatype.AttributeID]any{tnd.AttrOverrunCount: uint64(0)})
+	return nil, s.srv.SetAttributes(specbase.Values{tnd.AttrOverrunCount: uint64(0)})
 }
 
 // Refresh reads the border router again and reports what moved; a border
@@ -160,7 +160,7 @@ func (s *DiagnosticsServer) resetCounts(context.Context, any) (any, error) {
 // is returned.
 func (s *DiagnosticsServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx)
-	if setErr := s.srv.SetAttributes(values); setErr != nil {
+	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
@@ -444,7 +444,8 @@ func extAddress(b []byte) any {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [DiagnosticsServer.Refresh] reads them again.
-func (s *DiagnosticsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *DiagnosticsServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
@@ -467,20 +468,16 @@ func (s *DiagnosticsServer) OnAttributeChange(cb func(change contract.Change)) (
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *DiagnosticsServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *DiagnosticsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only, which the definition answers.
-func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *DiagnosticsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *DiagnosticsServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: with the ErrorCounts
@@ -494,3 +491,13 @@ func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID datatype.Com
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ tnd.Host = (*DiagnosticsServer)(nil)
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] DiagnosticsServer wraps, whose lifecycle a type assertion on DiagnosticsServer
+// would not otherwise find (decision A35).
+func (s *DiagnosticsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] DiagnosticsServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *DiagnosticsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

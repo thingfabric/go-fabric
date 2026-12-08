@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -75,9 +76,7 @@ func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // [failingValueW625] of the kind it holds and whose attribute 1 is true.
 type failingServerW625 struct{ kind atomic.Pointer[string] }
 
-func (*failingServerW625) MatterClusterID() datatype.ClusterID { return 0x0006 }
-
-func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *failingServerW625) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case 0:
 		kind := ""
@@ -93,11 +92,16 @@ func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) 
 
 func (s *failingServerW625) set(kind string) { s.kind.Store(&kind) }
 
-func (*failingServerW625) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{0, 1}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *failingServerW625) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0006, []datatype.AttributeID{0, 1}...)
+	d.Reportable = []datatype.AttributeID{0, 1}
+	return d
 }
 
-func (*failingServerW625) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*failingServerW625) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*failingServerW625) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
@@ -327,11 +331,11 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 // fails the way kind names and every other command with a good one; each
 // response names its command + 0x80.
 type failingInvokerW625 struct {
-	im.Dispatcher
+	paritytest.Dispatcher
 	kind string
 }
 
-func (d failingInvokerW625) Invoke(_ context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (d failingInvokerW625) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	resp := p
 	resp.Command = 0x80 + p.Command
 	if p.Command == 1 {
@@ -362,8 +366,9 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 				}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{cmd(1, 7), cmd(2, 8)}}
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: datatype.ExchangeID(0x6270 + i), Initiator: true}
-				hdr := &message.Header{MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
-				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
+				attachPASETestPeer(t, b)
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
+				if err := b.dispatchInvokeRequest(context.Background(), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
 					t.Fatalf("dispatchInvokeRequest: %v", err)
 				}
 				buf := make([]byte, 1500)
@@ -373,18 +378,19 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 					if err != nil {
 						t.Fatalf("no InvokeResponse: %v", err)
 					}
-					_, hl, err := message.UnmarshalHeader(buf[:n])
+					got := openTestReplyFor(t, b, buf[:n])
+					_, hl, err := message.UnmarshalHeader(got)
 					if err != nil {
 						t.Fatal(err)
 					}
-					p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
+					p, pl, err := message.UnmarshalProtocolHeader(got[hl:])
 					if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
 						continue
 					}
 					if p.Opcode != im.OpcodeInvokeResponse {
 						t.Fatalf("IM opcode 0x%02X, want InvokeResponse", p.Opcode)
 					}
-					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
+					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(got[hl+pl:]), nil)
 					if err != nil {
 						t.Fatal(err)
 					}

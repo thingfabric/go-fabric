@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -42,8 +43,8 @@ type MeterReferencePoint struct{ *Device }
 // NewMeterReferencePoint returns a MeterReferencePoint device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type MeterReferencePointID (see [New]).
-func NewMeterReferencePoint(opts Options, decls ...Declaration) (*MeterReferencePoint, error) {
-	d, err := FromSpec(Spec{Type: MeterReferencePointID, Options: opts, Declarations: decls})
+func NewMeterReferencePoint(ctx context.Context, opts Options, decls ...Declaration) (*MeterReferencePoint, error) {
+	d, err := FromSpec(ctx, Spec{Type: MeterReferencePointID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
@@ -24,7 +26,7 @@ import (
 // attributes refuse a write.
 func TestSmokeCoAlarmOrigins(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 
@@ -37,12 +39,12 @@ func TestSmokeCoAlarmOrigins(t *testing.T) {
 	}
 	// Low differs from the level the device holds (High, the zero value):
 	// a level equal to the held one reaches no setter.
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil ||
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil ||
 		!slices.Equal(d.written, []smokedef.SensitivityEnum{smokedef.SensitivityLow}) {
 		t.Errorf("controller write: %v, the source saw %v, want Low", err, d.written)
 	}
 	var sce im.StatusCodeError
-	if err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("a write of the read-only ExpressedState: %v, want UNSUPPORTED_WRITE", err)
 	}
 }

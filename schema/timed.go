@@ -20,7 +20,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // timedInvokePaths (timed_gen.go) is generated from parity/schema.json by
 // script/generate_matter_schema.go: every request command of the snapshot
 // whose effective access carries "timed". The endpoint dispatcher asks a
-// cluster server implementing contract.TimedCommander first (a generated
+// cluster server implementing contract.ClusterDescription first (a generated
 // definition answers from its own model); this table is the fallback for
 // hand-written servers and for paths no server resolves.
 

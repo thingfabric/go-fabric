@@ -4,6 +4,7 @@
 package device_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -43,7 +44,7 @@ func newThermostatHost(t *testing.T, key string, features thermostatdef.Feature,
 	t.Helper()
 	// TEVT is the ahead-of-matter.js row BD-chip-Thermostat-Events.
 	opts := device.Options{StableKey: device.StringKey(key), Name: "thermo", Surface: surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}}
-	d, err := device.NewThermostat(opts, thermostatdef.Declare{Features: features})
+	d, err := device.NewThermostat(context.Background(), opts, thermostatdef.Declare{Features: features})
 	if err != nil {
 		t.Fatal(err)
 	}

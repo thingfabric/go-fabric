@@ -43,7 +43,7 @@ func TestTheChangesOrigin(t *testing.T) {
 			if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, []contract.Change{
@@ -52,7 +52,7 @@ func TestTheChangesOrigin(t *testing.T) {
 		}},
 		{"controller write", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
-			if err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(paused)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint8(paused)); err == nil {
 				t.Fatal("a write of the read-only OperationalState succeeded")
 			}
 		}, nil},
@@ -84,7 +84,9 @@ func TestTypedServer(t *testing.T) {
 	d := &device{}
 	rec := &recorder{}
 	srv := newWasher(t, d, func(cfg *opstate.Config) {
-		cfg.Phases, cfg.CountdownTime, cfg.OperationCompletion = []string{"wash", "rinse"}, true, true
+		cfg.Phases = []string{"wash", "rinse"}
+		cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+		cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
 		zero := uint8(0)
 		cfg.CurrentPhase = &zero
 	})
@@ -149,7 +151,7 @@ func TestTypedServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, opdef.PauseRequest{}); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, opdef.PauseRequest{}); err != nil {
 		t.Errorf("Pause through the host handler: %v", err)
 	}
 	if len(d.commands()) != 0 {

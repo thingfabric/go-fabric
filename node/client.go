@@ -55,16 +55,16 @@ type ClientConfig struct {
 	// in-memory network's (udp.NewFromConn). It is called once, when the
 	// stack is built; the stack closes what it returned when the node
 	// stops.
-	OpenListener func() (*udp.Listener, error)
+	OpenListener func() (*UDPListener, error)
 }
 
 // clientStack is the running client stack.
 type clientStack struct {
-	listener  *udp.Listener
+	listener  *UDPListener
 	exchanges *exchange.Manager
 	names     *discovery.Names
 	ownNames  bool
-	peers     *peer.Set
+	peers     *PeerSet
 	// resumption is the store's one resumption record per peer, which the
 	// CASE responder keeps too (handshake.StoreResumption).
 	resumption handshake.ResumptionStore
@@ -95,7 +95,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 			listen = "0.0.0.0:0"
 		}
 	}
-	var l *udp.Listener
+	var l *UDPListener
 	var err error
 	if cfg.OpenListener != nil {
 		l, err = cfg.OpenListener()
@@ -208,7 +208,6 @@ func (n *Node) clientServerConfig() interaction.ServerConfig {
 			// The session's identity, which no bridge session shares: the
 			// CSR of a fail-safe binds to it (review II, Fable R2-1).
 			ctx = mattercore.WithInvokeSession(ctx, s)
-			ctx = im.WithMaxPayloadSize(ctx, s.MaxPayloadSize())
 			if c := s.AttestationChallenge(); len(c) > 0 {
 				ctx = mattercore.WithInvokeAttestationChallenge(ctx, c)
 			}
@@ -389,7 +388,7 @@ func (n *Node) resolverCacheLocked() *discovery.Names {
 // clientFabric is our side of a peer's fabric: the node's CASE identity
 // on it, its root key and a verifier rooted there — matter.js
 // SessionManager.fabricFor (peer.Context.Fabrics).
-func (n *Node) clientFabric(addr handshake.PeerAddress) (handshake.Fabric, bool) {
+func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) {
 	f, ok := n.caseIDs.forFabric(addr.FabricIndex)
 	if !ok {
 		return handshake.Fabric{}, false
@@ -491,7 +490,7 @@ func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex dataty
 
 // Peers returns the client stack's peer set — the nodes of our fabrics
 // the node talks to as a client — or nil when [Config].Client is off.
-func (n *Node) Peers() *peer.Set {
+func (n *Node) Peers() *PeerSet {
 	if n.client == nil {
 		return nil
 	}
@@ -502,10 +501,10 @@ func (n *Node) Peers() *peer.Set {
 // node's Binding servers into the peers they direct (package binding).
 // Without the client stack, a node entry is dropped ("client stack
 // disabled"); group and self-bindings resolve as ever.
-func (n *Node) Bindings() *binding.Manager { return n.bindings }
+func (n *Node) Bindings() *BindingManager { return n.bindings }
 
 // newBindings builds the binding manager over the node.
-func (n *Node) newBindings() (*binding.Manager, error) {
+func (n *Node) newBindings() (*BindingManager, error) {
 	cfg := binding.Config{Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
 	// A group entry resolves through the node's group sender (brief AN):
 	// the target invokes without an endpoint, suppressResponse forced.
@@ -749,7 +748,7 @@ func (t nodeTopology) HasServer(id datatype.EndpointNumber, cluster datatype.Clu
 		return false
 	}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv != nil && srv.MatterClusterID() == cluster {
+		if srv != nil && srv.MatterDescribe().ID == cluster {
 			return true
 		}
 	}

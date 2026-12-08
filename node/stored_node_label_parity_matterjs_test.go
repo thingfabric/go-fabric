@@ -34,13 +34,13 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := minimalConfig(nil)
-		cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+		cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 		n := newNode(t, cfg)
 		bi := n.Root().BasicInformation
-		if v, _ := bi.MatterRead(bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != strings.Repeat("日", 10) {
+		if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != strings.Repeat("日", 10) {
 			t.Fatalf("NodeLabel %v, want 10 × 日", v)
 		}
-		if err := bi.MatterWrite(contract.WithOrigin(context.WithoutCancel(ctx), contract.OriginHostSet), bidef.AttrLocation, "DE"); err != nil {
+		if _, err := bi.MatterWrite(contract.WithOrigin(context.WithoutCancel(ctx), contract.OriginHostSet), bidef.AttrLocation, "DE"); err != nil {
 			t.Fatalf("write Location: %v", err)
 		}
 		if v, _, err := st.GetSetting(ctx, "basic_information.node_label"); err != nil || v != strings.Repeat("日", 10) {
@@ -66,7 +66,7 @@ func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 		}
 	}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n, err := node.New(ctx, cfg)
 	if err != nil {
 		t.Fatalf("New with a stored 18-byte UserLabel: %v", err)
@@ -81,10 +81,10 @@ func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() != userlabeldef.ClusterID {
+			if srv.MatterDescribe().ID != userlabeldef.ClusterID {
 				continue
 			}
-			v, _ := srv.MatterRead(userlabeldef.AttrLabelList)
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), userlabeldef.AttrLabelList)
 			list, _ := v.(spec.List[userlabeldef.LabelStruct])
 			if len(list) != 1 || list[0].Label != strings.Repeat("é", 8) || list[0].Value != "v" {
 				t.Errorf("endpoint %d LabelList %+v, want one entry 8 × é = v", ep.ID, v)

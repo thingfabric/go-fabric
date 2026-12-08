@@ -49,7 +49,8 @@ var (
 // CoupleColorTempToLevelMinMireds and the colour points are the
 // configuration's: a value other than the one they read is refused with
 // [specserver.ErrNotHeld].
-func (s *ColorControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ColorControlServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked, err := s.checkSet(values)
 	if err != nil || len(checked) == 0 {
 		return err
@@ -100,7 +101,7 @@ func (s *ColorControlServer) SetAttributes(values map[datatype.AttributeID]any) 
 func (s *ColorControlServer) checkSet(values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, error) {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
-		v, err := s.inst.CheckSet(id, values[id], s.MatterRead)
+		v, err := s.inst.CheckSet(id, values[id], specserver.LocalRead(s))
 		if err != nil {
 			return nil, err
 		}
@@ -110,7 +111,7 @@ func (s *ColorControlServer) checkSet(values map[datatype.AttributeID]any) (map[
 			return nil, fmt.Errorf("%w: colorcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case isPoint, id == ccdef.AttrNumberOfPrimaries, id == ccdef.AttrColorCapabilities, id == ccdef.AttrColorTempPhysicalMinMireds,
 			id == ccdef.AttrColorTempPhysicalMaxMireds, id == ccdef.AttrCoupleColorTempToLevelMinMireds:
-			if cur, _ := s.MatterRead(id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
 				return nil, fmt.Errorf("%w: colorcontrol: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue

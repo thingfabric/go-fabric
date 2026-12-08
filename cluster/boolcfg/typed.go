@@ -41,7 +41,8 @@ var (
 // A change of the alarm state emits AlarmsStateChanged. SupportedSensitivityLevels,
 // DefaultSensitivityLevel and AlarmsSupported are the configuration's: a
 // different value is refused ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {

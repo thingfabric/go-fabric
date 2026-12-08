@@ -4,6 +4,8 @@
 package device
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -12,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The values of a generated default server that neither the device type,
@@ -92,14 +95,13 @@ func setUnset(initial map[datatype.AttributeID]any, id datatype.AttributeID, v a
 // or bitmap, false, an empty list — where the server takes it (a fallback
 // its constraint refuses stays out, as matter.js's validation would refuse
 // it). An enum, a string, bytes and a struct get none.
-func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
-	l, ok := srv.(contract.ClusterAttributeLister)
+func fillSelectDefaults(ctx context.Context, def *spec.Cluster, srv contract.ClusterServer) {
 	setter, settable := srv.(specserver.AttributeSetter)
-	if !ok || !settable {
+	if !settable {
 		return
 	}
-	for _, id := range l.MatterAttributes() {
-		if _, held := srv.MatterRead(id); held {
+	for _, id := range srv.MatterDescribe().Attributes {
+		if _, held := srv.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), id); held {
 			continue
 		}
 		a := def.Attribute(id)
@@ -110,7 +112,7 @@ func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
 		if !ok {
 			continue
 		}
-		_ = setter.SetAttributes(map[datatype.AttributeID]any{id: v})
+		_ = setter.SetAttributes(specbase.Values{id: v})
 	}
 }
 

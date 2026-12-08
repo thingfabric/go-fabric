@@ -11,6 +11,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
@@ -53,21 +55,22 @@ func (s *upsertIdentityFailStore) UpsertIdentity(_ context.Context, _ mstore.Ide
 func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &replaceACLFailStore{
 		fakeStore:     inner,
 		replaceACLErr: errors.New("injected ReplaceACL failure"),
 	}
 
-	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            wrapped,
+		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -144,21 +147,22 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
 	wrapped := &upsertIdentityFailStore{
 		fakeStore:         inner,
 		upsertIdentityErr: errors.New("injected UpsertIdentity failure"),
 	}
 
-	oc, err := core.NewOperationalCredentials(wrapped, core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            wrapped,
+		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -233,13 +237,13 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.Background()
+			ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 			store := newFakeStore()
-			oc, err := core.NewOperationalCredentials(store, core.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: store, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
-			oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+			oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 			rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			if err != nil {
@@ -299,12 +303,11 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 // write it again.
 func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	const catSubject uint64 = 0xFFFF_FFFD_0001_0001 // CAT id 0x0001, version 1
 
 	store := newFakeStore()
-	oc, err := core.NewOperationalCredentials(store, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: store, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -348,7 +351,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	// The persisted subject must survive a controller round-trip through
 	// the ACL attribute — the write path is the same validator the
 	// AddNOC guard now uses.
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: store})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -361,7 +364,8 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 			FabricIndex: e.FabricIndex,
 		})
 	}
-	if err := ac.MatterWrite(ctx, 0x0000, wire); err != nil {
+	local := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := ac.MatterWrite(local, 0x0000, wire); err != nil {
 		t.Fatalf("ACL write-back of the AddNOC default entry: %v", err)
 	}
 }
@@ -381,13 +385,13 @@ func (s *upsertGroupKeySetFailStore) UpsertGroupKeySet(context.Context, mstore.G
 // II, R2-P6-err-1004).
 func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	inner := newFakeStore()
-	oc, err := core.NewOperationalCredentials(&upsertGroupKeySetFailStore{fakeStore: inner}, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: &upsertGroupKeySetFailStore{fakeStore: inner}, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)

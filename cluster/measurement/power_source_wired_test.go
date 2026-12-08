@@ -4,11 +4,12 @@
 package measurement_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -57,24 +58,24 @@ func TestPowerSourceProjectionWired(t *testing.T) {
 			t.Fatalf("%d servers, want 1", len(srvs))
 		}
 		s := srvs[0]
-		if fm, _ := s.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(psdef.FeatureWired) {
+		if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(psdef.FeatureWired) {
 			t.Errorf("FeatureMap %v, want WIRED", fm)
 		}
-		if v, _ := s.MatterRead(psdef.AttrWiredCurrentType); v != uint8(c.want) {
+		if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), psdef.AttrWiredCurrentType); v != uint8(c.want) {
 			t.Errorf("WiredCurrentType %v, want %v", v, c.want)
 		}
-		if v, _ := s.MatterRead(psdef.AttrDescription); v != "Mains power" {
+		if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), psdef.AttrDescription); v != "Mains power" {
 			t.Errorf("Description %v", v)
 		}
-		if v, ok := s.MatterRead(psdef.AttrBatChargeLevel); ok {
+		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), psdef.AttrBatChargeLevel); ok {
 			t.Errorf("BatChargeLevel reads %v on a wired source", v)
 		}
-		if v, _ := s.MatterRead(psdef.AttrEndpointList); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{7}) {
+		if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), psdef.AttrEndpointList); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{7}) {
 			t.Errorf("EndpointList %v, want [7]", v)
 		}
 	}
 	srvs := measurement.FromMeasurementClass(contract.MeasurementBattery, lowBattery{fakeBool{class: contract.MeasurementBattery, val: true, obs: true}}, mc)
-	if fm, _ := srvs[0].MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(psdef.FeatureBattery) {
+	if fm, _ := srvs[0].MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(psdef.FeatureBattery) {
 		t.Errorf("the zero selection: FeatureMap %v, want BAT", fm)
 	}
 }
@@ -111,7 +112,7 @@ func TestPowerSourceBatteryReplaceability(t *testing.T) {
 		if len(srvs) != 1 {
 			t.Fatalf("%T: %d servers, want 1", c.src, len(srvs))
 		}
-		if v, _ := srvs[0].MatterRead(psdef.AttrBatReplaceability); v != uint8(c.want) {
+		if v, _ := srvs[0].MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), psdef.AttrBatReplaceability); v != uint8(c.want) {
 			t.Errorf("%T %+v: BatReplaceability %v, want %d", c.src, c.src, v, c.want)
 		}
 	}

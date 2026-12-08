@@ -45,9 +45,9 @@ func TestStandaloneAckBeatsTheControllersRetransmit(t *testing.T) {
 		return true
 	})
 	reports := make(chan bool, 16)
-	sub, err := fabrictest.Subscribe(ctx, pair, fabrictest.SubscribeRequest{
-		Attributes: []fabrictest.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
-		Updated: func(r *fabrictest.Report) error {
+	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribePaths{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
+		Updated: func(r *client.Report) error {
 			if _, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff); ok {
 				state, _ := onoffdef.StateFrom(r.Values(ep, onoffdef.ClusterID))
 				reports <- state.OnOff

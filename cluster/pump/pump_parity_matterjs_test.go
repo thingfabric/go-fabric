@@ -4,14 +4,15 @@
 package pump_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -68,7 +69,7 @@ func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, datatype.AttributeID(a.ID)) {
 			t.Errorf("%s access %q disagrees with the server's writable set", a.Name, a.Access)
 		}
-		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || srv.MinWritePrivilege(datatype.AttributeID(a.ID)) != 4) {
+		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[datatype.AttributeID(a.ID)]) != 4) {
 			t.Errorf("%s access %q: the server asks for Manage", a.Name, a.Access)
 		}
 	}
@@ -89,8 +90,8 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 	js := pumpSnapshot(t)
 	d := &device{}
 	d.st.Capacity, d.st.Speed, d.st.LifetimeRunningHours, d.st.Power, d.st.LifetimeEnergyConsumed = i16(1), u16(1), u32(1), u32(1), u32(1)
-	srv, err := pump.NewServer(pump.Config{
-		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Optional: everyOptional | pump.OptionalAutomaticLimits,
+	srv, err := pump.New(pump.Config{
+		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Attributes: append(slices.Clone(everyOptional), automaticLimits...),
 		Limits: pump.Limits{
 			MaxPressure: i16(1), MaxSpeed: u16(1), MaxFlow: u16(1), MinConstPressure: i16(1), MaxConstPressure: i16(1),
 			MinCompPressure: i16(1), MaxCompPressure: i16(1), MinConstSpeed: u16(1), MaxConstSpeed: u16(1),
@@ -105,10 +106,10 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 		"OperationModeEnum": "uint8", "ControlModeEnum": "uint8", "PumpStatusBitmap": "uint16",
 	}
 	for _, a := range js.Attributes {
-		if !slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID)) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID)) {
 			continue
 		}
-		v, ok := srv.MatterRead(datatype.AttributeID(a.ID))
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(a.ID))
 		if !ok {
 			t.Errorf("%s not readable", a.Name)
 			continue
@@ -127,8 +128,8 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 	js := pumpSnapshot(t)
 	built := 0
 	for f := range pumpdef.Feature(1 << 7) {
-		for _, opt := range []pump.Optional{0, everyOptional, everyOptional | pump.OptionalAutomaticLimits} {
-			srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: f, Optional: opt})
+		for _, opt := range [][]datatype.AttributeID{nil, everyOptional, append(slices.Clone(everyOptional), automaticLimits...)} {
+			srv, err := pump.New(pump.Config{Source: &device{}, Features: f, Attributes: opt})
 			if err != nil {
 				continue
 			}
@@ -142,7 +143,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 					continue
 				}
 				required, allowed := conformance(t, a.Conformance, names)
-				has := slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID))
+				has := slices.Contains(srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 				if required && !has {
 					t.Errorf("features 0x%02X opt 0x%X: mandatory %s (%q) missing", f, opt, a.Name, a.Conformance)
 				}
@@ -150,7 +151,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 					t.Errorf("features 0x%02X opt 0x%X: %s (%q) served but not allowed", f, opt, a.Name, a.Conformance)
 				}
 			}
-			if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+			if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 				t.Errorf("FeatureMap = %v, want 0x%02X", fm, f)
 			}
 		}
@@ -159,7 +160,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 		t.Fatal("no configuration built")
 	}
 	// "O.a+": no control feature at all is refused.
-	if _, err := pump.NewServer(pump.Config{Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
+	if _, err := pump.New(pump.Config{Source: &device{}, Features: pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation}); err == nil {
 		t.Error("a pump without any control feature was accepted")
 	}
 }
@@ -181,11 +182,11 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 			want[e.ID] = contract.EventPriorityCritical
 		}
 	}
-	srv, err := pump.NewServer(pump.Config{Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
+	srv, err := pump.New(pump.Config{Source: &device{}, Features: pumpdef.FeatureConstantSpeed, Events: all})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, all) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, all) {
 		t.Errorf("EventList = %v, want %v", got, all)
 	}
 	rec := &recorder{}

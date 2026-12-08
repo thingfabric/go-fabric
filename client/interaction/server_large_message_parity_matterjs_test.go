@@ -17,6 +17,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -36,8 +38,8 @@ type factDispatcher struct {
 	facts []bool
 }
 
-func (d *factDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandPath, f any) im.InvokeResult {
-	large, known := im.LargeMessageSessionFromContext(ctx)
+func (d *factDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
+	large, known := subject.LargeMessage, subject.IsPeer()
 	d.mu.Lock()
 	d.facts = append(d.facts, large && known)
 	d.mu.Unlock()

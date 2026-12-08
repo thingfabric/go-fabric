@@ -4,6 +4,7 @@
 package core_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestBridgedReachableLastEventIsTheFinalValue(t *testing.T) {
 	<-first
 	<-second
 
-	got, _ := b.MatterRead(0x0011)
+	got, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.values) == 0 || e.values[len(e.values)-1] != got {

@@ -6,6 +6,7 @@ package specserver_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -164,7 +165,7 @@ func TestInstanceIsTimedCommand(t *testing.T) {
 	t.Parallel()
 
 	inst := hepaInstance(t)
-	if got := inst.IsTimedCommand(hepa.CmdResetCondition); got != inst.IsTimed(hepa.CmdResetCondition) {
+	if got := slices.Contains(inst.MatterDescribe().TimedCommands, hepa.CmdResetCondition); got != inst.IsTimed(hepa.CmdResetCondition) {
 		t.Errorf("IsTimedCommand = %v, IsTimed = %v", got, inst.IsTimed(hepa.CmdResetCondition))
 	}
 }

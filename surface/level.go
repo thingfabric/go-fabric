@@ -16,11 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Level is a specification level ([schema.Level]): a Matter revision
-// matter.js has shipped a release for. [Policies].Level selects one; ""
-// is the pin's.
-type Level = schema.Level
-
 // ErrUnknownLevel is returned by [Policies.Validate] for a level
 // [schema.Levels] does not list.
 var ErrUnknownLevel = errors.New("surface: unknown specification level")
@@ -65,7 +60,7 @@ func (e *WithheldError) Error() string {
 func (e *WithheldError) Unwrap() error { return ErrWithheld }
 
 // PinLevel is the pin's level: the last of [schema.Levels].
-func PinLevel() Level {
+func PinLevel() schema.Level {
 	ls := schema.Levels()
 	return ls[len(ls)-1]
 }
@@ -73,7 +68,7 @@ func PinLevel() Level {
 // EffectiveLevel is the level p composes at: [Policies].Level when it is
 // set, else the level the selected [Policies].Profiles agree on, else the
 // pin's ([Policies.LevelOrigin] names which).
-func (p Policies) EffectiveLevel() Level {
+func (p Policies) EffectiveLevel() schema.Level {
 	if p.Level != "" {
 		return p.Level
 	}
@@ -104,13 +99,13 @@ func (p Policies) Validate() error {
 }
 
 // above reports whether a parses as a dotted revision above b.
-func above(a, b Level) bool {
+func above(a, b schema.Level) bool {
 	x, okA := dotted(a)
 	y, okB := dotted(b)
 	return okA && okB && slices.Compare(x, y) > 0
 }
 
-func dotted(l Level) ([]int, bool) {
+func dotted(l schema.Level) ([]int, bool) {
 	parts := strings.Split(string(l), ".")
 	out := make([]int, len(parts))
 	for i, s := range parts {
@@ -151,11 +146,11 @@ const (
 // absentReason is the level policy's reason for an element the level
 // does not know; the chain rewrites it for a mandatory element to
 // "kept: mandatory at pin (absent at level <L>)".
-func absentReason(l Level) string { return "absent at level " + string(l) }
+func absentReason(l schema.Level) string { return "absent at level " + string(l) }
 
 // withheldReason is the reason of the keep decision on an element that
 // withholds its endpoint.
-func withheldReason(l Level) string { return "withheld: absent at level " + string(l) }
+func withheldReason(l schema.Level) string { return "withheld: absent at level " + string(l) }
 
 // clusterKey is one cluster of one endpoint.
 type clusterKey struct {
@@ -170,7 +165,7 @@ type clusterKey struct {
 // ""), which keeps such an element as mandatory at the pin. [Policies.chain] builds it
 // over the candidates, so it judges each cluster's features as a set.
 type levelPolicy struct {
-	level Level
+	level schema.Level
 	// pin: the level is the pin's; the policy keeps everything silently.
 	pin bool
 	// readd are the features re-added so the selection stays valid at
@@ -184,7 +179,7 @@ type levelPolicy struct {
 func (*levelPolicy) Name() string { return levelPolicyName }
 
 // newLevelPolicy precomputes the level's set decisions over candidates.
-func newLevelPolicy(level Level, candidates []Element) *levelPolicy {
+func newLevelPolicy(level schema.Level, candidates []Element) *levelPolicy {
 	p := &levelPolicy{level: level, pin: level == PinLevel(), readd: map[Element]bool{}}
 	if p.pin {
 		return p

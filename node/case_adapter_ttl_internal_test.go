@@ -17,7 +17,7 @@ import (
 func TestCaseAdapterTTLIsABackstop(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	n := newMDNSTestNode(t, cfg)
 	check := func(label string) time.Duration {
 		t.Helper()

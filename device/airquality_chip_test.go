@@ -14,12 +14,14 @@ package device_test
 // EnumSupported); a refused value is never served.
 
 import (
+	"context"
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -29,7 +31,7 @@ const allAirQualityFeatures = aqdef.FeatureFair | aqdef.FeatureModerate | aqdef.
 
 func airQualitySensor(t *testing.T, features aqdef.Feature) *device.AirQualitySensor {
 	t.Helper()
-	d, err := device.NewAirQualitySensor(device.Options{StableKey: endpoint.StringKey("aq"), Name: "aq"}, required("AirQualitySensor", aqdef.Declare{Features: features})...)
+	d, err := device.NewAirQualitySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("aq"), Name: "aq"}, required("AirQualitySensor", aqdef.Declare{Features: features})...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,14 +61,14 @@ func TestChipAirQualityAttributesAndFeatureMap(t *testing.T) {
 	for _, f := range []aqdef.Feature{allAirQualityFeatures, 0} {
 		d := airQualitySensor(t, f)
 		srv := d.Server(aqdef.ClusterID)
-		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap %v, want 0x%X", fm, uint32(f))
 		}
-		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != aqdef.Revision {
+		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != aqdef.Revision {
 			t.Errorf("ClusterRevision %v, want %d", rev, aqdef.Revision)
 		}
-		if l, ok := srv.(interface{ MatterAttributes() []datatype.AttributeID }); !ok || len(l.MatterAttributes()) != 1 || l.MatterAttributes()[0] != aqdef.AttrAirQuality {
-			t.Errorf("attributes %v", l)
+		if attrs := srv.MatterDescribe().Attributes; len(attrs) != 1 || attrs[0] != aqdef.AttrAirQuality {
+			t.Errorf("attributes %v", attrs)
 		}
 	}
 }

@@ -26,7 +26,8 @@ var (
 
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // StateSource's ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (*Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: valve: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
 	}

@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,7 +49,7 @@ func (l *laterFan) ApplyFanSettings(context.Context, fandef.Patch) error {
 // (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
 func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	held := fandef.State{
 		FanMode: fandef.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4),
 		RockSetting: fandef.RockRockLeftRight, WindSetting: 0, AirflowDirection: fandef.AirflowDirectionForward,
@@ -67,7 +69,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterFan{st: held}
-			srv, err := fan.NewServer(fan.Config{
+			srv, err := fan.New(fan.Config{
 				Source: host, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
 				SpeedMax: 10, RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 			})
@@ -75,13 +77,13 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 				t.Fatal(err)
 			}
 			v0 := srv.MatterDataVersion()
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || srv.MatterDataVersion() != v0 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.held); err != nil || (len(changedIDs) > 0) || host.calls != 0 || srv.MatterDataVersion() != v0 {
 				t.Errorf("the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
-					tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.written); err != nil || !changed || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.written); err != nil || len(changedIDs) == 0 || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 				t.Errorf("%v over the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
-					tc.written, tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.written, tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
 		})
 	}
@@ -95,7 +97,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 // (Datasource.ts:1476-1481, :1456-1457, :1319 at db021da0).
 func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, tc := range []struct {
 		name    string
 		held    fandef.State
@@ -135,7 +137,7 @@ func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv, err := fan.NewServer(fan.Config{
+			srv, err := fan.New(fan.Config{
 				Source: &laterFan{st: tc.held}, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 10,
 				RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 			})
@@ -143,7 +145,7 @@ func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 				t.Fatal(err)
 			}
 			v0 := srv.MatterDataVersion()
-			got, err := srv.MatterWriteCommit(ctx, tc.attr, tc.written)
+			got, err := srv.MatterWrite(ctx, tc.attr, tc.written)
 			if err != nil {
 				t.Fatal(err)
 			}

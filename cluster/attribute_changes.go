@@ -266,7 +266,7 @@ func (q *Quieter) flush(gen uint64) {
 
 // Stop disarms a deferred report and drops the change it held back,
 // without reporting it: the throttle's part of a server's
-// [contract.ClusterQuiescer]. The throttle stays usable; the next change
+// [contract.Lifecycle]. The throttle stays usable; the next change
 // reports as the rules above say.
 func (q *Quieter) Stop() {
 	q.mu.Lock()

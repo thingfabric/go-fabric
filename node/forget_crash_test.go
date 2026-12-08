@@ -99,7 +99,7 @@ func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	creds, eps := memstore.New(), epmem.New()
 	crash := &crashPoint{}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: crashingCreds{Port: creds, c: crash}, Endpoints: crashingEndpoints{Store: eps, c: crash}}
+	cfg.Store = node.StorePorts{Credentials: crashingCreds{Port: creds, c: crash}, Endpoints: crashingEndpoints{Store: eps, c: crash}}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	_ = n.Stop(ctx)
 
 	cfg2 := minimalConfig(nil)
-	cfg2.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg2.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	again := newNode(t, cfg2)
 	if v, ok, err := creds.GetSetting(ctx, forgetPendingSetting); err != nil || ok && v != "" {
 		t.Errorf("forget record %q (found %v, %v) after the next New finished it, want none", v, ok, err)
@@ -157,7 +157,7 @@ func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 	ctx := t.Context()
 	creds, eps := memstore.New(), epmem.New()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg2 := minimalConfig(nil)
-	cfg2.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg2.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	newNode(t, cfg2)
 	for _, k := range []string{"owner", partKey} {
 		if hasEndpointRecord(t, eps, k) {

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -31,21 +33,19 @@ func TestMatterEpochSeconds(t *testing.T) {
 		{time.Date(1999, 12, 31, 23, 59, 59, 0, time.UTC), 0, false},
 		{time.Date(2200, 1, 1, 0, 0, 0, 0, time.UTC), 0, false},
 	} {
-		ts := core.NewTimeSynchronization()
-		ts.SetClock(clocktest.New(tc.at))
+		ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{Clock: clocktest.New(tc.at)}))
 		got, ok := ts.MatterEpochSeconds()
 		if got != tc.want || ok != tc.ok {
 			t.Errorf("%v: got %d, %v; want %d, %v", tc.at, got, ok, tc.want, tc.ok)
 		}
 	}
-	ts := core.NewTimeSynchronization()
-	ts.SetClock(clocktest.New(time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC)))
+	ts := mustNew(core.NewTimeSynchronization(core.TimeSynchronizationConfig{Clock: clocktest.New(time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC))}))
 	if utc, ok := ts.UTC(); !ok || utc.Unix() != 946684800+86400 {
 		t.Errorf("UTC: %v, %v", utc, ok)
 	}
 	// SetUTCTime a day later: the epoch seconds follow the offset.
 	at := time.Date(2000, 1, 3, 0, 0, 0, 0, time.UTC)
-	if _, err := ts.MatterInvoke(context.Background(), tsdef.CmdSetUtcTime, tsdef.SetUtcTimeRequest{
+	if _, err := ts.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime, tsdef.SetUtcTimeRequest{
 		UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity, //nolint:gosec // after the epoch
 	}); err != nil {
 		t.Fatal(err)

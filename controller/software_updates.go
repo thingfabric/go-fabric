@@ -9,7 +9,6 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
 // SoftwareUpdates is the controller's update manager as a host drives it
@@ -49,7 +48,7 @@ func closed(err error) error {
 // Close ends the events: those emitted before it are still delivered,
 // after it returned when they had not been yet, and none emitted after
 // it.
-func (s *SoftwareUpdates) Observe(fn func(softwareupdate.UpdateEvent)) (stop func()) {
+func (s *SoftwareUpdates) Observe(fn func(OTAUpdateEvent)) (stop func()) {
 	return s.m.Observe(fn)
 }
 
@@ -72,7 +71,7 @@ func (s *SoftwareUpdates) Observe(fn func(softwareupdate.UpdateEvent)) (stop fun
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at db91886c
 // (addUpdateConsent).
-func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p softwareupdate.Peer, t softwareupdate.Target) (bool, error) {
+func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p client.PeerAddress, t OTATarget) (bool, error) {
 	queued, err := s.m.AddUpdateConsent(ctx, p, t)
 	return queued, closed(err)
 }
@@ -96,7 +95,7 @@ func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p softwareupdate
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524 at db91886c
 // (forceUpdate).
-func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p softwareupdate.Peer, t softwareupdate.Target) error {
+func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p client.PeerAddress, t OTATarget) error {
 	return closed(s.m.ForceUpdate(ctx, p, t))
 }
 
@@ -121,7 +120,7 @@ func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p softwareupdate.Peer
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723 at db91886c
 // (removeConsent).
-func (s *SoftwareUpdates) RemoveConsent(p softwareupdate.Peer, version uint32) error {
+func (s *SoftwareUpdates) RemoveConsent(p client.PeerAddress, version uint32) error {
 	return closed(s.m.RemoveConsent(p, version))
 }
 
@@ -130,7 +129,7 @@ func (s *SoftwareUpdates) RemoveConsent(p softwareupdate.Peer, version uint32) e
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1627-1637 at db91886c
 // (hasConsent).
-func (s *SoftwareUpdates) HasConsent(p softwareupdate.Peer, version uint32) bool {
+func (s *SoftwareUpdates) HasConsent(p client.PeerAddress, version uint32) bool {
 	return s.m.HasConsent(p, version)
 }
 
@@ -146,7 +145,7 @@ func (s *SoftwareUpdates) HasConsent(p softwareupdate.Peer, version uint32) bool
 // the same error). It is nil only when every product's check succeeded, so a
 // caller that treats any error as fatal discards the updates found
 // besides (review II, R2-P6-err-1912).
-func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, error) {
+func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, includeStored bool) ([]OTAPeerUpdate, error) {
 	out, err := s.m.QueryUpdates(ctx, only, includeStored)
 	return out, closed(err)
 }
@@ -158,7 +157,7 @@ func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, i
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:388-430 at db91886c
 // (queuedUpdates).
-func (s *SoftwareUpdates) QueuedUpdates() []softwareupdate.PendingUpdate { return s.m.QueuedUpdates() }
+func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.QueuedUpdates() }
 
 // CheckForUpdates checks every node for updates, stored images included,
 // and purges the stored images no node needs — checkForUpdates

@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/client"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -34,7 +37,7 @@ import (
 // announcePlug builds the plug of the issue's reproduction under key.
 func announcePlug(t *testing.T, key, sw string, on bool) *device.OnOffPlugInUnit {
 	t.Helper()
-	d, err := device.NewOnOffPlugInUnit(device.Options{StableKey: device.StringKey(key), Name: "Plug"},
+	d, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey(key), Name: "Plug"},
 		bdbidef.Declare{Initial: bdbidef.Patch{SoftwareVersionString: &sw}})
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +147,7 @@ func (r *announceRig) since(ctx context.Context, t *testing.T) (reports int, att
 // priming report's version: true when the device answered the cluster.
 func (r *announceRig) filtered(ctx context.Context, t *testing.T) bool {
 	t.Helper()
-	rep, err := fabrictest.ReadWith(ctx, r.pair, fabrictest.ReadRequest{
+	rep, err := fabrictest.ReadWith(ctx, r.pair, client.ReadPaths{
 		Attributes:         []im.ConcreteAttributePath{{Endpoint: r.ep, HasEndpoint: true, Cluster: onoffdef.ClusterID, HasCluster: true}},
 		DataVersionFilters: []im.DataVersionFilter{{Endpoint: r.ep, Cluster: onoffdef.ClusterID, DataVersion: datatype.DataVersion(r.versions[uint32(onoffdef.ClusterID)])}},
 	})
@@ -291,7 +294,7 @@ func TestUnrelatedReassemblyKeepsDataVersions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := parityCtx(t)
 			r := newAnnounceRig(ctx, t, tc.mk(t))
-			lamp, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("lamp"), Name: "lamp"})
+			lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("lamp"), Name: "lamp"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -397,7 +400,7 @@ func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	}
 	host := &blockingOnOff{Server: srv, entered: make(chan struct{}), release: make(chan struct{})}
 	sw := "1.0"
-	old, err := device.NewOnOffPlugInUnit(device.Options{StableKey: device.StringKey("plug"), Name: "Plug"},
+	old, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "Plug"},
 		bdbidef.Declare{Initial: bdbidef.Patch{SoftwareVersionString: &sw}}, onoffdef.Declare{HostServer: host})
 	if err != nil {
 		t.Fatal(err)
@@ -419,7 +422,7 @@ func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("the On in flight at the swap: %v, want success", err)
 	}
-	if on, _ := srv.MatterRead(onoffdef.AttrOnOff); on != true {
+	if on, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); on != true {
 		t.Errorf("the old instance's OnOff after its On: %v, want true", on)
 	}
 	n, attrs := r.since(ctx, t)

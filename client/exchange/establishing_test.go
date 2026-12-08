@@ -12,17 +12,16 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// newEstablishingPair registers, through the seam the CASE initiator
-// uses, a secure session still establishing with local id id on fabric 1,
-// and returns it with its peer.
+// newEstablishingPair registers, through the function the seam the CASE
+// initiator uses carries, a secure session still establishing with local
+// id id on fabric 1, and returns it with its peer.
 func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *securePeer) {
 	t.Helper()
-	raw, err := exchangeseam.NewEstablishingSecureSession(m, SecureSessionConfig{
+	s, err := newEstablishingSecureSession(m, SecureSessionConfig{
 		ID:    datatype.SessionID(id),
 		Route: peerAddr,
 		Channel: channel.Config{
@@ -39,7 +38,7 @@ func newEstablishingPair(t *testing.T, m *Manager, id uint16) (*Session, *secure
 	if err != nil {
 		t.Fatal(err)
 	}
-	return raw.(*Session), &securePeer{m: m, ch: ch}
+	return s, &securePeer{m: m, ch: ch}
 }
 
 // TestEstablishingSessionHoldsUntilActivated: a session registered before
@@ -79,7 +78,7 @@ func TestEstablishingSessionHoldsUntilActivated(t *testing.T) {
 	default:
 	}
 
-	exchangeseam.ActivateSecureSession(s)
+	s.activate()
 	if got := m.SessionsFor(peer); !slices.Contains(got, s) {
 		t.Fatal("SessionsFor does not list the activated session")
 	}

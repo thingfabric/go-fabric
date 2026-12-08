@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -22,9 +24,9 @@ type wildcardInvoker struct {
 	targets []datatype.EndpointNumber
 }
 
-func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, p im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
+func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
 	if p.HasEndpoint {
-		return []im.InvokeResult{d.Invoke(ctx, p, fields)}
+		return []im.InvokeResult{d.Invoke(ctx, subject, p, fields)}
 	}
 	var out []im.InvokeResult
 	for _, e := range d.targets {
@@ -33,14 +35,14 @@ func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, p im.ConcreteCom
 		}
 		q := p
 		q.Endpoint, q.HasEndpoint = e, true
-		out = append(out, d.Invoke(ctx, q, fields))
+		out = append(out, d.Invoke(ctx, subject, q, fields))
 	}
 	return out
 }
 
 // CheckACL grants every group access: the access check is not this
 // test's subject.
-func (d *wildcardInvoker) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
+func (d *wildcardInvoker) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
 	return im.StatusSuccess
 }
 
@@ -79,14 +81,14 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				d := &wildcardInvoker{targets: []datatype.EndpointNumber{7}}
 				path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00, HasEndpoint: mode == "concrete", HasCluster: true, HasCommand: true}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
-				ctx := im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 1, nil))
+				ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, NodeID: 1})
 				switch mode {
 				case "group":
-					gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{7}})
-					_ = b.handleGroupInvoke(gctx, d, req)
+					gctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{7}}})
+					_ = b.handleGroupInvoke(gctx, d, contract.SubjectOf(gctx), req)
 				default:
 					before := b.snapshotInvokedClusters(ctx, d, req)
-					_ = im.HandleInvokeRequest(ctx, d, req)
+					_ = im.HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), req)
 					b.reportInvokeChanges(ctx, d, before)
 				}
 				if d.breadcrumb != 1 {
@@ -121,11 +123,18 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 		d := &invokeChangeDispatcher{}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
-		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
+		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
 		attachSpied(b, nil)
 		b.reportInvokeChanges(context.Background(), d, before)
 		if v := topoEP.ClusterDataVersion(0x0030); v == v0 {
 			t.Errorf("DataVersion stayed %d with the manager detached", v)
 		}
 	})
+}
+
+// WriteAuthorized writes nothing: the cases send commands only, but a
+// group message needs a dispatcher that can run a group write too
+// ([im.GroupDispatcher]).
+func (*wildcardInvoker) WriteAuthorized(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue, im.WriteAuthorizer) []im.WriteResult {
+	return nil
 }

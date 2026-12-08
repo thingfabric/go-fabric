@@ -17,8 +17,8 @@
 // closurecontrol, ADR 0013): ids, revision, the feature check, the
 // attribute, command and event lists, the event priorities, the write
 // statuses and the TargetPositionEnum values the selection allows. The
-// FeatureMap is derived from what the server serves ([DerivedFeatureMap]),
-// not taken on trust: a host FeatureMap naming a feature whose elements
+// FeatureMap is derived from what the server serves ([DerivedFeatures]),
+// not taken on trust: a host selection naming a feature whose elements
 // the server does not serve is refused at construction. MoveTo decodes
 // through the definition; the MoveTo and Stop rules, the state and the
 // events are the server's.
@@ -46,14 +46,14 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
-// PositioningVentilationFeatureMap is the feature set a garage drive with
+// PositioningVentilationFeatures is the feature set a garage drive with
 // a ventilation stop advertises: Positioning plus Ventilation.
 //
 // Ventilation carries conformance "[PS]" (matter.js
 // closure-control.element.ts:29 at db91886c), so it is never advertised
 // alone.
-const PositioningVentilationFeatureMap = uint32(closuredef.FeaturePositioning |
-	closuredef.FeatureVentilation)
+const PositioningVentilationFeatures = closuredef.FeaturePositioning |
+	closuredef.FeatureVentilation
 
 // servedFeatures are the features whose elements this server serves on
 // any mover.
@@ -67,12 +67,12 @@ const PositioningVentilationFeatureMap = uint32(closuredef.FeaturePositioning |
 // drive that has them (closure-control.element.ts, conformance of every
 // element). The capability features ([capabilityFeatures]) are served on
 // a mover that implements their interface.
-const servedFeatures = uint32(closuredef.FeaturePositioning |
+const servedFeatures = closuredef.FeaturePositioning |
 	closuredef.FeatureVentilation |
 	closuredef.FeaturePedestrian |
 	closuredef.FeatureProtection |
 	closuredef.FeatureManuallyOperable |
-	closuredef.FeatureInstantaneous)
+	closuredef.FeatureInstantaneous
 
 // capabilityFeatures are the features served on a mover that implements
 // the optional interface each needs: MotionLatching (LatchControlModes,
@@ -94,30 +94,30 @@ var capabilityFeatures = []struct {
 
 // servable is the feature set the server serves on m: [servedFeatures]
 // and each capability feature whose interface m implements.
-func servable(m closuredef.Mover) uint32 {
+func servable(m closuredef.Mover) closuredef.Feature {
 	fm := servedFeatures
 	for _, c := range capabilityFeatures {
 		if m != nil && c.has(m) {
-			fm |= uint32(c.bit)
+			fm |= c.bit
 		}
 	}
 	return fm
 }
 
-// ErrFeatureMap reports a Config.FeatureMap the server does not serve.
-var ErrFeatureMap = errors.New("closure: FeatureMap names features this server does not serve")
+// ErrFeatures reports a ControlConfig.Features the server does not serve.
+var ErrFeatures = errors.New("closure: Features names features this server does not serve")
 
-// Config carries the handlers and initial state for a
+// ControlConfig carries the handlers and initial state for a
 // [ControlServer].
-type Config struct {
-	// FeatureMap is the advertised feature set. Zero selects
-	// [PositioningVentilationFeatureMap]. Any other value must be the one
-	// [DerivedFeatureMap] derives from it — Positioning plus a choice of
+type ControlConfig struct {
+	// Features is the advertised feature set (the FeatureMap). Zero
+	// selects [PositioningVentilationFeatures]. Any other value must be the
+	// one [DerivedFeatures] derives from it — Positioning plus a choice of
 	// Ventilation, Pedestrian, Protection, ManuallyOperable and
 	// Instantaneous, and MotionLatching, Speed and Calibration where the
-	// Mover implements their interface — or [New] refuses it. The
+	// Mover implements their interface — or [NewControl] refuses it. The
 	// conformance between them (Speed "[PS & !IS]") is the definition's.
-	FeatureMap uint32
+	Features closuredef.Feature
 	// Mover carries out MoveTo and Stop, and through its optional
 	// interfaces the latch, the speed and Calibrate. Nil makes the
 	// commands report Failure rather than accepting a command that
@@ -130,7 +130,7 @@ type Config struct {
 // for the Matter ClosureControl cluster (0x0104).
 //
 // The server holds the state a controller reads and forwards commands to
-// the handlers in [Config]; the mapping between a Matter position and the
+// the handlers in [ControlConfig]; the mapping between a Matter position and the
 // device's own vocabulary lives in the rich-model projection, not here.
 type ControlServer struct {
 	// AttributeChanges tells the bridge which attributes moved, so a
@@ -195,38 +195,38 @@ type ControlServer struct {
 	endpoint datatype.EndpointNumber
 }
 
-// DerivedFeatureMap is the FeatureMap the server advertises for cfg: what
-// it serves. Zero selects [PositioningVentilationFeatureMap]; otherwise
-// Positioning is always served and the rest is taken from cfg.FeatureMap
+// DerivedFeatures is the feature set the server advertises for cfg: what
+// it serves. Zero selects [PositioningVentilationFeatures]; otherwise
+// Positioning is always served and the rest is taken from cfg.Features
 // as far as the server serves it on cfg.Mover (see servedFeatures and
-// capabilityFeatures). It differs from a non-zero cfg.FeatureMap exactly
+// capabilityFeatures). It differs from a non-zero cfg.Features exactly
 // when that one names a feature the server does not serve — or whose
 // interface the Mover lacks — or leaves out Positioning.
-func DerivedFeatureMap(cfg Config) uint32 {
-	if cfg.FeatureMap == 0 {
-		return PositioningVentilationFeatureMap
+func DerivedFeatures(cfg ControlConfig) closuredef.Feature {
+	if cfg.Features == 0 {
+		return PositioningVentilationFeatures
 	}
-	return uint32(closuredef.FeaturePositioning) | cfg.FeatureMap&servable(cfg.Mover)
+	return closuredef.FeaturePositioning | cfg.Features&servable(cfg.Mover)
 }
 
-// New constructs a [ControlServer] from cfg. A cfg.FeatureMap other than
-// zero and the one [DerivedFeatureMap] derives is refused with
-// [ErrFeatureMap], naming each capability feature whose interface the
+// NewControl constructs a [ControlServer] from cfg. A cfg.Features other than
+// zero and the one [DerivedFeatures] derives is refused with
+// [ErrFeatures], naming each capability feature whose interface the
 // Mover lacks: advertising it would list attributes, commands or events
 // the server does not serve. A derived selection the definition's
 // conformance refuses (Speed with Instantaneous) is refused with the
 // definition's error.
-func New(cfg Config) (*ControlServer, error) {
-	fm := DerivedFeatureMap(cfg)
-	if cfg.FeatureMap != 0 && cfg.FeatureMap != fm {
+func NewControl(cfg ControlConfig) (*ControlServer, error) {
+	fm := DerivedFeatures(cfg)
+	if cfg.Features != 0 && cfg.Features != fm {
 		var msg strings.Builder
-		fmt.Fprintf(&msg, "0x%X, the server serves 0x%X", cfg.FeatureMap, fm)
+		fmt.Fprintf(&msg, "0x%X, the server serves 0x%X", uint32(cfg.Features), uint32(fm))
 		for _, c := range capabilityFeatures {
-			if cfg.FeatureMap&uint32(c.bit) != 0 && fm&uint32(c.bit) == 0 {
+			if cfg.Features&c.bit != 0 && fm&c.bit == 0 {
 				fmt.Fprintf(&msg, "; %s needs a Mover that implements %s", c.name, c.iface)
 			}
 		}
-		return nil, fmt.Errorf("%w: %s", ErrFeatureMap, msg.String())
+		return nil, fmt.Errorf("%w: %s", ErrFeatures, msg.String())
 	}
 	// Positioning holds "O.a+" and "[PS]"; Speed "[PS & !IS]" is the one
 	// conformance a served selection can break, and specserver.New refuses it.
@@ -240,7 +240,7 @@ func New(cfg Config) (*ControlServer, error) {
 		mainState: closuredef.MainStateSetupRequired,
 		errorList: []closuredef.ClosureErrorEnum{},
 	}
-	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: fm}, s.MatterRead, s.invoke)
+	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: uint32(fm)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -279,26 +279,12 @@ func (s *ControlServer) has(feature closuredef.Feature) bool {
 	return s.inst.FeatureMap()&uint32(feature) != 0
 }
 
-// NewControlServer constructs a [ControlServer] from cfg, as [New] does; it
-// panics on a cfg.FeatureMap [New] refuses — a wiring error, not a runtime
-// condition. A host that builds its FeatureMap at run time calls [New].
-func NewControlServer(cfg Config) *ControlServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
-// MatterClusterID returns the ClosureControl cluster ID (0x0104).
-func (s *ControlServer) MatterClusterID() datatype.ClusterID { return closuredef.ClusterID }
-
 // MatterRead resolves the mandatory ClosureControl attributes and the two
 // globals.
 //
 // CountdownTime (conformance "[PS & !IS]") is optional and not served;
 // LatchControlModes (conformance "LT") is answered with MotionLatching.
-func (s *ControlServer) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
+func (s *ControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool) {
 	// FeatureMap and ClusterRevision: every cluster server answers the two
 	// universal globals itself; nothing upstream fills them in. Without
 	// FeatureMap a controller cannot see the Ventilation feature, which is
@@ -338,18 +324,15 @@ func (s *ControlServer) MatterRead(attrID datatype.AttributeID) (value any, ok b
 // AttributeWriteResponse — a plain error read as FAILURE, which TC-ACE-2.2's
 // write-access checker refuses) and any other UNSUPPORTED_ATTRIBUTE. State
 // changes travel through MoveTo and Stop.
-func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *ControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // closureInvalidCommandErr is a typed [im.StatusCodeError] for a MoveTo
@@ -717,17 +700,14 @@ func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
 	return req, nil
 }
 
-// MatterReportable lists the served attributes (none is fixed). The
-// dispatcher reports CurrentErrorList like the others now: it moves with
-// [ControlServer.SetErrorList] and [ControlServer.ReportError].
-func (s *ControlServer) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// attributes the derived feature set makes mandatory. The dispatcher adds
-// the globals, FeatureMap and ClusterRevision among them, to AttributeList
-// (Core §7.13; matter.js lists them as every cluster's), and answers a
-// write to one with UNSUPPORTED_WRITE before it reaches the server.
-func (s *ControlServer) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the ClosureControl cluster ID (0x0104).
+func (s *ControlServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = closuredef.ClusterID
+	return d
+}
 
 // FeatureMap reports the advertised (derived) feature set.
 func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }

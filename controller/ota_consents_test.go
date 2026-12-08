@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -36,7 +37,7 @@ func TestOTAConsentSurvivesAControllerRestart(t *testing.T) {
 	}
 	var first *controller.Controller
 	run(func(ctx context.Context) (err error) { first, err = controller.New(ctx, cfg); return err })
-	var p softwareupdate.Peer
+	var p exchange.PeerAddress
 	run(func(ctx context.Context) error {
 		n, err := first.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
 		if err != nil {

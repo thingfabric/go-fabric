@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -42,7 +43,7 @@ type Spec struct {
 // as arguments come from s.Parts — a missing one is refused with the
 // constructor's [ErrComposition]. A part that is refused refuses the
 // device.
-func FromSpec(s Spec) (*Device, error) {
+func FromSpec(ctx context.Context, s Spec) (*Device, error) {
 	t, ok := typesByID[s.Type]
 	if !ok {
 		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
@@ -50,14 +51,14 @@ func FromSpec(s Spec) (*Device, error) {
 	if missing := missingComponents(t, s.Parts); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s needs its components %s", ErrComposition, t.Name, strings.Join(missing, " and "))
 	}
-	d, err := newOfSpec(s)
+	d, err := newOfSpec(ctx, s)
 	if d == nil || err != nil {
 		// A device the specification level withheld comes with its
 		// error ([New]) and without parts.
 		return d, err
 	}
 	for i := range s.Parts {
-		p, err := FromSpec(s.Parts[i])
+		p, err := FromSpec(ctx, s.Parts[i])
 		if err != nil {
 			return nil, fmt.Errorf("%s: part %d: %w", t.Name, i, err)
 		}
@@ -71,12 +72,12 @@ func FromSpec(s Spec) (*Device, error) {
 // newOfSpec is [New] with s's type, options and declarations — no parts
 // and no component check: what a generated constructor builds before it
 // adds the components it took as arguments.
-func newOfSpec(s Spec) (*Device, error) {
+func newOfSpec(ctx context.Context, s Spec) (*Device, error) {
 	t, ok := typesByID[s.Type]
 	if !ok {
 		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
 	}
-	return New(t, s.Options, s.Declarations...)
+	return New(ctx, t, s.Options, s.Declarations...)
 }
 
 // missingComponents names t's mandatory components no part of parts is of,

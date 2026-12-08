@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -20,7 +22,7 @@ import (
 // it serves, Unbolting.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: &stubSource{}})
+	srv := mustServer(doorlockcluster.New(doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &stubSource{}}))
 	spectest.CheckServer(t, srv, lockdef.Definition, uint32(lockdef.FeatureUnbolting))
 }
 
@@ -32,7 +34,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 	t.Parallel()
 	src := &stubSource{}
-	srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: lockdef.FeatureUnbolting, Source: src})
+	srv := mustServer(doorlockcluster.New(doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: src}))
 	// No PINCode: the lock holds no PIN credential, and a PIN it carried
 	// would be refused as a wrong code (TestLockCommandPinIsCheckedWithoutCOTA).
 	for cmd, req := range map[datatype.CommandID]any{
@@ -40,7 +42,7 @@ func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 		lockdef.CmdUnlockDoor: lockdef.UnlockDoorRequest{},
 		lockdef.CmdUnboltDoor: lockdef.UnboltDoorRequest{},
 	} {
-		if _, err := srv.MatterInvoke(im.WithFabricFilter(context.Background(), false, 1), cmd, req); err != nil {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), cmd, req); err != nil {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}
@@ -56,7 +58,7 @@ func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 		{lockdef.AttrDoorOpenEvents, uint32(0), im.StatusUnsupportedAttribute},
 		{lockdef.AttrOperatingMode, uint8(5), im.StatusConstraintError},
 	} {
-		err := srv.MatterWrite(context.Background(), c.attr, c.value)
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
 			t.Errorf("write 0x%04X = %v: %v, want status 0x%02X", c.attr, c.value, err, c.want)
 		}

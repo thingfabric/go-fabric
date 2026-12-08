@@ -46,13 +46,10 @@ type GridConditionsServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*GridConditionsServer)(nil)
-	_ contract.ClusterDataVersion             = (*GridConditionsServer)(nil)
-	_ contract.ClusterAttributeLister         = (*GridConditionsServer)(nil)
-	_ contract.ClusterEventLister             = (*GridConditionsServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*GridConditionsServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*GridConditionsServer)(nil)
-	_ contract.EventReceiver                  = (*GridConditionsServer)(nil)
+	_ contract.ClusterServer           = (*GridConditionsServer)(nil)
+	_ contract.ClusterDataVersion      = (*GridConditionsServer)(nil)
+	_ contract.AttributeChangeNotifier = (*GridConditionsServer)(nil)
+	_ contract.EventReceiver           = (*GridConditionsServer)(nil)
 )
 
 // NewElectricalGridConditions builds an ElectricalGridConditions server.
@@ -189,20 +186,16 @@ func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *GridConditionsServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *GridConditionsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite stores a LocalGenerationAvailable write the definition
 // accepts.
-func (s *GridConditionsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *GridConditionsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *GridConditionsServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers every command: the cluster has none.
@@ -215,3 +208,13 @@ func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.
 func (s *GridConditionsServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] GridConditionsServer wraps, whose lifecycle a type assertion on GridConditionsServer
+// would not otherwise find (decision A35).
+func (s *GridConditionsServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] GridConditionsServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *GridConditionsServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

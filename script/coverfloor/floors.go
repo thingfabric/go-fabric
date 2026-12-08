@@ -54,12 +54,12 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/bdx/otaimage", min: 86},
 	{pkg: "thingfabric.dev/go-fabric/bootid", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/bridge", min: 89},
-	{pkg: "thingfabric.dev/go-fabric/bridge/bridgetest", min: 89, why: "wave v0.36.0 C3: 89.8 with AttachRequiredPortsUnenforcedACL, whose session-lookup closures (Get, fabric and PASE resolvers) run only for a datagram on a live session, which no test in the package opens over the helper's table"},
+	{pkg: "thingfabric.dev/go-fabric/bridge/bridgetest", min: 92, why: "fix round of PR 2 (wave v0.36.0): 92.3 once TestAttachRequiredPortsUnenforcedACLResolvesItsSessions drives the helper's session-lookup closures (Get, fabric, subject and PASE resolvers) through Bridge.SessionSuperseded; before, they ran only for a datagram on a live session and the floor stood at 88 (A59). The rest is the Commissioner's error paths"},
 	{pkg: "thingfabric.dev/go-fabric/clock", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/clock/clocktest", min: 99, why: "phase 32: 99.3 with the wall-step and monotonic cases; what is left is Resolve's first select"},
 	{pkg: "thingfabric.dev/go-fabric/cluster", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/cluster/alarm", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/cluster/alarmbase", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/cluster/alarmbase", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/cluster/appliance", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/cluster/closure", min: 95}, // pin lift b25ed960 P1-B: the model gate refuses an undefined enum before the servers' own checks
 	{pkg: "thingfabric.dev/go-fabric/cluster/core", min: 93},    // review II phase 8 wave 1 (#595): measured 93.2%
@@ -151,7 +151,7 @@ var floors = []packageFloor{
 	// exercises rather than this module's own tests. The floor records
 	// where it stands; whether it should be raised is a separate decision
 	// about what deserves a test, not a ratchet setting.
-	{pkg: "thingfabric.dev/go-fabric/contract", min: 97, why: "the host-facing vocabulary; see the note above this entry. Review II phase 5b wave A2: 97.1 once TestAccessingFabric, TestEligibilityStateString and TestMetricNames cover the request's fabric, the eligibility tokens and the metric names (81.2 with WithAccessingFabric/AccessingFabric added untested, 87 before)"},
+	{pkg: "thingfabric.dev/go-fabric/contract", min: 97, why: "the host-facing vocabulary; see the note above this entry. Review II phase 5b wave A2: 97.1 once TestAccessingFabric, TestEligibilityStateString and TestMetricNames cover the request's fabric, the eligibility tokens and the metric names; B7 replaced the accessing fabric by contract.Subject (subject_test.go) and moved the other two to eligibility_test.go and metrics_test.go, 98.9 (81.2 with WithAccessingFabric/AccessingFabric added untested, 87 before)"},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/exchange",
 		min: 91,
@@ -275,9 +275,11 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: a function variable node installs from its init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/idvalue", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/serverlife", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionturn", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclguard", min: 0, unmeasurable: true, why: "a constant, a sentinel error and a config type: no statement a test could execute (dcl and controller/dcl import them)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",
@@ -286,7 +288,6 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: an interface and function variables store and controller/client/sqlstore install from their init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them (review II, decisions 159, 160)"},
-	{pkg: "thingfabric.dev/go-fabric/internal/specseam", min: 0, unmeasurable: true, why: "declaration-only seam: a function variable cluster/specserver installs from its init, the camera servers call it (PR 1 review M1, decision 682)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/controllerseam", min: 0, unmeasurable: true, why: "declaration-only test seam: the OTA script types and the hook package controller installs from its init (wave v0.36.0 C2)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/vocabseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables cluster/spec installs from its init, cluster/specserver reads at its initialisation (ADR 0033 decision 6)"},
 	{
@@ -397,7 +398,7 @@ var floors = []packageFloor{
 	},
 	// Brief S1: measured 98.4 and 91.7.
 	{pkg: "thingfabric.dev/go-fabric/surface", min: 98},
-	{pkg: "thingfabric.dev/go-fabric/surface/surfacetest", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/surface/surfacetest", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/tlv", min: 94, why: "review II 6b wave 3: measured 94.1"},
 	{pkg: "thingfabric.dev/go-fabric/transport", min: 0, unmeasurable: true, why: "the Conn interface only, no statements to cover"},
 	{pkg: "thingfabric.dev/go-fabric/transport/btp", min: 93},

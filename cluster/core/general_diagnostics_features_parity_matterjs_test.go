@@ -15,7 +15,7 @@
 // and starts it. node.Config carries neither a GeneralDiagnostics feature
 // selection nor a MaxPathsPerInvoke (the node serves DMTEST and
 // im.DefaultMaxPathsPerInvoke, 10), so the port builds the server in its
-// package with core.NewGeneralDiagnosticsWith and runs the check the node
+// package with core.NewGeneralDiagnostics and its Features and runs the check the node
 // start runs in matter.js, CheckDataModelTest, with the limit the root's
 // BasicInformation advertises. A failed start is the check's error; the
 // advisory is an INFO record on the logger the check is given.
@@ -23,14 +23,17 @@ package core_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -45,7 +48,7 @@ func maxPathsOf(t *testing.T, limit uint16) uint16 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := b.MatterRead(0x0016) // MaxPathsPerInvoke
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0016) // MaxPathsPerInvoke
 	n, ok := v.(uint16)
 	if !ok {
 		t.Fatalf("MaxPathsPerInvoke = %T", v)
@@ -60,7 +63,7 @@ func countAdvisories(t *testing.T, limit uint16) int {
 	t.Helper()
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	if err := g.CheckDataModelTest(maxPathsOf(t, limit), logger); err != nil {
 		t.Fatalf("the default selection refused: %v", err)
 	}
@@ -77,20 +80,20 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	// FeatureMap and the command lists drop the feature's PayloadTest pair.
 	t.Run("constructs with a feature selection of its own", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnosticsWith(core.BootReasonPowerOnReboot, core.GeneralDiagnosticsFeatures{})
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		if err := g.CheckDataModelTest(maxPathsOf(t, 1), nil); err != nil {
 			t.Fatalf("start with maxPathsPerInvoke 1: %v", err)
 		}
-		if v, _ := g.MatterRead(0x0003); v != uint32(0) { // TotalOperationalHours
+		if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(0) { // TotalOperationalHours
 			t.Errorf("TotalOperationalHours = %v, want 0", v)
 		}
-		if v, _ := g.MatterRead(cluster.AttrGlobalFeatureMap); v != uint32(0) {
+		if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); v != uint32(0) {
 			t.Errorf("FeatureMap = %v, want 0", v)
 		}
-		if slices.Contains(g.MatterAcceptedCommands(), 0x03) || slices.Contains(g.MatterGeneratedCommands(), 0x04) {
-			t.Errorf("PayloadTestRequest/Response listed without DataModelTest: %v / %v", g.MatterAcceptedCommands(), g.MatterGeneratedCommands())
+		if slices.Contains(g.MatterDescribe().AcceptedCommands, 0x03) || slices.Contains(g.MatterDescribe().GeneratedCommands, 0x04) {
+			t.Errorf("PayloadTestRequest/Response listed without DataModelTest: %v / %v", g.MatterDescribe().AcceptedCommands, g.MatterDescribe().GeneratedCommands)
 		}
-		if _, err := g.MatterInvoke(t.Context(), 0x03, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
+		if _, err := g.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), 0x03, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
 			t.Errorf("PayloadTestRequest without DataModelTest: %v, want UNSUPPORTED_COMMAND", err)
 		}
 	})
@@ -98,7 +101,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	// :45-60 — the default limit (10) without DataModelTest fails the start.
 	t.Run("rejects a node that accepts several paths per invoke without DataModelTest", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnosticsWith(core.BootReasonPowerOnReboot, core.GeneralDiagnosticsFeatures{})
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		err := g.CheckDataModelTest(maxPathsOf(t, 0), nil)
 		if err == nil || !strings.Contains(err.Error(), "DataModelTest feature is mandatory with a maxPathsPerInvoke of 10") {
 			t.Errorf("CheckDataModelTest = %v, want the mandatory-feature error for 10", err)
@@ -108,7 +111,7 @@ func TestGeneralDiagnosticsFeatures(t *testing.T) {
 	// :62-68
 	t.Run("accepts a node that accepts one path per invoke without DataModelTest", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnosticsWith(core.BootReasonPowerOnReboot, core.GeneralDiagnosticsFeatures{})
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, Features: &core.GeneralDiagnosticsFeatures{}}))
 		if err := g.CheckDataModelTest(maxPathsOf(t, 1), nil); err != nil {
 			t.Errorf("CheckDataModelTest(1) = %v, want nil", err)
 		}

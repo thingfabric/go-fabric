@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
@@ -244,7 +245,7 @@ type harness struct {
 	clock  *fakeClock
 	fabric handshake.Fabric
 	store  *MemoryStore
-	resume *MemoryResumptionStore
+	resume *handshake.MemoryResumptionStore
 	qname  string
 	hostQ  string
 
@@ -255,10 +256,10 @@ type harness struct {
 
 const testNode datatype.NodeID = 0x1234
 
-var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
+var testAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // harnessNetworks are the default profiles with "unknown" the fast one.
-func harnessNetworks(clk exchange.Clock) *NetworkProfiles {
+func harnessNetworks(clk clock.Clock) *NetworkProfiles {
 	t := DefaultTemplates()
 	t.Unknown = t.Fast
 	return NewNetworkProfiles(clk, &t, slog.New(slog.DiscardHandler))
@@ -266,7 +267,7 @@ func harnessNetworks(clk exchange.Clock) *NetworkProfiles {
 
 func newHarness(t *testing.T, edit func(*Context)) *harness {
 	t.Helper()
-	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &MemoryResumptionStore{}}
+	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &handshake.MemoryResumptionStore{}}
 	mgr, err := exchange.NewManager(h.udp, exchange.Config{Clock: h.clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +277,7 @@ func newHarness(t *testing.T, edit func(*Context)) *harness {
 	c := Context{
 		Exchanges:  mgr,
 		Names:      h.names,
-		Fabrics:    func(a handshake.PeerAddress) (handshake.Fabric, bool) { return h.fabric, a.FabricIndex == 1 },
+		Fabrics:    func(a exchange.PeerAddress) (handshake.Fabric, bool) { return h.fabric, a.FabricIndex == 1 },
 		Resumption: h.resume,
 		Store:      h.store,
 		Clock:      h.clock,

@@ -15,6 +15,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -207,7 +209,11 @@ func nativeServer(level uint8, on, lighting bool, cfg levelcontrol.NativeConfig)
 	d := &rampDevice{level: level, known: true, on: on}
 	cfg.Lighting = lighting
 	d.src = levelcontrol.NewNativeSource(d, d, cfg)
-	return levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: lighting}), d
+	features := lvldef.FeatureOnOff
+	if lighting {
+		features |= lvldef.FeatureLighting
+	}
+	return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: features})), d
 }
 
 func wantLog(t *testing.T, d *rampDevice, want ...string) {
@@ -223,7 +229,7 @@ func wantLog(t *testing.T, d *rampDevice, want ...string) {
 // stepLogic :464-479 and stopLogic :505-506.
 func TestNativeSourceCommands(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
 	d.instant = true
 
@@ -289,7 +295,7 @@ func TestNativeSourceCommands(t *testing.T) {
 			t.Errorf("%s: device saw %q, want %q", s.name, got, s.want)
 		}
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != uint8(250) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != uint8(250) {
 		t.Errorf("CurrentLevel = %v, want the device's 250", v)
 	}
 }
@@ -301,7 +307,7 @@ func TestNativeSourceCommands(t *testing.T) {
 // StopWithOnOff (:491-500) are not gated.
 func TestNativeSourceExecuteIfOff(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, d := nativeServer(100, false, false, levelcontrol.NativeConfig{})
 	gated := []struct {
 		cmd    datatype.CommandID
@@ -329,7 +335,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	wantLog(t, d, "ramp 50 0s false")
 	// A mask bit with a clear override closes the gate even when the
 	// attribute opens it.
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(ex)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(ex)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdStop, lvldef.StopRequest{OptionsMask: lvldef.OptionsBitmap(ex)}); err != nil {
@@ -342,7 +348,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	wantLog(t, d, "stop")
 
 	// Ungated: StopWithOnOff with the attribute cleared again.
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdStopWithOnOff, lvldef.StopWithOnOffRequest{}); err != nil {
@@ -369,7 +375,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 func TestNativeSourceOnOffCoupling(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		srv, d := nativeServer(1, false, true, levelcontrol.NativeConfig{OnLevel: u8(51)})
 
 		// MoveWithOnOff up from off: on first (OnLevel 51), then 203 left
@@ -457,7 +463,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 func TestNativeSourceOwedOffAfterHostSwitchedOff(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		srv, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(10))}); err != nil {
@@ -480,7 +486,7 @@ func TestNativeSourceOwedOffAfterHostSwitchedOff(t *testing.T) {
 // Persist hook, a null level and a device refusal.
 func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var saved []string
 	fail := errors.New("flash full")
 	var refuse error
@@ -500,38 +506,38 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 		},
 	}
 	srv, d := nativeServer(100, true, false, cfg)
-	if v, _ := srv.MatterRead(lvldef.AttrOptions); v != levelcontrol.OptionExecuteIfOff {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOptions); v != levelcontrol.OptionExecuteIfOff {
 		t.Errorf("Options = %v, want the configured 1", v)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != uint8(80) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel); v != uint8(80) {
 		t.Errorf("OnLevel = %v, want the configured 80", v)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(30)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(30)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(0)); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"1/30", "1/null", "0/null"}; !slices.Equal(saved, want) {
 		t.Errorf("persisted %q, want %q", saved, want)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel); v != nil {
 		t.Errorf("OnLevel = %v, want null", v)
 	}
 	refuse = fail
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(9)); !errors.Is(err, fail) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(9)); !errors.Is(err, fail) {
 		t.Errorf("refused persist: %v, want %v", err, fail)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(1)); !errors.Is(err, fail) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOptions, uint64(1)); !errors.Is(err, fail) {
 		t.Errorf("refused persist: %v, want %v", err, fail)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOnLevel); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOnLevel); v != nil {
 		t.Errorf("OnLevel after a refused write = %v, want null kept", v)
 	}
-	if v, _ := srv.MatterRead(lvldef.AttrOptions); v != uint8(0) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrOptions); v != uint8(0) {
 		t.Errorf("Options after a refused write = %v, want 0 kept", v)
 	}
 
@@ -550,7 +556,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 	d.mu.Unlock()
 	_, err := srv.MatterInvoke(ctx, lvldef.CmdStep, lvldef.StepRequest{StepSize: 1, TransitionTime: spec.NullOf[uint16]()})
 	wantStatus(t, err, im.StatusFailure)
-	if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != nil {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != nil {
 		t.Errorf("CurrentLevel of an unknown level = %v, want null", v)
 	}
 	d.take()
@@ -583,10 +589,10 @@ func (s *silentRamp) Stop(context.Context) error { s.log = append(s.log, "stop")
 // executes and none couples (matter.js LevelControlServer.ts:733, :558).
 func TestNativeSourceWithoutOnOff(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	dev := &silentRamp{}
 	src := levelcontrol.NewNativeSource(dev, nil, levelcontrol.NativeConfig{})
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: src})
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: src}))
 	srv.OnMatterValueChanged(func() {})()
 	for _, c := range []struct {
 		cmd    datatype.CommandID
@@ -612,7 +618,7 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 // off, sets the cropped target immediately (Transitions.ts:120-148).
 func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, c := range []struct {
 		name string
 		cmd  datatype.CommandID
@@ -642,7 +648,7 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 // couple).
 func TestNativeSourceSettlesBelowMinLevel(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, d := nativeServer(100, true, true, levelcontrol.NativeConfig{})
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(5))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff: %v", err)
@@ -686,11 +692,11 @@ func (m *moverDevice) MoveLevel(_ context.Context, req lvldef.MoveRequest, _ boo
 // without it ramps to the bound.
 func TestNativeSourceMover(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &rampDevice{level: 100, known: true, on: true}
 	m := &moverDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(m, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	for _, cmd := range []datatype.CommandID{lvldef.CmdMove, lvldef.CmdMoveWithOnOff} {
 		if _, err := srv.MatterInvoke(ctx, cmd, forCommand(cmd, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))})); err != nil {
 			t.Fatalf("Move %#x through a NativeMover: %v", cmd, err)
@@ -735,11 +741,11 @@ func (s *slowReportDevice) Ramp(_ context.Context, level uint8, dur time.Duratio
 // commit (LevelControlServer.ts:624-627).
 func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &rampDevice{level: 100, known: true, on: true}
 	s := &slowReportDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(s, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(0))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff(1, 0): %v", err)
 	}
@@ -799,11 +805,11 @@ func (s *switcherDevice) SwitchOff(_ context.Context, d time.Duration) error {
 // the minimum as one SwitchOff — neither SetOnOff nor Ramp.
 func TestNativeSourceSwitcher(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &rampDevice{level: 1, known: true, on: false}
 	sw := &switcherDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(sw, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 80, TransitionTime: nullable(u16(10))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff from off: %v", err)
 	}
@@ -825,11 +831,11 @@ func TestNativeSourceSwitcher(t *testing.T) {
 // its target by construction (LevelControlServer.ts:624-627).
 func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &rampDevice{level: 100, known: true, on: true}
 	s := &slowReportDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(s, d, levelcontrol.NativeConfig{Lighting: true})
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(1))}); err != nil {
 		t.Fatalf("MoveToLevelWithOnOff(1, 0.1 s): %v", err)
 	}

@@ -23,6 +23,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
@@ -88,13 +90,13 @@ func restart(t *testing.T, a *camera.AvSettings) *camera.AvSettings {
 }
 
 func invokeAv(a *camera.AvSettings, cmd datatype.CommandID, req any) error {
-	_, err := a.MatterInvoke(context.Background(), cmd, req)
+	_, err := a.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, req)
 	return err
 }
 
 func readAv[T any](t *testing.T, a *camera.AvSettings, attrID datatype.AttributeID) T {
 	t.Helper()
-	v, ok := a.MatterRead(attrID)
+	v, ok := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not readable", attrID)
 	}
@@ -168,7 +170,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			avdef.AttrMptzPosition, avdef.AttrMaxPresets, avdef.AttrMptzPresets, avdef.AttrDptzStreams, avdef.AttrZoomMax,
 			avdef.AttrTiltMin, avdef.AttrTiltMax, avdef.AttrPanMin, avdef.AttrPanMax, avdef.AttrMovementState,
 		} {
-			if !slices.Contains(a.MatterAttributes(), id) {
+			if !slices.Contains(a.MatterDescribe().Attributes, id) {
 				t.Errorf("attribute 0x%04X not listed", id)
 			}
 		}
@@ -178,7 +180,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 			avdef.CmdMptzSetPosition, avdef.CmdMptzRelativeMove, avdef.CmdMptzMoveToPreset, avdef.CmdMptzSavePreset,
 			avdef.CmdMptzRemovePreset, avdef.CmdDptzSetViewport, avdef.CmdDptzRelativeMove,
 		}
-		if got := newAvSettings(t).MatterAcceptedCommands(); !slices.Equal(got, want) {
+		if got := newAvSettings(t).MatterDescribe().AcceptedCommands; !slices.Equal(got, want) {
 			t.Fatalf("accepted %v, want %v", got, want)
 		}
 	})

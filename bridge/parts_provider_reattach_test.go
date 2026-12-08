@@ -47,7 +47,7 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 				}
 				t.Cleanup(func() { _ = b.Stop(context.Background()) })
 				descriptor := func() *mattercore.Descriptor {
-					d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, []datatype.ClusterID{0x001D}, nil, nil)
+					d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 					if err != nil {
 						t.Fatalf("NewDescriptor: %v", err)
 					}
@@ -59,7 +59,7 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 				}
 				fresh := descriptor()
 				ep.attach(b, []contract.ClusterServer{fresh})
-				v, ok := fresh.MatterRead(0x0003)
+				v, ok := fresh.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 				if got, _ := v.([]datatype.EndpointNumber); !ok || !slices.Equal(got, []datatype.EndpointNumber{42}) {
 					t.Errorf("re-attached Descriptor's PartsList = %v (ok %v), want the host's [42]", v, ok)
 				}

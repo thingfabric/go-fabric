@@ -89,7 +89,7 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 	out := slices.Clone(inner)
 	mounted := false
 	for _, srv := range inner {
-		if srv != nil && srv.MatterClusterID() == bindingClusterID {
+		if srv != nil && srv.MatterDescribe().ID == bindingClusterID {
 			mounted = true
 			break
 		}
@@ -116,7 +116,11 @@ func (s *endpointState) bindingServer() *mattercore.Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.binding == nil {
-		s.binding = mattercore.NewBinding()
+		b, err := mattercore.NewBinding(mattercore.BindingConfig{})
+		if err != nil {
+			panic("endpoint: " + err.Error()) // unreachable: the zero config is valid
+		}
+		s.binding = b
 	}
 	return s.binding
 }

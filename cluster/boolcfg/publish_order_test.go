@@ -7,6 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 )
@@ -20,7 +23,7 @@ import (
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{
-		Features: def.FeatureVisual | def.FeatureAudible, Optional: boolcfg.OptionalAlarmsEnabled,
+		Features: def.FeatureVisual | def.FeatureAudible, Attributes: []datatype.AttributeID{def.AttrAlarmsEnabled},
 		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible, AlarmsEnabled: def.AlarmModeVisual | def.AlarmModeAudible,
 	})
 	if err != nil {
@@ -36,7 +39,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		// Disabling Audible clears it from AlarmsActive: Visual stored.
-		_, err := s.MatterInvoke(context.Background(), def.CmdEnableDisableAlarm,
+		_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), def.CmdEnableDisableAlarm,
 			def.EnableDisableAlarmRequest{AlarmsToEnableDisable: def.AlarmModeVisual})
 		done <- err
 	}()
@@ -50,7 +53,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := s.State().AlarmsActive
-	served, _ := s.MatterRead(def.AttrAlarmsActive)
+	served, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrAlarmsActive)
 	if served != any(uint8(state)) && served != any(state) {
 		t.Errorf("AlarmsActive serves %v while the server's state is 0x%02X", served, state)
 	}

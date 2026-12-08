@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -145,7 +146,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no device type", c.name)
 		}
-		d, err := device.New(typ, device.Options{StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
+		d, err := device.New(context.Background(), typ, device.Options{StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -156,7 +157,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 		bridged = append(bridged, d)
 	}
 	battery := boolReading{contract.MeasurementBattery, false}
-	thermo, err := device.NewTemperatureSensor(device.Options{StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
+	thermo, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
 		device.Measurement(floatReading{contract.MeasurementTemperature, 19}), device.Measurement(battery))
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +166,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 
 	// The kit's devices conform to their types with the measured
 	// clusters the assembler mounts (endpoint.ValidateDeviceTypes).
-	a, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	a, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,8 +240,8 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) any {
 	t.Helper()
 	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
-		if srv.MatterClusterID() == c.cluster {
-			v, ok := srv.MatterRead(c.attr)
+		if srv.MatterDescribe().ID == c.cluster {
+			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 			if !ok {
 				t.Fatalf("%s: the materialised server does not serve 0x%04X", c.name, c.attr)
 			}
@@ -299,15 +300,15 @@ func TestMeasurementRefusals(t *testing.T) {
 		"declared too":  {device.Measurement(src), tmdef.Declare{}},
 		"two sources":   {device.Measurement(src), device.Measurement(floatReading{contract.MeasurementHumidity, 1})},
 		"two batteries": {device.Measurement(boolReading{class: contract.MeasurementBattery}), device.Measurement(boolReading{class: contract.MeasurementBattery})},
-		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: measurement.NewTemperatureServer(src)}},
-		"opting it in":  {device.Measurement(src), device.HostServer(measurement.NewTemperatureServer(src))},
+		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src}))}},
+		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src})))},
 	} {
-		if _, err := device.NewTemperatureSensor(opts, decls...); !errors.Is(err, device.ErrConfiguration) {
+		if _, err := device.NewTemperatureSensor(context.Background(), opts, decls...); !errors.Is(err, device.ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)
 		}
 	}
 	// Without the declaration the type is unchanged: a default server.
-	plain, err := device.NewTemperatureSensor(opts)
+	plain, err := device.NewTemperatureSensor(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}

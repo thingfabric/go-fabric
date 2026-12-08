@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/datatype"
@@ -47,8 +48,8 @@ type DoorLock struct{ *Device }
 // NewDoorLock returns a DoorLock device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DoorLockID (see [New]).
-func NewDoorLock(opts Options, decls ...Declaration) (*DoorLock, error) {
-	d, err := FromSpec(Spec{Type: DoorLockID, Options: opts, Declarations: decls})
+func NewDoorLock(ctx context.Context, opts Options, decls ...Declaration) (*DoorLock, error) {
+	d, err := FromSpec(ctx, Spec{Type: DoorLockID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

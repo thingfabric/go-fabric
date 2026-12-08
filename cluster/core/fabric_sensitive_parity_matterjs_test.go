@@ -8,6 +8,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -16,7 +18,6 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -69,7 +70,7 @@ func TestParityMatterJS_MessagesEntryOfAnotherFabricWithoutSensitiveFields(t *te
 			t.Fatal(err)
 		}
 	}
-	local, _ := m.MatterRead(messagesdef.AttrMessages)
+	local, _ := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.AttrMessages)
 	whole := local.(spec.List[messagesdef.MessageStruct])
 	if len(whole) != 2 || whole[1].FabricIndex != 1 {
 		t.Fatalf("local read %+v", whole)
@@ -112,7 +113,7 @@ func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *
 		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0006, AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned8: new(uint8(1))}}}},
 	})
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 7})
-	local, _ := s.MatterRead(0x0002)
+	local, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	whole := local.([]core.SceneInfoStruct)
 	if len(whole) != 2 || whole[0].FabricIndex != 1 || whole[0].CurrentScene != 7 || whole[0].CurrentGroup != 0x0101 || !whole[0].SceneValid {
 		t.Fatalf("local read %+v", whole)
@@ -142,7 +143,7 @@ func TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields(t 
 		}
 	}
 	own := icddef.MonitoringRegistrationStruct{CheckInNodeId: 0x10, MonitoredSubject: 0x10, ClientType: icddef.ClientTypeEphemeral, FabricIndex: 1}
-	wantWire(t, "unfiltered read by fabric 1", readWire(im.WithFabricFilter(context.Background(), false, 1), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), own)
-	wantWire(t, "unfiltered read without a fabric", readWire(im.WithFabricFilter(context.Background(), false, 0), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), fabricIndexOnly(1))
-	wantWire(t, "filtered read by fabric 1", readWire(im.WithFabricFilter(context.Background(), true, 1), t, s, icddef.AttrRegisteredClients), own)
+	wantWire(t, "unfiltered read by fabric 1", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), own)
+	wantWire(t, "unfiltered read without a fabric", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE}), t, s, icddef.AttrRegisteredClients), fabricIndexOnly(2), fabricIndexOnly(1))
+	wantWire(t, "filtered read by fabric 1", readWire(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), t, s, icddef.AttrRegisteredClients), own)
 }

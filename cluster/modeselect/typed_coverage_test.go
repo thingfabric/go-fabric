@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
@@ -23,11 +26,11 @@ import (
 func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	if err := srv.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v, want nil", err)
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
+	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[datatype.AttributeID]any{msdef.AttrCurrentMode: uint8(1)})
+	err := srv.SetAttributes(specbase.Values{msdef.AttrCurrentMode: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes(CurrentMode) = %v, want ErrNotHeld", err)
 	}
@@ -43,9 +46,8 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 	t.Parallel()
 
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	ctx := context.Background()
-
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got any
 	if err := srv.Handle(msdef.CmdChangeToMode, func(_ context.Context, fields any) (any, error) {
 		got = fields
@@ -77,7 +79,7 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
@@ -88,13 +90,13 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 	t.Parallel()
 
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
+	srv := mustServer(modeselect.New(modeselect.Config{Source: coffeeSource()}))
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error {
 		calls++
 		return errors.New("vetoed")
 	})
-	if err := srv.MatterWrite(context.Background(), msdef.AttrCurrentMode, uint8(1)); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrCurrentMode, uint8(1)); err == nil {
 		t.Fatal("MatterWrite of a read-only attribute succeeded")
 	}
 	if calls != 0 {
@@ -122,8 +124,8 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
-			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			_, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode, tt.fields)
+			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode, tt.fields)
 			if err == nil {
 				t.Fatal("MatterInvoke accepted a malformed payload")
 			}
@@ -142,8 +144,8 @@ func TestChangeToModeRejectsMalformedPayloads(t *testing.T) {
 
 	// A pointer to a request is accepted as the value.
 	src := coffeeSource()
-	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	if _, err := srv.MatterInvoke(context.Background(), msdef.CmdChangeToMode,
+	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.CmdChangeToMode,
 		&msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Errorf("MatterInvoke with a request pointer = %v", err)
 	}

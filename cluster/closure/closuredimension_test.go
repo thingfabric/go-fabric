@@ -166,43 +166,43 @@ func TestDimensionReads(t *testing.T) {
 		cd.AttrOverflow:          uint8(cd.OverflowTopInside),
 		cd.AttrLatchControlModes: uint8(3),
 	} {
-		if got, ok := srv.MatterRead(attr); !ok || got != want {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || got != want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", attr, got, ok, want)
 		}
 	}
-	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 10000 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 10000 {
 		t.Errorf("CurrentState %+v", v)
 	}
-	if _, ok := srv.MatterRead(cd.AttrTranslationDirection); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrTranslationDirection); ok {
 		t.Error("TranslationDirection read without TR")
 	}
 	if err := srv.SetUnitRange(nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := srv.MatterRead(cd.AttrUnitRange); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrUnitRange); !ok || v != nil {
 		t.Errorf("a null UnitRange reads %v", v)
 	}
-	if err := srv.MatterWrite(context.Background(), cd.AttrLimitRange, cd.RangePercent100thsStruct{}); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrLimitRange, cd.RangePercent100thsStruct{}); err == nil {
 		t.Error("a write to LimitRange was accepted")
 	}
 	tr := newDimension(t, closure.DimensionConfig{
 		Features: cd.FeaturePositioning | cd.FeatureTranslation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, TranslationDirection: cd.TranslationDirectionUpward,
 	})
-	if v, _ := tr.MatterRead(cd.AttrTranslationDirection); v != uint8(cd.TranslationDirectionUpward) {
+	if v, _ := tr.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrTranslationDirection); v != uint8(cd.TranslationDirectionUpward) {
 		t.Errorf("TranslationDirection %v", v)
 	}
-	if v, ok := tr.MatterRead(cd.AttrCurrentState); !ok || v != nil {
+	if v, ok := tr.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrCurrentState); !ok || v != nil {
 		t.Errorf("a null CurrentState reads %v", v)
 	}
 	md := newDimension(t, closure.DimensionConfig{
 		Features: cd.FeaturePositioning | cd.FeatureModulation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, ModulationType: cd.ModulationTypeOpacity,
 	})
-	if v, _ := md.MatterRead(cd.AttrModulationType); v != uint8(cd.ModulationTypeOpacity) {
+	if v, _ := md.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrModulationType); v != uint8(cd.ModulationTypeOpacity) {
 		t.Errorf("ModulationType %v", v)
 	}
-	if v, ok := md.MatterRead(0xFFFC); !ok || v != md.FeatureMap() {
+	if v, ok := md.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); !ok || v != md.FeatureMap() {
 		t.Errorf("FeatureMap %v", v)
 	}
 }
@@ -212,7 +212,7 @@ func TestSetTarget(t *testing.T) {
 	t.Parallel()
 	p := &panel{}
 	srv := newDimension(t, chipPanel(p))
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	invoke := func(req cd.SetTargetRequest) error {
 		_, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, req)
 		return err
@@ -293,7 +293,7 @@ func TestSetTargetLatchModes(t *testing.T) {
 		LatchControlModes: cd.LatchControlModesRemoteLatching,
 		CurrentState:      &cd.DimensionStateStruct{Latch: latch(false)},
 	})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, &cd.SetTargetRequest{Latch: ptr(false)})
 	wantStatus(t, "remote unlatching not allowed", err, im.StatusInvalidInState)
 	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Latch: ptr(true), Position: ptr[uint16](100)}); err != nil {
@@ -320,7 +320,7 @@ func TestStep(t *testing.T) {
 	cfg := chipPanel(p)
 	cfg.CurrentState = &cd.DimensionStateStruct{Position: pos(5000), Latch: latch(false)}
 	srv := newDimension(t, cfg)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	step := func(d cd.StepDirectionEnum, n uint16) error {
 		_, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: d, NumberOfSteps: n, Speed: speedOf(3)})
 		return err
@@ -428,7 +428,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	if changes != 3 || srv.MatterDataVersion() == held {
 		t.Errorf("a held-back change: %d changes, version %d → %d; want it told to the change listeners and the version advanced", changes, held, srv.MatterDataVersion())
 	}
-	if v, _ := srv.MatterRead(cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 6000 {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrCurrentState); v.(cd.DimensionStateStruct).Position.Value != 6000 {
 		t.Error("a held-back value does not read")
 	}
 	version := srv.MatterDataVersion()
@@ -454,8 +454,8 @@ func TestCurrentStateReporting(t *testing.T) {
 	if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(10001)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("position above 100 %%: %v", err)
 	}
-	if got := srv.MatterReportable(); slices.Contains(got, cd.AttrCurrentState) || !slices.Contains(got, cd.AttrTargetState) {
-		t.Errorf("MatterReportable %v", got)
+	if got := srv.MatterDescribe().Reportable; slices.Contains(got, cd.AttrCurrentState) || !slices.Contains(got, cd.AttrTargetState) {
+		t.Errorf("description Reportable %v", got)
 	}
 }
 
@@ -484,7 +484,7 @@ func TestDimensionSetters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if v, ok := srv.MatterRead(cd.AttrTargetState); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrTargetState); !ok || v != nil {
 		t.Errorf("a null TargetState reads %v", v)
 	}
 	if err := srv.SetTargetState(&cd.DimensionStateStruct{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {
@@ -513,7 +513,7 @@ func TestHandlerStatusPassesThrough(t *testing.T) {
 	// Unlatched, so both commands pass chip's latch gate.
 	cfg.CurrentState.Latch = latch(false)
 	srv := newDimension(t, cfg)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](3000)}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("SetTarget refused with a host status answered %v, want BUSY", err)
 	}

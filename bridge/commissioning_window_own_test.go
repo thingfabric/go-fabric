@@ -11,9 +11,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // The node's own commissioning window, matter.js DeviceCommissioner.ts
@@ -25,7 +26,7 @@ import (
 func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow()
+		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 		var transitions atomic.Int32
 		w.OnTransition(func() { transitions.Add(1) })
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
@@ -60,7 +61,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 func TestOwnWindow_DefaultTimeoutFollowsFabricCount(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow()
+		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 		w.SetFabricCounter(func(context.Context) (int, error) { return 1, nil })
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 			t.Fatal(err)
@@ -74,7 +75,7 @@ func TestOwnWindow_DefaultTimeoutFollowsFabricCount(t *testing.T) {
 func TestOwnWindow_TimerClosesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow()
+		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 		closed := make(chan struct{}, 2)
 		w.OnTransition(func() {
 			if !w.IsOpen() {
@@ -98,7 +99,7 @@ func TestOwnWindow_TimerClosesIt(t *testing.T) {
 func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow()
+		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 		if err := w.OpenOwnWindow(context.Background(), 20*time.Millisecond); err != nil {
 			t.Fatal(err)
 		}
@@ -132,11 +133,16 @@ func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 func TestOwnWindow_RevokeCommissioningClosesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow()
-		ac := core.NewAdministratorCommissioning()
-		ac.SetController(w)
+		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ac.AttachWindowController(w); err != nil {
+			t.Fatal(err)
+		}
 		const revoke = 0x02
-		caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+		caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 		if _, err := ac.MatterInvoke(caseCtx, revoke, nil); !errors.Is(err, core.ErrAdmCommWindowNotOpen) {
 			t.Fatalf("Revoke with no window = %v, want WindowNotOpen", err)
 		}

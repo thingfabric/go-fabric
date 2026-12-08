@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -41,7 +40,7 @@ import (
 // paseRequest is the context of a request on a PASE session that has no
 // fabric yet.
 func paseRequest(filtered bool) context.Context {
-	return im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), filtered, 0), 0, nil))
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: filtered})
 }
 
 // fabriclessFixture is two fabrics, each with an ACL entry, an Extension,
@@ -63,7 +62,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 		}}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.acl.MatterWrite(im.WithFabricFilter(ctx, true, datatype.FabricIndex(fabric)), 0x0001,
+		if _, err := f.acl.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(fabric), FabricFiltered: true}), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}}); err != nil {
 			t.Fatalf("Extension write for fabric %d: %v", fabric, err)
 		}
@@ -77,7 +76,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 		}
 	}
 	var err error
-	if f.oc, err = core.NewOperationalCredentials(f.fs, core.OpcredsConfig{SupportedFabrics: 5}); err != nil {
+	if f.oc, err = core.NewOperationalCredentials(core.OpcredsConfig{Store: f.fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5}); err != nil {
 		t.Fatal(err)
 	}
 	// The legacy hooks a local write is scoped by. Neither a fabric-less
@@ -87,13 +86,13 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 
 // fabricScopedReader is the read side under test.
 type fabricScopedReader interface {
-	MatterReadFiltered(context.Context, datatype.AttributeID) (any, bool)
+	MatterRead(context.Context, datatype.AttributeID) (any, bool)
 }
 
 // read reads one attribute of a fabric-scoped reader.
 func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
 	t.Helper()
-	v, ok := r.MatterReadFiltered(ctx, attr)
+	v, ok := r.MatterRead(ctx, attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X unreadable", attr)
 	}
@@ -182,11 +181,11 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 	t.Parallel()
 	f := newFabriclessFixture(t)
 	for _, filtered := range []bool{true, false} {
-		if v, ok := f.oc.MatterReadFiltered(paseRequest(filtered), 0x0005); !ok || v != datatype.FabricIndex(0) {
+		if v, ok := f.oc.MatterRead(paseRequest(filtered), 0x0005); !ok || v != datatype.FabricIndex(0) {
 			t.Errorf("fabric-less CurrentFabricIndex (filtered=%v) = %v, %v; want 0", filtered, v, ok)
 		}
 	}
-	if v, ok := f.oc.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), 0x0005); !ok || v != datatype.FabricIndex(2) {
+	if v, ok := f.oc.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0005); !ok || v != datatype.FabricIndex(2) {
 		t.Errorf("CASE CurrentFabricIndex = %v, %v; want the session's fabric 2", v, ok)
 	}
 }
@@ -205,12 +204,12 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 	t.Parallel()
 	f := newFabriclessFixture(t)
-	local := context.Background()
+	local := contract.WithSubject(context.Background(), contract.InternalSubject())
 	direct := func(r interface {
-		MatterRead(datatype.AttributeID) (any, bool)
+		MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 	}, attr datatype.AttributeID,
 	) any {
-		v, ok := r.MatterRead(attr)
+		v, ok := r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unreadable", attr)
 		}

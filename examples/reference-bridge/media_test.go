@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	matterbridge "thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
@@ -34,7 +36,7 @@ import (
 func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br *matterbridge.Bridge) {
 	t.Helper()
 	f = newFleet()
-	m, err := newDemoMedia(surface.Policies{}, slog.New(slog.DiscardHandler), true)
+	m, err := newDemoMedia(t.Context(), surface.Policies{}, slog.New(slog.DiscardHandler), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,14 +55,14 @@ func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br
 func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, cmdID datatype.CommandID, req spec.Encodable) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != clusterID {
+		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
 		fields, err := spec.Lookup(clusterID).Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := srv.MatterInvoke(context.Background(), cmdID, fields)
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmdID, fields)
 		if err != nil {
 			t.Fatalf("endpoint %d cluster 0x%04X command 0x%02X: %v", ep.ID, clusterID, cmdID, err)
 		}

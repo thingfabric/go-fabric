@@ -42,8 +42,8 @@ type Selection struct {
 
 // Elements is a definition bound to a feature selection and the optional
 // elements a server serves: matter.js's ValidatedElements for one
-// behavior. Its methods carry the names of the contract interfaces they
-// answer, so a server can embed it.
+// behavior. Its description ([Elements.MatterDescribe]) is the one the
+// contract asks a server for, so a server can embed it.
 type Elements struct {
 	def       *spec.Cluster
 	features  uint32
@@ -52,6 +52,8 @@ type Elements struct {
 	required  []datatype.CommandID
 	generated []datatype.CommandID
 	events    []datatype.EventID
+	// desc is the description built from the above once, at construction.
+	desc contract.ClusterDescription
 }
 
 // NewElements binds def to a feature selection and the optional elements the
@@ -138,6 +140,7 @@ func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 	slices.Sort(inst.accepted)
 	slices.Sort(inst.generated)
 	slices.Sort(inst.events)
+	inst.desc = inst.describe()
 	return inst, nil
 }
 
@@ -159,9 +162,6 @@ func resolve(cluster, kind, name string, c spec.Conformance, ctx spec.FeatureCon
 // Definition returns the cluster definition.
 func (i *Elements) Definition() *spec.Cluster { return i.def }
 
-// MatterClusterID implements the cluster id half of [contract.ClusterServer].
-func (i *Elements) MatterClusterID() datatype.ClusterID { return i.def.ID }
-
 // FeatureMap returns the FeatureMap.
 func (i *Elements) FeatureMap() uint32 { return i.features }
 
@@ -179,45 +179,76 @@ func (i *Elements) Revision() uint16 { return i.def.Revision }
 // selection.
 func (i *Elements) Context() spec.FeatureContext { return spec.Context(i.def, i.features) }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// served attributes in id order, globals excluded.
-func (i *Elements) MatterAttributes() []datatype.AttributeID {
-	return append([]datatype.AttributeID{}, i.attrs...)
+// MatterDescribe returns the description the definition and the feature
+// selection give the cluster ([contract.ClusterDescription]): the served
+// attributes in id order, globals excluded; the accepted requests and
+// their responses; the events; the served attributes that change — every
+// one but those of quality "F" (fixed) — as reportable; the privileges the
+// definition gives each served element above View (read) and Operate
+// (write, invoke); the timed requests of the definition; and the fabric
+// scope of each attribute the definition scopes. It is built once, at construction.
+func (i *Elements) MatterDescribe() contract.ClusterDescription { return i.desc }
+
+// describe builds [Elements.MatterDescribe]'s value.
+func (i *Elements) describe() contract.ClusterDescription {
+	d := contract.ClusterDescription{
+		ID:                i.def.ID,
+		Attributes:        slices.Clip(slices.Clone(i.attrs)),
+		AcceptedCommands:  slices.Clip(slices.Clone(i.accepted)),
+		GeneratedCommands: slices.Clip(slices.Clone(i.generated)),
+		Events:            slices.Clip(slices.Clone(i.events)),
+	}
+	for _, id := range i.attrs {
+		a := i.def.Attribute(id)
+		if !a.Quality.Fixed {
+			d.Reportable = append(d.Reportable, id)
+		}
+		if p := uint8(a.Access.ReadPrivilege()); p > uint8(spec.PrivilegeView) {
+			if d.ReadPrivilege == nil {
+				d.ReadPrivilege = map[datatype.AttributeID]uint8{}
+			}
+			d.ReadPrivilege[id] = p
+		}
+		if p := uint8(a.Access.WritePrivilege()); a.Access.Writable() && p > uint8(spec.PrivilegeOperate) {
+			if d.WritePrivilege == nil {
+				d.WritePrivilege = map[datatype.AttributeID]uint8{}
+			}
+			d.WritePrivilege[id] = p
+		}
+	}
+	d.Reportable = slices.Clip(d.Reportable)
+	for ai := range i.def.Attributes {
+		id := i.def.Attributes[ai].ID
+		if scope, ok := i.fabricScope(id); ok {
+			if d.FabricScopes == nil {
+				d.FabricScopes = map[datatype.AttributeID]contract.FabricScope{}
+			}
+			d.FabricScopes[id] = scope
+		}
+	}
+	for _, id := range i.accepted {
+		c := i.def.Command(id, spec.Request)
+		if p := uint8(c.Access.WritePrivilege()); p > uint8(spec.PrivilegeOperate) {
+			if d.InvokePrivilege == nil {
+				d.InvokePrivilege = map[datatype.CommandID]uint8{}
+			}
+			d.InvokePrivilege[id] = p
+		}
+	}
+	for ci := range i.def.Commands {
+		if c := &i.def.Commands[ci]; c.Direction == spec.Request && c.Access.Timed {
+			d.TimedCommands = append(d.TimedCommands, c.ID)
+		}
+	}
+	d.TimedCommands = slices.Clip(d.TimedCommands)
+	return d
 }
 
 // Serves reports whether attrID is served.
 func (i *Elements) Serves(attrID datatype.AttributeID) bool { return slices.Contains(i.attrs, attrID) }
 
-// MatterReportable lists the served attributes that change: every one but
-// those of quality "F" (fixed).
-func (i *Elements) MatterReportable() []datatype.AttributeID {
-	out := make([]datatype.AttributeID, 0, len(i.attrs))
-	for _, id := range i.attrs {
-		if !i.def.Attribute(id).Quality.Fixed {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (i *Elements) MatterAcceptedCommands() []datatype.CommandID {
-	return append([]datatype.CommandID{}, i.accepted...)
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
-// responses of the accepted commands.
-func (i *Elements) MatterGeneratedCommands() []datatype.CommandID {
-	return append([]datatype.CommandID{}, i.generated...)
-}
-
 // Accepts reports whether cmdID is an accepted request.
 func (i *Elements) Accepts(cmdID datatype.CommandID) bool { return slices.Contains(i.accepted, cmdID) }
-
-// MatterEvents implements [contract.ClusterEventLister].
-func (i *Elements) MatterEvents() []datatype.EventID {
-	return append([]datatype.EventID{}, i.events...)
-}
 
 // Emits reports whether eventID is in EventList.
 func (i *Elements) Emits(eventID datatype.EventID) bool { return slices.Contains(i.events, eventID) }
@@ -235,44 +266,12 @@ func (i *Elements) ReadGlobal(attrID datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (i *Elements) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	if a := i.def.Attribute(attrID); a != nil {
-		return uint8(a.Access.ReadPrivilege())
-	}
-	return uint8(spec.PrivilegeView)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (i *Elements) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	if a := i.def.Attribute(attrID); a != nil {
-		return uint8(a.Access.WritePrivilege())
-	}
-	return uint8(spec.PrivilegeOperate)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-func (i *Elements) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	if c := i.def.Command(cmdID, spec.Request); c != nil {
-		return uint8(c.Access.WritePrivilege())
-	}
-	return uint8(spec.PrivilegeOperate)
-}
-
 // IsTimed reports whether the request command cmdID needs a timed
 // interaction (access "T").
 func (i *Elements) IsTimed(cmdID datatype.CommandID) bool {
 	c := i.def.Command(cmdID, spec.Request)
 	return c != nil && c.Access.Timed
 }
-
-// IsTimedCommand implements [contract.TimedCommander] from the definition's
-// own model: [Elements.IsTimed]. Every server built on an Elements — a
-// [Server], or a hand-written server embedding *Elements — therefore answers
-// the IM's timed gate from the generated definition, as matter.js reads
-// `limits.timed` from the command's model
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295).
-func (i *Elements) IsTimedCommand(cmdID datatype.CommandID) bool { return i.IsTimed(cmdID) }
 
 // EventPriority returns the priority matter.js declares for eventID; Info
 // for an event the cluster does not define.

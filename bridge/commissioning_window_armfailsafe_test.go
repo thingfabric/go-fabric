@@ -7,10 +7,11 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen mirrors matter.js
@@ -21,13 +22,14 @@ import (
 // the CASE arm went through.
 func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	t.Parallel()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{})
-	if err != nil {
+	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	b := &Bridge{}
+	b.attemptWindow.Store(w)
+	if err := gc.AttachCommissioningSessions(commissioningSessions{b}); err != nil {
 		t.Fatal(err)
 	}
-	w := NewCommissioningWindow()
-	wireCommissioned([]contract.ClusterServer{gc}, w)
-	caseCtx := im.WithFabricFilter(context.Background(), false, 2)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	arm := func() core.ArmFailSafeResponse {
 		t.Helper()
 		resp, err := gc.MatterInvoke(caseCtx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})

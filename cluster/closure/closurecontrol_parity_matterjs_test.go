@@ -4,8 +4,11 @@
 package closure_test
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -159,17 +162,17 @@ func TestParityMatterJS_ClosureControlFeatureBits(t *testing.T) {
 	js := closureSchema(t)
 	cases := []struct {
 		name string
-		got  uint32
+		got  closuredef.Feature
 	}{
-		{"PS", uint32(closuredef.FeaturePositioning)},
-		{"LT", uint32(closuredef.FeatureMotionLatching)},
-		{"IS", uint32(closuredef.FeatureInstantaneous)},
-		{"SP", uint32(closuredef.FeatureSpeed)},
-		{"VT", uint32(closuredef.FeatureVentilation)},
-		{"PD", uint32(closuredef.FeaturePedestrian)},
-		{"CL", uint32(closuredef.FeatureCalibration)},
-		{"PT", uint32(closuredef.FeatureProtection)},
-		{"MO", uint32(closuredef.FeatureManuallyOperable)},
+		{"PS", closuredef.FeaturePositioning},
+		{"LT", closuredef.FeatureMotionLatching},
+		{"IS", closuredef.FeatureInstantaneous},
+		{"SP", closuredef.FeatureSpeed},
+		{"VT", closuredef.FeatureVentilation},
+		{"PD", closuredef.FeaturePedestrian},
+		{"CL", closuredef.FeatureCalibration},
+		{"PT", closuredef.FeatureProtection},
+		{"MO", closuredef.FeatureManuallyOperable},
 	}
 	for _, tc := range cases {
 		bit := -1
@@ -183,7 +186,7 @@ func TestParityMatterJS_ClosureControlFeatureBits(t *testing.T) {
 			t.Errorf("matter.js ClosureControl has no feature %q", tc.name)
 			continue
 		}
-		if want := uint32(1) << uint(bit); tc.got != want {
+		if want := closuredef.Feature(1) << uint(bit); tc.got != want {
 			t.Errorf("feature %s = 0x%X, want 0x%X (bit %d in matter.js HEAD declaration order)",
 				tc.name, tc.got, want, bit)
 		}
@@ -211,12 +214,12 @@ func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.
 		t.Fatalf("matter.js VT conformance = %q, want \"[PS]\" — the feature map below assumes it", ventConformance)
 	}
 
-	fm := closure.PositioningVentilationFeatureMap
-	if fm&uint32(closuredef.FeatureVentilation) == 0 {
-		t.Error("PositioningVentilationFeatureMap does not advertise Ventilation")
+	fm := closure.PositioningVentilationFeatures
+	if fm&closuredef.FeatureVentilation == 0 {
+		t.Error("PositioningVentilationFeatures does not advertise Ventilation")
 	}
-	if fm&uint32(closuredef.FeaturePositioning) == 0 {
-		t.Error("PositioningVentilationFeatureMap advertises Ventilation without Positioning, " +
+	if fm&closuredef.FeaturePositioning == 0 {
+		t.Error("PositioningVentilationFeatures advertises Ventilation without Positioning, " +
 			"which its \"[PS]\" conformance forbids")
 	}
 }
@@ -230,10 +233,10 @@ func TestParityMatterJS_ClosureControlVentilationRequiresPositioning(t *testing.
 func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T) {
 	t.Parallel()
 	js := closureSchema(t)
-	srv := closure.NewControlServer(closure.Config{})
+	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
 
 	served := make(map[uint32]bool)
-	for _, id := range srv.MatterAttributes() {
+	for _, id := range srv.MatterDescribe().Attributes {
 		served[uint32(id)] = true
 	}
 
@@ -246,8 +249,8 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 				attr.Name, attr.ID)
 			continue
 		}
-		if _, ok := srv.MatterRead(datatype.AttributeID(attr.ID)); !ok {
-			t.Errorf("attribute %s (0x%04X) is listed in MatterAttributes but MatterRead declines it",
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr.ID)); !ok {
+			t.Errorf("attribute %s (0x%04X) is listed in description Attributes but MatterRead declines it",
 				attr.Name, attr.ID)
 		}
 	}
@@ -259,15 +262,15 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 // has nothing to do with what MatterRead answers.
 func TestParityMatterJS_ControlServerListsOnlyServableAttributes(t *testing.T) {
 	t.Parallel()
-	srv := closure.NewControlServer(closure.Config{})
-	for _, id := range srv.MatterAttributes() {
-		if _, ok := srv.MatterRead(id); !ok {
-			t.Errorf("MatterAttributes lists 0x%04X but MatterRead declines it", id)
+	srv := mustServer(closure.NewControl(closure.ControlConfig{}))
+	for _, id := range srv.MatterDescribe().Attributes {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
+			t.Errorf("description Attributes lists 0x%04X but MatterRead declines it", id)
 		}
 	}
-	for _, id := range srv.MatterReportable() {
-		if _, ok := srv.MatterRead(id); !ok {
-			t.Errorf("MatterReportable lists 0x%04X but MatterRead declines it", id)
+	for _, id := range srv.MatterDescribe().Reportable {
+		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
+			t.Errorf("description Reportable lists 0x%04X but MatterRead declines it", id)
 		}
 	}
 }

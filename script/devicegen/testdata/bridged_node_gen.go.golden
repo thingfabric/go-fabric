@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	administratorcommissioningdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	bridgeddevicebasicinformationdef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	ecosysteminformationdef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
@@ -62,8 +63,8 @@ type BridgedNode struct{ *Device }
 // NewBridgedNode returns a BridgedNode device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type BridgedNodeID (see [New]).
-func NewBridgedNode(opts Options, decls ...Declaration) (*BridgedNode, error) {
-	d, err := FromSpec(Spec{Type: BridgedNodeID, Options: opts, Declarations: decls})
+func NewBridgedNode(ctx context.Context, opts Options, decls ...Declaration) (*BridgedNode, error) {
+	d, err := FromSpec(ctx, Spec{Type: BridgedNodeID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

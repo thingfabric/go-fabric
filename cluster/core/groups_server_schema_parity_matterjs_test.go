@@ -65,7 +65,7 @@ func encodeNode(t *testing.T, v spec.Encodable) spec.Node {
 func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (status im.StatusCode, respGroupID datatype.GroupID) {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

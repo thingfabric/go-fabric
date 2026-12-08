@@ -22,6 +22,7 @@
 package node_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -113,7 +114,7 @@ func computedPair(t *testing.T, c *computedServer) (site *fabrictest.Site, p *fa
 	}
 	reports = make(chan *interaction.Report, 16)
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
-		Attributes: []fabrictest.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
+		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
 		Updated:    func(r *interaction.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
@@ -251,7 +252,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("serves the attribute from the accessor rather than a stored slot", func(t *testing.T) {
 		c := newComputedServer(t)
 		c.computed.source.Store(true)
-		if v, ok := c.srv.MatterRead(onoffdef.AttrOnOff); !ok || v != true {
+		if v, ok := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnOff); !ok || v != true {
 			t.Fatalf("onOff reads %v, %v; want true from the source", v, ok)
 		}
 		if v, _ := c.srv.Value(onoffdef.AttrOnOff); v == true {

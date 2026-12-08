@@ -121,8 +121,8 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 			t.Fatalf("Subscribe: %v", err)
 		}
 		b.routing.subTargets.Store(sub.ID, subTarget{
-			pase: true, // a PASE subscriber: the report is not ACL-gated
-			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			subject: contract.Subject{AuthMode: contract.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
+			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
 			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
 		})
 		t0 := time.Now()

@@ -6,6 +6,8 @@ package controller_test
 import (
 	"sync"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/internal/controllerseam"
@@ -24,8 +26,8 @@ var useOTAScript = controllerseam.UseOTAScript.(func(*controller.Controller, con
 // SoftwareUpdates.Observe.
 type otaTestHooks struct {
 	Script         controllerseam.OTAScript
-	OnStatus       func(p softwareupdate.Peer, s softwareupdate.Status, version uint32)
-	OnUpdateFailed func(p softwareupdate.Peer)
+	OnStatus       func(p exchange.PeerAddress, s core.OTAUpdateStatus, version uint32)
+	OnUpdateFailed func(p exchange.PeerAddress)
 }
 
 // otaHooks are the hooks a case asked for, by the configuration it edited.

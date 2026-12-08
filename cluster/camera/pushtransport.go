@@ -11,10 +11,12 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -116,7 +118,7 @@ type PushTransport struct {
 	endpoint datatype.EndpointNumber
 	conns    []padef.TransportConfigurationStruct
 	timers   map[uint16]*expiry
-	// quiesced is set by MatterQuiesce, which stopped the expiries;
+	// quiesced is set by MatterClose, which stopped the expiries;
 	// SetEndpoint arms them again for the time left.
 	quiesced bool
 	lastID   uint16
@@ -126,18 +128,12 @@ type PushTransport struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*PushTransport)(nil)
-	_ contract.ClusterDataVersion             = (*PushTransport)(nil)
-	_ contract.ClusterAttributeLister         = (*PushTransport)(nil)
-	_ contract.ClusterCommandLister           = (*PushTransport)(nil)
-	_ contract.ClusterEventLister             = (*PushTransport)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*PushTransport)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*PushTransport)(nil)
-	_ contract.AttributeChangeNotifier        = (*PushTransport)(nil)
-	_ contract.EventReceiver                  = (*PushTransport)(nil)
-	_ contract.FabricScopedReader             = (*PushTransport)(nil)
-	_ specserver.CommandRegistrar             = (*PushTransport)(nil)
-	_ padef.Host                              = (*PushTransport)(nil)
+	_ contract.ClusterServer           = (*PushTransport)(nil)
+	_ contract.ClusterDataVersion      = (*PushTransport)(nil)
+	_ contract.AttributeChangeNotifier = (*PushTransport)(nil)
+	_ contract.EventReceiver           = (*PushTransport)(nil)
+	_ specserver.CommandRegistrar      = (*PushTransport)(nil)
+	_ padef.Host                       = (*PushTransport)(nil)
 )
 
 // NewPushTransport builds a PushAvStreamTransport server on cfg.Port with
@@ -172,7 +168,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
 			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
 		}},
@@ -216,7 +212,7 @@ type expiry struct {
 }
 
 // Close stops the expiry timers (chip's Shutdown, :105-112) as
-// [PushTransport.MatterQuiesce] does.
+// [PushTransport.MatterClose] does.
 func (p *PushTransport) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -229,17 +225,21 @@ func (p *PushTransport) Close() {
 	p.quiesced = true
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. Every connection's expiry
 // timer stops, so none reaches the port or changes CurrentConnections
 // afterwards; the deadlines are kept, and the [PushTransport.SetEndpoint]
 // of a reassembly that puts the same server back arms each again for the
 // time left — at once for one that passed meanwhile — as EvseServer does
 // (review II, R2-P6-conc-1606).
-func (p *PushTransport) MatterQuiesce() {
+func (p *PushTransport) MatterClose(ctx context.Context) error {
 	p.Close()
-	p.srv.MatterQuiesce()
+	return p.srv.MatterClose(ctx)
 }
+
+// MatterStart implements [contract.Lifecycle]: PushTransport arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*PushTransport) MatterStart(context.Context) error { return nil }
 
 // change applies edit to a copy of the connection table and, when edit
 // reports a change, publishes the result (a command's change, as each one
@@ -253,7 +253,7 @@ func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) (
 	if !changed {
 		return nil
 	}
-	if err := p.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
+	if err := p.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
 	p.mu.Lock()
@@ -780,7 +780,7 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 	e := &expiry{at: p.clock.Now().Add(after), ctx: context.WithoutCancel(ctx)}
 	p.timers[id] = e
 	if p.quiesced {
-		// A command in flight across MatterQuiesce: the deadline is kept,
+		// A command in flight across MatterClose: the deadline is kept,
 		// and SetEndpoint arms it for the time left (R2-P6-conc-1606
 		// follow-on).
 		return
@@ -1069,7 +1069,8 @@ func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatE
 
 // accessingFabricOf is the invoking fabric; 0 without one.
 func accessingFabricOf(ctx context.Context) datatype.FabricIndex {
-	_, fabric, _ := im.LookupFabricFilter(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, _ := subject.AccessingFabric()
 	return fabric
 }
 
@@ -1082,19 +1083,22 @@ func (p *PushTransport) OnAttributeChange(cb func(change contract.Change)) (unsu
 	return p.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute for a local caller: CurrentConnections
+// readPlain resolves an attribute for a local caller: CurrentConnections
 // holds every fabric's connections.
-func (p *PushTransport) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return p.srv.MatterRead(attrID)
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (p *PushTransport) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return p.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]:
+// readScoped is MatterRead's read by its reader:
 // CurrentConnections is fabric-sensitive ("R S V"), so a peer's read sees
 // its own fabric's connections only.
-func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+func (p *PushTransport) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, _, remote := subject.FabricView()
 	if attrID != padef.AttrCurrentConnections || !remote {
-		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+		return p.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
 	out := spec.List[padef.TransportConfigurationStruct]{}
 	for _, c := range p.Connections() {
@@ -1105,16 +1109,34 @@ func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID datatype.
 	return out, true
 }
 
-// MatterWrite answers every write by the definition: the cluster has no
-// writable attribute.
-func (p *PushTransport) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	return p.srv.MatterWrite(ctx, attrID, value)
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (p *PushTransport) MatterDescribe() contract.ClusterDescription {
+	d := p.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (p *PushTransport) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return p.srv.MatterWriteChanged(ctx, attrID, value)
+// MatterRead implements [contract.ClusterServer]: the read of
+// [PushTransport.readScoped] for a reader its value depends on, and
+// [PushTransport.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (p *PushTransport) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := p.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, p.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return p.readPlain(attrID)
+}
+
+// MatterWrite answers every write by the definition: the cluster has no
+// writable attribute.
+//
+// It names the attributes the generated server's write changed.
+func (p *PushTransport) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return p.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
@@ -1130,7 +1152,7 @@ func (p *PushTransport) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
-// [PushTransport.MatterQuiesce] stopped comes back here, and each kept
+// [PushTransport.MatterClose] stopped comes back here, and each kept
 // expiry is armed again for the time left (review II, R2-P6-conc-1606).
 func (p *PushTransport) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: an expiry re-armed below that fires at

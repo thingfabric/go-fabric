@@ -14,7 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	_ "modernc.org/sqlite" // the device's SQLite stores with Options.StoreOnDisk (node.Store.DB)
+	_ "modernc.org/sqlite" // the device's SQLite stores with Options.StoreOnDisk (node.StoreDB)
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
@@ -157,7 +157,7 @@ func (s *Site) addDevice(topo Topology, base *node.Config) *Device {
 	d := &Device{site: s, index: s.index(), topo: topo, base: base}
 	d.group = s.newGroup("device " + strconv.Itoa(d.index))
 	var db *sql.DB
-	if base != nil && (base.Store.Path != "" || base.Store.DB != nil || base.Store.Credentials != nil || base.Store.Endpoints != nil) {
+	if base != nil && base.Store != nil {
 		d.store = base.Store
 	} else if s.opts.StoreOnDisk {
 		path := filepath.Join(s.dir, "device"+strconv.Itoa(d.index)+".db")
@@ -165,9 +165,9 @@ func (s *Site) addDevice(topo Topology, base *node.Config) *Device {
 		if db, err = store.OpenSQLite(path); err != nil {
 			s.tb.Fatalf("fabrictest: device store: %v", err)
 		}
-		d.store = node.Store{DB: db}
+		d.store = node.StoreDB{DB: db}
 	} else {
-		d.store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		d.store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	}
 	s.mu.Lock()
 	s.devices = append(s.devices, d)
@@ -301,7 +301,7 @@ func (d *Device) startLocked(ctx context.Context) error {
 	}
 	started = true
 	d.mu.Lock()
-	d.n, d.adv, d.addr, d.cfg, d.running = n, cfg.Advertiser, addr, cfg, true
+	d.n, d.adv, d.addr, d.cfg, d.running = n, hostAdvertiser(cfg), addr, cfg, true
 	d.mu.Unlock()
 	return nil
 }
@@ -315,7 +315,7 @@ func (d *Device) config() node.Config {
 	}
 	i := strconv.Itoa(d.index)
 	cfg := node.Config{
-		Network: node.Network{Listen: "[::1]:0"},
+		Network: node.Network{Listen: "[::1]:0", MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning: node.Commissioning{
 			Passcode: DefaultPasscode, Discriminator: DefaultDiscriminator,
 			PBKDFIterations: DefaultPBKDFIterations, Salt: defaultSalt,
@@ -326,7 +326,6 @@ func (d *Device) config() node.Config {
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
 		Store:       d.store,
-		Advertiser:  mdns.NewNoop(),
 		Snapshotter: d.topo.Snapshotter,
 		Logger:      d.site.log,
 		Clock:       d.site.hostClock(d.group),
@@ -334,8 +333,8 @@ func (d *Device) config() node.Config {
 	if d.topo.Configure != nil {
 		d.topo.Configure(&cfg)
 	}
-	if cfg.Advertiser == nil {
-		cfg.Advertiser = mdns.NewNoop()
+	if cfg.Network.MDNS == nil {
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}
 	}
 	if cfg.Client != nil {
 		d.siteClient(&cfg)
@@ -355,9 +354,8 @@ func (d *Device) programConfig() node.Config {
 	cfg.Network.Listen = "[::1]:0"
 	cfg.Network.TCP = node.TCPConfig{}
 	// The site's advertiser replaces the program's own, which its MDNS
-	// configured (node.Config.Advertiser excludes it).
-	cfg.Network.MDNS = node.MDNS{}
-	cfg.Advertiser = mdns.NewNoop()
+	// configured.
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}
 	if cfg.Logger == nil {
 		cfg.Logger = d.site.log
 	}
@@ -698,4 +696,12 @@ func (d *Device) answers(ctx context.Context, compressedFabricID [8]byte, nodeID
 		}
 	}
 	return false
+}
+
+// hostAdvertiser is the host advertiser cfg's MDNS names, nil for none.
+func hostAdvertiser(cfg node.Config) mdns.Advertiser {
+	if a, ok := cfg.Network.MDNS.(node.MDNSAdvertiser); ok {
+		return a.Advertiser
+	}
+	return nil
 }

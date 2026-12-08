@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 
@@ -129,7 +131,7 @@ func TestUniqueIDPinned(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	cfg := minimalConfig(db)
 	readUniqueID := func(n *node.Node) string {
-		v, ok := n.Root().BasicInformation.MatterRead(bidef.AttrUniqueId)
+		v, ok := n.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrUniqueId)
 		if !ok {
 			t.Fatal("UniqueID not served")
 		}
@@ -194,7 +196,7 @@ func TestLocationCapability(t *testing.T) {
 			cfg.Commissioning.LocationCapability, cfg.Commissioning.IndoorOnly = tc.set, tc.indoorOnly
 			n := newNode(t, cfg)
 			for _, attr := range []uint32{uint32(gencommdef.AttrLocationCapability), uint32(gencommdef.AttrRegulatoryConfig)} {
-				v, ok := n.Root().GeneralCommissioning.MatterRead(datatype.AttributeID(attr))
+				v, ok := n.Root().GeneralCommissioning.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr))
 				if got, _ := v.(uint8); !ok || got != tc.want {
 					t.Errorf("attribute 0x%04X %v (%v), want %d", attr, v, ok, tc.want)
 				}
@@ -226,7 +228,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	var (
 		mu       sync.Mutex
 		removed  []node.FabricInfo
@@ -425,9 +427,9 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, _ := commissioned(t, cfg)
-	if err := n.Root().GeneralCommissioning.ArmFailSafeFor(ctx, 60, 0); err != nil {
+	if err := node.FailSafeOf(n.Root()).ArmFailSafeFor(ctx, 60, 0); err != nil {
 		t.Fatalf("arm the fail-safe over PASE: %v", err)
 	}
 	// The pending reopen's checks: two that found no session and the
@@ -461,7 +463,7 @@ func TestLastFabricReopenWaitsForTheFailSafe(t *testing.T) {
 			t.Fatal("the own window reopened while a fail-safe was armed")
 		}
 	}
-	n.Root().GeneralCommissioning.ExpireFailSafe(ctx)
+	node.FailSafeOf(n.Root()).ExpireFailSafe(ctx)
 	waitRecord(t, adv, "own window after the fail-safe ended", func(_, mode uint64, ok bool) bool { return ok && mode == 1 })
 }
 
@@ -472,7 +474,7 @@ func TestFailSafeOfTheLastFabricEndsWithIt(t *testing.T) {
 	ctx := context.Background()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n, c, s := commissioned(t, cfg)
 	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: gencommdef.ClusterID, Command: gencommdef.CmdArmFailSafe, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}.EncodeTLV); err != nil {

@@ -45,7 +45,8 @@ var (
 // nothing —, StartUpCurrentLevel is the server's, and MinLevel and
 // MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make([]attrSet, 0, len(ids))
 	for _, id := range ids {
@@ -61,7 +62,7 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 		case lvldef.AttrRemainingTime:
 			return fmt.Errorf("%w: levelcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case lvldef.AttrMinLevel, lvldef.AttrMaxLevel:
-			if fixed, _ := s.MatterRead(id); v != fixed {
+			if fixed, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != fixed {
 				return fmt.Errorf("%w: levelcontrol: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
 			}
 			continue

@@ -105,9 +105,11 @@ func newDemoLight(name string) *demoLight { return &demoLight{name: name} }
 // (TC_FLABEL_2_1.py `--endpoint 1`) at the daemon's first bridged light,
 // and that app serves FixedLabel there. Base allows the cluster on any
 // endpoint, so the light declares it as it declares OnOff.
+//
+//nolint:contextcheck // the demo fleet builds its devices before any request: no caller's context applies
 func (d *demoLight) device(opts device.Options) (*device.OnOffLight, error) {
 	labels := []fixedlabeldef.LabelStruct{{Label: "room", Value: "demo"}}
-	dev, err := device.NewOnOffLight(opts,
+	dev, err := device.NewOnOffLight(context.Background(), opts,
 		onoffdef.Declare{Initial: onoffdef.Patch{GlobalSceneControl: new(true)}},
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &labels}})
 	if err != nil {
@@ -757,19 +759,19 @@ func (s *dimmer) device(opts device.Options) (*device.Device, error) {
 	var d *device.Device
 	switch {
 	case s.lighting != nil && s.lighting.extended:
-		l, err := device.NewExtendedColorLight(opts, with...)
+		l, err := device.NewExtendedColorLight(context.Background(), opts, with...)
 		if err != nil {
 			return nil, err
 		}
 		d = l.Device
 	case s.lighting != nil:
-		l, err := device.NewColorTemperatureLight(opts, with...)
+		l, err := device.NewColorTemperatureLight(context.Background(), opts, with...)
 		if err != nil {
 			return nil, err
 		}
 		d = l.Device
 	default:
-		sp, err := device.NewSpeaker(opts, with...)
+		sp, err := device.NewSpeaker(context.Background(), opts, with...)
 		if err != nil {
 			return nil, err
 		}
@@ -1196,11 +1198,11 @@ func partOf(parent device.Options, key string, conditions ...string) device.Opti
 // battery, as matter.js composes it (examples/device-smoke-co-alarm,
 // parts: [PowerSourceEndpoint]).
 func (f *fleet) smokeDevice() (*device.SmokeCoAlarm, error) {
-	smoke, err := device.NewSmokeCoAlarm(f.bridged("smoke", f.smoke.name), f.smoke.declaration())
+	smoke, err := device.NewSmokeCoAlarm(context.Background(), f.bridged("smoke", f.smoke.name), f.smoke.declaration())
 	if err != nil {
 		return nil, err
 	}
-	battery, err := device.NewPowerSource(f.part("demo:smoke:battery"), batteryDeclaration(f.smoke.battery))
+	battery, err := device.NewPowerSource(context.Background(), f.part("demo:smoke:battery"), batteryDeclaration(f.smoke.battery))
 	if err != nil {
 		return nil, err
 	}
@@ -1215,7 +1217,7 @@ func (f *fleet) smokeDevice() (*device.SmokeCoAlarm, error) {
 // vacuumDevice is the robot with its ServiceArea on the same endpoint
 // (fleet_servicearea.go).
 func (f *fleet) vacuumDevice() (*device.RoboticVacuumCleaner, error) {
-	d, err := device.NewRoboticVacuumCleaner(f.bridged("vacuum", f.vacuum.name),
+	d, err := device.NewRoboticVacuumCleaner(context.Background(), f.bridged("vacuum", f.vacuum.name),
 		append(f.vacuum.declarations(), f.vacuumArea.declaration())...)
 	if err != nil {
 		return nil, err
@@ -1272,14 +1274,14 @@ func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fl
 		out = append(out, ep)
 	}
 	add(f.light.device(f.bridged("light", f.light.name)))
-	add(device.NewTemperatureSensor(f.bridged("thermometer", "Study Thermometer"), temperatureDeclaration(thermometerCelsius)))
+	add(device.NewTemperatureSensor(context.Background(), f.bridged("thermometer", "Study Thermometer"), temperatureDeclaration(thermometerCelsius)))
 	valveOpts := f.bridged("valve", f.valve.name)
-	add(device.NewWaterValve(valveOpts, f.valve.declaration(valveOpts.Surface.Extensions.Has(valveRow))))
-	add(device.NewModeSelect(f.bridged("selector", f.selector.name), f.selector.declaration()))
+	add(device.NewWaterValve(context.Background(), valveOpts, f.valve.declaration(valveOpts.Surface.Extensions.Has(valveRow))))
+	add(device.NewModeSelect(context.Background(), f.bridged("selector", f.selector.name), f.selector.declaration()))
 	add(f.speaker.device(f.bridged("speaker", f.speaker.name)))
 
 	add(f.ceiling.device(f.bridged("ceiling", f.ceiling.name)))
-	add(device.NewFan(f.bridged("fan", f.fan.name), f.fan.declaration()))
+	add(device.NewFan(context.Background(), f.bridged("fan", f.fan.name), f.fan.declaration()))
 	add(f.smokeDevice())
 	add(f.pump.device(f.bridged("pump", f.pump.name)))
 	add(f.flow.flowSensor(f.bridged("flow", f.flow.name)))
@@ -1287,18 +1289,18 @@ func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fl
 	add(f.vacuumDevice())
 	add(f.thermostat.device(f.bridged("thermostat", f.thermostat.name)))
 	add(f.blind.device(f.bridged("blind", f.blind.name)))
-	add(device.NewDoorLock(f.bridged("lock", f.lock.name), f.lock.declaration()))
+	add(device.NewDoorLock(context.Background(), f.bridged("lock", f.lock.name), f.lock.declaration()))
 	add(f.humidity.humiditySensor(f.bridged("humidity", f.humidity.name)))
 	add(f.occupancy.occupancySensor(f.bridged("occupancy", f.occupancy.name)))
 	add(f.contact.device(f.bridged("contact", f.contact.name)))
 	add(f.button.device(f.bridged("button", f.button.name)))
-	add(device.NewAirPurifier(f.bridged("purifier", f.purifier.name), f.purifier.declarations()...))
+	add(device.NewAirPurifier(context.Background(), f.bridged("purifier", f.purifier.name), f.purifier.declarations()...))
 	add(f.garage.device(f.bridged("garage", f.garage.name)))
 	add(f.colorLight.device(f.bridged("colorlight", f.colorLight.name)))
 	// Refrigerator requires a TemperatureControlledCabinet part: the
 	// compartment is a part of the fridge's endpoint.
 	add(f.fridge.device(f.bridged("fridge", f.fridge.name)))
-	add(device.NewAirQualitySensor(f.bridged("airquality", f.airQuality.name), f.airQuality.declarations()...))
+	add(f.airQuality.device(f.bridged("airquality", f.airQuality.name)))
 	add(f.heater.device(f.bridged("waterheater", f.heater.name)))
 	add(f.meter.device(f.bridged("meter", f.meter.name)))
 	add(f.dishwasher.device(f.bridged("dishwasher", f.dishwasher.name)))

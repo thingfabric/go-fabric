@@ -62,8 +62,8 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 
 	read := func(ep *Endpoint, cluster datatype.ClusterID, attr datatype.AttributeID) (any, bool) {
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() == cluster {
-				return srv.MatterRead(attr)
+			if srv.MatterDescribe().ID == cluster {
+				return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)
 			}
 		}
 		return nil, false
@@ -142,8 +142,8 @@ func TestComposedSourceWithoutClustersIsBridged(t *testing.T) {
 		}
 	}
 	for _, srv := range ClusterServers(oven) {
-		if srv.MatterClusterID() == 0x001D {
-			if v, _ := srv.MatterRead(0x0003); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{cavity.ID}) {
+		if srv.MatterDescribe().ID == 0x001D {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{cavity.ID}) {
 				t.Errorf("oven PartsList = %v", v)
 			}
 		}
@@ -203,8 +203,8 @@ func TestBridgedNodePartsListIsFullFamily(t *testing.T) {
 	partsList := func(ep *Endpoint) []datatype.EndpointNumber {
 		t.Helper()
 		for _, srv := range ClusterServers(ep) {
-			if srv.MatterClusterID() == 0x001D {
-				v, _ := srv.MatterRead(0x0003)
+			if srv.MatterDescribe().ID == 0x001D {
+				v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 				return v.([]datatype.EndpointNumber)
 			}
 		}

@@ -1326,7 +1326,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
 		return 0
 	}
 	for _, srv := range endpoint.ClusterServers(root) {
-		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterClusterID() == bidef.ClusterID {
+		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterDescribe().ID == bidef.ClusterID {
 			v := bi.IncreaseConfigurationVersion()
 			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, bidef.ClusterID)
 			return v
@@ -1343,33 +1343,6 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 		Endpoint: ep, Cluster: clusterID, Attribute: 0x0018, // ConfigurationVersion
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
-}
-
-// wireCommissioned has the root's GeneralCommissioning end the
-// commissioning window after a successful CommissioningComplete, as matter.js
-// DeviceCommissioner does on failsafeContext.commissioned. Wired from
-// whichever of AttachRootClusters / AttachCommissioningWindow comes second;
-// AttachRootClusters refused a GeneralCommissioning server without
-// [contract.GeneralCommissioningServer] before it got here.
-func wireCommissioned(servers []contract.ClusterServer, w *CommissioningWindow) {
-	if w == nil {
-		return
-	}
-	for _, s := range servers {
-		if s.MatterClusterID() != generalCommissioningClusterID {
-			continue
-		}
-		if gc, ok := s.(contract.GeneralCommissioningServer); ok {
-			gc.SetOnCommissioned(w.EndCommissioning)
-			// ArmFailSafe over CASE answers BusyWithOtherAdmin while a
-			// window is open and the fail-safe is not armed: matter.js
-			// GeneralCommissioningServer.#armFailSafe consults
-			// commissioner.windowStatus (9397828d, #4602). The predicate
-			// existed in GeneralCommissioning but was never wired, so the
-			// check never ran outside its unit tests.
-			gc.SetIsCommissioningWindowOpen(w.IsOpen)
-		}
-	}
 }
 
 // replyDecodeError answers an IM request that does not decode with a

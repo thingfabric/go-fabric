@@ -10,6 +10,7 @@ import (
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -27,16 +28,23 @@ func (p *p10Plug) Spec() endpoint.Spec { return p.spec }
 // mode.
 type p10Singleton struct{}
 
-func (p10Singleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
-func (p10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (p10Singleton) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (p10Singleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (p10Singleton) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (p10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (p10Singleton) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (p p10Singleton) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 // p10Source serves the plug's servers.
 type p10Source struct{ servers []contract.ClusterServer }
@@ -82,7 +90,7 @@ func TestRefusedReassemblyKeepsTheServedInstance(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	n := newMDNSTestNode(t, cfg)
 	k, bad := newP10Plug(t, "k", false), newP10Plug(t, "bad", true)

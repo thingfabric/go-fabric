@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	microwaveovencontroldef "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
@@ -67,8 +68,8 @@ type MicrowaveOven struct{ *Device }
 // NewMicrowaveOven returns a MicrowaveOven device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type MicrowaveOvenID (see [New]).
-func NewMicrowaveOven(opts Options, decls ...Declaration) (*MicrowaveOven, error) {
-	d, err := FromSpec(Spec{Type: MicrowaveOvenID, Options: opts, Declarations: decls})
+func NewMicrowaveOven(ctx context.Context, opts Options, decls ...Declaration) (*MicrowaveOven, error) {
+	d, err := FromSpec(ctx, Spec{Type: MicrowaveOvenID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

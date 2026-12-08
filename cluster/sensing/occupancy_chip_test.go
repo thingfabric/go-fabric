@@ -74,7 +74,7 @@ func occupied(t *testing.T, o *sensing.Occupancy) bool {
 
 func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
 	t.Helper()
-	v, ok := o.MatterRead(datatype.AttributeID(id))
+	v, ok := o.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	u, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("attribute 0x%04X: %T %v", id, v, ok)
@@ -87,7 +87,8 @@ func setHoldTime(o *sensing.Occupancy, h uint16) error {
 }
 
 func writeU16(o *sensing.Occupancy, id uint32, v uint16) error {
-	return o.MatterWrite(context.Background(), datatype.AttributeID(id), v)
+	_, err := o.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id), v)
+	return err
 }
 
 // occupancyEvents are the OccupancyChanged payloads emitted.
@@ -179,7 +180,7 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 		{occLimits(10, 20, 25), occLimits(10, 20, 20)},
 	} {
 		o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: c.in, Clock: newFake()})
-		v, _ := o.MatterRead(occdef.AttrHoldTimeLimits)
+		v, _ := o.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrHoldTimeLimits)
 		if got, ok := v.(occdef.HoldTimeLimitsStruct); !ok || got != *c.want {
 			t.Errorf("limits %+v read %+v, want %+v", *c.in, v, *c.want)
 		}
@@ -192,7 +193,7 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 func TestOccupancyAttributeList(t *testing.T) {
 	ids := func(o *sensing.Occupancy) []uint32 {
 		var out []uint32
-		for _, id := range o.MatterAttributes() {
+		for _, id := range o.MatterDescribe().Attributes {
 			if id < 0xF000 {
 				out = append(out, uint32(id))
 			}
@@ -370,7 +371,7 @@ func TestOccupancyShutdownCancelsTimer(t *testing.T) {
 	if clk.Pending() != 1 {
 		t.Fatalf("timers %d, want 1", clk.Pending())
 	}
-	o.MatterQuiesce()
+	_ = o.MatterClose(context.Background())
 	if clk.Pending() != 0 {
 		t.Fatalf("timers %d after quiesce, want 0", clk.Pending())
 	}

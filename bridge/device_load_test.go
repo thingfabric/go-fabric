@@ -7,9 +7,9 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
-	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -28,10 +28,10 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newReachabilityBridge(t, nil)
-		gd := mattercore.NewGeneralDiagnostics(mattercore.BootReasonPowerOnReboot)
+		gd := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
 		mustAttachRoot(t, b, []contract.ClusterServer{gd})
 
-		if attrs := gd.MatterAttributes(); !contains(attrs, 0x000A) {
+		if attrs := gd.MatterDescribe().Attributes; !contains(attrs, 0x000A) {
 			t.Fatalf("AttributeList %v lacks DeviceLoadStatus", attrs)
 		}
 		b.load.imReceived.Add(5)
@@ -46,7 +46,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		v, ok := gd.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 3), 0x000A)
+		v, ok := gd.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3}), 0x000A)
 		if !ok {
 			t.Fatal("DeviceLoadStatus not served")
 		}
@@ -76,7 +76,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		if m[0] != uint64(1) || m[2] != uint64(2) || m[3] != uint64(3) || m[4] != uint64(5) {
 			t.Errorf("wire struct %v", m)
 		}
-		if fm, _ := gd.MatterRead(cluster.AttrGlobalFeatureMap); fm == nil {
+		if fm, _ := gd.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm == nil {
 			t.Error("FeatureMap missing")
 		}
 	})

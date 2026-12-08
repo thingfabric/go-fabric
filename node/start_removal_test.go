@@ -51,9 +51,9 @@ func TestLastFabricRemovedDuringStartReopensTheWindow(t *testing.T) {
 	var n *node.Node
 	removed := make(chan error, 1)
 	cfg := minimalConfig(openDB(t, path))
-	cfg.Advertiser = &removingAdvertiser{Noop: mdns.NewNoop(), remove: func(ctx context.Context) {
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: &removingAdvertiser{Noop: mdns.NewNoop(), remove: func(ctx context.Context) {
 		removed <- n.RemoveFabric(ctx, fabricIndex)
-	}}
+	}}}
 	n = newNode(t, cfg)
 	opened := make(chan struct{}, 1)
 	defer n.Observe(node.Observers{OnWindowTransition: func(w node.WindowSnapshot) {
@@ -133,7 +133,7 @@ func TestFabricRemovedDuringStartLeavesNoOperationalRecord(t *testing.T) {
 		removed <- n.RemoveFabric(ctx, fabricIndex)
 	}}
 	cfg := minimalConfig(openDB(t, path))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n = newNode(t, cfg)
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)

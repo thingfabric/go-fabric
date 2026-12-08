@@ -13,17 +13,19 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
 // TimeSynchronization is the Matter TimeSynchronization cluster (0x0038).
 // [NewTimeSynchronization] serves UTCTime and Granularity, with no
-// feature; [NewTimeSynchronizationWith] adds the features TZ, NTPC, NTPS
+// feature; [TimeSynchronizationConfig].Features adds TZ, NTPC, NTPS
 // and TSC after connectedhomeip (time_synchronization_features.go).
 // UTCTime is the node's UTC in either case: the server's clock plus an
 // offset that SetUTCTime, the trusted time source and the NTP fallback set
@@ -34,7 +36,7 @@ import (
 // instead of producing 0xC3 UnsupportedCluster errors.
 type TimeSynchronization struct {
 	// clock is the clock the node's UTC runs on (see
-	// [TimeSynchronization.SetClock]); utc its offset and quality once a
+	// [TimeSynchronizationConfig].Clock); utc its offset and quality once a
 	// source set them.
 	clock clockvar.Var
 	utc   atomic.Pointer[timeSyncUTC]
@@ -44,16 +46,27 @@ type TimeSynchronization struct {
 	// configuration.
 	inst *specserver.Elements
 	cfg  TimeSynchronizationConfig
-	// mu guards state.
+	// mu guards state, loaded, started, transition and lifeCtx.
 	mu      sync.Mutex
 	state   timeSyncState
 	changes cluster.AttributeChanges
 	events  specserver.Events
+	// loaded is set once the stored state is loaded; started while the
+	// server runs, from MatterStart or its first use until MatterClose
+	// ([TimeSynchronization.runLocked]).
+	loaded, started bool
+	// transition is the timer of the next time-zone or DST transition
+	// ([TimeSynchronization.armTransitionLocked]); lifeCtx, the server's
+	// own context from life, is the context its work runs under.
+	transition clock.Timer
+	life       serverlife.Life
+	lifeCtx    context.Context
+	// settledAt is the instant, in Matter epoch microseconds, the last
+	// settleLocked ran at: a transition at or before it is settled. A
+	// change of the lists or of the node's UTC resets it to 0, so a
+	// transition it left behind is settled at once.
+	settledAt uint64
 }
-
-// SetClock sets the clock the node's UTC runs on; nil is [clock.System].
-// An offset already set stays relative to the new clock.
-func (t *TimeSynchronization) SetClock(c clock.Clock) { t.clock.Store(c) }
 
 const (
 	timeSyncClusterID       = timesyncdef.ClusterID
@@ -139,28 +152,14 @@ func (t *TimeSynchronization) MatterEpochSeconds() (epochS uint32, synced bool) 
 	return uint32(s), true //nolint:gosec // bounded: 0 ≤ s ≤ MaxUint32
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// SetUTCTime (0x00, conformance M). Without it the dispatcher answered an
-// empty AcceptedCommandList for a mandatory command (TC-IDM-10.x).
-// The features add SetTrustedTimeSource (TSC), SetTimeZone and
-// SetDSTOffset (TZ) and SetDefaultNTP (NTPC), as chip's AcceptedCommands
-// does (TimeSynchronizationCluster.cpp:1066-1094 at 6170af84).
-func (t *TimeSynchronization) MatterAcceptedCommands() []datatype.CommandID {
-	return t.instance().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
+// The description's GeneratedCommands ([contract.ClusterDescription]):
 // SetTimeZoneResponse with TZ (:1096-1107), none otherwise.
-func (t *TimeSynchronization) MatterGeneratedCommands() []datatype.CommandID {
-	if g := t.instance().MatterGeneratedCommands(); len(g) > 0 {
+func (t *TimeSynchronization) describeGeneratedCommands() []datatype.CommandID {
+	if g := t.instance().MatterDescribe().GeneratedCommands; len(g) > 0 {
 		return g
 	}
 	return []datatype.CommandID{}
 }
-
-// MatterEvents implements [contract.ClusterEventLister]: TimeFailure, and
-// the events of the selection's features.
-func (t *TimeSynchronization) MatterEvents() []datatype.EventID { return t.instance().MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (t *TimeSynchronization) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -182,22 +181,13 @@ func (t *TimeSynchronization) instance() *specserver.Elements {
 	return t.inst
 }
 
-// NewTimeSynchronization returns the cluster server with no feature:
-// UTCTime, Granularity and TimeSource of the node's UTC, SetUTCTime.
-func NewTimeSynchronization() *TimeSynchronization { return &TimeSynchronization{} }
-
 var (
 	_ contract.ClusterServer           = (*TimeSynchronization)(nil)
-	_ contract.ClusterAttributeLister  = (*TimeSynchronization)(nil)
-	_ contract.ClusterCommandLister    = (*TimeSynchronization)(nil)
-	_ contract.ClusterEventLister      = (*TimeSynchronization)(nil)
 	_ contract.EventReceiver           = (*TimeSynchronization)(nil)
 	_ contract.AttributeChangeNotifier = (*TimeSynchronization)(nil)
 	_ contract.FabricScopedState       = (*TimeSynchronization)(nil)
+	_ contract.Lifecycle               = (*TimeSynchronization)(nil)
 )
-
-// MatterClusterID implements [contract.ClusterServer].
-func (t *TimeSynchronization) MatterClusterID() datatype.ClusterID { return timeSyncClusterID }
 
 // MatterRead implements [contract.ClusterServer]. UTCTime is
 // reported as Matter's epoch_us (microseconds since 2000-01-01 UTC,
@@ -206,7 +196,7 @@ func (t *TimeSynchronization) MatterClusterID() datatype.ClusterID { return time
 // (MillisecondsGranularity and MixedNTP by default,
 // [TimeSynchronizationConfig].PlatformTime) until SetUTCTime, the trusted
 // time source or the NTP fallback set them.
-func (t *TimeSynchronization) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (t *TimeSynchronization) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case timeSyncAttrUTCTime:
 		if v, ok := t.chipEpochMicros(); ok {
@@ -220,7 +210,7 @@ func (t *TimeSynchronization) MatterRead(attrID datatype.AttributeID) (any, bool
 			return nil, false
 		}
 		return uint8(t.quality().source), true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return t.instance().ReadGlobal(attrID)
 	}
 	if !t.instance().Serves(attrID) {
@@ -240,18 +230,15 @@ func (t *TimeSynchronization) MatterRead(attrID datatype.AttributeID) (any, bool
 // MatterWrite implements [contract.ClusterServer]. Every
 // attribute is read-only on the bridge — clients that try to set
 // TimeSource etc. get UnsupportedWrite.
-func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if !t.instance().Serves(attrID) {
 		_, err := t.instance().ValidateWrite(attrID, value, nil)
-		return err
+		if err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
-	return timeSyncReadOnlyErr{fmt.Sprintf("core: TimeSynchronization attribute 0x%04X is read-only", attrID)}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (t *TimeSynchronization) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, t.MatterWrite(ctx, attrID, value)
+	return nil, timeSyncReadOnlyErr{fmt.Sprintf("core: TimeSynchronization attribute 0x%04X is read-only", attrID)}
 }
 
 // timeSyncReadOnlyErr answers a write UNSUPPORTED_WRITE, as the comment
@@ -291,11 +278,11 @@ func (t *TimeSynchronization) MatterInvoke(ctx context.Context, cmdID datatype.C
 	return nil, im.UnsupportedCommandf("core: TimeSynchronization command 0x%02X not supported", cmdID)
 }
 
-// MatterReportable lists subscribe-able attributes: UTCTime, Granularity,
+// The description's Reportable lists subscribe-able attributes: UTCTime, Granularity,
 // TimeSource and the features' attributes but the fixed ones.
-func (t *TimeSynchronization) MatterReportable() []datatype.AttributeID {
+func (t *TimeSynchronization) describeReportable() []datatype.AttributeID {
 	out := []datatype.AttributeID{timeSyncAttrUTCTime, timeSyncAttrGranularity}
-	for _, id := range t.instance().MatterAttributes() {
+	for _, id := range t.instance().MatterDescribe().Attributes {
 		switch id {
 		case timesyncdef.AttrTimeSource, timesyncdef.AttrTrustedTimeSource, timesyncdef.AttrDefaultNtp, timesyncdef.AttrTimeZone,
 			timesyncdef.AttrDstOffset, timesyncdef.AttrLocalTime, timesyncdef.AttrNtpServerAvailable:
@@ -305,10 +292,17 @@ func (t *TimeSynchronization) MatterReportable() []datatype.AttributeID {
 	return out
 }
 
-// MatterAttributes lists every TimeSynchronization (0x0038) attribute
-// the server implements via MatterRead. Apple Home's HAP service
-// rebuild reads the full attribute set; without this the dispatcher
-// falls back to MatterReportable's smaller set.
-func (t *TimeSynchronization) MatterAttributes() []datatype.AttributeID {
-	return t.instance().MatterAttributes()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's GeneratedCommands ([contract.ClusterDescription]):
+// SetTimeZoneResponse with TZ (:1096-1107), none otherwise.
+//
+// The description's Reportable lists subscribe-able attributes: UTCTime, Granularity,
+// TimeSource and the features' attributes but the fixed ones.
+func (t *TimeSynchronization) MatterDescribe() contract.ClusterDescription {
+	d := t.instance().MatterDescribe()
+	d.ID = timeSyncClusterID
+	d.GeneratedCommands = t.describeGeneratedCommands()
+	d.Reportable = t.describeReportable()
+	return d
 }

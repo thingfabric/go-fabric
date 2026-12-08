@@ -38,10 +38,10 @@ type OTABlob = bdx.Blob
 // The consent states an [OTAConsent] answers (matter.js
 // OtaSoftwareUpdateConsentState).
 const (
-	OTAConsentGranted   = mattercore.OTAConsentGranted
-	OTAConsentDenied    = mattercore.OTAConsentDenied
-	OTAConsentObtaining = mattercore.OTAConsentObtaining
-	OTAConsentUnknown   = mattercore.OTAConsentUnknown
+	OTAConsentGranted   OTAConsentState = mattercore.OTAConsentGranted
+	OTAConsentDenied    OTAConsentState = mattercore.OTAConsentDenied
+	OTAConsentObtaining OTAConsentState = mattercore.OTAConsentObtaining
+	OTAConsentUnknown   OTAConsentState = mattercore.OTAConsentUnknown
 )
 
 // OTAImageHeader is the header of a Matter OTA image file — vendor and
@@ -129,9 +129,9 @@ type EcosystemDirectory = mattercore.EcosystemDirectory
 type EcosystemInformation = mattercore.EcosystemInformation
 
 // NewEcosystemInformation builds an EcosystemInformation server over dir
-// ([mattercore.NewEcosystemInformation]).
-func NewEcosystemInformation(dir EcosystemDirectory) *EcosystemInformation {
-	return mattercore.NewEcosystemInformation(dir)
+// ([mattercore.NewEcosystemInformation]); a nil dir is an error.
+func NewEcosystemInformation(dir EcosystemDirectory) (*EcosystemInformation, error) {
+	return mattercore.NewEcosystemInformation(mattercore.EcosystemInformationConfig{Directory: dir})
 }
 
 // The root servers [Node.Root] holds that a host drives after Start: the

@@ -25,7 +25,7 @@ import (
 // reaches no observer.
 func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	sk := &sink{}
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	for i, c := range []struct {
@@ -41,7 +41,8 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 		{uint64(7), true, []any{uint32(1000), nil, uint32(7)}},
 	} {
 		v0 := srv.MatterDataVersion()
-		changed, err := srv.MatterWriteChanged(ctx, hepa.AttrLastChangedTime, c.value)
+		changedIDs, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, c.value)
+		changed := len(changedIDs) > 0
 		if err != nil {
 			t.Fatalf("write %d of %#v: %v", i+1, c.value, err)
 		}
@@ -59,10 +60,10 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 	sk2 := &sink{}
 	src := source{hepa.AttrLastChangedTime: uint32(9)}
 	srv2 := hepaServer(t, specserver.Config{Sink: sk2, Source: src})
-	if _, err := srv2.MatterWriteChanged(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
+	if _, err := srv2.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv2.MatterWriteChanged(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
+	if _, err := srv2.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(sk2.writes, []any{uint32(5), uint32(5)}) {
@@ -71,14 +72,14 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 }
 
 // TestWriteCommitNamesTheChangedAttribute: Server's change naming
-// (contract.ChangeNamingWriter) names the written attribute when its
+// (contract.ClusterServer.MatterWrite) names the written attribute when its
 // stored value moved and nothing for a write of the held value, the same
-// verdict MatterWriteChanged gives; a refused write names nothing and
+// verdict MatterWrite gives; a refused write names nothing and
 // carries its error. matter.js notes a name in a commit's change list only
 // when its value differs (Datasource.ts:1476-1484 at db021da0).
 func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := hepaServer(t, specserver.Config{})
 	for i, c := range []struct {
 		value any
@@ -88,12 +89,12 @@ func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 		{uint32(1000), []datatype.AttributeID{}},
 		{nil, []datatype.AttributeID{hepa.AttrLastChangedTime}},
 	} {
-		got, err := srv.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, c.value)
+		got, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, c.value)
 		if err != nil || got == nil || !slices.Equal(got, c.want) {
 			t.Errorf("write %d of %#v: %v, %v; want %v", i+1, c.value, got, err, c.want)
 		}
 	}
-	if got, err := srv.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, "not a number"); err == nil || len(got) != 0 {
+	if got, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "not a number"); err == nil || len(got) != 0 {
 		t.Errorf("a refused write: %v, %v; want an error and no names", got, err)
 	}
 }
@@ -106,7 +107,7 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 	if attrID != hepa.AttrLastChangedTime {
 		return nil
 	}
-	v, _ := k.srv.MatterRead(hepa.AttrCondition)
+	v, _ := k.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition)
 	c, _ := v.(uint8)
 	return k.srv.Set(hepa.AttrCondition, c+1)
 }
@@ -123,7 +124,7 @@ func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	sk.srv = srv
 	v0 := srv.MatterDataVersion()
-	got, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+	got, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +162,7 @@ func TestWriteCommitSettlesWhenTheSinkPanics(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	func() {
 		defer func() { _ = recover() }()
-		_, _ = srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint64(1000))
+		_, _ = srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000))
 	}()
 	if d := srv.MatterDataVersion() - v0; d != 1 {
 		t.Errorf("the version advanced %d times, want once", d)

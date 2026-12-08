@@ -28,7 +28,7 @@
 // exactly once in the AddNOC case — the CASE session's close announces
 // nothing (FailsafeCommissioningTest.ts:290-300). The third
 // (the device's initial ACL creation failing during AddNOC) wraps the
-// device's credential store (node.Config.Store.Credentials) so that the
+// device's credential store (node.storeOf(Config.Store).Credentials) so that the
 // ReplaceACL of the initial entry fails, and asserts the commissionable
 // record where matter.js awaits the announcement.
 package node_test
@@ -43,7 +43,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -102,7 +102,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		t.Helper()
 		site := quietSite(t)
 		spy := &adSpy{Noop: mdns.NewNoop()}
-		u := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) { cfg.Advertiser = spy }}})
+		u := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) { cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: spy} }}})
 		return site, u, spy
 	}
 	armed := func(u *fabrictest.Pair) bool { return u.Device.Node().Root().GeneralCommissioning.FailSafeArmed() }
@@ -153,7 +153,7 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		err := site.Run(ctx, func(ctx context.Context) error {
 			_, err := u.Controller.Commissioner().Commission(ctx, commissioner.Options{
 				Fabric: u.Controller.Fabric(), Passcode: u.Device.Passcode(), Addresses: []*net.UDPAddr{u.Device.Addr()},
-				FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+				FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 					return nil
 				},
 			})
@@ -208,9 +208,9 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		spy := &adSpy{Noop: mdns.NewNoop()}
 		creds := &failingACL{}
 		u := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
-			cfg.Advertiser = spy
-			creds.Port = cfg.Store.Credentials
-			cfg.Store.Credentials = creds
+			cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: spy}
+			creds.Port = storeOf(cfg.Store).Credentials
+			cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = creds })
 		}}})
 		ctx := parityCtx(t)
 		spy.arm()

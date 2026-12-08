@@ -13,6 +13,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // returns runs f and fails the test when it has not returned within ten
@@ -66,7 +67,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		t.Parallel()
 		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
 		onceListener(o, occdef.AttrOccupancy, func() {
-			_ = o.SetAttributes(map[datatype.AttributeID]any{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
+			_ = o.SetAttributes(specbase.Values{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
 		})
 		occ := occdef.OccupancyOccupied
 		var err error
@@ -89,7 +90,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		setOccupied(t, o, true)
 		setOccupied(t, o, false) // arms the 5-s hold timer
 		onceListener(o, occdef.AttrOccupancy, func() {
-			_ = o.SetAttributes(map[datatype.AttributeID]any{occdef.AttrOccupancy: occdef.OccupancyOccupied})
+			_ = o.SetAttributes(specbase.Values{occdef.AttrOccupancy: occdef.OccupancyOccupied})
 		})
 		returns(t, "hold timer", func() { clk.Advance(5 * time.Second) })
 		if !occupied(t, o) {
@@ -104,7 +105,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		t.Parallel()
 		o, _ := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
 		onceListener(o, occdef.AttrHoldTime, func() {
-			_ = o.SetAttributes(map[datatype.AttributeID]any{occdef.AttrHoldTime: uint16(8)})
+			_ = o.SetAttributes(specbase.Values{occdef.AttrHoldTime: uint16(8)})
 		})
 		var err error
 		returns(t, "HoldTime write", func() { err = writeU16(o, uint32(occdef.AttrHoldTime), 7) })

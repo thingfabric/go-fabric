@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -418,7 +419,7 @@ func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	responder := sigma.NewResponder(newCaseIdentity(t, 0xBBBB, 9, ipk), verifier, 0x600)
 
 	// Wire session parameters: non-zero SII + SAI to exercise field-5 emission.
-	sp := &sigma.SessionParameters{
+	sp := &sessionparams.Parameters{
 		SessionIdleInterval:   5000, // 5 s — larger than spec default 500 ms
 		SessionActiveInterval: 500,
 	}

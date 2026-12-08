@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -61,7 +60,7 @@ var forgetDisconnectBound = 5 * time.Second
 // at db91886c); the abort signal is the call's context.
 type CertificateUpdateOptions struct {
 	// Address is the peer whose certificate to replace. Required.
-	Address handshake.PeerAddress
+	Address exchange.PeerAddress
 	// Fabric is the fabric of Address — matter.js peer.fabric; nil looks it
 	// up among the commissioner's [Context].Fabrics by the address's
 	// fabric index.
@@ -240,8 +239,8 @@ type nocUpdateSeam struct {
 	invoke                 func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error)
 	read                   func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error)
 	connect                func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error)
-	deleteResumptionRecord func(a handshake.PeerAddress) error
-	closeForPeer           func(a handshake.PeerAddress)
+	deleteResumptionRecord func(a exchange.PeerAddress) error
+	closeForPeer           func(a exchange.PeerAddress)
 	disconnect             func(ctx context.Context, p *peer.Peer, cause error)
 	opened                 func(ia *interaction.Interaction)
 }
@@ -266,7 +265,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 		connect: func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error) {
 			return p.Connect(ctx, opts)
 		},
-		deleteResumptionRecord: func(a handshake.PeerAddress) error {
+		deleteResumptionRecord: func(a exchange.PeerAddress) error {
 			if c.ctx.Resumption == nil {
 				return nil
 			}
@@ -274,7 +273,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 			return err
 		},
 		disconnect: func(ctx context.Context, p *peer.Peer, cause error) { p.Disconnect(ctx, cause) },
-		closeForPeer: func(a handshake.PeerAddress) {
+		closeForPeer: func(a exchange.PeerAddress) {
 			if c.ctx.Subscriptions != nil {
 				c.ctx.Subscriptions.CloseForPeer(a)
 			}
@@ -408,7 +407,7 @@ type nocUpdate struct {
 	c          *Commissioner
 	seam       nocUpdateSeam
 	peer       *peer.Peer
-	address    handshake.PeerAddress
+	address    exchange.PeerAddress
 	fabric     *Fabric
 	failsafe   time.Duration
 	breadcrumb uint64
@@ -480,7 +479,7 @@ func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeL
 
 // fabricOf is the fabric of address: f when given (it must be the
 // address's), else the commissioner's fabric of that index.
-func (c *Commissioner) fabricOf(address handshake.PeerAddress, f *Fabric) (*Fabric, error) {
+func (c *Commissioner) fabricOf(address exchange.PeerAddress, f *Fabric) (*Fabric, error) {
 	if f == nil {
 		for _, cand := range c.ctx.Fabrics {
 			if cand.FabricIndex == address.FabricIndex {
@@ -509,7 +508,7 @@ func connectionTimeoutOf(d time.Duration) time.Duration {
 
 // peerName is matter.js PeerAddress.toString, "@<fabric index>:<node id>"
 // in hex (packages/protocol/src/peer/PeerAddress.ts:59-62 at db91886c).
-func peerName(a handshake.PeerAddress) string {
+func peerName(a exchange.PeerAddress) string {
 	return fmt.Sprintf("@%x:%x", a.FabricIndex, a.NodeID)
 }
 

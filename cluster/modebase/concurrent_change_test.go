@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 )
@@ -45,12 +47,12 @@ func TestConcurrentChangeToModeIsOneAtATime(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, _ = srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1})
+		_, _ = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 1})
 	}()
 	<-c.entered
 	go func() {
 		defer wg.Done()
-		resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2})
+		resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, rvcrunmode.ChangeToModeRequest{NewMode: 2})
 		if err != nil {
 			t.Error(err)
 			return

@@ -7,10 +7,9 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -27,7 +26,7 @@ import (
 // [Config].Client is on, as it mounts its [commissionerReach].
 type timePeerReader struct{ n *Node }
 
-var _ mattercore.TimePeerReader = timePeerReader{}
+var _ TimePeerReader = timePeerReader{}
 
 // ReadPeerAttributes reads paths of the node nodeID of fabric fabricIndex
 // in one Read; a path answered with a status is absent from the result.
@@ -66,7 +65,7 @@ func (n *Node) connectedPeer(ctx context.Context, fabricIndex datatype.FabricInd
 	if set == nil {
 		return nil, errNoClientStack
 	}
-	pr, err := set.For(handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}) //nolint:contextcheck // the peer runs on the peer set's context, not the caller's
+	pr, err := set.For(exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}) //nolint:contextcheck // the peer runs on the peer set's context, not the caller's
 	if err != nil {
 		return nil, fmt.Errorf("node: peer %d:%#x: %w", fabricIndex, nodeID, err)
 	}

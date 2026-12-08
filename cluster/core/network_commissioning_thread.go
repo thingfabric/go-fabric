@@ -45,7 +45,7 @@ import (
 type ThreadNetworkCommissioning struct {
 	// mu guards every field below dataVersion.
 	mu          sync.Mutex
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	br            tbrmdef.BorderRouter
 	failSafe      func() (datatype.FabricIndex, bool)
@@ -149,14 +149,9 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 }
 
 var (
-	_ contract.ClusterServer                  = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeLister         = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterDataVersion             = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterCommandLister           = (*ThreadNetworkCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ThreadNetworkCommissioning)(nil)
-	_ contract.AttributeChangeNotifier        = (*ThreadNetworkCommissioning)(nil)
+	_ contract.ClusterServer           = (*ThreadNetworkCommissioning)(nil)
+	_ contract.ClusterDataVersion      = (*ThreadNetworkCommissioning)(nil)
+	_ contract.AttributeChangeNotifier = (*ThreadNetworkCommissioning)(nil)
 )
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
@@ -255,51 +250,19 @@ func extPANIDOf(ds []byte) ([]byte, bool) {
 	return xp, err == nil
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (n *ThreadNetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (n *ThreadNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
 	return n.dataVersion.Current()
 }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the
-// Thread feature's attributes.
-func (n *ThreadNetworkCommissioning) MatterAttributes() []datatype.AttributeID {
-	return threadNetcommInst.MatterAttributes()
-}
-
-// MatterReportable lists the subscribe-able attributes.
-func (n *ThreadNetworkCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
-}
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ScanNetworks, AddOrUpdateThreadNetwork, RemoveNetwork, ConnectNetwork,
-// ReorderNetwork.
-func (n *ThreadNetworkCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return threadNetcommInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (n *ThreadNetworkCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return threadNetcommInst.MatterGeneratedCommands()
-}
-
-// MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (n *ThreadNetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
-	return threadNetcommInst.MinReadPrivilege(attrID)
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (n *ThreadNetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return threadNetcommInst.MinWritePrivilege(attrID)
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// Administer for every command.
-func (n *ThreadNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return threadNetcommInst.MinInvokePrivilege(cmdID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (n *ThreadNetworkCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := threadNetcommInst.MatterDescribe()
+	d.ID = netcommClusterID
+	d.Reportable = []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+	return d
 }
 
 // MatterRead implements [contract.ClusterServer] (ReadAttribute,
@@ -307,7 +270,7 @@ func (n *ThreadNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID
 // GetMaxNetworks, GenericNetworkCommissioningThreadDriver.h:103), the
 // staged network with its Extended PAN ID as the network id (GTD
 // :354-385), SupportedThreadFeatures and ThreadVersion (:1102-1108).
-func (n *ThreadNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (n *ThreadNetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	switch attrID {
@@ -344,7 +307,7 @@ func (n *ThreadNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (an
 		return threadCapabilities, true
 	case netcommdef.AttrThreadVersion:
 		return n.threadVersion, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return threadNetcommInst.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -361,28 +324,24 @@ var errThreadInterfaceEnabled = errors.New("core: the border router's Thread int
 // MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136): the
 // value the border router already has is accepted, another refused with
 // FAILURE ([errThreadInterfaceEnabled]).
-func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := threadNetcommInst.ValidateWrite(attrID, value, nil)
-		return refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return nil, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if v != n.enabled {
-		return netcommStatus(im.StatusFailure, "%v", errThreadInterfaceEnabled)
+		if err := netcommStatus(im.StatusFailure, "%v", errThreadInterfaceEnabled); err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
-	return nil
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the only
-// write accepted is the InterfaceEnabled value the border router already
-// has, so no write changes the server.
-func (n *ThreadNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, n.MatterWrite(ctx, attrID, value)
+	return nil, nil
 }
 
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,
@@ -444,8 +403,7 @@ func (n *ThreadNetworkCommissioning) armedFor(ctx context.Context) bool {
 	n.mu.Lock()
 	failSafe := n.failSafe
 	n.mu.Unlock()
-	_, accessing := im.FabricFilterFromContext(ctx)
-	return FailSafeArmedFor(failSafe, accessing)
+	return FailSafeArmedFor(failSafe, contract.SubjectOf(ctx))
 }
 
 // expiryWindow is the count of fail-safe expiries, read before the gate

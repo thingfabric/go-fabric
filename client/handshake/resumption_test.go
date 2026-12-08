@@ -6,6 +6,7 @@ package handshake_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 )
 
@@ -16,7 +17,7 @@ import (
 func TestMemoryResumptionStore_DeleteForgetsThePeer(t *testing.T) {
 	t.Parallel()
 	store := &handshake.MemoryResumptionStore{}
-	peer := handshake.PeerAddress{FabricIndex: 1, NodeID: 42}
+	peer := exchange.PeerAddress{FabricIndex: 1, NodeID: 42}
 	if ok, err := store.DeleteResumptionRecord(peer); err != nil || ok {
 		t.Fatalf("delete of an unknown peer = %v, %v; want false, nil", ok, err)
 	}

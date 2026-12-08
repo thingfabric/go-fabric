@@ -54,10 +54,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
-// FeatureReset is the Reset feature (RESET), bit 0 in every derivation.
-const FeatureReset = uint32(dwa.FeatureReset)
+// featureReset is the Reset feature (RESET), bit 0 in every derivation.
+const featureReset = uint32(dwa.FeatureReset)
 
 // Delegate is the host port chip's AlarmBase::Delegate is
 // (alarm-base-server/Delegate.h): it is asked before a command changes
@@ -79,11 +80,11 @@ type Delegate interface {
 	ResetAlarms(ctx context.Context, alarms uint32) error
 }
 
-// Config carries the construction parameters.
-type Config struct {
-	// Features is the FeatureMap: FeatureReset, and for TemperatureAlarm
-	// its threshold features.
-	Features uint32
+// DishwasherAlarmConfig carries the construction parameters of a
+// DishwasherAlarm server ([NewDishwasherAlarm]).
+type DishwasherAlarmConfig struct {
+	// Features is the FeatureMap: [dwa.FeatureReset] or none.
+	Features dwa.Feature
 	// Supported (fixed) is the set of alarms the device has.
 	Supported uint32
 	// Latch (fixed, with Reset) is the set of alarms that stay set until a
@@ -93,14 +94,60 @@ type Config struct {
 	Mask uint32
 	// State is the initial set of active alarms, a subset of Mask.
 	State uint32
-	// ModifyEnabledAlarms accepts the optional ModifyEnabledAlarms command.
-	ModifyEnabledAlarms bool
+	// Commands lists the optional commands the server accepts:
+	// ModifyEnabledAlarms. A command the cluster does not define is
+	// refused.
+	Commands []datatype.CommandID
 	// Delegate is asked before a command changes Mask or State; optional.
 	Delegate Delegate
-	// Thresholds holds the TemperatureAlarm threshold attributes (in
-	// 0.01 °C) the feature selection serves, by attribute id; every served
-	// one is required. Other derivations leave it nil.
+}
+
+// RefrigeratorAlarmConfig carries the construction parameters of a
+// RefrigeratorAlarm server ([NewRefrigeratorAlarm]). The cluster disallows
+// its Reset feature and both commands ("X"), so it has no feature, no
+// Latch, no command and no Delegate to configure.
+type RefrigeratorAlarmConfig struct {
+	// Supported (fixed) is the set of alarms the device has.
+	Supported uint32
+	// Mask is the initial set of enabled alarms, a subset of Supported.
+	Mask uint32
+	// State is the initial set of active alarms, a subset of Mask.
+	State uint32
+}
+
+// TemperatureAlarmConfig carries the construction parameters of a
+// TemperatureAlarm server ([NewTemperatureAlarm]).
+type TemperatureAlarmConfig struct {
+	// Features is the FeatureMap: [tma.FeatureReset] and the threshold
+	// features; the *ADJ features are refused ([ErrAdjustableThresholds]).
+	Features tma.Feature
+	// Supported (fixed) is the set of alarms the device has.
+	Supported uint32
+	// Latch (fixed, with Reset) is the set of alarms that stay set until a
+	// Reset clears them.
+	Latch uint32
+	// Mask is the initial set of enabled alarms, a subset of Supported.
+	Mask uint32
+	// State is the initial set of active alarms, a subset of Mask.
+	State uint32
+	// Commands lists the optional commands the server accepts:
+	// ModifyEnabledAlarms. A command the cluster does not define is
+	// refused.
+	Commands []datatype.CommandID
+	// Delegate is asked before a command changes Mask or State; optional.
+	Delegate Delegate
+	// Thresholds holds the threshold attributes (in 0.01 °C) the feature
+	// selection serves, by attribute id; every served one is required.
 	Thresholds map[datatype.AttributeID]int16
+}
+
+// config is what every derivation is built from.
+type config struct {
+	features                      uint32
+	supported, latch, mask, state uint32
+	commands                      []datatype.CommandID
+	delegate                      Delegate
+	thresholds                    map[datatype.AttributeID]int16
 }
 
 // Configuration and setter errors.
@@ -149,14 +196,9 @@ var (
 		notify: func(a, i, s, m uint32) any {
 			return rfa.NotifyEvent{Active: rfa.AlarmBitmap(a), Inactive: rfa.AlarmBitmap(i), State: rfa.AlarmBitmap(s), Mask: rfa.AlarmBitmap(m)}
 		},
-		resetOf: func(f any) (uint32, bool) {
-			r, ok := specserver.RequestOf[rfa.ResetRequest](f)
-			return uint32(r.Alarms), ok
-		},
-		maskOf: func(f any) (uint32, bool) {
-			r, ok := specserver.RequestOf[rfa.ModifyEnabledAlarmsRequest](f)
-			return uint32(r.Mask), ok
-		},
+		// No resetOf or maskOf: RefrigeratorAlarm disallows Reset and
+		// ModifyEnabledAlarms ("X"), and RefrigeratorAlarmConfig cannot
+		// select either, so no request reaches a handler.
 	}
 	temperature = variant{
 		def: tma.Definition,
@@ -175,9 +217,9 @@ var (
 )
 
 // adjustable is the TemperatureAlarm *ADJ feature set.
-const adjustable = uint32(tma.FeatureOverCriticalAdjustable | tma.FeatureOverMajorAdjustable |
+const adjustable = tma.FeatureOverCriticalAdjustable | tma.FeatureOverMajorAdjustable |
 	tma.FeatureOverMinorAdjustable | tma.FeatureUnderMinorAdjustable |
-	tma.FeatureUnderMajorAdjustable | tma.FeatureUnderCriticalAdjustable)
+	tma.FeatureUnderMajorAdjustable | tma.FeatureUnderCriticalAdjustable
 
 // thresholdAttrs are the TemperatureAlarm threshold attributes.
 var thresholdAttrs = []datatype.AttributeID{
@@ -220,42 +262,44 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.EventReceiver           = (*Server)(nil)
 )
 
 // NewDishwasherAlarm builds a DishwasherAlarm (0x005D) server.
-func NewDishwasherAlarm(cfg Config) (*Server, error) { return newServer(dishwasher, cfg) }
+func NewDishwasherAlarm(cfg DishwasherAlarmConfig) (*Server, error) {
+	return newServer(dishwasher, config{
+		features: uint32(cfg.Features), supported: cfg.Supported, latch: cfg.Latch, mask: cfg.Mask, state: cfg.State,
+		commands: cfg.Commands, delegate: cfg.Delegate,
+	})
+}
 
 // NewRefrigeratorAlarm builds a RefrigeratorAlarm (0x0057) server. Its
 // Reset feature and ModifyEnabledAlarms are disallowed ("X").
-func NewRefrigeratorAlarm(cfg Config) (*Server, error) { return newServer(refrigerator, cfg) }
+func NewRefrigeratorAlarm(cfg RefrigeratorAlarmConfig) (*Server, error) {
+	return newServer(refrigerator, config{supported: cfg.Supported, mask: cfg.Mask, state: cfg.State})
+}
 
 // NewTemperatureAlarm builds a TemperatureAlarm (0x0064) server. The
 // threshold attributes the feature selection serves come from
-// Config.Thresholds; the *ADJ features are refused
+// TemperatureAlarmConfig.Thresholds; the *ADJ features are refused
 // ([ErrAdjustableThresholds]).
-func NewTemperatureAlarm(cfg Config) (*Server, error) {
+func NewTemperatureAlarm(cfg TemperatureAlarmConfig) (*Server, error) {
 	if cfg.Features&adjustable != 0 {
 		return nil, ErrAdjustableThresholds
 	}
-	return newServer(temperature, cfg)
+	return newServer(temperature, config{
+		features: uint32(cfg.Features), supported: cfg.Supported, latch: cfg.Latch, mask: cfg.Mask, state: cfg.State,
+		commands: cfg.Commands, delegate: cfg.Delegate, thresholds: cfg.Thresholds,
+	})
 }
 
-func newServer(v variant, cfg Config) (*Server, error) {
-	opts := specserver.Selection{Features: cfg.Features}
-	if cfg.ModifyEnabledAlarms {
-		opts.Commands = []datatype.CommandID{dwa.CmdModifyEnabledAlarms}
-	}
+func newServer(v variant, cfg config) (*Server, error) {
+	opts := specserver.Selection{Features: cfg.features, Commands: slices.Clone(cfg.commands)}
 	initial := map[datatype.AttributeID]any{
-		dwa.AttrSupported: cfg.Supported,
+		dwa.AttrSupported: cfg.supported,
 		dwa.AttrMask:      uint32(0),
 		dwa.AttrState:     uint32(0),
 	}
@@ -268,17 +312,17 @@ func newServer(v variant, cfg Config) (*Server, error) {
 			if !inst.Serves(id) {
 				continue
 			}
-			t, ok := cfg.Thresholds[id]
+			t, ok := cfg.thresholds[id]
 			if !ok {
 				return nil, fmt.Errorf("%w: %s missing", ErrThresholds, v.def.Attribute(id).Name)
 			}
 			initial[id] = t
 		}
 	}
-	if cfg.Features&FeatureReset != 0 {
-		initial[dwa.AttrLatch] = cfg.Latch
+	if cfg.features&featureReset != 0 {
+		initial[dwa.AttrLatch] = cfg.latch
 	}
-	s := &Server{v: v, supported: cfg.Supported, latch: cfg.Latch, delegate: cfg.Delegate, cmd: make(chan struct{}, 1)}
+	s := &Server{v: v, supported: cfg.supported, latch: cfg.latch, delegate: cfg.delegate, cmd: make(chan struct{}, 1)}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		dwa.CmdReset:               s.handleReset,
 		dwa.CmdModifyEnabledAlarms: s.handleModifyEnabledAlarms,
@@ -287,7 +331,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
@@ -295,10 +339,10 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	// them (dishwasher-alarm-server/CodegenIntegration.cpp:158-167). No
 	// emitter is attached yet, so the State's Notify goes nowhere, as
 	// chip's goes nowhere before Startup (DishwasherAlarmCluster.cpp:28).
-	if err := s.SetMask(cfg.Mask); err != nil {
+	if err := s.SetMask(cfg.mask); err != nil {
 		return nil, err
 	}
-	if err := s.SetState(cfg.State); err != nil {
+	if err := s.SetState(cfg.state); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -313,17 +357,15 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
-
-// MatterWrite answers every write: every attribute is read-only.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	return s.srv.MatterWrite(ctx, attrID, value)
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
+// MatterWrite answers every write: every attribute is read-only.
+//
+// It names the attributes the generated server's write changed.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command — to the host's handler
@@ -428,7 +470,7 @@ func (s *Server) setState(tx *specserver.Tx, origin contract.Origin, state uint3
 		return fmt.Errorf("%w: State 0x%X, Supported 0x%X, Mask 0x%X", ErrNotSupported, state, s.supported, mask)
 	}
 	current := s.State()
-	if !ignoreLatch && s.FeatureMap()&FeatureReset != 0 {
+	if !ignoreLatch && s.FeatureMap()&featureReset != 0 {
 		state |= s.latch & current
 	}
 	if state == current {
@@ -580,3 +622,13 @@ var (
 	_ rfa.Host = (*Server)(nil)
 	_ tma.Host = (*Server)(nil)
 )
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
+// would not otherwise find (decision A35).
+func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Server wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

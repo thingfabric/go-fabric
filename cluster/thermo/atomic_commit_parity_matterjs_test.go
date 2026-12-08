@@ -29,6 +29,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
@@ -45,7 +47,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 	deadband := int8(25)
 	cool, heat := int16(2600), int16(2000)
 	cfg := ThermostatConfig{
-		Features:                ThermostatFeatureHEAT | ThermostatFeatureCOOL | ThermostatFeatureAUTO | ThermostatFeaturePRES | ThermostatFeatureMSCH,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,
@@ -67,7 +69,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 	for _, e := range extra {
 		e(&cfg)
 	}
-	s, err := New(cfg)
+	s, err := NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +79,7 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 // peerContext is the request context of node 1 on fabric 1 with every
 // privilege, invoking on endpoint 1 — matter.js invokeAs (:126-140).
 func peerContext() context.Context {
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	ctx = im.WithSubject(ctx, 1, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 1, FabricFiltered: true})
 	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }
@@ -133,7 +134,7 @@ func newUnoccupiedPreset() tdef.PresetStruct {
 
 func stage(t *testing.T, s *ThermostatServer, attr datatype.AttributeID, v any) {
 	t.Helper()
-	if err := s.MatterWrite(peerContext(), attr, v); err != nil {
+	if _, err := s.MatterWrite(peerContext(), attr, v); err != nil {
 		t.Fatalf("staging 0x%04X: %v", attr, err)
 	}
 }

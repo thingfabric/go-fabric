@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -22,7 +22,7 @@ type Store interface {
 	// SavePeer stores d, replacing the peer's earlier descriptor.
 	SavePeer(d Descriptor) error
 	// DeletePeer removes the peer's descriptor.
-	DeletePeer(addr handshake.PeerAddress) error
+	DeletePeer(addr exchange.PeerAddress) error
 }
 
 // MemoryStore is a [Store] in memory. The zero value is ready to use; it
@@ -30,7 +30,7 @@ type Store interface {
 type MemoryStore struct {
 	// mu guards peers and saves.
 	mu    sync.Mutex
-	peers map[handshake.PeerAddress]Descriptor
+	peers map[exchange.PeerAddress]Descriptor
 	saves int
 }
 
@@ -61,7 +61,7 @@ func (s *MemoryStore) SavePeer(d Descriptor) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.peers == nil {
-		s.peers = make(map[handshake.PeerAddress]Descriptor)
+		s.peers = make(map[exchange.PeerAddress]Descriptor)
 	}
 	s.peers[d.Address] = d.clone()
 	s.saves++
@@ -69,7 +69,7 @@ func (s *MemoryStore) SavePeer(d Descriptor) error {
 }
 
 // DeletePeer implements [Store].
-func (s *MemoryStore) DeletePeer(addr handshake.PeerAddress) error {
+func (s *MemoryStore) DeletePeer(addr exchange.PeerAddress) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.peers, addr)
@@ -82,13 +82,3 @@ func (s *MemoryStore) Saves() int {
 	defer s.mu.Unlock()
 	return s.saves
 }
-
-// ResumptionStore is the resumption-record store a peer set uses:
-// handshake.ResumptionStore, whose DeleteResumptionRecord serves the
-// NoSharedTrustRoots retry (PeerConnection.ts:681-685) and [Peer.Delete]
-// (Peer.ts:529-541).
-type ResumptionStore = handshake.ResumptionStore
-
-// MemoryResumptionStore is a [ResumptionStore] in memory
-// (handshake.MemoryResumptionStore).
-type MemoryResumptionStore = handshake.MemoryResumptionStore

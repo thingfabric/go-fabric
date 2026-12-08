@@ -110,7 +110,7 @@ func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {
 				h.allowAll()
 				attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 				root := h.bridge.Topology().FindByID(0)
-				cluster := tc.srv.MatterClusterID()
+				cluster := tc.srv.MatterDescribe().ID
 				before := root.ClusterDataVersion(cluster)
 				h.invoke(0, cluster, 0, nil)
 				if tc.n() != 1 {
@@ -140,11 +140,11 @@ type brokenAfterCommandServer struct {
 	readPanics atomic.Bool
 }
 
-func (s *brokenAfterCommandServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *brokenAfterCommandServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if s.readPanics.Swap(false) {
 		panic("read after the failed command")
 	}
-	return s.notifyingCounterServer.MatterRead(attrID)
+	return s.notifyingCounterServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
 func (s *brokenAfterCommandServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
@@ -170,7 +170,7 @@ func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 		h.allowAll()
 		attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 		root := h.bridge.Topology().FindByID(0)
-		cluster := srv.MatterClusterID()
+		cluster := srv.MatterDescribe().ID
 		before := root.ClusterDataVersion(cluster)
 		func() {
 			defer func() { _ = recover() }() // transport/udp's safeDispatch

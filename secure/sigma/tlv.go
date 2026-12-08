@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -186,9 +187,9 @@ func octetsOf(v sigmaValue, want int) ([]byte, error) {
 // at db91886c). The member is the messages' optional session-parameters
 // structure (packages/protocol/src/session/case/CaseMessages.ts:34, :46,
 // :55).
-func sessionParamsOf(dec *sigmaDecoder, v sigmaValue) (SessionParameters, error) {
+func sessionParamsOf(dec *sigmaDecoder, v sigmaValue) (sessionparams.Parameters, error) {
 	if v.elemType != tlv.TypeStructure {
-		return SessionParameters{}, fmt.Errorf("sigma: session parameters: TLV type 0x%02X, want a structure", uint8(v.elemType))
+		return sessionparams.Parameters{}, fmt.Errorf("sigma: session parameters: TLV type 0x%02X, want a structure", uint8(v.elemType))
 	}
 	return parseSessionParameters(dec)
 }

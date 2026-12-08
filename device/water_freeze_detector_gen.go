@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -56,8 +57,8 @@ type WaterFreezeDetector struct{ *Device }
 // NewWaterFreezeDetector returns a WaterFreezeDetector device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type WaterFreezeDetectorID (see [New]).
-func NewWaterFreezeDetector(opts Options, decls ...Declaration) (*WaterFreezeDetector, error) {
-	d, err := FromSpec(Spec{Type: WaterFreezeDetectorID, Options: opts, Declarations: decls})
+func NewWaterFreezeDetector(ctx context.Context, opts Options, decls ...Declaration) (*WaterFreezeDetector, error) {
+	d, err := FromSpec(ctx, Spec{Type: WaterFreezeDetectorID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

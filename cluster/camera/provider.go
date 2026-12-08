@@ -13,8 +13,10 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -22,7 +24,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // MaxSessionID is the highest WebRTC session id (chip
@@ -201,17 +202,30 @@ type Provider struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Provider)(nil)
-	_ contract.ClusterDataVersion             = (*Provider)(nil)
-	_ contract.ClusterAttributeLister         = (*Provider)(nil)
-	_ contract.ClusterCommandLister           = (*Provider)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Provider)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Provider)(nil)
-	_ contract.AttributeChangeNotifier        = (*Provider)(nil)
-	_ contract.FabricScopedReader             = (*Provider)(nil)
-	_ specserver.CommandRegistrar             = (*Provider)(nil)
-	_ wpdef.Host                              = (*Provider)(nil)
+	_ contract.ClusterServer           = (*Provider)(nil)
+	_ contract.ClusterDataVersion      = (*Provider)(nil)
+	_ contract.AttributeChangeNotifier = (*Provider)(nil)
+	_ contract.Lifecycle               = (*Provider)(nil)
+	_ specserver.CommandRegistrar      = (*Provider)(nil)
+	_ wpdef.Host                       = (*Provider)(nil)
 )
+
+// MatterStart implements [contract.Lifecycle]: it arms the provider's own
+// context, which the End of a refused SolicitOffer or an evicted session
+// is sent under after the request that caused it is answered.
+func (p *Provider) MatterStart(context.Context) error {
+	p.ends.life.Start()
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: it cancels the Ends still
+// queued or in flight — each is sent with a cancelled context then, and
+// its reservation released — and waits for the sender until ctx is done;
+// the store's quieter attributes drop a held report
+// ([specserver.Server.MatterClose]).
+func (p *Provider) MatterClose(ctx context.Context) error {
+	return errors.Join(p.ends.life.Close(ctx), p.srv.MatterClose(ctx))
+}
 
 // NewProvider builds a WebRtcTransportProvider server with no session
 // (chip's constructor takes no configuration, :216-219).
@@ -241,7 +255,7 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct]{}}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return p, nil
@@ -303,7 +317,7 @@ func (p *Provider) removeSessionReport(origin contract.Origin, sessionID uint16)
 // [Requestor]'s change.
 //
 // The table is kept between the store and the notification
-// (internal/specseam.SetAttributesStored): a change listener, and whatever
+// ([specserver.Server.SetAttributesKept]): a change listener, and whatever
 // it wakes, reads through Sessions() the table it is told about (PR 1
 // review M1, decision 682). keep runs under the spec server's lock
 // (decision 689), so it takes only mu, and no holder of mu calls the
@@ -338,7 +352,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]wpdef.WebRTCSessio
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(p.srv, origin, map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct](next)}, keep); err != nil {
+	if err := p.srv.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -366,9 +380,10 @@ func (p *Provider) generateSessionID() (uint16, error) {
 // peerOf is the invoker's node (chip's GetNodeIdFromCtx, :54-62: 0, the
 // undefined node, without a CASE session) and fabric.
 func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIndex) {
-	_, fabric, _ = im.LookupFabricFilter(ctx)
-	if !im.IsPASEFromContext(ctx) {
-		node, _ = im.SubjectFromContext(ctx)
+	subject := contract.SubjectOf(ctx)
+	fabric, _ = subject.AccessingFabric()
+	if !contract.SubjectOf(ctx).IsPASE() {
+		node = contract.SubjectOf(ctx).NodeID
 	}
 	return node, fabric
 }
@@ -842,20 +857,23 @@ func (p *Provider) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 	return p.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute for a local caller: CurrentSessions
+// readPlain resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
-func (p *Provider) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return p.srv.MatterRead(attrID)
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
+	return p.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]:
+// readScoped is MatterRead's read by its reader:
 // CurrentSessions is fabric-sensitive ("R S M"), so a peer's read sees its
 // own fabric's sessions only (matter.js ListManager.ts:461-478, as the
 // requestor's).
-func (p *Provider) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
+func (p *Provider) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, _, remote := subject.FabricView()
 	if attrID != wpdef.AttrCurrentSessions || !remote {
-		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
+		return p.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
 	}
 	out := spec.List[wpdef.WebRTCSessionStruct]{}
 	for _, s := range p.Sessions() {
@@ -866,16 +884,34 @@ func (p *Provider) MatterReadFiltered(ctx context.Context, attrID datatype.Attri
 	return out, true
 }
 
-// MatterWrite answers every write by the definition: the cluster has no
-// writable attribute.
-func (p *Provider) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	return p.srv.MatterWrite(ctx, attrID, value)
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (p *Provider) MatterDescribe() contract.ClusterDescription {
+	d := p.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (p *Provider) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return p.srv.MatterWriteChanged(ctx, attrID, value)
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Provider.readScoped] for a reader its value depends on, and
+// [Provider.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (p *Provider) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := p.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, p.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return p.readPlain(attrID)
+}
+
+// MatterWrite answers every write by the definition: the cluster has no
+// writable attribute.
+//
+// It names the attributes the generated server's write changed.
+func (p *Provider) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	return p.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in

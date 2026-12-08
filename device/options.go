@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -176,6 +177,9 @@ type settings struct {
 	// identify are the hooks of an identifydef.Declare, installed on the
 	// device's Identify handlers ([Device.Identify]).
 	identify []func(contract.ClusterServer) error
+	// identifyType is what an identifydef Declare's Initial states of
+	// IdentifyType (declareIdentify); None when not stated.
+	identifyType identifydef.IdentifyTypeEnum
 	// measured are the clusters a measurement source projects, which the
 	// assembler builds; cut is what the surface policies removed
 	// (compose).
@@ -274,7 +278,7 @@ func (s *settings) declare(d Declaration) error {
 		// IDs an undeclared HostServer is held to (R2-P6-err-2505): one
 		// of another cluster would be mounted under id and leave the
 		// declared cluster unserved.
-		if got := decl.Server.MatterClusterID(); got != id {
+		if got := decl.Server.MatterDescribe().ID; got != id {
 			return fmt.Errorf("%w: cluster 0x%04X is declared with a HostServer of cluster 0x%04X", ErrConfiguration, id, got)
 		}
 		if err := checkServedIDs(decl.Server); err != nil {
@@ -391,7 +395,7 @@ func mountServer(srv contract.ClusterServer) Declaration {
 	if srv == nil {
 		return clusterOption{undeclared: true}
 	}
-	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}, undeclared: true}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterDescribe().ID, Server: srv}, undeclared: true}
 }
 
 // checkServedIDs refuses a host server whose cluster id, or any attribute,
@@ -408,27 +412,22 @@ func checkServedIDs(srv contract.ClusterServer) error {
 			errs = append(errs, fmt.Errorf("%s 0x%08X: %w", kind, id, err))
 		}
 	}
-	named("cluster", uint32(srv.MatterClusterID()), spec.CheckClusterID(srv.MatterClusterID()))
-	if l, ok := srv.(contract.ClusterAttributeLister); ok {
-		for _, id := range l.MatterAttributes() {
-			named("attribute", uint32(id), spec.CheckAttributeID(id))
-		}
+	desc := srv.MatterDescribe()
+	named("cluster", uint32(desc.ID), spec.CheckClusterID(desc.ID))
+	for _, id := range desc.Attributes {
+		named("attribute", uint32(id), spec.CheckAttributeID(id))
 	}
-	if l, ok := srv.(contract.ClusterCommandLister); ok {
-		for _, id := range append(l.MatterAcceptedCommands(), l.MatterGeneratedCommands()...) {
-			named("command", uint32(id), spec.CheckCommandID(id))
-		}
+	for _, id := range slices.Concat(desc.AcceptedCommands, desc.GeneratedCommands) {
+		named("command", uint32(id), spec.CheckCommandID(id))
 	}
-	if l, ok := srv.(contract.ClusterEventLister); ok {
-		for _, id := range l.MatterEvents() {
-			named("event", uint32(id), spec.CheckEventID(id))
-		}
+	for _, id := range desc.Events {
+		named("event", uint32(id), spec.CheckEventID(id))
 	}
 	return errors.Join(errs...)
 }
 
 // HostServer declares srv as the host's own server for its cluster
-// (srv.MatterClusterID()), the one form for a host whose servers are a
+// (srv.MatterDescribe().ID), the one form for a host whose servers are a
 // list: for a cluster with a generated package it is that package's
 // <cluster>def.Declare{HostServer: srv}, resolved through the table
 // script/devicegen writes (hostserver_gen.go); for any other cluster — a
@@ -444,7 +443,7 @@ func HostServer(srv contract.ClusterServer) Declaration {
 	if srv == nil {
 		return mountServer(nil)
 	}
-	if declare, ok := hostServers[srv.MatterClusterID()]; ok {
+	if declare, ok := hostServers[srv.MatterDescribe().ID]; ok {
 		return declare(srv)
 	}
 	return mountServer(srv)

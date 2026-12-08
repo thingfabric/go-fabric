@@ -113,7 +113,7 @@ func configFrom(cfg any, def *spec.Cluster, initial map[datatype.AttributeID]any
 func hostState(initial map[datatype.AttributeID]any) { clear(initial) }
 
 // newPumpServer is the module's PumpConfigurationAndControl server
-// ([pump.NewServer]) on the declared StateSource, with the limits from the
+// ([pump.New]) on the declared StateSource, with the limits from the
 // declaration's Initial and the optional attributes and events of the
 // selection.
 func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
@@ -122,18 +122,15 @@ func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("pump: %w", errNoPort))
 	}
 	cfg := pump.Config{
-		Source: d.StateSource, Features: pumpdef.Feature(b.opts.Features), Optional: pump.OptionalFor(b.opts.Attributes),
+		Source: d.StateSource, Features: pumpdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 		Events: slices.Clone(b.opts.Events),
 	}
 	// A limit the declaration's Initial sets is in the selection whether
 	// its own feature mandates it or AUTO offers it ("SPD, [AUTO]"); the
-	// group of optional limits is AUTO's alone.
-	if cfg.Features&pumpdef.FeatureAutomatic == 0 {
-		cfg.Optional &^= pump.OptionalAutomaticLimits
-	}
+	// server counts it toward AUTO's group only under AUTO.
 	configFrom(&cfg.Limits, b.def, b.initial)
 	hostState(b.initial)
-	return pump.NewServer(cfg)
+	return pump.New(cfg)
 }
 
 // newValveServer is the module's ValveConfigurationAndControl server
@@ -149,7 +146,7 @@ func newValveServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := valve.Config{
 		Source: d.StateSource, Events: slices.Clone(b.opts.Events),
-		Features: b.opts.Features, Attributes: slices.Clone(b.opts.Attributes),
+		Features: valvedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 	}
 	configFrom(&cfg, b.def, b.initial)
 	hostState(b.initial)
@@ -161,14 +158,14 @@ func newValveServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // newModeSelectServer is the module's ModeSelect server
-// ([modeselect.NewServer]) on the declared ModeSource.
+// ([modeselect.New]) on the declared ModeSource.
 func newModeSelectServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(msdef.Declare)
 	if d.ModeSource == nil {
 		return nil, notServed(fmt.Errorf("modeselect: %w", errNoPort))
 	}
 	hostState(b.initial)
-	return modeselect.NewServer(modeselect.Config{Source: d.ModeSource}), nil
+	return modeselect.New(modeselect.Config{Source: d.ModeSource})
 }
 
 // newServiceAreaServer is the module's ServiceArea server
@@ -196,14 +193,14 @@ func newServiceAreaServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // newClosureControlServer is the module's ClosureControl server
-// ([closure.New]) on the declared Mover.
+// ([closure.NewControl]) on the declared Mover.
 func newClosureControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(ccldef.Declare)
 	if d.Mover == nil {
 		return nil, notServed(fmt.Errorf("closurecontrol: %w", errNoPort))
 	}
-	srv, err := closure.New(closure.Config{FeatureMap: b.opts.Features, Mover: d.Mover})
-	if errors.Is(err, closure.ErrFeatureMap) {
+	srv, err := closure.NewControl(closure.ControlConfig{Features: ccldef.Feature(b.opts.Features), Mover: d.Mover})
+	if errors.Is(err, closure.ErrFeatures) {
 		return nil, notServed(err)
 	}
 	return srv, err
@@ -249,8 +246,8 @@ func newMicrowaveControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("microwaveovencontrol: %w", errNoPort))
 	}
 	cfg := appliance.MicrowaveConfig{
-		Features: b.opts.Features, Oven: d.Oven,
-		AddMoreTime: slices.Contains(b.opts.Commands, mwocdef.CmdAddMoreTime),
+		Features: mwocdef.Feature(b.opts.Features), Oven: d.Oven,
+		Commands: slices.Clone(b.opts.Commands),
 	}
 	configFrom(&cfg, b.def, b.initial)
 	return appliance.NewMicrowaveOvenControl(cfg)
@@ -315,7 +312,7 @@ func newDryerControlsServer(b defaultBuild) (contract.ClusterServer, error) {
 }
 
 // newSmokeCoAlarmServer is the module's SmokeCoAlarm server
-// ([alarm.NewServer]) on the declared StateSource, with the optional
+// ([alarm.New]) on the declared StateSource, with the optional
 // attributes of the selection.
 func newSmokeCoAlarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	d, _ := b.ports.(smokedef.Declare)
@@ -323,8 +320,8 @@ func newSmokeCoAlarmServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("smokecoalarm: %w", errNoPort))
 	}
 	hostState(b.initial)
-	return alarm.NewServer(alarm.Config{
-		Source: d.StateSource, Features: smokedef.Feature(b.opts.Features), Optional: alarm.OptionalFor(b.opts.Attributes),
+	return alarm.New(alarm.Config{
+		Source: d.StateSource, Features: smokedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
 	})
 }
 

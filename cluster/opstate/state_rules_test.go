@@ -4,6 +4,7 @@
 package opstate_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // TestALabelForAStandardStateIsRefused (R2-P6-par-1567): a label belongs
@@ -20,11 +22,11 @@ import (
 // is admitted.
 func TestALabelForAStandardStateIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := opstate.NewServer(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped, Label: "idle"}, {ID: opstate.StateError}}})
+	_, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped, Label: "idle"}, {ID: opstate.StateError}}})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a label for Stopped: %v, want specserver.ErrInvalidValue", err)
 	}
-	if _, err := opstate.NewServer(opstate.Config{States: []opstate.StateEntry{{ID: 0x80, Label: ""}, {ID: 0x81, Label: "drying"}, {ID: opstate.StateError}}, State: opstate.StateError}); err != nil {
+	if _, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: 0x80, Label: ""}, {ID: 0x81, Label: "drying"}, {ID: opstate.StateError}}, State: opstate.StateError}); err != nil {
 		t.Errorf("manufacturer states with and without a label: %v", err)
 	}
 }
@@ -35,25 +37,25 @@ func TestALabelForAStandardStateIsRefused(t *testing.T) {
 // OperationalError event announces an error the state then clears.
 func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	t.Parallel()
-	srv, err := opstate.NewServer(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}}, State: opstate.StateRunning})
+	srv, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}}, State: opstate.StateRunning})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rec := &countingEmitter{}
 	srv.SetMatterEventEmitter(rec)
 	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume}
-	err = srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateStopped)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateStopped)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("error with Stopped: %v, want specserver.ErrInvalidValue", err)
 	}
 	if rec.n != 0 {
 		t.Errorf("%d events emitted by the refused call", rec.n)
 	}
-	if v, _ := srv.MatterRead(opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("OperationalState %v after the refused call, want Running", v)
 	}
 	// The same error with Error is the consistent pair.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateError)}); err != nil {
+	if err := srv.SetAttributes(specbase.Values{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateError)}); err != nil {
 		t.Errorf("error with Error: %v", err)
 	}
 }

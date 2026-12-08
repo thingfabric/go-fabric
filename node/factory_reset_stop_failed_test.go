@@ -24,7 +24,7 @@ func TestFactoryResetThatDidNotStopTheBridgeErasesNothing(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "n.db")
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Path: path}
+	cfg.Store = node.StorePath{Path: path}
 	// An OS-assigned port: the test never needs the number again, and a
 	// probed one could be taken before the bridge binds it (F-db021da0-37).
 	cfg.Network.Listen = "127.0.0.1:0"

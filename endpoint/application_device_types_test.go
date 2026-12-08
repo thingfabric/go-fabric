@@ -127,11 +127,11 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	if desc == nil {
 		t.Fatal("no Descriptor mounted")
 	}
-	v, _ := desc.MatterRead(0x0001) // ServerList
+	v, _ := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001) // ServerList
 	if list, _ := v.([]datatype.ClusterID); !slices.Equal(list, mounted) {
 		t.Errorf("ServerList = %v, want the mounted set %v", list, mounted)
 	}
-	v, _ = desc.MatterRead(0x0000) // DeviceTypeList
+	v, _ = desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // DeviceTypeList
 	types, _ := v.([]descdef.DeviceTypeStruct)
 	wantRev, _ := schema.DeviceTypeRevision(deviceType)
 	if len(types) == 0 || types[0].DeviceType != deviceType || types[0].Revision != wantRev {
@@ -151,7 +151,7 @@ func (fanReading) FanState() fandef.State                               { return
 func (fanReading) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 func fanServer(dt uint16) contract.ClusterServer {
-	srv, err := fan.NewServer(fan.Config{Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
+	srv, err := fan.New(fan.Config{Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
 	if err != nil {
 		panic(err)
 	}
@@ -167,7 +167,7 @@ func (pumpReading) SetOperationMode(context.Context, pumpdef.OperationModeEnum) 
 // applianceServer is the OperationalState server a washer, dryer or
 // dishwasher host builds for its device type.
 func applianceServer(dt uint16) contract.ClusterServer {
-	srv, err := opstate.NewServer(opstate.Config{
+	srv, err := opstate.NewOperationalState(opstate.Config{
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
 		DeviceType: datatype.DeviceTypeID(dt),
 	})
@@ -188,7 +188,7 @@ func (modeChanger) ChangeToMode(context.Context, uint8) (modebase.Status, string
 // mandatory RvcOperationalState and RvcRunMode, and the optional
 // RvcCleanMode.
 func rvcServers() []contract.ClusterServer {
-	state, err := opstate.NewRvcServer(opstate.Config{
+	state, err := opstate.NewRvcOperationalState(opstate.Config{
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}, {ID: opstate.StateDocked}},
 		DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 	})
@@ -213,11 +213,11 @@ func rvcServers() []contract.ClusterServer {
 }
 
 func applicationDeviceCases() []applicationDeviceCase {
-	smoke, err := alarm.NewServer(alarm.Config{Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
+	smoke, err := alarm.New(alarm.Config{Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
 	if err != nil {
 		panic(err)
 	}
-	pumpServer, err := pump.NewServer(pump.Config{Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
+	pumpServer, err := pump.New(pump.Config{Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		panic(err)
 	}

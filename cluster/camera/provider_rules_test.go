@@ -160,7 +160,7 @@ func TestSolicitOfferSession(t *testing.T) {
 		t.Fatalf("sessions %+v", p.Sessions())
 	}
 	// Another fabric reads none of them.
-	if v, _ := p.MatterReadFiltered(peer(2, 0x55), wpdef.AttrCurrentSessions); len(v.(spec.List[wpdef.WebRTCSessionStruct])) != 0 {
+	if v, _ := p.MatterRead(peer(2, 0x55), wpdef.AttrCurrentSessions); len(v.(spec.List[wpdef.WebRTCSessionStruct])) != 0 {
 		t.Fatal("another fabric reads the sessions")
 	}
 	m.err = spec.Errorf(im.StatusBusy, "standby")

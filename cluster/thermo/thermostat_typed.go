@@ -102,7 +102,8 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // 271-272 and the struct's :674-679, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
-func (s *ThermostatServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ThermostatServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked, presets, err := s.checkSet(values)
 	if err != nil {
 		return err
@@ -179,7 +180,7 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 		if n, isInt := v.(int16); isInt {
 			t = &n
 		}
-		note(thermoAttrLocalTemperature, s.features&ThermostatFeatureLTNE == 0 && !equalTemperature(s.localTemp, t))
+		note(thermoAttrLocalTemperature, s.features&tdef.FeatureLocalTemperatureNotExposed == 0 && !equalTemperature(s.localTemp, t))
 		s.localTemp = t
 	}
 	if n, ok := checked[thermoAttrLocalTemperatureCalibration].(int8); ok {
@@ -202,7 +203,7 @@ func (s *ThermostatServer) applyHeld(checked map[datatype.AttributeID]any, prese
 	s.setOptionalLocked(checked, note)
 	listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
 	a.reevaluate = s.setSuggestionReasonLocked(checked) || slices.Contains(a.changed, thermoAttrTemperatureSetpointHold) || listChanged
-	if a.reevaluate && s.features&ThermostatFeatureTSUGGEST != 0 && s.currentOccupancyWrittenLocked(a.direct) {
+	if a.reevaluate && s.features&tdef.FeatureThermostatSuggestions != 0 && s.currentOccupancyWrittenLocked(a.direct) {
 		// The re-evaluation this change schedules belongs to the same
 		// change as the setpoint written here (suggest.setpointWritten).
 		s.suggest.setpointWritten = true
@@ -443,7 +444,7 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 		if v, ok := values[id]; ok {
 			return v, true
 		}
-		return s.MatterRead(id)
+		return s.readPlain(id)
 	}
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], peers)
@@ -486,7 +487,7 @@ func (s *ThermostatServer) checkSet(values map[datatype.AttributeID]any) (map[da
 		case tdef.AttrCurrentThermostatSuggestion:
 			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the suggestions' own state", specserver.ErrNotHeld, id)
 		case thermoAttrControlSequenceOfOperation, thermoAttrMinSetpointDeadBand:
-			if cur, _ := s.MatterRead(id); v != cur {
+			if cur, _ := s.readPlain(id); v != cur {
 				return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, cur)
 			}
 			continue

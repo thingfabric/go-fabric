@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
@@ -58,7 +60,7 @@ func (l *laterPump) SetLifetimeEnergyConsumed(context.Context, *uint32) error { 
 // PumpConfigurationAndControlServer.ts:18).
 func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	held := pumpdef.State{
 		OperationMode: pumpdef.OperationModeNormal, ControlMode: pumpdef.ControlModeConstantSpeed,
 		LifetimeRunningHours: u32(10), LifetimeEnergyConsumed: u32(10),
@@ -77,11 +79,11 @@ func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := &laterPump{st: held}
-			srv, err := pump.NewServer(pump.Config{
+			srv, err := pump.New(pump.Config{
 				Source: host,
 				Features: pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic |
 					pumpdef.FeatureLocalOperation,
-				Optional: everyOptional,
+				Attributes: everyOptional,
 				Limits: pump.Limits{
 					MaxPressure: i16(1000), MaxSpeed: u16(3000),
 					MinConstPressure: i16(100), MaxConstPressure: i16(900),
@@ -92,13 +94,13 @@ func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 				t.Fatal(err)
 			}
 			v0 := srv.MatterDataVersion()
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || srv.MatterDataVersion() != v0 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.held); err != nil || (len(changedIDs) > 0) || host.calls != 0 || srv.MatterDataVersion() != v0 {
 				t.Errorf("the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
-					tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.written); err != nil || !changed || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
+			if changedIDs, err := srv.MatterWrite(ctx, tc.attr, tc.written); err != nil || len(changedIDs) == 0 || host.calls != 1 || srv.MatterDataVersion() != v0+1 {
 				t.Errorf("%v over the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
-					tc.written, tc.held, changed, err, host.calls, v0, srv.MatterDataVersion())
+					tc.written, tc.held, (len(changedIDs) > 0), err, host.calls, v0, srv.MatterDataVersion())
 			}
 		})
 	}

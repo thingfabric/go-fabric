@@ -7,6 +7,10 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -159,7 +163,7 @@ func TestManagementRefresh(t *testing.T) {
 	v0 := s.MatterDataVersion()
 	br.set(func(f *fakeBorderRouter) { f.pending = timestamped(99) })
 	mustT(t, s.Refresh(context.Background()))
-	if v, _ := s.MatterRead(tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
 		t.Errorf("PendingDatasetTimestamp = %v", v)
 	}
 	if !dirty.has(uint32(tbrm.AttrPendingDatasetTimestamp)) || s.MatterDataVersion() == v0 {
@@ -171,15 +175,15 @@ func TestManagementRefresh(t *testing.T) {
 	if err := s.Refresh(context.Background()); err == nil {
 		t.Error("Refresh of a silent border router reported no error")
 	}
-	if v, _ := s.MatterRead(tbrm.AttrInterfaceEnabled); v != false {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrInterfaceEnabled); v != false {
 		t.Errorf("InterfaceEnabled = %v, want false", v)
 	}
 	for _, id := range []datatype.AttributeID{tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp} {
-		if v, _ := s.MatterRead(id); v != nil {
+		if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
 	}
-	if v, _ := s.MatterRead(tbrm.AttrBorderAgentId); len(v.([]byte)) != threadbr.BorderAgentIDLen {
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderAgentId); len(v.([]byte)) != threadbr.BorderAgentIDLen {
 		t.Error("the agent id was dropped")
 	}
 	br.set(func(f *fakeBorderRouter) { f.agentErr, f.agentID = nil, make([]byte, 3) })
@@ -227,19 +231,59 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if v, _ := bc.get(); v != 3 {
 		t.Errorf("breadcrumb %d", v)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
 		t.Errorf("Set of the served name = %v", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another name = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another agent id = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
-	if err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("a controller's write = %v, want UNSUPPORTED_WRITE", err)
+	}
+}
+
+// TestManagementCloseEndsARunningActivation (review #14): an activation
+// whose request was abandoned runs on under the server's own context;
+// MatterClose cancels the port's SetActiveDataset, waits for it, and the
+// server takes the next activation after its next MatterStart.
+func TestManagementCloseEndsARunningActivation(t *testing.T) {
+	t.Parallel()
+	br := newFake()
+	br.notFound, br.deferActivation = true, true
+	s := newManagement(t, br, 0, true, &breadcrumbs{})
+	if err := s.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(caseCtx())
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.MatterInvoke(ctx, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset})
+		done <- err
+	}()
+	awaitStarted(t, br)
+	cancel()
+	<-done
+	closeCtx, cancelClose := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelClose()
+	if err := s.MatterClose(closeCtx); err != nil {
+		t.Fatalf("MatterClose: %v, want the activation ended and waited for", err)
+	}
+	br.set(func(f *fakeBorderRouter) { f.deferActivation = false })
+	// Closed until the next MatterStart: a request starts no activation
+	// no Close would wait for (review PR 2, C-7), and is not BUSY.
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusFailure {
+		t.Errorf("request after MatterClose, before MatterStart = %v, want FAILURE", st)
+	}
+	if err := s.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != im.StatusSuccess {
+		t.Errorf("next request after MatterStart = %v, want accepted", st)
 	}
 }

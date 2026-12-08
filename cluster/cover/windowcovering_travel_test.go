@@ -26,7 +26,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
-		s := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
+		s := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		var mu sync.Mutex
 		var reported [][]datatype.AttributeID
 		s.OnAttributeChange(func(change contract.Change) {
@@ -35,11 +35,14 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 			reported = append(reported, ids)
 			mu.Unlock()
 		})
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		if _, err := s.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
-		read := func(id uint32) any { v, _ := s.MatterRead(datatype.AttributeID(id)); return v }
+		read := func(id uint32) any {
+			v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
+			return v
+		}
 		if st := read(uint32(wcdef.AttrOperationalStatus)); st != uint8(0b0101) {
 			t.Fatalf("OperationalStatus while opening = %v, want 5 (global and lift Opening)", st)
 		}
@@ -101,13 +104,16 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const step = 950 * time.Millisecond
-		srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step})
+		srv := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		typed := wcdef.Wrap(srv)
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		if _, err := srv.MatterInvoke(ctx, wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}
-		read := func(id uint32) any { v, _ := srv.MatterRead(datatype.AttributeID(id)); return v }
+		read := func(id uint32) any {
+			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
+			return v
+		}
 		time.Sleep(step)
 		synctest.Wait()
 		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(8334) {

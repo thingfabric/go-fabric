@@ -47,13 +47,15 @@ func TestTxKeepsTheCopyBeforeTheListeners(t *testing.T) {
 }
 
 // TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow pins the [U] of brief B4
-// (notes/review/plan-pr-b.md): the clause of SetAttributesStored — its
-// stored step runs under the server's lock, so no listener is told of the
-// change before it ran, not by an open controller write's commit either
-// (N1, decision 689) — does not carry over to the Tx form "store, keep
-// the copy, commit". A Set through a Tx while a write's window is open
-// joins the write's commit, and the write tells it once it left its
-// window, from its own goroutine: before the caller kept its copy.
+// (notes/review/plan-pr-b.md), which made the keep step public (owner,
+// 2026-12-07): the clause of SetAttributesKept — keep runs under the
+// server's lock, so no listener is told of the change before it ran, not
+// by an open controller write's commit either (N1, decision 689) — does
+// not carry over to the form "store through a Tx, keep the copy, commit".
+// A Set through a Tx while a write's window is open joins the write's
+// commit, and the write tells it once it left its window, from its own
+// goroutine: before the caller kept its copy. That form is the unfit one;
+// Tx.SetAttributesKept holds the order (kept_window_test.go).
 func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 	t.Parallel()
 	sink := &funcSink{}
@@ -73,7 +75,7 @@ func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 	})()
 	writeDone := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterWriteCommit(context.Background(), hepa.AttrLastChangedTime, uint32(1000))
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 		writeDone <- err
 	}()
 	<-windowOpen
@@ -91,7 +93,7 @@ func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 	select {
 	case wasKept := <-told:
 		if wasKept {
-			t.Error("the write's commit told the Set's change after the copy was kept; the clause holds — revisit brief B4's [U]")
+			t.Error("the write's commit told the Set's change after the copy was kept; the order holds without keep — revisit SetAttributesKept's documentation")
 		}
 	default:
 		t.Fatal("the write's commit never told the Set's change")

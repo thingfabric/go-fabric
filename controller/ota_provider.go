@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -36,7 +38,7 @@ import (
 // [OTAProviderEndpoint].
 type otaProvider struct {
 	server  *mattercore.OTAProvider
-	bdx     *bdx.Responder
+	bdx     *BDXResponder
 	restore func()
 	// ctx bounds the transfers the responder serves; stop ends them.
 	ctx  context.Context
@@ -91,7 +93,7 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *updates.Manager, b
 // manager: a node that downloads an image opens a BDX exchange to the
 // provider, and the responder serves it over that exchange — the device
 // side's bridge.deliverRespondedBDX on the client stack's exchanges.
-func serveBDX(ctx context.Context, r *bdx.Responder, hook *atomic.Pointer[func(context.Context, bdx.Message)]) exchange.ProtocolHandler {
+func serveBDX(ctx context.Context, r *BDXResponder, hook *atomic.Pointer[func(context.Context, bdx.Message)]) exchange.ProtocolHandler {
 	return func(x *exchange.Exchange, first *exchange.Message) {
 		sess := x.Session()
 		peer := bdx.Peer{FabricIndex: sess.FabricIndex(), NodeID: sess.PeerNodeID(), SessionID: sess.ID()}
@@ -217,9 +219,9 @@ func wrapProviderCommands(p *mattercore.OTAProvider, cmds *updates.ProviderComma
 // requestorOf is the requestor a provider command came from: the
 // session's fabric and subject, which a CASE session carries.
 func requestorOf(ctx context.Context) (mattercore.OTAPeer, bool) {
-	_, fabric := im.FabricFilterFromContext(ctx)
-	nodeID, _ := im.SubjectFromContext(ctx)
-	if fabric == 0 || nodeID == 0 || im.IsPASEFromContext(ctx) {
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
+	nodeID := contract.SubjectOf(ctx).NodeID
+	if fabric == 0 || nodeID == 0 || contract.SubjectOf(ctx).IsPASE() {
 		return mattercore.OTAPeer{}, false
 	}
 	return mattercore.OTAPeer{FabricIndex: fabric, NodeID: nodeID}, true

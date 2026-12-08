@@ -162,8 +162,8 @@ func loopbackSrc() *net.UDPAddr {
 // reach the handlers as the former session-0 datagrams did.
 const paseTestSessionID datatype.SessionID = 0x0F0F
 
-// paseTestLookup is a [SessionLookup] and [SessionPASEResolver] holding
-// one PASE session; peer is the peer's side of it, which seals the
+// paseTestLookup is a [SessionLookup], [SessionPASEResolver] and
+// [SessionFabricResolver] holding one PASE session before AddNOC; peer is the peer's side of it, which seals the
 // test's requests and opens the bridge's replies.
 type paseTestLookup struct {
 	id   uint16
@@ -180,6 +180,11 @@ func (l paseTestLookup) Lookup(id datatype.SessionID) (*channel.Session, bool) {
 
 func (l paseTestLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
 	return id == datatype.SessionID(l.id), id == datatype.SessionID(l.id)
+}
+
+// FabricFor answers the PASE session's fabric: none yet, as before AddNOC.
+func (l paseTestLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+	return 0, id == datatype.SessionID(l.id)
 }
 
 // newPASETestSessions builds the bridge's and the peer's side of a

@@ -25,7 +25,7 @@ func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	if v := st.settings[key]; v != "" {
 		t.Errorf("after the new fabric's admin entry the setting still holds %q", v)
 	}
-	again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

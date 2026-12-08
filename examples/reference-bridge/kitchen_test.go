@@ -8,6 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
 	dishwasheralarm "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	laundrydryercontrols "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	laundrywashercontrols "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
@@ -19,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/ovenmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
@@ -54,7 +56,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 		}
 	}
 	readMounted(t, oven, 0x0039, 0x0001) // BridgedDeviceBasicInformation VendorName
-	if fm := readMounted(t, cavity, tcdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber) {
+	if fm := readMounted(t, cavity, tcdef.ClusterID, spec.AttrFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber) {
 		t.Errorf("cavity TemperatureControl FeatureMap = %v, want TN", fm)
 	}
 	readMounted(t, cavity, ovenmode.ClusterID, rvcrunmode.AttrCurrentMode)
@@ -62,10 +64,10 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 		t.Errorf("PhaseList %v", v)
 	}
 	ops := mountedServer(t, cavity, ovencavityoperationalstate.ClusterID)
-	if _, err := ops.MatterInvoke(context.Background(), operationalstate.CmdStart, nil); err != nil {
+	if _, err := ops.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), operationalstate.CmdStart, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := ops.MatterRead(operationalstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
+	if v, _ := ops.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), operationalstate.AttrOperationalState); v != uint8(opstate.StateRunning) {
 		t.Errorf("after Start: %v", v)
 	}
 }
@@ -86,7 +88,7 @@ func TestMicrowaveCooks(t *testing.T) {
 	readMounted(t, mw, operationalstate.ClusterID, operationalstate.AttrCountdownTime)
 	control := mountedServer(t, mw, mwo.ClusterID)
 	start, cook := true, uint32(90)
-	if _, err := control.MatterInvoke(context.Background(), mwo.CmdSetCookingParameters,
+	if _, err := control.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.CmdSetCookingParameters,
 		mwo.SetCookingParametersRequest{CookMode: new(microwaveDefrost), CookTime: &cook, StartAfterSetting: &start}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,17 +98,17 @@ func TestMicrowaveCooks(t *testing.T) {
 	if v := readMounted(t, mw, microwaveovenmode.ClusterID, rvcrunmode.AttrCurrentMode); v != microwaveDefrost {
 		t.Errorf("CurrentMode %v", v)
 	}
-	if v, _ := control.MatterRead(mwo.AttrCookTime); v != cook {
+	if v, _ := control.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrCookTime); v != cook {
 		t.Errorf("CookTime %v", v)
 	}
 	// Running: a second SetCookingParameters is INVALID_IN_STATE.
-	if _, err := control.MatterInvoke(context.Background(), mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); err == nil {
+	if _, err := control.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); err == nil {
 		t.Error("SetCookingParameters while running accepted")
 	}
-	if _, err := control.MatterInvoke(context.Background(), mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 30}); err != nil {
+	if _, err := control.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 30}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := control.MatterRead(mwo.AttrCookTime); v != cook+30 {
+	if v, _ := control.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrCookTime); v != cook+30 {
 		t.Errorf("CookTime after AddMoreTime %v", v)
 	}
 }

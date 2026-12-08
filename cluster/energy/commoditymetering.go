@@ -4,6 +4,7 @@
 package energy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -159,8 +160,8 @@ func (s *CommodityMeteringServer) MaximumMeteredQuantities() *uint16 {
 
 // MatterRead resolves an attribute; MeteredQuantity as its generated
 // list (commodityWireValue).
-func (s *CommodityMeteringServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.Server.MatterRead(attrID))
+func (s *CommodityMeteringServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.Server.MatterRead(ctx, attrID))
 }
 
 // MeteredQuantity returns MeteredQuantity; nil while null. It is a deep

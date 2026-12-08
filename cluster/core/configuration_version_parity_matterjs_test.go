@@ -18,7 +18,10 @@
 package core_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -35,7 +38,7 @@ func configVersionDevice(t *testing.T, keys ...string) *fabrictest.Device {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	eps := make([]node.Endpoint, 0, len(keys))
 	for _, k := range keys {
-		l, err := device.NewOnOffLight(device.Options{
+		l, err := device.NewOnOffLight(context.Background(), device.Options{
 			StableKey: endpoint.StringKey(k), Name: k, DeviceAddress: k,
 		})
 		if err != nil {
@@ -65,7 +68,7 @@ func rootBasicInformation(t *testing.T, d *fabrictest.Device) *core.BasicInforma
 // configVersion is node.stateOf(BasicInformationServer).configurationVersion.
 func configVersion(t *testing.T, d *fabrictest.Device) uint32 {
 	t.Helper()
-	v, ok := rootBasicInformation(t, d).MatterRead(0x0018) // ConfigurationVersion
+	v, ok := rootBasicInformation(t, d).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018) // ConfigurationVersion
 	u, isU32 := v.(uint32)
 	if !ok || !isU32 {
 		t.Fatalf("ConfigurationVersion = %v (%T), %v", v, v, ok)

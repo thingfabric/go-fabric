@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
@@ -62,7 +62,7 @@ type CertificateOptions struct {
 	Store dcl.Store
 	// Clock times the refresh and stamps FetchedAt; nil is the system
 	// clock.
-	Clock exchange.Clock
+	Clock clock.Clock
 	// Logger receives the store's log; nil discards it.
 	Logger *slog.Logger
 	// Revocations is revocation information from outside the DCL,
@@ -120,7 +120,7 @@ type storedIndex struct {
 // commissioner.Context.Attestation takes it.
 type CertificateStore struct {
 	opts   CertificateOptions
-	clock  exchange.Clock
+	clock  clock.Clock
 	log    *slog.Logger
 	store  dcl.Store
 	github *githubClient
@@ -129,7 +129,7 @@ type CertificateStore struct {
 	mu     sync.Mutex
 	index  map[string]storedCertificate
 	closed bool
-	timer  exchange.Timer
+	timer  clock.Timer
 	// fetching holds the in-flight update (#fetchPromise, :300): a slot
 	// of one, taken by lockFetch, which a waiter leaves when its context
 	// ends (review II, R2-P6-bound-1911).
@@ -175,7 +175,7 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 	}
 	s.periodic, s.cancelPeriodic = context.WithCancel(context.Background())
 	if s.clock == nil {
-		s.clock = exchange.SystemClock{}
+		s.clock = clock.System{}
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)

@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -132,12 +134,9 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			}
 		})
 		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
-		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 		// The session table, wired as a host wires it (node/security.go).
@@ -242,7 +241,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 
 		// The fail-safe of the commissioning, AddNOC having moved it onto the
 		// fabric, then CommissioningComplete over CASE.
-		if err := gc.ArmFailSafeFor(context.Background(), 60, fabric); err != nil {
+		if err := gcRole.Control().ArmFailSafeFor(context.Background(), 60, fabric); err != nil {
 			t.Fatalf("ArmFailSafeFor: %v", err)
 		}
 		if err := send(casePeer, uint16(caseSession), encodeInvokeRequestSuppress(t, false, ccPath)); err != nil {

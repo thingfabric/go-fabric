@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -37,7 +39,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 			t.Fatal("the dimmer mounts no LevelControl server")
 		}
 		srv, _ := dev.Server(onoffdef.ClusterID).(*onoff.Server)
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		tenths := uint16(20)
 		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdMoveToLevelWithOnOff,
 			lvldef.MoveToLevelWithOnOffRequest{Level: 227, TransitionTime: nullable(&tenths)}); err != nil {
@@ -46,12 +48,12 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		if !lamp.OnOff() || !srv.OnOff() {
 			t.Fatal("MoveToLevelWithOnOff left the light off")
 		}
-		if v, _ := lvl.MatterRead(lvldef.AttrRemainingTime); v != uint16(0) {
+		if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrRemainingTime); v != uint16(0) {
 			t.Errorf("RemainingTime = %v, want 0 on the hand-off path", v)
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if v, _ := lvl.MatterRead(lvldef.AttrCurrentLevel); v.(uint8) < 167 || v.(uint8) > 187 {
+		if v, _ := lvl.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v.(uint8) < 167 || v.(uint8) > 187 {
 			t.Errorf("after 1 s the level is %v, want about 177 (127 → 227 in 2 s)", v)
 		}
 		time.Sleep(time.Second)
@@ -85,7 +87,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		if level, _ := lamp.Level(); level != lvldef.LightingLevelMin {
 			t.Errorf("a gated Step moved the level to %d", level)
 		}
-		if err := lvl.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(100)); err != nil {
+		if _, err := lvl.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(100)); err != nil {
 			t.Fatal(err)
 		}
 		srv.Set(true) // the OnOff cluster switches on: OnLevel applies

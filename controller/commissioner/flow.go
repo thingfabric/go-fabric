@@ -20,9 +20,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -153,7 +153,7 @@ type termsRequirement struct {
 }
 
 // transitionFunc is the flow's transitionToCase callback (:316-319).
-type transitionFunc func(ctx context.Context, addr handshake.PeerAddress, concurrent bool) (*interaction.Interaction, error)
+type transitionFunc func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error)
 
 // flow is ControllerCommissioningFlow (:312-2141).
 type flow struct {
@@ -162,7 +162,7 @@ type flow struct {
 	ia         *interaction.Interaction
 	opts       Options
 	fabric     *Fabric
-	address    handshake.PeerAddress
+	address    exchange.PeerAddress
 	challenge  []byte
 	transition transitionFunc
 	// hint hands addresses the reconnect probe learned to the running
@@ -210,7 +210,7 @@ type flow struct {
 	data           collectedData
 }
 
-func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address handshake.PeerAddress, challenge []byte, transition transitionFunc) *flow {
+func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address exchange.PeerAddress, challenge []byte, transition transitionFunc) *flow {
 	f := &flow{
 		c: c, log: c.log, ia: ia, opts: opts, fabric: opts.Fabric, address: address,
 		challenge: append([]byte(nil), challenge...), transition: transition,
@@ -1033,7 +1033,7 @@ func (f *flow) boundAfterCancel(ctx context.Context, end context.CancelFunc) (st
 	var (
 		mu      sync.Mutex
 		stopped bool
-		timer   exchange.Timer
+		timer   clock.Timer
 	)
 	unwatch := context.AfterFunc(ctx, func() {
 		mu.Lock()

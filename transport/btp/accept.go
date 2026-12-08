@@ -30,8 +30,8 @@ type GATTConnection interface {
 	// Indicate sends an indication on C2 and returns once the central
 	// confirmed it.
 	Indicate(ctx context.Context, value []byte) error
-	// Disconnect drops the connection.
-	Disconnect() error
+	// Disconnect drops the connection, bounded by ctx.
+	Disconnect(ctx context.Context) error
 	// Disconnected is closed when the connection is gone.
 	Disconnected() <-chan struct{}
 }
@@ -317,7 +317,9 @@ func (s *gattServer) close() {
 	s.settled.Broadcast()
 	session := s.session
 	s.mu.Unlock()
-	if err := s.c.Disconnect(); err != nil {
+	// No caller's context reaches the close (a timer, the peer's end or a
+	// failed handshake starts it); the connection bounds its own wait.
+	if err := s.c.Disconnect(context.Background()); err != nil {
 		s.log.Debug("matter.btp.disconnect_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
 	}
 	// The server's own close ends an indication's wait, whatever the

@@ -24,12 +24,12 @@ import (
 // Instantaneous) follow from the feature bits; the row adds no further
 // optional element.
 var Ahead = surface.AheadSet{
-	"BD-chip-ClosureControl-RulesInServer": {Features: AheadFeatures},
+	"BD-chip-ClosureControl-RulesInServer": {Features: uint32(AheadFeatures)},
 }
 
 // AheadFeatures are the ClosureControl features this server serves ahead
 // of matter.js: MotionLatching, Instantaneous, Speed and Calibration.
-const AheadFeatures = uint32(closuredef.FeatureMotionLatching |
+const AheadFeatures = closuredef.FeatureMotionLatching |
 	closuredef.FeatureInstantaneous |
 	closuredef.FeatureSpeed |
-	closuredef.FeatureCalibration)
+	closuredef.FeatureCalibration

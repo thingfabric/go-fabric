@@ -5,10 +5,14 @@ package netinfra_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/netinfra"
@@ -38,7 +42,7 @@ func newWiFi(t *testing.T) *netinfra.WiFiManagementServer {
 // readNullable reads attrID: nil for null.
 func readNullable(t *testing.T, s *netinfra.WiFiManagementServer, attrID datatype.AttributeID) any {
 	t.Helper()
-	v, ok := s.MatterRead(attrID)
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", attrID)
 	}
@@ -58,17 +62,17 @@ func TestWiFiNetworkManagementCluster_AttributeListTest(t *testing.T) {
 func TestWiFiNetworkManagementCluster_ReadGlobalAttributesTest(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if rev, _ := s.MatterRead(0xFFFD); rev != wdef.Revision {
+	if rev, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); rev != wdef.Revision {
 		t.Errorf("ClusterRevision %v, want %d", rev, wdef.Revision)
 	}
-	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
+	if fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}
-	cmds := s.MatterAcceptedCommands()
+	cmds := s.MatterDescribe().AcceptedCommands
 	if !slices.Equal(cmds, []datatype.CommandID{wdef.CmdNetworkPassphraseRequest}) {
 		t.Errorf("AcceptedCommandList %v", cmds)
 	}
-	if gen := s.MatterGeneratedCommands(); !slices.Equal(gen, []datatype.CommandID{wdef.CmdNetworkPassphraseResponse}) {
+	if gen := s.MatterDescribe().GeneratedCommands; !slices.Equal(gen, []datatype.CommandID{wdef.CmdNetworkPassphraseResponse}) {
 		t.Errorf("GeneratedCommandList %v", gen)
 	}
 }
@@ -253,8 +257,8 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess(t *testing
 func TestWiFiManagementCredentialsAreNotHeldAttributes(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: []byte("x")}); err == nil {
+	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: []byte("x")}); err == nil {
 		t.Error("SetAttributes moved Ssid")
 	}
-	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: nil}))
+	mustT(t, s.SetAttributes(specbase.Values{wdef.AttrSsid: nil}))
 }

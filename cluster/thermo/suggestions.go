@@ -47,11 +47,6 @@ import (
 // re-evaluation that did not take effect (:75-78, :2512-2519), which is
 // transaction machinery with no counterpart here.
 
-// ThermostatFeatureTSUGGEST is the ThermostatSuggestions feature (bit 10,
-// conformance "[PRES]": New refuses it without Presets, as
-// connectedhomeip's ThermostatCluster.h:80 static_assert does).
-const ThermostatFeatureTSUGGEST = uint32(tdef.FeatureThermostatSuggestions)
-
 // SuggestionStore persists one thermostat endpoint's suggestions —
 // matter.js's ThermostatSuggestions, quality N
 // (thermostat-cluster.element.ts:271-272 at db91886c), as the TLV
@@ -116,7 +111,7 @@ type suggestions struct {
 	// time before it was scheduled, so it leaves the scheduled timer armed
 	// instead of replacing it (armSuggestionTimerLocked).
 	pending bool
-	// quiesced marks the timer MatterQuiesce stopped: the SetEndpoint of
+	// quiesced marks the timer MatterClose stopped: the SetEndpoint of
 	// a reassembly that puts the server back re-evaluates and arms it.
 	quiesced bool
 	// lastID is the UniqueID issued last (matter.js
@@ -590,7 +585,7 @@ func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 // EffectiveTime or ExpirationTime of all entries still ahead (:2505-2510).
 // The caller holds s.op.
 func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *changetx.Tx) {
-	if s.features&ThermostatFeatureTSUGGEST == 0 {
+	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return
 	}
 	// Every change of the list or the override ends in a re-evaluation
@@ -718,7 +713,7 @@ func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *chan
 // reports whether the override changed; the caller then re-evaluates. The
 // caller holds s.mu.
 func (s *ThermostatServer) trackOverrideLocked(handle []byte, setpointWrite bool) bool {
-	if s.features&ThermostatFeatureTSUGGEST == 0 {
+	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return false
 	}
 	var current *tdef.ThermostatSuggestionStruct
@@ -758,7 +753,7 @@ func (s *ThermostatServer) trackOverrideLocked(handle []byte, setpointWrite bool
 // ThermostatServer.ts:2556-2565 at b25ed960 (#reevaluateOnPresetsChange,
 // called from the presets' commit, :1792-1794). The caller holds s.op.
 func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context, tx *changetx.Tx) {
-	if s.features&ThermostatFeatureTSUGGEST == 0 {
+	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return
 	}
 	s.mu.Lock()
@@ -827,7 +822,7 @@ func (s *ThermostatServer) suggestionTimerFired() {
 	stopped := s.suggest.timer == nil && !s.suggest.pending
 	s.mu.Unlock()
 	if stopped {
-		// Stopped after it fired, before it got the queue: MatterQuiesce, or
+		// Stopped after it fired, before it got the queue: MatterClose, or
 		// a re-evaluation that found nothing due.
 		return
 	}
@@ -839,7 +834,7 @@ func (s *ThermostatServer) suggestionTimerFired() {
 // s.mu, so a hold or a not-following reason the host reports — from inside
 // the Sink as well — re-evaluates without taking the queue.
 func (s *ThermostatServer) scheduleSuggestionReevaluation() {
-	if s.features&ThermostatFeatureTSUGGEST == 0 {
+	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return
 	}
 	s.mu.Lock()

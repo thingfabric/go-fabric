@@ -455,7 +455,7 @@ func (p *peripheral) dropAll(disconnect bool) {
 	p.mu.Unlock()
 	for _, c := range conns {
 		if disconnect {
-			_ = c.Disconnect()
+			_ = c.Disconnect(context.Background())
 		} else {
 			c.markGone()
 		}
@@ -2000,11 +2000,11 @@ func (c *pconn) Indicate(ctx context.Context, value []byte) error {
 // Disconnect implements contract.BLEConnection: Device1.Disconnect (chip
 // CloseConnectionImpl, BluezConnection.cpp:148-160), the connection gone
 // whatever BlueZ answers.
-func (c *pconn) Disconnect() error {
+func (c *pconn) Disconnect(ctx context.Context) error {
 	if c.isGone() {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), peripheralTimeout)
+	ctx, cancel := context.WithTimeout(ctx, peripheralTimeout)
 	defer cancel()
 	_, err := call(ctx, c.p.bus, c.device, ifaceDevice+".Disconnect")
 	c.markGone()

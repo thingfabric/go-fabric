@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // WaterHeaterState is the state the device reports.
@@ -74,15 +75,10 @@ type WaterHeaterManagementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterDataVersion             = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterAttributeLister         = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterCommandLister           = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterEventLister             = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*WaterHeaterManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*WaterHeaterManagementServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*WaterHeaterManagementServer)(nil)
-	_ contract.EventReceiver                  = (*WaterHeaterManagementServer)(nil)
+	_ contract.ClusterServer           = (*WaterHeaterManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*WaterHeaterManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*WaterHeaterManagementServer)(nil)
+	_ contract.EventReceiver           = (*WaterHeaterManagementServer)(nil)
 )
 
 // NewWaterHeaterManagement builds a WaterHeaterManagement server. BoostState
@@ -136,7 +132,7 @@ func (s *WaterHeaterManagementServer) set(values map[datatype.AttributeID]any) e
 			return fmt.Errorf("%w: HeatDemand 0x%02X outside HeaterTypes 0x%02X", ErrInvalidValue, demand, types)
 		}
 	}
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidValue, err)
 	}
 	return nil
@@ -216,7 +212,7 @@ func (s *WaterHeaterManagementServer) endBoost(origin contract.Origin) error {
 
 // transitionLocked stores state and emits the event that goes with it.
 func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, state whm.BoostStateEnum, eventID datatype.EventID, data any) error {
-	if err := s.srv.SetAttributesFrom(origin, map[datatype.AttributeID]any{whm.AttrBoostState: state}); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
@@ -331,19 +327,15 @@ func (s *WaterHeaterManagementServer) OnAttributeChange(cb func(change contract.
 }
 
 // MatterRead resolves an attribute.
-func (s *WaterHeaterManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *WaterHeaterManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *WaterHeaterManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *WaterHeaterManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *WaterHeaterManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches Boost and CancelBoost: the host's handler where
@@ -358,7 +350,8 @@ func (s *WaterHeaterManagementServer) MatterInvoke(ctx context.Context, cmdID da
 // Inactive ends a running boost ([WaterHeaterManagementServer.EndBoost],
 // the BoostEnded event); a boost starts only with the Boost command, and
 // HeaterTypes is the configuration's ([specserver.ErrNotHeld]).
-func (s *WaterHeaterManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *WaterHeaterManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	state := map[datatype.AttributeID]any{}
 	end := false
 	for id, v := range values {
@@ -407,3 +400,17 @@ func (e statusError) Error() string { return e.msg }
 
 // MatterStatusCode implements [im.StatusCodeError].
 func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] WaterHeaterManagementServer wraps, whose lifecycle a type assertion on WaterHeaterManagementServer
+// would not otherwise find (decision A35).
+func (s *WaterHeaterManagementServer) MatterStart(ctx context.Context) error {
+	return s.srv.MatterStart(ctx)
+}
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] WaterHeaterManagementServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *WaterHeaterManagementServer) MatterClose(ctx context.Context) error {
+	return s.srv.MatterClose(ctx)
+}

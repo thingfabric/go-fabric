@@ -44,6 +44,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -66,7 +68,7 @@ const coupleOption = levelcontrol.OptionCoupleColorTempToLevel
 func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	t.Helper()
 	ct := light.ColorModeColorTemperature
-	return newNodeLight(t, nodeLightOptions{level: 254, on: true, options: options, color: &light.ColorControlServerConfig{
+	return newNodeLight(t, nodeLightOptions{level: 254, on: true, options: options, color: &light.Config{
 		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: miredsUncoupled,
 		CoupleColorTempToLevelMinMireds: miredsAtMaxLevel,
@@ -191,7 +193,7 @@ func (l *nodeLight) invokeAll(t *testing.T, reqs ...lvldef.MoveToLevelRequest) {
 	t.Helper()
 	if err := l.dev.Act(func(*node.Node) error {
 		for _, r := range reqs {
-			if _, err := l.srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevelWithOnOff, forCommand(lvldef.CmdMoveToLevelWithOnOff, r)); err != nil {
+			if _, err := l.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevelWithOnOff, forCommand(lvldef.CmdMoveToLevelWithOnOff, r)); err != nil {
 				return err
 			}
 		}
@@ -232,14 +234,14 @@ func testWaitsForColorTemperature(t *testing.T) {
 	l.color.SetWriter(w)
 	holder := make(chan error, 1)
 	go func() {
-		_, err := l.color.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
+		_, err := l.color.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToColorTemperature,
 			ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 250})
 		holder <- err
 	}()
 	<-w.entered // the holder holds the colour temperature
 	coupled := make(chan error, 1)
 	go func() {
-		_, err := l.srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest(request(1, nil)))
+		_, err := l.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest(request(1, nil)))
 		coupled <- err
 	}()
 	l.site.Fake().Yield()

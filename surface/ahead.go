@@ -9,19 +9,27 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Ahead names the elements of one cluster server that implement one row of
 // the "Ahead of matter.js" register (notes/parity/by_design.md): surface
-// matter.js does not serve at the pin.
+// matter.js does not serve at the pin. Its fields are the selection
+// vocabulary of a server's Config (specserver.Selection): Features,
+// Attributes, Commands, Events.
 type Ahead struct {
-	// Features are the FeatureMap bits the row implements.
+	// Features are the FeatureMap bits the row implements. An AheadSet
+	// spans every cluster, so the mask is the cluster-independent uint32
+	// specserver.Selection.Features carries; the declaring package converts
+	// its cluster's generated Feature type (cluster/spec/<name>), never a
+	// literal.
 	Features uint32
 	// Attributes, Commands and Events are the optional elements the row
 	// adds beside its features.
-	Attributes []uint32
-	Commands   []uint32
-	Events     []uint32
+	Attributes []datatype.AttributeID
+	Commands   []datatype.CommandID
+	Events     []datatype.EventID
 }
 
 // has reports whether a names the element of kind with id: a feature's
@@ -31,11 +39,11 @@ func (a Ahead) has(kind Kind, id uint32) bool {
 	case KindFeature:
 		return id != 0 && a.Features&id == id
 	case KindAttribute:
-		return slices.Contains(a.Attributes, id)
+		return slices.Contains(a.Attributes, datatype.AttributeID(id))
 	case KindCommand:
-		return slices.Contains(a.Commands, id)
+		return slices.Contains(a.Commands, datatype.CommandID(id))
 	case KindEvent:
-		return slices.Contains(a.Events, id)
+		return slices.Contains(a.Events, datatype.EventID(id))
 	default:
 		return false
 	}

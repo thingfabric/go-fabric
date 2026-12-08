@@ -13,7 +13,6 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
-	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // Endpoint-number reservation per stable key (brief CK §2).
@@ -39,10 +38,10 @@ const endpointReservedKeyRoot = "endpoint_number_reserved."
 
 // reservationTree is the stable keys of spec and its parts, depth first;
 // a part without a key has no number to keep and is skipped.
-func reservationTree(spec endpoint.Spec) []string {
+func reservationTree(spec EndpointSpec) []string {
 	var out []string
-	var walk func(s *endpoint.Spec)
-	walk = func(s *endpoint.Spec) {
+	var walk func(s *EndpointSpec)
+	walk = func(s *EndpointSpec) {
 		if k, ok := keyString(s.StableKey); ok {
 			out = append(out, k)
 		}
@@ -426,7 +425,7 @@ func (a *Aggregator) markForget(ctx context.Context, f pendingForget, on bool) e
 // removeRecords deletes the endpoint store's records of scope ("" is
 // every scope) whose key is one of keys.
 func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []string) error {
-	store := a.n.cfg.Store.Endpoints
+	store := a.n.store.Endpoints
 	if store == nil {
 		return nil
 	}
@@ -446,7 +445,7 @@ func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []str
 // eraseScope frees every number stored for a retired scope: the
 // reservations of its stored identities, then the identities themselves.
 func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
-	store := a.n.cfg.Store.Endpoints
+	store := a.n.store.Endpoints
 	if store == nil {
 		return nil
 	}
@@ -552,7 +551,7 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 // a concurrent Forget erased in between may still be listed, and its
 // Forget is then a no-op.
 func (p *Partition) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
-	store := p.a.n.cfg.Store.Endpoints
+	store := p.a.n.store.Endpoints
 	if store == nil {
 		return nil, nil
 	}

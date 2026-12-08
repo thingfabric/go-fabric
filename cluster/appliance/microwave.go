@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -35,14 +36,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/tlv"
-)
-
-// MicrowaveOvenControl features.
-const (
-	MicrowaveFeaturePowerAsNumber     = uint32(mwo.FeaturePowerAsNumber)     // PWRNUM
-	MicrowaveFeaturePowerInWatts      = uint32(mwo.FeaturePowerInWatts)      // WATTS
-	MicrowaveFeaturePowerNumberLimits = uint32(mwo.FeaturePowerNumberLimits) // PWRLMTS, with PWRNUM
 )
 
 // chip's defaults (MicrowaveOvenControlCluster.cpp:37-41): the CookTime a
@@ -59,13 +54,14 @@ const (
 
 // MicrowaveConfig carries the construction parameters.
 type MicrowaveConfig struct {
-	// Features: MicrowaveFeaturePowerAsNumber (optionally with
-	// MicrowaveFeaturePowerNumberLimits) or MicrowaveFeaturePowerInWatts.
-	Features uint32
+	// Features: [mwo.FeaturePowerAsNumber] (optionally with
+	// [mwo.FeaturePowerNumberLimits]) or [mwo.FeaturePowerInWatts].
+	Features mwo.Feature
 	// Oven is the host port; required.
 	Oven mwo.Oven
-	// AddMoreTime accepts the optional AddMoreTime command.
-	AddMoreTime bool
+	// Commands lists the optional commands the server accepts:
+	// AddMoreTime. A command the cluster does not define is refused.
+	Commands []datatype.CommandID
 
 	// MaxCookTime (fixed) bounds CookTime, 1 to 86400 s.
 	MaxCookTime uint32
@@ -104,12 +100,9 @@ type MicrowaveServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*MicrowaveServer)(nil)
-	_ contract.ClusterDataVersion            = (*MicrowaveServer)(nil)
-	_ contract.ClusterAttributeLister        = (*MicrowaveServer)(nil)
-	_ contract.ClusterCommandLister          = (*MicrowaveServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*MicrowaveServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*MicrowaveServer)(nil)
+	_ contract.ClusterServer           = (*MicrowaveServer)(nil)
+	_ contract.ClusterDataVersion      = (*MicrowaveServer)(nil)
+	_ contract.AttributeChangeNotifier = (*MicrowaveServer)(nil)
 )
 
 // NewMicrowaveOvenControl builds a MicrowaveOvenControl server.
@@ -117,14 +110,11 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cfg.Oven == nil {
 		return nil, ErrNoOven
 	}
-	opts := specserver.Selection{Features: cfg.Features}
-	if cfg.AddMoreTime {
-		opts.Commands = []datatype.CommandID{mwo.CmdAddMoreTime}
-	}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Commands: slices.Clone(cfg.Commands)}
 	if cfg.WattRating != nil {
 		opts.Attributes = []datatype.AttributeID{mwo.AttrWattRating}
 	}
-	if cfg.Features&MicrowaveFeaturePowerInWatts != 0 {
+	if cfg.Features&mwo.FeaturePowerInWatts != 0 {
 		// SupportedWatts and SelectedWattIndex are "P, WATTS": provisional,
 		// so optional to the conformance even with WATTS; chip serves both
 		// with the feature (MicrowaveOvenControlCluster.cpp:153-154).
@@ -163,7 +153,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cfg.WattRating != nil {
 		values[mwo.AttrWattRating] = *cfg.WattRating
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrMicrowaveValue, err)
 	}
 	if s.HasFeature("PWRNUM") {
@@ -196,19 +186,15 @@ func (s *MicrowaveServer) OnAttributeChange(cb func(change contract.Change)) (un
 }
 
 // MatterRead resolves an attribute.
-func (s *MicrowaveServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *MicrowaveServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: every attribute is read-only.
-func (s *MicrowaveServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *MicrowaveServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *MicrowaveServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command: the host's handler where
@@ -373,7 +359,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 		return nil, hostError("SetCookingParameters", err)
 	}
 	// On success CookTime becomes the requested one (:312-315).
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, values)
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values))
 }
 
 // addMoreTime is chip's HandleAddMoreTime
@@ -398,7 +384,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if err := s.oven.ModifyCookTime(ctx, final); err != nil {
 		return nil, hostError("AddMoreTime", err)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{mwo.AttrCookTime: final})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{mwo.AttrCookTime: final})
 }
 
 // hostError is the answer to the host's refusal of cmd: the status a
@@ -419,3 +405,13 @@ type uintList[T spec.Unsigned] []T
 func (l uintList[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutList(spec.PutUint[T])(enc, tag, []T(l))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] MicrowaveServer wraps, whose lifecycle a type assertion on MicrowaveServer
+// would not otherwise find (decision A35).
+func (s *MicrowaveServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] MicrowaveServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *MicrowaveServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

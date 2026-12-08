@@ -33,7 +33,7 @@ func TestReadServedAttributes(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	label := spec.Nullable[string]{Value: "Left"}
-	light, err := device.NewOnOffLight(device.Options{
+	light, err := device.NewOnOffLight(context.Background(), device.Options{
 		StableKey: device.StringKey("light"), Name: "Lamp",
 		Tags: []device.SemanticTag{{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}},
 	}, onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}})
@@ -209,12 +209,18 @@ type listedServer struct {
 	listed []datatype.AttributeID
 }
 
-func (l *listedServer) MatterAttributes() []datatype.AttributeID { return l.listed }
+// MatterDescribe implements [contract.ClusterServer].
+func (l *listedServer) MatterDescribe() contract.ClusterDescription {
+	d := l.fakeServer.MatterDescribe()
+	d.Attributes = l.listed
+	return d
+}
 
 // TestReadClusterReportsFailedAttributes (issue #396): ReadCluster returns
 // every attribute the wildcard read reports, in its order, and a failed
-// one with its status and no value, while ReadAttribute keeps returning
-// the failure as its error. A controller's wildcard read of the same
+// one with its status and no value — FAILURE for a listed attribute the
+// server has no value for (decision A34) — while ReadAttribute keeps
+// returning the failure as its error. A controller's wildcard read of the same
 // cluster reports the same values and no status: a status answers a fully
 // concrete path only (review II, R2-P4-imread-03; matter.js
 // AttributeReadResponse.ts:419-424 at db021da0 skips an attribute without
@@ -251,8 +257,8 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	if served == nil || served.Status != 0 || served.Value != uint8(7) {
 		t.Fatalf("readable attribute %+v", served)
 	}
-	if failed == nil || failed.Status != uint8(im.StatusUnsupportedAttribute) || failed.Value != nil {
-		t.Fatalf("unreadable attribute %+v, want status UNSUPPORTED_ATTRIBUTE without a value", failed)
+	if failed == nil || failed.Status != uint8(im.StatusFailure) || failed.Value != nil {
+		t.Fatalf("unreadable attribute %+v, want status FAILURE without a value", failed)
 	}
 	if _, err := n.ReadAttribute(ctx, num, cluster, unreadable); err == nil {
 		t.Fatal("ReadAttribute of the unreadable attribute succeeded")
@@ -260,9 +266,9 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 
 	// The controller's wildcard read of the cluster reports the same
 	// values in the same order and no status.
-	var rep *fabrictest.Report
+	var rep *client.Report
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		rep, err = fabrictest.ReadWith(ctx, pair, fabrictest.ReadRequest{Attributes: []fabrictest.AttributePath{client.ClusterAt(num, cluster)}})
+		rep, err = fabrictest.ReadWith(ctx, pair, client.ReadPaths{Attributes: []client.AttributePath{client.ClusterAt(num, cluster)}})
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -284,7 +290,7 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 			facadeStatus[uint32(v.Attribute)] = v.Status
 		}
 	}
-	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusUnsupportedAttribute) {
+	if !slices.Equal(facadeValues, wireValues) || len(wireStatus) != 0 || facadeStatus[unreadable] != uint8(im.StatusFailure) {
 		t.Fatalf("facade values %v statuses %v, wire values %v statuses %v", facadeValues, facadeStatus, wireValues, wireStatus)
 	}
 }

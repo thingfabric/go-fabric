@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -20,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/serverlife"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -103,18 +106,36 @@ type ManagementServer struct {
 	// running cancels the port's SetActiveDataset of the latest
 	// activation; the fail-safe's expiry ends it.
 	running context.CancelFunc
+
+	// life owns the activations' goroutines: MatterClose cancels the
+	// port's SetActiveDataset and waits for it (review #14).
+	life serverlife.Life
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ManagementServer)(nil)
-	_ contract.ClusterDataVersion             = (*ManagementServer)(nil)
-	_ contract.ClusterAttributeLister         = (*ManagementServer)(nil)
-	_ contract.ClusterCommandLister           = (*ManagementServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ManagementServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*ManagementServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*ManagementServer)(nil)
+	_ contract.ClusterServer           = (*ManagementServer)(nil)
+	_ contract.ClusterDataVersion      = (*ManagementServer)(nil)
+	_ contract.AttributeChangeNotifier = (*ManagementServer)(nil)
+	_ contract.Lifecycle               = (*ManagementServer)(nil)
 )
+
+// MatterStart implements [contract.Lifecycle]: it arms the server's own
+// context, which an activation's SetActiveDataset runs under once the
+// request that started it is answered.
+func (s *ManagementServer) MatterStart(context.Context) error {
+	s.life.Start()
+	return nil
+}
+
+// MatterClose implements [contract.Lifecycle]: it cancels the port's
+// SetActiveDataset of a running activation — its completion then answers
+// as the port's error does — and waits for it until ctx is done, and the
+// store's quieter attributes drop a held report
+// ([specserver.Server.MatterClose]).
+func (s *ManagementServer) MatterClose(ctx context.Context) error {
+	return errors.Join(s.life.Close(ctx), s.srv.MatterClose(ctx))
+}
 
 // NewManagement builds the ThreadBorderRouterManagement server over
 // cfg.BorderRouter and reads the border router once: its name, a border
@@ -244,7 +265,7 @@ func activeTimestamp(ds []byte) (uint64, bool) {
 // its own changes through AttributeChangeCallback, Delegate.h:48-55).
 func (s *ManagementServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx, false)
-	if setErr := s.srv.SetAttributes(values); setErr != nil {
+	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
@@ -266,12 +287,7 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 	s.mu.Lock()
 	failSafe := s.failSafe
 	s.mu.Unlock()
-	if failSafe == nil {
-		return false
-	}
-	_, accessing := im.FabricFilterFromContext(ctx)
-	fabric, armed := failSafe()
-	return armed && fabric == accessing
+	return core.FailSafeArmedFor(failSafe, contract.SubjectOf(ctx))
 }
 
 // statusOf is chip's StatusIB(error).mStatus for a port's error: Success
@@ -344,17 +360,22 @@ func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (an
 	s.seq++
 	a := &activation{seq: s.seq, breadcrumb: req.Breadcrumb, result: make(chan im.StatusCode, 1)}
 	s.pending = a
-	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	run, cancel := s.life.Detach(ctx)
 	if s.running != nil {
 		s.running()
 	}
 	s.running = cancel
 	s.mu.Unlock()
 	dataset := slices.Clone(req.ActiveDataset)
-	go func() {
+	if err := s.life.Go(func() {
 		defer cancel()
 		s.complete(a.seq, s.br.SetActiveDataset(run, dataset))
-	}()
+	}); err != nil {
+		// A server closed meanwhile (MatterClose) starts no activation:
+		// the request is answered as one Close cancelled.
+		cancel()
+		s.complete(a.seq, err)
+	}
 	select {
 	case status := <-a.result:
 		s.refreshAfter(ctx)
@@ -469,7 +490,8 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [ManagementServer.Refresh] reads them again.
-func (s *ManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *ManagementServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
@@ -503,20 +525,16 @@ func (s *ManagementServer) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *ManagementServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only, which the definition answers.
-func (s *ManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *ManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *ManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
@@ -525,17 +543,10 @@ func (s *ManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]: the
-// three mandatory requests, SetPendingDatasetRequest with PanChange
-// (:93-107).
-func (s *ManagementServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.srv.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// DatasetResponse (:109-115).
-func (s *ManagementServer) MatterGeneratedCommands() []datatype.CommandID {
-	return s.srv.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ManagementServer) MatterDescribe() contract.ClusterDescription {
+	d := s.srv.MatterDescribe()
+	return d
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

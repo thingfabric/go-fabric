@@ -62,25 +62,25 @@ func TestNewResolvesElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := inst.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2}) {
+	if got := inst.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2}) {
 		t.Errorf("attributes %v", got)
 	}
-	if got := inst.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 1}) {
+	if got := inst.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0, 1}) {
 		t.Errorf("reportable %v (Gated is fixed)", got)
 	}
-	if got := inst.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0, 2, 3, 5}) {
+	if got := inst.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{0, 2, 3, 5}) {
 		t.Errorf("accepted %v", got)
 	}
-	if got := inst.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{1}) {
+	if got := inst.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{1}) {
 		t.Errorf("generated %v", got)
 	}
-	if got := inst.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1}) {
+	if got := inst.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("events %v", got)
 	}
 	if !inst.Serves(2) || inst.Serves(3) || !inst.Accepts(0) || inst.Accepts(4) || !inst.Emits(1) || inst.Emits(2) {
 		t.Error("membership")
 	}
-	if inst.MatterClusterID() != 0xFFF1_FC01 || inst.Revision() != 3 || inst.FeatureMap() != 0b010101 || inst.Definition() != testCluster {
+	if inst.MatterDescribe().ID != 0xFFF1_FC01 || inst.Revision() != 3 || inst.FeatureMap() != 0b010101 || inst.Definition() != testCluster {
 		t.Error("identity")
 	}
 	if !inst.HasFeature("AA") || !inst.HasFeature("Gamma") || inst.HasFeature("BB") || inst.HasFeature("nope") {
@@ -95,13 +95,13 @@ func TestNewResolvesElements(t *testing.T) {
 	if _, ok := inst.ReadGlobal(spec.AttrAttributeList); ok {
 		t.Error("AttributeList is the dispatcher's")
 	}
-	if inst.MinReadPrivilege(0) != 1 || inst.MinReadPrivilege(99) != 1 {
+	if max(uint8(contract.PrivilegeView), inst.MatterDescribe().ReadPrivilege[0]) != 1 || max(uint8(contract.PrivilegeView), inst.MatterDescribe().ReadPrivilege[99]) != 1 {
 		t.Error("read privilege")
 	}
-	if inst.MinWritePrivilege(1) != 4 || inst.MinWritePrivilege(0) != 3 || inst.MinWritePrivilege(99) != 3 {
+	if max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().WritePrivilege[1]) != 4 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().WritePrivilege[0]) != 3 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().WritePrivilege[99]) != 3 {
 		t.Error("write privilege")
 	}
-	if inst.MinInvokePrivilege(0) != 5 || inst.MinInvokePrivilege(2) != 3 || inst.MinInvokePrivilege(99) != 3 {
+	if max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().InvokePrivilege[0]) != 5 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().InvokePrivilege[2]) != 3 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().InvokePrivilege[99]) != 3 {
 		t.Error("invoke privilege")
 	}
 	if !inst.IsTimed(0) || inst.IsTimed(2) || inst.IsTimed(99) {

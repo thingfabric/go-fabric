@@ -254,21 +254,20 @@ func isOperationalNodeID(id uint64) bool { return id != 0 && id <= 0xFFFF_FFEF_F
 // atomicPeerOf derives the Atomic Writer of the request ctx belongs to —
 // matter.js #derivePeerAddress (AtomicWriteHandler.ts:474-482): a remote
 // actor whose subject is an operational node, on its fabric. A local
-// caller (no Interaction Model request behind ctx), a group subject and a
-// PASE session (subject node id 0) have none.
+// caller (no Interaction Model request behind ctx), a subject that is no
+// peer (one nobody stated, or built by hand without a peer's auth mode), a
+// group subject and a PASE session (subject node id 0) have none; the
+// fabric is the one Subject.FabricView reads.
 func atomicPeerOf(ctx context.Context) (atomicPeer, bool) {
-	_, fabric, remote := im.LookupFabricFilter(ctx)
-	if !remote {
+	subject := contract.SubjectOf(ctx)
+	if !subject.IsPeer() || subject.IsGroup() {
 		return atomicPeer{}, false
 	}
-	if _, group := im.GroupSubjectFromContext(ctx); group {
+	if !isOperationalNodeID(uint64(subject.NodeID)) {
 		return atomicPeer{}, false
 	}
-	nodeID, _ := im.SubjectFromContext(ctx)
-	if !isOperationalNodeID(uint64(nodeID)) {
-		return atomicPeer{}, false
-	}
-	return atomicPeer{fabricIndex: fabric, nodeID: nodeID}, true
+	fabric, _, _ := subject.FabricView()
+	return atomicPeer{fabricIndex: fabric, nodeID: subject.NodeID}, true
 }
 
 // atomicRequest normalises the AtomicRequest payload: the bridge decodes it
@@ -396,8 +395,12 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	for _, attr := range req.AttributeRequests {
 		status := tdef.StatusSuccess
 		a := tdef.Definition.Attribute(attr)
+		writePrivilege := uint8(spec.PrivilegeOperate)
+		if a != nil {
+			writePrivilege = uint8(a.Access.WritePrivilege())
+		}
 		switch {
-		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, s.inst.MinWritePrivilege(attr)).IsSuccess():
+		case !im.AuthorityAt(ctx, path.Endpoint, tdef.ClusterID, writePrivilege).IsSuccess():
 			status = tdef.StatusUnsupportedAccess
 		case a == nil || !a.Quality.Atomic:
 			status = tdef.StatusInvalidCommand
@@ -416,7 +419,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	// Nothing is staged until the peer writes: matter.js keeps a pending
 	// value only once written and commits only those
 	// (AtomicWriteHandler.ts:272, :298-301 at b25ed960); the peer reads the
-	// stored value until then (MatterReadFiltered).
+	// stored value until then (MatterRead).
 	st := newAtomicWriteState(peer, req.AttributeRequests, *req.Timeout)
 	s.atomic.add(st)
 	st.start(s.clk)

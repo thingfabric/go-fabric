@@ -103,7 +103,7 @@ type TemperatureControlServer struct {
 	events specserver.Events
 	veto   specserver.WriteVeto
 
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	cfg      TemperatureControlConfig
 
 	// op serialises SetTemperature from the Setter's call to the store,
@@ -120,14 +120,9 @@ type TemperatureControlServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*TemperatureControlServer)(nil)
-	_ contract.ClusterDataVersion             = (*TemperatureControlServer)(nil)
-	_ contract.ClusterAttributeLister         = (*TemperatureControlServer)(nil)
-	_ contract.ClusterCommandLister           = (*TemperatureControlServer)(nil)
-	_ contract.ClusterEventLister             = (*TemperatureControlServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*TemperatureControlServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*TemperatureControlServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*TemperatureControlServer)(nil)
+	_ contract.ClusterServer           = (*TemperatureControlServer)(nil)
+	_ contract.ClusterDataVersion      = (*TemperatureControlServer)(nil)
+	_ contract.AttributeChangeNotifier = (*TemperatureControlServer)(nil)
 )
 
 // NewTemperatureControl builds a TemperatureControl server.
@@ -136,7 +131,7 @@ func NewTemperatureControl(cfg TemperatureControlConfig) (*TemperatureControlSer
 		return nil, ErrNoTemperatureSetter
 	}
 	s := &TemperatureControlServer{cfg: cfg, op: make(chan struct{}, 1)}
-	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: %w", err)
 	}
@@ -210,7 +205,7 @@ func (s *TemperatureControlServer) checkLevel(l uint8) error {
 	return nil
 }
 
-func (s *TemperatureControlServer) tracker() *cluster.DataVersionTracker {
+func (s *TemperatureControlServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
@@ -220,7 +215,7 @@ func (s *TemperatureControlServer) MatterDataVersion() datatype.DataVersion {
 }
 
 // MatterRead resolves an attribute.
-func (s *TemperatureControlServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *TemperatureControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -247,18 +242,15 @@ func (s *TemperatureControlServer) MatterRead(attrID datatype.AttributeID) (any,
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *TemperatureControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+func (s *TemperatureControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.veto.Check(ctx, attrID, spec.Stored(tc.Definition.Attribute(attrID).Type, v))
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: every
-// attribute is read-only, so no write changes the server.
-func (s *TemperatureControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err := s.veto.Check(ctx, attrID, spec.Stored(tc.Definition.Attribute(attrID).Type, v)); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke carries out SetTemperature: the request is checked against

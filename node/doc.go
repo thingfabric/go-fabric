@@ -16,7 +16,7 @@
 // (examples/reference-bridge/main.go:84-497 at b4ea1f96^), in the order
 // bridge/bridge.go's package doc lists the ports, with every port wired:
 //
-//   - New: the stores (schemas applied on Config.Store.DB), the group
+//   - New: the stores (schemas applied on the StorePath or StoreDB database), the group
 //     state, the endpoint assembler, bridge.New, the device-type
 //     validation mode, AttachACLLister, AttachGroupMessaging,
 //     AttachAuxiliaryACL, AttachDiagnosticEvents, the root servers
@@ -52,8 +52,8 @@
 // it) and removes a fabric without a commissioner through
 // [Node.RemoveFabric] (issue #87).
 //
-// Left to the configuration on purpose: a nil Config.Advertiser is the
-// node's own Zeroconf with the subtype responder (Network.MDNS.Off
+// Left to the configuration on purpose: a nil Network.MDNS is the
+// node's own Zeroconf with the subtype responder (MDNSOff
 // publishes nothing), a nil Config.OTA mounts no OTA requestor, a nil
 // Config.OTAProvider no OTA provider, a nil Config.CommissionerControl no
 // CommissionerControl server. Left to the host:

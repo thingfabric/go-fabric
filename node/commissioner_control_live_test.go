@@ -24,6 +24,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -90,7 +91,7 @@ func newCCFabric(t *testing.T, fabricID datatype.FabricID, rootNodeID datatype.N
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption, Logger: log})
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +217,7 @@ func commissionerControlEndpoint(t *testing.T, n *node.Node) datatype.EndpointNu
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == commctrldef.ClusterID {
+			if srv.MatterDescribe().ID == commctrldef.ClusterID {
 				return ep.ID
 			}
 		}

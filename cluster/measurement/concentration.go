@@ -27,7 +27,7 @@ import (
 // Bq/m³, the unit the model carries for radon.
 const concUnitBecquerelPerCubicMeter = uint8(radondef.MeasurementUnitBqm3)
 
-// Each server inherits [cluster.DataVersionTracker] via concentrationServer.
+// Each server inherits [contract.DataVersionTracker] via concentrationServer.
 var (
 	_ contract.ClusterDataVersion = (*COConcentrationServer)(nil)
 	_ contract.ClusterDataVersion = (*NO2ConcentrationServer)(nil)
@@ -43,9 +43,14 @@ var (
 // ppm.
 type COConcentrationServer struct{ concentrationServer }
 
-// NewCOConcentrationServer constructs a COConcentrationServer backed by src.
-func NewCOConcentrationServer(src contract.FloatMeasurementSource) *COConcentrationServer {
-	return &COConcentrationServer{newConcentrationServer(src, codef.Definition, concUnitPPM)}
+// NewCOConcentration constructs a COConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewCOConcentration(cfg ConcentrationConfig) (*COConcentrationServer, error) {
+	s := &COConcentrationServer{}
+	if err := s.bind(cfg.Source, codef.Definition, concUnitPPM); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // NO2ConcentrationServer projects a [contract.FloatMeasurementSource]
@@ -53,18 +58,28 @@ func NewCOConcentrationServer(src contract.FloatMeasurementSource) *COConcentrat
 // unit: ppm.
 type NO2ConcentrationServer struct{ concentrationServer }
 
-// NewNO2ConcentrationServer constructs a NO2ConcentrationServer backed by src.
-func NewNO2ConcentrationServer(src contract.FloatMeasurementSource) *NO2ConcentrationServer {
-	return &NO2ConcentrationServer{newConcentrationServer(src, no2def.Definition, concUnitPPM)}
+// NewNO2Concentration constructs a NO2ConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewNO2Concentration(cfg ConcentrationConfig) (*NO2ConcentrationServer, error) {
+	s := &NO2ConcentrationServer{}
+	if err := s.bind(cfg.Source, no2def.Definition, concUnitPPM); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // OzoneConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto OzoneConcentrationMeasurement (0x0415). Model and wire unit: ppm.
 type OzoneConcentrationServer struct{ concentrationServer }
 
-// NewOzoneConcentrationServer constructs an OzoneConcentrationServer backed by src.
-func NewOzoneConcentrationServer(src contract.FloatMeasurementSource) *OzoneConcentrationServer {
-	return &OzoneConcentrationServer{newConcentrationServer(src, o3def.Definition, concUnitPPM)}
+// NewOzoneConcentration constructs an OzoneConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewOzoneConcentration(cfg ConcentrationConfig) (*OzoneConcentrationServer, error) {
+	s := &OzoneConcentrationServer{}
+	if err := s.bind(cfg.Source, o3def.Definition, concUnitPPM); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // FormaldehydeConcentrationServer projects a
@@ -72,9 +87,14 @@ func NewOzoneConcentrationServer(src contract.FloatMeasurementSource) *OzoneConc
 // FormaldehydeConcentrationMeasurement (0x042B). Model and wire unit: ppm.
 type FormaldehydeConcentrationServer struct{ concentrationServer }
 
-// NewFormaldehydeConcentrationServer constructs a FormaldehydeConcentrationServer backed by src.
-func NewFormaldehydeConcentrationServer(src contract.FloatMeasurementSource) *FormaldehydeConcentrationServer {
-	return &FormaldehydeConcentrationServer{newConcentrationServer(src, hchodef.Definition, concUnitPPM)}
+// NewFormaldehydeConcentration constructs a FormaldehydeConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewFormaldehydeConcentration(cfg ConcentrationConfig) (*FormaldehydeConcentrationServer, error) {
+	s := &FormaldehydeConcentrationServer{}
+	if err := s.bind(cfg.Source, hchodef.Definition, concUnitPPM); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // PM1ConcentrationServer projects a [contract.FloatMeasurementSource]
@@ -82,9 +102,14 @@ func NewFormaldehydeConcentrationServer(src contract.FloatMeasurementSource) *Fo
 // as PM2.5 and PM10.
 type PM1ConcentrationServer struct{ concentrationServer }
 
-// NewPM1ConcentrationServer constructs a PM1ConcentrationServer backed by src.
-func NewPM1ConcentrationServer(src contract.FloatMeasurementSource) *PM1ConcentrationServer {
-	return &PM1ConcentrationServer{newConcentrationServer(src, pm1def.Definition, concUnitMicroGramPerCubicMeter)}
+// NewPM1Concentration constructs a PM1ConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewPM1Concentration(cfg ConcentrationConfig) (*PM1ConcentrationServer, error) {
+	s := &PM1ConcentrationServer{}
+	if err := s.bind(cfg.Source, pm1def.Definition, concUnitMicroGramPerCubicMeter); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // TVOCConcentrationServer projects a [contract.FloatMeasurementSource]
@@ -92,18 +117,28 @@ func NewPM1ConcentrationServer(src contract.FloatMeasurementSource) *PM1Concentr
 // Model and wire unit: ppm.
 type TVOCConcentrationServer struct{ concentrationServer }
 
-// NewTVOCConcentrationServer constructs a TVOCConcentrationServer backed by src.
-func NewTVOCConcentrationServer(src contract.FloatMeasurementSource) *TVOCConcentrationServer {
-	return &TVOCConcentrationServer{newConcentrationServer(src, tvocdef.Definition, concUnitPPM)}
+// NewTVOCConcentration constructs a TVOCConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewTVOCConcentration(cfg ConcentrationConfig) (*TVOCConcentrationServer, error) {
+	s := &TVOCConcentrationServer{}
+	if err := s.bind(cfg.Source, tvocdef.Definition, concUnitPPM); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // RadonConcentrationServer projects a [contract.FloatMeasurementSource]
 // onto RadonConcentrationMeasurement (0x042F). Model and wire unit: Bq/m³.
 type RadonConcentrationServer struct{ concentrationServer }
 
-// NewRadonConcentrationServer constructs a RadonConcentrationServer backed by src.
-func NewRadonConcentrationServer(src contract.FloatMeasurementSource) *RadonConcentrationServer {
-	return &RadonConcentrationServer{newConcentrationServer(src, radondef.Definition, concUnitBecquerelPerCubicMeter)}
+// NewRadonConcentration constructs a RadonConcentrationServer backed by
+// cfg.Source; a selection the definition refuses is its error.
+func NewRadonConcentration(cfg ConcentrationConfig) (*RadonConcentrationServer, error) {
+	s := &RadonConcentrationServer{}
+	if err := s.bind(cfg.Source, radondef.Definition, concUnitBecquerelPerCubicMeter); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // concentrationMaterializers installs the seven kinds the same way the
@@ -111,16 +146,28 @@ func NewRadonConcentrationServer(src contract.FloatMeasurementSource) *RadonConc
 // the mandatory AirQuality cluster. None of the seven has a guideline in
 // airQualityBands, so their AirQuality reads Unknown.
 func concentrationMaterializers() {
-	for class, build := range map[contract.MeasurementClass]func(contract.FloatMeasurementSource) contract.ClusterServer{
-		contract.MeasurementCO:    func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewCOConcentrationServer(f) },
-		contract.MeasurementNO2:   func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewNO2ConcentrationServer(f) },
-		contract.MeasurementOzone: func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewOzoneConcentrationServer(f) },
-		contract.MeasurementFormaldehyde: func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return NewFormaldehydeConcentrationServer(f)
+	for class, build := range map[contract.MeasurementClass]func(f contract.FloatMeasurementSource) (contract.ClusterServer, error){
+		contract.MeasurementCO: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewCOConcentration(ConcentrationConfig{Source: f}))
 		},
-		contract.MeasurementPM1:   func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewPM1ConcentrationServer(f) },
-		contract.MeasurementTVOC:  func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewTVOCConcentrationServer(f) },
-		contract.MeasurementRadon: func(f contract.FloatMeasurementSource) contract.ClusterServer { return NewRadonConcentrationServer(f) },
+		contract.MeasurementNO2: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewNO2Concentration(ConcentrationConfig{Source: f}))
+		},
+		contract.MeasurementOzone: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewOzoneConcentration(ConcentrationConfig{Source: f}))
+		},
+		contract.MeasurementFormaldehyde: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewFormaldehydeConcentration(ConcentrationConfig{Source: f}))
+		},
+		contract.MeasurementPM1: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPM1Concentration(ConcentrationConfig{Source: f}))
+		},
+		contract.MeasurementTVOC: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewTVOCConcentration(ConcentrationConfig{Source: f}))
+		},
+		contract.MeasurementRadon: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewRadonConcentration(ConcentrationConfig{Source: f}))
+		},
 	} {
 		setMaterializer(class, airQualityServers(class, build))
 	}

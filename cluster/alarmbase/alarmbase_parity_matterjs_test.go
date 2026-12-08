@@ -36,19 +36,31 @@ var allThresholds = map[datatype.AttributeID]int16{
 // each server against the matter.js conformance of its definition.
 func TestParityMatterJS_AlarmBaseServers(t *testing.T) {
 	t.Parallel()
+	commands := func(m bool) []datatype.CommandID {
+		if m {
+			return []datatype.CommandID{dwa.CmdModifyEnabledAlarms}
+		}
+		return nil
+	}
 	for _, d := range []struct {
 		def      *spec.Cluster
-		new      func(alarmbase.Config) (*alarmbase.Server, error)
+		new      func(f uint32, modify bool) (*alarmbase.Server, error)
 		features []uint32
 		modify   []bool
 	}{
-		{dwa.Definition, alarmbase.NewDishwasherAlarm, []uint32{0, uint32(dwa.FeatureReset)}, []bool{false, true}},
-		{rfa.Definition, alarmbase.NewRefrigeratorAlarm, []uint32{0}, []bool{false}},
-		{tma.Definition, alarmbase.NewTemperatureAlarm, temperatureSelections(), []bool{false, true}},
+		{dwa.Definition, func(f uint32, m bool) (*alarmbase.Server, error) {
+			return alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Features: dwa.Feature(f), Supported: 1, Latch: 1, Mask: 1, Commands: commands(m)})
+		}, []uint32{0, uint32(dwa.FeatureReset)}, []bool{false, true}},
+		{rfa.Definition, func(uint32, bool) (*alarmbase.Server, error) {
+			return alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: 1, Mask: 1})
+		}, []uint32{0}, []bool{false}},
+		{tma.Definition, func(f uint32, m bool) (*alarmbase.Server, error) {
+			return alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.Feature(f), Supported: 1, Latch: 1, Mask: 1, Commands: commands(m), Thresholds: allThresholds})
+		}, temperatureSelections(), []bool{false, true}},
 	} {
 		for _, f := range d.features {
 			for _, m := range d.modify {
-				srv, err := d.new(alarmbase.Config{Features: f, ModifyEnabledAlarms: m, Supported: 1, Latch: 1, Mask: 1, Thresholds: allThresholds})
+				srv, err := d.new(f, m)
 				if err != nil {
 					t.Fatalf("%s 0x%X modify=%v: %v", d.def.Name, f, m, err)
 				}
@@ -77,16 +89,23 @@ func temperatureSelections() []uint32 {
 }
 
 // TestParityMatterJS_AlarmBaseDisallowed: the snapshot disallows Reset and
-// ModifyEnabledAlarms on RefrigeratorAlarm ("X"); the server refuses them.
+// ModifyEnabledAlarms on RefrigeratorAlarm ("X") — RefrigeratorAlarmConfig
+// has no Features and no Commands to name them, and the server built from
+// it advertises neither; the server refuses a TemperatureAlarm *ADJ
+// feature.
 func TestParityMatterJS_AlarmBaseDisallowed(t *testing.T) {
 	t.Parallel()
-	if _, err := alarmbase.NewRefrigeratorAlarm(alarmbase.Config{Features: alarmbase.FeatureReset}); err == nil {
-		t.Error("RefrigeratorAlarm with Reset built")
+	srv, err := alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := alarmbase.NewRefrigeratorAlarm(alarmbase.Config{ModifyEnabledAlarms: true}); err == nil {
-		t.Error("RefrigeratorAlarm with ModifyEnabledAlarms built")
+	if fm := srv.FeatureMap(); fm != 0 {
+		t.Errorf("RefrigeratorAlarm FeatureMap 0x%X, want 0", fm)
 	}
-	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.Config{Features: uint32(tma.FeatureOverTemperature | tma.FeatureOverCriticalAdjustable), Thresholds: allThresholds}); err == nil {
+	if cmds := srv.MatterDescribe().AcceptedCommands; len(cmds) != 0 {
+		t.Errorf("RefrigeratorAlarm accepts %v, want none", cmds)
+	}
+	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.FeatureOverTemperature | tma.FeatureOverCriticalAdjustable, Thresholds: allThresholds}); err == nil {
 		t.Error("TemperatureAlarm with OCRIADJ built")
 	}
 }

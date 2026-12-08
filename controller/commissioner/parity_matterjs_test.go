@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -201,7 +200,7 @@ func TestParityAddNOCFields(t *testing.T) {
 		t.Fatalf("AddNoc %v: icac %x subject %d vendor %x", err, icac, subject, vendor)
 	}
 	addr := (&Fabric{FabricIndex: 4}).AddressOf(9)
-	if addr != (handshake.PeerAddress{FabricIndex: 4, NodeID: 9}) {
+	if addr != (exchange.PeerAddress{FabricIndex: 4, NodeID: 9}) {
 		t.Fatalf("AddressOf %+v", addr)
 	}
 	if !isOperationalNodeID(1) || isOperationalNodeID(0) || !isOperationalNodeID(0xFFFF_FFEF_FFFF_FFFF) || isOperationalNodeID(0xFFFF_FFF0_0000_0000) {

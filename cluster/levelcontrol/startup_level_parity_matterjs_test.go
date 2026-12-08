@@ -4,7 +4,10 @@
 package levelcontrol_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
@@ -24,19 +27,19 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 	const softwareUpdate, powerOn = 5, 1 // BootReasonEnum.SoftwareUpdateCompleted, PowerOnReboot
 	for _, c := range []struct {
 		name     string
-		features uint32
+		features lvldef.Feature
 		current  *uint8
 		startUp  *uint8
 		bridged  bool
 		boot     uint8
 		want     any
 	}{
-		{"0 is MinLevel", levelcontrol.FeatureLighting, u8(200), u8(0), false, 0, uint8(1)},
-		{"null keeps CurrentLevel", levelcontrol.FeatureLighting, u8(200), nil, false, 0, uint8(200)},
-		{"a value is the level", levelcontrol.FeatureLighting, u8(200), u8(77), false, powerOn, uint8(77)},
-		{"a value over a null level", levelcontrol.FeatureLighting, nil, u8(77), false, 0, uint8(77)},
-		{"not after a software update", levelcontrol.FeatureLighting, u8(200), u8(77), false, softwareUpdate, uint8(200)},
-		{"not under an Aggregator", levelcontrol.FeatureLighting, u8(200), u8(77), true, 0, uint8(200)},
+		{"0 is MinLevel", lvldef.FeatureLighting, u8(200), u8(0), false, 0, uint8(1)},
+		{"null keeps CurrentLevel", lvldef.FeatureLighting, u8(200), nil, false, 0, uint8(200)},
+		{"a value is the level", lvldef.FeatureLighting, u8(200), u8(77), false, powerOn, uint8(77)},
+		{"a value over a null level", lvldef.FeatureLighting, nil, u8(77), false, 0, uint8(77)},
+		{"not after a software update", lvldef.FeatureLighting, u8(200), u8(77), false, softwareUpdate, uint8(200)},
+		{"not under an Aggregator", lvldef.FeatureLighting, u8(200), u8(77), true, 0, uint8(200)},
 		{"not without Lighting", 0, u8(200), u8(77), false, 0, uint8(200)},
 	} {
 		srv, err := levelcontrol.New(levelcontrol.HeldConfig{
@@ -45,15 +48,15 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if v, _ := srv.MatterRead(lvldef.AttrCurrentLevel); v != c.want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); v != c.want {
 			t.Errorf("%s: CurrentLevel %v, want %v", c.name, v, c.want)
 		}
-		if c.features&levelcontrol.FeatureLighting != 0 {
+		if c.features&lvldef.FeatureLighting != 0 {
 			want := any(nil)
 			if c.startUp != nil {
 				want = *c.startUp
 			}
-			if v, _ := srv.MatterRead(lvldef.AttrStartUpCurrentLevel); v != want {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrStartUpCurrentLevel); v != want {
 				t.Errorf("%s: StartUpCurrentLevel %v, want %v", c.name, v, want)
 			}
 		}

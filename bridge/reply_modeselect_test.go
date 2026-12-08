@@ -16,6 +16,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -39,8 +41,8 @@ func (modeListSource) ChangeToMode(context.Context, uint8) error  { return nil }
 // reads for modes — what the bridge hands the writer.
 func supportedModesValue(t *testing.T, modes []msdef.ModeOptionStruct) im.AttributeValue {
 	t.Helper()
-	srv := mattermodeselect.NewServer(mattermodeselect.Config{Source: modeListSource{modes: modes}})
-	v, ok := srv.MatterRead(msdef.AttrSupportedModes)
+	srv := mustServer(mattermodeselect.New(mattermodeselect.Config{Source: modeListSource{modes: modes}}))
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 	if !ok {
 		t.Fatal("SupportedModes not read")
 	}

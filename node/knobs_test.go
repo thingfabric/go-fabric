@@ -84,7 +84,9 @@ func TestTimeSynchronizationOptional(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-			cfg.TimeSynchronization.Off = disable
+			if disable {
+				cfg.TimeSynchronization = node.TimeSynchronizationOff{}
+			}
 			n := newNode(t, cfg)
 			if (n.Root().TimeSynchronization == nil) != disable {
 				t.Errorf("Root().TimeSynchronization = %v with DisableTimeSynchronization %v", n.Root().TimeSynchronization, disable)

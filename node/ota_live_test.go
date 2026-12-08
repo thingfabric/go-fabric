@@ -23,12 +23,15 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -89,7 +92,7 @@ func newLiveFabric(t *testing.T) *liveFabric {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumption := &peer.MemoryResumptionStore{}
+	resumption := &handshake.MemoryResumptionStore{}
 	set, err := peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: fabric.Lookup, Resumption: resumption, Logger: log})
 	if err != nil {
 		t.Fatal(err)
@@ -167,16 +170,15 @@ func liveNode(t *testing.T, name string, edit func(*node.Config)) *node.Node {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cfg := node.Config{
-		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true},
+		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: otaLivePasscode, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
 		BasicInformation: node.BasicInformation{
 			VendorName: "go-fabric test", ProductName: "ota live test", NodeLabel: name, SerialNumber: name,
 			HardwareVersion: 1, HardwareVersionString: "1", SoftwareVersion: 1, SoftwareVersionString: "1",
 		},
-		Store:      node.Store{DB: db},
-		Advertiser: mdns.NewNoop(),
-		Logger:     slog.New(slog.DiscardHandler),
+		Store:  node.StoreDB{DB: db},
+		Logger: slog.New(slog.DiscardHandler),
 	}
 	if edit != nil {
 		edit(&cfg)
@@ -286,7 +288,7 @@ func TestLiveOTAProvider(t *testing.T) {
 	if got := statuses.states(); !slices.Equal(got, want) {
 		t.Fatalf("provider states %v, want %v", got, want)
 	}
-	if v, _ := requestor.Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := requestor.Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("requestor SoftwareVersion %v, want 2", v)
 	}
 	var transitions []otadef.UpdateStateEnum

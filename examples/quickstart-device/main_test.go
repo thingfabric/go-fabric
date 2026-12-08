@@ -29,7 +29,7 @@ func lightEndpoint(n *node.Node) (datatype.EndpointNumber, bool) {
 }
 
 // loopback is the test's network: loopback only, nothing published.
-var loopback = node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNS{Off: true}}
+var loopback = node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}}
 
 // TestQuickstartDevice builds the program's node on loopback, starts it,
 // finds the light and the pairing codes, stops it, and starts a second

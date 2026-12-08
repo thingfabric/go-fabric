@@ -6,7 +6,6 @@ package lock_test
 import (
 	"context"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -21,18 +20,18 @@ import (
 // and is validated by neither.
 func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd datatype.CommandID, fields any) (any, error) {
 	var features uint32
-	if v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); ok {
 		features, _ = v.(uint32)
 	}
-	def := spec.Lookup(srv.MatterClusterID())
-	if err := specserver.CheckRequest(ctx, def, features, cmd, fields, srv.MatterRead); err != nil {
+	def := spec.Lookup(srv.MatterDescribe().ID)
+	if err := specserver.CheckRequest(ctx, def, features, cmd, fields, specserver.LocalRead(srv)); err != nil {
 		return nil, err
 	}
 	resp, err := srv.MatterInvoke(ctx, cmd, fields)
 	if err != nil {
 		return resp, err
 	}
-	if err := specserver.CheckResponse(ctx, def, features, cmd, fields, resp, srv.MatterRead); err != nil {
+	if err := specserver.CheckResponse(ctx, def, features, cmd, fields, resp, specserver.LocalRead(srv)); err != nil {
 		return nil, err
 	}
 	return resp, nil

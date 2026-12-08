@@ -12,6 +12,7 @@ import (
 	"time"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -79,7 +80,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 		Prepare: func(n *node.Node) {
 			ctx := context.Background()
 			for _, ty := range device.Types() {
-				dev, err := device.New(ty, device.Options{StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+				dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 				if err != nil {
 					refused++ // a type whose defaults need the host's declarations
 					continue
@@ -95,7 +96,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 				fabrictest.Endpoint("fs:messages", 0x0028, messages),
 				// Air Quality Sensor, the bridged device the reference
 				// bridge serves its ecosystem directory on.
-				fabrictest.Endpoint("fs:ecosystem", 0x002C, node.NewEcosystemInformation(fsEcosystem{})),
+				fabrictest.Endpoint("fs:ecosystem", 0x002C, mustNew(node.NewEcosystemInformation(fsEcosystem{}))),
 			} {
 				if err := n.Aggregator().Add(ctx, ep); err != nil {
 					t.Errorf("aggregator: %v", err)
@@ -126,7 +127,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	stubDispatcher := endpoint.NewTopologyDispatcher(stubs)
 	for _, ep := range stubs.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			for _, l := range spectest.FabricSensitiveLists(spec.Lookup(srv.MatterClusterID())) {
+			for _, l := range spectest.FabricSensitiveLists(spec.Lookup(srv.MatterDescribe().ID)) {
 				if answersRead(srv, l.Attribute.ID) {
 					targets = append(targets, target{stubDispatcher, ep.ID, srv, l})
 				}
@@ -135,7 +136,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	}
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			def := spec.Lookup(srv.MatterClusterID())
+			def := spec.Lookup(srv.MatterDescribe().ID)
 			if def == nil {
 				continue // no generated definition: no field marks to read
 			}
@@ -222,7 +223,7 @@ const fsAdmin datatype.NodeID = 0x0000_0000_0001_B669
 // stamps an invoke (bridge/receive_dispatch.go: the fabric filter of an
 // invoke is unfiltered), with every privilege granted.
 func commandAs(fabric datatype.FabricIndex, ep datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) context.Context {
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, fabric), fsAdmin, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, NodeID: fsAdmin})
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: clusterID, Command: cmdID})
 	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 }
@@ -256,8 +257,9 @@ func invokeGenerated(ep datatype.EndpointNumber, srv contract.ClusterServer, def
 var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterServer) error{
 	// AccessControl Extension: fabric 1 writes one.
 	"0x001F/0x0001": func(_ datatype.EndpointNumber, srv contract.ClusterServer) error {
-		return srv.MatterWrite(im.WithFabricFilter(context.Background(), false, 1), 0x0001,
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1}), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}})
+		return err
 	},
 	// Groupcast Membership, and with it AccessControl's AuxiliaryAcl:
 	// fabric 1 joins a group with an auxiliary ACL.
@@ -295,9 +297,9 @@ func joinGroupcast(ep datatype.EndpointNumber, srv contract.ClusterServer) error
 // (im.MaskFabricScoped), as an attribute report's encoder applies it.
 func readAs(t *testing.T, d im.Dispatcher, ep datatype.EndpointNumber, srv contract.ClusterServer, attr datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) []byte {
 	t.Helper()
-	ctx := im.WithFabricFilter(context.Background(), filtered, fabric)
-	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterClusterID(), Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	results := d.Read(ctx, path)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric, FabricFiltered: filtered})
+	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	results := d.Read(ctx, contract.SubjectOf(ctx), path)
 	if len(results) != 1 || results[0].Status != im.StatusSuccess {
 		t.Fatalf("endpoint %d 0x%04X/0x%04X: read %+v", ep, path.Cluster, attr, results)
 	}
@@ -323,8 +325,7 @@ type scopeStub struct {
 	attrs   []datatype.AttributeID
 }
 
-func (s scopeStub) MatterClusterID() datatype.ClusterID { return s.cluster }
-func (s scopeStub) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (s scopeStub) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	switch {
 	case slices.Contains(s.attrs, attr):
 		return []scopeStubEntry{1, 2}, true
@@ -337,11 +338,17 @@ func (s scopeStub) MatterRead(attr datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (scopeStub) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (scopeStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (scopeStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (scopeStub) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s scopeStub) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(s.cluster)
+	return d
+}
 
 // scopeStubEntry is an entry of its fabric: fields 0 to 2 and FabricIndex.
 type scopeStubEntry uint8

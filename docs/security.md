@@ -23,7 +23,7 @@ Two facts govern everything below:
    credentials ([what the store holds in clear](#what-the-store-holds-in-clear)). A
    device's store and the controller's seal them when the host hands it a
    sealer whose key lives outside the database (`store.NewSealed`,
-   `node.Store.Sealer`, `controller.Config.Sealer`; [sealing at
+   `node.StorePath.Sealer` and `node.StoreDB.Sealer`, `controller.Config.Sealer`; [sealing at
    rest](#sealing-at-rest)); without one the database is protected by
    nothing beyond the file. File location, permissions and the sealing key
    are the host's.
@@ -39,17 +39,25 @@ Two facts govern everything below:
 | A commissioning channel left open | the PASE sessions — the one AddNOC moved onto the new fabric included — are closed inside a CommissioningComplete answered OK, before its response is sent and without a CloseSession, as matter.js does; when the fail-safe ends — on its timer at once (and on an ArmFailSafe or CommissioningComplete that finds it past its deadline), and on an ArmFailSafe with expiry 0 inside the command when it came over another session (CASE), after its response only when it came over the PASE session itself; and when the commissioning window is revoked; the bridge does all three itself, with or without the node facade, for a host that mounts `core.GeneralCommissioning` and attaches its window | `bridge/pase_close.go`, `bridge/commissioning_window.go` |
 | One fabric reading another's data | the dispatcher scopes every fabric-scoped attribute of the model on a request, whatever the server returns: a fabric-filtered read and every read of a fabric-sensitive list serve the accessing fabric's entries alone, and a read that is not fabric-filtered serves an entry of another fabric — every entry, for a session without a fabric — without its fabric-sensitive fields; an entry that names no fabric fails the path (the scope table is generated from the schema snapshot, `schema.AttributeFabricScope`; held by `node`'s `TestFabricSensitiveFieldsWithheldFromOtherFabrics` for the root's servers, the device kit's and a stand-in for every other such list, and by `script/fabricscopecheck`). A fabric-sensitive event record (each event the snapshot marks so, from the same generated table) reaches only the session whose accessing fabric owns it, a commissioning session included, and needs the event's read privilege | `endpoint/dispatcher.go`, `im/fabric_scope.go`, `im/read.go` |
 | Writing fabric-scoped state before a fabric exists | a write to a fabric-scoped attribute (AccessControl's ACL and Extension, Binding, GroupKeyMap, DefaultOTAProviders) or an invoke of a fabric-scoped command on a session with no accessing fabric — the commissioning channel before AddNOC included — is answered UnsupportedAccess before a cluster server sees it; the servers refuse it again on their own | `im/write.go`, `im/invoke.go`, `schema/fabric_scoped.go` (`IsFabricScopedInvoke`) |
-| An operation beyond a subject's rights | every read, write, invoke and subscribe is checked against the ACL for the subject, the endpoint and the cluster's privilege | `endpoint/dispatcher.go`, `cluster/core/access_control.go` |
+| An operation beyond a subject's rights | every read, write, invoke and subscribe is checked against the ACL for the subject, the endpoint and the cluster's privilege. The subject is explicit (`contract.Subject`: its auth mode, accessing fabric, node id and CATs): the zero value is no one and every gate refuses it, and the node's own reads say so with `contract.InternalSubject()`, which the Interaction Model gates refuse; the implicit Administer of a commissioning session follows its auth mode (PASE), never fabric 0 | `endpoint/dispatcher.go` (`CheckACL`), `contract/subject.go`, `cluster/core/access_control.go` |
+| A bridge wired without its security ports | `Bridge.Start` refuses to run, before it binds a socket, without the ACL lister (running without an ACL is the explicit `endpoint.UnenforcedACL`), the session lookup and its subject resolver, the session registry, the ack tracker, the subscription manager and the CASE handler provider — each error wraps `bridge.ErrPortMissing` — and, once `Start` began, a required port and the commissioning window are fixed: their `Attach…` returns `bridge.ErrRequiredPortFixed`. The fail-safe's rollback runs through the server's role (`core.FailSafeContext`), and the facade's fabric and commissioning observers run first and cannot be removed by a host | `bridge/bridge.go` (`missingRequiredPorts`, `ErrRequiredPortFixed`), `cluster/core/general_commissioning.go` (`OnCommissioningComplete`), `cluster/core/operational_credentials.go` (`OnFabricRemoved`) |
+| A peer whose NOC is only partly readable | CASE verifies the NOC and reads node id, fabric id and CATs from one decode (`sigma.PeerVerifier`): a NOC whose subject — its CATs included — cannot be read in full fails the handshake instead of yielding a partial identity, and the fabric id is compared before the signature is checked | `secure/sigma/sigma.go` (`PeerVerifier`), `secure/mattercert/verify.go` (`Verify`) |
 | Group traffic from outside the group | group messages are authenticated with the group's operational key and checked against the Group ACL entries; per-key, per-sender counters reject replays for as long as the key is held, however many senders it has had. The key proves membership of the group, not the sender: the source node id is what a holder of the key states, and each id a holder states is one more counter kept — the number of senders per key has no bound, and only a holder of the key can raise it | `groups/` (`groups/decode.go`), [ADR 0009](adr/0009-groups-and-group-messaging.md) |
 | A new controller while the host cannot attest | `Node.SetCommissioningBlocked` refuses every new commissioning, including a paired controller's multi-admin window; paired controllers keep working | `node/node.go`, `bridge/commissioning_window.go` |
 
 **Attestation of the node itself.** With no chain configured, the node
 serves the **CSA test chain** (vendor 0xFFF1): pairable with every
-ecosystem's development mode, **not shippable**. A product loads its
-vendor chain with `attestation.LoadChainFiles` and serves it through
-`node.Config.Attestation`; the reference daemon's `--attestation-dir`
-shows the wiring. A chain that does not load should block commissioning
-rather than fall back silently.
+ecosystem's development mode, **not shippable**. A product names its
+vendor chain on disk with `node.AttestationFromFiles` in
+`node.Config.Attestation`, holds it in memory with
+`node.AttestationMaterial`, or supplies it on a commissioner's first
+request with `node.AttestationProvider`; the DAC's key is a
+`crypto.Signer` (`attestation.Chain.DACSigner`), so it may stay in an HSM
+or a secure element. The reference daemon's `--attestation-dir` shows the
+wiring. A chain that does not load fails `node.New`; with
+`AttestationFromFiles.BlockCommissioningOnError` the node runs on the test
+chain instead, refuses every commissioning and reports the error in
+`Node.AttestationError` — it does not fall back silently.
 
 ### What the store holds in clear
 
@@ -93,7 +101,7 @@ bytes may remain in the file until `store.Scrub` of it succeeds, which the
 host can run again once the reader is gone. Copies the module does not see — the
 flash controller's wear-levelled blocks, file-system snapshots, the free
 blocks of a deleted journal, backups — are outside what it can promise.
-An endpoint store the host supplies (`node.Config.Store.Endpoints`) on a
+An endpoint store the host supplies (the `Endpoints` of `node.StorePath`, `node.StoreDB` or `node.StorePorts`) on a
 database file of its own is erased row by row and not scrubbed: scrubbing
 that file is the host's (`store.Scrub`).
 
@@ -152,14 +160,14 @@ key set row of the wrong length left by an earlier release is left out of
 `ListGroupKeySets`, so the fabric's other key sets stay usable. Migration v10's `Down` refuses a database
 that holds a sealed row.
 
-Wiring: set `node.Store.Sealer` beside `Path` or `DB` — the node applies
+Wiring: set `Sealer` in `node.StorePath` or `node.StoreDB` — the node applies
 the schema, opens its credential store with `store.NewSealed` and `New`
 returns its error. A host that imports the facade only fills it with
 `node.NewAESGCMSealer(key)` (AES-256-GCM, the store's sealer) and tells a
 wrong key from a missing sealer with `errors.Is(err, node.ErrUnseal)` and
 `node.ErrNoSealer`, the store's errors. A host that builds the store itself applies the schema
 (`store.Apply`), calls `store.NewSealed` and hands the store over as
-`node.Store{DB: db, Credentials: sealed}` (then without `Sealer`). A wrong
+`node.StoreDB{DB: db, Credentials: sealed}` (then without `Sealer`). A wrong
 key fails `store.NewSealed`, and with it `New`, with `store.ErrUnseal`
 before anything is written: `NewSealed` opens the canary first — on a
 database the first `NewSealed` has not marked yet, one sealed value the

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
@@ -51,7 +53,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }
 	sink := &holdSink{}
 	off, heating := thermostatdef.TemperatureSetpointHoldSetpointHoldOff, thermostatdef.RelayStateHeat
-	d, err := device.NewThermostat(opts("thermo-hold"), thermostatdef.Declare{
+	d, err := device.NewThermostat(context.Background(), opts("thermo-hold"), thermostatdef.Declare{
 		Features: thermostatdef.FeatureHeating,
 		Initial:  thermostatdef.Patch{TemperatureSetpointHold: &off, ThermostatRunningState: &heating},
 		Sink:     sink,
@@ -64,7 +66,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 		uint32(thermostatdef.AttrTemperatureSetpointHold), uint32(thermostatdef.AttrTemperatureSetpointHoldDuration),
 		uint32(thermostatdef.AttrThermostatRunningState),
 	} {
-		if _, ok := srv.Underlying().MatterRead(datatype.AttributeID(id)); !ok {
+		if _, ok := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id)); !ok {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
@@ -74,12 +76,12 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 			st.TemperatureSetpointHold, st.ThermostatRunningState, st.TemperatureSetpointHoldDuration, off, heating)
 	}
 
-	ctx := context.Background()
-	if err := srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(1)); err != nil {
 		t.Fatal(err)
 	}
 	sink.err = spec.Errorf(im.StatusBusy, "device busy")
-	err = srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(0))
+	_, err = srv.Underlying().MatterWrite(ctx, thermostatdef.AttrTemperatureSetpointHold, uint8(0))
 	var sc im.StatusCodeError
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusBusy {
 		t.Errorf("refused hold write: %v, want BUSY", err)
@@ -91,11 +93,11 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 		t.Errorf("Sink holds %v, want [1 0]", sink.holds)
 	}
 
-	plain, err := device.NewThermostat(opts("thermo-plain"), thermostatdef.Declare{Features: thermostatdef.FeatureHeating})
+	plain, err := device.NewThermostat(context.Background(), opts("thermo-plain"), thermostatdef.Declare{Features: thermostatdef.FeatureHeating})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := plain.Thermostat().Underlying().MatterRead(thermostatdef.AttrTemperatureSetpointHold); ok {
+	if _, ok := plain.Thermostat().Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.AttrTemperatureSetpointHold); ok {
 		t.Error("TemperatureSetpointHold served without the declaration setting it")
 	}
 }

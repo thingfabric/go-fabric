@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
@@ -172,7 +172,7 @@ func TestClientNodeRegistryParity(t *testing.T) {
 		site, pair := scannerPair(t, rec)
 		failing := errors.New("commissioning step failed")
 		o := client.CommissionOptions{Options: commissioner.Options{
-			FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+			FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 				return failing
 			},
 		}}

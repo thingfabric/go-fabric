@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -173,7 +174,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			var bi *mattercore.BasicInformation
 			h := newSecureHarness(t, nil, func(*store.Store, datatype.FabricIndex) []contract.ClusterServer {
 				var err error
-				if bi, err = mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
+				if bi, err = mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
 					t.Fatal(err)
 				}
 				return []contract.ClusterServer{bi}
@@ -204,7 +205,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			if got := im.StatusCode(statuses[0].mustChild(t, 1).mustChild(t, 0).El.Uint); got != im.StatusSuccess {
 				t.Fatalf("NodeLabel write status %v, want SUCCESS", got)
 			}
-			if v, _ := bi.MatterRead(bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {
+			if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {
 				t.Fatalf("NodeLabel = %v, want test", v)
 			}
 		})

@@ -1067,7 +1067,7 @@ func TestBleScannerForgetCommissionedDevice(t *testing.T) {
 		s := NewScanner(c, ScannerOptions{Clock: newFakeClock()})
 		c.discover(addrA, serviceDataA)
 		c.discover(addrB, serviceDataB)
-		s.ForgetCommissioned(nil, &CommissionedIdentity{D: 1737, VP: "4476+32769"})
+		s.ForgetCommissioned(nil, &discovery.CommissionedIdentity{D: 1737, VP: "4476+32769"})
 		noDevice(t, s, addrA)
 		want(t, s.Discovered(d1000), addrB)
 	})
@@ -1075,7 +1075,7 @@ func TestBleScannerForgetCommissionedDevice(t *testing.T) {
 		c := newListening(newFakeClock())
 		s := NewScanner(c, ScannerOptions{Clock: newFakeClock()})
 		c.discover(addrA, serviceDataA)
-		s.ForgetCommissioned(nil, &CommissionedIdentity{D: 1737, VP: "4476"})
+		s.ForgetCommissioned(nil, &discovery.CommissionedIdentity{D: 1737, VP: "4476"})
 		noDevice(t, s, addrA)
 	})
 	t.Run("keeps a record whose vendor or product differs from the identity", func(t *testing.T) {
@@ -1083,7 +1083,7 @@ func TestBleScannerForgetCommissionedDevice(t *testing.T) {
 		s := NewScanner(c, ScannerOptions{Clock: newFakeClock()})
 		c.discover(addrA, serviceDataA)
 		for _, vp := range []string{"4477+32769", "4476+32770", "4477"} {
-			s.ForgetCommissioned(nil, &CommissionedIdentity{D: 1737, VP: vp})
+			s.ForgetCommissioned(nil, &discovery.CommissionedIdentity{D: 1737, VP: vp})
 		}
 		if _, err := s.Device(addrA); err != nil {
 			t.Fatal(err)

@@ -27,19 +27,19 @@ import (
 // OperationCompletion event from the selection.
 
 func init() {
-	selfHeldDefaults[opdef.ClusterID] = opstateServer(opstate.NewServer, func(p any) opstate.CommandHandler {
+	selfHeldDefaults[opdef.ClusterID] = opstateServer(opstate.NewOperationalState, func(p any) opstate.CommandHandler {
 		if d, _ := p.(opdef.Declare); d.CommandHandler != nil {
 			return opHandler[opdef.ErrorStateStruct]{d.CommandHandler}
 		}
 		return nil
 	})
-	selfHeldDefaults[rvcopdef.ClusterID] = opstateServer(opstate.NewRvcServer, func(p any) opstate.CommandHandler {
+	selfHeldDefaults[rvcopdef.ClusterID] = opstateServer(opstate.NewRvcOperationalState, func(p any) opstate.CommandHandler {
 		if d, _ := p.(rvcopdef.Declare); d.CommandHandler != nil {
 			return opHandler[rvcopdef.ErrorStateStruct]{d.CommandHandler}
 		}
 		return nil
 	})
-	selfHeldDefaults[ovendef.ClusterID] = opstateServer(opstate.NewOvenCavityServer, func(p any) opstate.CommandHandler {
+	selfHeldDefaults[ovendef.ClusterID] = opstateServer(opstate.NewOvenCavityOperationalState, func(p any) opstate.CommandHandler {
 		if d, _ := p.(ovendef.Declare); d.CommandHandler != nil {
 			return opHandler[ovendef.ErrorStateStruct]{d.CommandHandler}
 		}
@@ -85,13 +85,7 @@ func opstateServer(build func(opstate.Config) (*opstate.Server, error), port fun
 		}
 		cfg := opstate.Config{
 			Handler: h, DeviceType: b.deviceType, Clock: b.clock,
-			CountdownTime:       slices.Contains(b.opts.Attributes, opdef.AttrCountdownTime),
-			OperationCompletion: slices.Contains(b.opts.Events, opdef.EventOperationCompletion),
-		}
-		for cmd, id := range opCommandIDs {
-			if slices.Contains(b.opts.Commands, id) {
-				cfg.Commands |= cmd
-			}
+			Commands: slices.Clone(b.opts.Commands), Attributes: slices.Clone(b.opts.Attributes), Events: slices.Clone(b.opts.Events),
 		}
 		if v, ok := b.initial[opdef.AttrOperationalStateList]; ok {
 			delete(b.initial, opdef.AttrOperationalStateList)

@@ -9,8 +9,9 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -23,7 +24,7 @@ func heldExtensionStore(t *testing.T) (*p7ExtStore, *core.AccessControl) {
 		settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}},
 		fabrics:          []mstore.FabricRecord{{FabricIndex: 2}},
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		if v := st.settings[key]; v != "" {
 			t.Errorf("the setting still holds %q", v)
 		}
-		again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+		again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,8 +86,8 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		t.Parallel()
 		st, ac := heldExtensionStore(t)
 		failedDrop(t, st, ac)
-		ctx := im.WithFabricFilter(context.Background(), true, 2)
-		if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+		if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
 			t.Fatal(err)
 		}
 		afterRestart(t, st)

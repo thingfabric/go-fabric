@@ -82,8 +82,8 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 		s.transitionsPerDay = &v
 	}
 	for _, id := range []datatype.AttributeID{tdef.AttrNumberOfSchedules, tdef.AttrNumberOfScheduleTransitions, tdef.AttrNumberOfScheduleTransitionPerDay} {
-		v, _ := s.MatterRead(id)
-		if _, err := s.inst.CheckValue(id, v, s.MatterRead); err != nil {
+		v, _ := s.readPlain(id)
+		if _, err := s.inst.CheckValue(id, v, specserver.LocalRead(s)); err != nil {
 			return fmt.Errorf("%w: attribute 0x%04X: %w", ErrSchedules, id, err)
 		}
 	}
@@ -140,7 +140,7 @@ func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 // validateHostSchedules holds the host's schedules to the Schedules
 // attribute's schema — its literal bounds; "max numberOfSchedules" is the
 // write rules' count, which answers RESOURCE_EXHAUSTED after every
-// schedule's own rules, as on the wire (MatterWriteChanged) — and to the
+// schedule's own rules, as on the wire (MatterWrite) — and to the
 // content rules against stored, with the stored presets, and returns them
 // normalised. The caller holds s.mu or owns s.
 func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStruct) ([]tdef.ScheduleStruct, error) {
@@ -178,7 +178,7 @@ func (s *ThermostatServer) SetSchedules(schedules []tdef.ScheduleStruct) error {
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
 // set ctx carries (internal/changetx); none outside one.
 func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []tdef.ScheduleStruct) error {
-	if s.features&ThermostatFeatureMSCH == 0 {
+	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
 	}
 	if schedules == nil {
@@ -224,7 +224,7 @@ func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
 // a part of the host set ctx carries (internal/changetx); none outside
 // one.
 func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
-	if s.features&ThermostatFeatureMSCH == 0 {
+	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
 	}
 	s.mu.Lock()

@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -190,7 +191,7 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 // the module's Binding server.
 func TestControllerDeviceDeclaresClients(t *testing.T) {
 	t.Parallel()
-	d, err := NewOnOffLightSwitch(testOptions("switch"), WithClientClusters(0x0004, 0x0006))
+	d, err := NewOnOffLightSwitch(context.Background(), testOptions("switch"), WithClientClusters(0x0004, 0x0006))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +201,7 @@ func TestControllerDeviceDeclaresClients(t *testing.T) {
 	if d.Binding() == nil {
 		t.Fatal("no Binding server")
 	}
-	plain, err := NewOnOffLightSwitch(Options{StableKey: testOptions("plain").StableKey})
+	plain, err := NewOnOffLightSwitch(context.Background(), Options{StableKey: testOptions("plain").StableKey})
 	if err != nil {
 		t.Fatal(err)
 	}

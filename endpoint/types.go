@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -153,6 +154,13 @@ type Endpoint struct {
 	// BridgedBasicInformation is [Spec.BridgedBasicInformation]: what the
 	// host states of the bridged device's BridgedDeviceBasicInformation.
 	BridgedBasicInformation bdbidef.Patch
+	// IdentifyType is [Spec.IdentifyType]: the IdentifyType the
+	// endpoint's Identify server serves. The assembler hands it to the
+	// endpoint's key state when the topology is committed; an endpoint
+	// built without the assembler serves it from its first request. A
+	// value outside IdentifyTypeEnum — which the assembler refuses —
+	// serves None.
+	IdentifyType identifydef.IdentifyTypeEnum
 	// fabrics is the assembler's [Config.Fabrics], handed to the
 	// endpoint's Binding servers (mountBinding).
 	fabrics mattercore.FabricSource
@@ -364,6 +372,11 @@ func (e *Endpoint) endpointState() *endpointState {
 	defer e.stateMu.Unlock()
 	if e.state == nil {
 		e.state = newEndpointState(nil) // not the registry's: the system clock
+		// A fresh state has no Identify server yet: its type is set, the
+		// server is built of it on its first request.
+		if e.IdentifyType <= identifydef.IdentifyTypeActuator {
+			e.state.identifyType = e.IdentifyType
+		}
 	}
 	return e.state
 }
@@ -445,7 +458,7 @@ type endpointState struct {
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
 	trackers map[datatype.ClusterID]*contract.DataVersionTracker
-	// kept holds the [contract.StatefulServer] instances the endpoint's
+	// kept holds the [contract.ClusterDescription] instances the endpoint's
 	// materialisers built, kept across materialisations
 	// ([Endpoint.keepStateful]); it goes with the instance.
 	kept map[keptKey]keptServer
@@ -460,6 +473,9 @@ type keyState struct {
 	// binding.
 	mu       sync.Mutex
 	identify *mattercore.Identify
+	// identifyType is the IdentifyType identify serves
+	// (setIdentifyType).
+	identifyType identifydef.IdentifyTypeEnum
 	// clock is the Identify countdown's time source; nil is the system
 	// clock.
 	clock clock.Clock
@@ -636,15 +652,45 @@ func (s *endpointState) tracker(clusterID datatype.ClusterID) *contract.DataVers
 	return t
 }
 
-// identifyServer returns (lazily creating) the Identify cluster server.
+// identifyServer returns (lazily creating) the Identify cluster server,
+// serving the key's IdentifyType ([keyState.setIdentifyType]). The server
+// is the key's: a running countdown survives a new instance under the key.
 func (s *endpointState) identifyServer() *mattercore.Identify {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.identify == nil {
-		s.identify = mattercore.NewIdentify()
-		s.identify.SetClock(s.clock)
+		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: s.identifyType, Clock: s.clock})
+		if err != nil {
+			panic("endpoint: " + err.Error()) // unreachable: setIdentifyType keeps an IdentifyTypeEnum value
+		}
+		s.identify = identify
 	}
 	return s.identify
+}
+
+// setIdentifyType makes typ the IdentifyType the key's Identify server
+// serves. The assembler sets it when the topology that states it is
+// committed ([Assembler] restoredState), so the outgoing and the incoming
+// topology of a reassembly never set it in turn. A server of another type
+// is replaced — the next request builds one of typ — and closed, which
+// ends its countdown. A typ outside IdentifyTypeEnum, which the assembler
+// refuses before ([checkIdentifyType]), serves None.
+func (s *keyState) setIdentifyType(typ identifydef.IdentifyTypeEnum) {
+	if typ > identifydef.IdentifyTypeActuator {
+		typ = identifydef.IdentifyTypeNone
+	}
+	s.mu.Lock()
+	if s.identifyType == typ {
+		s.mu.Unlock()
+		return
+	}
+	s.identifyType = typ
+	stale := s.identify
+	s.identify = nil
+	s.mu.Unlock()
+	if stale != nil {
+		stale.Close()
+	}
 }
 
 // close releases the key state's stateful cluster servers. Called when the
@@ -797,7 +843,7 @@ func (e *Endpoint) BumpClusterDataVersion(clusterID datatype.ClusterID) {
 func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 	if e.IsRoot() || e.IsAggregator() {
 		for _, srv := range ClusterServers(e) {
-			if srv.MatterClusterID() != clusterID {
+			if srv.MatterDescribe().ID != clusterID {
 				continue
 			}
 			if _, own := ownDataVersion(e, srv); own {
@@ -1051,15 +1097,17 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 	if st.scenes != nil {
 		return st.scenes
 	}
-	if e.persistence == nil || e.SourceKey == nil {
-		st.scenes = mattercore.NewScenesState(nil)
-		return st.scenes
+	cfg := mattercore.ScenesStateConfig{}
+	if e.persistence != nil && e.SourceKey != nil {
+		p, key := e.persistence, e.SourceKey
+		cfg.Load = func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) }
+		cfg.Save = func(ctx context.Context, table []byte) error { return p.SaveScenes(ctx, key, table) }
 	}
-	p, key := e.persistence, e.SourceKey
-	st.scenes = mattercore.NewPersistedScenesState(
-		func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) },
-		func(ctx context.Context, table []byte) error { return p.SaveScenes(ctx, key, table) },
-	)
+	scenes, err := mattercore.NewScenesState(cfg)
+	if err != nil {
+		panic("endpoint: " + err.Error()) // unreachable: Load and Save, or neither, is valid
+	}
+	st.scenes = scenes
 	return st.scenes
 }
 

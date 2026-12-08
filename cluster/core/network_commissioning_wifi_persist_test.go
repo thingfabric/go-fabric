@@ -45,19 +45,19 @@ func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissio
 // wifiNetworks reads Networks as ssid → connected, in list order.
 func wifiNetworks(t *testing.T, w *WiFiNetworkCommissioning) []netcommdef.NetworkInfoStruct {
 	t.Helper()
-	v, _ := w.MatterRead(netcommAttrNetworks)
+	v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks)
 	return v.(spec.List[netcommdef.NetworkInfoStruct])
 }
 
 func wifiLast(w *WiFiNetworkCommissioning) (status, id, connectErr any) {
-	status, _ = w.MatterRead(netcommAttrLastNetworkingStatus)
-	id, _ = w.MatterRead(netcommAttrLastNetworkID)
-	connectErr, _ = w.MatterRead(netcommAttrLastConnectErrorValue)
+	status, _ = w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkingStatus)
+	id, _ = w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastNetworkID)
+	connectErr, _ = w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrLastConnectErrorValue)
 	return status, id, connectErr
 }
 
 func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := memstore.New()
 	first := wifiOn(t, st, &simDriver{})
 	if _, err := first.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {
@@ -185,7 +185,7 @@ func TestWiFiNetworkCommissioningStoredValueRules(t *testing.T) {
 // failed, writes the committed list back; after a commit that landed,
 // OnCommissioningComplete commits the stored list in memory.
 func TestWiFiStoreNetworksAheadOfTheCommit(t *testing.T) {
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := memstore.New()
 	w := wifiOn(t, st, &simDriver{})
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {

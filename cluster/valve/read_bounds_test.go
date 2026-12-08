@@ -4,7 +4,10 @@
 package valve_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
@@ -20,11 +23,11 @@ func TestReadHoldsHostValuesToTheAttribute(t *testing.T) {
 	h := newLevelHost()
 	h.current, h.target, h.targetKnown, h.defaultLevel = 150, 200, true, 0
 	h.currentState, h.targetState = 5, 7
-	srv := valve.NewServer(valve.Config{
-		Source: h, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel},
-	})
+	srv := mustServer(valve.New(valve.Config{
+		Source: h, Features: valvedef.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel},
+	}))
 	read := func(id uint32) any {
-		v, _ := srv.MatterRead(datatype.AttributeID(id))
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 		return v
 	}
 	for id, want := range map[datatype.AttributeID]any{

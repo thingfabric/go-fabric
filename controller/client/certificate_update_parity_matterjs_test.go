@@ -22,6 +22,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -66,7 +68,7 @@ func (cp *clientPair) storeFabricIndex(i uint8) {
 // {breadcrumb: 7}): the update refuses to arm.
 func (cp *clientPair) busyBreadcrumb(t *testing.T) {
 	t.Helper()
-	if err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(context.Background(), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
+	if _, err := cp.pair.Device.Node().Root().GeneralCommissioning.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb, uint64(7)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -191,12 +193,12 @@ func TestOperationalCertificateUpdateInteractionClose(t *testing.T) {
 	t.Run("closing one interaction leaves the subscriptions of another to the same peer open", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})
-		subs := fabrictestseam.Subscriptions(cp.pair.Controller)
+		subs := fabrictestseam.ControllerOf(cp.pair.Controller).Subscriptions()
 		before := subs.Active()
 		if len(before) == 0 {
 			t.Fatal("no active subscription")
 		}
-		pr := fabrictestseam.Peers(cp.pair.Controller).Get(*cp.node.Record().PeerAddress)
+		pr := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Get(*cp.node.Record().PeerAddress)
 		if pr == nil {
 			t.Fatal("no peer")
 		}

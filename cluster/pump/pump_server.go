@@ -38,7 +38,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -51,49 +50,55 @@ import (
 // mandates this cluster and OnOff.
 const DeviceTypePump datatype.DeviceTypeID = 0x0303
 
-// Optional names the optional attributes a host declares it serves.
-type Optional uint32
+// optSet is the set of optional attributes a host declares it serves
+// ([Config.Attributes]).
+type optSet uint32
 
 // Optional attributes (all conformance "O").
 const (
-	OptionalPumpStatus Optional = 1 << iota
-	OptionalSpeed
-	// OptionalLifetimeRunningHours needs a [pumpdef.RunningHoursSetter] source.
-	OptionalLifetimeRunningHours
-	OptionalPower
-	// OptionalLifetimeEnergyConsumed needs an [pumpdef.EnergyConsumedSetter] source.
-	OptionalLifetimeEnergyConsumed
-	// OptionalControlMode needs a [pumpdef.ControlModeSetter] source.
-	OptionalControlMode
-	// OptionalAutomaticLimits serves, with AUTO, the Min/Max limit pairs
+	optPumpStatus optSet = 1 << iota
+	optSpeed
+	// optLifetimeRunningHours needs a [pumpdef.RunningHoursSetter] source.
+	optLifetimeRunningHours
+	optPower
+	// optLifetimeEnergyConsumed needs an [pumpdef.EnergyConsumedSetter] source.
+	optLifetimeEnergyConsumed
+	// optControlMode needs a [pumpdef.ControlModeSetter] source.
+	optControlMode
+	// optAutomaticLimits serves, with AUTO, the Min/Max limit pairs
 	// of every control feature that is not advertised — their
 	// conformance is "<feature>, [AUTO]".
-	OptionalAutomaticLimits
+	optAutomaticLimits
 )
 
-// optionalAttributes are the attributes each Optional bit declares.
+// optionalAttributes are the attributes each optSet bit declares.
 var optionalAttributes = []struct {
-	opt   Optional
+	opt   optSet
 	attrs []datatype.AttributeID
 }{
-	{OptionalPumpStatus, []datatype.AttributeID{pumpdef.AttrPumpStatus}},
-	{OptionalSpeed, []datatype.AttributeID{pumpdef.AttrSpeed}},
-	{OptionalLifetimeRunningHours, []datatype.AttributeID{pumpdef.AttrLifetimeRunningHours}},
-	{OptionalPower, []datatype.AttributeID{pumpdef.AttrPower}},
-	{OptionalLifetimeEnergyConsumed, []datatype.AttributeID{pumpdef.AttrLifetimeEnergyConsumed}},
-	{OptionalControlMode, []datatype.AttributeID{pumpdef.AttrControlMode}},
-	{OptionalAutomaticLimits, []datatype.AttributeID{
+	{optPumpStatus, []datatype.AttributeID{pumpdef.AttrPumpStatus}},
+	{optSpeed, []datatype.AttributeID{pumpdef.AttrSpeed}},
+	{optLifetimeRunningHours, []datatype.AttributeID{pumpdef.AttrLifetimeRunningHours}},
+	{optPower, []datatype.AttributeID{pumpdef.AttrPower}},
+	{optLifetimeEnergyConsumed, []datatype.AttributeID{pumpdef.AttrLifetimeEnergyConsumed}},
+	{optControlMode, []datatype.AttributeID{pumpdef.AttrControlMode}},
+	{optAutomaticLimits, []datatype.AttributeID{
 		pumpdef.AttrMinConstPressure, pumpdef.AttrMaxConstPressure, pumpdef.AttrMinCompPressure, pumpdef.AttrMaxCompPressure, pumpdef.AttrMinConstSpeed,
 		pumpdef.AttrMaxConstSpeed, pumpdef.AttrMinConstFlow, pumpdef.AttrMaxConstFlow, pumpdef.AttrMinConstTemp, pumpdef.AttrMaxConstTemp,
 	}},
 }
 
-// OptionalFor is the Optional set that serves attrIDs: an optional
-// attribute among them sets its bit (any one of the automatic limits sets
-// OptionalAutomaticLimits), every other id is ignored.
-func OptionalFor(attrIDs []datatype.AttributeID) Optional {
-	var o Optional
+// optFor is the optSet that serves attrIDs under features: an optional
+// attribute among them sets its bit, every other id is ignored. Any one of
+// the automatic limits sets optAutomaticLimits, with AUTO only: without
+// it a limit is its control feature's own ("<feature>, [AUTO]"), mandatory
+// with the feature and disallowed without.
+func optFor(features pumpdef.Feature, attrIDs []datatype.AttributeID) optSet {
+	var o optSet
 	for _, a := range optionalAttributes {
+		if a.opt == optAutomaticLimits && features&pumpdef.FeatureAutomatic == 0 {
+			continue
+		}
 		for _, id := range a.attrs {
 			if slices.Contains(attrIDs, id) {
 				o |= a.opt
@@ -125,8 +130,13 @@ type Limits struct {
 type Config struct {
 	Source   pumpdef.StateSource
 	Features pumpdef.Feature
-	Optional Optional
-	Limits   Limits
+	// Attributes lists the optional attributes the server serves:
+	// PumpStatus, Speed, LifetimeRunningHours, Power,
+	// LifetimeEnergyConsumed, ControlMode and, with AUTO, the limits of
+	// the control features not advertised (any one of them serves all).
+	// Every other id is ignored.
+	Attributes []datatype.AttributeID
+	Limits     Limits
 	// Events lists the optional events the host raises through
 	// [Server.Emit]; they make up EventList.
 	Events []datatype.EventID
@@ -138,7 +148,6 @@ var (
 	ErrNoControlMode   = errors.New("pump: at least one of PRSCONST, PRSCOMP, FLW, SPD and TEMP is required")
 	ErrUnknownFeature  = errors.New("pump: unknown FeatureMap bits")
 	ErrSetterMissing   = errors.New("pump: a writable optional attribute needs its setter on the source")
-	ErrAutoLimits      = errors.New("pump: OptionalAutomaticLimits needs the AUTO feature")
 	ErrUnknownEvent    = errors.New("pump: not a PumpConfigurationAndControl event")
 	ErrEventUndeclared = errors.New("pump: event not declared in Config.Events")
 )
@@ -146,7 +155,7 @@ var (
 // Server implements [contract.ClusterServer] for
 // PumpConfigurationAndControl.
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	src      pumpdef.StateSource
 	cfg      Config
 	inst     *specserver.Elements
@@ -168,22 +177,18 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterEventLister             = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ specserver.AttributeSetter              = (*Server)(nil)
-	_ specserver.CommandRegistrar             = (*Server)(nil)
-	_ specserver.EventEmitting                = (*Server)(nil)
-	_ specserver.BeforeWriteSetter            = (*Server)(nil)
+	_ contract.ClusterServer       = (*Server)(nil)
+	_ contract.ClusterDataVersion  = (*Server)(nil)
+	_ contract.EventReceiver       = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// NewServer validates cfg against the cluster's conformance and returns
+// New validates cfg against the cluster's conformance and returns
 // the server.
-func NewServer(cfg Config) (*Server, error) {
+func New(cfg Config) (*Server, error) {
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
@@ -193,18 +198,15 @@ func NewServer(cfg Config) (*Server, error) {
 		}
 		return nil, fmt.Errorf("%w: %w", ErrNoControlMode, err)
 	}
-	if cfg.Optional&OptionalAutomaticLimits != 0 && cfg.Features&pumpdef.FeatureAutomatic == 0 {
-		return nil, ErrAutoLimits
-	}
 	for _, req := range []struct {
-		opt Optional
+		opt optSet
 		ok  bool
 	}{
-		{OptionalControlMode, implements[pumpdef.ControlModeSetter](cfg.Source)},
-		{OptionalLifetimeRunningHours, implements[pumpdef.RunningHoursSetter](cfg.Source)},
-		{OptionalLifetimeEnergyConsumed, implements[pumpdef.EnergyConsumedSetter](cfg.Source)},
+		{optControlMode, implements[pumpdef.ControlModeSetter](cfg.Source)},
+		{optLifetimeRunningHours, implements[pumpdef.RunningHoursSetter](cfg.Source)},
+		{optLifetimeEnergyConsumed, implements[pumpdef.EnergyConsumedSetter](cfg.Source)},
 	} {
-		if cfg.Optional&req.opt != 0 && !req.ok {
+		if optFor(cfg.Features, cfg.Attributes)&req.opt != 0 && !req.ok {
 			return nil, ErrSetterMissing
 		}
 	}
@@ -217,7 +219,7 @@ func NewServer(cfg Config) (*Server, error) {
 	}
 	opts := specserver.Selection{Features: uint32(cfg.Features), Events: cfg.Events}
 	for _, o := range optionalAttributes {
-		if cfg.Optional&o.opt != 0 {
+		if optFor(cfg.Features, cfg.Attributes)&o.opt != 0 {
 			opts.Attributes = append(opts.Attributes, o.attrs...)
 		}
 	}
@@ -246,38 +248,12 @@ func implements[T any](v any) bool {
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return pumpdef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// MatterClusterID returns 0x0200.
-func (*Server) MatterClusterID() datatype.ClusterID { return pumpdef.ClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister], in id
-// order.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists the served attributes that move: everything
-// but the fixed limits (0x0000-0x000C).
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]; the
-// cluster has no commands.
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MatterEvents implements [contract.ClusterEventLister]: the declared
-// events, in id order.
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterInvoke rejects every command: the cluster defines none.
 func (*Server) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
@@ -291,7 +267,8 @@ func (*Server) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) 
 // OperationMode, ControlMode) are the [pumpdef.StateSource]'s — the host reports
 // a change through it — and the limits are fixed by [Config.Limits].
 // Each refuses with [specserver.ErrNotHeld]; an empty map changes nothing.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := s.inst.CheckSet(id, values[id], nil); err != nil {
@@ -323,7 +300,7 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // nullable ranges are capped, and an OperationMode, ControlMode or their
 // Effective twin the selection does not admit is logged and the last
 // admitted one served instead (R2-C2-wire-1553).
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -354,7 +331,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return nullableUint32(st.LifetimeEnergyConsumed, maxUint32), true
 	case pumpdef.AttrOperationMode:
 		return s.admit(attrID, uint8(st.OperationMode)), true
-	default: // AttrControlMode, the last one MatterAttributes can list
+	default: // AttrControlMode, the last one description Attributes can list
 		return s.admit(attrID, uint8(st.ControlMode)), true
 	}
 }
@@ -459,13 +436,8 @@ func nullableUint32(v *uint32, ceiling uint32) any {
 // "RW VM"). The definition checks the write — served, writable, a
 // supported enum value or a value inside the nullable range — and the
 // setter the host implements applies it.
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it reached the host's
+//
+// It names the written attribute when it reached the host's
 // setter. The written value, checked and in its stored form, is compared
 // with the one the host's state holds before the host is called: an equal
 // value reaches no setter and answers unchanged; a different one is
@@ -478,38 +450,38 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // db021da0, #noteIfChanged); its PumpConfigurationAndControlServer adds
 // no behaviour to a write (packages/node/src/behaviors/
 // pump-configuration-and-control/PumpConfigurationAndControlServer.ts:18).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	// The held value reaches no veto: the host's veto hears a change only
 	// ([specserver.WriteVeto.Check]).
 	if heldEquals(s.src.PumpState(), attrID, v) {
-		return false, nil
+		return nil, nil
 	}
 	if err := s.veto.Check(ctx, attrID, spec.Stored(pumpdef.Definition.Attribute(attrID).Type, v)); err != nil {
-		return false, err
+		return nil, err
 	}
 	n, _ := v.(uint64) // an enum8 or a counter per ValidateWrite; nil for null
 	switch attrID {
 	case pumpdef.AttrOperationMode:
 		err = s.src.SetOperationMode(ctx, pumpdef.OperationModeEnum(n)) //nolint:gosec // an enum8 per ValidateWrite
 	case pumpdef.AttrControlMode:
-		setter, _ := s.src.(pumpdef.ControlModeSetter)               // guaranteed by NewServer
+		setter, _ := s.src.(pumpdef.ControlModeSetter)               // guaranteed by New
 		err = setter.SetControlMode(ctx, pumpdef.ControlModeEnum(n)) //nolint:gosec // an enum8 per ValidateWrite
 	case pumpdef.AttrLifetimeRunningHours:
-		setter, _ := s.src.(pumpdef.RunningHoursSetter) // guaranteed by NewServer
+		setter, _ := s.src.(pumpdef.RunningHoursSetter) // guaranteed by New
 		err = setter.SetLifetimeRunningHours(ctx, counter(v))
 	default: // AttrLifetimeEnergyConsumed, the last writable attribute
-		setter, _ := s.src.(pumpdef.EnergyConsumedSetter) // guaranteed by NewServer
+		setter, _ := s.src.(pumpdef.EnergyConsumedSetter) // guaranteed by New
 		err = setter.SetLifetimeEnergyConsumed(ctx, counter(v))
 	}
 	if err != nil {
-		return false, fmt.Errorf("pump: attribute 0x%04X write: %w", attrID, err)
+		return nil, fmt.Errorf("pump: attribute 0x%04X write: %w", attrID, err)
 	}
 	s.tracker().Bump()
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // heldEquals reports whether st holds v, a validated value of the
@@ -544,11 +516,13 @@ func counter(v any) *uint32 {
 	return &c
 }
 
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// every writable attribute of the cluster is "RW VM", written with
-// Manage.
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0200.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = pumpdef.ClusterID
+	return d
 }
 
 // SupportsOperationMode reports whether the configuration offers m:

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
@@ -81,14 +82,14 @@ func (d *notifyingFanHost) ApplyFanSettings(ctx context.Context, p fandef.Patch)
 // write changed nothing, whatever the host's fan did.
 type unchangedVerdictFan struct{ *matterfan.Server }
 
-func (s unchangedVerdictFan) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	_, err := s.Server.MatterWriteChanged(ctx, attrID, value)
-	return false, err
+func (s unchangedVerdictFan) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	_, err := s.Server.MatterWrite(ctx, attrID, value)
+	return nil, err
 }
 
 func newNotifyingFan(t *testing.T, dev *notifyingFanHost) *matterfan.Server {
 	t.Helper()
-	srv, err := matterfan.NewServer(matterfan.Config{
+	srv, err := matterfan.New(matterfan.Config{
 		Source:   dev,
 		Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 		Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -156,8 +157,7 @@ type hostTemperature struct {
 	value int16
 }
 
-func (*hostTemperature) MatterClusterID() datatype.ClusterID { return tempdef.ClusterID }
-func (s *hostTemperature) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *hostTemperature) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != tempdef.AttrMeasuredValue {
 		return nil, false
 	}
@@ -166,14 +166,20 @@ func (s *hostTemperature) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.value, true
 }
 
-func (*hostTemperature) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*hostTemperature) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*hostTemperature) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (*hostTemperature) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{tempdef.AttrMeasuredValue}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *hostTemperature) MatterDescribe() contract.ClusterDescription {
+	d := contract.ClusterDescription{}
+	d.ID = tempdef.ClusterID
+	d.Reportable = []datatype.AttributeID{tempdef.AttrMeasuredValue}
+	return d
 }
 
 // move changes MeasuredValue and notifies, as a host does.
@@ -195,7 +201,7 @@ type notifyingAppDevice struct {
 func newNotifyingAppHarness(t *testing.T, d notifyingAppDevice) *appHarness {
 	t.Helper()
 	h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
 		}
@@ -308,7 +314,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			port := &notifyingLevelPort{}
-			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)

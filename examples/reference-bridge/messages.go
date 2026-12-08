@@ -48,13 +48,12 @@ type tvMessages struct {
 // newTVMessages returns the Messages server over the presenter.
 func newTVMessages(logger *slog.Logger) (*core.Messages, error) {
 	p := &tvMessages{logger: logger, timers: map[string]*latestTimer{}}
-	srv, err := core.NewMessages(core.MessagesConfig{Presenter: p})
+	// The host builds Messages, so the host hands it its logger (decision
+	// 635): the take-down after a fabric's removal logs a refusal there.
+	srv, err := core.NewMessages(core.MessagesConfig{Presenter: p, Logger: logger})
 	if err != nil {
 		return nil, err
 	}
-	// The host builds Messages, so the host hands it its logger (decision
-	// 635): the take-down after a fabric's removal logs a refusal there.
-	srv.SetLogger(logger)
 	p.presented = srv.Presented
 	p.complete = func(id []byte) { srv.Complete(id, core.MessageOutcome{}) }
 	return srv, nil

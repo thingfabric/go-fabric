@@ -77,14 +77,10 @@ type CommodityPriceServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*CommodityPriceServer)(nil)
-	_ contract.ClusterDataVersion            = (*CommodityPriceServer)(nil)
-	_ contract.ClusterAttributeLister        = (*CommodityPriceServer)(nil)
-	_ contract.ClusterCommandLister          = (*CommodityPriceServer)(nil)
-	_ contract.ClusterEventLister            = (*CommodityPriceServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*CommodityPriceServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*CommodityPriceServer)(nil)
-	_ contract.EventReceiver                 = (*CommodityPriceServer)(nil)
+	_ contract.ClusterServer           = (*CommodityPriceServer)(nil)
+	_ contract.ClusterDataVersion      = (*CommodityPriceServer)(nil)
+	_ contract.AttributeChangeNotifier = (*CommodityPriceServer)(nil)
+	_ contract.EventReceiver           = (*CommodityPriceServer)(nil)
 )
 
 // NewCommodityPrice builds a CommodityPrice server. TariffUnit starts kWh,
@@ -379,19 +375,15 @@ func (s *CommodityPriceServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *CommodityPriceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *CommodityPriceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *CommodityPriceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *CommodityPriceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the two detailed requests.
@@ -404,3 +396,13 @@ func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.
 func (s *CommodityPriceServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
 	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] CommodityPriceServer wraps, whose lifecycle a type assertion on CommodityPriceServer
+// would not otherwise find (decision A35).
+func (s *CommodityPriceServer) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] CommodityPriceServer wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *CommodityPriceServer) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

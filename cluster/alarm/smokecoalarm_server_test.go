@@ -10,10 +10,10 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -104,19 +104,21 @@ func ids(evs []emitted) []datatype.EventID {
 	return out
 }
 
-const everyOptional = alarm.OptionalDeviceMuted | alarm.OptionalInterconnectSmokeAlarm |
-	alarm.OptionalInterconnectCOAlarm | alarm.OptionalContaminationState |
-	alarm.OptionalSmokeSensitivityLevel | alarm.OptionalExpiryDate | alarm.OptionalUnmounted
+// everyOptional lists every optional attribute the server serves.
+var everyOptional = []datatype.AttributeID{
+	smokedef.AttrDeviceMuted, smokedef.AttrInterconnectSmokeAlarm, smokedef.AttrInterconnectCoAlarm,
+	smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel, smokedef.AttrExpiryDate, smokedef.AttrUnmounted,
+}
 
 func newFull(t *testing.T, d *device) *alarm.Server {
 	t.Helper()
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   d,
-		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-		Optional: everyOptional,
+	srv, err := alarm.New(alarm.Config{
+		Source:     d,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: everyOptional,
 	})
 	if err != nil {
-		t.Fatalf("NewServer: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	return srv
 }
@@ -138,42 +140,42 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 		want error
 	}{
 		{"no feature", alarm.Config{Source: &device{}}, alarm.ErrNoAlarmFeature},
-		{"contamination without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Optional: alarm.OptionalContaminationState}, alarm.ErrOptionalNeedsSmoke},
-		{"sensitivity without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrOptionalNeedsSmoke},
-		{"sensitivity without setter", alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel}, alarm.ErrSensitivityNotWritable},
+		{"contamination without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrContaminationState}}, alarm.ErrOptionalNeedsSmoke},
+		{"sensitivity without SMOKE", alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}}, alarm.ErrOptionalNeedsSmoke},
+		{"sensitivity without setter", alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}}, alarm.ErrSensitivityNotWritable},
 		{"priority names CO without CO", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateCoAlarm}}, alarm.ErrPriorityEntry},
 		{"priority names Normal", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateNormal}}, alarm.ErrPriorityEntry},
 		{"priority names an unknown value", alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, ExpressedStatePriority: []smokedef.ExpressedStateEnum{42}}, alarm.ErrPriorityEntry},
 	}
 	for _, tc := range cases {
-		if _, err := alarm.NewServer(tc.cfg); !errors.Is(err, tc.want) {
+		if _, err := alarm.New(tc.cfg); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
-	if _, err := alarm.NewServer(alarm.Config{Features: 1 << 5}); err == nil {
+	if _, err := alarm.New(alarm.Config{Features: 1 << 5}); err == nil {
 		t.Error("unknown feature bit accepted")
 	}
 }
 
 func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	t.Parallel()
-	smokeOnly, err := alarm.NewServer(alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm})
+	smokeOnly, err := alarm.New(alarm.Config{Source: readOnlyDevice{}, Features: smokedef.FeatureSmokeAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []datatype.AttributeID{0x0, 0x1, 0x3, 0x5, 0x6, 0x7}
-	if got := smokeOnly.MatterAttributes(); !slices.Equal(got, want) {
+	if got := smokeOnly.MatterDescribe().Attributes; !slices.Equal(got, want) {
 		t.Errorf("SMOKE-only attributes = %v, want %v", got, want)
 	}
-	if _, ok := smokeOnly.MatterRead(smokedef.AttrCoState); ok {
+	if _, ok := smokeOnly.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrCoState); ok {
 		t.Error("CoState readable without CO")
 	}
 	full := newFull(t, &device{})
 	want = []datatype.AttributeID{0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD}
-	if got := full.MatterAttributes(); !slices.Equal(got, want) {
+	if got := full.MatterDescribe().Attributes; !slices.Equal(got, want) {
 		t.Errorf("full attributes = %v, want %v", got, want)
 	}
-	if got := full.MatterReportable(); slices.Contains(got, smokedef.AttrExpiryDate) || len(got) != len(want)-1 {
+	if got := full.MatterDescribe().Reportable; slices.Contains(got, smokedef.AttrExpiryDate) || len(got) != len(want)-1 {
 		t.Errorf("reportable = %v, want every attribute but the fixed ExpiryDate", got)
 	}
 }
@@ -203,16 +205,16 @@ func TestReadsProjectTheHostState(t *testing.T) {
 		smokedef.AttrSmokeSensitivityLevel:  uint8(2),
 		smokedef.AttrExpiryDate:             uint32(123456),
 		smokedef.AttrUnmounted:              true,
-		cluster.AttrGlobalFeatureMap:        uint32(3),
-		cluster.AttrGlobalClusterRevision:   alarm.Revision(),
+		spec.AttrFeatureMap:                 uint32(3),
+		spec.AttrClusterRevision:            alarm.Revision(),
 	}
 	for id, w := range want {
-		got, ok := srv.MatterRead(id)
+		got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want (%v %T, true)", id, got, got, ok, w, w)
 		}
 	}
-	if _, ok := srv.MatterRead(0x0E); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0E); ok {
 		t.Error("an undefined attribute reads as supported")
 	}
 }
@@ -221,12 +223,12 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 	t.Parallel()
 	// matter.js SmokeCoAlarmBaseServer.initialize: everything Normal /
 	// false; the sensitivity reads Standard.
-	srv, err := alarm.NewServer(alarm.Config{Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm, Optional: alarm.OptionalContaminationState})
+	srv, err := alarm.New(alarm.Config{Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm, Attributes: []datatype.AttributeID{smokedef.AttrContaminationState}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range srv.MatterAttributes() {
-		v, ok := srv.MatterRead(id)
+	for _, id := range srv.MatterDescribe().Attributes {
+		v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) unsupported", id)
 		}
@@ -241,10 +243,10 @@ func TestWithoutSourceTheInitialStateOfMatterJSIsReported(t *testing.T) {
 			}
 		}
 	}
-	if got := srv.MatterAcceptedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Errorf("AcceptedCommandList without a SelfTester = %v, want empty", got)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.CmdSelfTestRequest, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("SelfTestRequest without a SelfTester = %v", err)
 	}
 }
@@ -277,7 +279,7 @@ func TestExpressedStatePriority(t *testing.T) {
 
 	// A CO-only alarm never expresses SmokeAlarm or an interconnect it
 	// does not serve, whatever the host reports.
-	coOnly, err := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
+	coOnly, err := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +288,7 @@ func TestExpressedStatePriority(t *testing.T) {
 	}
 
 	// A manufacturer order replaces the default.
-	custom, err := alarm.NewServer(alarm.Config{
+	custom, err := alarm.New(alarm.Config{
 		Source: d, Features: smokedef.FeatureSmokeAlarm,
 		ExpressedStatePriority: []smokedef.ExpressedStateEnum{smokedef.ExpressedStateBatteryAlert, smokedef.ExpressedStateSmokeAlarm},
 	})
@@ -303,11 +305,11 @@ func TestExpressedStatePriority(t *testing.T) {
 
 func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 		t.Fatalf("write Low: %v", err)
 	}
 	if !slices.Equal(d.written, []smokedef.SensitivityEnum{smokedef.SensitivityLow}) {
@@ -319,45 +321,45 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	// The level the alarm holds, written again, changes nothing and leaves
 	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
 	before = srv.MatterDataVersion()
-	if changed, err := srv.MatterWriteChanged(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || changed || srv.MatterDataVersion() != before {
-		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", changed, err, before, srv.MatterDataVersion())
+	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || (len(changedIDs) > 0) || srv.MatterDataVersion() != before {
+		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, srv.MatterDataVersion())
 	}
 	for _, bad := range []any{uint64(3), int64(-1), nil, "high"} {
-		if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, bad); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("write %v: %v, want ConstraintError", bad, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrExpressedState, uint64(0)); statusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write ExpressedState: %v, want UnsupportedWrite", err)
 	}
-	if err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(ctx, 0x0E, uint64(0)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write undefined: %v, want UnsupportedAttribute", err)
 	}
 	d.setErr = errors.New("radio down")
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); err == nil || !errors.Is(err, d.setErr) {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); err == nil || !errors.Is(err, d.setErr) {
 		t.Errorf("host failure surfaced as %v", err)
 	}
 	// Without the optional attribute the write path does not exist.
-	plain, _ := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
-	if err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	plain, _ := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureSmokeAlarm})
+	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
-	if srv.MinWritePrivilege(smokedef.AttrSmokeSensitivityLevel) != 4 || srv.MinWritePrivilege(smokedef.AttrExpressedState) != 3 {
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[smokedef.AttrSmokeSensitivityLevel]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[smokedef.AttrExpressedState]) != 3 {
 		t.Error("SmokeSensitivityLevel is written with Manage, the rest with the Operate default")
 	}
 }
 
 func TestSelfTestRequest(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{smokedef.CmdSelfTestRequest}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{smokedef.CmdSelfTestRequest}) {
 		t.Fatalf("AcceptedCommandList = %v", got)
 	}
-	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v, want empty (status response)", got)
 	}
 
@@ -388,7 +390,7 @@ func TestSelfTestRequest(t *testing.T) {
 	if d.selfTests != 1 {
 		t.Fatalf("self-tests = %d, want 1", d.selfTests)
 	}
-	if v, _ := srv.MatterRead(smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrExpressedState); v != uint8(smokedef.ExpressedStateTesting) {
 		t.Errorf("ExpressedState during the test = %v, want Testing", v)
 	}
 	// The test ends: SelfTestComplete.
@@ -476,7 +478,7 @@ func TestRefreshWithoutEmitterAdvancesTheBaseline(t *testing.T) {
 func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := alarm.NewServer(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
+	srv, err := alarm.New(alarm.Config{Source: d, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,29 +495,29 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 		t.Errorf("events outside the configuration were emitted: %v", ids(got))
 	}
 	want := []datatype.EventID{smokedef.EventCoAlarm, smokedef.EventLowBattery, smokedef.EventHardwareFault, smokedef.EventEndOfService, smokedef.EventSelfTestComplete, smokedef.EventAllClear}
-	if got := srv.MatterEvents(); !slices.Equal(got, want) {
+	if got := srv.MatterDescribe().Events; !slices.Equal(got, want) {
 		t.Errorf("EventList = %v, want %v", got, want)
 	}
 	full := newFull(t, &device{})
-	if got := full.MatterEvents(); len(got) != 11 {
+	if got := full.MatterDescribe().Events; len(got) != 11 {
 		t.Errorf("full EventList = %v, want all eleven events", got)
 	}
 }
 
 func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 	t.Parallel()
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
+	srv, err := alarm.New(alarm.Config{Source: &device{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := srv.MatterDataVersion()
-	if err := srv.MatterWrite(context.Background(), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), smokedef.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
 		t.Error("the server's data version did not carry the write")
 	}
-	if srv.MatterClusterID() != smokedef.ClusterID {
+	if srv.MatterDescribe().ID != smokedef.ClusterID {
 		t.Error("cluster id")
 	}
 }

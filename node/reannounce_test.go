@@ -38,7 +38,7 @@ func TestTriggerReannounce(t *testing.T) {
 	ctx := context.Background()
 	adv := &reannouncer{Noop: mdns.NewNoop()}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	n := newNode(t, cfg)
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)

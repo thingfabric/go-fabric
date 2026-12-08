@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -58,7 +60,7 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	timeClient := func(ntp node.NTPClient) func(cfg *node.Config) {
 		return func(cfg *node.Config) {
 			cfg.Client = &node.ClientConfig{}
-			cfg.TimeSynchronization.Config = &node.TimeSynchronizationConfig{
+			cfg.TimeSynchronization = node.TimeSynchronizationFeatures{
 				Features: tsdef.FeatureTimeSyncClient | tsdef.FeatureNtpClient,
 				PlatformTime: func() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
 					return tsdef.TimeSourceNone, tsdef.GranularityNoTimeGranularity
@@ -89,7 +91,7 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	cmd := func(id uint32) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: datatype.CommandID(id)}
 	}
-	attr := func(id uint32) fabrictest.AttributePath {
+	attr := func(id uint32) client.AttributePath {
 		return client.AttributeAt(0, tsdef.ClusterID, datatype.AttributeID(id))
 	}
 	invoke := func(p *fabrictest.Pair, id uint32, fields spec.Encodable) {
@@ -138,8 +140,8 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 
 	quality := func(d *fabrictest.Device) (any, any) {
 		srv := d.Node().Root().TimeSynchronization
-		g, _ := srv.MatterRead(tsdef.AttrGranularity)
-		s, _ := srv.MatterRead(tsdef.AttrTimeSource)
+		g, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrGranularity)
+		s, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeSource)
 		return g, s
 	}
 	if err := site.Eventually(ctx, "the reader adopts the source's time", func() bool {

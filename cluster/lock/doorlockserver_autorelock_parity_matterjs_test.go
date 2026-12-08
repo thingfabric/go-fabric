@@ -21,8 +21,8 @@ var (
 	stateUnlocked = uint8(lockdef.LockStateUnlocked)
 )
 
-func autoRelockTime(seconds uint32) func(*lock.DoorLockConfig) {
-	return func(c *lock.DoorLockConfig) { c.AutoRelockTime = &seconds }
+func autoRelockTime(seconds uint32) func(*lock.Config) {
+	return func(c *lock.Config) { c.AutoRelockTime = &seconds }
 }
 
 func TestDoorLockServerAutoRelockParity(t *testing.T) {

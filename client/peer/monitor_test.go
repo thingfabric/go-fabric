@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -137,9 +137,9 @@ func TestMonitorStillDiscoveredAndCooldown(t *testing.T) {
 func TestMonitorMigratesToAnAlternate(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		migrated := make(chan handshake.PeerAddress, 1)
+		migrated := make(chan exchange.PeerAddress, 1)
 		h, p, n := monitoredWith(t, nil)
-		h.set.OnSessionMigrated(func(a handshake.PeerAddress) { migrated <- a })
+		h.set.OnSessionMigrated(func(a exchange.PeerAddress) { migrated <- a })
 		h.clock.Advance(time.Hour)
 		h.announceAddrs(t, "fd00::2")
 		eventually(t, "the address", func() bool { return len(p.Service().Addresses()) == 1 })

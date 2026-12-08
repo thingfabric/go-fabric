@@ -89,7 +89,7 @@ func TestRootLabelWriteLandsWholeOrNotAtAll(t *testing.T) {
 	ctx := t.Context()
 	st := &refusingKeys{Port: memstore.New(), keys: []string{"basic_information.location"}}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	st.refuse.Store(true)
 	if err := n.Root().BasicInformation.SetNodeLabel(ctx, "refused"); !errors.Is(err, errKeyRefused) {
@@ -110,9 +110,9 @@ func TestSurfaceStoredOnlyWithItsRaisedVersions(t *testing.T) {
 
 	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
 	refuse := func(cfg *node.Config) {
-		r := &refusingKeys{Port: cfg.Store.Credentials, keys: []string{"basic_information.configuration_version", "bridged_configuration_version."}}
+		r := &refusingKeys{Port: storeOf(cfg.Store).Credentials, keys: []string{"basic_information.configuration_version", "bridged_configuration_version."}}
 		r.refuse.Store(true)
-		cfg.Store.Credentials = r
+		cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = r })
 	}
 	run := startRun(t, db, p, refuse, light(t, "light", &p), thermostat(t, "thermo", true, &p))
 	served := rootVersion(t, run.n)
@@ -139,9 +139,9 @@ func TestSurfaceUnreadIsNotAFirstAssembly(t *testing.T) {
 
 	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
 	unread := func(cfg *node.Config) {
-		r := &refusingKeys{Port: cfg.Store.Credentials, keys: []string{"bridged_surface_digest.thermo"}}
+		r := &refusingKeys{Port: storeOf(cfg.Store).Credentials, keys: []string{"bridged_surface_digest.thermo"}}
 		r.refuseRead.Store(true)
-		cfg.Store.Credentials = r
+		cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = r })
 	}
 	startRun(t, db, p, unread, light(t, "light", &p), thermostat(t, "thermo", true, &p)).stop(t)
 

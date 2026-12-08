@@ -16,7 +16,6 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
-	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -180,7 +179,7 @@ const (
 )
 
 // buildICDManagement builds the root's ICD Management server of cfg.ICD.
-func buildICDManagement(cfg *Config, st store.Port, logger *slog.Logger) (*mattercore.ICDManagement, error) {
+func buildICDManagement(cfg *Config, st StorePort, logger *slog.Logger) (*ICDManagementServer, error) {
 	cc, err := cfg.ICD.coreConfig()
 	if err != nil {
 		return nil, err
@@ -258,7 +257,7 @@ func (n *Node) reannounceFabrics(ctx context.Context) {
 // mode ([Config].ICD). Every method is safe for concurrent use.
 type ICD struct {
 	n   *Node
-	srv *mattercore.ICDManagement
+	srv *ICDManagementServer
 }
 
 // ICD returns the node's ICD handle; nil for a node that is no ICD.

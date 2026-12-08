@@ -8,10 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/datatype"
 
-	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
@@ -49,7 +51,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	kit := func(key string) (*device.JointFabricAdministrator, *jointfabric.Administrator) {
-		jfa, err := device.NewJointFabricAdministrator(device.Options{StableKey: endpoint.StringKey(key), Name: key},
+		jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
 			dsdef.Declare{Sync: nopSync{}}, jfadef.Declare{AdministratorPort: newKeyPort(t), TrustAnchors: selfAnchored{}})
 		if err != nil {
 			t.Fatal(err)
@@ -76,7 +78,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 		t.Fatalf("commission the target: %v", err)
 	}
 	if err := site.Eventually(ctx, "the announcer's administrator fabric", func() bool {
-		idx, _ := announcerAdmin.MatterRead(jfadef.AttrAdministratorFabricIndex)
+		idx, _ := announcerAdmin.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), jfadef.AttrAdministratorFabricIndex)
 		i, ok := idx.(datatype.FabricIndex)
 		return ok && i != 0
 	}); err != nil {
@@ -103,7 +105,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 		t.Helper()
 		var status im.StatusCode
 		err := site.Run(ctx, func(ctx context.Context) error {
-			p, err := announcer.Node().Peers().For(handshake.PeerAddress{FabricIndex: 1, NodeID: pairT.Address.NodeID})
+			p, err := announcer.Node().Peers().For(exchange.PeerAddress{FabricIndex: 1, NodeID: pairT.Address.NodeID})
 			if err != nil {
 				return err
 			}

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 type sink struct {
@@ -119,24 +120,24 @@ func TestServerRead(t *testing.T) {
 		hepa.AttrChangeIndication: uint8(hepa.ChangeIndicationCritical),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(id); !ok || got != w {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {
 			t.Errorf("read 0x%04X = %#v (%v), want %#v", id, got, ok, w)
 		}
 	}
 	if v, ok := srv.Value(hepa.AttrCondition); !ok || v != uint8(40) {
 		t.Errorf("stored Condition %#v", v)
 	}
-	if l, ok := srv.MatterRead(hepa.AttrReplacementProductList); !ok || !slices.Equal(l.(spec.List[hepa.ReplacementProductStruct]), products) {
+	if l, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrReplacementProductList); !ok || !slices.Equal(l.(spec.List[hepa.ReplacementProductStruct]), products) {
 		t.Errorf("ReplacementProductList %#v", l)
 	}
-	if v, ok := srv.MatterRead(hepa.AttrLastChangedTime); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); !ok || v != nil {
 		t.Errorf("LastChangedTime starts at its model default, null; got %#v (%v)", v, ok)
 	}
-	if v, ok := srv.MatterRead(hepa.AttrInPlaceIndicator); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrInPlaceIndicator); ok {
 		t.Errorf("an attribute not served is absent, got %#v", v)
 	}
-	if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1, 2, 4, 5}) {
-		t.Errorf("attributes %v", srv.MatterAttributes())
+	if !slices.Equal(srv.MatterDescribe().Attributes, []datatype.AttributeID{0, 1, 2, 4, 5}) {
+		t.Errorf("attributes %v", srv.MatterDescribe().Attributes)
 	}
 }
 
@@ -146,26 +147,25 @@ func TestServerWrite(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	var seen [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids) })
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	v0 := srv.MatterDataVersion()
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000)); err != nil {
 		t.Fatal(err)
 	}
 	v1 := srv.MatterDataVersion()
-	if got, _ := srv.MatterRead(hepa.AttrLastChangedTime); got != uint32(1000) || v1 == v0 {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); got != uint32(1000) || v1 == v0 {
 		t.Errorf("after write: %#v, version %d → %d", got, v0, v1)
 	}
 	if len(seen) != 1 || !slices.Equal(seen[0], []datatype.AttributeID{hepa.AttrLastChangedTime}) {
 		t.Errorf("notified %v", seen)
 	}
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err != nil || srv.MatterDataVersion() != v1 || len(seen) != 1 {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); err != nil || srv.MatterDataVersion() != v1 || len(seen) != 1 {
 		t.Errorf("an equal write changes nothing: %v, %d notifications", err, len(seen))
 	}
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := srv.MatterRead(hepa.AttrLastChangedTime); !ok || got != nil {
+	if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); !ok || got != nil {
 		t.Errorf("null write: %#v %v", got, ok)
 	}
 	if !slices.Equal(sk.writes, []any{uint32(1000), nil}) { // the equal write reaches no Sink
@@ -173,10 +173,10 @@ func TestServerWrite(t *testing.T) {
 	}
 
 	sk.err = errors.New("flash")
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, sk.err) {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, sk.err) {
 		t.Errorf("sink refusal: %v", err)
 	}
-	if got, _ := srv.MatterRead(hepa.AttrLastChangedTime); got != nil {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime); got != nil {
 		t.Errorf("a refused write is stored: %#v", got)
 	}
 	for _, c := range []struct {
@@ -189,7 +189,7 @@ func TestServerWrite(t *testing.T) {
 		{hepa.AttrCondition, uint8(1), im.StatusUnsupportedWrite},
 		{hepa.AttrInPlaceIndicator, true, im.StatusUnsupportedAttribute},
 	} {
-		if err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
+		if _, err := srv.MatterWrite(ctx, c.attr, c.value); statusOf(err) != c.status {
 			t.Errorf("write 0x%04X = %v: %v", c.attr, c.value, err)
 		}
 	}
@@ -207,14 +207,14 @@ func TestServerSet(t *testing.T) {
 	if err := srv.Set(hepa.AttrCondition, 30); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(hepa.AttrCondition); got != uint8(30) || srv.MatterDataVersion() == v0 {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); got != uint8(30) || srv.MatterDataVersion() == v0 {
 		t.Errorf("after Set: %#v", got)
 	}
 	v1 := srv.MatterDataVersion()
 	if err := srv.Set(hepa.AttrCondition, uint8(30)); err != nil || srv.MatterDataVersion() != v1 {
 		t.Errorf("an equal value changes nothing: %v", err)
 	}
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{
+	if err := srv.SetAttributes(specbase.Values{
 		hepa.AttrChangeIndication: hepa.ChangeIndicationOk,
 		hepa.AttrCondition:        uint8(100),
 		hepa.AttrLastChangedTime:  uint32(3),
@@ -246,10 +246,10 @@ func TestServerSet(t *testing.T) {
 		}
 	}
 	// A refused value in a batch stores none of the batch.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(1), hepa.AttrChangeIndication: uint8(9)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("batch: %v", err)
 	}
-	if got, _ := srv.MatterRead(hepa.AttrCondition); got != uint8(100) || len(seen) != 2 {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); got != uint8(100) || len(seen) != 2 {
 		t.Errorf("a refused batch changed Condition to %#v", got)
 	}
 }
@@ -271,7 +271,7 @@ func TestServerSetPeers(t *testing.T) {
 	if err := srv.Set(temperaturemeasurement.AttrMeasuredValue, 2150); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := srv.MatterRead(temperaturemeasurement.AttrMeasuredValue); got != int16(2150) {
+	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), temperaturemeasurement.AttrMeasuredValue); got != int16(2150) {
 		t.Errorf("MeasuredValue %#v", got)
 	}
 	if err := srv.Set(temperaturemeasurement.AttrMeasuredValue, int64(4001)); !errors.Is(err, specserver.ErrInvalidValue) {
@@ -285,7 +285,7 @@ func TestServerSetPeers(t *testing.T) {
 func TestServerInvoke(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, nil); statusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("accepted, no handler: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestServerInvoke(t *testing.T) {
 	if resp, err := srv.MatterInvoke(ctx, hepa.CmdResetCondition, hepa.ResetConditionRequest{}); err != nil || resp != nil {
 		t.Fatalf("ResetCondition: %v %v", resp, err)
 	}
-	if v, _ := srv.MatterRead(hepa.AttrCondition); got != (hepa.ResetConditionRequest{}) || v != uint8(100) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); got != (hepa.ResetConditionRequest{}) || v != uint8(100) {
 		t.Errorf("handler saw %#v; Condition %#v", got, v)
 	}
 	srv.Handle(0x01, func(context.Context, any) (any, error) { return "never", nil })
@@ -359,13 +359,13 @@ func TestServerEvents(t *testing.T) {
 	srv.Handle(smokecoalarm.CmdSelfTestRequest, func(context.Context, any) (any, error) {
 		return nil, srv.Set(smokecoalarm.AttrTestInProgress, true)
 	})
-	if _, err := srv.MatterInvoke(context.Background(), smokecoalarm.CmdSelfTestRequest, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), smokecoalarm.CmdSelfTestRequest, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := srv.MatterRead(smokecoalarm.AttrTestInProgress); v != true {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), smokecoalarm.AttrTestInProgress); v != true {
 		t.Errorf("TestInProgress %#v", v)
 	}
-	if !slices.Equal(srv.MatterEvents(), []datatype.EventID{0, 2, 3, 4, 5, 10}) {
-		t.Errorf("EventList %v", srv.MatterEvents())
+	if !slices.Equal(srv.MatterDescribe().Events, []datatype.EventID{0, 2, 3, 4, 5, 10}) {
+		t.Errorf("EventList %v", srv.MatterDescribe().Events)
 	}
 }

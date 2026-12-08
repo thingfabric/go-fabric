@@ -41,8 +41,7 @@ func TestTypedOnOffServer(t *testing.T) {
 	sink := &recSink{}
 	srv := lightingServer(t, sink)
 	s := onoffdef.Wrap(srv)
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var changed [][]datatype.AttributeID
 	defer s.OnChanged(func(_ onoffdef.State, change contract.Change) {
 		ids := change.Attributes
@@ -101,7 +100,7 @@ func TestTypedOnOffServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := s.Get().OnTime
-	if err := srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(200)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(200)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
 	if s.Get().OnTime != before {
@@ -127,7 +126,7 @@ func TestHandleRefusesAnUnacceptedCommand(t *testing.T) {
 func TestOnWithTimedOffTakesAPointer(t *testing.T) {
 	t.Parallel()
 	srv := lightingServer(t, nil)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdOnWithTimedOff, &onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 		t.Fatal(err)
 	}

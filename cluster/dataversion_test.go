@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestDataVersionTracker_StartNonZero verifies that a freshly-initialised
@@ -18,7 +18,7 @@ import (
 func TestDataVersionTracker_StartNonZero(t *testing.T) {
 	t.Parallel()
 
-	var dv cluster.DataVersionTracker
+	var dv contract.DataVersionTracker
 	got := dv.Current()
 	if got == 0 {
 		t.Errorf("DataVersionTracker.Current: initial = 0, want non-zero (Matter §10.6.5)")
@@ -34,7 +34,7 @@ func TestDataVersionTracker_DistinctInitialAcrossInstances(t *testing.T) {
 
 	seen := make(map[uint32]struct{}, 100)
 	for range 100 {
-		var dv cluster.DataVersionTracker
+		var dv contract.DataVersionTracker
 		seen[uint32(dv.Current())] = struct{}{}
 	}
 	if len(seen) < 90 {
@@ -49,7 +49,7 @@ func TestDataVersionTracker_DistinctInitialAcrossInstances(t *testing.T) {
 func TestDataVersionTracker_BumpIsMonotonic(t *testing.T) {
 	t.Parallel()
 
-	var dv cluster.DataVersionTracker
+	var dv contract.DataVersionTracker
 	start := dv.Current()
 
 	v1 := dv.Bump()
@@ -77,7 +77,7 @@ func TestDataVersionTracker_ConcurrentBumps(t *testing.T) {
 	t.Parallel()
 
 	const n = 1000
-	var dv cluster.DataVersionTracker
+	var dv contract.DataVersionTracker
 	start := dv.Current()
 	var wg sync.WaitGroup
 	wg.Add(n)

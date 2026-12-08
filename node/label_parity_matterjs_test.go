@@ -78,7 +78,7 @@ func newLabelPair(t *testing.T, decl device.Declaration) *labelPair {
 
 func (lp *labelPair) newLight(t *testing.T, decl device.Declaration) *device.OnOffLight {
 	t.Helper()
-	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"}, decl)
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("ep1"), Name: "ep1"}, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func (lp *labelPair) path(cluster datatype.ClusterID) im.ConcreteAttributePath {
 func (lp *labelPair) write(t *testing.T, cluster datatype.ClusterID, value spec.Encodable, chunkLists bool) interaction.WriteStatuses {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, lp.pair)
+	ia, err := fabrictestseam.PairOf(lp.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

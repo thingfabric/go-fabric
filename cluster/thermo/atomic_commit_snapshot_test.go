@@ -56,7 +56,7 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 	<-store.entered
 	// The same peer, while the commit saves the Presets: a list that
 	// drops the built-in schedule.
-	_ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
+	_, _ = s.MatterWrite(peerContext(), tdef.AttrSchedules, []tdef.ScheduleStruct{scheduleAt(480)})
 	close(store.release)
 	resp := <-done
 	if resp.StatusCode != tdef.StatusSuccess {

@@ -31,10 +31,20 @@ func TestParityMatterJS_FilterServers(t *testing.T) {
 		{carbon.Definition, filter.NewActivatedCarbonFilterMonitoring},
 	} {
 		for features := range hepa.Feature(1 << 3) {
-			for optional := range filter.Optional(1 << 3) {
-				srv, err := d.new(filter.Config{Features: features, Optional: optional, Resetter: &host{}})
+			for mask := range 1 << 3 {
+				cfg := filter.Config{Features: features, Resetter: &host{}}
+				if mask&1 != 0 {
+					cfg.Attributes = append(cfg.Attributes, hepa.AttrInPlaceIndicator)
+				}
+				if mask&2 != 0 {
+					cfg.Attributes = append(cfg.Attributes, hepa.AttrLastChangedTime)
+				}
+				if mask&4 != 0 {
+					cfg.Commands = []datatype.CommandID{hepa.CmdResetCondition}
+				}
+				srv, err := d.new(cfg)
 				if err != nil {
-					t.Fatalf("%s 0b%03b 0b%03b: %v", d.def.Name, features, optional, err)
+					t.Fatalf("%s 0b%03b 0b%03b: %v", d.def.Name, features, mask, err)
 				}
 				spectest.CheckServer(t, srv, d.def, uint32(features))
 			}

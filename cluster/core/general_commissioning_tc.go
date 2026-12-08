@@ -263,12 +263,12 @@ func (g *GeneralCommissioning) revertTermsLocked() bool {
 	return true
 }
 
-// LastFabricRemoved resets the terms-and-conditions acceptance once the
+// lastFabricRemoved resets the terms-and-conditions acceptance once the
 // node's last fabric is gone — "the device SHALL delete all Matter
 // related data on the node which was created since it was commissioned"
 // (OnFabricRemoved :357-374, ResetAcceptance :234-240). The node calls it
 // after the fabric's removal; it is a no-op without the feature.
-func (g *GeneralCommissioning) LastFabricRemoved(ctx context.Context) error {
+func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	g.mu.Lock()
 	if g.tc == nil || (g.tcCommitted == nil && g.tcTemporal == nil) {
 		g.mu.Unlock()
@@ -292,11 +292,11 @@ func (g *GeneralCommissioning) LastFabricRemoved(ctx context.Context) error {
 	return nil
 }
 
-// RestoreTermsAcceptance reads the committed acceptance from the server's
+// restoreTermsAcceptance reads the committed acceptance from the server's
 // store ([GeneralCommissioningConfig.Settings]) — what a restart comes back
 // with (DefaultTermsAndConditionsStorageDelegate::Get :63-115). A missing
 // or empty value is no acceptance; a malformed one is an error.
-func (g *GeneralCommissioning) RestoreTermsAcceptance(ctx context.Context) error {
+func (g *GeneralCommissioning) restoreTermsAcceptance(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.tc == nil || g.tcSettings == nil {

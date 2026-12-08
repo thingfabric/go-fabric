@@ -32,7 +32,8 @@ var (
 // checked against the cluster's rules before either is applied. The
 // limits, Step and SupportedTemperatureLevels are the configuration's
 // ([specserver.ErrNotHeld]).
-func (s *TemperatureControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *TemperatureControlServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	var apply []func() error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)

@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -565,7 +564,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 	if err := x.Send(ctx, uint8(mrp.SCOpcodeStatusReport), report.Encode(), exchange.SendOptions{
 		ExpectedProcessingTime: ExpectedCryptoProcessingTime,
 		OnTransmitted: func() {
-			established = exchangeseam.CompleteSecureSessionEstablishment(s, func() { c.handOver(s, fabric) })
+			established = completeSecureSessionEstablishment(s, func() { c.handOver(s, fabric) })
 		},
 	}); err != nil {
 		if !established {
@@ -579,7 +578,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 		return err
 	}
 	c.established(s, fabric, ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: fabric.Identity.FabricIndex, NodeID: peerNodeID},
+		Peer:                  exchange.PeerAddress{FabricIndex: fabric.Identity.FabricIndex, NodeID: peerNodeID},
 		SharedSecret:          responder.ECDHSharedSecret(),
 		ResumptionID:          responder.ResumptionID(),
 		SessionParameters:     s.Parameters(),
@@ -600,15 +599,7 @@ var errClosedBeforeEstablished = fmt.Errorf("%w before its establishment complet
 // newEstablishingSession registers the responder session establishing
 // (CaseServer.ts:177-190, :314-327 at b25ed960, establishing: true).
 func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*exchange.Session, error) {
-	registered, err := exchangeseam.NewEstablishingSecureSession(c.mgr, cfg)
-	if err != nil {
-		return nil, err
-	}
-	s, ok := registered.(*exchange.Session)
-	if !ok {
-		return nil, errors.New("handshake: establishing session of a foreign type")
-	}
-	return s, nil
+	return newEstablishingSecureSession(c.mgr, cfg)
 }
 
 // completeEstablishmentOf ends the establishment of s, refusing a session
@@ -619,7 +610,7 @@ func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*
 // then. Mirrors matter.js CaseServer.ts:367-376 at db91886c
 // (completeEstablishmentOf).
 func (c *CASEServer) completeEstablishmentOf(s *exchange.Session, fabric Fabric) error {
-	if !exchangeseam.CompleteSecureSessionEstablishment(s, func() { c.handOver(s, fabric) }) {
+	if !completeSecureSessionEstablishment(s, func() { c.handOver(s, fabric) }) {
 		return fmt.Errorf("handshake: session %d: %w", s.ID(), errClosedBeforeEstablished)
 	}
 	return nil

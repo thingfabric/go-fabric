@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -22,6 +24,13 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
+
+// openAt is secure/operational's install under a chosen id
+// (internal/sessionseam, form V), asserted once at the test package's
+// initialisation.
+//
+//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
+var openAt = sessionseam.OpenAt.(func(*operational.Manager, datatype.SessionID, bool, datatype.FabricIndex, datatype.NodeID, datatype.NodeID, datatype.SessionID, []uint32, sigma.SessionKeys) (*operational.Entry, error))
 
 func peerLossKeys(t *testing.T) sigma.SessionKeys {
 	t.Helper()
@@ -63,10 +72,10 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 			responderSID = datatype.SessionID(0x0A02)
 			laterSID     = datatype.SessionID(0x0A03)
 		)
-		if _, err := sessionseam.OpenAt(dev.sessions, initiatorSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B01, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, initiatorSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sessionseam.OpenAt(dev.sessions, responderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, responderSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(initiatorSID, peerAddr)
@@ -84,7 +93,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		// Established after the exchange was opened: not what went
 		// unanswered. The bubble's clock orders the two stamps.
 		advance(time.Millisecond)
-		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B03, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0B03, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 
@@ -141,7 +150,7 @@ func TestInitiatedPeerLoss_UnknownExchangeIsNoOp(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		nw := newTestNet()
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
-		if _, err := sessionseam.OpenAt(dev.sessions, 0x0C01, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0D01, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, 0x0C01, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0D01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.handleInitiatedPeerLoss(0x0C01, 0x7777)
@@ -199,7 +208,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		sid  datatype.SessionID
 		peer uint64
 	}{{p.reportSID, resumeCtrlNode}, {p.siblingSID, resumeCtrlNode}, {p.otherSID, 0xD1D1D1D1}} {
-		if _, err := sessionseam.OpenAt(dev.sessions, s.sid, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(s.peer), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
+		if _, err := openAt(dev.sessions, s.sid, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(s.peer), s.sid+0x100, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(s.sid, peerAddr)
@@ -213,7 +222,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		t.Fatal(err)
 	}
 	p.reportSub = sub.ID
-	p.target = subTarget{src: peerAddr, sessionID: p.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: datatype.NodeID(resumeCtrlNode)}
+	p.target = subTarget{src: peerAddr, sessionID: p.reportSID, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}}
 	dev.br.routing.subTargets.Store(sub.ID, p.target)
 	dev.br.mu.RLock()
 	p.outbound = dev.br.outboundReliable

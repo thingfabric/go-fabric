@@ -32,7 +32,7 @@ func TestTagListOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	label := spec.Nullable[string]{Value: "Left"}
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
-	plug, err := device.NewOnOffPlugInUnit(device.Options{
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
 		StableKey: device.StringKey("plug"), Name: "Plug",
 		Tags: []device.SemanticTag{
 			{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label},

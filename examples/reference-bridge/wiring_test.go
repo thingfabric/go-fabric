@@ -24,13 +24,13 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -69,19 +69,30 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	t.Cleanup(cancel)
 
 	const fabric = 1
-	if err := root.GeneralCommissioning.ArmFailSafeFor(ctx, 60, fabric); err != nil {
-		t.Fatalf("ArmFailSafeFor: %v", err)
+	// The fail-safe is armed as a commissioner arms it, by ArmFailSafe
+	// over the fabric's CASE session: its operations are the node's
+	// (mattercore.FailSafeControl), no method of the root's server.
+	arm := func(subject contract.Subject) {
+		t.Helper()
+		raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, subject), gencommdef.CmdArmFailSafe, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
+		if err != nil {
+			t.Fatalf("ArmFailSafe: %v", err)
+		}
+		if resp, ok := raw.(mattercore.ArmFailSafeResponse); !ok || resp.ErrorCode != mattercore.CommissioningErrorOK {
+			t.Fatalf("ArmFailSafe = %#v, want ErrorCode OK", raw)
+		}
 	}
+	arm(contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
 	// The CSR comes from the fabric the window is armed for: a window is
 	// armed for its accessing fabric only (chip FailSafeContext.h:76-79).
 	// CSRRequest signs over the invoking session's attestation challenge,
 	// which the bridge stamps on a real invoke.
-	csrCtx := mattercore.WithInvokeAttestationChallenge(im.WithFabricFilter(ctx, false, fabric), make([]byte, 16))
+	csrCtx := mattercore.WithInvokeAttestationChallenge(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), make([]byte, 16))
 	if _, err := root.OperationalCredentials.MatterInvoke(csrCtx, 0x04, opcredsdef.CsrRequestRequest{CsrNonce: make([]byte, 32)}); err != nil {
 		t.Fatalf("CSRRequest: %v", err)
 	}
 
-	raw, err := root.GeneralCommissioning.MatterInvoke(im.WithFabricFilter(ctx, false, fabric), 0x04, nil)
+	raw, err := root.GeneralCommissioning.MatterInvoke(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric}), 0x04, nil)
 	if err != nil {
 		t.Fatalf("CommissioningComplete: %v", err)
 	}
@@ -89,26 +100,25 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 		t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 	}
 
-	// The arm a later Pake3 makes on its own (the PASE auto-arm). From the
-	// disarmed state it starts a new fail-safe context as an ArmFailSafe
-	// does: the node's SetOnFailSafeStarting hook (PrepareFreshFailSafe)
-	// runs before the arm is recorded and drops what an earlier attempt
-	// left pending.
-	if err := root.GeneralCommissioning.ArmOnPaseSession(ctx, 1); err != nil {
-		t.Fatalf("the PASE arm: %v", err)
-	}
+	// The next commissioner's arm over its PASE session. From the
+	// disarmed state it starts a new fail-safe context: the node's role
+	// (FailSafeStarting, PrepareFreshFailSafe) runs before the arm is
+	// recorded and drops what an earlier attempt left pending.
+	arm(contract.Subject{AuthMode: contract.AuthModePASE})
 
 	// A root for the new context, so that AddNOC's root check passes and
 	// its CSR check is the one that answers.
+	// The root and the NOC come over the PASE session that armed.
+	pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
 	authority, err := ca.New(ca.Config{})
 	if err != nil {
 		t.Fatalf("ca.New: %v", err)
 	}
-	if _, err := root.OperationalCredentials.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
+	if _, err := root.OperationalCredentials.MatterInvoke(pase, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: authority.RootCert()}); err != nil {
 		t.Fatalf("AddTrustedRootCertificate: %v", err)
 	}
 
-	raw, err = root.OperationalCredentials.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
+	raw, err = root.OperationalCredentials.MatterInvoke(pase, 0x06, opcredsdef.AddNocRequest{NocValue: []byte{0x15}, IpkValue: make([]byte, 16), AdminVendorId: 0xFFF1})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)
 	}
@@ -118,8 +128,8 @@ func TestCommissioningCompleteClearsThePendingCredentialState(t *testing.T) {
 	}
 	if resp.StatusCode != mattercore.NOCStatusMissingCsr {
 		t.Fatalf("AddNOC after CommissioningComplete = status %d (%q), want MissingCsr (%d): the finished "+
-			"commissioning's CSR survived Complete and the next fail-safe's start — neither SetFailSafeCommit "+
-			"(CommitFailSafe) nor SetOnFailSafeStarting (PrepareFreshFailSafe) dropped the pending state",
+			"commissioning's CSR survived Complete and the next fail-safe's start — neither the role's commit "+
+			"(CommitFailSafe) nor its start (PrepareFreshFailSafe) dropped the pending state",
 			resp.StatusCode, resp.DebugText, mattercore.NOCStatusMissingCsr)
 	}
 }
@@ -169,10 +179,10 @@ func partsList(t *testing.T, ep *endpoint.Endpoint) []datatype.EndpointNumber {
 		t.Fatal("endpoint is not in the topology")
 	}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		if srv == nil || srv.MatterClusterID() != 0x001D {
+		if srv == nil || srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
-		raw, ok := srv.MatterRead(0x0003)
+		raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 		if !ok {
 			t.Fatalf("endpoint %d: Descriptor.PartsList unreadable", ep.ID)
 		}
@@ -197,9 +207,9 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 	servers, _ := testRootClusters(t)
 	features := map[uint32]uint32{}
 	for _, srv := range servers {
-		if v, ok := srv.MatterRead(0xFFFC); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); ok {
 			if fm, isU32 := v.(uint32); isU32 {
-				features[uint32(srv.MatterClusterID())] = fm
+				features[uint32(srv.MatterDescribe().ID)] = fm
 			}
 		}
 	}
@@ -210,10 +220,10 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 		t.Errorf("AccessControl FeatureMap = %#x, want Extension|Auxiliary 0x5", fm)
 	}
 	for _, srv := range servers {
-		if srv.MatterClusterID() != 0x001D {
+		if srv.MatterDescribe().ID != 0x001D {
 			continue
 		}
-		raw, _ := srv.MatterRead(0x0001)
+		raw, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 		if list, _ := raw.([]datatype.ClusterID); !slices.Contains(list, mattercore.GroupcastClusterID) {
 			t.Errorf("root ServerList %v does not name Groupcast", list)
 		}
@@ -225,7 +235,7 @@ func TestRootMountsGroupcastWithTheAuxiliaryACL(t *testing.T) {
 // keeps WindowCovering state non-volatile; TC-WNCV-4.5).
 func TestBlindPositionSurvivesARestart(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "reference-bridge.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +260,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	}
 	deadline := time.After(20 * time.Second)
 	for {
-		if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); v == uint16(9000) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths); v == uint16(9000) {
 			break
 		}
 		select {
@@ -265,7 +275,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := secondDevice.Server(wcdef.ClusterID).MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(9000) {
+	if v, _ := secondDevice.Server(wcdef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(9000) {
 		t.Fatalf("restarted blind at %v, want 9000", v)
 	}
 }

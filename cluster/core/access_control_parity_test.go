@@ -39,7 +39,7 @@ func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	const wantID datatype.ClusterID = 0x001F
-	if got := ac.MatterClusterID(); got != wantID {
+	if got := ac.MatterDescribe().ID; got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
 }
@@ -53,7 +53,7 @@ func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 func TestParityMatterJS_AccessControl_ClusterRevision3(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0xFFFD) // ClusterRevision
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD) // ClusterRevision
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -77,13 +77,13 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 			{FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: []uint64{1}},
 		},
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0000)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	v, ok := ac.MatterRead(ctx, 0x0000)
 	if !ok {
 		t.Fatal("ACL (0x0000): ok=false — attribute must be present")
 	}
@@ -110,13 +110,13 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 			{FabricIndex: 2, Privilege: 5, AuthMode: 2, Subjects: []uint64{0x2222}},
 		},
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	// Fabric 2 CASE context — must only see fabric-2 entries.
-	ctx2 := im.WithFabricFilter(context.Background(), true, 2)
-	v, ok := ac.MatterReadFiltered(ctx2, 0x0000)
+	ctx2 := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+	v, ok := ac.MatterRead(ctx2, 0x0000)
 	if !ok {
 		t.Fatal("ACL fabric-filtered read: ok=false")
 	}
@@ -139,8 +139,8 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 func TestParityMatterJS_AccessControl_ExtensionAttributePresent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	v, ok := ac.MatterReadFiltered(ctx, 0x0001)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	v, ok := ac.MatterRead(ctx, 0x0001)
 	if !ok {
 		t.Fatal("Extension (0x0001): ok=false — attribute must be present")
 	}
@@ -167,7 +167,7 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 		{0x0004, "AccessControlEntriesPerFabric"},
 	}
 	for _, tc := range cases {
-		v, ok := ac.MatterRead(tc.id)
+		v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.id)
 		if !ok {
 			t.Errorf("%s (0x%04X): ok=false — mandatory capacity attribute missing", tc.name, tc.id)
 			continue
@@ -199,7 +199,7 @@ func TestParityMatterJS_AccessControl_CapacityAttributes(t *testing.T) {
 func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0xFFFC) // FeatureMap
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // FeatureMap
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -229,7 +229,7 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	}}
 	// matter.js answers ConstraintError ("AuthMode for ACL must not be
 	// PASE", AccessControlServer.ts:200-201).
-	if err := ac.MatterWrite(context.Background(), 0x0000, paseEntry); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, paseEntry); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("MatterWrite with PASE AuthMode: %v (status %v), want CONSTRAINT_ERROR — PASE is forbidden per matter.js", err, statusOf(err))
 	}
 }
@@ -252,7 +252,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 	}}
 	// matter.js answers ConstraintError ("Group ACLs must not have
 	// Administer privilege", AccessControlServer.ts:221-226).
-	if err := ac.MatterWrite(context.Background(), 0x0000, badEntry); statusOf(err) != im.StatusConstraintError {
+	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, badEntry); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("MatterWrite Administer+Group: %v (status %v), want CONSTRAINT_ERROR — matter.js forbids this combination", err, statusOf(err))
 	}
 }
@@ -311,7 +311,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
-		if _, err := ac.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil); !errors.Is(err, im.ErrUnsupportedCommand) || statusOf(err) != im.StatusUnsupportedCommand {
+		if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.CommandID(cmdID), nil); !errors.Is(err, im.ErrUnsupportedCommand) || statusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): %v (status %v), want UNSUPPORTED_COMMAND — AccessControl has no commands", cmdID, err, statusOf(err))
 		}
 	}
@@ -326,7 +326,7 @@ func TestParityMatterJS_AccessControl_InvokeAlwaysErrors(t *testing.T) {
 func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0x0002)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("SubjectsPerAccessControlEntry: ok=false")
 	}
@@ -342,7 +342,7 @@ func TestParityMatterJS_AccessControl_MaxSubjectsFloor4(t *testing.T) {
 func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0x0003)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("TargetsPerAccessControlEntry: ok=false")
 	}
@@ -359,7 +359,7 @@ func TestParityMatterJS_AccessControl_MaxTargetsFloor4(t *testing.T) {
 func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	v, ok := ac.MatterRead(0x0004)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if !ok {
 		t.Fatal("AccessControlEntriesPerFabric: ok=false")
 	}
@@ -369,10 +369,10 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 }
 
 // TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents pins
-// MatterEvents() returning both the AccessControlEntryChanged (0x0000)
+// The description's Events() returning both the AccessControlEntryChanged (0x0000)
 // and AccessControlExtensionChanged (0x0001) event IDs. The
 // ExtensionChanged event is required for clusters that advertise the EXTS
-// feature; go-fabric must list both in MatterEvents() so that the
+// feature; go-fabric must list both in the description's Events() so that the
 // dispatcher's EventList attribute synthesis (0xFFFA) is accurate.
 // Apple Home and chip-tool both enforce that EventList is a superset of
 // the events the cluster may emit.
@@ -384,7 +384,7 @@ func TestParityMatterJS_AccessControl_MaxEntriesFloor4(t *testing.T) {
 func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	events := ac.MatterEvents()
+	events := ac.MatterDescribe().Events
 	want := map[uint32]string{
 		0x0000: "AccessControlEntryChanged",
 		0x0001: "AccessControlExtensionChanged",
@@ -395,10 +395,10 @@ func TestParityMatterJS_AccessControl_MatterEventsContainsBothEvents(t *testing.
 	}
 	for id, name := range want {
 		if !got[id] {
-			t.Errorf("MatterEvents() missing %s (0x%04X) — access-control.element.ts events section", name, id)
+			t.Errorf("description Events missing %s (0x%04X) — access-control.element.ts events section", name, id)
 		}
 	}
 	if len(events) < 2 {
-		t.Errorf("MatterEvents() len=%d, want ≥ 2 (EntryChanged + ExtensionChanged)", len(events))
+		t.Errorf("description Events len=%d, want ≥ 2 (EntryChanged + ExtensionChanged)", len(events))
 	}
 }

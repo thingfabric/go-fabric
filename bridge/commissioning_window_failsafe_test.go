@@ -7,22 +7,22 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // windowOverGC is a window wired to a GeneralCommissioning server as the
 // node wires them (node/commissioning.go).
 func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommissioning) {
 	t.Helper()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := bridge.NewCommissioningWindow()
-	w.SetFailSafeExpirer(gc)
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w.SetFailSafeExpirerForTest(gcRole.Control())
 	return w, gc
 }
 
@@ -53,8 +53,8 @@ func TestCommissioningWindow_RevokeExpiresOnlyThePASEFailSafe(t *testing.T) {
 		ctx         context.Context
 		wantExpired bool
 	}{
-		{"armed over PASE", im.WithAuthModePASE(context.Background()), true},
-		{"armed over CASE", im.WithFabricFilter(context.Background(), true, 2), false},
+		{"armed over PASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), true},
+		{"armed over CASE", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

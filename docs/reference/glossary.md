@@ -387,7 +387,7 @@ version adds and never removes. See
 **Diagnostic events / trace** — A bounded, in-memory ring of the moments
 that explain a failed pairing or a quiet controller (handshakes, sessions,
 discovery, reachability, ICD, OTA), newest first; not persisted. In
-go-fabric: `diag.Event`, `Node.DiagnosticEvents`,
+go-fabric: `diagevent.Event`, `Node.DiagnosticEvents`,
 `Controller.DiagnosticEvents`
 ([Observability](../guides/observability.md#the-diagnostic-trace)).
 

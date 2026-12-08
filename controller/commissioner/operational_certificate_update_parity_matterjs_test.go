@@ -47,6 +47,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
@@ -225,7 +227,7 @@ func (p *ocuPair) dev() *node.Node { return p.pair.Device.Node() }
 // peer is the controller's peer of the device.
 func (p *ocuPair) peer() *peer.Peer {
 	p.t.Helper()
-	pr := fabrictestseam.Peers(p.pair.Controller).Get(*p.node.Record().PeerAddress)
+	pr := fabrictestseam.ControllerOf(p.pair.Controller).Peers().Get(*p.node.Record().PeerAddress)
 	if pr == nil {
 		p.t.Fatal("no peer")
 	}
@@ -270,14 +272,14 @@ func (p *ocuPair) gc() *mattercore.GeneralCommissioning { return p.dev().Root().
 func (p *ocuPair) armed() bool { return p.gc().FailSafeArmed() }
 
 func (p *ocuPair) breadcrumb() uint64 {
-	v, _ := p.gc().MatterRead(gencomm.AttrBreadcrumb)
+	v, _ := p.gc().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb)
 	b, _ := v.(uint64)
 	return b
 }
 
 func (p *ocuPair) setBreadcrumb(v uint64) {
 	p.t.Helper()
-	if err := p.gc().MatterWrite(context.Background(), gencomm.AttrBreadcrumb, v); err != nil {
+	if _, err := p.gc().MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), gencomm.AttrBreadcrumb, v); err != nil {
 		p.t.Fatal(err)
 	}
 }
@@ -285,7 +287,7 @@ func (p *ocuPair) setBreadcrumb(v uint64) {
 // expireFailsafe ends the device's fail-safe as an expiry does: the
 // device rolls back the pending NOC.
 func (p *ocuPair) expireFailsafe(ctx context.Context) {
-	ctx = im.WithFabricFilter(ctx, true, p.fabricIndex())
+	ctx = contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: p.fabricIndex(), FabricFiltered: true})
 	if _, err := p.gc().MatterInvoke(ctx, gencomm.CmdArmFailSafe, gencomm.ArmFailSafeRequest{}); err != nil {
 		p.t.Error(err)
 	}

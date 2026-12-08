@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -52,8 +53,8 @@ func (o otaConsents) Load(ctx context.Context) ([]softwareupdate.StoredConsent, 
 	out := make([]softwareupdate.StoredConsent, 0, len(recs))
 	for _, r := range recs {
 		out = append(out, softwareupdate.StoredConsent{
-			Peer: softwareupdate.Peer{FabricIndex: r.FabricIndex, NodeID: r.NodeID},
-			Target: softwareupdate.Target{
+			Peer: client.PeerAddress{FabricIndex: r.FabricIndex, NodeID: r.NodeID},
+			Target: OTATarget{
 				VendorID: r.VendorID, ProductID: r.ProductID, TargetSoftwareVersion: r.TargetSoftwareVersion,
 				MaxBDXBlockSize: r.MaxBDXBlockSize, BDXAdditionalMrpDelay: r.BDXAdditionalMrpDelay,
 			},

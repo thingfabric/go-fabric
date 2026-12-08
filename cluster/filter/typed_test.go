@@ -49,7 +49,7 @@ func TestTypedFilterServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, nil); err != nil || host != 1 || h.resets != 0 {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, nil); err != nil || host != 1 || h.resets != 0 {
 		t.Errorf("host ResetCondition: %v, host %d, resetter %d", err, host, h.resets)
 	}
 	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
@@ -60,7 +60,7 @@ func TestTypedFilterServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, hepa.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), hepa.AttrLastChangedTime, uint64(1000)); !errors.Is(err, refusal) || len(h.written) != 0 {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint64(1000)); !errors.Is(err, refusal) || len(h.written) != 0 {
 		t.Errorf("a vetoed write: %v, writer saw %v", err, h.written)
 	}
 }

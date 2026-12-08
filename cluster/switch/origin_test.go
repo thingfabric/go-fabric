@@ -36,7 +36,7 @@ func TestSwitchOrigins(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), swdef.AttrCurrentPosition, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), swdef.AttrCurrentPosition, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only CurrentPosition succeeded")
 			}
 		}},

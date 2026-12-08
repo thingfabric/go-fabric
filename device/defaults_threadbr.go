@@ -4,7 +4,6 @@
 package device
 
 import (
-	"context"
 	"fmt"
 
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -38,7 +37,7 @@ func newThreadBorderRouterManagementServer(b defaultBuild) (contract.ClusterServ
 	} {
 		delete(b.initial, id)
 	}
-	return threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{
+	return threadbr.NewManagement(b.ctx, threadbr.ManagementConfig{
 		BorderRouter: d.BorderRouter, Features: tbrmdef.Feature(b.opts.Features),
 		Logger: b.logger,
 	})
@@ -61,7 +60,7 @@ func newThreadNetworkDiagnosticsServer(b defaultBuild) (contract.ClusterServer, 
 		return nil, notServed(fmt.Errorf("%w: 0x%X", threadbr.ErrDiagnosticsFeature, uint32(features)))
 	}
 	clear(b.initial)
-	return threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{
+	return threadbr.NewDiagnostics(b.ctx, threadbr.DiagnosticsConfig{
 		BorderRouter: m.BorderRouter(), Features: features, Logger: b.logger,
 	})
 }

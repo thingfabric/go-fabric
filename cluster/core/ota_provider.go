@@ -370,8 +370,8 @@ func remotePeer(ctx context.Context) (OTAPeer, datatype.SessionID, error) {
 	if !caseauth.IsCASE(ctx) {
 		return OTAPeer{}, 0, otaStatusError{im.StatusUnsupportedAccess, "OTA provider commands need a CASE session"}
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
-	node, _ := im.SubjectFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
+	node := contract.SubjectOf(ctx).NodeID
 	return OTAPeer{FabricIndex: fabric, NodeID: node}, InvokeSessionIDFromContext(ctx), nil
 }
 
@@ -739,12 +739,8 @@ func (p *OTAProvider) MatterHeldFabrics() []datatype.FabricIndex {
 	return slices.Compact(out)
 }
 
-// MatterAcceptedCommands implements contract.ClusterCommandLister.
-func (p *OTAProvider) MatterAcceptedCommands() []datatype.CommandID {
-	return otaProviderInst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements contract.ClusterCommandLister.
-func (p *OTAProvider) MatterGeneratedCommands() []datatype.CommandID {
-	return otaProviderInst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (p *OTAProvider) MatterDescribe() contract.ClusterDescription {
+	d := otaProviderInst.MatterDescribe()
+	return d
 }

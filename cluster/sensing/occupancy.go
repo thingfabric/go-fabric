@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // OccupancyConfig carries the construction parameters of an [Occupancy].
@@ -141,16 +142,13 @@ var errHoldTimeKept = errors.New("sensing: OccupancySensing: HoldTime unchanged"
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Occupancy)(nil)
-	_ contract.ClusterQuiescer                = (*Occupancy)(nil)
-	_ contract.ClusterDataVersion             = (*Occupancy)(nil)
-	_ contract.ClusterAttributeLister         = (*Occupancy)(nil)
-	_ contract.ClusterEventLister             = (*Occupancy)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Occupancy)(nil)
-	_ contract.AttributeChangeNotifier        = (*Occupancy)(nil)
-	_ contract.EventReceiver                  = (*Occupancy)(nil)
-	_ specserver.AttributeSetter              = (*Occupancy)(nil)
-	_ specserver.EventEmitting                = (*Occupancy)(nil)
+	_ contract.ClusterServer           = (*Occupancy)(nil)
+	_ contract.Lifecycle               = (*Occupancy)(nil)
+	_ contract.ClusterDataVersion      = (*Occupancy)(nil)
+	_ contract.AttributeChangeNotifier = (*Occupancy)(nil)
+	_ contract.EventReceiver           = (*Occupancy)(nil)
+	_ specserver.AttributeSetter       = (*Occupancy)(nil)
+	_ specserver.EventEmitting         = (*Occupancy)(nil)
 )
 
 // holdTimeAliases are the deprecated attributes chip reads and writes as
@@ -239,7 +237,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		initial[occdef.AttrHoldTimeLimits] = o.limitsValue()
 		initial[occdef.AttrHoldTime] = o.holdTime
 	}
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("sensing: OccupancySensing: %w", err)
 	}
 	if o.event {
@@ -475,7 +473,8 @@ func (o *Occupancy) publish() {
 // again. A set that finds another goroutine storing — the listener's own
 // among them — leaves its store to that goroutine and returns before it
 // is made.
-func (o *Occupancy) SetAttributes(values map[datatype.AttributeID]any) error {
+func (o *Occupancy) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	rest := maps.Clone(values)
 	var occ *bool
 	if v, ok := rest[occdef.AttrOccupancy]; ok {
@@ -564,37 +563,38 @@ func (o *Occupancy) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 }
 
 // MatterRead resolves an attribute.
-func (o *Occupancy) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return o.srv.MatterRead(attrID)
+func (o *Occupancy) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return o.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite applies a controller's write: HoldTime, or a deprecated
 // delay attribute as HoldTime (OccupancySensingCluster.cpp:170-181).
-func (o *Occupancy) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := o.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Occupancy.MatterWrite], changed when HoldTime moved — decided
+//
+// It names the written attribute when HoldTime moved — decided
 // with the hold time under the server's lock (chip's same-value no-op,
 // OccupancySensingCluster.cpp:212-215) — or the generated server's store
 // changed the value.
-func (o *Occupancy) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (o *Occupancy) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	written := attrID
 	if slices.Contains(holdTimeAliases, attrID) && o.Serves(attrID) {
 		attrID = occdef.AttrHoldTime
 	}
 	// The Sink queues the HoldTime store with its decision
 	// (errHoldTimeQueued) or keeps the hold time held (errHoldTimeKept);
 	// the generated server's checks run before it.
-	changed, err := o.srv.MatterWriteChanged(ctx, attrID, value)
+	changed, err := o.srv.MatterWrite(ctx, attrID, value)
 	switch {
 	case errors.Is(err, errHoldTimeQueued):
-		return true, nil
+		changed, err = []datatype.AttributeID{attrID}, nil
 	case errors.Is(err, errHoldTimeKept):
-		return false, nil
+		return nil, nil
 	}
-	return changed, err
+	if err != nil || len(changed) == 0 || written == attrID {
+		return changed, err
+	}
+	// A write of a deprecated delay attribute moves HoldTime and the
+	// attribute written, which reads HoldTime.
+	return append(changed, written), nil
 }
 
 // MatterInvoke answers every command: the cluster has none.
@@ -616,17 +616,22 @@ func (o *Occupancy) SetEndpoint(endpoint datatype.EndpointNumber) {
 	o.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 }
 
-// Close stops the hold timer; it is [Occupancy.MatterQuiesce].
-func (o *Occupancy) Close() { o.MatterQuiesce() }
+// Close stops the hold timer; it is [Occupancy.MatterClose].
+func (o *Occupancy) Close() { _ = o.MatterClose(context.Background()) }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops, and it cancels the hold
 // timer, so Occupancy does not change after the bridge let the server go.
 // Mirrors connectedhomeip
 // src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp:127-134
 // at 6170af84 (Shutdown: CancelTimer).
-func (o *Occupancy) MatterQuiesce() {
+func (o *Occupancy) MatterClose(ctx context.Context) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.stopLocked()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Occupancy arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Occupancy) MatterStart(context.Context) error { return nil }

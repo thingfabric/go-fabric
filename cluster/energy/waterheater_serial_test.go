@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/energy"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 )
@@ -55,7 +57,7 @@ func TestWaterHeaterBoostAndCancelAreSerialised(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ctx := context.Background()
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		if _, err := srv2.MatterInvoke(ctx, whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 5}}); err != nil {
 			t.Fatal(err)
 		}

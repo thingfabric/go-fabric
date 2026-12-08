@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -43,9 +46,9 @@ type otaRig struct {
 	statuses []mattercore.OTAUpdateStatus
 	// logs are the messages the controller logged.
 	logs     []string
-	done     []softwareupdate.Peer
-	failed   []softwareupdate.Peer
-	applying []softwareupdate.Peer
+	done     []exchange.PeerAddress
+	failed   []exchange.PeerAddress
+	applying []exchange.PeerAddress
 	avail    []softwareupdate.SoftwareUpdateInfo
 }
 
@@ -188,7 +191,7 @@ func (r *otaRig) isolate(on bool) {
 	r.site.Net().Filter(func(d fabrictest.Datagram) bool { return d.From.String() != dev && d.To.String() != dev })
 }
 
-func (r *otaRig) peer(t *testing.T) softwareupdate.Peer {
+func (r *otaRig) peer(t *testing.T) exchange.PeerAddress {
 	t.Helper()
 	p, ok := r.n.PeerAddress()
 	if !ok {
@@ -259,7 +262,7 @@ func TestOTAPushFromTheController(t *testing.T) {
 	if !slices.Equal(statuses, wantPushStatuses) {
 		t.Errorf("statuses %v, want %v in this order", statuses, wantPushStatuses)
 	}
-	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := r.dev.Node().Root().BasicInformation.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Errorf("device SoftwareVersion %v, want 2", v)
 	}
 	if q := mgr.QueuedUpdates(); len(q) != 0 {
@@ -283,7 +286,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	applying := make(chan struct{})
 	var once sync.Once
 	r := newOTARig(t, func(o *controller.OTAConfig) {
-		hooksOf(o).OnStatus = func(_ softwareupdate.Peer, s softwareupdate.Status, _ uint32) {
+		hooksOf(o).OnStatus = func(_ exchange.PeerAddress, s mattercore.OTAUpdateStatus, _ uint32) {
 			if s == mattercore.OTAUpdateApplying {
 				once.Do(func() { close(applying) })
 			}
@@ -335,7 +338,7 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 	scripted := false
 	r := newOTARig(t, func(o *controller.OTAConfig) {
 		hooksOf(o).Script.OnExchange = func(x controllerseam.ProviderExchange) { mu.Lock(); exchanges = append(exchanges, x); mu.Unlock() }
-		hooksOf(o).Script.ApplyUpdate = func(softwareupdate.Peer, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
+		hooksOf(o).Script.ApplyUpdate = func(exchange.PeerAddress, provdef.ApplyUpdateRequestRequest) (controllerseam.ApplyUpdateScript, bool) {
 			mu.Lock()
 			defer mu.Unlock()
 			if scripted {

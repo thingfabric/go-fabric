@@ -31,8 +31,8 @@ func (*soilSource) MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct 
 func soilReading(t *testing.T, ep *Endpoint) any {
 	t.Helper()
 	for _, s := range ClusterServers(ep) {
-		if s.MatterClusterID() == soildef.ClusterID {
-			v, _ := s.MatterRead(soildef.AttrSoilMoistureMeasuredValue)
+		if s.MatterDescribe().ID == soildef.ClusterID {
+			v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)
 			return v
 		}
 	}

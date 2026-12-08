@@ -111,7 +111,7 @@ var (
 // store.NewAESGCMSealer, for a host that imports the facade only
 // (decision 551). The key is the host's: generated once (crypto/rand) and
 // kept outside the database (docs/security.md, "Sealing at rest").
-func NewAESGCMSealer(key []byte) (*store.AESGCMSealer, error) {
+func NewAESGCMSealer(key []byte) (*AESGCMSealer, error) {
 	return store.NewAESGCMSealer(key)
 }
 
@@ -257,7 +257,7 @@ type DeviceTypeValidationMode = endpoint.DeviceTypeValidationMode
 // WindowStatus is the AdministratorCommissioning view [WindowSnapshot].Administrator carries ([mattercore.WindowStatusSnapshot]).
 type WindowStatus = mattercore.WindowStatusSnapshot
 
-// AttestationChain is the type of [Attestation].Chain: the DAC, its key and the PAI ([attestation.Chain]).
+// AttestationChain is the type of [AttestationMaterial].Chain: the DAC, its key and the PAI ([attestation.Chain]).
 type AttestationChain = attestation.Chain
 
 // The lower-layer types the advanced seams return, under names the facade

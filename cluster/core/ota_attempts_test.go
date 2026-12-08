@@ -21,7 +21,7 @@ func TestOTAUpdateAttemptsDisallowApply(t *testing.T) {
 	token := []byte{0x01, 0x02, 0x03, 0x04}
 	offered := func(t *testing.T) (*OTAUpdateAttempts, *OTAUpdateAttempt) {
 		t.Helper()
-		s := NewOTAUpdateAttempts(clocktest.New(time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)))
+		s := mustNew(NewOTAUpdateAttempts(OTAUpdateAttemptsConfig{Clock: clocktest.New(time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC))}))
 		a := s.Begin(peer)
 		if err := s.MakeOffer(a, token, 2); err != nil {
 			t.Fatalf("MakeOffer: %v", err)

@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -125,7 +127,7 @@ func TestDoorLockServerLockHardwareParity(t *testing.T) {
 		f := setUpScheduledLock(t, withLockState(lockdef.LockStateLocked), scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		// matter.js's local agent carries no fabric (lock.act, :1506); a Go
 		// request without an Interaction Model context has none either.
-		_, err := f.srv.MatterInvoke(context.Background(), lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
+		_, err := f.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.CmdUnlockDoor, lockdef.UnlockDoorRequest{})
 		var sc im.StatusCodeError
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusUnsupportedAccess {
 			t.Errorf("local unlock: %v, want UNSUPPORTED_ACCESS", err)
@@ -176,7 +178,7 @@ func TestDoorLockServerLockHardwareParity(t *testing.T) {
 	})
 
 	t.Run("refuses a PIN that belongs to no user as a wrong code", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			c.Initial.Credentials = []store.DoorLockCredential{{
 				Type: uint8(lockdef.CredentialTypePin), Index: 2, Data: pin("5555"),
 				CreatorFabricIndex: pairFabric, LastModifiedFabricIndex: pairFabric,
@@ -230,7 +232,7 @@ func TestDoorLockServerLockHardwareParity(t *testing.T) {
 	})
 
 	t.Run("does not relock for a timer an unlock replaced while the relock waited", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			withLockState(lockdef.LockStateLocked)(c)
 			autoRelockTime(5)(c)
 		}, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
@@ -290,7 +292,7 @@ func TestDoorLockServerLockHardwareParity(t *testing.T) {
 	})
 
 	t.Run("relocks through the hardware and keeps the state when it fails", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			withLockState(lockdef.LockStateLocked)(c)
 			autoRelockTime(5)(c)
 		}, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))

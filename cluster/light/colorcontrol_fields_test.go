@@ -8,6 +8,8 @@ import (
 	"maps"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
@@ -143,9 +145,9 @@ func TestColorControlFieldShapes(t *testing.T) {
 			map[uint8]any{0: u(1), 1: u(5), 2: u(0), 3: u(0), 4: u(0), 5: u(0), 6: u(0)},
 		},
 	}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures})
+	srv := mustServer(light.New(light.Config{Features: allColorFeatures}))
 	for _, tc := range cases {
-		if _, err := srv.MatterInvoke(context.Background(), tc.cmd, tc.tagMap); !statusIs(err, im.StatusInvalidCommand) {
+		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, tc.tagMap); !statusIs(err, im.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a tag map handed over: %v, want INVALID_COMMAND", tc.cmd, err)
 		}
 		for _, fields := range []any{tc.typed, tc.ptr, tc.tagMap} {
@@ -194,7 +196,7 @@ func TestColorControlFieldShapes(t *testing.T) {
 // payload uses no options.
 func TestColorControlStopMoveStepWithoutFields(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	srv := mustServer(light.New(light.DefaultConfig()))
 	if _, err := invokeWire(context.Background(), srv, ccdef.CmdStopMoveStep, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -234,10 +236,10 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 		{light.ColorModeHueSaturation, ccdef.CmdStepColor, ccdef.StepColorRequest{StepX: 1}, false},
 	} {
 		start := tc.start
-		srv := light.NewColorControlServer(light.ColorControlServerConfig{
+		srv := mustServer(light.New(light.Config{
 			Features: allColorFeatures, MinMireds: 153, MaxMireds: 370, InitialMireds: 250, InitialColorMode: &start,
 			InitialHue: 100, InitialSaturation: 100,
-		})
+		}))
 		srv.SetColorWriter(&colorSink{err: context.Canceled})
 		_, err := invokeWire(context.Background(), srv, tc.cmd, tc.req)
 		if tc.switches {
@@ -258,13 +260,13 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 	}
 	for _, err := range []error{
 		func() error {
-			_, err := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures}).
-				MatterInvoke(context.Background(), ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 9})
+			_, err := mustServer(light.New(light.Config{Features: allColorFeatures})).
+				MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Direction: 9})
 			return err
 		}(),
 		func() error {
-			_, err := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures}).
-				MatterInvoke(context.Background(), ccdef.CmdStepColor, ccdef.StepColorRequest{})
+			_, err := mustServer(light.New(light.Config{Features: allColorFeatures})).
+				MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.CmdStepColor, ccdef.StepColorRequest{})
 			return err
 		}(),
 	} {

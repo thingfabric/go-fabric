@@ -51,26 +51,26 @@ func TestNewServer_UnimplementedStub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterAcceptedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().AcceptedCommands; len(got) != 0 {
 		t.Fatalf("AcceptedCommandList %v, want empty", got)
 	}
-	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
+	if got := srv.MatterDescribe().GeneratedCommands; len(got) != 0 {
 		t.Fatalf("GeneratedCommandList %v, want empty", got)
 	}
 	if srv.Accepts(provdef.CmdQueryImage) {
 		t.Fatal("an unimplemented command is accepted")
 	}
 	srv.Handle(provdef.CmdQueryImage, noop)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{provdef.CmdQueryImage}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{provdef.CmdQueryImage}) {
 		t.Fatalf("AcceptedCommandList %v after Handle", got)
 	}
-	if got := srv.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{provdef.CmdQueryImageResponse}) {
+	if got := srv.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{provdef.CmdQueryImageResponse}) {
 		t.Fatalf("GeneratedCommandList %v after Handle", got)
 	}
 	for _, id := range []datatype.CommandID{provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
 		srv.Handle(id, noop)
 	}
-	if got := srv.MatterAcceptedCommands(); len(got) != 3 || !srv.Handles(provdef.CmdNotifyUpdateApplied) {
+	if got := srv.MatterDescribe().AcceptedCommands; len(got) != 3 || !srv.Handles(provdef.CmdNotifyUpdateApplied) {
 		t.Fatalf("AcceptedCommandList %v with every handler", got)
 	}
 	// A server without stubs answers the instance's lists.
@@ -80,7 +80,7 @@ func TestNewServer_UnimplementedStub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(full.MatterGeneratedCommands(), full.Elements.MatterGeneratedCommands()) {
+	if !slices.Equal(full.MatterDescribe().GeneratedCommands, full.Elements.MatterDescribe().GeneratedCommands) {
 		t.Fatal("GeneratedCommandList differs from the instance's")
 	}
 }

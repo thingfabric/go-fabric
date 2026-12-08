@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -55,8 +56,8 @@ type IrrigationSystem struct{ *Device }
 // NewIrrigationSystem returns a IrrigationSystem device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type IrrigationSystemID (see [New]).
-func NewIrrigationSystem(opts Options, decls ...Declaration) (*IrrigationSystem, error) {
-	d, err := FromSpec(Spec{Type: IrrigationSystemID, Options: opts, Declarations: decls})
+func NewIrrigationSystem(ctx context.Context, opts Options, decls ...Declaration) (*IrrigationSystem, error) {
+	d, err := FromSpec(ctx, Spec{Type: IrrigationSystemID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

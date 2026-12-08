@@ -4,6 +4,7 @@
 package core_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -19,7 +20,7 @@ import (
 // version an applied update sets.
 func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", HardwareVersion: 3,
 		SoftwareVersion: 1, SoftwareVersionStr: "1", Location: "DE",
 	})
@@ -35,10 +36,10 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	if err := bi.SetSoftwareVersion(2, "2.0"); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := bi.MatterRead(0x0009); v != uint32(2) {
+	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0009); v != uint32(2) {
 		t.Fatalf("SoftwareVersion %v", v)
 	}
-	if v, _ := bi.MatterRead(0x000A); v.(tlv.BoundedString).Value != "2.0" { //nolint:forcetypeassert // BasicInformation answers a BoundedString
+	if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000A); v.(tlv.BoundedString).Value != "2.0" { //nolint:forcetypeassert // BasicInformation answers a BoundedString
 		t.Fatalf("SoftwareVersionString %v", v)
 	}
 	if bi.MatterDataVersion() == before {
@@ -57,7 +58,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 // Datasource.ts:1456-1457, :1476-1481 at db021da0.
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()
-	bi, err := core.NewBasicInformation(core.Config{
+	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionStr: "1",
 	})
 	if err != nil {

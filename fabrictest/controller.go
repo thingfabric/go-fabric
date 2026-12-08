@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller"
@@ -135,7 +136,7 @@ type Controller struct {
 	names    *discovery.Names
 	ca       *ca.CA
 	fabric   *commissioner.Fabric
-	resume   *peer.MemoryResumptionStore
+	resume   *handshake.MemoryResumptionStore
 	set      *peer.Set
 	subs     *interaction.Subscriptions
 	com      *commissioner.Commissioner
@@ -176,7 +177,7 @@ func (s *Site) AddController(opts ControllerOptions) *Controller {
 	if opts.Logger == nil {
 		opts.Logger = s.log
 	}
-	c := &Controller{site: s, index: s.index(), opts: opts, caStore: &ca.MemoryStore{}, resume: &peer.MemoryResumptionStore{}, regStore: &client.MemoryStore{}}
+	c := &Controller{site: s, index: s.index(), opts: opts, caStore: &ca.MemoryStore{}, resume: &handshake.MemoryResumptionStore{}, regStore: &client.MemoryStore{}}
 	c.group = s.newGroup("controller " + strconv.Itoa(c.index))
 	if err := c.start(); err != nil {
 		c.Close()
@@ -579,7 +580,7 @@ type Pair struct {
 	Device     *Device
 	// Address is the device's peer address on the controller's fabric;
 	// zero before commissioning.
-	Address PeerAddress
+	Address client.PeerAddress
 
 	// The pair's transport — the client machinery's peer, interaction and
 	// PASE session — is the module's seam (internal/fabrictestseam), not

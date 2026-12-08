@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/failsafetest"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -28,13 +30,10 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		for _, windowFirst := range []bool{true, false} {
 			b := newStartedBridge(t)
-			gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+			gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 				LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			w := NewCommissioningWindow()
+			w := NewCommissioningWindow(CommissioningWindowConfig{})
 			if windowFirst {
 				b.AttachCommissioningWindow(w)
 				mustAttachRoot(t, b, []contract.ClusterServer{gc})
@@ -50,12 +49,12 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			// moves it onto the new fabric (RearmFailSafeForFabric), over whose
 			// CASE session CommissioningComplete arrives. An arm over CASE
 			// while the window is open is BusyWithOtherAdmin (#4602).
-			pase := im.WithAuthModePASE(im.WithFabricFilter(ctx, false, 0))
+			pase := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModePASE})
 			if r, err := gc.MatterInvoke(pase, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || r.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("ArmFailSafe over PASE: %v %+v", err, r)
 			}
-			gc.SetCurrentFabric(1)
-			fabric := im.WithFabricFilter(ctx, false, 1)
+			gcRole.Control().SetCurrentFabric(1)
+			fabric := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 			resp, err := gc.MatterInvoke(fabric, 0x04, nil)
 			if err != nil || resp.(core.CommissioningCompleteResponse).ErrorCode != core.CommissioningErrorOK {
 				t.Fatalf("CommissioningComplete: %v %+v", err, resp)
@@ -91,7 +90,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 			t.Fatal(err)
 		}
 		attachSpied(b, mgr)
-		w := NewCommissioningWindow()
+		w := NewCommissioningWindow(CommissioningWindowConfig{})
 		b.AttachCommissioningWindow(w)
 		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 			t.Fatal(err)

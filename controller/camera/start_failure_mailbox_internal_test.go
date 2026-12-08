@@ -46,7 +46,7 @@ func TestFailedStartReleasesItsSignals(t *testing.T) {
 				box = sess.box
 			}
 			s.mu.Unlock()
-			s.onSignal(Signal{Kind: controller.CameraSignalICECandidates, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
+			s.onSignal(controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Session: wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}})
 		}
 		return numbering(r)
 	})

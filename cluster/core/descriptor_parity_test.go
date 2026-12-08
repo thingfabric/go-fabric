@@ -17,7 +17,10 @@
 package core_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
@@ -35,12 +38,7 @@ import (
 // DescriptorServerTest.ts:34 (case "properly extends endpoint type").
 func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		[]datatype.ClusterID{0x001D, 0x001E},
-		[]datatype.ClusterID{},
-		[]datatype.EndpointNumber{},
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D, 0x001E}, ClientList: []datatype.ClusterID{}, PartsList: []datatype.EndpointNumber{}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -51,7 +49,7 @@ func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.
 		0x0002: "clientList",
 		0x0003: "partsList",
 	} {
-		_, ok := d.MatterRead(datatype.AttributeID(attrID))
+		_, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID))
 		if !ok {
 			t.Errorf("attribute %s (0x%04X): ok=false — Descriptor defaults must be present", name, attrID)
 		}
@@ -67,14 +65,11 @@ func TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType(t *testing.
 // DescriptorServerTest.ts:51 (case "adds device type automatically if necessary").
 func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -96,14 +91,11 @@ func TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically(t *testing.
 // if unnecessary").
 func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 2, Revision: 2}},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 2, Revision: 2}}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -127,11 +119,7 @@ func TestParityMatterJS_DescriptorServer_DoesNotAddDeviceTypeWhenUnnecessary(t *
 // go-fabric uses SetServerListProvider closure (Bug K fix).
 func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		[]datatype.ClusterID{0x001D}, // initial static: Descriptor only
-		nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -140,7 +128,7 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 	d.SetServerListProvider(func() []datatype.ClusterID {
 		return []datatype.ClusterID{0x001D, 0x0006}
 	})
-	v, ok := d.MatterRead(0x0001)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("serverList: ok=false")
 	}
@@ -167,15 +155,12 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 // The async endpoint hierarchy is collapsed to a synchronous SetPartsList call.
 func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	d.SetPartsList([]datatype.EndpointNumber{2})
-	v, ok := d.MatterRead(0x0003)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("partsList: ok=false")
 	}
@@ -194,21 +179,18 @@ func TestParityMatterJS_DescriptorServer_AddsPartsAutomatically(t *testing.T) {
 // we model the same semantic via SetPartsList([]).
 func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-		nil, nil, []datatype.EndpointNumber{2},
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}}, PartsList: []datatype.EndpointNumber{2}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	// Initial state: [2].
-	v1, ok := d.MatterRead(0x0003)
+	v1, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok || len(v1.([]datatype.EndpointNumber)) != 1 {
 		t.Fatalf("initial partsList = %v, want [2]", v1)
 	}
 	// "Close" the child: clear parts list.
 	d.SetPartsList([]datatype.EndpointNumber{})
-	v2, ok := d.MatterRead(0x0003)
+	v2, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("partsList after clear: ok=false")
 	}
@@ -233,14 +215,11 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 	if !ok {
 		t.Fatal("schema: no revision for device type 0x010C")
 	}
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x010C, Revision: rev}},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x010C, Revision: rev}}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("deviceTypeList: ok=false")
 	}
@@ -270,24 +249,18 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) {
 	t.Parallel()
 	// Root (grandparent) descriptor — knows about parent AND child.
-	root, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
-		nil, nil, []datatype.EndpointNumber{1, 2}, // parent=1, child=2
-	)
+	root, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}}, PartsList: []datatype.EndpointNumber{1, 2}})
 	if err != nil {
 		t.Fatalf("NewDescriptor(root): %v", err)
 	}
 	// Parent descriptor — knows about child only.
-	parent, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}},
-		nil, nil, []datatype.EndpointNumber{2}, // child=2
-	)
+	parent, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, PartsList: []datatype.EndpointNumber{2}})
 	if err != nil {
 		t.Fatalf("NewDescriptor(parent): %v", err)
 	}
 
-	rootParts, _ := root.MatterRead(0x0003)
-	parentParts, _ := parent.MatterRead(0x0003)
+	rootParts, _ := root.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
+	parentParts, _ := parent.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 
 	rootList := rootParts.([]datatype.EndpointNumber)
 	parentList := parentParts.([]datatype.EndpointNumber)
@@ -310,17 +283,14 @@ func TestParityMatterJS_DescriptorServer_PartsListAutoIDHierarchy(t *testing.T) 
 // DescriptorServerTest.ts:268 (case "when additional child is added (auto ID)").
 func TestParityMatterJS_DescriptorServer_PartsListLifecycle_AddAdditionalChild(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}},
-		nil, nil, []datatype.EndpointNumber{2},
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, PartsList: []datatype.EndpointNumber{2}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	// Add second child (endpoint 3).
 	d.SetPartsList([]datatype.EndpointNumber{2, 3})
 
-	v, ok := d.MatterRead(0x0003)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("partsList: ok=false")
 	}
@@ -343,11 +313,11 @@ func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T)
 }
 
 // TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals pins
-// that MatterAttributes() explicitly enumerates FeatureMap (0xFFFC) and
+// that the description's Attributes() explicitly enumerates FeatureMap (0xFFFC) and
 // ClusterRevision (0xFFFD) alongside the four descriptor-specific
 // attributes. This is the regression guard for the wildcard-Subscribe
 // path: Apple Home and chip-tool both perform wildcard Subscribe on the Descriptor
-// cluster; if the global attribute IDs are missing from the MatterAttributes
+// cluster; if the global attribute IDs are missing from the the description's Attributes
 // list the dispatcher's wildcard expansion may omit them and Apple logs
 // "could not find cached attribute values" for EP14/EP28
 // Descriptor.FeatureMap / ClusterRevision.
@@ -359,14 +329,11 @@ func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T)
 // and ClusterRevision via AttributeAccessInterface on every endpoint.
 func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	attrs := d.MatterAttributes()
+	attrs := d.MatterDescribe().Attributes
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
 		attrSet[uint32(id)] = true
@@ -384,13 +351,13 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 	}
 	for _, r := range required {
 		if !attrSet[r.id] {
-			t.Errorf("MatterAttributes() missing %s (0x%04X) — L2-D06 regression guard", r.name, r.id)
+			t.Errorf("description Attributes missing %s (0x%04X) — L2-D06 regression guard", r.name, r.id)
 		}
 	}
 }
 
 // TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap verifies
-// that TagList (0x0004) is not included in MatterAttributes() and that
+// that TagList (0x0004) is not included in the description's Attributes() and that
 // reading it returns (nil, false) when FeatureMap=0 (no TAGLIST bit).
 // Advertising TagList without the TAGLIST feature bit causes Apple's iOS
 // Matter SDK to reject the whole Descriptor cluster (Apple's `semtag`
@@ -403,16 +370,13 @@ func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *test
 // advertised before the attribute is served.
 func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}},
-		nil, nil, nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 
 	// FeatureMap must be 0 (no TAGLIST).
-	fm, ok := d.MatterRead(0xFFFC)
+	fm, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -421,15 +385,15 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 	}
 
 	// TagList (0x0004) must be absent when FeatureMap=0.
-	v, ok := d.MatterRead(0x0004)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if ok {
 		t.Errorf("TagList present = %v, want absent (conformance [TAGLIST] requires FeatureMap TAGLIST bit)", v)
 	}
 
-	// MatterAttributes must not enumerate TagList.
-	for _, id := range d.MatterAttributes() {
+	// The description's Attributes must not enumerate TagList.
+	for _, id := range d.MatterDescribe().Attributes {
 		if id == 0x0004 {
-			t.Error("MatterAttributes() includes TagList (0x0004) — must be gated behind TAGLIST feature bit")
+			t.Error("description Attributes includes TagList (0x0004) — must be gated behind TAGLIST feature bit")
 		}
 	}
 }
@@ -450,11 +414,11 @@ func TestParityMatterJS_DescriptorServer_KeepsAListedDeviceTypeAtItsListedRevisi
 		{DeviceType: 3, Revision: 1},
 		{DeviceType: 3, Revision: 1},
 	}
-	d, err := core.NewDescriptor(in, nil, nil, nil)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: in})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	v, _ := d.MatterRead(0x0000)
+	v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	got := v.([]descdef.DeviceTypeStruct)
 	want := []descdef.DeviceTypeStruct{{DeviceType: 2, Revision: 1}, {DeviceType: 3, Revision: 1}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {

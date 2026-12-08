@@ -36,7 +36,7 @@ func TestOwedFabricRemovalAckedAfterTheQueuedHookRan(t *testing.T) {
 	db := openDB(t, path)
 	cfg := minimalConfig(db)
 	counting := &ackCountingStore{Port: store.New(db)}
-	cfg.Store.Credentials = counting
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counting })
 	n := newNode(t, cfg)
 	entered, release := make(chan node.FabricInfo, 1), make(chan struct{})
 	n.ObserveAsync(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
@@ -81,7 +81,7 @@ func TestOwedFabricRemovalSurvivesAFullCallbackQueue(t *testing.T) {
 	db := openDB(t, path)
 	cfg := minimalConfig(db)
 	counting := &ackCountingStore{Port: store.New(db)}
-	cfg.Store.Credentials = counting
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counting })
 	n := newNode(t, cfg)
 	entered, release := make(chan struct{}), make(chan struct{})
 	n.ObserveAsync(node.Observers{OnFabricRemoved: func(node.FabricInfo) {

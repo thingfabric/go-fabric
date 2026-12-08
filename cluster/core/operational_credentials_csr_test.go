@@ -39,7 +39,8 @@ func newOpcredsWithDAC(t *testing.T) (*core.OperationalCredentials, *ecdsa.Priva
 	if err != nil {
 		t.Fatalf("GenerateKey DAC: %v", err)
 	}
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            newFakeStore(),
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
 		DACSigner:        dacKey,
@@ -79,7 +80,7 @@ func TestCSRRequest_AttestationChallengeBound(t *testing.T) {
 	csrNonce := bytes.Repeat([]byte{0x42}, 32)
 
 	resp, err := oc.MatterInvoke(
-		core.WithInvokeAttestationChallenge(context.Background(), knownChallenge),
+		core.WithInvokeAttestationChallenge(overPASE(context.Background()), knownChallenge),
 		0x04, // opcredsCmdCSRRequest
 		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
@@ -128,14 +129,14 @@ func TestCSRRequest_AttestationChallenge_NilDACKey(t *testing.T) {
 	t.Parallel()
 
 	// Construct without DAC key — production stub mode.
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
 
 	csrNonce := bytes.Repeat([]byte{0x11}, 32)
 	resp, err := oc.MatterInvoke(
-		core.WithInvokeAttestationChallenge(context.Background(), bytes.Repeat([]byte{0x55}, 16)),
+		core.WithInvokeAttestationChallenge(overPASE(context.Background()), bytes.Repeat([]byte{0x55}, 16)),
 		0x04,
 		opcredsdef.CsrRequestRequest{CsrNonce: csrNonce},
 	)
@@ -167,7 +168,7 @@ func TestCSRRequest_AttestationChallenge_DefensiveCopy(t *testing.T) {
 		0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10,
 	}
 	snapshot := append([]byte(nil), challenge...)
-	ctx := core.WithInvokeAttestationChallenge(context.Background(), challenge)
+	ctx := core.WithInvokeAttestationChallenge(overPASE(context.Background()), challenge)
 
 	// Mutate the original slice — must not affect the stamped challenge.
 	for i := range challenge {
@@ -214,7 +215,8 @@ func TestAttestationProvider_IncompleteMaterialIsRetried(t *testing.T) {
 	}
 	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	calls := 0
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5,
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
 			calls++
@@ -257,7 +259,8 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 	}
 	full := core.OpcredsAttestation{DACSigner: dacKey, DAC: []byte{1}, PAI: []byte{2}, CertificationDeclaration: []byte{3}}
 	entered, release := make(chan struct{}), make(chan struct{})
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5,
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
 			close(entered)
@@ -304,7 +307,9 @@ func TestCSRRequest_AttestationProviderRunsOutsideTheNOCLock(t *testing.T) {
 // for the certification (:140 at db021da0).
 func TestCSRRequest_FailsafeRequiredBeforeAttestationError(t *testing.T) {
 	t.Parallel()
-	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Store:            newFakeStore(),
+		FailSafe:         core.FixedFailSafe(0, false),
 		SupportedFabrics: 5,
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {
 			return core.OpcredsAttestation{}, errors.New("attestation material is not ready")

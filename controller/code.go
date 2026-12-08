@@ -97,7 +97,7 @@ func ParsePairingCode(code string) (PairingCode, error) {
 // its long discriminator for a QR code, its short one for a manual code —
 // the identifier matter.js's commissionNode discovers by
 // (CommissioningController.ts:465-503 at db021da0).
-func (p PairingCode) Identifier() discovery.Identifier {
+func (p PairingCode) Identifier() DiscoveryIdentifier {
 	if p.Manual {
 		return discovery.ByShortDiscriminator(uint8(p.Discriminator)) //nolint:gosec // a manual code's 4-bit discriminator
 	}
@@ -118,7 +118,7 @@ const DefaultDiscoveryTimeout = 15 * time.Minute
 // :84-116 at db021da0; a ContinuousDiscovery, Peers.discover,
 // packages/node/src/node/client/Peers.ts:204-206). The end of the
 // search's time or of ctx is no error; a closed controller is.
-func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, timeout time.Duration) ([]client.Device, error) {
+func (c *Controller) Discover(ctx context.Context, id DiscoveryIdentifier, timeout time.Duration) ([]client.Device, error) {
 	return c.DiscoverWith(ctx, id, timeout, DiscoverOptions{})
 }
 
@@ -142,7 +142,7 @@ type DiscoverOptions struct {
 // discovery.FindAll session (matter.js ContinuousDiscovery), with First a
 // discovery.FindInstance one (InstanceDiscovery); a device is reported
 // once it has an address.
-func (c *Controller) DiscoverWith(ctx context.Context, id discovery.Identifier, timeout time.Duration, opts DiscoverOptions) ([]client.Device, error) {
+func (c *Controller) DiscoverWith(ctx context.Context, id DiscoveryIdentifier, timeout time.Duration, opts DiscoverOptions) ([]client.Device, error) {
 	st, ok := c.open()
 	if !ok || st.names == nil {
 		return nil, errClosed

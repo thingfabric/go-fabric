@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	"fmt"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -43,11 +44,11 @@ type FloodlightCamera struct {
 // component must be given; further parts join with [Device.AddPart].
 // The components move all or none: a refused one leaves each where it
 // was.
-func NewFloodlightCamera(opts Options, onOffLight *OnOffLight, camera *Camera, decls ...Declaration) (*FloodlightCamera, error) {
+func NewFloodlightCamera(ctx context.Context, opts Options, onOffLight *OnOffLight, camera *Camera, decls ...Declaration) (*FloodlightCamera, error) {
 	if onOffLight == nil || camera == nil {
 		return nil, fmt.Errorf("%w: FloodlightCamera needs its components OnOffLight and Camera", ErrComposition)
 	}
-	d, err := newOfSpec(Spec{Type: FloodlightCameraID, Options: opts, Declarations: decls})
+	d, err := newOfSpec(ctx, Spec{Type: FloodlightCameraID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

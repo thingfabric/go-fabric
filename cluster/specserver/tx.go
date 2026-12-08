@@ -25,7 +25,10 @@ import (
 // made through the Tx while a controller write's commit is open on the
 // server joins that commit instead, as a [Server.SetAttributesFrom] there
 // does: the write advances the version and tells it once it left its
-// window, not the Tx.
+// window, not the Tx. A caller that keeps its own copy of a stored
+// attribute therefore keeps it in [Tx.SetAttributesKept]'s keep, not
+// between the Tx's Set and its Commit: only keep is ordered before every
+// listener, the write's included.
 //
 // A Tx is used by the call that began it, and committed once; after
 // [Tx.Commit] every change made through it is told at once.
@@ -45,7 +48,17 @@ func (s *Server) Begin() *Tx {
 // is judged against the state the patch makes and stored now, or none is;
 // the change is told, and the data version advanced, when t commits.
 func (t *Tx) SetAttributes(origin contract.Origin, patch Patch) error {
-	return t.s.setAttributesStored(t.tx, origin, patch.AttributeValues(), nil)
+	return t.s.setAttributesKept(t.tx, origin, patch.AttributeValues(), nil)
+}
+
+// SetAttributesKept is [Tx.SetAttributes] with keep, as
+// [Server.SetAttributesKept] takes it: keep runs under the Server's lock
+// once the values are stored and before any listener is told — the Tx's
+// at Commit, or an open controller write's commit the Set joined — and a
+// refused Set runs it not at all. keep must not call the Server or t, nor
+// block.
+func (t *Tx) SetAttributesKept(origin contract.Origin, patch Patch, keep func()) error {
+	return t.s.setAttributesKept(t.tx, origin, patch.AttributeValues(), keep)
 }
 
 // MarkChanged is [Server.MarkChanged] as a part of t's host set: the change

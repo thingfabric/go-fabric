@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -82,8 +83,8 @@ type OnOffPlugInUnit struct{ *Device }
 // NewOnOffPlugInUnit returns a OnOffPlugInUnit device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type OnOffPlugInUnitID (see [New]).
-func NewOnOffPlugInUnit(opts Options, decls ...Declaration) (*OnOffPlugInUnit, error) {
-	d, err := FromSpec(Spec{Type: OnOffPlugInUnitID, Options: opts, Declarations: decls})
+func NewOnOffPlugInUnit(ctx context.Context, opts Options, decls ...Declaration) (*OnOffPlugInUnit, error) {
+	d, err := FromSpec(ctx, Spec{Type: OnOffPlugInUnitID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

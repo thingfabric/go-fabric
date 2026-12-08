@@ -210,7 +210,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_tnd.ClusterID):   {kit: kitOf[*threadbr.DiagnosticsServer](), host: hostOf[h_tnd.Host](h_tnd.Wrap)},
 	uint32(h_chime.ClusterID): {kit: kitOf[*camera.Chime](), host: hostOf[h_chime.Host](h_chime.Wrap), covered: []string{"Enabled", "SelectedChime"}},
 	uint32(h_av.ClusterID): {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](h_av.Wrap), covered: []string{
-		"MovementState", "NextPresetID", "Position", "Presets", "SetPanMax", "SetPanMin", "SetPosition", "SetTiltMax", "SetTiltMin", "SetZoomMax", "Streams",
+		"MovementState", "NextPresetID", "Position", "Presets", "SetPosition", "Streams",
 	}},
 	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](h_cs.Wrap), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
 	uint32(h_zm.ClusterID): {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](h_zm.Wrap), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
@@ -297,15 +297,7 @@ var (
 // the contract's, never a Host's.
 var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.ClusterServer](),
-	reflect.TypeFor[contract.FabricScopedReader](),
-	reflect.TypeFor[contract.ClusterAttributeLister](),
-	reflect.TypeFor[contract.ClusterCommandLister](),
 	reflect.TypeFor[contract.ClusterDataVersion](),
-	reflect.TypeFor[contract.ClusterEventLister](),
-	reflect.TypeFor[contract.ClusterAttributeReadPrivilege](),
-	reflect.TypeFor[contract.ClusterAttributeWritePrivilege](),
-	reflect.TypeFor[contract.ClusterCommandInvokePrivilege](),
-	reflect.TypeFor[contract.TimedCommander](),
 	reflect.TypeFor[contract.ElectricalReadings](),
 	reflect.TypeFor[contract.MeasurementSource](),
 	reflect.TypeFor[contract.FloatMeasurementSource](),
@@ -313,8 +305,7 @@ var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.ChangeNotifier](),
 	reflect.TypeFor[contract.AttributeChangeNotifier](),
 	reflect.TypeFor[contract.AttributeReportNotifier](),
-	reflect.TypeFor[contract.SelfReportedAttributeLister](),
-	reflect.TypeFor[contract.ClusterQuiescer](),
+	reflect.TypeFor[contract.Lifecycle](),
 	reflect.TypeFor[contract.EventEmitter](),
 	reflect.TypeFor[contract.EventReceiver](),
 	reflect.TypeFor[contract.EligibilitySource](),
@@ -437,12 +428,20 @@ func TestHostIsTheKitServer(t *testing.T) {
 // else.
 type ownServer struct{ id uint32 }
 
-func (s ownServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+func (ownServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (ownServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
-
-func (ownServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (ownServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (ownServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (ownServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s ownServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Reportable: nil,
+	}
+}

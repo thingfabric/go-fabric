@@ -39,6 +39,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -154,7 +156,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 				cfg.Clock = site.Clock()
 				cfg.PresetStore = store.NewThermostatPresetStore(n.Store(), "thermostat")
 				var err error
-				if srv, err = thermo.New(cfg); err != nil {
+				if srv, err = thermo.NewThermostat(cfg); err != nil {
 					return err
 				}
 				return n.Aggregator().Add(context.Background(), thermostatEndpoint(srv))
@@ -332,7 +334,7 @@ func TestParityMatterJS_PresetsLocalWriteTest(t *testing.T) {
 		if h := srv.ActivePresetHandle(); h != nil {
 			t.Errorf("activePresetHandle %x, want null", h)
 		}
-		if v, _ := srv.MatterRead(0x004E); v != nil {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x004E); v != nil {
 			t.Errorf("ActivePresetHandle reads %v, want null", v)
 		}
 	})

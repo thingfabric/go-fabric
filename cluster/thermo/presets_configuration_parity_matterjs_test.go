@@ -25,6 +25,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -55,7 +57,7 @@ func onlineThermostat(t *testing.T, cfg thermo.ThermostatConfig) (*fabrictest.Si
 // servedPresets is the Presets attribute as the server serves it.
 func servedPresets(t *testing.T, srv *thermo.ThermostatServer) []tdef.PresetStruct {
 	t.Helper()
-	v, ok := srv.MatterRead(presetsAttribute)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), presetsAttribute)
 	if !ok {
 		t.Fatal("Presets not served")
 	}
@@ -156,7 +158,7 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		if n := len(srv.Presets()); n != 2 {
 			t.Errorf("%d stored presets, want 2", n)
 		}
-		if v, _ := srv.MatterRead(tdef.AttrNumberOfPresets); v != uint8(2) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrNumberOfPresets); v != uint8(2) {
 			t.Errorf("NumberOfPresets reads %v (%T), want 2", v, v)
 		}
 	})

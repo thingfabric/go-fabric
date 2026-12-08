@@ -4,7 +4,10 @@
 package core_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -35,7 +38,7 @@ func TestBridgedBasicInfo_SerialEqualsUniqueIDIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation with empty serial: %v", err)
 	}
-	if v, ok := b2.MatterRead(0x000F); ok {
+	if v, ok := b2.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000F); ok {
 		t.Errorf("SerialNumber = %v served although the host stated none", v)
 	}
 }
@@ -68,7 +71,7 @@ func TestBridgedBasicInfo_HonorsConfigReachable(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 			}
-			v, ok := b.MatterRead(0x0011) // Reachable attr
+			v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011) // Reachable attr
 			if !ok {
 				t.Fatal("MatterRead(Reachable): ok=false")
 			}

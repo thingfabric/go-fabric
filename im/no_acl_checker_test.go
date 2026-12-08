@@ -6,23 +6,28 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // noACLDispatcher serves everything and counts what it runs; it has no
 // ACLChecker.
-type noACLDispatcher struct{ reads, writes, invokes int }
+type noACLDispatcher struct {
+	testCapabilities
+	reads, writes, invokes int
+}
 
-func (d *noACLDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *noACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.reads++
 	return []ReadResult{{Path: p, Status: StatusSuccess, Value: AttributeValue{Value: uint8(1)}}}
 }
 
-func (d *noACLDispatcher) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *noACLDispatcher) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	d.writes++
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *noACLDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *noACLDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	d.invokes++
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
@@ -36,8 +41,8 @@ func (d *noACLDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any
 // ACL" is endpoint.UnenforcedACL's, a checker that grants.
 func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	t.Parallel()
-	caseCtx := WithSubject(WithFabricFilter(context.Background(), true, 1), 0x1234, nil)
-	paseCtx := WithAuthModePASE(WithFabricFilter(context.Background(), false, 0))
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true})
+	paseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	attr := ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x0A, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	write := WriteRequest{Writes: []AttributeWrite{{Path: attr, Value: AttributeValue{Value: "x"}}}}
@@ -45,15 +50,15 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	read := ReadRequest{AttributeRequests: []ConcreteAttributePath{attr}}
 
 	d := &noACLDispatcher{}
-	wr := HandleWriteRequest(caseCtx, d, write)
+	wr := HandleWriteRequest(caseCtx, d, contract.SubjectOf(caseCtx), write)
 	if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("CASE write: %+v, want UNSUPPORTED_ACCESS", wr)
 	}
-	ir := HandleInvokeRequest(caseCtx, d, invoke)
+	ir := HandleInvokeRequest(caseCtx, d, contract.SubjectOf(caseCtx), invoke)
 	if len(ir.Responses) != 1 || !ir.Responses[0].IsStatus || ir.Responses[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("CASE invoke: %+v, want UNSUPPORTED_ACCESS", ir)
 	}
-	rd := HandleReadRequest(caseCtx, d, read)
+	rd := HandleReadRequest(caseCtx, d, contract.SubjectOf(caseCtx), read)
 	if len(rd.Reports) != 1 || !rd.Reports[0].IsStatus || rd.Reports[0].Status.Status != StatusUnsupportedAccess {
 		t.Errorf("CASE read: %+v, want UNSUPPORTED_ACCESS", rd.Reports)
 	}
@@ -63,30 +68,34 @@ func TestDispatcherWithoutACLCheckerDenies(t *testing.T) {
 	// Events: an authorizer without a Checker denies as the dispatcher
 	// does (Fable's read of sub round 1, B-1); PASE keeps its grant.
 	ev := []EventReport{{Path: ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}, Number: 1}}
-	noChecker := EventReadAuthorizer{FabricIndex: 1, SubjectNodeID: 0x1234}
+	noChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}}
 	if noChecker.Allows(caseCtx, 0, 0x0028) {
 		t.Error("CASE event read without a Checker: allowed, want denied")
 	}
 	if got := AuthorizeEventReports(caseCtx, noChecker, ev); len(got) != 0 {
 		t.Errorf("CASE events without a Checker: %+v, want none", got)
 	}
-	if !noChecker.Allows(paseCtx, 0, 0x0028) || len(AuthorizeEventReports(paseCtx, noChecker, ev)) != 1 {
+	paseNoChecker := EventReadAuthorizer{Subject: contract.Subject{AuthMode: contract.AuthModePASE}}
+	if !paseNoChecker.Allows(paseCtx, 0, 0x0028) || len(AuthorizeEventReports(paseCtx, paseNoChecker, ev)) != 1 {
 		t.Error("PASE events without a Checker: denied, want the implicit grant")
 	}
 
 	p := &noACLDispatcher{}
-	if wr := HandleWriteRequest(paseCtx, p, write); len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
+	if wr := HandleWriteRequest(paseCtx, p, contract.SubjectOf(paseCtx), write); len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusSuccess {
 		t.Errorf("PASE write: %+v, want SUCCESS", wr)
 	}
-	if ir := HandleInvokeRequest(paseCtx, p, invoke); len(ir.Responses) != 1 || ir.Responses[0].Status.Status != StatusSuccess {
+	if ir := HandleInvokeRequest(paseCtx, p, contract.SubjectOf(paseCtx), invoke); len(ir.Responses) != 1 || ir.Responses[0].Status.Status != StatusSuccess {
 		t.Errorf("PASE invoke: %+v, want SUCCESS", ir)
 	}
 }
 
 // noResponseDispatcher answers every command with [NoResponse].
-type noResponseDispatcher struct{ noACLDispatcher }
+type noResponseDispatcher struct {
+	testCapabilities
+	noACLDispatcher
+}
 
-func (*noResponseDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (*noResponseDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: StatusSuccess, Response: NoResponse{}}
 }
 
@@ -95,7 +104,7 @@ func (*noResponseDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ 
 func TestNoResponseLeavesTheCommandOut(t *testing.T) {
 	t.Parallel()
 	cmd := ConcreteCommandPath{Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	ir := HandleInvokeRequest(unchecked(), &noResponseDispatcher{}, InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
+	ir := HandleInvokeRequest(unchecked(), &noResponseDispatcher{}, contract.SubjectOf(unchecked()), InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
 	if len(ir.Responses) != 0 {
 		t.Fatalf("responses = %+v, want none", ir.Responses)
 	}
@@ -103,9 +112,12 @@ func TestNoResponseLeavesTheCommandOut(t *testing.T) {
 
 // wildcardNoResponseDispatcher answers a wildcard-endpoint command on two
 // endpoints, the first with [NoResponse].
-type wildcardNoResponseDispatcher struct{ noACLDispatcher }
+type wildcardNoResponseDispatcher struct {
+	testCapabilities
+	noACLDispatcher
+}
 
-func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, p ConcreteCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
+func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
 	a, b := p, p
 	a.Endpoint, a.HasEndpoint = 0, true
 	b.Endpoint, b.HasEndpoint = 1, true
@@ -118,7 +130,7 @@ func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, p Concr
 func TestWildcardNoResponseLeavesTheCommandOut(t *testing.T) {
 	t.Parallel()
 	cmd := ConcreteCommandPath{Cluster: 0x0031, Command: 0x06, HasCluster: true, HasCommand: true}
-	ir := HandleInvokeRequest(unchecked(), &wildcardNoResponseDispatcher{}, InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
+	ir := HandleInvokeRequest(unchecked(), &wildcardNoResponseDispatcher{}, contract.SubjectOf(unchecked()), InvokeRequest{Invokes: []CommandInvocation{{Path: cmd}}})
 	if len(ir.Responses) != 1 || ir.Responses[0].Path.Endpoint != 1 {
 		t.Fatalf("responses = %+v, want endpoint 1's alone", ir.Responses)
 	}

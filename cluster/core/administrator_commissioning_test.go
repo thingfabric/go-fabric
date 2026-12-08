@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -59,7 +61,7 @@ func (f *fakeWindowController) RevokeWindow(_ context.Context) error {
 // ---- helper ----
 
 func newAdmComm() *core.AdministratorCommissioning {
-	return core.NewAdministratorCommissioning()
+	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
 }
 
 // ---- Tests ----
@@ -67,15 +69,15 @@ func newAdmComm() *core.AdministratorCommissioning {
 func TestAdmComm_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	if got := ac.MatterClusterID(); got != admCommClusterID {
-		t.Errorf("MatterClusterID() = 0x%04X, want 0x%04X", got, admCommClusterID)
+	if got := ac.MatterDescribe().ID; got != admCommClusterID {
+		t.Errorf("description ID = 0x%04X, want 0x%04X", got, admCommClusterID)
 	}
 }
 
 func TestAdmComm_Read_ClusterRevision_IsOne(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrRev)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrRev)
 	if !ok {
 		t.Fatal("MatterRead(ClusterRevision) returned ok=false")
 	}
@@ -87,7 +89,7 @@ func TestAdmComm_Read_ClusterRevision_IsOne(t *testing.T) {
 func TestAdmComm_Read_FeatureMap_IsZero(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrFeatMap)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrFeatMap)
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap) returned ok=false")
 	}
@@ -99,7 +101,7 @@ func TestAdmComm_Read_FeatureMap_IsZero(t *testing.T) {
 func TestAdmComm_Read_WindowStatus_NoController_ReturnsClosed(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrWindow)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrWindow)
 	if !ok {
 		t.Fatal("MatterRead(WindowStatus) returned ok=false")
 	}
@@ -111,7 +113,7 @@ func TestAdmComm_Read_WindowStatus_NoController_ReturnsClosed(t *testing.T) {
 func TestAdmComm_Read_AdminFabricIndex_NoController_ReturnsNull(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrFabric)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrFabric)
 	if !ok {
 		t.Fatal("MatterRead(AdminFabricIndex) returned ok=false")
 	}
@@ -123,7 +125,7 @@ func TestAdmComm_Read_AdminFabricIndex_NoController_ReturnsNull(t *testing.T) {
 func TestAdmComm_Read_AdminVendorID_NoController_ReturnsNull(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	v, ok := ac.MatterRead(admCommAttrVendor)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrVendor)
 	if !ok {
 		t.Fatal("MatterRead(AdminVendorID) returned ok=false")
 	}
@@ -135,7 +137,7 @@ func TestAdmComm_Read_AdminVendorID_NoController_ReturnsNull(t *testing.T) {
 func TestAdmComm_Read_UnknownAttr_ReturnsFalse(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	_, ok := ac.MatterRead(0xDEAD)
+	_, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xDEAD)
 	if ok {
 		t.Error("MatterRead(unknown) returned ok=true, want false")
 	}
@@ -151,9 +153,9 @@ func TestAdmComm_Read_WindowStatus_WithController_Enhanced(t *testing.T) {
 			AdminVendorIsNull: true,
 		},
 	}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
-	v, ok := ac.MatterRead(admCommAttrWindow)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrWindow)
 	if !ok {
 		t.Fatal("MatterRead(WindowStatus) returned ok=false")
 	}
@@ -173,9 +175,9 @@ func TestAdmComm_Read_AdminFabricIndex_NotNull_ReturnsFabricIndex(t *testing.T) 
 			AdminVendorIsNull: true,
 		},
 	}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
-	v, ok := ac.MatterRead(admCommAttrFabric)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrFabric)
 	if !ok {
 		t.Fatal("MatterRead(AdminFabricIndex) returned ok=false")
 	}
@@ -195,9 +197,9 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 			AdminVendorIsNull: false,
 		},
 	}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
-	v, ok := ac.MatterRead(admCommAttrVendor)
+	v, ok := ac.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommAttrVendor)
 	if !ok {
 		t.Fatal("MatterRead(AdminVendorID) returned ok=false")
 	}
@@ -209,16 +211,16 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 func TestAdmComm_Write_ReturnsErrorForEveryAttr(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	// The three served attributes are read-only; FeatureMap and
-	// ClusterRevision are the dispatcher's, not served by the definition.
+	// The three served attributes are read-only, and so are FeatureMap and
+	// ClusterRevision: a global is UNSUPPORTED_WRITE, as on the wire.
 	for attrID, want := range map[uint32]im.StatusCode{
 		uint32(admCommAttrWindow): im.StatusUnsupportedWrite, uint32(admCommAttrFabric): im.StatusUnsupportedWrite,
 		uint32(admCommAttrVendor):  im.StatusUnsupportedWrite,
-		uint32(admCommAttrFeatMap): im.StatusUnsupportedAttribute, uint32(admCommAttrRev): im.StatusUnsupportedAttribute,
+		uint32(admCommAttrFeatMap): im.StatusUnsupportedWrite, uint32(admCommAttrRev): im.StatusUnsupportedWrite,
 	} {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			err := ac.MatterWrite(context.Background(), datatype.AttributeID(attrID), uint8(0))
+			_, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID), uint8(0))
 			if specserver.StatusOf(err) != want {
 				t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 			}
@@ -230,7 +232,7 @@ func TestAdmComm_Invoke_OpenWindow_NoController_ReturnsBusy(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -246,7 +248,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_ForwardsParams(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
 	params := core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 600,
@@ -257,7 +259,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_ForwardsParams(t *testing.T) {
 		PAKEPasscodeVerifier: make([]byte, 97),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params)
 	if err != nil {
 		t.Errorf("MatterInvoke(OpenWindow) with controller: unexpected error: %v", err)
@@ -279,10 +281,10 @@ func TestAdmComm_Invoke_OpenWindow_WithController_PropagatesError(t *testing.T) 
 	ac := newAdmComm()
 	sentinelErr := errors.New("test controller error")
 	ctrl := &fakeWindowController{openWindowErr: sentinelErr}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -297,7 +299,7 @@ func TestAdmComm_Invoke_OpenWindow_WithController_PropagatesError(t *testing.T) 
 func TestAdmComm_Invoke_OpenBasicWindow_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	_, err := ac.MatterInvoke(context.Background(), admCommCmdOpenBasicWindow, nil)
+	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenBasicWindow, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("MatterInvoke(OpenBasicCommissioningWindow) without BC: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
@@ -306,7 +308,7 @@ func TestAdmComm_Invoke_OpenBasicWindow_ReturnsUnsupported(t *testing.T) {
 func TestAdmComm_Invoke_RevokeCommissioning_NoController_ReturnsBusy(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	_, err := ac.MatterInvoke(context.Background(), admCommCmdRevoke, nil)
+	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdRevoke, nil)
 	if !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("MatterInvoke(RevokeCommissioning, no controller): want ErrAdmCommBusy, got %v", err)
 	}
@@ -316,14 +318,14 @@ func TestAdmComm_Invoke_RevokeCommissioning_WithController_ForwardsCall(t *testi
 	t.Parallel()
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
 	// fakeWindowController defaults to WindowStatusClosed, so the wire
 	// handler forwards to the controller for the unconditional PASE-close
 	// (Matter §11.19.8.3 Step 1) and then surfaces ErrAdmCommWindowNotOpen
 	// (Step 2). The Forwards-Call invariant is the call
 	// count — the WindowNotOpen error is the Step-2 spec path.
-	_, err := ac.MatterInvoke(context.Background(), admCommCmdRevoke, nil)
+	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdRevoke, nil)
 	if err != nil && !errors.Is(err, core.ErrAdmCommWindowNotOpen) {
 		t.Errorf("MatterInvoke(RevokeCommissioning) with controller: unexpected error: %v", err)
 	}
@@ -335,7 +337,7 @@ func TestAdmComm_Invoke_RevokeCommissioning_WithController_ForwardsCall(t *testi
 func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	_, err := ac.MatterInvoke(context.Background(), 0xFF, nil)
+	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFF, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("MatterInvoke(unknown cmdID): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
@@ -350,9 +352,9 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 	t.Parallel()
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
-	ctx := im.WithFabricFilter(context.Background(), true, 7)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -377,17 +379,17 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 	t.Parallel()
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
 	var resolverCalls int
 	var resolverFabric uint8
-	ac.SetVendorIDResolver(func(_ context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
+	ac.SetVendorIDResolverForTest(func(_ context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
 		resolverCalls++
 		resolverFabric = uint8(fabricIndex)
 		return 0x1349 // matter.js test vendor
 	})
 
-	ctx := im.WithFabricFilter(context.Background(), true, 4)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 4, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -417,10 +419,10 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
 	var resolverCalls int
-	ac.SetVendorIDResolver(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
+	ac.SetVendorIDResolverForTest(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
 		resolverCalls++
 		return 0xBEEF
 	})
@@ -428,7 +430,7 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 	// No WithFabricFilter wrapping → FabricFilterFromContext returns fabricIndex == 0 (PASE).
 	// The cluster must reject the command with ErrAdmCommPakeParameter
 	// (matter.js AdministratorCommissioningServer.ts:164-177 at db021da0).
-	_, err := ac.MatterInvoke(context.Background(), admCommCmdOpenWindow, core.OpenWindowParams{
+	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
 		Salt:                        make([]byte, 16),
@@ -451,13 +453,13 @@ func TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
-	ac.SetVendorIDResolver(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
+	ac.SetVendorIDResolverForTest(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
 		return 0x1349
 	})
 
-	ctx := im.WithFabricFilter(context.Background(), true, 4)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 4, FabricFiltered: true})
 	_, err := ac.MatterInvoke(ctx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -482,10 +484,10 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 	ctrl := &fakeWindowController{
 		openWindowErr: core.ErrAdmCommPakeParameter,
 	}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 		Iterations:                  1000,
@@ -510,13 +512,13 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 func TestAdmComm_Reportable_ContainsRequiredAttributes(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
-	reportable := ac.MatterReportable()
+	reportable := ac.MatterDescribe().Reportable
 
 	want := []uint32{uint32(admCommAttrWindow), uint32(admCommAttrFabric), uint32(admCommAttrVendor)}
 	for _, id := range want {
 		found := slices.Contains(reportable, datatype.AttributeID(id))
 		if !found {
-			t.Errorf("MatterReportable() = %v; missing attr 0x%04X", reportable, id)
+			t.Errorf("description Reportable = %v; missing attr 0x%04X", reportable, id)
 		}
 	}
 }
@@ -528,10 +530,10 @@ func TestAdmComm_FabricCounter_SetsIsUncommissioned(t *testing.T) {
 	t.Parallel()
 
 	ctrl := &fakeWindowController{}
-	ac := core.NewAdministratorCommissioning()
-	ac.SetController(ctrl)
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	ac.SetControllerForTest(ctrl)
 	// Wire a FabricCounter that returns 0 (no fabrics yet — uncommissioned).
-	ac.SetFabricCounter(func(_ context.Context) (int, error) { return 0, nil })
+	ac.SetFabricCounterForTest(func(_ context.Context) (int, error) { return 0, nil })
 
 	params := core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 180,
@@ -540,7 +542,7 @@ func TestAdmComm_FabricCounter_SetsIsUncommissioned(t *testing.T) {
 		Salt:                        make([]byte, 16),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, 0x00, params)
 	if err != nil {
 		t.Fatalf("MatterInvoke OpenCommissioningWindow: %v", err)
@@ -557,10 +559,10 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 	t.Parallel()
 
 	ctrl := &fakeWindowController{}
-	ac := core.NewAdministratorCommissioning()
-	ac.SetController(ctrl)
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	ac.SetControllerForTest(ctrl)
 	// Wire a FabricCounter that returns 1 (bridge already commissioned).
-	ac.SetFabricCounter(func(_ context.Context) (int, error) { return 1, nil })
+	ac.SetFabricCounterForTest(func(_ context.Context) (int, error) { return 1, nil })
 
 	params := core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 180,
@@ -569,7 +571,7 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 		Salt:                        make([]byte, 16),
 	}
 	// OpenCommissioningWindow requires a CASE session (fabricIndex > 0).
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	_, err := ac.MatterInvoke(caseCtx, 0x00, params)
 	if err != nil {
 		t.Fatalf("MatterInvoke OpenCommissioningWindow: %v", err)
@@ -582,30 +584,30 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 func TestAdmComm_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	ctrl := &fakeWindowController{}
-	a := core.NewAdministratorCommissioning()
-	a.SetController(ctrl)
-	attrs := a.MatterAttributes()
+	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	a.SetControllerForTest(ctrl)
+	attrs := a.MatterDescribe().Attributes
 	if len(attrs) == 0 {
-		t.Error("MatterAttributes: want non-empty")
+		t.Error("description Attributes: want non-empty")
 	}
 }
 
 func TestAdmComm_MatterAcceptedCommands_NonEmpty(t *testing.T) {
 	t.Parallel()
-	a := core.NewAdministratorCommissioning()
-	cmds := a.MatterAcceptedCommands()
+	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	cmds := a.MatterDescribe().AcceptedCommands
 	if len(cmds) == 0 {
-		t.Error("MatterAcceptedCommands: want non-empty")
+		t.Error("description AcceptedCommands: want non-empty")
 	}
 }
 
 func TestAdmComm_MatterGeneratedCommands_IsNilOrEmpty(t *testing.T) {
 	t.Parallel()
-	a := core.NewAdministratorCommissioning()
-	cmds := a.MatterGeneratedCommands()
+	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	cmds := a.MatterDescribe().GeneratedCommands
 	// AdministratorCommissioning has no generated response commands.
 	if len(cmds) != 0 {
-		t.Errorf("MatterGeneratedCommands: want empty, got %v", cmds)
+		t.Errorf("description GeneratedCommands: want empty, got %v", cmds)
 	}
 }
 
@@ -665,12 +667,12 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 		}
 	}
 	// CASE session so the fabric check does not pre-empt anything.
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
-	ac.SetIsFailSafeArmed(func() bool { return true })
+	ac.SetControllerForTest(ctrl)
+	ac.SetIsFailSafeArmedForTest(func() bool { return true })
 	_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, malformed())
 	if !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Fatalf("MatterInvoke(OpenWindow, malformed+fail-safe armed): want ErrAdmCommBusy, got %v", err)
@@ -678,7 +680,7 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 
 	ac = newAdmComm()
 	ctrl = &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusEnhanced, AdminFabricIndex: 2, AdminVendorID: 0xFFF1}}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 	_, err = ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, malformed())
 	if !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Fatalf("MatterInvoke(OpenWindow, malformed+window open): want ErrAdmCommBusy, got %v", err)
@@ -689,7 +691,7 @@ func TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE(t *testing.T) {
 
 	ac = newAdmComm()
 	ctrl = &fakeWindowController{}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 	_, err = ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, malformed())
 	if !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Fatalf("MatterInvoke(OpenWindow, malformed, idle): want ErrAdmCommPakeParameter, got %v", err)
@@ -722,7 +724,7 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 		t.Fatalf("DataVersion without a controller = %d, the sentinel", v)
 	}
 	ctl := &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusClosed, AdminFabricIsNull: true, AdminVendorIsNull: true}}
-	a.SetController(ctl)
+	a.SetControllerForTest(ctl)
 	v1 := a.MatterDataVersion()
 	if v2 := a.MatterDataVersion(); v2 != v1 {
 		t.Errorf("unchanged window moved the version %d → %d", v1, v2)
@@ -744,7 +746,7 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 // window (:341-349).
 func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	t.Parallel()
-	caseCtx := im.WithFabricFilter(context.Background(), true, 1)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	params := func(verifier, salt int, iterations uint32) core.OpenWindowParams {
 		return core.OpenWindowParams{
 			CommissioningTimeoutSeconds: 300,
@@ -770,7 +772,7 @@ func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	} {
 		ac := newAdmComm()
 		ctrl := &fakeWindowController{}
-		ac.SetController(ctrl)
+		ac.SetControllerForTest(ctrl)
 		_, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params(tc.verifier, tc.salt, tc.iterations))
 		if tc.wantPAKEParamStatus {
 			if !errors.Is(err, core.ErrAdmCommPakeParameter) {
@@ -788,17 +790,17 @@ func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	// the fabric check before Busy.
 	ac := newAdmComm()
 	ctrl := &fakeWindowController{}
-	ac.SetController(ctrl)
-	ac.SetIsFailSafeArmed(func() bool { return true })
-	if _, err := ac.MatterInvoke(context.Background(), admCommCmdOpenWindow, params(97, 16, 1000)); !errors.Is(err, core.ErrAdmCommPakeParameter) {
+	ac.SetControllerForTest(ctrl)
+	ac.SetIsFailSafeArmedForTest(func() bool { return true })
+	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, params(97, 16, 1000)); !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Errorf("no fabric, fail-safe armed: %v, want ErrAdmCommPakeParameter", err)
 	}
 
 	// No window on a session without fabric; the next window is accepted.
 	ac = newAdmComm()
 	ctrl = &fakeWindowController{}
-	ac.SetController(ctrl)
-	if _, err := ac.MatterInvoke(context.Background(), admCommCmdOpenWindow, params(97, 16, 1000)); !errors.Is(err, core.ErrAdmCommPakeParameter) {
+	ac.SetControllerForTest(ctrl)
+	if _, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, params(97, 16, 1000)); !errors.Is(err, core.ErrAdmCommPakeParameter) {
 		t.Errorf("no fabric: %v, want ErrAdmCommPakeParameter", err)
 	}
 	if ctrl.openWindowCalls != 0 {
@@ -811,7 +813,7 @@ func TestAdmComm_OpenWindow_PinDB021da0Cases(t *testing.T) {
 	// An enhanced open over an administrator's basic window: Busy.
 	ac = newAdmComm()
 	ctrl = &fakeWindowController{snapshot: core.WindowStatusSnapshot{Status: core.WindowStatusBasic, AdminFabricIndex: 2}}
-	ac.SetController(ctrl)
+	ac.SetControllerForTest(ctrl)
 	if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenWindow, params(97, 16, 1000)); !errors.Is(err, core.ErrAdmCommBusy) {
 		t.Errorf("over a basic window: %v, want ErrAdmCommBusy", err)
 	}

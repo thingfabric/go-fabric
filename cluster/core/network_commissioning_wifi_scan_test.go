@@ -67,7 +67,7 @@ func TestScanNetworksResponseIsBounded(t *testing.T) {
 		if directed {
 			req.Ssid = &spec.Nullable[[]byte]{Value: []byte("home")}
 		}
-		r, err := w.MatterInvoke(t.Context(), netcommdef.CmdScanNetworks, req)
+		r, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommdef.CmdScanNetworks, req)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -142,7 +142,7 @@ func TestTypedOnChanged(t *testing.T) {
 
 func TestTypedBeforeWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	sk := &sink{}
 	refusal := errors.New("the relay says constraint") // wording is no status: the dispatcher answers FAILURE
 	var veto error
@@ -158,7 +158,7 @@ func TestTypedBeforeWrite(t *testing.T) {
 	}
 
 	veto = refusal
-	err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
+	_, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1000))
 	// The refusal comes back as given, without a status of its own: the
 	// dispatcher answers an untyped error with FAILURE (classifyError).
 	if !errors.Is(err, refusal) || statusOf(err) != im.StatusSuccess || err.Error() != refusal.Error() {
@@ -172,17 +172,17 @@ func TestTypedBeforeWrite(t *testing.T) {
 	}
 
 	veto = spec.Errorf(im.StatusConstraintError, "out of range")
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); statusOf(err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("a status refusal: %v", err)
 	}
 	// A refusal that checks before it vetoes: the definition's own check
 	// answers first, the veto never sees the write.
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "x"); statusOf(err) != im.StatusConstraintError || len(seen) != 2 {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, "x"); statusOf(err) != im.StatusConstraintError || len(seen) != 2 {
 		t.Errorf("a write the definition refuses: %v, %d vetoes", err, len(seen))
 	}
 
 	veto = nil
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.Value(hepa.AttrLastChangedTime); v != uint32(5) || !slices.Equal(sk.writes, []any{uint32(5)}) {
@@ -193,21 +193,21 @@ func TestTypedBeforeWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	veto = refusal
-	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(6)); err != nil {
+	if _, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(6)); err != nil {
 		t.Errorf("a removed veto still refuses: %v", err)
 	}
 
 	// The veto set on the server directly.
 	direct := hepaServer(t, specserver.Config{})
 	direct.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return refusal })
-	if err := direct.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
+	if _, err := direct.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
 		t.Errorf("Server.SetBeforeWrite: %v", err)
 	}
 }
 
 func TestTypedHandler(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got []hepa.ResetConditionRequest
 	srv := hepaServer(t, specserver.Config{})
 	srv.Handle(hepa.CmdResetCondition, specserver.HandlerOf(func(_ context.Context, req hepa.ResetConditionRequest) (struct{}, error) {
@@ -251,18 +251,24 @@ func TestTypedHandler(t *testing.T) {
 // bare is a server with none of the optional interfaces.
 type bare struct{ values map[datatype.AttributeID]any }
 
-func (b bare) MatterClusterID() datatype.ClusterID { return 0xFFF1FC7E }
-
-func (b bare) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (b bare) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := b.values[attrID]
 	return v, ok
 }
 
-func (bare) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (bare) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (bare) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (bare) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 2} }
+// MatterDescribe implements [contract.ClusterServer].
+func (b bare) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         0xFFF1FC7E,
+		Reportable: []datatype.AttributeID{0, 2},
+	}
+}
 
 // valueNotifier reports its changes through contract.ChangeNotifier only.
 type valueNotifier struct {
@@ -329,7 +335,7 @@ func TestTypedEmitAndHandleOn(t *testing.T) {
 	if err := specserver.Handle(srv, hepa.CmdResetCondition, func(context.Context, hepa.ResetConditionRequest) (struct{}, error) { return struct{}{}, nil }); err != nil {
 		t.Fatal(err)
 	}
-	if resp, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, hepa.ResetConditionRequest{}); resp != nil || err != nil {
+	if resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.CmdResetCondition, hepa.ResetConditionRequest{}); resp != nil || err != nil {
 		t.Errorf("HandleOn: %v %v", resp, err)
 	}
 	var em specserver.EventEmitting = srv

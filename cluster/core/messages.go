@@ -55,6 +55,8 @@ type MessagesConfig struct {
 	Presenter MessagePresenter
 	// Features is the FeatureMap (CONF, RESP, RPLY, PROT).
 	Features messagesdef.Feature
+	// Logger receives the server's diagnostics; nil is slog.Default().
+	Logger *slog.Logger
 }
 
 // ErrNilPresenter is the error of a Messages server built without its
@@ -107,8 +109,8 @@ type Messages struct {
 	cluster.AttributeChanges
 
 	presenter MessagePresenter
-	embedded  cluster.DataVersionTracker
-	// log is the logger [Messages.SetLogger] stored; nil is slog.Default().
+	embedded  contract.DataVersionTracker
+	// log is [MessagesConfig].Logger; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
 	// mu guards the fields below; it is released before a presenter call
@@ -186,10 +188,6 @@ type messagesEvent struct {
 var (
 	_ contract.ClusterServer           = (*Messages)(nil)
 	_ contract.ClusterDataVersion      = (*Messages)(nil)
-	_ contract.ClusterAttributeLister  = (*Messages)(nil)
-	_ contract.ClusterCommandLister    = (*Messages)(nil)
-	_ contract.ClusterEventLister      = (*Messages)(nil)
-	_ contract.FabricScopedReader      = (*Messages)(nil)
 	_ contract.AttributeChangeNotifier = (*Messages)(nil)
 	_ contract.EventReceiver           = (*Messages)(nil)
 	_ contract.FabricScopedState       = (*Messages)(nil)
@@ -205,19 +203,21 @@ func NewMessages(cfg MessagesConfig) (*Messages, error) {
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}
-	return &Messages{Elements: inst, presenter: cfg.Presenter}, nil
+	m := &Messages{Elements: inst, presenter: cfg.Presenter}
+	m.log.Store(cfg.Logger)
+	return m, nil
 }
 
-func (m *Messages) tracker() *cluster.DataVersionTracker {
+func (m *Messages) tracker() *contract.DataVersionTracker {
 	return &m.embedded
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (m *Messages) MatterDataVersion() datatype.DataVersion { return m.tracker().Current() }
 
-// MatterRead implements [contract.ClusterServer]: every fabric's messages,
-// as a read without a request behind it sees them.
-func (m *Messages) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it: every
+// fabric's messages.
+func (m *Messages) readPlain(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := m.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -242,18 +242,19 @@ func activeIDs(active [][]byte) [][]byte {
 	return out
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read of Messages lists the accessing fabric's messages
 // only — matter.js's fabric-filtered list view (ListManager.ts
-// FabricFilteredListProxyHandler), as [Binding.MatterReadFiltered] reads;
+// FabricFilteredListProxyHandler), as [Binding.MatterRead] reads;
 // a read without a request every fabric's whole. An unfiltered read lists
 // every fabric's, whole: the dispatcher withholds another fabric's
 // fabric-sensitive fields from the request, as it scopes every
 // fabric-scoped attribute of the model.
-func (m *Messages) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+func (m *Messages) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, request := subject.FabricView()
 	if attrID != messagesdef.AttrMessages || !request {
-		return m.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return m.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -266,17 +267,33 @@ func (m *Messages) MatterReadFiltered(ctx context.Context, attrID datatype.Attri
 	return out, true
 }
 
-// MatterWrite implements [contract.ClusterServer]: both attributes are
-// read-only, refused with the status the definition gives.
-func (m *Messages) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := m.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: Messages has no writable attribute 0x%04X", attrID), status: err}
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (m *Messages) MatterDescribe() contract.ClusterDescription {
+	d := m.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (m *Messages) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, m.MatterWrite(ctx, attrID, value)
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Messages.readScoped] for a reader its value depends on, and
+// [Messages.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (m *Messages) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := m.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, m.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return m.readPlain(attrID)
+}
+
+// MatterWrite implements [contract.ClusterServer]: both attributes are
+// read-only, refused with the status the definition gives.
+func (m *Messages) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	_, err := m.ValidateWrite(attrID, value, nil)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: Messages has no writable attribute 0x%04X", attrID), status: err}
 }
 
 // MatterInvoke implements [contract.ClusterServer].
@@ -284,7 +301,9 @@ func (m *Messages) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 	if !m.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("core: Messages: command 0x%02X is not supported", cmdID)
 	}
-	_, fabric, request := im.LookupFabricFilter(ctx)
+	// The accessing fabric is a peer's only: a subject that is neither a
+	// peer nor the node itself has none (contract.Subject.FabricView).
+	fabric, _, request := contract.SubjectOf(ctx).FabricView()
 	if request && fabric == 0 {
 		// The commands are fabric-scoped ("F O", messages.element.ts:67,
 		// :84), as Binding refuses a write without a fabric.
@@ -804,11 +823,6 @@ func (m *Messages) takeDownRemoved() {
 		}
 	}
 }
-
-// SetLogger routes the server's diagnostics (the presenter's refused
-// take-down of a removed fabric's message) to l; nil restores
-// slog.Default(). Safe at any time (ADR 0026 P9, decision 628).
-func (m *Messages) SetLogger(l *slog.Logger) { m.log.Store(l) }
 
 // logger is the server's logger; a value without SetLogger logs through
 // slog.Default().

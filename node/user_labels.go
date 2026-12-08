@@ -16,8 +16,8 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // bridgedUserLabelKeyRoot prefixes the settings key a bridged endpoint's
@@ -99,7 +99,7 @@ func (n *Node) persistUserLabels(ctx context.Context, t *endpoint.Topology) erro
 		for _, srv := range endpoint.ClusterServers(ep) {
 			// A server that is a value that cannot be compared keeps its list in memory
 			// only (comparableServer).
-			if srv.MatterClusterID() != userlabeldef.ClusterID || !comparableServer(srv) {
+			if srv.MatterDescribe().ID != userlabeldef.ClusterID || !comparableServer(srv) {
 				continue
 			}
 			if sub, met := n.userLabels.persisted[srv]; met {
@@ -144,7 +144,7 @@ func (n *Node) userLabel(ctx context.Context, key string, srv contract.ClusterSe
 			p.logger.Warn("label.restore", slog.String("key", key), slog.Any("err", uerr))
 		} else if setter, isSetter := srv.(specserver.AttributeSetter); isSetter {
 			labels = shortenStoredLabels(p.logger, key, labels)
-			if err := setter.SetAttributes(map[datatype.AttributeID]any{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](labels)}); err != nil {
+			if err := setter.SetAttributes(specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](labels)}); err != nil {
 				p.logger.Warn("label.restore", slog.String("key", key), slog.Any("err", err))
 			}
 		}

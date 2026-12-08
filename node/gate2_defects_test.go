@@ -165,7 +165,7 @@ func newDimmable(t *testing.T, src *heldLevelSource, transitions bool) *dimmable
 	if src != nil {
 		decl = levelcontroldef.Declare{LevelSource: src, Transitions: transitions}
 	}
-	light, err := device.NewDimmableLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "Hall light"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "Hall light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}}, decl)
 	if err != nil {
 		t.Fatal(err)
@@ -396,7 +396,7 @@ func TestThermostatControllerWriteReachesOnChanged(t *testing.T) {
 	ctx := parityCtx(t)
 	site := quietSite(t)
 	heat := &heating{}
-	thermo, err := device.NewThermostat(device.Options{StableKey: endpoint.StringKey("thermo"), Name: "Living room"},
+	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
 			Initial:  thermostatdef.Patch{LocalTemperature: new(int16(1950)), OccupiedHeatingSetpoint: new(int16(2000))},

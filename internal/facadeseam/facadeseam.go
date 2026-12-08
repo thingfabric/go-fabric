@@ -18,29 +18,28 @@
 // facade's slot is not a consumer-visible surface.
 package facadeseam
 
-import (
-	"context"
-)
-
-// The setters report false when the value handed in is not the server or
-// bridge they serve (each type-asserts it back). nil fn empties the
-// facade's slot. Set by cluster/core's and bridge's init; nil until those
+// The setters, in form V: this package must not import cluster/core or
+// bridge (each imports it to install its setter), so each is held as any
+// and carries its function type in its comment; node asserts that type
+// once, at its package initialisation, so a mismatch fails the first test
+// that links it. Set by cluster/core's and bridge's init; nil until those
 // packages are linked.
 var (
-	// SetOwedFabricEvent sets the facade's slot through which a
-	// *core.OperationalCredentials delivers an owed fabric event at run
-	// time — the rollback a fail-safe's end lands: fn runs hooks (the
-	// event's fabric hooks) and then ack, the event's acknowledgement in
-	// the store, once whatever hooks handed on has run. Without the slot
-	// the server runs hooks, then ack. The node's fn queues ack behind the
-	// ObserveAsync hooks hooks queued, as it does for the events it
-	// delivers at start (review II, R4-err-4751b, decisions 600, 615, 616,
-	// 622).
-	SetOwedFabricEvent func(server any, fn func(ctx context.Context, hooks, ack func(context.Context))) bool
-	// OwnFabricState tells a *bridge.Bridge that the node drops the
-	// state of a removed fabric from every server itself
+	// SetOwedFabricEvent is func(*core.OperationalCredentials,
+	// func(ctx context.Context, hooks, ack func(context.Context))): it
+	// sets the facade's slot through which the server delivers an owed
+	// fabric event at run time — the rollback a fail-safe's end lands: fn
+	// runs hooks (the event's fabric hooks) and then ack, the event's
+	// acknowledgement in the store, once whatever hooks handed on has run.
+	// Without the slot the server runs hooks, then ack. The node's fn
+	// queues ack behind the ObserveAsync hooks hooks queued, as it does
+	// for the events it delivers at start (review II, R4-err-4751b,
+	// decisions 600, 615, 616, 622). A nil fn empties the slot.
+	SetOwedFabricEvent any
+	// OwnFabricState is func(*bridge.Bridge): it tells the bridge that the
+	// node drops the state of a removed fabric from every server itself
 	// (contract.FabricScopedState): the bridge's own drop, which serves a
 	// host without the node, then stands aside, so each server is asked
 	// once.
-	OwnFabricState func(bridge any) bool
+	OwnFabricState any
 )

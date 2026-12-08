@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -20,16 +22,16 @@ import (
 
 func TestDiagLogs_ClusterID(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	if got := d.MatterClusterID(); got != 0x0032 {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x0032", got)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	if got := d.MatterDescribe().ID; got != 0x0032 {
+		t.Fatalf("description ID = 0x%04X, want 0x0032", got)
 	}
 }
 
 func TestDiagLogs_ClusterRevision(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	v, ok := d.MatterRead(cluster.AttrGlobalClusterRevision)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -40,8 +42,8 @@ func TestDiagLogs_ClusterRevision(t *testing.T) {
 
 func TestDiagLogs_ReadFeatureMapZero(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	v, ok := d.MatterRead(cluster.AttrGlobalFeatureMap)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -52,9 +54,9 @@ func TestDiagLogs_ReadFeatureMapZero(t *testing.T) {
 
 func TestDiagLogs_ReadUnknownAttrReturnsFalse(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	for _, attrID := range []uint32{0x0000, 0x0001, 0xBEEF} {
-		v, ok := d.MatterRead(datatype.AttributeID(attrID))
+		v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID))
 		if ok || v != nil {
 			t.Errorf("MatterRead(0x%04X) = (%v, %v), want (nil, false)", attrID, v, ok)
 		}
@@ -63,8 +65,8 @@ func TestDiagLogs_ReadUnknownAttrReturnsFalse(t *testing.T) {
 
 func TestDiagLogs_InvokeRetrieveLogsRequest(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	ctx := context.Background()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	resp, err := d.MatterInvoke(ctx, 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke(RetrieveLogsRequest) error: %v", err)
@@ -86,8 +88,8 @@ func TestDiagLogs_InvokeRetrieveLogsRequest(t *testing.T) {
 
 func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	ctx := context.Background()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
 		_, err := d.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
@@ -98,12 +100,15 @@ func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 
 func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	ctx := context.Background()
-	for _, attrID := range []uint32{0x0000, 0xFFFD, 0xBEEF} {
-		err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
-		if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
-			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	// A global is UNSUPPORTED_WRITE, as on the wire.
+	for attrID, want := range map[uint32]im.StatusCode{
+		0x0000: im.StatusUnsupportedAttribute, 0xFFFD: im.StatusUnsupportedWrite, 0xBEEF: im.StatusUnsupportedAttribute,
+	} {
+		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
+		if specserver.StatusOf(err) != want {
+			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
 	}
 }
@@ -119,10 +124,10 @@ func (f *fakeLogProvider) Logs(_ context.Context, _ uint8) ([]byte, error) {
 
 func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	// Attaching nil must not panic.
 	d.AttachProvider(nil)
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke after nil provider: %v", err)
 	}
@@ -134,10 +139,10 @@ func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 
 func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	want := []byte("hello logs")
 	d.AttachProvider(&fakeLogProvider{payload: want})
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
@@ -158,10 +163,10 @@ func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 // server answered Exhausted with the first 1024 bytes.
 func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	big := append(bytes.Repeat([]byte("X"), core.MatterDiagnosticLogsInlineCap), []byte("newest")...)
 	d.AttachProvider(&fakeLogProvider{payload: big})
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
@@ -179,9 +184,9 @@ func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 // server answered Busy.
 func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachProvider(&fakeLogProvider{err: errors.New("transient I/O failure")})
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke must not return IM error on provider failure: %v", err)
 	}
@@ -196,9 +201,9 @@ func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 
 func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachProvider(&fakeLogProvider{payload: []byte{}})
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
@@ -208,13 +213,12 @@ func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 	}
 }
 
-func TestDiagLogs_SetBootEpoch(t *testing.T) {
+func TestDiagLogs_ConfigBootEpoch(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
 	past := time.Now().Add(-5 * time.Second)
-	d.SetBootEpoch(past)
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BootEpoch: past}))
+	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}
@@ -233,11 +237,11 @@ func TestDiagLogs_SetBootEpoch(t *testing.T) {
 
 func TestDiagLogs_InvokeIntentDecoding_MapUint8(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
 	// intent field 0 → NetworkDiag=1 encoded as uint8.
 	fields := map[uint8]any{0: uint8(1)}
-	resp, err := d.MatterInvoke(context.Background(), 0x00, fields)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
 	if err != nil {
 		t.Fatalf("MatterInvoke with map intent: %v", err)
 	}
@@ -248,11 +252,11 @@ func TestDiagLogs_InvokeIntentDecoding_MapUint8(t *testing.T) {
 
 func TestDiagLogs_InvokeIntentDecoding_MapUint64(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
 	// intent field 0 → CrashLogs=2 encoded as uint64 (raw TLV decoded form).
 	fields := map[uint8]any{0: uint64(2)}
-	resp, err := d.MatterInvoke(context.Background(), 0x00, fields)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
 	if err != nil {
 		t.Fatalf("MatterInvoke with map uint64 intent: %v", err)
 	}
@@ -261,11 +265,11 @@ func TestDiagLogs_InvokeIntentDecoding_MapUint64(t *testing.T) {
 
 func TestDiagLogs_InvokeIntentDecoding_UnknownFieldsDefaultToEndUser(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
 	// A non-map type falls through to the default EndUserSupport branch.
 	fields := "unexpected-type"
-	resp, err := d.MatterInvoke(context.Background(), 0x00, fields)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
 	if err != nil {
 		t.Fatalf("MatterInvoke with unknown fields type: %v", err)
 	}
@@ -274,47 +278,47 @@ func TestDiagLogs_InvokeIntentDecoding_UnknownFieldsDefaultToEndUser(t *testing.
 
 func TestDiagLogs_MatterAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	list := d.MatterAcceptedCommands()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	list := d.MatterDescribe().AcceptedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterAcceptedCommands() is empty")
+		t.Fatal("description AcceptedCommands is empty")
 	}
 	// RetrieveLogsRequest = 0x00 must be listed.
 	if slices.Contains(list, 0x00) {
 		return
 	}
-	t.Fatalf("MatterAcceptedCommands() = %v — missing RetrieveLogsRequest (0x00)", list)
+	t.Fatalf("description AcceptedCommands = %v — missing RetrieveLogsRequest (0x00)", list)
 }
 
 func TestDiagLogs_MatterGeneratedCommands(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	list := d.MatterGeneratedCommands()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	list := d.MatterDescribe().GeneratedCommands
 	if len(list) == 0 {
-		t.Fatal("MatterGeneratedCommands() is empty")
+		t.Fatal("description GeneratedCommands is empty")
 	}
 	// RetrieveLogsResponse = 0x01 must be listed.
 	if slices.Contains(list, 0x01) {
 		return
 	}
-	t.Fatalf("MatterGeneratedCommands() = %v — missing RetrieveLogsResponse (0x01)", list)
+	t.Fatalf("description GeneratedCommands = %v — missing RetrieveLogsResponse (0x01)", list)
 }
 
 func TestDiagLogs_MatterReportableIsEmpty(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	list := d.MatterReportable()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	list := d.MatterDescribe().Reportable
 	if len(list) != 0 {
-		t.Fatalf("MatterReportable() = %v, want nil/empty (no push-able attrs)", list)
+		t.Fatalf("description Reportable = %v, want nil/empty (no push-able attrs)", list)
 	}
 }
 
 func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
-	list := d.MatterAttributes()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
+	list := d.MatterDescribe().Attributes
 	if len(list) != 0 {
-		t.Fatalf("MatterAttributes() = %v, want nil/empty (globals only)", list)
+		t.Fatalf("description Attributes = %v, want nil/empty (globals only)", list)
 	}
 }
 
@@ -326,10 +330,10 @@ func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 // epoch and 1000x too large.
 func TestDiagLogs_UTCTimeStampIsMatterEpochMicros(t *testing.T) {
 	t.Parallel()
-	d := core.NewDiagnosticLogs()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
 	before := time.Now()
-	resp, err := d.MatterInvoke(context.Background(), 0x00, nil)
+	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
 	}

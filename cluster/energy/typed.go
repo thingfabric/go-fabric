@@ -81,7 +81,8 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 // [CommodityPriceServer.SetTariffUnit], [CommodityPriceServer.SetCurrency],
 // [CommodityPriceServer.SetCurrentPrice] (which emits PriceChange) and
 // [CommodityPriceServer.SetForecast].
-func (s *CommodityPriceServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
@@ -152,7 +153,8 @@ func (s *CommodityPriceServer) SetAttributes(values map[datatype.AttributeID]any
 // [GridConditionsServer.SetLocalGenerationAvailable],
 // [GridConditionsServer.SetCurrentConditions] (which emits
 // CurrentConditionsChanged) and [GridConditionsServer.SetForecastConditions].
-func (s *GridConditionsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *GridConditionsServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err

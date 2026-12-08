@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // The origin audits of the LevelControl server (gate-2 consumer, defects 1
@@ -87,7 +88,7 @@ func TestPortLevelControlOrigins(t *testing.T) {
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
 		d = newDevice(10, true)
-		return levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true})
+		return mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	},
 		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
@@ -132,7 +133,7 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: ptr(uint8(10))})
+		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, CurrentLevel: ptr(uint8(10))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,7 +145,7 @@ func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 		})
 		onWire := listen(t, srv)
 		for _, l := range []uint8{20, 30, 40} {
-			if err := srv.SetAttributes(map[datatype.AttributeID]any{lvldef.AttrCurrentLevel: l}); err != nil {
+			if err := srv.SetAttributes(specbase.Values{lvldef.AttrCurrentLevel: l}); err != nil {
 				t.Fatal(err)
 			}
 		}

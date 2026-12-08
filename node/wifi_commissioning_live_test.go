@@ -185,8 +185,8 @@ func TestLiveWiFiJoinReannounces(t *testing.T) {
 	start := func(name string, drv *liveWiFi) (*node.Node, *joinReannouncer) {
 		adv := &joinReannouncer{Noop: mdns.NewNoop()}
 		return liveNode(t, name, func(c *node.Config) {
-			c.Store = node.Store{DB: db}
-			c.Advertiser = adv
+			c.Store = node.StoreDB{DB: db}
+			c.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 			c.Network.WiFi = &node.WiFi{Driver: drv}
 		}), adv
 	}
@@ -240,7 +240,7 @@ func TestLiveWiFiFailedConnectDoesNotReannounce(t *testing.T) {
 	adv := &joinReannouncer{Noop: mdns.NewNoop()}
 	drv := &liveWiFi{fail: true}
 	n := liveNode(t, "node-connect-fails", func(c *node.Config) {
-		c.Advertiser = adv
+		c.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		c.Network.WiFi = &node.WiFi{Driver: drv}
 	})
 	addr := udpAddrOf(t, n)

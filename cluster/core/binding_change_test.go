@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // bindingChange is one OnChange call.
@@ -52,7 +53,7 @@ func (r *changeRecorder) take() []bindingChange {
 // fabricCtx is the context the bridge gives a write on a session of
 // fabric (bridge/receive_dispatch.go writeFabricIndex).
 func fabricCtx(fabric datatype.FabricIndex) context.Context {
-	return im.WithFabricFilter(context.Background(), false, fabric)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: fabric})
 }
 
 // TestBindingKey pins TargetStruct.Key to matter.js BindingManager.entryKey
@@ -89,14 +90,14 @@ func TestBindingOnChange(t *testing.T) {
 	e2 := core.TargetStruct{Node: 3, Endpoint: 2, Cluster: 6}
 
 	// Add two.
-	if err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1, e2}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1, e2}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); !slices.EqualFunc(got, []bindingChange{{1, []string{"1/2//1/6", "1/3//2/6"}, nil}}, eqChange) {
 		t.Fatalf("add: %+v", got)
 	}
 	// The same list again: nothing changed.
-	if err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1, e2}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1, e2}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); len(got) != 0 {
@@ -105,7 +106,7 @@ func TestBindingOnChange(t *testing.T) {
 	// Remove one, change the other (its endpoint): remove + add.
 	e1b := e1
 	e1b.Endpoint = 3
-	if err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1b}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1b}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); !slices.EqualFunc(got, []bindingChange{{1, []string{"1/2//3/6"}, []string{"1/2//1/6", "1/3//2/6"}}}, eqChange) {
@@ -113,10 +114,10 @@ func TestBindingOnChange(t *testing.T) {
 	}
 	// A refused write (a session without a fabric, a value of the wrong
 	// type) leaves the list and tells nobody.
-	if err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{e2}); err == nil {
+	if _, err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{e2}); err == nil {
 		t.Fatal("a write without a fabric succeeded")
 	}
-	if err := b.MatterWrite(ctx, 0, "nope"); err == nil {
+	if _, err := b.MatterWrite(ctx, 0, "nope"); err == nil {
 		t.Fatal("a write of the wrong type succeeded")
 	}
 	if got := r.take(); len(got) != 0 {
@@ -126,7 +127,7 @@ func TestBindingOnChange(t *testing.T) {
 		t.Fatalf("entries after refused writes %+v", got)
 	}
 	stop()
-	if err := b.MatterWrite(ctx, 0, []core.TargetStruct{}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.take(); len(got) != 0 {
@@ -148,13 +149,13 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 	b := sourcedBinding()
 	r := &changeRecorder{}
 	b.OnChange(r.fn)
-	if err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1, FabricIndex: 9}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1, FabricIndex: 9}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 7}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 7}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 4, Endpoint: 1}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 4, Endpoint: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"2//7//", "1/4//1/"}
@@ -174,19 +175,19 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 		t.Fatalf("changes %+v", ch)
 	}
 	var sce im.StatusCodeError
-	if err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
+	if _, err := b.MatterWrite(fabricCtx(0), 0, []core.TargetStruct{}); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("no-fabric write: %v", err)
 	}
-	v, _ := b.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, 2), 0)
+	v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0)
 	if l := v.([]core.TargetStruct); len(l) != 1 || l[0].Group != 7 {
 		t.Fatalf("filtered read %+v", l)
 	}
-	v, _ = b.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 2), 0)
+	v, _ = b.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2}), 0)
 	if l := v.([]core.TargetStruct); len(l) != 2 {
 		t.Fatalf("unfiltered read %+v", l)
 	}
 	// A local write (no request) replaces every fabric's entries.
-	if err := b.MatterWrite(context.Background(), 0, []core.TargetStruct{{Node: 5, Endpoint: 1, FabricIndex: 3}}); err != nil {
+	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, []core.TargetStruct{{Node: 5, Endpoint: 1, FabricIndex: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	if ch := r.take(); !slices.EqualFunc(ch, []bindingChange{
@@ -205,7 +206,7 @@ func TestBindingGeneratedValue(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	node, ep, cl := datatype.NodeID(2), datatype.EndpointNumber(1), datatype.ClusterID(6)
-	if err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Node: &node, Endpoint: &ep, Cluster: &cl}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Node: &node, Endpoint: &ep, Cluster: &cl}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := coreEntries(b); len(got) != 1 || got[0] != (core.TargetStruct{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 4}) {
@@ -213,7 +214,7 @@ func TestBindingGeneratedValue(t *testing.T) {
 	}
 	zero := datatype.GroupID(0)
 	var sce im.StatusCodeError
-	err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Group: &zero}})
+	_, err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Group: &zero}})
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Fatalf("group 0: %v", err)
 	}
@@ -224,10 +225,10 @@ func TestBindingGeneratedValue(t *testing.T) {
 func TestBindingRemoveFabric(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	if err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(1), 0, []core.TargetStruct{{Node: 2, Endpoint: 1}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 3}}); err != nil {
+	if _, err := b.MatterWrite(fabricCtx(2), 0, []core.TargetStruct{{Group: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	r := &changeRecorder{}
@@ -267,7 +268,7 @@ func TestBindingOrigins(t *testing.T) {
 	}
 	e1 := core.TargetStruct{Node: 2, Endpoint: 1, Cluster: 6}
 	ctx := contract.WithOrigin(fabricCtx(1), contract.OriginControllerWrite)
-	if err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1}); err != nil {
 		t.Fatal(err)
 	}
 	want := func(step string, origin contract.Origin) {
@@ -277,14 +278,14 @@ func TestBindingOrigins(t *testing.T) {
 		}
 	}
 	want("controller write", contract.OriginControllerWrite)
-	if err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1}); err != nil {
+	if _, err := b.MatterWrite(ctx, 0, []core.TargetStruct{e1}); err != nil {
 		t.Fatal(err)
 	}
 	if c := take(); len(c) != 0 {
 		t.Errorf("the same list again: %+v", c)
 	}
 	e2 := core.TargetStruct{Node: 3, Endpoint: 2, Cluster: 6, FabricIndex: 2}
-	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
+	if err := b.SetAttributes(specbase.Values{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
 		t.Fatal(err)
 	}
 	want("host set", contract.OriginHostSet)

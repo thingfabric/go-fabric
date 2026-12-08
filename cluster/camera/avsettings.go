@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
@@ -128,15 +129,11 @@ type AvSettings struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*AvSettings)(nil)
-	_ contract.ClusterDataVersion             = (*AvSettings)(nil)
-	_ contract.ClusterAttributeLister         = (*AvSettings)(nil)
-	_ contract.ClusterCommandLister           = (*AvSettings)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*AvSettings)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*AvSettings)(nil)
-	_ contract.AttributeChangeNotifier        = (*AvSettings)(nil)
-	_ specserver.AttributeSetter              = (*AvSettings)(nil)
-	_ specserver.CommandRegistrar             = (*AvSettings)(nil)
+	_ contract.ClusterServer           = (*AvSettings)(nil)
+	_ contract.ClusterDataVersion      = (*AvSettings)(nil)
+	_ contract.AttributeChangeNotifier = (*AvSettings)(nil)
+	_ specserver.AttributeSetter       = (*AvSettings)(nil)
+	_ specserver.CommandRegistrar      = (*AvSettings)(nil)
 )
 
 const mechanicalFeatures = avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt | avdef.FeatureMechanicalZoom
@@ -213,7 +210,7 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	a.dptzStreams = slices.Clone(cfg.DptzStreams)
 	a.skipTakenPresetID()
 	a.movement = avdef.PhysicalMovementIdle // :68
-	if err := srv.SetAttributes(a.served(a.snapshot())); err != nil {
+	if err := srv.SetAttributes(specbase.Values(a.served(a.snapshot()))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvSettingsConfig, err)
 	}
 	return a, nil
@@ -316,7 +313,7 @@ func (a *AvSettings) change(origin contract.Origin, edit func() []datatype.Attri
 	for _, id := range ids {
 		values[id] = all[id]
 	}
-	if err := a.srv.SetAttributesFrom(origin, a.served(values)); err != nil {
+	if err := a.srv.SetAttributesFrom(origin, specbase.Values(a.served(values))); err != nil {
 		return fmt.Errorf("camera: CameraAvSettingsUserLevelManagement: %w", err)
 	}
 	a.mu.Lock()
@@ -397,48 +394,6 @@ func (a *AvSettings) NextPresetID() uint8 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.currentPresetID
-}
-
-// The limit setters, chip's SetTiltMin … SetZoomMax
-// (CameraAvSettingsUserLevelManagementLogic.cpp:334-407): the attribute
-// needs its feature ([specserver.ErrNotServed]) and a value within its
-// constraint ([specserver.ErrInvalidValue]); an unchanged value is no change.
-
-// SetPanMin sets PanMin (MPAN, -180 to 0).
-func (a *AvSettings) SetPanMin(v int16) error { return a.setLimit(avdef.AttrPanMin, v) }
-
-// SetPanMax sets PanMax (MPAN, 1 to 180).
-func (a *AvSettings) SetPanMax(v int16) error { return a.setLimit(avdef.AttrPanMax, v) }
-
-// SetTiltMin sets TiltMin (MTILT, -180 to 0).
-func (a *AvSettings) SetTiltMin(v int16) error { return a.setLimit(avdef.AttrTiltMin, v) }
-
-// SetTiltMax sets TiltMax (MTILT, 1 to 180).
-func (a *AvSettings) SetTiltMax(v int16) error { return a.setLimit(avdef.AttrTiltMax, v) }
-
-// SetZoomMax sets ZoomMax (MZOOM, 2 to 100).
-func (a *AvSettings) SetZoomMax(v uint8) error { return a.setLimit(avdef.AttrZoomMax, v) }
-
-func (a *AvSettings) setLimit(attrID datatype.AttributeID, v any) error {
-	checked, err := a.CheckSet(attrID, v, nil)
-	if err != nil {
-		return err
-	}
-	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
-		switch attrID {
-		case avdef.AttrPanMin:
-			a.panMin, _ = checked.(int16)
-		case avdef.AttrPanMax:
-			a.panMax, _ = checked.(int16)
-		case avdef.AttrTiltMin:
-			a.tiltMin, _ = checked.(int16)
-		case avdef.AttrTiltMax:
-			a.tiltMax, _ = checked.(int16)
-		case avdef.AttrZoomMax:
-			a.zoomMax, _ = checked.(uint8)
-		}
-		return []datatype.AttributeID{attrID}
-	})
 }
 
 // The DPTZ streams the host announces, chip's AddMoveCapableVideoStream …
@@ -852,13 +807,17 @@ func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, err
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change.
-// The limits follow their setters, MPTZPosition [AvSettings.SetPosition],
+// The limits (PanMin … ZoomMax) are chip's SetPanMin … SetZoomMax
+// (CameraAvSettingsUserLevelManagementLogic.cpp:334-407): each needs its
+// feature ([specserver.ErrNotServed]) and a value within its constraint
+// ([specserver.ErrInvalidValue]). MPTZPosition follows [AvSettings.SetPosition],
 // MPTZPresets and DPTZStreams replace the lists; MaxPresets is fixed and
 // MovementState follows the movement ([specserver.ErrNotHeld]). MPTZPresets
 // holds at most MaxPresets presets ([specserver.ErrInvalidValue]). All or
 // nothing: a value the store refuses leaves every attribute and the
 // server's state as they were.
-func (a *AvSettings) SetAttributes(values map[datatype.AttributeID]any) error {
+func (a *AvSettings) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
@@ -929,20 +888,16 @@ func (a *AvSettings) OnAttributeChange(cb func(change contract.Change)) (unsubsc
 }
 
 // MatterRead resolves an attribute.
-func (a *AvSettings) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return a.srv.MatterRead(attrID)
+func (a *AvSettings) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write by the definition: no attribute is
 // writable.
-func (a *AvSettings) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (a *AvSettings) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return a.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (a *AvSettings) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
@@ -950,3 +905,13 @@ func (a *AvSettings) MatterWriteChanged(ctx context.Context, attrID datatype.Att
 func (a *AvSettings) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] AvSettings wraps, whose lifecycle a type assertion on AvSettings
+// would not otherwise find (decision A35).
+func (a *AvSettings) MatterStart(ctx context.Context) error { return a.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] AvSettings wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (a *AvSettings) MatterClose(ctx context.Context) error { return a.srv.MatterClose(ctx) }

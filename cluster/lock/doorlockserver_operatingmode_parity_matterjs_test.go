@@ -11,8 +11,11 @@
 package lock_test
 
 import (
+	"context"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
@@ -39,7 +42,7 @@ func (f *lockFixture) writeOperatingMode(mode lockdef.OperatingModeEnum) error {
 
 // operatingModeNow reads OperatingMode.
 func (f *lockFixture) operatingModeNow() any {
-	v, _ := f.srv.MatterRead(lockdef.AttrOperatingMode)
+	v, _ := f.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrOperatingMode)
 	return v
 }
 
@@ -63,7 +66,7 @@ func TestDoorLockServerOperatingModeParity(t *testing.T) {
 	})
 
 	t.Run("switches a stored mode SupportedOperatingModes does not support to Normal", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) { c.OperatingMode = lockdef.OperatingModePrivacy },
+		f := setUpScheduledLock(t, func(c *lock.Config) { c.OperatingMode = lockdef.OperatingModePrivacy },
 			scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		if got := f.operatingModeNow(); got != uint8(lockdef.OperatingModeNormal) {
 			t.Errorf("operatingMode %v, want Normal", got)
@@ -82,7 +85,7 @@ func TestDoorLockServerOperatingModeParity(t *testing.T) {
 	})
 
 	t.Run("accepts every mode SupportedOperatingModes supports", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) {
+		f := setUpScheduledLock(t, func(c *lock.Config) {
 			c.SupportedOperatingModes = lockdef.OperatingModesAlwaysSet | lockdef.OperatingModesPrivacy
 		}, scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		for _, mode := range []lockdef.OperatingModeEnum{lockdef.OperatingModeVacation, lockdef.OperatingModePassage, lockdef.OperatingModeNoRemoteLockUnlock} {

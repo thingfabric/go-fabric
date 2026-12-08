@@ -14,37 +14,46 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // transitioningServer is a LevelControl-shaped server that reports
-// CurrentLevel itself (contract.SelfReportedAttributeLister) and runs a
-// timer of its own (contract.ClusterQuiescer).
+// CurrentLevel itself (contract.ClusterDescription) and runs a
+// timer of its own (contract.Lifecycle).
 type transitioningServer struct {
 	mu       sync.Mutex
 	quiesced int
 }
 
-func (*transitioningServer) MatterClusterID() datatype.ClusterID { return 0x0008 }
+func (*transitioningServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return uint8(0), true
+}
 
-func (*transitioningServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
-
-func (*transitioningServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*transitioningServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (*transitioningServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (*transitioningServer) MatterReportable() []datatype.AttributeID { return nil }
-
-func (*transitioningServer) MatterSelfReportedAttributes() []datatype.AttributeID {
-	return []datatype.AttributeID{0x0000}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *transitioningServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0008)
+	d.SelfReported = []datatype.AttributeID{0x0000}
+	return d
 }
 
-func (s *transitioningServer) MatterQuiesce() {
+func (s *transitioningServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	s.quiesced++
 	s.mu.Unlock()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: transitioningServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*transitioningServer) MatterStart(context.Context) error { return nil }
 
 func (s *transitioningServer) quiesceCount() int {
 	s.mu.Lock()
@@ -60,9 +69,12 @@ func (s *serverSource) MatterClusterServers() []contract.ClusterServer { return 
 
 // levelDispatcher answers a read of endpoint 7's LevelControl with a
 // CurrentLevel and an OnLevel that both move when a command runs.
-type levelDispatcher struct{ level, onLevel uint8 }
+type levelDispatcher struct {
+	paritytest.DispatcherCapabilities
+	level, onLevel uint8
+}
 
-func (d *levelDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
+func (d *levelDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
@@ -72,11 +84,11 @@ func (d *levelDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []
 	return []im.ReadResult{mk(0x0000, d.level), mk(0x0011, d.onLevel)}
 }
 
-func (d *levelDispatcher) Write(context.Context, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
+func (d *levelDispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {
 	return nil
 }
 
-func (d *levelDispatcher) Invoke(_ context.Context, p im.ConcreteCommandPath, _ any) im.InvokeResult {
+func (d *levelDispatcher) Invoke(_ context.Context, subject contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	d.level++
 	d.onLevel++
 	return im.InvokeResult{Path: p, Status: im.StatusSuccess}
@@ -114,7 +126,7 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 			Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0008, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
-		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
+		_ = im.HandleInvokeRequest(context.Background(), d, contract.Subject{AuthMode: contract.AuthModePASE}, req)
 		b.reportInvokeChanges(context.Background(), d, before)
 
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))

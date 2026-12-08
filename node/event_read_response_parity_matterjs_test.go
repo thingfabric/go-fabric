@@ -330,8 +330,11 @@ func (s *messagesServer) SetMatterEventEmitter(e contract.EventEmitter) {
 	s.emitter = e
 }
 
-func (s *messagesServer) MatterEvents() []datatype.EventID {
-	return []datatype.EventID{messages.EventMessageQueued, messages.EventMessagePresented, messages.EventMessageComplete}
+// MatterDescribe implements [contract.ClusterServer].
+func (s *messagesServer) MatterDescribe() contract.ClusterDescription {
+	d := s.fakeServer.MatterDescribe()
+	d.Events = []datatype.EventID{messages.EventMessageQueued, messages.EventMessagePresented, messages.EventMessageComplete}
+	return d
 }
 
 func (s *messagesServer) emitComplete(ep datatype.EndpointNumber, id []byte, fabricIndex datatype.FabricIndex) {

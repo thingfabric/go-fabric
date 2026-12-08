@@ -16,6 +16,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
@@ -108,7 +109,7 @@ func TestSealerSealsTheControllersStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID, rootNode := c.Fabric().FabricID, c.Fabric().RootNodeID
-	peer := handshake.PeerAddress{FabricIndex: c.fabricIndex(), NodeID: 0xABCD}
+	peer := exchange.PeerAddress{FabricIndex: c.fabricIndex(), NodeID: 0xABCD}
 	rec := handshake.ResumptionRecord{Peer: peer, ResumptionID: bytes.Repeat([]byte{1}, 16), SharedSecret: bytes.Repeat([]byte{2}, 32)}
 	if err := handshake.NewStoreResumption(c.st).SaveResumptionRecord(rec); err != nil {
 		t.Fatal(err)

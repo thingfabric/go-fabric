@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/serverlife"
 )
 
 // The session bounds ([ProviderConfig.MaxSessions],
@@ -269,7 +270,7 @@ func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) 
 		return true, nil
 	}
 	log.Debug("camera.provider.evicted", attrs...)
-	p.ends.deliver(context.WithoutCancel(ctx), pendingEnd{
+	p.ends.deliver(ctx, pendingEnd{
 		peers: peers, fabric: victim.FabricIndex, node: victim.PeerNodeId, endpoint: victim.PeerEndpointId, id: victim.Id,
 	})
 	return true, nil
@@ -311,9 +312,8 @@ func (p *Provider) refuseSolicitOffer(ctx context.Context, req wpdef.SolicitOffe
 	}
 	end := pendingEnd{peers: peers, fabric: fabric, node: node, endpoint: req.OriginatingEndpointId, id: id}
 	// The End outlives the SolicitOffer's interaction, as the camera
-	// app's ScheduleEndSend does.
-	detached := context.WithoutCancel(ctx)
-	deliver := func() { p.ends.deliver(detached, end) }
+	// app's ScheduleEndSend does ([endQueue.deliver] detaches it).
+	deliver := func() { p.ends.deliver(ctx, end) }
 	if !im.DeferAfterResponse(ctx, deliver) {
 		deliver()
 	}
@@ -350,17 +350,20 @@ func (e pendingEnd) send(ctx context.Context) {
 // one at a time, from at most one goroutine, which ends when the queue
 // drains. held counts, per fabric, the Ends reserved and not yet sent —
 // awaiting their response, queued or in flight — and is bounded by the
-// caller.
+// caller. Its sender and every queued End run under the provider's own
+// context (life), which [Provider.MatterClose] ends (review #14).
 type endQueue struct {
 	mu      sync.Mutex
 	held    map[datatype.FabricIndex]int
 	queue   []queuedEnd
 	running bool
+	life    serverlife.Life
 }
 
 type queuedEnd struct {
-	ctx context.Context //nolint:containedctx // the End's own context, detached from its SolicitOffer
-	end pendingEnd
+	ctx    context.Context //nolint:containedctx // the End's own context, detached from its SolicitOffer
+	cancel context.CancelFunc
+	end    pendingEnd
 }
 
 // reserve takes a slot of fabric when it holds fewer than bound.
@@ -404,14 +407,31 @@ func (q *endQueue) dropFabric(fabric datatype.FabricIndex) {
 	}
 }
 
-// deliver queues a reserved End and starts the sender when none runs.
+// deliver queues a reserved End and starts the sender when none runs. The
+// End keeps ctx's values and runs under the provider's own context, not
+// ctx's cancellation: it outlives the request that caused it.
+//
+// A provider closed meanwhile (MatterClose) starts no sender: the queued
+// Ends are dropped and their reservations released, as Close ends them.
 func (q *endQueue) deliver(ctx context.Context, end pendingEnd) {
+	detached, cancel := q.life.Detach(ctx)
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.queue = append(q.queue, queuedEnd{ctx: ctx, end: end})
-	if !q.running {
-		q.running = true
-		go q.run()
+	q.queue = append(q.queue, queuedEnd{ctx: detached, cancel: cancel, end: end})
+	if q.running {
+		q.mu.Unlock()
+		return
+	}
+	q.running = true
+	if q.life.Go(q.run) == nil {
+		q.mu.Unlock()
+		return
+	}
+	dropped := q.queue
+	q.queue, q.running = nil, false
+	q.mu.Unlock()
+	for _, e := range dropped {
+		e.cancel()
+		q.release(e.end.fabric)
 	}
 }
 
@@ -427,6 +447,7 @@ func (q *endQueue) run() {
 		q.queue = q.queue[1:]
 		q.mu.Unlock()
 		next.end.send(next.ctx)
+		next.cancel()
 		q.release(next.end.fabric)
 	}
 }

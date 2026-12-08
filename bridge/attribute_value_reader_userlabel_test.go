@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
@@ -41,8 +43,7 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	want := spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}, {Label: "floor", Value: "1"}}
 	dec := encode(want)
 	av, err := attributeValueReader(path, advanceToContent(t, dec), dec)
@@ -53,7 +54,7 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 	if !ok || len(got) != 2 || got[1] != want[1] {
 		t.Fatalf("decoded %#v", av.Value)
 	}
-	if err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, av.Value); err != nil {
+	if _, err := srv.MatterWrite(ctx, userlabeldef.AttrLabelList, av.Value); err != nil {
 		t.Fatalf("server refused the decoded list: %v", err)
 	}
 
@@ -81,7 +82,7 @@ func TestAttributeValueReader_UserLabel(t *testing.T) {
 		if p.ListAppend {
 			continue // the dispatcher answers a non-list item CONSTRAINT_ERROR (appendListValue)
 		}
-		err = srv.MatterWrite(ctx, userlabeldef.AttrLabelList, av.Value)
+		_, err = srv.MatterWrite(ctx, userlabeldef.AttrLabelList, av.Value)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
 			t.Errorf("label over max 16: %v, want CONSTRAINT_ERROR", err)

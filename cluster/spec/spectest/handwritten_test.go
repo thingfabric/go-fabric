@@ -4,6 +4,7 @@
 package spectest_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -21,11 +22,11 @@ type featureMapOverride struct {
 	features any
 }
 
-func (s *featureMapOverride) MatterRead(id datatype.AttributeID) (any, bool) {
+func (s *featureMapOverride) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
 	if id == spec.AttrFeatureMap {
 		return s.features, true
 	}
-	return s.ClusterServer.MatterRead(id)
+	return s.ClusterServer.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 }
 
 func newGenerated(tb testing.TB, features uint32) contract.ClusterServer {

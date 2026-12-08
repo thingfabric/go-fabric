@@ -7,9 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt (R3-conc-3103): a
@@ -25,7 +26,7 @@ func TestOTAProviderDropWithdrawsTheScopeOfAnEndedAttempt(t *testing.T) {
 		t.Fatalf("query = %+v, want UpdateAvailable", r)
 	}
 	for n := uint64(1); n <= otaAttemptsPerFabric; n++ {
-		ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(otaTestFabric)), datatype.NodeID(otaTestPeerNode+n), nil)
+		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode + n)})
 		if _, err := f.p.MatterInvoke(WithInvokeSessionID(ctx, datatype.SessionID(100+n)), provdef.CmdQueryImage, bdxQuery()); err != nil {
 			t.Fatalf("query of node %d: %v", otaTestPeerNode+n, err)
 		}

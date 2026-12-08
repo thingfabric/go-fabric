@@ -5,7 +5,7 @@
 // at db91886c and the fabrictest scaffolding the three Schedules ports
 // share. matter.js serves MatterScheduleConfiguration without a forward
 // gate since #5044, and the device layer without an extension since the
-// lift to db91886c; thermo.New never had a gate.
+// lift to db91886c; thermo.NewThermostat never had a gate.
 package thermo_test
 
 import (
@@ -126,7 +126,7 @@ func scTransitions(trs ...tdef.ScheduleTransitionStruct) func(*tdef.ScheduleStru
 // no per-day limit, no active schedule, and schedules configured.
 func schedulesConfig(numberOfSchedules uint8, schedules []tdef.ScheduleStruct) thermo.ThermostatConfig {
 	cfg := thermostatConfig(5, []tdef.PresetStruct{})
-	cfg.Features |= thermo.ThermostatFeatureMSCH
+	cfg.Features |= tdef.FeatureMatterScheduleConfiguration
 	cfg.NumberOfSchedules = numberOfSchedules
 	cfg.NumberOfScheduleTransitions = 10
 	cfg.NumberOfScheduleTransitionPerDay = nil
@@ -155,7 +155,7 @@ func autoType(n uint8, feats tdef.ScheduleTypeFeaturesBitmap) tdef.ScheduleTypeS
 // supporting setpoints, and presets as well when presets is given.
 func heatingOnlySchedulesConfig(presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	cfg := schedulesConfig(5, nil)
-	cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureMSCH
+	cfg.Features = tdef.FeatureHeating | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration
 	cfg.MinSetpointDeadBand = nil
 	feats := tdef.ScheduleTypeFeaturesSupportsSetpoints
 	if presets != nil {
@@ -170,7 +170,7 @@ func heatingOnlySchedulesConfig(presets []tdef.PresetStruct) thermo.ThermostatCo
 // MockServerNode of the local-write and configuration ports.
 func newSchedulesServer(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []im.StatusCode {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, q)
+	ia, err := fabrictestseam.PairOf(q).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []tdef.ScheduleStruct) []im.ConcreteAttributePath {
 	t.Helper()
 	ctx := parityCtx(t)
-	ia, err := fabrictestseam.Connect(ctx, p.pair)
+	ia, err := fabrictestseam.PairOf(p.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

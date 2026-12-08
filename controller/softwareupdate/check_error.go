@@ -6,6 +6,7 @@ package softwareupdate
 import (
 	"fmt"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -24,7 +25,7 @@ type ProductCheckError struct {
 	SoftwareVersion uint32
 	// Peers are the nodes of the product at that version the check was
 	// for, in the registry's order.
-	Peers []Peer
+	Peers []exchange.PeerAddress
 	Err   error
 }
 

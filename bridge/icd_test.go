@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -143,11 +145,11 @@ func TestICDSeams(t *testing.T) {
 			if got := b.PeerSessionAddress(1, 0x9999); got != nil {
 				t.Fatalf("address of another subject %v", got)
 			}
-			b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234, subjectCATs: []uint32{0x0001_0001}})
-			b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234})
-			b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 8, fabricIndex: 2, subjectNodeID: 0x5678})
-			b.routing.subTargets.Store(uint32(4), subTarget{sessionID: 9, fabricIndex: 1, subjectNodeID: 0x4444})
-			b.routing.subTargets.Store(uint32(5), subTarget{pase: true})
+			b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234, CATs: []uint32{0x0001_0001}}})
+			b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+			b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 8, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x5678}})
+			b.routing.subTargets.Store(uint32(4), subTarget{sessionID: 9, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x4444}})
+			b.routing.subTargets.Store(uint32(5), subTarget{subject: contract.Subject{AuthMode: contract.AuthModePASE}})
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 { // one per session, whichever subscription comes first
 				t.Fatalf("subjects %+v", got)
@@ -247,9 +249,9 @@ func TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates(t *testing.T) {
 		b.mu.Lock()
 		b.sessions = sessionTable{7: {1, 0x1234}, 10: {1, 0x9999}}
 		b.mu.Unlock()
-		b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234})
-		b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, fabricIndex: 1, subjectNodeID: 0x1234})
-		b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 10, fabricIndex: 1, subjectNodeID: 0x9999, pase: true})
+		b.routing.subTargets.Store(uint32(1), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.routing.subTargets.Store(uint32(2), subTarget{sessionID: 7, subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1234}})
+		b.routing.subTargets.Store(uint32(3), subTarget{sessionID: 10, subject: contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 1, NodeID: 0x9999}})
 		for range 8 {
 			got := b.ActiveSubscriptionSubjects(1)
 			if len(got) != 1 || got[0].NodeID != 0x1234 {

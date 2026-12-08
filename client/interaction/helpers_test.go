@@ -118,6 +118,13 @@ func newScriptedWith(t *testing.T, reported *sessionparams.Parameters) *scripted
 // session that is not CASE, as a PASE session with a commissionee is.
 func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex) *scripted {
 	t.Helper()
+	return newScriptedFor(t, reported, fabricIndex, 0x2222)
+}
+
+// newScriptedFor is newScriptedOn with the session's peer node id stated:
+// 0 for a session that names no peer node.
+func newScriptedFor(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) *scripted {
+	t.Helper()
 	conn := &fakeConn{ch: make(chan []byte, 1024)}
 	clock := newFakeClock()
 	m, err := exchange.NewManager(conn, exchange.Config{Clock: clock, Rand: func() float64 { return 0.5 }})
@@ -128,13 +135,13 @@ func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex
 	i2r, r2i := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
 	s, err := m.NewSecureSession(exchange.SecureSessionConfig{
 		ID: 0x0101, Route: route.FromUDPAddr(peerAddr), FabricIndex: fabricIndex,
-		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: 0x2222, PeerSessionID: 0x7101},
+		Channel:        channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0x1111, PeerNodeID: peerNodeID, PeerSessionID: 0x7101},
 		PeerParameters: exchange.PeerParameters(reported),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer, err := channel.New(channel.Config{EncryptKey: r2i, DecryptKey: i2r, LocalNodeID: 0x2222, PeerNodeID: 0x1111, PeerSessionID: 0x0101})
+	peer, err := channel.New(channel.Config{EncryptKey: r2i, DecryptKey: i2r, LocalNodeID: peerNodeID, PeerNodeID: 0x1111, PeerSessionID: 0x0101})
 	if err != nil {
 		t.Fatal(err)
 	}

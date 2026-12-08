@@ -9,6 +9,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -22,7 +24,7 @@ import (
 // names no node, never fabric 1's administrator (review II, R2-P7-acl-01).
 func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +33,7 @@ func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)
 	const adminA = 0xA1
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), adminA, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: adminA})
 	ac.BeginAuxiliaryBatch()
 	src.add(ctxA, 2, true)
 	ac.EndAuxiliaryBatch(ctxA)
@@ -82,7 +84,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +99,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	if after := ac.MatterDataVersion(); after != before {
 		t.Errorf("DataVersion moved (%d -> %d) dropping a fabric with no Extension in memory", before, after)
 	}
-	again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +116,7 @@ func TestDropFabricRetriesAFailedClearOfAnUnreadExtension(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,12 +144,12 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 		fabrics:          []mstore.FabricRecord{{FabricIndex: 7}},
 		listErr:          errors.New("busy"),
 	}
-	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithFabricFilter(context.Background(), true, 7)
-	err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 7, FabricFiltered: true})
+	_, err = ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}})
 	if err == nil {
 		t.Fatal("Extension write stored while the fabric listing failed")
 	}
@@ -159,7 +161,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 	}
 	// Control: the listing works again and holds fabric 7 — the write lands.
 	st.listErr = nil
-	if err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
+	if _, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t)}}); err != nil {
 		t.Fatalf("write with a working listing: %v", err)
 	}
 }

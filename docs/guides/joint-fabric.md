@@ -30,7 +30,7 @@ clusters. The kit mounts the module's servers when the declarations carry
 their ports. Without the ports, the generated servers stay.
 
 ```go
-jfa, err := device.NewJointFabricAdministrator(opts,
+jfa, err := device.NewJointFabricAdministrator(ctx, opts,
 	dsdef.Declare{Sync: mySync, Store: myNode.Store()},
 	jfadef.Declare{AdministratorPort: myKey, CommissionerReach: myReach})
 ```
@@ -144,7 +144,7 @@ res, err := com.Commission(ctx, commissioner.Options{
 	CATs: []uint32{0xFFFF_0001}, // the administrator CAT for the joining administrator
 	JointFabric: &commissioner.JointFabricOptions{
 		TrustAnchors: dclTrustAnchors, // the vendor's root from the DCL
-		Consent: func(ctx context.Context, info commissioner.TrustInfo) (bool, error) {
+		Consent: func(ctx context.Context, info jcm.Info) (bool, error) {
 			return askTheUser(ctx, info)
 		},
 	},

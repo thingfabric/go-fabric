@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -57,7 +59,7 @@ func TestAllowedEventPathsCountsExistingEvents(t *testing.T) {
 				{Path: onOffRevision, Value: im.AttributeValue{Value: uint16(6)}, Status: im.StatusSuccess},
 			},
 		}}
-		auth := im.EventReadAuthorizer{PASE: true, Paths: d}
+		auth := im.EventReadAuthorizer{Paths: d, Subject: contract.Subject{AuthMode: contract.AuthModePASE}}
 		for _, tc := range []struct {
 			name string
 			path im.ConcreteEventPath

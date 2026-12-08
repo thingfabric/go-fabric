@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/filter"
 	"thingfabric.dev/go-fabric/cluster/light"
@@ -26,7 +28,6 @@ import (
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
-	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -117,7 +118,7 @@ func TestColorConfigFromTheInitialState(t *testing.T) {
 		ccdef.AttrRemainingTime:                    uint16(5),
 		ccdef.AttrColorTempPhysicalMinMireds + 100: uint16(1),
 	}
-	var cfg light.ColorControlServerConfig
+	var cfg light.Config
 	colorConfigFrom(&cfg, initial)
 	if cfg.MinMireds != 100 || cfg.MaxMireds != 400 || cfg.InitialMireds != 250 || cfg.CoupleColorTempToLevelMinMireds != 120 ||
 		cfg.InitialX != 300 || cfg.InitialY != 310 || cfg.InitialEnhancedHue != 1000 || cfg.InitialHue != 10 || cfg.InitialSaturation != 20 {
@@ -139,7 +140,7 @@ func TestColorConfigFromTheInitialState(t *testing.T) {
 		ccdef.AttrEnhancedColorMode: uint8(light.ColorModeXY), ccdef.AttrColorMode: uint8(light.ColorModeColorTemperature),
 		ccdef.AttrCurrentX: uint32(70000),
 	}
-	var cfg2 light.ColorControlServerConfig
+	var cfg2 light.Config
 	colorConfigFrom(&cfg2, both)
 	if cfg2.InitialColorMode == nil || *cfg2.InitialColorMode != light.ColorModeXY || cfg2.InitialX != 0 {
 		t.Errorf("mode %v, InitialX %d", cfg2.InitialColorMode, cfg2.InitialX)
@@ -169,10 +170,10 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	if _, ok := srv.(*cover.WindowCoveringServer); !ok {
 		t.Errorf("WindowCovering is %T, want the module's server", srv)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(2500) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionLiftPercent100ths); v != uint16(2500) {
 		t.Errorf("lift %v, want 2500", v)
 	}
-	if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(5000) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(5000) {
 		t.Errorf("tilt %v, want 5000", v)
 	}
 	for _, id := range []datatype.AttributeID{wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionTiltPercent100ths} {
@@ -208,7 +209,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 
 	b := defaultBuild{
 		def: thermostatdef.Definition, sibling: noSiblings,
-		opts: specserver.Selection{Features: thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureOCC},
+		opts: specserver.Selection{Features: uint32(thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureOccupancy)},
 		ports: thermostatdef.Declare{
 			Sink: portSink{}, PresetStore: portPresets{},
 		},
@@ -227,7 +228,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 		thermostatdef.AttrOccupiedHeatingSetpoint: 2100, thermostatdef.AttrOccupiedCoolingSetpoint: 2700,
 		thermostatdef.AttrUnoccupiedHeatingSetpoint: 1600, thermostatdef.AttrUnoccupiedCoolingSetpoint: 2900,
 	} {
-		if v, _ := srv.MatterRead(id); v != want {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 			t.Errorf("attribute 0x%04X = %v, want %d", id, v, want)
 		}
 		if _, ok := b.initial[id]; ok {
@@ -360,7 +361,7 @@ func TestFilterDefaultResetsAndReplacementProducts(t *testing.T) {
 	if _, ok := srv.(*filter.Server); !ok {
 		t.Errorf("HepaFilterMonitoring is %T, want the module's server", srv)
 	}
-	if v, ok := srv.MatterRead(hepadef.AttrReplacementProductList); !ok || reflect.ValueOf(v).Len() != 1 {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepadef.AttrReplacementProductList); !ok || reflect.ValueOf(v).Len() != 1 {
 		t.Errorf("ReplacementProductList %v, %t", v, ok)
 	}
 	if _, ok := b.initial[hepadef.AttrReplacementProductList]; ok {
@@ -417,7 +418,7 @@ func TestWindowCoveringDefaultUnknownPosition(t *testing.T) {
 		wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths,
 		wcdef.AttrCurrentPositionTiltPercent100ths, wcdef.AttrCurrentPositionTiltPercentage, wcdef.AttrTargetPositionTiltPercent100ths,
 	} {
-		if v, ok := srv.MatterRead(id); !ok || v != nil {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != nil {
 			t.Errorf("attribute 0x%04X reads %v (served %v), want null", id, v, ok)
 		}
 	}

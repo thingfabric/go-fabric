@@ -4,7 +4,10 @@
 package pump_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 
@@ -20,9 +23,9 @@ import (
 func TestReadServesOnlyAdmittedModes(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := pump.NewServer(pump.Config{
+	srv, err := pump.New(pump.Config{
 		Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureLocalOperation,
-		Optional: pump.OptionalControlMode,
+		Attributes: []datatype.AttributeID{pumpdef.AttrControlMode},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +44,7 @@ func TestReadServesOnlyAdmittedModes(t *testing.T) {
 			if id == pumpdef.AttrControlMode || id == pumpdef.AttrEffectiveControlMode {
 				want = ctl
 			}
-			if v, _ := srv.MatterRead(id); v != want {
+			if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != want {
 				t.Errorf("%s: attribute 0x%04X reads %v, want %d", when, id, v, want)
 			}
 		}

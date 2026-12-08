@@ -204,7 +204,7 @@ func TestNilEndpointSeesATypedNil(t *testing.T) {
 	if !nilEndpoint(ep) || !nilEndpoint(nil) {
 		t.Fatal("nilEndpoint took a typed nil or a nil interface for a device")
 	}
-	sensor, err := device.NewTemperatureSensor(bridged("t", "t"), temperatureDeclaration(thermometerCelsius))
+	sensor, err := device.NewTemperatureSensor(context.Background(), bridged("t", "t"), temperatureDeclaration(thermometerCelsius))
 	if err != nil {
 		t.Fatal(err)
 	}

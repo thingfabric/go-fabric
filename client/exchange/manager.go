@@ -85,8 +85,8 @@ type Config struct {
 	// and the timing of our own retransmissions. Nil is
 	// [DefaultLocalParameters].
 	LocalParameters *sessionparams.Parameters
-	// Clock is the time source; nil is [SystemClock].
-	Clock Clock
+	// Clock is the time source; nil is [clock.System].
+	Clock clock.Clock
 	// Rand returns the MRP jitter draw in [0, 1); nil is math/rand/v2.Float64.
 	Rand func() float64
 	// Logger receives debug diagnostics; nil is slog.Default().
@@ -119,7 +119,7 @@ type Config struct {
 // concurrent use.
 type Manager struct {
 	conn     Conn
-	clock    Clock
+	clock    clock.Clock
 	rand     func() float64
 	log      *slog.Logger
 	local    sessionparams.Parameters
@@ -235,7 +235,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		m.local = *cfg.LocalParameters
 	}
 	if m.clock == nil {
-		m.clock = SystemClock{}
+		m.clock = clock.System{}
 	}
 	m.inflight = inflight.Of(m.clock)
 	if m.rand == nil {
@@ -717,8 +717,9 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // the close emits the graceful close that sends CloseSession
 // (NodeSession.ts:490-492 at db91886c). From :311 on the establishment
 // is declined (NodeSession.ts:245-247 at b25ed960). [Manager.Initiate]
-// refuses only a closed session, so the CloseSession's own exchange
-// still opens.
+// refuses a closed or lost session but not a closing one, so the
+// CloseSession's own exchange still opens; a lost session gets no
+// CloseSession at all.
 func (m *Manager) CloseSession(ctx context.Context, s *Session) {
 	s.mu.Lock()
 	if s.closed {
@@ -822,6 +823,10 @@ type exchangeKey struct {
 // 0xFFFF (:794-808), skipping an id an open exchange this node started on
 // s still holds (#freeExchangeIdFor, :189-199 at db021da0), and the
 // exchange is indexed apart from received ones.
+//
+// A session closed, released or lost to its peer takes no new exchange:
+// Initiate returns [ErrSessionClosed] ([Session.addExchange]). A session
+// merely closing still does.
 func (m *Manager) Initiate(s *Session, protocol uint16, opts Options) (*Exchange, error) {
 	if s.IsClosed() {
 		return nil, ErrSessionClosed
@@ -1617,8 +1622,10 @@ func (m *Manager) exchangePeerLost(x *Exchange, cause error) {
 
 // PeerAddress names a peer on one of our fabrics: our fabric index and
 // the peer's operational node id — matter.js PeerAddress
-// (packages/protocol/src/peer/PeerAddress.ts); handshake.PeerAddress and
-// the peer package use this type.
+// (packages/protocol/src/peer/PeerAddress.ts), the key of
+// SessionManager.findResumptionRecordByAddress (SessionManager.ts:888-894,
+// called at CaseClient.ts:128, at db021da0). The handshake and peer
+// packages use this type.
 type PeerAddress struct {
 	FabricIndex datatype.FabricIndex
 	NodeID      datatype.NodeID

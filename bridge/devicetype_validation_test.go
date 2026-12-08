@@ -13,6 +13,7 @@ import (
 	"time"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -20,22 +21,30 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
 // singletonServer is a BasicInformation-id server: a RootNode singleton.
 type singletonServer struct{}
 
-func (singletonServer) MatterClusterID() datatype.ClusterID         { return 0x0028 }
-func (singletonServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+func (singletonServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (singletonServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (singletonServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (singletonServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (singletonServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (s singletonServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0x0028)
+	return d
+}
 
 func stopBridge(t *testing.T, b *bridge.Bridge) {
 	t.Helper()
@@ -48,7 +57,7 @@ func stopBridge(t *testing.T, b *bridge.Bridge) {
 
 func aggregatorDescriptor(t *testing.T) contract.ClusterServer {
 	t.Helper()
-	d, err := mattercore.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}, nil, nil, nil)
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 2}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +189,7 @@ func (lightSource) MatterClusterServers() []contract.ClusterServer { return nil 
 func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

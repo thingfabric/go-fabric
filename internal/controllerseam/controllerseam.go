@@ -23,8 +23,8 @@ package controllerseam
 import (
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
 // UseOTAScript is func(*controller.Controller, OTAScript): it sets the
@@ -40,8 +40,8 @@ var UseOTAScript any
 // provider. OnExchange is told each command the provider answered, with
 // its answer.
 type OTAScript struct {
-	QueryImage  func(p softwareupdate.Peer, req softwareupdate.QueryImageRequest) (QueryImageScript, bool)
-	ApplyUpdate func(p softwareupdate.Peer, req provdef.ApplyUpdateRequestRequest) (ApplyUpdateScript, bool)
+	QueryImage  func(p exchange.PeerAddress, req provdef.QueryImageRequest) (QueryImageScript, bool)
+	ApplyUpdate func(p exchange.PeerAddress, req provdef.ApplyUpdateRequestRequest) (ApplyUpdateScript, bool)
 	OnExchange  func(x ProviderExchange)
 }
 
@@ -92,7 +92,7 @@ type ApplyUpdateScript struct {
 // provider rejected is not reported: an answer is recorded once it was
 // produced (InProcessControllerAdapter.ts:622-624 at b25ed960).
 type ProviderExchange struct {
-	Peer softwareupdate.Peer
+	Peer exchange.PeerAddress
 	// At is when the provider received the command, on the manager's
 	// clock: only the difference between two exchanges means anything
 	// (receivedAtMs, controller-adapter.ts:420-431 at b25ed960).
@@ -104,7 +104,7 @@ type ProviderExchange struct {
 
 // QueryImageExchange is a QueryImage and the answer the provider gave.
 type QueryImageExchange struct {
-	Request  softwareupdate.QueryImageRequest
+	Request  provdef.QueryImageRequest
 	Response provdef.QueryImageResponse
 }
 

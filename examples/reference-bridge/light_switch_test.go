@@ -25,7 +25,7 @@ func TestLightSwitchFlag(t *testing.T) {
 		t.Error("SendOnOffToBindings accepted without --light-switch")
 	}
 	f := newFleet()
-	sw, err := newDemoLightSwitch(f, slog.New(slog.DiscardHandler))
+	sw, err := newDemoLightSwitch(t.Context(), f, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

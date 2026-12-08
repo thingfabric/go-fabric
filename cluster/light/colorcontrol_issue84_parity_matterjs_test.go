@@ -48,9 +48,9 @@ func TestIssue84_OneWritePerCommand(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			start := light.ColorModeHueSaturation
-			srv := light.NewColorControlServer(light.ColorControlServerConfig{
+			srv := mustServer(light.New(light.Config{
 				Features: ccdef.FeatureHueSaturation | ccdef.FeatureXy, InitialColorMode: &start,
-			})
+			}))
 			// The device's colour as observed: HS 127/127, which the XY
 			// mode switch converts to x 13102, y 22196.
 			srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 127, Saturation: 127})

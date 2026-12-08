@@ -27,6 +27,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -75,7 +77,7 @@ type hardwareCall struct {
 }
 
 func (h *testHardware) HandleLockOperation(_ context.Context, op lock.LockOperation) error {
-	state, _ := h.srv.MatterRead(lockdef.AttrLockState)
+	state, _ := h.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	h.mu.Lock()
 	h.calls = append(h.calls, hardwareCall{op: op, lockState: state})
 	called, gate := h.called, h.gate
@@ -139,7 +141,7 @@ type lockFixture struct {
 
 // newLockFixture builds the server cfg describes on a new site and
 // commissions it, the lock a bridged endpoint of the device.
-func newLockFixture(t *testing.T, cfg lock.DoorLockConfig) *lockFixture {
+func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 	t.Helper()
 	lockSite.Lock()
 	t.Cleanup(lockSite.Unlock)
@@ -179,9 +181,9 @@ func newLockFixture(t *testing.T, cfg lock.DoorLockConfig) *lockFixture {
 // created by FabricIndex.NO_FABRIC there, the fabric of MockServerNode's
 // online actor (mock-server-node.ts:173-180); the port's requests come
 // from the pair's fabric, so the user is created by that.
-func lockState() lock.DoorLockConfig {
+func lockState() lock.Config {
 	locked := lockdef.LockStateLocked
-	return lock.DoorLockConfig{
+	return lock.Config{
 		Features:                            lockdef.FeatureUser | lockdef.FeaturePinCredential,
 		LockState:                           &locked,
 		LockType:                            lockdef.LockTypeDeadBolt,
@@ -206,7 +208,7 @@ func lockState() lock.DoorLockConfig {
 }
 
 // createLock is DoorLockServerTest.ts:92-96.
-func createLock(t *testing.T, edit func(*lock.DoorLockConfig)) *lockFixture {
+func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 	t.Helper()
 	cfg := lockState()
 	if edit != nil {
@@ -236,9 +238,9 @@ func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLo
 
 // scheduledLockState is setUpScheduledLock's state
 // (DoorLockServerTest.ts:185-212) on TestScheduledDoorLockServer (:107-115).
-func scheduledLockState(users ...store.DoorLockUser) lock.DoorLockConfig {
+func scheduledLockState(users ...store.DoorLockUser) lock.Config {
 	locked := lockdef.LockStateLocked
-	return lock.DoorLockConfig{
+	return lock.Config{
 		Features: lockdef.FeaturePinCredential | lockdef.FeatureUser | lockdef.FeatureCredentialOverTheAirAccess | lockdef.FeatureUnbolting |
 			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules,
 		LockState:                                &locked,
@@ -267,7 +269,7 @@ func scheduledLockState(users ...store.DoorLockUser) lock.DoorLockConfig {
 }
 
 // setUpScheduledLock is DoorLockServerTest.ts:181-262.
-func setUpScheduledLock(t *testing.T, edit func(*lock.DoorLockConfig), users ...store.DoorLockUser) *lockFixture {
+func setUpScheduledLock(t *testing.T, edit func(*lock.Config), users ...store.DoorLockUser) *lockFixture {
 	t.Helper()
 	cfg := scheduledLockState(users...)
 	if edit != nil {
@@ -365,7 +367,7 @@ func (f *lockFixture) userStatus() lockdef.UserStatusEnum {
 
 // lockStateNow reads LockState.
 func (f *lockFixture) lockStateNow() any {
-	v, _ := f.srv.MatterRead(lockdef.AttrLockState)
+	v, _ := f.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	return v
 }
 
@@ -568,7 +570,7 @@ func nextIndex(n *spec.Nullable[uint16]) *uint16 {
 
 // withPairFabric is a local request context on the pair's fabric.
 func withPairFabric() context.Context {
-	return im.WithFabricFilter(context.Background(), false, pairFabric)
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: pairFabric})
 }
 
 // nullFabric and nullNode are the null FabricIndex and SourceNode of an

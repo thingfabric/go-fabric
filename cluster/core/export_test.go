@@ -103,12 +103,3 @@ func SceneTable(st *ScenesState) []SceneEntry {
 	st.ensureLoaded(context.Background())
 	return slices.Clone(st.table)
 }
-
-// SetOnFailSafeExpiredForTest replaces the hook
-// [GeneralCommissioningConfig].OnFailSafeExpired installed, for the tests
-// that wire it after construction.
-func (g *GeneralCommissioning) SetOnFailSafeExpiredForTest(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
-	g.mu.Lock()
-	g.onFailSafeExpired = fn
-	g.mu.Unlock()
-}

@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller"
+
 	clustercamera "thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -62,7 +65,7 @@ type racePort struct {
 func (p *racePort) Offer(context.Context, wrdef.WebRTCSessionStruct, wrdef.OfferRequest) {}
 
 func (p *racePort) Answer(_ context.Context, s wrdef.WebRTCSessionStruct, sdp string) {
-	p.svc.onSignal(Signal{Kind: SignalAnswer, Session: s, SDP: sdp})
+	p.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: sdp})
 }
 
 func (p *racePort) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []wrdef.ICECandidateStruct) {
@@ -85,7 +88,7 @@ func (p *racePort) refusals() []uint16 {
 // cameraAnswers invokes the camera's Answer on the requestor, as its CASE
 // session to this controller does (psCamera on psFabric).
 func cameraAnswers(r *clustercamera.Requestor, id uint16) error {
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(psFabric)), datatype.NodeID(psCamera), nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(psFabric), NodeID: datatype.NodeID(psCamera)})
 	_, err := r.MatterInvoke(ctx, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: id, Sdp: psAnswer})
 	return err
 }
@@ -117,7 +120,7 @@ func startEstablishing(f *psFixture, sess *Session) func(uint16) {
 
 // awaitSessionSignal is the session's next signal; its mailbox hands it
 // over from a goroutine of its own.
-func awaitSessionSignal(t *testing.T, sess *Session) Signal {
+func awaitSessionSignal(t *testing.T, sess *Session) controller.CameraSignal {
 	t.Helper()
 	timer := time.NewTimer(10 * time.Second)
 	defer timer.Stop()
@@ -126,7 +129,7 @@ func awaitSessionSignal(t *testing.T, sess *Session) Signal {
 		return sig
 	case <-timer.C:
 		t.Fatal("the Answer did not reach the session's signals")
-		return Signal{}
+		return controller.CameraSignal{}
 	}
 }
 
@@ -151,7 +154,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 		if got := port.refusals(); len(got) != 0 {
 			t.Fatalf("the requestor refused %v", got)
 		}
-		if sig := awaitSessionSignal(t, sess); sig.Kind != SignalAnswer || sig.Session.Id != 9 || sig.SDP != psNarrowed {
+		if sig := awaitSessionSignal(t, sess); sig.Kind != controller.CameraSignalAnswer || sig.Session.Id != 9 || sig.SDP != psNarrowed {
 			t.Errorf("the session's signal %+v", sig)
 		}
 	})
@@ -222,7 +225,7 @@ func TestCameraAnswerAtArrival(t *testing.T) {
 		if got := port.refusals(); len(got) != 0 {
 			t.Fatalf("the requestor refused %v", got)
 		}
-		if sig := awaitSessionSignal(t, sess); sig.Kind != SignalAnswer || sig.Session.Id != 9 || sig.SDP != psNarrowed {
+		if sig := awaitSessionSignal(t, sess); sig.Kind != controller.CameraSignalAnswer || sig.Session.Id != 9 || sig.SDP != psNarrowed {
 			t.Errorf("the session's signal %+v", sig)
 		}
 	})
@@ -308,11 +311,11 @@ func TestCameraRefusalReachesTheObserver(t *testing.T) {
 	s := sigService()
 	sess := &Session{box: newMailbox(t.Context(), nil)}
 	s.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9}] = sess
-	var observed []Signal
-	s.cfg.Observer.Signal = func(sig Signal) { observed = append(observed, sig) }
-	refused := Signal{Kind: SignalRefused, Refused: wrdef.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}
+	var observed []controller.CameraSignal
+	s.cfg.Observer.Signal = func(sig controller.CameraSignal) { observed = append(observed, sig) }
+	refused := controller.CameraSignal{Kind: controller.CameraSignalRefused, Refused: wrdef.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}
 	s.onSignal(refused)
-	if len(observed) != 1 || observed[0].Kind != SignalRefused || observed[0].Refused != "answer" || observed[0].Session.Id != 9 {
+	if len(observed) != 1 || observed[0].Kind != controller.CameraSignalRefused || observed[0].Refused != "answer" || observed[0].Session.Id != 9 {
 		t.Fatalf("observed %+v", observed)
 	}
 	select {

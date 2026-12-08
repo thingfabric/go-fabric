@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -97,7 +96,7 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 // session goes in through the test seam.
 func (r *exchangeSessionRig) reuseSessionID(t *testing.T) {
 	t.Helper()
-	if _, err := sessionseam.OpenAt(r.dev.sessions, r.sid, false, 0, 0, 0x9999, 0x0777, nil, peerLossKeys(t)); err != nil {
+	if _, err := openAt(r.dev.sessions, r.sid, false, 0, 0, 0x9999, 0x0777, nil, peerLossKeys(t)); err != nil {
 		t.Fatalf("a new session under id %d: %v", r.sid, err)
 	}
 }

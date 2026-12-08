@@ -29,23 +29,28 @@ type heldStub struct {
 	writes int
 }
 
-func (s *heldStub) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-func (s *heldStub) MatterRead(a datatype.AttributeID) (any, bool) {
+func (s *heldStub) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
 	v, ok := s.values[a]
 	return v, ok
 }
-func (s *heldStub) MatterReportable() []datatype.AttributeID { return s.attrs }
-func (s *heldStub) MatterAttributes() []datatype.AttributeID { return s.attrs }
-func (s *heldStub) MatterWrite(context.Context, datatype.AttributeID, any) error {
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s *heldStub) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(s.id),
+		Attributes: s.attrs,
+		Reportable: s.attrs,
+	}
+}
+
+func (s *heldStub) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	s.writes++
-	return nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
-
-var _ contract.ClusterAttributeLister = (*heldStub)(nil)
 
 // TestWrittenValueIsHeldByTheDefinition: a controller's written value is
 // held to the cluster's definition before any server runs — an enum
@@ -115,7 +120,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 			t.Parallel()
 			ep := &Endpoint{ID: 2, Source: heldSource{tc.srv}}
 			d := NewTopologyDispatcher(makeTopology(ep))
-			res := d.Write(context.Background(), concreteAttrPath(2, datatype.ClusterID(tc.srv.id), tc.attrID), im.AttributeValue{Value: tc.value})
+			res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, datatype.ClusterID(tc.srv.id), tc.attrID), im.AttributeValue{Value: tc.value})
 			if len(res) != 1 || res[0].Status != tc.want {
 				t.Fatalf("results %+v, want %v", res, tc.want)
 			}
@@ -138,7 +143,7 @@ func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	}
 	ep := &Endpoint{ID: 2, Source: genericSource{srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
-	res := d.Write(context.Background(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
+	res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
 	if len(res) != 1 || res[0].Status != im.StatusConstraintError {
 		t.Fatalf("results %+v, want CONSTRAINT_ERROR", res)
 	}

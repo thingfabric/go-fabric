@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // typedOnOff is the endpoint's On/Off state a held server couples to: it
@@ -53,7 +54,7 @@ func (o *typedOnOff) OnAttributeChange(cb func(contract.Change)) func() {
 
 func heldServer(t *testing.T, onOff *typedOnOff) (typed *lvldef.Server, srv *levelcontrol.Server) {
 	t.Helper()
-	cfg := levelcontrol.HeldConfig{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
+	cfg := levelcontrol.HeldConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0))}
 	if onOff != nil {
 		cfg.OnOff = onOff
 	}
@@ -114,7 +115,7 @@ func TestHeldServerRunsTheCommands(t *testing.T) {
 	t.Parallel()
 	onOff := &typedOnOff{on: true}
 	s, srv := heldServer(t, onOff)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200}); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestHeldServerFollowsOnOff(t *testing.T) {
 func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	t.Parallel()
 	s, srv := heldServer(t, nil)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var got []lvldef.MoveToLevelRequest
 	if err := s.HandleMoveToLevel(func(_ context.Context, req lvldef.MoveToLevelRequest) (struct{}, error) {
 		got = append(got, req)
@@ -206,10 +207,10 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(150)); !errors.Is(err, refusal) {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(150)); !errors.Is(err, refusal) {
 		t.Errorf("a vetoed write: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(60)); err != nil {
+	if _, err := srv.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(60)); err != nil {
 		t.Errorf("an allowed write: %v", err)
 	}
 	if st := s.Get(); st.OnLevel == nil || *st.OnLevel != 60 {
@@ -240,7 +241,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 // level is the port's, so the host's Set of CurrentLevel is refused.
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
-	s := lvldef.Wrap(levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}}))
+	s := lvldef.Wrap(mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}})))
 	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(3))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}
@@ -260,7 +261,7 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 			t.Parallel()
 			l10 := uint8(10)
 			srv, err := levelcontrol.New(levelcontrol.HeldConfig{
-				Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
+				Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Clock: clocktest.New(time.Unix(0, 0)),
 				CurrentLevel: &l10, ManageTransitions: managed,
 			})
 			if err != nil {
@@ -306,7 +307,7 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 				mu.Lock()
 				reported, reports = nil, 0
 				mu.Unlock()
-				if err := srv.SetAttributes(c.set); err != nil {
+				if err := srv.SetAttributes(specbase.Values(c.set)); err != nil {
 					t.Fatalf("%s: %v", c.name, err)
 				}
 				for id, v := range c.set {
@@ -333,7 +334,7 @@ func ptr[T any](v T) *T { return &v }
 // servedValue is attribute id as srv serves it, a nullable level as a
 // uint8 or nil and Options as its uint8 bits, the form a set names it in.
 func servedValue(srv *levelcontrol.Server, id uint32) any {
-	v, _ := srv.MatterRead(datatype.AttributeID(id))
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	switch x := v.(type) {
 	case *uint8:
 		if x == nil {

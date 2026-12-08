@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -17,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -87,18 +90,18 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 func TestThermostatUIInitialValues(t *testing.T) {
 	t.Parallel()
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{})
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v, want Celsius", v)
 	}
-	if v, _ := srv.MatterRead(tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutNoLockout) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutNoLockout) {
 		t.Errorf("KeypadLockout = %v, want NoLockout", v)
 	}
-	if _, ok := srv.MatterRead(tsuic.AttrScheduleProgrammingVisibility); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrScheduleProgrammingVisibility); ok {
 		t.Error("ScheduleProgrammingVisibility read without being served")
 	}
 	f := tsuic.TemperatureDisplayModeFahrenheit
 	srv = newTSUIC(t, thermo.ThermostatUIConfig{TemperatureDisplayMode: &f})
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeFahrenheit) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeFahrenheit) {
 		t.Errorf("TemperatureDisplayMode = %v, want Fahrenheit", v)
 	}
 }
@@ -136,7 +139,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	}
 	for _, tc := range cases {
 		srv := newTSUIC(t, tc.cfg)
-		if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tc.want) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tc.want) {
 			t.Errorf("%s: TemperatureDisplayMode = %v, want %d", tc.name, v, tc.want)
 		}
 	}
@@ -148,7 +151,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	if err := ul.Set(unitdef.AttrTemperatureUnit, unitdef.TempUnitFahrenheit); err != nil {
 		t.Fatalf("Set TemperatureUnit: %v", err)
 	}
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode followed a later unit change: %v", v)
 	}
 }
@@ -160,25 +163,25 @@ func TestThermostatUIWrites(t *testing.T) {
 	t.Parallel()
 	sink := &recordingSink{}
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{Sink: sink})
-	ctx := context.Background()
-	if err := srv.MatterWrite(ctx, tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout3)); err != nil {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterWrite(ctx, tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout3)); err != nil {
 		t.Fatalf("KeypadLockout write: %v", err)
 	}
-	if v, _ := srv.MatterRead(tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutLockout3) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout); v != uint8(tsuic.KeypadLockoutLockout3) {
 		t.Errorf("KeypadLockout = %v after the write", v)
 	}
 	if sink.writes[tsuic.AttrKeypadLockout] != uint8(tsuic.KeypadLockoutLockout3) {
 		t.Errorf("sink saw %v", sink.writes)
 	}
-	err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(2))
+	_, err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(2))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusConstraintError {
 		t.Errorf("TemperatureDisplayMode 2: %v, want CONSTRAINT_ERROR", err)
 	}
 	sink.err = errors.New("refused")
-	if err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(1)); err == nil {
+	if _, err := srv.MatterWrite(ctx, tsuic.AttrTemperatureDisplayMode, uint64(1)); err == nil {
 		t.Error("a sink error did not refuse the write")
 	}
-	if v, _ := srv.MatterRead(tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v after a refused write", v)
 	}
 }
@@ -229,7 +232,7 @@ func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	}
 	settings.fail = false
 	// A call the store refuses for another value puts the saved one back.
-	if err := srv.SetAttributes(map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
+	if err := srv.SetAttributes(specbase.Values{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
 		t.Fatal("an undefined TemperatureDisplayMode was accepted")
 	}
 	if got := settings.values[thermo.DefaultKeypadLockoutSetting]; got != "0" {

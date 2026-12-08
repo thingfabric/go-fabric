@@ -49,7 +49,7 @@ func TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe(t *testing.T) {
 func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 	t.Parallel()
 	attrs := func(srv contract.ClusterServer) []datatype.AttributeID {
-		return srv.(contract.ClusterAttributeLister).MatterAttributes()
+		return srv.MatterDescribe().Attributes
 	}
 	bsc, err := selfHeldDefaults[0x0080](defaultBuild{
 		opts:    specserver.Selection{Features: uint32(bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual), Attributes: []datatype.AttributeID{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}},
@@ -78,7 +78,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := tui.MatterRead(tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
+	if v, ok := tui.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tuidef.AttrScheduleProgrammingVisibility); !ok || v == nil {
 		t.Errorf("ScheduleProgrammingVisibility %v, %t", v, ok)
 	}
 }
@@ -90,19 +90,26 @@ type bareServer struct {
 	read map[datatype.AttributeID]any
 }
 
-func (b bareServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(b.id) }
-func (b bareServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (b bareServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	v, ok := b.read[attrID]
 	return v, ok
 }
 
-func (bareServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (bareServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (bareServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (bareServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (b bareServer) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{
+		ID:         datatype.ClusterID(b.id),
+		Reportable: nil,
+	}
+}
 
 // listingServer adds the attribute, command and event lists.
 type listingServer struct {
@@ -112,17 +119,21 @@ type listingServer struct {
 	events []datatype.EventID
 }
 
-func (l listingServer) MatterAttributes() []datatype.AttributeID     { return l.attrs }
-func (l listingServer) MatterAcceptedCommands() []datatype.CommandID { return l.cmds }
-func (listingServer) MatterGeneratedCommands() []datatype.CommandID  { return nil }
-func (l listingServer) MatterEvents() []datatype.EventID             { return l.events }
+// MatterDescribe implements [contract.ClusterServer].
+func (l listingServer) MatterDescribe() contract.ClusterDescription {
+	d := l.bareServer.MatterDescribe()
+	d.Attributes = l.attrs
+	d.AcceptedCommands = l.cmds
+	d.Events = l.events
+	return d
+}
 
 // TestCheckSelection: a FeatureMap, attribute, command or event the
 // selection mandates and the server does not advertise is not served.
 func TestCheckSelection(t *testing.T) {
 	t.Parallel()
 	srv := listingServer{bareServer: bareServer{read: map[datatype.AttributeID]any{0xFFFC: uint32(1)}}, attrs: []datatype.AttributeID{1}, cmds: []datatype.CommandID{2}, events: []datatype.EventID{3}}
-	if err := checkSelection("X", srv, specserver.Selection{Features: 1, Attributes: []datatype.AttributeID{1}, Commands: []datatype.CommandID{2}, Events: []datatype.EventID{3}}); err != nil {
+	if err := checkSelection(t.Context(), "X", srv, specserver.Selection{Features: 1, Attributes: []datatype.AttributeID{1}, Commands: []datatype.CommandID{2}, Events: []datatype.EventID{3}}); err != nil {
 		t.Errorf("a served selection: %v", err)
 	}
 	for name, opts := range map[string]specserver.Selection{
@@ -131,7 +142,7 @@ func TestCheckSelection(t *testing.T) {
 		"command":   {Features: 1, Commands: []datatype.CommandID{9}},
 		"event":     {Features: 1, Events: []datatype.EventID{9}},
 	} {
-		if err := checkSelection("X", srv, opts); !errors.Is(err, ErrSelectionNotServed) {
+		if err := checkSelection(t.Context(), "X", srv, opts); !errors.Is(err, ErrSelectionNotServed) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -143,7 +154,7 @@ func TestCheckSelection(t *testing.T) {
 // refusingSetter refuses every value.
 type refusingSetter struct{ bareServer }
 
-func (refusingSetter) SetAttributes(map[datatype.AttributeID]any) error {
+func (refusingSetter) SetAttributes(specserver.Patch) error {
 	return specserver.ErrInvalidValue
 }
 

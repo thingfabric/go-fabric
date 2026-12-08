@@ -10,24 +10,17 @@ import "thingfabric.dev/go-fabric/internal/coreseam"
 // commands; see the coreseam package doc for why they are not fields of
 // Config.
 func init() {
-	coreseam.SetSpecificationVersion = func(server any, version uint32) bool {
-		b, ok := server.(*BasicInformation)
-		if !ok || b == nil || version == 0 {
-			return false
+	coreseam.SetSpecificationVersion = func(b *BasicInformation, version uint32) {
+		if b == nil || version == 0 {
+			return
 		}
 		b.mu.Lock()
 		b.specVersion = version
 		b.mu.Unlock()
-		return true
 	}
-	coreseam.ObserveICDRegistrations = func(server any, hook func(register bool) error) bool {
-		m, ok := server.(*ICDManagement)
-		if !ok || m == nil {
-			return false
-		}
+	coreseam.ObserveICDRegistrations = func(m *ICDManagement, hook func(register bool) error) {
 		m.mu.Lock()
 		m.registrationHook = hook
 		m.mu.Unlock()
-		return true
 	}
 }

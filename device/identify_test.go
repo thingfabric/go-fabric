@@ -27,7 +27,7 @@ import (
 // leaves IdentifyTime alone. A declaration with OnWrite is refused.
 func TestIdentifyReachesTheHost(t *testing.T) {
 	t.Parallel()
-	if _, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("x")},
+	if _, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("x")},
 		identifydef.Declare{OnWrite: func(context.Context, identifydef.State, datatype.AttributeID) error { return nil }}); !errors.Is(err, device.ErrConfiguration) {
 		t.Fatalf("an Identify OnWrite: %v, want ErrConfiguration", err)
 	}
@@ -35,7 +35,7 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 	var times []uint16
 	var effects [][2]uint8
 	refuse := false
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "light"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"},
 		identifydef.Declare{HandleIdentify: func(_ context.Context, req identifydef.IdentifyRequest) (struct{}, error) {
 			mu.Lock()
 			defer mu.Unlock()

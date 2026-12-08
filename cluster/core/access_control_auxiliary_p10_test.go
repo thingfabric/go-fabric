@@ -7,9 +7,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric (review II,
@@ -21,9 +22,9 @@ import (
 // succeeding initial synchronisation would have it.
 func TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric(t *testing.T) {
 	t.Parallel()
-	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0xA1, nil)
+	ctxA := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0xA1})
 	for _, failInitial := range []bool{false, true} {
-		ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 		if err != nil {
 			t.Fatal(err)
 		}

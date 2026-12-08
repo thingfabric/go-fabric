@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -83,7 +84,7 @@ func FuzzCertificateUpserts(f *testing.F) {
 // capacities, the bounds of every stored certificate.
 func checkTables(t *testing.T, c *tls.CertificateManagement) {
 	t.Helper()
-	roots := readAs[[]tcmdef.TLSCertStruct](t, c.MatterRead, tcmdef.AttrProvisionedRootCertificates)
+	roots := readAs[[]tcmdef.TLSCertStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedRootCertificates)
 	seen, per := map[uint16]bool{}, map[uint8]int{}
 	for _, r := range roots {
 		if seen[r.Caid] || r.Caid > tls.MaxCertificateID || len(*r.Certificate) > tls.MaxCertificateBytes {
@@ -95,7 +96,7 @@ func checkTables(t *testing.T, c *tls.CertificateManagement) {
 			t.Fatalf("fabric %d holds %d root certificates", r.FabricIndex, per[uint8(r.FabricIndex)])
 		}
 	}
-	clients := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)
+	clients := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, specserver.LocalRead(c), tcmdef.AttrProvisionedClientCertificates)
 	seen, per = map[uint16]bool{}, map[uint8]int{}
 	for _, cl := range clients {
 		if seen[cl.Ccdid] || (cl.IntermediateCertificates != nil && len(*cl.IntermediateCertificates) > tls.MaxIntermediateCertificates) {

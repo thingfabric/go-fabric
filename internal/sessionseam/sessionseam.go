@@ -9,9 +9,9 @@
 //
 // Direction of the edge: package secure/operational installs the hook from
 // its init; the module's tests read it. The manager and the entry are
-// threaded through as any because this package must not import
-// secure/operational — operational imports this one to install the hook.
-// A hook handed another type reports an error.
+// threaded through in the hook's function type, held as any because this
+// package must not import secure/operational — operational imports this
+// one to install the hook.
 //
 // The public install takes a Stake (Manager.OpenFromSigmaWithStake and
 // its siblings), and no public install takes a bare id (review II,
@@ -22,16 +22,17 @@
 // install under a chosen id lives here, out of every consumer's reach.
 package sessionseam
 
-import (
-	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/secure/sigma"
-)
-
-// OpenAt installs a CASE session under id in m (a
-// *operational.Manager) as Manager.OpenFromSigmaWithStake (initiator
-// false) or Manager.OpenFromSigmaAsInitiatorWithStake (initiator true)
-// does, but under the bare id, without checking a stake — a placeholder
-// under id is overwritten, a live session under it closed — and returns
-// the *operational.Entry. TEST SUPPORT ONLY: production code installs
-// under a Stake.
-var OpenAt func(m any, id datatype.SessionID, initiator bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
+// OpenAt is func(m *operational.Manager, id datatype.SessionID, initiator
+// bool, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID
+// datatype.NodeID, peerSessionID datatype.SessionID, peerCATs []uint32,
+// keys sigma.SessionKeys) (*operational.Entry, error), in form V: held as
+// any, its function type asserted once by each consumer at its own package
+// initialisation. It installs a CASE session under id in m as
+// Manager.OpenFromSigmaWithStake (initiator false) or
+// Manager.OpenFromSigmaAsInitiatorWithStake (initiator true) does, but
+// under the bare id, without checking a stake — a placeholder under id is
+// overwritten, a live session under it closed — and returns the entry. A
+// nil manager is an error. TEST SUPPORT ONLY: production code installs
+// under a Stake. Set by secure/operational's init; nil until that package
+// is linked.
+var OpenAt any

@@ -22,7 +22,7 @@ func ptrOf[T any](v T) *T { return &v }
 // lift at 50 %, no Mover) under its typed server.
 func typedCovering(t *testing.T) *wcdef.Server {
 	t.Helper()
-	srv, err := cover.New(cover.Config{FeatureMap: cover.ServedFeatureMap, InitialPositionPercent100ths: 5000})
+	srv, err := cover.New(cover.Config{Features: cover.ServedFeatures, InitialPositionPercent100ths: 5000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 
 func TestWindowCoveringTypedHandleReplacesTheCommand(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedCovering(t)
 	var got []wcdef.GoToLiftPercentageRequest
 	if err := s.HandleGoToLiftPercentage(func(_ context.Context, req wcdef.GoToLiftPercentageRequest) (struct{}, error) {
@@ -118,7 +118,7 @@ func TestWindowCoveringTypedHandleReplacesTheCommand(t *testing.T) {
 
 func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedCovering(t)
 	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)
@@ -131,7 +131,7 @@ func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Underlying().MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode)); !errors.Is(err, refusal) {
+	if _, err := s.Underlying().MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
 	if len(seen) != 1 || seen[0] != wcdef.ModeMaintenanceMode || s.Get().Mode != 0 {

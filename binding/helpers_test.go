@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
@@ -131,15 +131,15 @@ func (f *fakeTopology) setClients(ep datatype.EndpointNumber, clients ...datatyp
 // calls the peer's own methods in these tests (fakeLink stands in).
 type fakePeers struct {
 	mu    sync.Mutex
-	peers map[handshake.PeerAddress]*peer.Peer
+	peers map[exchange.PeerAddress]*peer.Peer
 	err   error
 }
 
 func newFakePeers() *fakePeers {
-	return &fakePeers{peers: map[handshake.PeerAddress]*peer.Peer{}}
+	return &fakePeers{peers: map[exchange.PeerAddress]*peer.Peer{}}
 }
 
-func (f *fakePeers) For(addr handshake.PeerAddress) (*peer.Peer, error) {
+func (f *fakePeers) For(addr exchange.PeerAddress) (*peer.Peer, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -155,7 +155,7 @@ func (f *fakePeers) For(addr handshake.PeerAddress) (*peer.Peer, error) {
 
 // Has reports whether For has handed out a peer for addr, as
 // client/peer.Set.Has does.
-func (f *fakePeers) Has(addr handshake.PeerAddress) bool {
+func (f *fakePeers) Has(addr exchange.PeerAddress) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.peers[addr] != nil
@@ -163,7 +163,7 @@ func (f *fakePeers) Has(addr handshake.PeerAddress) bool {
 
 // replace puts another peer at addr, or none (nil), as client/peer.Set
 // does once it closed the peer and a holder asks for the node again.
-func (f *fakePeers) replace(addr handshake.PeerAddress, p *peer.Peer) {
+func (f *fakePeers) replace(addr exchange.PeerAddress, p *peer.Peer) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if p == nil {
@@ -384,8 +384,8 @@ func (h *harness) takeRemoved() []Resolution {
 
 var errNoPeer = errors.New("no such peer")
 
-func peerAddr(fabricIndex datatype.FabricIndex, node datatype.NodeID) handshake.PeerAddress {
-	return handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: node}
+func peerAddr(fabricIndex datatype.FabricIndex, node datatype.NodeID) exchange.PeerAddress {
+	return exchange.PeerAddress{FabricIndex: fabricIndex, NodeID: node}
 }
 
 // waitFor polls cond for up to ten seconds.

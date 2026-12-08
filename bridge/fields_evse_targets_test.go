@@ -17,6 +17,8 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/energy"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/im"
@@ -60,7 +62,7 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(srv.Close)
-			_, err = srv.MatterInvoke(context.Background(), evse.CmdSetTargets, fields)
+			_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.CmdSetTargets, fields)
 			if c.status == im.StatusSuccess {
 				if err != nil {
 					t.Fatalf("SetTargets: %v; want applied", err)

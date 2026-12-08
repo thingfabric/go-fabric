@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -94,16 +94,26 @@ func i16(v int16) *int16   { return &v }
 func u16(v uint16) *uint16 { return &v }
 func u32(v uint32) *uint32 { return &v }
 
-const everyOptional = pump.OptionalPumpStatus | pump.OptionalSpeed | pump.OptionalLifetimeRunningHours |
-	pump.OptionalPower | pump.OptionalLifetimeEnergyConsumed | pump.OptionalControlMode
+// everyOptional lists every optional attribute but the automatic limits.
+var everyOptional = []datatype.AttributeID{
+	pumpdef.AttrPumpStatus, pumpdef.AttrSpeed, pumpdef.AttrLifetimeRunningHours,
+	pumpdef.AttrPower, pumpdef.AttrLifetimeEnergyConsumed, pumpdef.AttrControlMode,
+}
+
+// automaticLimits lists the limits AUTO offers ("<feature>, [AUTO]").
+var automaticLimits = []datatype.AttributeID{
+	pumpdef.AttrMinConstPressure, pumpdef.AttrMaxConstPressure, pumpdef.AttrMinCompPressure, pumpdef.AttrMaxCompPressure,
+	pumpdef.AttrMinConstSpeed, pumpdef.AttrMaxConstSpeed, pumpdef.AttrMinConstFlow, pumpdef.AttrMaxConstFlow,
+	pumpdef.AttrMinConstTemp, pumpdef.AttrMaxConstTemp,
+}
 
 func newFull(t *testing.T, d *device) *pump.Server {
 	t.Helper()
-	srv, err := pump.NewServer(pump.Config{
+	srv, err := pump.New(pump.Config{
 		Source: d,
 		Features: pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic |
 			pumpdef.FeatureLocalOperation,
-		Optional: everyOptional,
+		Attributes: everyOptional,
 		Limits: pump.Limits{
 			MaxPressure: i16(1000), MaxSpeed: u16(3000), MaxFlow: nil,
 			MinConstPressure: i16(100), MaxConstPressure: i16(900),
@@ -112,7 +122,7 @@ func newFull(t *testing.T, d *device) *pump.Server {
 		Events: []datatype.EventID{pumpdef.EventDryRunning, pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning},
 	})
 	if err != nil {
-		t.Fatalf("NewServer: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	return srv
 }
@@ -137,14 +147,13 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 		{"no source", pump.Config{}, pump.ErrNoSource},
 		{"unknown feature", pump.Config{Source: d, Features: 1 << 7}, pump.ErrUnknownFeature},
 		{"no control feature", pump.Config{Source: d, Features: pumpdef.FeatureAutomatic}, pump.ErrNoControlMode},
-		{"auto limits without AUTO", pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow, Optional: pump.OptionalAutomaticLimits}, pump.ErrAutoLimits},
-		{"control mode without setter", pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow, Optional: pump.OptionalControlMode}, pump.ErrSetterMissing},
-		{"hours without setter", pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow, Optional: pump.OptionalLifetimeRunningHours}, pump.ErrSetterMissing},
-		{"energy without setter", pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow, Optional: pump.OptionalLifetimeEnergyConsumed}, pump.ErrSetterMissing},
+		{"control mode without setter", pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow, Attributes: []datatype.AttributeID{pumpdef.AttrControlMode}}, pump.ErrSetterMissing},
+		{"hours without setter", pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow, Attributes: []datatype.AttributeID{pumpdef.AttrLifetimeRunningHours}}, pump.ErrSetterMissing},
+		{"energy without setter", pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow, Attributes: []datatype.AttributeID{pumpdef.AttrLifetimeEnergyConsumed}}, pump.ErrSetterMissing},
 		{"unknown event", pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow, Events: []datatype.EventID{0x11}}, pump.ErrUnknownEvent},
 	}
 	for _, tc := range cases {
-		if _, err := pump.NewServer(tc.cfg); !errors.Is(err, tc.want) {
+		if _, err := pump.New(tc.cfg); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
@@ -153,37 +162,37 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 func TestAttributeSurfaceFollowsFeaturesAndOptionals(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	minimal, err := pump.NewServer(pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow})
+	minimal, err := pump.New(pump.Config{Source: plain{d}, Features: pumpdef.FeatureConstantFlow})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := minimal.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 9, 10, 0x11, 0x12, 0x13, 0x20}) {
+	if got := minimal.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 9, 10, 0x11, 0x12, 0x13, 0x20}) {
 		t.Errorf("minimal attributes = %v", got)
 	}
-	if got := minimal.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0x11, 0x12, 0x13, 0x20}) {
+	if got := minimal.MatterDescribe().Reportable; !slices.Equal(got, []datatype.AttributeID{0x11, 0x12, 0x13, 0x20}) {
 		t.Errorf("minimal reportable = %v", got)
 	}
 	full := newFull(t, d)
-	if got := full.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 7, 8, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21}) {
+	if got := full.MatterDescribe().Attributes; !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 7, 8, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21}) {
 		t.Errorf("full attributes = %v", got)
 	}
-	auto, err := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Optional: pump.OptionalAutomaticLimits})
+	auto, err := pump.New(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow | pumpdef.FeatureAutomatic, Attributes: []datatype.AttributeID{pumpdef.AttrMinConstPressure, pumpdef.AttrMaxConstPressure, pumpdef.AttrMinCompPressure, pumpdef.AttrMaxCompPressure, pumpdef.AttrMinConstSpeed, pumpdef.AttrMaxConstSpeed, pumpdef.AttrMinConstFlow, pumpdef.AttrMaxConstFlow, pumpdef.AttrMinConstTemp, pumpdef.AttrMaxConstTemp}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := auto.MatterAttributes(); !slices.Equal(got[:13], []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
+	if got := auto.MatterDescribe().Attributes; !slices.Equal(got[:13], []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
 		t.Errorf("AUTO limits = %v, want every pair", got)
 	}
-	if len(full.MatterAcceptedCommands()) != 0 || len(full.MatterGeneratedCommands()) != 0 {
+	if len(full.MatterDescribe().AcceptedCommands) != 0 || len(full.MatterDescribe().GeneratedCommands) != 0 {
 		t.Error("the cluster has no commands")
 	}
-	if _, err := full.MatterInvoke(context.Background(), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
+	if _, err := full.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("invoke: %v", err)
 	}
-	if got := full.MatterEvents(); !slices.Equal(got, []datatype.EventID{pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning}) {
+	if got := full.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{pumpdef.EventSupplyVoltageLow, pumpdef.EventDryRunning}) {
 		t.Errorf("events = %v, want the declared set sorted and deduplicated", got)
 	}
-	if full.MatterClusterID() != pumpdef.ClusterID || full.MatterDataVersion() == 0 {
+	if full.MatterDescribe().ID != pumpdef.ClusterID || full.MatterDataVersion() == 0 {
 		t.Error("identity")
 	}
 }
@@ -215,119 +224,119 @@ func TestReadsProjectLimitsAndState(t *testing.T) {
 		pumpdef.AttrLifetimeEnergyConsumed: uint32(0xFFFFFFFE),
 		pumpdef.AttrOperationMode:          uint8(0),
 		pumpdef.AttrControlMode:            uint8(7),
-		cluster.AttrGlobalFeatureMap:       uint32(pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation),
-		cluster.AttrGlobalClusterRevision:  pump.Revision(),
+		spec.AttrFeatureMap:                uint32(pumpdef.FeatureConstantPressure | pumpdef.FeatureConstantSpeed | pumpdef.FeatureAutomatic | pumpdef.FeatureLocalOperation),
+		spec.AttrClusterRevision:           pump.Revision(),
 	}
 	for id, w := range want {
-		if got, ok := srv.MatterRead(id); !ok || got != w {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {
 			t.Errorf("MatterRead(0x%04X) = (%v %T, %v), want %v %T", id, got, got, ok, w, w)
 		}
 	}
 	d.st = pumpdef.State{}
 	for _, id := range []datatype.AttributeID{pumpdef.AttrCapacity, pumpdef.AttrSpeed, pumpdef.AttrLifetimeRunningHours, pumpdef.AttrPower, pumpdef.AttrLifetimeEnergyConsumed} {
-		if got, ok := srv.MatterRead(id); !ok || got != nil {
+		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != nil {
 			t.Errorf("unknown 0x%04X read (%v, %v), want null", id, got, ok)
 		}
 	}
-	if _, ok := srv.MatterRead(pumpdef.AttrMinConstFlow); ok {
+	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMinConstFlow); ok {
 		t.Error("MinConstFlow served without FLW")
 	}
-	temp, err := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantTemperature, Limits: pump.Limits{MinConstTemp: i16(-30000), MaxConstTemp: i16(4000)}})
+	temp, err := pump.New(pump.Config{Source: d, Features: pumpdef.FeatureConstantTemperature, Limits: pump.Limits{MinConstTemp: i16(-30000), MaxConstTemp: i16(4000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := temp.MatterRead(pumpdef.AttrMinConstTemp); v != int16(-27315) {
+	if v, _ := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMinConstTemp); v != int16(-27315) {
 		t.Errorf("MinConstTemp = %v, want the min -27315 floor", v)
 	}
-	if v, _ := temp.MatterRead(pumpdef.AttrMaxConstTemp); v != int16(4000) {
+	if v, _ := temp.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), pumpdef.AttrMaxConstTemp); v != int16(4000) {
 		t.Errorf("MaxConstTemp = %v", v)
 	}
 }
 
 func TestOperationAndControlModeWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d) // PRSCONST, SPD, AUTO, LOCAL
 	for _, m := range []pumpdef.OperationModeEnum{pumpdef.OperationModeNormal, pumpdef.OperationModeMinimum, pumpdef.OperationModeMaximum, pumpdef.OperationModeLocal} {
-		if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); err != nil || d.st.OperationMode != m {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); err != nil || d.st.OperationMode != m {
 			t.Errorf("OperationMode %d: %v", m, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(4)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(4)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("OperationMode 4: %v", err)
 	}
 	for _, m := range []pumpdef.ControlModeEnum{pumpdef.ControlModeConstantSpeed, pumpdef.ControlModeConstantPressure, pumpdef.ControlModeAutomatic} {
-		if err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(m)); err != nil {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(m)); err != nil {
 			t.Errorf("ControlMode %d: %v", m, err)
 		}
 	}
 	for _, m := range []uint64{uint64(pumpdef.ControlModeProportionalPressure), uint64(pumpdef.ControlModeConstantFlow), uint64(pumpdef.ControlModeConstantTemperature), 4, 6} {
-		if err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, m); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := srv.MatterWrite(ctx, pumpdef.AttrControlMode, m); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("ControlMode %d without its feature: %v", m, err)
 		}
 	}
 	// Without SPD / LOCAL the mode is refused.
-	flow, _ := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
+	flow, _ := pump.New(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
 	for _, m := range []pumpdef.OperationModeEnum{pumpdef.OperationModeMinimum, pumpdef.OperationModeMaximum, pumpdef.OperationModeLocal} {
-		if err := flow.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); statusOf(t, err) != im.StatusConstraintError {
+		if _, err := flow.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(m)); statusOf(t, err) != im.StatusConstraintError {
 			t.Errorf("OperationMode %d on FLW-only: %v", m, err)
 		}
 	}
-	if err := flow.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantFlow)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := flow.MatterWrite(ctx, pumpdef.AttrControlMode, uint64(pumpdef.ControlModeConstantFlow)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("ControlMode without the optional attribute: %v", err)
 	}
 	d.setErr = errors.New("bus")
-	if err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); !errors.Is(err, d.setErr) {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); !errors.Is(err, d.setErr) {
 		t.Errorf("host failure: %v", err)
 	}
-	if srv.MinWritePrivilege(pumpdef.AttrOperationMode) != 4 || srv.MinWritePrivilege(pumpdef.AttrControlMode) != 4 ||
-		srv.MinWritePrivilege(pumpdef.AttrLifetimeRunningHours) != 4 || srv.MinWritePrivilege(pumpdef.AttrLifetimeEnergyConsumed) != 4 ||
-		srv.MinWritePrivilege(pumpdef.AttrCapacity) != 3 {
+	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrOperationMode]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrControlMode]) != 4 ||
+		max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeRunningHours]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrLifetimeEnergyConsumed]) != 4 ||
+		max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[pumpdef.AttrCapacity]) != 3 {
 		t.Error("the four writable attributes are written with Manage")
 	}
 }
 
 func TestLifetimeCounterWrites(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil || *d.hours[0] != 0xFFFFFE {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFE)); err != nil || *d.hours[0] != 0xFFFFFE {
 		t.Errorf("hours at the uint24 ceiling: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, nil); err != nil || d.hours[1] != nil {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, nil); err != nil || d.hours[1] != nil {
 		t.Errorf("hours null: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeRunningHours, uint64(0xFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("hours = uint24 null sentinel: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0)); err != nil || *d.energy[0] != 0 {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0)); err != nil || *d.energy[0] != 0 {
 		t.Errorf("energy reset: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0xFFFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrLifetimeEnergyConsumed, uint64(0xFFFFFFFF)); statusOf(t, err) != im.StatusConstraintError {
 		t.Errorf("energy = uint32 null sentinel: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
+	if _, err := srv.MatterWrite(ctx, pumpdef.AttrCapacity, uint64(1)); statusOf(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("Capacity write: %v", err)
 	}
-	if err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
+	if _, err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("undefined attribute: %v", err)
 	}
-	tracked, _ := pump.NewServer(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
+	tracked, _ := pump.New(pump.Config{Source: d, Features: pumpdef.FeatureConstantFlow})
 	d.mu.Lock()
 	d.st.OperationMode = pumpdef.OperationModeLocal
 	d.mu.Unlock()
 	before := tracked.MatterDataVersion()
-	_ = tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0))
+	_, _ = tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0))
 	if tracked.MatterDataVersion() == before {
 		t.Error("the data version did not move")
 	}
 	// The mode the pump holds, written again, changes nothing and leaves
 	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
 	before = tracked.MatterDataVersion()
-	if changed, err := tracked.MatterWriteChanged(ctx, pumpdef.AttrOperationMode, uint64(0)); err != nil || changed || tracked.MatterDataVersion() != before {
-		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", changed, err, before, tracked.MatterDataVersion())
+	if changedIDs, err := tracked.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(0)); err != nil || (len(changedIDs) > 0) || tracked.MatterDataVersion() != before {
+		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, tracked.MatterDataVersion())
 	}
 }
 

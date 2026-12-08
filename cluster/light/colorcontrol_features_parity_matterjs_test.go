@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -39,7 +40,7 @@ func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 	t.Parallel()
 	spectest.CheckDefinition(t, ccdef.Definition)
 	for f := range ccdef.Feature(1 << 5) {
-		srv, err := light.NewColorControl(light.ColorControlServerConfig{Features: f, MinMireds: 153, MaxMireds: 500, InitialMireds: 250})
+		srv, err := light.New(light.Config{Features: f, MinMireds: 153, MaxMireds: 500, InitialMireds: 250})
 		want := f
 		if f == 0 {
 			want = ccdef.FeatureColorTemperature // zero is CT only
@@ -54,10 +55,10 @@ func TestParityMatterJS_ColorControlEveryFeatureSelection(t *testing.T) {
 			t.Fatalf("features 0b%05b: %v", f, err)
 		}
 		spectest.CheckServer(t, srv, ccdef.Definition, uint32(want))
-		if v, _ := srv.MatterRead(ccdef.AttrColorCapabilities); v != uint16(want) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorCapabilities); v != uint16(want) {
 			t.Errorf("features 0b%05b: ColorCapabilities %v, want the FeatureMap (matter.js initialize)", f, v)
 		}
-		if !slices.Contains(srv.MatterAttributes(), ccdef.AttrRemainingTime) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, ccdef.AttrRemainingTime) {
 			t.Errorf("features 0b%05b: RemainingTime not served", f)
 		}
 	}
@@ -88,21 +89,21 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 			t.Errorf("feature %s not in the snapshot", name)
 		}
 	}
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature})
+	srv := mustServer(light.New(light.Config{Features: ccdef.FeatureXy | ccdef.FeatureColorTemperature}))
 	for _, id := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
-		if !slices.Contains(srv.MatterAttributes(), id) {
+		if !slices.Contains(srv.MatterDescribe().Attributes, id) {
 			t.Errorf("XY+CT server lacks 0x%04X", id)
 		}
 	}
 	for _, id := range []datatype.CommandID{ccdef.CmdMoveToColor, ccdef.CmdMoveColor, ccdef.CmdStepColor, ccdef.CmdStopMoveStep, ccdef.CmdMoveToColorTemperature} {
-		if !slices.Contains(srv.MatterAcceptedCommands(), id) {
+		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, id) {
 			t.Errorf("XY+CT server does not accept 0x%02X", id)
 		}
 	}
-	if v, _ := srv.MatterRead(ccdef.AttrColorMode); v != uint8(light.ColorModeXY) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorMode); v != uint8(light.ColorModeXY) {
 		t.Errorf("XY+CT server starts in mode %v, want XY (matter.js default EnhancedColorMode)", v)
 	}
-	if v, _ := srv.MatterRead(ccdef.AttrCurrentX); v != uint16(24939) {
+	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrCurrentX); v != uint16(24939) {
 		t.Errorf("CurrentX starts at %v, want matter.js's 24939", v)
 	}
 }
@@ -112,36 +113,33 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 // missing feature is refused.
 func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
+	srv := mustServer(light.New(light.DefaultConfig()))
 	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
-		_, err := srv.MatterInvoke(context.Background(), cmd, nil)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, nil)
 		if !statusIs(err, im.StatusUnsupportedCommand) {
 			t.Errorf("CT-only command 0x%02X: %v, want UNSUPPORTED_COMMAND", cmd, err)
 		}
 	}
 	mode := light.ColorModeXY
-	if _, err := light.NewColorControl(light.ColorControlServerConfig{InitialColorMode: &mode}); !errors.Is(err, light.ErrColorFeatures) {
+	if _, err := light.New(light.Config{InitialColorMode: &mode}); !errors.Is(err, light.ErrColorFeatures) {
 		t.Errorf("XY initial mode on a CT server: %v", err)
 	}
 	ehue := light.ColorModeEnhancedHueSaturation
-	srv, err := light.NewColorControl(light.ColorControlServerConfig{
+	srv, err := light.New(light.Config{
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue, InitialColorMode: &ehue,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m, _ := srv.MatterRead(ccdef.AttrColorMode); m != uint8(0) {
+	if m, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorMode); m != uint8(0) {
 		t.Errorf("ColorMode %v in the enhanced mode, want hue and saturation (0)", m)
 	}
-	if m, _ := srv.MatterRead(ccdef.AttrEnhancedColorMode); m != uint8(3) {
+	if m, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrEnhancedColorMode); m != uint8(3) {
 		t.Errorf("EnhancedColorMode %v, want 3", m)
 	}
-	defer func() {
-		if recover() == nil {
-			t.Error("NewColorControlServer accepted CL without EHUE")
-		}
-	}()
-	light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureColorLoop})
+	if _, err := light.New(light.Config{Features: ccdef.FeatureColorLoop}); err == nil {
+		t.Error("New accepted CL without EHUE")
+	}
 }
 
 // TestColorControlNegativeWrites is the behavioural negative-write table
@@ -150,31 +148,31 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 // writable ones take their privileges from the element file.
 func TestColorControlNegativeWrites(t *testing.T) {
 	t.Parallel()
-	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures})
+	srv := mustServer(light.New(light.Config{Features: allColorFeatures}))
 	for _, id := range []datatype.AttributeID{
 		ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
 		ccdef.AttrEnhancedCurrentHue, ccdef.AttrEnhancedColorMode, ccdef.AttrColorMode, ccdef.AttrColorLoopActive,
 		ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime, ccdef.AttrColorLoopStartEnhancedHue,
 		ccdef.AttrColorLoopStoredEnhancedHue, ccdef.AttrColorCapabilities, ccdef.AttrRemainingTime,
 	} {
-		if err := srv.MatterWrite(context.Background(), id, uint64(1)); !statusIs(err, im.StatusUnsupportedWrite) {
+		if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, uint64(1)); !statusIs(err, im.StatusUnsupportedWrite) {
 			t.Errorf("write 0x%04X: %v, want UNSUPPORTED_WRITE", id, err)
 		}
 	}
-	if err := srv.MatterWrite(context.Background(), ccdef.AttrDriftCompensation, uint64(1)); !statusIs(err, im.StatusUnsupportedAttribute) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrDriftCompensation, uint64(1)); !statusIs(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("write DriftCompensation (not served): %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
-	if err := srv.MatterWrite(context.Background(), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrOptions, uint64(2)); !statusIs(err, im.StatusConstraintError) {
 		t.Errorf("Options 0x02: %v, want CONSTRAINT_ERROR", err)
 	}
-	if got := srv.MinWritePrivilege(ccdef.AttrOptions); got != 3 {
+	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[ccdef.AttrOptions]); got != 3 {
 		t.Errorf("Options write privilege %d, want Operate", got)
 	}
-	if got := srv.MinWritePrivilege(ccdef.AttrStartUpColorTemperatureMireds); got != 4 {
+	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[ccdef.AttrStartUpColorTemperatureMireds]); got != 4 {
 		t.Errorf("StartUpColorTemperatureMireds write privilege %d, want Manage", got)
 	}
-	xyOnly := light.NewColorControlServer(light.ColorControlServerConfig{Features: ccdef.FeatureXy})
-	if err := xyOnly.MatterWrite(context.Background(), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, im.StatusUnsupportedAttribute) {
+	xyOnly := mustServer(light.New(light.Config{Features: ccdef.FeatureXy}))
+	if _, err := xyOnly.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrStartUpColorTemperatureMireds, uint64(250)); !statusIs(err, im.StatusUnsupportedAttribute) {
 		t.Errorf("StartUpColorTemperatureMireds without CT: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 }

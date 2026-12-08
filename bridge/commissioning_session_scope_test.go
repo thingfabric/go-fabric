@@ -24,7 +24,12 @@ type sessionSeeingServer struct {
 	saw     *bool
 }
 
-func (s sessionSeeingServer) MatterClusterID() datatype.ClusterID { return s.cluster }
+// MatterDescribe implements [contract.ClusterServer].
+func (s sessionSeeingServer) MatterDescribe() contract.ClusterDescription {
+	d := s.bareGeneralCommissioning.MatterDescribe()
+	d.ID = s.cluster
+	return d
+}
 
 func (s sessionSeeingServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	*s.saw = contract.CommissioningSessionFromContext(ctx) != nil
@@ -57,7 +62,7 @@ func TestCommissioningSessionOnlyForTheRootsOperationalCredentials(t *testing.T)
 		ep      datatype.EndpointNumber
 		cluster datatype.ClusterID
 	}{{0, opcredsdef.ClusterID}, {0, generalCommissioningClusterID}, {1, opcredsdef.ClusterID}, {1, 0x0006}} {
-		scoped.Invoke(context.Background(), im.ConcreteCommandPath{Endpoint: p.ep, HasEndpoint: true, Cluster: p.cluster, Command: 0}, nil)
+		scoped.Invoke(context.Background(), contract.InternalSubject(), im.ConcreteCommandPath{Endpoint: p.ep, HasEndpoint: true, Cluster: p.cluster, Command: 0}, nil)
 	}
 	if !rootOpCreds {
 		t.Error("the root's OperationalCredentials ran without the commissioning session")
@@ -108,7 +113,7 @@ func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
 		return im.StatusSuccess
 	}
 	wild := im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdAddNoc}
-	results := scoped.InvokeAuthorized(context.Background(), wild, nil, authorize)
+	results := scoped.InvokeAuthorized(context.Background(), contract.InternalSubject(), wild, nil, authorize)
 	ran := make([]datatype.EndpointNumber, 0, len(results))
 	for _, r := range results {
 		ran = append(ran, r.Path.Endpoint)
@@ -125,7 +130,7 @@ func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
 	if otherOpCreds || deniedOpCreds {
 		t.Errorf("the commissioning session reached OperationalCredentials on endpoint 2 (%v) or the denied endpoint 3 (%v)", otherOpCreds, deniedOpCreds)
 	}
-	scoped.InvokeAuthorized(context.Background(), im.ConcreteCommandPath{Cluster: 0x0006}, nil, authorize)
+	scoped.InvokeAuthorized(context.Background(), contract.InternalSubject(), im.ConcreteCommandPath{Cluster: 0x0006}, nil, authorize)
 	if otherCluster {
 		t.Error("the commissioning session reached another cluster's wildcard command")
 	}
@@ -138,7 +143,7 @@ type fabricsOperationalCredentials struct {
 	fabrics []datatype.FabricIndex
 }
 
-func (o fabricsOperationalCredentials) MatterRead(attr datatype.AttributeID) (any, bool) {
+func (o fabricsOperationalCredentials) MatterRead(ctx context.Context, attr datatype.AttributeID) (any, bool) {
 	if attr != opcredsdef.AttrFabrics {
 		return nil, false
 	}

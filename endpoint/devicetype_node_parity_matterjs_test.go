@@ -224,7 +224,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 
 	// validation/DeviceTypeConformanceTest.ts:422-431 and :433-442: matter.js tells an
 	// emitter inherited from a base with the feature on from no emitter at
-	// all; a Go server lists the events it emits (MatterEvents), so both are
+	// all; a Go server lists the events it emits (the description's Events), so both are
 	// a BooleanState that does not list StateChange.
 	t.Run("reports a mandatory event whose emitter survives from a base with the feature on", func(t *testing.T) {
 		t.Parallel()

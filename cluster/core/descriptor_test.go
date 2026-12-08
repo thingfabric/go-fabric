@@ -10,9 +10,10 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -22,12 +23,7 @@ import (
 
 func defaultDescriptor(t *testing.T) *core.Descriptor {
 	t.Helper()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-		[]datatype.ClusterID{0x001D, 0x001E},
-		[]datatype.ClusterID{},
-		[]datatype.EndpointNumber{1, 2},
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D, 0x001E}, ClientList: []datatype.ClusterID{}, PartsList: []datatype.EndpointNumber{1, 2}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -36,7 +32,7 @@ func defaultDescriptor(t *testing.T) *core.Descriptor {
 
 func TestDescriptor_NewEmptyDeviceTypes(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewDescriptor(nil, nil, nil, nil)
+	_, err := core.NewDescriptor(core.DescriptorConfig{})
 	if err == nil {
 		t.Fatal("expected error for empty deviceTypes, got nil")
 	}
@@ -44,7 +40,7 @@ func TestDescriptor_NewEmptyDeviceTypes(t *testing.T) {
 
 func TestDescriptor_NewEmptySliceDeviceTypes(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewDescriptor([]descdef.DeviceTypeStruct{}, nil, nil, nil)
+	_, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{}})
 	if err == nil {
 		t.Fatal("expected error for empty deviceTypes slice, got nil")
 	}
@@ -53,15 +49,15 @@ func TestDescriptor_NewEmptySliceDeviceTypes(t *testing.T) {
 func TestDescriptor_ClusterID(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	if got := d.MatterClusterID(); got != 0x001D {
-		t.Fatalf("MatterClusterID = 0x%04X, want 0x001D", got)
+	if got := d.MatterDescribe().ID; got != 0x001D {
+		t.Fatalf("description ID = 0x%04X, want 0x001D", got)
 	}
 }
 
 func TestDescriptor_ReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(cluster.AttrGlobalClusterRevision)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision)
 	if !ok {
 		t.Fatal("ClusterRevision: ok=false")
 	}
@@ -73,7 +69,7 @@ func TestDescriptor_ReadClusterRevision(t *testing.T) {
 func TestDescriptor_ReadFeatureMap(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(cluster.AttrGlobalFeatureMap)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 	if !ok {
 		t.Fatal("FeatureMap: ok=false")
 	}
@@ -85,7 +81,7 @@ func TestDescriptor_ReadFeatureMap(t *testing.T) {
 func TestDescriptor_ReadDeviceTypeList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(0x0000)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if !ok {
 		t.Fatal("DeviceTypeList: ok=false")
 	}
@@ -101,7 +97,7 @@ func TestDescriptor_ReadDeviceTypeList(t *testing.T) {
 func TestDescriptor_ReadServerList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(0x0001)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("ServerList: ok=false")
 	}
@@ -114,7 +110,7 @@ func TestDescriptor_ReadServerList(t *testing.T) {
 func TestDescriptor_ReadClientList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(0x0002)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("ClientList: ok=false")
 	}
@@ -124,7 +120,7 @@ func TestDescriptor_ReadClientList(t *testing.T) {
 func TestDescriptor_ReadPartsList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(0x0003)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("PartsList: ok=false")
 	}
@@ -145,7 +141,7 @@ func TestDescriptor_ReadPartsList(t *testing.T) {
 func TestDescriptor_TagListReportedUnsupported(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(0x0004)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004)
 	if ok {
 		t.Fatalf("TagList: ok=true (returned %v) — expected unsupported when TAGLIST feature is off", v)
 	}
@@ -154,7 +150,7 @@ func TestDescriptor_TagListReportedUnsupported(t *testing.T) {
 func TestDescriptor_ReadUnknownAttribute(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	v, ok := d.MatterRead(0xBEEF)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xBEEF)
 	if ok || v != nil {
 		t.Fatalf("unknown attr: got (%v, %v), want (nil, false)", v, ok)
 	}
@@ -163,12 +159,12 @@ func TestDescriptor_ReadUnknownAttribute(t *testing.T) {
 func TestDescriptor_WriteReturnsError(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for attrID, want := range map[uint32]im.StatusCode{
 		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0x0002: im.StatusUnsupportedWrite,
-		0x0003: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
+		0x0003: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedWrite,
 	} {
-		err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
+		_, err := d.MatterWrite(ctx, datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
@@ -178,7 +174,7 @@ func TestDescriptor_WriteReturnsError(t *testing.T) {
 func TestDescriptor_InvokeReturnsError(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
 		_, err := d.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
@@ -191,7 +187,7 @@ func TestDescriptor_SetPartsList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
 	d.SetPartsList([]datatype.EndpointNumber{10, 20, 30})
-	v, ok := d.MatterRead(0x0003)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("PartsList after SetPartsList: ok=false")
 	}
@@ -204,10 +200,10 @@ func TestDescriptor_SetPartsList(t *testing.T) {
 func TestDescriptor_MatterReportableContainsPartsList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	reportable := d.MatterReportable()
+	reportable := d.MatterDescribe().Reportable
 	found := slices.Contains(reportable, 0x0003)
 	if !found {
-		t.Fatalf("MatterReportable = %v, expected PartsList (0x0003)", reportable)
+		t.Fatalf("description Reportable = %v, expected PartsList (0x0003)", reportable)
 	}
 }
 
@@ -216,21 +212,21 @@ func TestDescriptor_ReadReturnsDefensiveCopy(t *testing.T) {
 	d := defaultDescriptor(t)
 
 	// Mutate DeviceTypeList returned slice.
-	v1, _ := d.MatterRead(0x0000)
+	v1, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	list1 := v1.([]descdef.DeviceTypeStruct)
 	list1[0].DeviceType = 0xDEAD
-	v2, _ := d.MatterRead(0x0000)
+	v2, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	list2 := v2.([]descdef.DeviceTypeStruct)
 	if list2[0].DeviceType == 0xDEAD {
 		t.Fatal("DeviceTypeList: mutation of returned slice affected internal state")
 	}
 
 	// Mutate PartsList returned slice.
-	vp1, _ := d.MatterRead(0x0003)
+	vp1, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	plist1 := vp1.([]datatype.EndpointNumber)
 	if len(plist1) > 0 {
 		plist1[0] = 0xBEEF
-		vp2, _ := d.MatterRead(0x0003)
+		vp2, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 		plist2 := vp2.([]datatype.EndpointNumber)
 		if len(plist2) > 0 && plist2[0] == 0xBEEF {
 			t.Fatal("PartsList: mutation of returned slice affected internal state")
@@ -238,11 +234,11 @@ func TestDescriptor_ReadReturnsDefensiveCopy(t *testing.T) {
 	}
 
 	// Mutate ServerList returned slice.
-	vs1, _ := d.MatterRead(0x0001)
+	vs1, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	slist1 := vs1.([]datatype.ClusterID)
 	if len(slist1) > 0 {
 		slist1[0] = 0xDEADBEEF
-		vs2, _ := d.MatterRead(0x0001)
+		vs2, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 		slist2 := vs2.([]datatype.ClusterID)
 		if len(slist2) > 0 && slist2[0] == 0xDEADBEEF {
 			t.Fatal("ServerList: mutation of returned slice affected internal state")
@@ -253,7 +249,7 @@ func TestDescriptor_ReadReturnsDefensiveCopy(t *testing.T) {
 func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	err := d.MatterWrite(context.Background(), 0x0000, nil)
+	_, err := d.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, nil)
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("DeviceTypeList write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -270,12 +266,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 // updating the list.
 func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
-		[]datatype.ClusterID{0xDEAD}, // static list — must be ignored when provider is set
-		nil,
-		nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}}, ServerList: []datatype.ClusterID{0xDEAD}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -287,7 +278,7 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 		return []datatype.ClusterID{0x001D, 0x001F, 0x0028, 0x002A, 0x0038}
 	})
 
-	v, ok := d.MatterRead(0x0001)
+	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
 		t.Fatal("ServerList: ok=false")
 	}
@@ -324,19 +315,14 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 // wiring a closure.
 func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}},
-		[]datatype.ClusterID{0x001D, 0x001F},
-		nil,
-		nil,
-	)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0016, Revision: 3}}, ServerList: []datatype.ClusterID{0x001D, 0x001F}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	d.SetServerListProvider(func() []datatype.ClusterID { return []datatype.ClusterID{0xCAFE} })
 	d.SetServerListProvider(nil)
 
-	v, _ := d.MatterRead(0x0001)
+	v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	got := v.([]datatype.ClusterID)
 	if len(got) != 2 || got[0] != 0x001D || got[1] != 0x001F {
 		t.Errorf("ServerList = %v, want [0x001D 0x001F] after nil provider revert", got)
@@ -345,12 +331,7 @@ func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 
 func TestDescriptor_SetPartsListProvider(t *testing.T) {
 	t.Parallel()
-	desc, err := core.NewDescriptor(
-		[]descdef.DeviceTypeStruct{{DeviceType: 0x0013, Revision: 3}},
-		[]datatype.ClusterID{},
-		[]datatype.ClusterID{},
-		[]datatype.EndpointNumber{},
-	)
+	desc, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0013, Revision: 3}}, ServerList: []datatype.ClusterID{}, ClientList: []datatype.ClusterID{}, PartsList: []datatype.EndpointNumber{}})
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
@@ -359,7 +340,7 @@ func TestDescriptor_SetPartsListProvider(t *testing.T) {
 		called = true
 		return []datatype.EndpointNumber{1, 2, 3}
 	})
-	v, ok := desc.MatterRead(0x0003) // PartsList
+	v, ok := desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003) // PartsList
 	if !ok {
 		t.Fatal("PartsList: ok=false after provider set")
 	}
@@ -386,8 +367,8 @@ func TestDescriptorProviderInstallRacesRead(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for range 500 {
-			_, _ = d.MatterRead(0x0003)
-			_, _ = d.MatterRead(0x0001)
+			_, _ = d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
+			_, _ = d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 		}
 	}()
 	go func() {
@@ -401,7 +382,7 @@ func TestDescriptorProviderInstallRacesRead(t *testing.T) {
 	}()
 	wg.Wait()
 
-	got, ok := d.MatterRead(0x0003)
+	got, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("PartsList read failed after concurrent installs")
 	}
@@ -425,10 +406,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 			servers[i] = datatype.ClusterID(0x1000 + i)
 			parts[i] = datatype.EndpointNumber(1 + i)
 		}
-		d, err := core.NewDescriptor(
-			[]descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}},
-			servers, []datatype.ClusterID{}, parts,
-		)
+		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x000E, Revision: 1}}, ServerList: servers, ClientList: []datatype.ClusterID{}, PartsList: parts})
 		if err != nil {
 			t.Fatalf("NewDescriptor: %v", err)
 		}
@@ -443,8 +421,12 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			empty := build(t, 0)
 			large := build(t, 512)
-			emptyAllocs := testing.AllocsPerRun(200, func() { _, _ = empty.MatterRead(datatype.AttributeID(attrID)) })
-			largeAllocs := testing.AllocsPerRun(200, func() { _, _ = large.MatterRead(datatype.AttributeID(attrID)) })
+			emptyAllocs := testing.AllocsPerRun(200, func() {
+				_, _ = empty.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID))
+			})
+			largeAllocs := testing.AllocsPerRun(200, func() {
+				_, _ = large.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attrID))
+			})
 			if largeAllocs > emptyAllocs {
 				t.Errorf("%s read with a provider allocates %.0f with a 512-entry static list vs %.0f with an empty one — the static copy is built and thrown away",
 					name, largeAllocs, emptyAllocs)
@@ -459,7 +441,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 // when either changes, never the sentinel.
 func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 	t.Parallel()
-	d, err := core.NewDescriptor([]descdef.DeviceTypeStruct{{DeviceType: 0x16, Revision: 4}}, nil, nil, nil)
+	d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x16, Revision: 4}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,8 +471,8 @@ func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	t.Parallel()
 	d := defaultDescriptor(t)
-	if got, want := d.MatterReportable(), []datatype.AttributeID{0x0000, 0x0001, 0x0003}; !slices.Equal(got, want) {
-		t.Errorf("MatterReportable without TagList = %#x, want %#x", got, want)
+	if got, want := d.MatterDescribe().Reportable, []datatype.AttributeID{0x0000, 0x0001, 0x0003}; !slices.Equal(got, want) {
+		t.Errorf("description Reportable without TagList = %#x, want %#x", got, want)
 	}
 	v0 := d.MatterDataVersion()
 
@@ -500,8 +482,8 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	if v1 == v0 {
 		t.Error("selecting the TagList feature kept the version")
 	}
-	if got, want := d.MatterReportable(), []datatype.AttributeID{0x0000, 0x0001, 0x0003, 0x0004}; !slices.Equal(got, want) {
-		t.Errorf("MatterReportable with TagList = %#x, want %#x", got, want)
+	if got, want := d.MatterDescribe().Reportable, []datatype.AttributeID{0x0000, 0x0001, 0x0003, 0x0004}; !slices.Equal(got, want) {
+		t.Errorf("description Reportable with TagList = %#x, want %#x", got, want)
 	}
 	if v := d.MatterDataVersion(); v != v1 {
 		t.Fatalf("an unchanged TagList moved the version %d → %d", v1, v)

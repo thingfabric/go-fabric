@@ -139,7 +139,7 @@ func (r *demoReading) flowDeclaration() device.Declaration {
 
 // humiditySensor builds the HumiditySensor the reading drives.
 func (r *demoReading) humiditySensor(opts device.Options) (*device.HumiditySensor, error) {
-	d, err := device.NewHumiditySensor(opts, r.humidityDeclaration())
+	d, err := device.NewHumiditySensor(context.Background(), opts, r.humidityDeclaration())
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +153,7 @@ func (r *demoReading) humiditySensor(opts device.Options) (*device.HumiditySenso
 
 // flowSensor builds the FlowSensor the reading drives.
 func (r *demoReading) flowSensor(opts device.Options) (*device.FlowSensor, error) {
-	d, err := device.NewFlowSensor(opts, r.flowDeclaration())
+	d, err := device.NewFlowSensor(context.Background(), opts, r.flowDeclaration())
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +227,7 @@ func (b *demoBinary) occupancySensor(opts device.Options) (*device.OccupancySens
 	kind, bitmap := osdef.OccupancySensorTypeEnumPir, osdef.OccupancySensorTypeBitmapPir
 	hold := uint16(10)
 	limits := osdef.HoldTimeLimitsStruct{HoldTimeMin: 1, HoldTimeMax: 300, HoldTimeDefault: hold}
-	d, err := device.NewOccupancySensor(opts, osdef.Declare{
+	d, err := device.NewOccupancySensor(context.Background(), opts, osdef.Declare{
 		Features: osdef.FeaturePassiveInfrared | osdef.FeatureOccupancyEvent,
 		Initial: osdef.Patch{
 			Occupancy: &occupied, OccupancySensorType: &kind, OccupancySensorTypeBitmap: &bitmap,
@@ -299,7 +299,7 @@ const switchFeatures = swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwit
 // device builds the GenericSwitch: two positions, idle and pressed.
 func (b *demoButton) device(opts device.Options) (*device.GenericSwitch, error) {
 	positions, multi := uint8(2), uint8(demoButtonMultiPressMax)
-	d, err := device.NewGenericSwitch(opts, swdef.Declare{
+	d, err := device.NewGenericSwitch(context.Background(), opts, swdef.Declare{
 		Features: switchFeatures,
 		Initial:  swdef.Patch{NumberOfPositions: &positions, MultiPressMax: &multi},
 	})
@@ -435,7 +435,11 @@ const (
 // declarations declare the sensor's clusters: AirQuality, the ten
 // concentrations, and EcosystemInformation (BridgedNode: optional) with
 // the demo directory that names this sensor (fleet_node.go).
-func (a *demoAirQualitySensor) declarations() []device.Declaration {
+func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
+	eco, err := node.NewEcosystemInformation(demoEcosystem{name: a.name})
+	if err != nil {
+		return nil, err
+	}
 	quality := aqdef.AirQualityPoor
 	if co2PPM <= co2GoodBelow {
 		quality = aqdef.AirQualityGood
@@ -492,8 +496,17 @@ func (a *demoAirQualitySensor) declarations() []device.Declaration {
 			MeasuredValue: v(radonBQM3), MinMeasuredValue: lo, MaxMeasuredValue: hi,
 			MeasurementUnit: new(radondef.MeasurementUnitBqm3), MeasurementMedium: new(radondef.MeasurementMediumAir),
 		}},
-		ecodef.Declare{HostServer: node.NewEcosystemInformation(demoEcosystem{name: a.name})},
+		ecodef.Declare{HostServer: eco},
+	}, nil
+}
+
+// device builds the air quality sensor with its declarations.
+func (a *demoAirQualitySensor) device(opts device.Options) (*device.AirQualitySensor, error) {
+	decls, err := a.declarations()
+	if err != nil {
+		return nil, err
 	}
+	return device.NewAirQualitySensor(context.Background(), opts, decls...)
 }
 
 // --- device: a soil moisture sensor -------------------------------------------
@@ -537,7 +550,7 @@ func (s *demoSoilSensor) device(opts device.Options) (*device.SoilSensor, error)
 	s.mu.RLock()
 	value := s.value
 	s.mu.RUnlock()
-	d, err := device.NewSoilSensor(opts, soildef.Declare{
+	d, err := device.NewSoilSensor(context.Background(), opts, soildef.Declare{
 		Initial: soildef.Patch{SoilMoistureMeasurementLimits: &limits, SoilMoistureMeasuredValue: value},
 	})
 	if err != nil {
@@ -598,7 +611,7 @@ func (c *demoContactSensor) device(opts device.Options) (*device.ContactSensor, 
 	closed := c.state()
 	levels, level := uint8(3), uint8(1)
 	visual := bscdef.AlarmModeVisual
-	d, err := device.NewContactSensor(opts,
+	d, err := device.NewContactSensor(context.Background(), opts,
 		bsdef.Declare{Features: bsdef.FeatureChangeEvent, Initial: bsdef.Patch{StateValue: &closed}},
 		bscdef.Declare{
 			Features: bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual | bscdef.FeatureAlarmSuppress,

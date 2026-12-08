@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -34,36 +37,15 @@ func (n *notifyingDevice) fire() {
 	}
 }
 
-// TestOptionalForNamesTheOptionalBitsOfTheAttributes: each optional
-// attribute sets its own bit, every other id is ignored.
-func TestOptionalForNamesTheOptionalBitsOfTheAttributes(t *testing.T) {
-	t.Parallel()
-
-	if got := alarm.OptionalFor(nil); got != 0 {
-		t.Errorf("OptionalFor(nil) = %v, want 0", got)
-	}
-	got := alarm.OptionalFor([]datatype.AttributeID{
-		smokedef.AttrExpressedState, // mandatory: ignored
-		smokedef.AttrDeviceMuted, smokedef.AttrInterconnectSmokeAlarm, smokedef.AttrInterconnectCoAlarm,
-		smokedef.AttrContaminationState, smokedef.AttrSmokeSensitivityLevel, smokedef.AttrExpiryDate, smokedef.AttrUnmounted,
-	})
-	if got != everyOptional {
-		t.Errorf("OptionalFor(all) = %v, want %v", got, everyOptional)
-	}
-	if got := alarm.OptionalFor([]datatype.AttributeID{smokedef.AttrExpiryDate, 0xFFFF}); got != alarm.OptionalExpiryDate {
-		t.Errorf("OptionalFor(ExpiryDate, unknown) = %v, want ExpiryDate", got)
-	}
-}
-
 // TestHostSetRefusesEveryAttribute: the state is the source's.
 func TestHostSetRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
 	srv := newFull(t, &device{})
-	if err := srv.SetAttributes(nil); err != nil {
-		t.Errorf("SetAttributes(nil) = %v, want nil", err)
+	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[datatype.AttributeID]any{smokedef.AttrDeviceMuted: uint8(1)})
+	err := srv.SetAttributes(specbase.Values{smokedef.AttrDeviceMuted: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
@@ -78,7 +60,7 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 func TestHandleReplacesSelfTestRequest(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	d.set(func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateCritical })
@@ -114,7 +96,7 @@ func TestHandleReplacesSelfTestRequest(t *testing.T) {
 func TestEmitServedAndUnservedEvents(t *testing.T) {
 	t.Parallel()
 
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm})
+	srv, err := alarm.New(alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +129,7 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	srv := newFull(t, d)
 	veto := errors.New("vetoed")
@@ -158,10 +140,10 @@ func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	})
 	before := srv.MatterDataVersion()
 	// The level the device holds (High) reaches no veto (R2-P5-apispec-02).
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityHigh)); err != nil || seenAttr != 0 {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityHigh)); err != nil || seenAttr != 0 {
 		t.Fatalf("a write of the held level: %v, veto heard 0x%X", err, seenAttr)
 	}
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); !errors.Is(err, veto) {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
 	if datatype.AttributeID(seenAttr) != smokedef.AttrSmokeSensitivityLevel || len(d.written) != 0 || srv.MatterDataVersion() != before {
@@ -169,7 +151,7 @@ func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 			seenAttr, d.written, srv.MatterDataVersion() != before)
 	}
 	srv.SetBeforeWrite(nil)
-	if err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
+	if _, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil {
 		t.Errorf("MatterWrite after removing the veto = %v", err)
 	}
 }
@@ -182,10 +164,10 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 	t.Parallel()
 
 	nd := &notifyingDevice{device: &device{}}
-	srv, err := alarm.NewServer(alarm.Config{
-		Source:   nd,
-		Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
-		Optional: alarm.OptionalDeviceMuted,
+	srv, err := alarm.New(alarm.Config{
+		Source:     nd,
+		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
+		Attributes: []datatype.AttributeID{smokedef.AttrDeviceMuted},
 	})
 	if err != nil {
 		t.Fatal(err)

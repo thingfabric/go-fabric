@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,11 +39,19 @@ import (
 // read by the gate.
 type handFormServer struct{ id uint32 }
 
-func (s handFormServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+func (handFormServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
+	return nil, false
+}
 
-func (handFormServer) MatterRead(datatype.AttributeID) (any, bool)                  { return nil, false }
-func (handFormServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
-func (handFormServer) MatterReportable() []datatype.AttributeID                     { return nil }
+func (handFormServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
+
+// MatterDescribe implements [contract.ClusterServer].
+func (s handFormServer) MatterDescribe() contract.ClusterDescription {
+	return paritytest.Describe(datatype.ClusterID(s.id))
+}
+
 func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
@@ -73,25 +82,25 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		return srv
 	}
 	thermostat := func() contract.ClusterServer {
-		return newOr(thermo.New(thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT}))
+		return newOr(thermo.NewThermostat(thermo.ThermostatConfig{Features: tstatdef.FeatureHeating}))
 	}
 	covering := func() contract.ClusterServer {
-		return newOr(cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)}))
+		return newOr(cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift}))
 	}
 	fanServer := func() contract.ClusterServer {
-		return newOr(fan.NewServer(fan.Config{Features: fandef.FeatureStep, Source: fanState{}}))
+		return newOr(fan.New(fan.Config{Features: fandef.FeatureStep, Source: fanState{}}))
 	}
 	level := func() contract.ClusterServer {
 		lvl := uint8(10)
-		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontrol.FeatureLighting, CurrentLevel: &lvl}))
+		return newOr(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, CurrentLevel: &lvl}))
 	}
 	color := func() contract.ClusterServer {
-		return newOr(cclight.NewColorControl(cclight.ColorControlServerConfig{Features: ccdef.FeatureHueSaturation}))
+		return newOr(cclight.New(cclight.Config{Features: ccdef.FeatureHueSaturation}))
 	}
 	icd := func() contract.ClusterServer {
 		return newOr(mattercore.NewICDManagement(mattercore.ICDManagementConfig{}))
 	}
-	identify := func() contract.ClusterServer { return mattercore.NewIdentify() }
+	identify := func() contract.ClusterServer { return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{})) }
 	hand := func(id uint32) func() contract.ClusterServer {
 		return func() contract.ClusterServer { return handFormServer{id} }
 	}
@@ -154,11 +163,11 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			}
 			// Through the dispatcher: the refusal is the command's answer.
 			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
-			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterClusterID(), Command: c.cmd}
-			if res := d.Invoke(caseCtx(false), path, c.fields); res.Status != c.status {
+			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: srv.MatterDescribe().ID, Command: c.cmd}
+			if res := d.Invoke(caseCtx(false), contract.SubjectOf(caseCtx(false)), path, c.fields); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
-			if res := d.InvokeAuthorized(caseCtx(false), im.ConcreteCommandPath{Cluster: path.Cluster, Command: c.cmd}, c.fields, nil); len(res) != 1 || res[0].Status != c.status {
+			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.ConcreteCommandPath{Cluster: path.Cluster, Command: c.cmd}, c.fields, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
 		})

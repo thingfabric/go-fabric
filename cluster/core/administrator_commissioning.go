@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -162,7 +163,7 @@ type OpenWindowParams struct {
 	Iterations                  uint32
 	Salt                        []byte
 	// AdminFabricIndex is the FabricIndex of the admin that opened the
-	// window, derived from im.FabricFilterFromContext in MatterInvoke.
+	// window, derived from contract.SubjectOf(ctx).FabricView in MatterInvoke.
 	// Zero means "not set" (e.g. opened before commissioning).
 	AdminFabricIndex datatype.FabricIndex
 	// AdminVendorID is the vendor ID of the admin fabric, derived from
@@ -177,7 +178,7 @@ type OpenWindowParams struct {
 	// from 900 s to 172 800 s (48 h) per Matter §11.19.8.1 — matching
 	// chip CommissioningWindowManager.cpp::MaxCommissioningTimeout().
 	// The server sets this field itself before calling OpenWindow: true
-	// when its FabricCounter ([AdministratorCommissioning.SetFabricCounter])
+	// when its FabricCounter ([AdministratorCommissioningConfig].FabricCounter)
 	// answers 0. Both open paths refuse a session without a fabric first,
 	// so it is true only when the counter does not count the session's
 	// fabric. Defaults to false (commissioned), which applies the standard
@@ -192,18 +193,15 @@ type OpenWindowParams struct {
 
 // AdministratorCommissioning is the cluster server.
 type AdministratorCommissioning struct {
-	// mu guards controller, fabricCounter, isFailSafeArmed and vendorResolver.
-	mu             sync.RWMutex
-	controller     WindowController
-	vendorResolver VendorIDResolver
-	fabricCounter  FabricCounter
-	// isFailSafeArmed is an optional hook the daemon wires from
-	// GeneralCommissioning.FailSafeArmed. When non-nil it is called
-	// before OpenCommissioningWindow to enforce the "FailSafe must be
-	// fully disarmed" pre-condition per chip
-	// AdministratorCommissioningLogic.cpp:53 (OpenCommissioningWindow) and
-	// :94 (OpenBasicCommissioningWindow) at 6170af84:
-	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy).
+	// mu guards controller.
+	mu         sync.RWMutex
+	controller WindowController
+
+	// vendorResolver, fabricCounter and isFailSafeArmed are the
+	// configuration's ([AdministratorCommissioningConfig]): set at
+	// construction, read-only after.
+	vendorResolver  VendorIDResolver
+	fabricCounter   FabricCounter
 	isFailSafeArmed func() bool
 
 	// versionMu guards lastSnapshot.
@@ -215,7 +213,11 @@ type AdministratorCommissioning struct {
 	basic bool
 }
 
-// AdministratorCommissioningConfig selects the cluster's features.
+// AdministratorCommissioningConfig is an AdministratorCommissioning
+// server's configuration: its features and the reads it answers its
+// commands with. Every field is fixed at construction — no setter
+// replaces one — and the window the commands open is attached once
+// ([AdministratorCommissioning.AttachWindowController]).
 type AdministratorCommissioningConfig struct {
 	// BasicCommissioning serves the Basic feature (BC, FeatureMap bit 0):
 	// an administrator's OpenBasicCommissioningWindow opens a window
@@ -224,7 +226,30 @@ type AdministratorCommissioningConfig struct {
 	// .with("Basic") (AdministratorCommissioningServer.ts:59-61, :115-127
 	// at db021da0); off by default here too.
 	BasicCommissioning bool
+	// FailSafeArmed reports whether the fail-safe is armed
+	// (GeneralCommissioning.FailSafeArmed): both open commands answer Busy
+	// while it is, the "fail-safe fully disarmed" pre-condition of chip
+	// AdministratorCommissioningLogic.cpp:53 (OpenCommissioningWindow) and
+	// :94 (OpenBasicCommissioningWindow) at 6170af84:
+	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy). nil skips the
+	// check — a server built without a GeneralCommissioning beside it.
+	FailSafeArmed func() bool
+	// VendorIDResolver answers the calling administrator's VendorID for
+	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:201 at
+	// db021da0, adminFabric.rootVendorId). nil leaves AdminVendorId null
+	// on that path.
+	VendorIDResolver VendorIDResolver
+	// FabricCounter counts the node's fabrics: none means uncommissioned,
+	// and the window's timeout may then reach 48 h (Matter §11.19.8.1).
+	// nil counts one — the 900-s cap, the safe fallback for a node that
+	// may already be paired.
+	FabricCounter FabricCounter
 }
+
+// ErrWindowControllerAttached answers
+// [AdministratorCommissioning.AttachWindowController] with another
+// controller than the one attached: the first stays.
+var ErrWindowControllerAttached = errors.New("core: AdministratorCommissioning: a window controller is attached already; it is not replaced")
 
 // VendorIDResolver returns the rootVendorId of a fabric. The daemon
 // wires this to the fabric store so a Multi-Admin OpenCommissioningWindow
@@ -265,18 +290,16 @@ func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
 	return a.version.Current()
 }
 
-// NewAdministratorCommissioning constructs the cluster with no
-// controller wired — every command answers FAILURE with the cluster status
-// Busy until the daemon plumbs a [WindowController] in via
-// [SetController].
-func NewAdministratorCommissioning() *AdministratorCommissioning {
-	return NewAdministratorCommissioningWith(AdministratorCommissioningConfig{})
-}
-
-// NewAdministratorCommissioningWith constructs the cluster with cfg's
-// features and no controller wired (see [NewAdministratorCommissioning]).
-func NewAdministratorCommissioningWith(cfg AdministratorCommissioningConfig) *AdministratorCommissioning {
-	return &AdministratorCommissioning{basic: cfg.BasicCommissioning}
+// NewAdministratorCommissioning returns the server with cfg. Until a
+// window controller is attached ([AdministratorCommissioning.AttachWindowController])
+// every command answers FAILURE with the cluster status Busy.
+func NewAdministratorCommissioning(cfg AdministratorCommissioningConfig) (*AdministratorCommissioning, error) {
+	return &AdministratorCommissioning{
+		basic:           cfg.BasicCommissioning,
+		vendorResolver:  cfg.VendorIDResolver,
+		fabricCounter:   cfg.FabricCounter,
+		isFailSafeArmed: cfg.FailSafeArmed,
+	}, nil
 }
 
 // BasicCommissioning reports whether the Basic feature (BC) is served.
@@ -290,59 +313,31 @@ func (a *AdministratorCommissioning) instance() *specserver.Elements {
 	return admCommInst
 }
 
-// SetController wires the bridge-side window controller. Pass nil to
-// detach (commands then answer FAILURE with the cluster status Busy).
-func (a *AdministratorCommissioning) SetController(c WindowController) {
+// AttachWindowController attaches the window the commands open, revoke
+// and read: the bridge's commissioning window. It is attached once — the
+// same controller again is a no-op, another one is
+// [ErrWindowControllerAttached] and nil an error, and the attached one
+// stays — so no later caller detaches the window or puts another in its
+// place.
+func (a *AdministratorCommissioning) AttachWindowController(c WindowController) error {
+	if c == nil {
+		return errors.New("core: AdministratorCommissioning: AttachWindowController: nil controller")
+	}
 	a.mu.Lock()
-	a.controller = c
-	a.mu.Unlock()
-}
-
-// SetVendorIDResolver wires the fabric-store-backed VendorID lookup so
-// Multi-Admin OpenCommissioningWindow invocations over CASE populate
-// AdminVendorId from the calling admin's fabric record. Pass nil to
-// detach (AdminVendorId then stays null in that path).
-func (a *AdministratorCommissioning) SetVendorIDResolver(r VendorIDResolver) {
-	a.mu.Lock()
-	a.vendorResolver = r
-	a.mu.Unlock()
-}
-
-// SetFabricCounter wires the fabric-store FabricCount query used to
-// determine whether the bridge is uncommissioned before opening a window.
-// Pass nil to detach (FabricCount then defaults to 1, applying the 900-s
-// cap, which is the safe fallback for a bridge that may already be paired).
-func (a *AdministratorCommissioning) SetFabricCounter(fc FabricCounter) {
-	a.mu.Lock()
-	a.fabricCounter = fc
-	a.mu.Unlock()
-}
-
-// SetIsFailSafeArmed wires the FailSafe-armed accessor from
-// GeneralCommissioning.FailSafeArmed so OpenCommissioningWindow can
-// enforce the pre-condition that the FailSafe window is fully disarmed
-// before a new commissioning window may be opened. Pass nil to detach
-// (the check is then skipped — safe for test setups).
-func (a *AdministratorCommissioning) SetIsFailSafeArmed(fn func() bool) {
-	a.mu.Lock()
-	a.isFailSafeArmed = fn
-	a.mu.Unlock()
-}
-
-// MatterClusterID identifies the cluster.
-func (a *AdministratorCommissioning) MatterClusterID() datatype.ClusterID {
-	return matterClusterAdminCommissioning
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// every command carries access "A T" (Administer) in the definition;
-// any other id answers Operate.
-func (a *AdministratorCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	return a.instance().MinInvokePrivilege(cmdID)
+	defer a.mu.Unlock()
+	switch {
+	case a.controller == nil:
+		a.controller = c
+		return nil
+	case samePort(a.controller, c):
+		return nil
+	default:
+		return ErrWindowControllerAttached
+	}
 }
 
 // MatterRead resolves attribute reads.
-func (a *AdministratorCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.mu.RLock()
 	c := a.controller
 	a.mu.RUnlock()
@@ -386,15 +381,12 @@ func (a *AdministratorCommissioning) MatterRead(attrID datatype.AttributeID) (an
 // "R V", so a served one answers UNSUPPORTED_WRITE and any other
 // UNSUPPORTED_ATTRIBUTE, as the definition judges them (matter.js
 // AttributeWriteResponse).
-func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := a.instance().ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (a *AdministratorCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, a.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // assertNoCommissioningInProgress is Busy while the fail-safe is armed
@@ -446,7 +438,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// state — both INVALID_COMMAND, so the order between the two is not
 		// observable. A malformed-and-busy request surfaces Busy, not the
 		// parameter error.
-		_, fabIdx := im.FabricFilterFromContext(ctx)
+		fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 		if fabIdx == 0 {
 			return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 		}
@@ -528,24 +520,6 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 	}
 }
 
-// MatterReportable lists the attributes that emit Matter reports.
-// WindowStatus changes whenever a commissioning window opens / closes;
-// AdminFabricIndex + AdminVendorId track the active commissioner.
-func (a *AdministratorCommissioning) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		matterAttrAdmCommWindowStatus,
-		matterAttrAdmCommAdminFabric,
-		matterAttrAdmCommAdminVendorID,
-	}
-}
-
-// MatterAttributes lists the AdministratorCommissioning (0x003C)
-// attributes, all mandatory: WindowStatus, AdminFabricIndex,
-// AdminVendorId. The globals are the dispatcher's.
-func (a *AdministratorCommissioning) MatterAttributes() []datatype.AttributeID {
-	return a.instance().MatterAttributes()
-}
-
 // openBasicWindow is OpenBasicCommissioningWindow (BC), MatterInvoke's
 // case split out with the collaborators it read under the lock.
 func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields any, c WindowController, vr VendorIDResolver,
@@ -571,7 +545,7 @@ func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields
 	// (AdministratorCommissioningServer.ts:116-127, :164-177, :213-221
 	// at db021da0) and opens through DeviceCommissioner
 	// .allowBasicCommissioning with the node's own passcode.
-	_, fabIdx := im.FabricFilterFromContext(ctx)
+	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {
 		return nil, fmt.Errorf("%w: opening a commissioning window requires a session on a fabric", errAdmCommPakeParameter)
 	}
@@ -766,26 +740,27 @@ const (
 	pakeVerifierBytes        = 97     // spec §3.10.5 — fixed length
 )
 
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// OpenCommissioningWindow and RevokeCommissioning, and
-// OpenBasicCommissioningWindow (0x01, conformance BC) when the Basic
-// feature is selected; without it the command answers UnsupportedCommand.
-func (a *AdministratorCommissioning) MatterAcceptedCommands() []datatype.CommandID {
-	return a.instance().MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]:
-// none — every command answers with a status.
-func (a *AdministratorCommissioning) MatterGeneratedCommands() []datatype.CommandID {
-	return a.instance().MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID identifies the cluster.
+//
+// The description's Reportable lists the attributes that emit Matter reports.
+// WindowStatus changes whenever a commissioning window opens / closes;
+// AdminFabricIndex + AdminVendorId track the active commissioner.
+func (a *AdministratorCommissioning) MatterDescribe() contract.ClusterDescription {
+	d := a.instance().MatterDescribe()
+	d.ID = matterClusterAdminCommissioning
+	d.Reportable = []datatype.AttributeID{
+		matterAttrAdmCommWindowStatus,
+		matterAttrAdmCommAdminFabric,
+		matterAttrAdmCommAdminVendorID,
+	}
+	return d
 }
 
 // Compile-time assertions: [AdministratorCommissioning] satisfies the
 // bridge's cluster-server contract, the attribute-lister capability,
 // and the command-lister capability.
 var (
-	_ contract.ClusterServer                 = (*AdministratorCommissioning)(nil)
-	_ contract.ClusterAttributeLister        = (*AdministratorCommissioning)(nil)
-	_ contract.ClusterCommandLister          = (*AdministratorCommissioning)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*AdministratorCommissioning)(nil)
+	_ contract.ClusterServer = (*AdministratorCommissioning)(nil)
 )

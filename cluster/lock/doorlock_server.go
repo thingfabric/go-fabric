@@ -8,7 +8,7 @@
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // doorlock, ADR 0013): ids, revision, the enums, the attribute, command
-// and event lists of the feature selection ([DoorLockConfig].Features,
+// and event lists of the feature selection ([Config].Features,
 // matter.js DoorLockServer.with(...)), the event priorities, the write
 // statuses and checks and the privileges. The behaviour is matter.js's,
 // each part behind its feature bit:
@@ -30,7 +30,7 @@
 // [lockdef.StateSource] projects the host's lock (IsLocked, IsJammed) and moves it
 // through LockInvoke, as the module's server did before it grew users; a
 // server without one keeps LockState itself, as matter.js does, and moves
-// the lock through [DoorLockConfig].Hardware.
+// the lock through [Config].Hardware.
 package lock
 
 import (
@@ -157,11 +157,11 @@ func (e *LockOperationFailedError) Error() string {
 	return fmt.Sprintf("lock: lock operation failed: operation error %d", uint8(e.Reason))
 }
 
-// DoorLockConfig holds the construction parameters for [New]. The zero
+// Config holds the construction parameters for [New]. The zero
 // value of a field is the default its comment names; a count or a length
 // the feature selection serves is the attribute's value, which the model
 // gives no default.
-type DoorLockConfig struct {
+type Config struct {
 	// Source provides live lock state and command dispatch. nil makes the
 	// server keep LockState itself and move the lock through Hardware.
 	Source lockdef.StateSource
@@ -293,7 +293,7 @@ type DoorLockServer struct {
 	expiryTimers   map[uint16]*serverTimer
 	// actions counts the timer actions running on goroutines of their own
 	// (goTimerAction); idle, on mu, signals it reached zero, which
-	// MatterQuiesce waits for.
+	// MatterClose waits for.
 	actions int
 	idle    sync.Cond
 }
@@ -325,7 +325,7 @@ func (t *serverTimer) stop() {
 
 // goTimerAction runs fn, the action of t, on a goroutine the server owns
 // — fn takes op, which a lock operation may hold, so the clock's callback
-// does not wait for it — unless t was stopped meanwhile. MatterQuiesce
+// does not wait for it — unless t was stopped meanwhile. MatterClose
 // waits for the running actions.
 func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func()) {
 	s.mu.Lock()
@@ -350,24 +350,11 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func()) {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*DoorLockServer)(nil)
-	_ contract.ClusterDataVersion     = (*DoorLockServer)(nil)
-	_ contract.ClusterAttributeLister = (*DoorLockServer)(nil)
-	_ contract.ClusterCommandLister   = (*DoorLockServer)(nil)
-	_ contract.ClusterEventLister     = (*DoorLockServer)(nil)
-	_ contract.EventReceiver          = (*DoorLockServer)(nil)
-	_ contract.ClusterQuiescer        = (*DoorLockServer)(nil)
+	_ contract.ClusterServer      = (*DoorLockServer)(nil)
+	_ contract.ClusterDataVersion = (*DoorLockServer)(nil)
+	_ contract.EventReceiver      = (*DoorLockServer)(nil)
+	_ contract.Lifecycle          = (*DoorLockServer)(nil)
 )
-
-// NewDoorLockServer is [New] for a configuration it cannot refuse — the
-// former server's: a Source and no feature selection. It panics on a configuration New refuses.
-func NewDoorLockServer(cfg DoorLockConfig) *DoorLockServer {
-	s, err := New(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
 
 // New builds a DoorLock server. The feature selection is held to the
 // definition's conformance and to the features this server serves, each
@@ -378,7 +365,7 @@ func NewDoorLockServer(cfg DoorLockConfig) *DoorLockServer {
 // credential key refuses the start with ErrConfig. Mirrors matter.js
 // DoorLockServer.ts:114-180 (initialize), but for that refusal, which is
 // this module's (by_design.md).
-func New(cfg DoorLockConfig) (*DoorLockServer, error) {
+func New(cfg Config) (*DoorLockServer, error) {
 	features := cfg.Features
 	if features&^servedFeatures != 0 {
 		return nil, fmt.Errorf("%w: features 0x%X are not served", ErrConfig, uint32(features&^servedFeatures))
@@ -457,7 +444,7 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 
 // initialAttributes are the values the server starts with, and the
 // optional attributes the configuration serves.
-func (s *DoorLockServer) initialAttributes(cfg DoorLockConfig, mode lockdef.OperatingModeEnum,
+func (s *DoorLockServer) initialAttributes(cfg Config, mode lockdef.OperatingModeEnum,
 	supported lockdef.OperatingModesBitmap, opts *specserver.Selection,
 ) map[datatype.AttributeID]any {
 	initial := map[datatype.AttributeID]any{
@@ -659,9 +646,6 @@ func (s *DoorLockServer) handlers() map[datatype.CommandID]specserver.CommandHan
 	}
 }
 
-// MatterClusterID returns 0x0101 (DoorLock).
-func (*DoorLockServer) MatterClusterID() datatype.ClusterID { return lockdef.ClusterID }
-
 // MatterInvoke implements [contract.ClusterServer]: an accepted command
 // goes to its handler, an unknown one is refused.
 func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -686,9 +670,16 @@ func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID datatype
 	return nil
 }
 
-// MatterReportable returns the attribute IDs that change on wire events.
-func (*DoorLockServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{lockdef.AttrLockState}
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0101 (DoorLock).
+//
+// The description's Reportable returns the attribute IDs that change on wire events.
+func (s *DoorLockServer) MatterDescribe() contract.ClusterDescription {
+	desc := s.Server.MatterDescribe()
+	desc.ID = lockdef.ClusterID
+	desc.Reportable = []datatype.AttributeID{lockdef.AttrLockState}
+	return desc
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -710,16 +701,16 @@ func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.Server.SetEndpoint(endpoint) // the store's EmitEvent, the typed Record<Event>
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the auto-relock
+// MatterClose implements [contract.Lifecycle]: the auto-relock
 // and expiry timers stop, as matter.js stops them on dispose
 // (DoorLockServer.ts:182-189). A later lock command arms auto-relock
 // again; an ExpiringUser's deadline stays stored and is checked on its
 // next use. A timer action already running (an auto-relock moving the
-// hardware) finishes first: MatterQuiesce returns once the cancelled timer
+// hardware) finishes first: MatterClose returns once the cancelled timer
 // action has returned. The wait has no bound of its own — the interface
 // carries no context — and is bounded by the action, whose hardware call
 // the host keeps short.
-func (s *DoorLockServer) MatterQuiesce() {
+func (s *DoorLockServer) MatterClose(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopAutoRelockLocked()
@@ -730,7 +721,12 @@ func (s *DoorLockServer) MatterQuiesce() {
 	for s.actions > 0 {
 		s.idle.Wait() // releases mu: the action takes op, then mu
 	}
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: DoorLockServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*DoorLockServer) MatterStart(context.Context) error { return nil }
 
 // Users returns a copy of the user database, matter.js state.users.
 func (s *DoorLockServer) Users() []store.DoorLockUser {
@@ -892,7 +888,7 @@ func (r requester) userIndex() *uint16 {
 func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCode *[]byte) error {
 	// Events of a lock operation name the requesting fabric; without one
 	// the hardware must not move (:1016-1022).
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex == 0 {
+	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex == 0 {
 		return spec.Errorf(im.StatusUnsupportedAccess, "lock: lock commands need the fabric of a remote requester")
 	}
 	// UnboltDoor retracts the bolt without pulling the latch: the lock ends
@@ -973,8 +969,10 @@ func (s *DoorLockServer) setActuated(locked bool) error {
 }
 
 // isLocked reports whether LockState is Locked.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func (s *DoorLockServer) isLocked() bool {
-	v, _ := s.MatterRead(lockdef.AttrLockState)
+	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 	state, ok := v.(uint8)
 	return ok && lockdef.LockStateEnum(state) == lockdef.LockStateLocked
 }
@@ -1261,8 +1259,8 @@ func hardwareFailureReason(err error) lockdef.OperationErrorEnum {
 // (#emitLockOperation): source Remote, the requester's user and
 // credentials, FabricIndex and SourceNode from the session.
 func (s *DoorLockServer) emitLockOperationLocked(ctx context.Context, opType lockdef.LockOperationTypeEnum, req requester) {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
-	nodeID, _ := im.SubjectFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
+	nodeID := contract.SubjectOf(ctx).NodeID
 	s.queue = append(s.queue, queuedEvent{
 		lockdef.EventLockOperation,
 		s.lockOperationPayload(opType, lockdef.OperationSourceRemote, req.userIndex(), fabricIndex, &nodeID, req.credentials, true),
@@ -1306,10 +1304,10 @@ func (s *DoorLockServer) emitLockOperationErrorLocked(ctx context.Context, opTyp
 		FabricIndex:       spec.NullOf[datatype.FabricIndex](),
 		SourceNode:        spec.NullOf[datatype.NodeID](),
 	}
-	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
+	if fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric(); fabricIndex != 0 {
 		ev.FabricIndex = spec.ValueOf(fabricIndex)
 	}
-	if nodeID, _ := im.SubjectFromContext(ctx); nodeID != 0 {
+	if nodeID := contract.SubjectOf(ctx).NodeID; nodeID != 0 {
 		ev.SourceNode = spec.ValueOf(nodeID)
 	}
 	if s.usr {
@@ -1321,7 +1319,7 @@ func (s *DoorLockServer) emitLockOperationErrorLocked(ctx context.Context, opTyp
 // emitLockUserChangeLocked mirrors matter.js DoorLockServer.ts:1322-1341
 // (#emitLockUserChange).
 func (s *DoorLockServer) emitLockUserChangeLocked(ctx context.Context, dataType lockdef.LockDataTypeEnum, op lockdef.DataOperationTypeEnum, userIndex, dataIndex *uint16) {
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	ev := lockdef.LockUserChangeEvent{
 		LockDataType:      dataType,
 		DataOperationType: op,
@@ -1331,7 +1329,7 @@ func (s *DoorLockServer) emitLockUserChangeLocked(ctx context.Context, dataType 
 		SourceNode:        spec.NullOf[datatype.NodeID](),
 		DataIndex:         nullable(dataIndex),
 	}
-	if nodeID, _ := im.SubjectFromContext(ctx); nodeID != 0 {
+	if nodeID := contract.SubjectOf(ctx).NodeID; nodeID != 0 {
 		ev.SourceNode = spec.ValueOf(nodeID)
 	}
 	s.queue = append(s.queue, queuedEvent{lockdef.EventLockUserChange, ev})
@@ -1406,7 +1404,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	return err
 }
 
-// logger is the server's logger: the process default (DoorLockConfig
+// logger is the server's logger: the process default (Config
 // carries none).
 func (*DoorLockServer) logger() *slog.Logger { return slog.Default() }
 

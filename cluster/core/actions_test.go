@@ -56,11 +56,11 @@ func TestActionsListsAreTheHosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := a.MatterRead(actionsdef.AttrActionList)
+	v, _ := a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), actionsdef.AttrActionList)
 	if l, ok := v.(spec.List[actionsdef.ActionStruct]); !ok || len(l) != 2 {
 		t.Errorf("ActionList = %#v", v)
 	}
-	v, _ = a.MatterRead(actionsdef.AttrEndpointLists)
+	v, _ = a.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), actionsdef.AttrEndpointLists)
 	if l, ok := v.(spec.List[actionsdef.EndpointListStruct]); !ok || len(l) != actionsMaxListLength {
 		t.Errorf("EndpointLists has %d entries, want the first 256", len(v.(spec.List[actionsdef.EndpointListStruct])))
 	}
@@ -88,7 +88,7 @@ func TestActionsCommandStatuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	invoke := 9 * uint32(1)
 	cases := []struct {
 		name   string

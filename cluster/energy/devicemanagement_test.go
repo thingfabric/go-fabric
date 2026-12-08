@@ -126,7 +126,7 @@ func demWantStatus(t *testing.T, what string, err error, status im.StatusCode) {
 }
 
 func demInvoke(srv contract.ClusterServer, cmd datatype.CommandID, fields any) error {
-	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cmd, fields)
 	return err
 }
 

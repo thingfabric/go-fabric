@@ -4,6 +4,7 @@
 package lock_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 // TestDoorLockQuiesceWaitsForTheTimerAction pins the server as the owner
 // of its timer actions (G1-14, ADR 0026 P5): the auto-relock runs on a
 // goroutine of its own because it waits for the operation lock, and
-// MatterQuiesce returns only after a running one returned.
+// MatterClose returns only after a running one returned.
 func TestDoorLockQuiesceWaitsForTheTimerAction(t *testing.T) {
 	f := setUpScheduledLock(t, autoRelockTime(5), scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 	if err := f.unlockScheduled(); err != nil {
@@ -27,14 +28,14 @@ func TestDoorLockQuiesceWaitsForTheTimerAction(t *testing.T) {
 
 	quiesced := make(chan struct{})
 	go func() {
-		f.srv.MatterQuiesce()
+		_ = f.srv.MatterClose(context.Background())
 		close(quiesced)
 	}()
 	// A quiesce that does not wait returns at once; one that waits never
 	// returns before the release, however long this wait is.
 	select {
 	case <-quiesced:
-		t.Fatal("MatterQuiesce returned while the auto-relock still moved the hardware")
+		t.Fatal("MatterClose returned while the auto-relock still moved the hardware")
 	case <-time.After(50 * time.Millisecond):
 	}
 	release()

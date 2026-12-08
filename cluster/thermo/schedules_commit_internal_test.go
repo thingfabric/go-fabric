@@ -98,7 +98,7 @@ func (r *scheduleEventsA4) take() []tdef.ActiveScheduleChangeEvent {
 func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	port := &activatingSchedulePort{}
 	s := presetsAndSchedulesServer(t, func(cfg *ThermostatConfig) {
-		cfg.Features |= ThermostatFeatureTEVT
+		cfg.Features |= tdef.FeatureEvents
 		cfg.Schedules = []tdef.ScheduleStruct{scheduleWithHandle1(360)}
 		cfg.SchedulePort = port
 	})

@@ -69,7 +69,7 @@ func TestOverlappingRefreshesKeepTheNewestBaseline(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		src := &gatedSource{entered: make(chan struct{}), release: make(chan struct{})}
-		srv, err := alarm.NewServer(alarm.Config{Source: src, Features: smokedef.FeatureSmokeAlarm})
+		srv, err := alarm.New(alarm.Config{Source: src, Features: smokedef.FeatureSmokeAlarm})
 		if err != nil {
 			t.Fatal(err)
 		}

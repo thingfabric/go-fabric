@@ -20,14 +20,12 @@ func TestScenesForgetFabricOnAnUnloadedTable(t *testing.T) {
 	t.Parallel()
 	refuse := true
 	stored := []byte(`[{"f":3,"g":257,"s":1}]`)
-	st := core.NewPersistedScenesState(
-		func(context.Context) ([]byte, error) {
-			if refuse {
-				return nil, errors.New("the store refuses")
-			}
-			return stored, nil
-		},
-		func(_ context.Context, b []byte) error { stored = b; return nil })
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: func(context.Context) ([]byte, error) {
+		if refuse {
+			return nil, errors.New("the store refuses")
+		}
+		return stored, nil
+	}, Save: func(_ context.Context, b []byte) error { stored = b; return nil }}))
 	st.ForgetFabric(3)
 	refuse = false
 	if got := st.Fabrics(); slices.Contains(got, 3) {

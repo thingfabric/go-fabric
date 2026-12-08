@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -23,7 +26,9 @@ func phasedWasher(t *testing.T) (*opstate.Server, *recorder) {
 	t.Helper()
 	rec := &recorder{}
 	srv := newWasher(t, &device{}, func(cfg *opstate.Config) {
-		cfg.Phases, cfg.CountdownTime, cfg.OperationCompletion = []string{"wash", "rinse"}, true, true
+		cfg.Phases = []string{"wash", "rinse"}
+		cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
+		cfg.Events = []datatype.EventID{opdef.EventOperationCompletion}
 		zero := uint8(0)
 		cfg.CurrentPhase = &zero
 	})
@@ -69,7 +74,7 @@ func TestSetAttributesRefusesWhatTheDefinitionOrTheRulesRefuse(t *testing.T) {
 			t.Parallel()
 			srv, rec := phasedWasher(t)
 			before := srv.MatterDataVersion()
-			err := srv.SetAttributes(c.values)
+			err := srv.SetAttributes(specbase.Values(c.values))
 			switch {
 			case err == nil:
 				t.Fatal("SetAttributes succeeded")
@@ -89,15 +94,15 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	err := plain.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []string{"a"}})
+	err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"a"}})
 	if !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("a phase list without a current phase: %v, want ErrCurrentPhase", err)
 	}
 	// Both together are accepted; an any-typed list is a list of strings.
-	if err := plain.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
+	if err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
 		t.Errorf("SetAttributes(any list) = %v", err)
 	}
-	if v, _ := plain.MatterRead(opdef.AttrCurrentPhase); v != uint8(1) {
+	if v, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase %v, want 1", v)
 	}
 }
@@ -108,17 +113,17 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	t.Parallel()
 
-	srv, err := opstate.NewOvenCavityServer(opstate.Config{
+	srv, err := opstate.NewOvenCavityOperationalState(opstate.Config{
 		Handler: &device{}, States: washerStates, State: opstate.StateStopped,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
 	if !errors.Is(err, opstate.ErrPhaseNotAllowed) {
 		t.Errorf("a phase outside the cluster's: %v, want ErrPhaseNotAllowed", err)
 	}
-	err = srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
+	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
 	if err != nil {
 		t.Errorf("the cluster's own phases: %v", err)
 	}
@@ -169,7 +174,7 @@ func TestSetBeforeWriteAcceptsAVeto(t *testing.T) {
 	srv, _ := phasedWasher(t)
 	ran := false
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { ran = true; return nil })
-	if err := srv.MatterWrite(context.Background(), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState, uint8(opstate.StatePaused)); err == nil {
 		t.Error("a write of the read-only OperationalState succeeded")
 	}
 	if ran {
@@ -185,7 +190,7 @@ func TestAHandlerReplyOutsideTheErrorStatesIsAFailure(t *testing.T) {
 
 	d := &device{reply: opstate.ErrorState{ID: 0x7F}}
 	srv := newWasher(t, d, nil)
-	_, err := srv.MatterInvoke(context.Background(), opdef.CmdStart, nil)
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusFailure {
 		t.Fatalf("MatterInvoke = %v, want an IM Failure", err)
@@ -219,12 +224,12 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 	cases := []struct {
 		name  string
 		build func(opstate.Config) (*opstate.Server, error)
-		cmds  opstate.Command
+		cmds  []datatype.CommandID
 		cmd   datatype.CommandID
 		want  string // the generated package's name
 	}{
-		{"rvc", opstate.NewRvcServer, opstate.CommandPause | opstate.CommandResume, opdef.CmdPause, "rvcoperationalstate."},
-		{"oven", opstate.NewOvenCavityServer, opstate.CommandStop | opstate.CommandStart, opdef.CmdStop, "ovencavityoperationalstate."},
+		{"rvc", opstate.NewRvcOperationalState, []datatype.CommandID{opdef.CmdPause, opdef.CmdResume}, opdef.CmdPause, "rvcoperationalstate."},
+		{"oven", opstate.NewOvenCavityOperationalState, []datatype.CommandID{opdef.CmdStop, opdef.CmdStart}, opdef.CmdStop, "ovencavityoperationalstate."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -232,7 +237,7 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 			rec := &recorder{}
 			srv, err := c.build(opstate.Config{
 				Handler: &device{}, Commands: c.cmds, States: washerStates, State: opstate.StateRunning,
-				OperationCompletion: true,
+				Events: []datatype.EventID{opdef.EventOperationCompletion},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -244,12 +249,12 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 					t.Errorf("%s is a %s, want a type of %s", what, got, c.want)
 				}
 			}
-			list, ok := srv.MatterRead(opdef.AttrOperationalStateList)
+			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalStateList)
 			if !ok {
 				t.Fatal("OperationalStateList unreadable")
 			}
 			typeOf("OperationalStateList", list)
-			resp, err := srv.MatterInvoke(context.Background(), c.cmd, nil)
+			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), c.cmd, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

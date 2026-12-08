@@ -91,9 +91,9 @@ func derivations(t *testing.T) []struct {
 func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 	t.Parallel()
 	for _, d := range derivations(t) {
-		js := paritytest.ClusterSnapshot(t, d.srv.MatterClusterID())
+		js := paritytest.ClusterSnapshot(t, d.srv.MatterDescribe().ID)
 		if js.Name != d.name || js.Revision != d.srv.Revision() {
-			t.Errorf("0x%04X: matter.js %s rev %d, server rev %d", d.srv.MatterClusterID(), js.Name, js.Revision, d.srv.Revision())
+			t.Errorf("0x%04X: matter.js %s rev %d, server rev %d", d.srv.MatterDescribe().ID, js.Name, js.Revision, d.srv.Revision())
 		}
 		features := map[string]bool{}
 		for _, a := range js.Attributes {
@@ -110,7 +110,7 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 				conformance = base.conformance
 			}
 			required, allowed := paritytest.Conformance(t, conformance, features)
-			has := slices.Contains(d.srv.MatterAttributes(), datatype.AttributeID(a.ID))
+			has := slices.Contains(d.srv.MatterDescribe().Attributes, datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("%s %s (%q) served=%v", d.name, a.Name, conformance, has)
 			}
@@ -142,12 +142,12 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 			accepted = []uint32{modeBase.commands["ChangeToMode"].id}
 			generated = []uint32{modeBase.commands["ChangeToModeResponse"].id}
 		}
-		if !slices.Equal(paritytest.Uint32s(d.srv.MatterAcceptedCommands()), accepted) || !slices.Equal(paritytest.Uint32s(d.srv.MatterGeneratedCommands()), generated) {
+		if !slices.Equal(paritytest.Uint32s(d.srv.MatterDescribe().AcceptedCommands), accepted) || !slices.Equal(paritytest.Uint32s(d.srv.MatterDescribe().GeneratedCommands), generated) {
 			t.Errorf("%s command lists %v / %v, matter.js %v / %v", d.name,
-				d.srv.MatterAcceptedCommands(), d.srv.MatterGeneratedCommands(), accepted, generated)
+				d.srv.MatterDescribe().AcceptedCommands, d.srv.MatterDescribe().GeneratedCommands, accepted, generated)
 		}
-		if len(js.Events) != 0 || len(d.srv.MatterEvents()) != 0 {
-			t.Errorf("%s events %v / %v", d.name, js.Events, d.srv.MatterEvents())
+		if len(js.Events) != 0 || len(d.srv.MatterDescribe().Events) != 0 {
+			t.Errorf("%s events %v / %v", d.name, js.Events, d.srv.MatterDescribe().Events)
 		}
 	}
 }
@@ -158,7 +158,7 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 	t.Parallel()
 	for _, d := range derivations(t) {
-		js := paritytest.ClusterSnapshot(t, d.srv.MatterClusterID())
+		js := paritytest.ClusterSnapshot(t, d.srv.MatterDescribe().ID)
 		for _, f := range js.Features {
 			switch f.Name {
 			case "DEPONOFF":

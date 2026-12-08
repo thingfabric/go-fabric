@@ -161,7 +161,7 @@ func storeErrNode(t *testing.T) (*node.Node, *failingReadA9) {
 	ctx := t.Context()
 	creds := &failingReadA9{Port: memstore.New(), fail: "endpoint_number_reserved.a"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: epmem.New()}
 	n := newNode(t, cfg)
 	if err := n.Aggregator().Add(ctx, bridgedWithParts(t, "a", "a/p")); err != nil {
 		t.Fatal(err)
@@ -282,12 +282,12 @@ func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	ctx := t.Context()
 	low := surface.Policies{Level: "1.4.2"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.Surface = low
 	n := newNode(t, cfg)
 	agg := n.Aggregator()
 	bridged := func(key string, parts ...*device.Device) *device.BridgedNode {
-		d, err := device.NewBridgedNode(device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low})
+		d, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -306,7 +306,7 @@ func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	closure, err := device.NewClosure(device.Options{StableKey: endpoint.StringKey("k/c"), Name: "c", Surface: low},
+	closure, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("k/c"), Name: "c", Surface: low},
 		closurecontroldef.Declare{Features: closurecontroldef.FeaturePositioning})
 	if closure == nil {
 		t.Fatalf("closure: %v", err)

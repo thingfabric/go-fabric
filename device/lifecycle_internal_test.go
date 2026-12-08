@@ -90,7 +90,7 @@ func TestLifecycleThroughTheSeam(t *testing.T) {
 	ctx := context.Background()
 	fake := clocktest.New(time.Unix(1_000_000, 0))
 	host := &fakeHost{clk: fake, numbers: map[string]uint16{"test:lamp": 7, "test:part": 8}}
-	lamp, err := NewOnOffLight(testOptions("lamp"))
+	lamp, err := NewOnOffLight(context.Background(), testOptions("lamp"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,11 +129,11 @@ func TestLifecycleThroughTheSeam(t *testing.T) {
 	host.mu.Unlock()
 	detach()
 	// A part added to a bound device is bound with it.
-	owner, err := NewBridgedNode(testOptions("owner"))
+	owner, err := NewBridgedNode(context.Background(), testOptions("owner"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := NewOnOffLight(testOptions("part"))
+	part, err := NewOnOffLight(context.Background(), testOptions("part"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestKitOptionsAndPorts(t *testing.T) {
 	if _, ok := consume8(map[datatype.AttributeID]any{1: uint64(300)}, 1); ok {
 		t.Error("consume8 took 300")
 	}
-	d, err := NewDimmableLight(testOptions("port"), lvldef.Declare{LevelSource: &levelPort{}, Transitions: true})
+	d, err := NewDimmableLight(context.Background(), testOptions("port"), lvldef.Declare{LevelSource: &levelPort{}, Transitions: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestKitOptionsAndPorts(t *testing.T) {
 		t.Errorf("a declared LevelSource mounts %T", d.Server(lvldef.ClusterID))
 	}
 	ch := &fakeModes{}
-	w, err := NewLaundryWasher(testOptions("washer"), req("LaundryWasher", lwmdef.Declare{ModeChanger: ch, Initial: lwmdef.Patch{
+	w, err := NewLaundryWasher(context.Background(), testOptions("washer"), req("LaundryWasher", lwmdef.Declare{ModeChanger: ch, Initial: lwmdef.Patch{
 		SupportedModes: modes(func(l string, m uint8, tag uint16) lwmdef.ModeOptionStruct {
 			return lwmdef.ModeOptionStruct{Label: l, Mode: m, ModeTags: []lwmdef.ModeTagStruct{{Value: lwmdef.ModeTag(tag)}}}
 		}, modebase.LaundryTagNormal, modebase.LaundryTagHeavy),
@@ -225,7 +225,7 @@ func TestKitOptionsAndPorts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Server(lwmdef.ClusterID).MatterInvoke(context.Background(), lwmdef.CmdChangeToMode, lwmdef.ChangeToModeRequest{NewMode: 1}); err != nil {
+	if _, err := w.Server(lwmdef.ClusterID).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lwmdef.CmdChangeToMode, lwmdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if len(ch.changed) != 1 || ch.changed[0] != 1 {
@@ -238,7 +238,7 @@ func TestKitOptionsAndPorts(t *testing.T) {
 // take refuses the device.
 func TestPortConfigurationAndHookRefusal(t *testing.T) {
 	t.Parallel()
-	d, err := NewFan(testOptions("fan"), req("Fan", fandef.Declare{
+	d, err := NewFan(context.Background(), testOptions("fan"), req("Fan", fandef.Declare{
 		StateSource: &fakeFan{},
 		Features:    fandef.FeatureMultiSpeed | fandef.FeatureRocking | fandef.FeatureWind,
 		Initial: fandef.Patch{
@@ -249,17 +249,17 @@ func TestPortConfigurationAndHookRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := d.Server(fandef.ClusterID).MatterRead(fandef.AttrSpeedMax); v != uint8(10) && v != uint64(10) {
+	if v, _ := d.Server(fandef.ClusterID).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), fandef.AttrSpeedMax); v != uint8(10) && v != uint64(10) {
 		t.Errorf("SpeedMax %v, want the declared 10", v)
 	}
 	host := &hostServer{id: uint32(onoffdef.ClusterID)}
-	if _, err := NewOnOffLight(testOptions("refused"), onoffdef.Declare{
+	if _, err := NewOnOffLight(context.Background(), testOptions("refused"), onoffdef.Declare{
 		HostServer: host,
 		HandleOn:   func(context.Context, onoffdef.OnRequest) (struct{}, error) { return struct{}{}, nil },
 	}); !errors.Is(err, ErrConfiguration) {
 		t.Errorf("a handler the host's server cannot take: %v, want ErrConfiguration", err)
 	}
-	lamp, err := NewOnOffLight(testOptions("async"))
+	lamp, err := NewOnOffLight(context.Background(), testOptions("async"))
 	if err != nil {
 		t.Fatal(err)
 	}

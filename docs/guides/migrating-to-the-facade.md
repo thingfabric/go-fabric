@@ -20,7 +20,7 @@ still held there. Each row names the facade route, or the section of
 | `bridge` | `*CommissioningWindow` (`matter_status_adapter.go:33`, `matter_window_adapter.go:71`) | `Node.Window()` to read it, `Node.OpenOwnWindow`, `Node.OpenBasicWindow`, `Node.CloseWindow`, `Node.SetCommissioningBlocked` to act on it |
 | `bridge` | `LocalAddr` (`daemon_matter.go:562`, `matter_status_adapter.go:47`) | `Node.LocalAddr` |
 | `bridge` | `*Bridge` with `Topology` (`daemon_matter.go:1315`, `matter_window_adapter.go:98`), `NotifyDeviceReachable` (`daemon_matter.go:974`), `ControllerRTT` (`daemon_matter.go:584`) | stays: [`bridge`](advanced-seams.md#bridge) through `Node.Bridge` |
-| `store` | `New`, `*Store` (`daemon_matter.go:373`, `:137`) | `Config.Store.Path` for a file the node opens; a shared handle stays [`store`](advanced-seams.md#store) (`Store.Credentials`) |
+| `store` | `New`, `*Store` (`daemon_matter.go:373`, `:137`) | `node.StorePath` for a file the node opens; a shared handle stays [`store`](advanced-seams.md#store) (`node.StoreDB.Credentials`, `node.StorePorts`) |
 | `store` | `FabricRecord` (`internal/north/rest/handlers/matter.go:231`) | `Node.FabricInfos`: `FabricInfo` carries index, fabric and node id, root public key, compressed fabric id, `VendorID` and `Label` |
 | `store` | `SettingUniqueID` (`daemon_matter.go:520`, a comment) | `Node.UniqueID` |
 | `secure/setup` | `IsValidSetupPIN` (`daemon_matter.go:277`, `internal/config/validate.go:167`), `MaxDiscriminator` (`validate.go:158`) | `node.ValidateSetupPIN`, `node.MaxDiscriminator`; `Config.Validate` checks both. A validator that runs without a node (a configuration package, a CLI) stays on `secure/setup`: [`secure/…`](advanced-seams.md#secure) |
@@ -29,8 +29,8 @@ still held there. Each row names the facade route, or the section of
 | `secure/spake2` | `PBKDFMinSaltSize`, `PBKDFMaxSaltSize` (`daemon_matter.go:289`), `IterationsMin`, `IterationsMax` (`internal/config/validate.go:163`, `internal/config/config.go:1087`) | `node.PBKDFSaltMin`, `node.PBKDFSaltMax`, `node.PBKDFIterationsMin`, `node.PBKDFIterationsMax`; a validator that runs without a node stays on `secure/spake2`: [`secure/…`](advanced-seams.md#secure) |
 | `secure/operational` | `Manager` (`daemon_matter.go:153`, `:1193`) | `node.SessionManager` (the same type) |
 | `im/subscription` | `Manager` (`daemon_matter.go:154`, `:1194`) | `node.SubscriptionManager` (the same type); [`im/subscription`](advanced-seams.md#imsubscription) |
-| `secure/attestation` | `LoadChainFiles`, `ChainFiles`, `ErrNoChainConfigured` (`daemon_matter.go:318`, `:329`) | `Config.Attestation.Files` (`node.AttestationFiles`); loom starts on a chain that does not load and blocks commissioning (`daemon_matter.go:480-491`, `:552-554`): `Attestation.BlockCommissioningOnError`, the error in `Node.AttestationError`. Files naming nothing keep the test chain, so `ErrNoChainConfigured` has no counterpart |
-| `mdns` | `NewZeroconf`, `NewSubtypeResponder`, `NewNoop`, `Advertiser` (`daemon_matter.go:81-121`) | a nil `Config.Advertiser`; `Network.MDNS{Off}` for loom's `noop`; a host that builds the advertiser itself calls `mdns.NewResponder()` ([the mDNS responder](#removed-or-changed-in-v0170-the-mdns-responder)) |
+| `secure/attestation` | `LoadChainFiles`, `ChainFiles`, `ErrNoChainConfigured` (`daemon_matter.go:318`, `:329`) | `node.AttestationFromFiles{Files: …}` in `Config.Attestation` (`node.AttestationFiles`); loom starts on a chain that does not load and blocks commissioning (`daemon_matter.go:480-491`, `:552-554`): `AttestationFromFiles.BlockCommissioningOnError`, the error in `Node.AttestationError`. Files naming nothing keep the test chain, so `ErrNoChainConfigured` has no counterpart |
+| `mdns` | `NewZeroconf`, `NewSubtypeResponder`, `NewNoop`, `Advertiser` (`daemon_matter.go:81-121`) | a nil `Network.MDNS`; `node.MDNSOff{}` for loom's `noop`; a host that builds the advertiser itself calls `mdns.NewResponder()` and hands it over as `node.MDNSAdvertiser{Advertiser: …}` ([the mDNS responder](#removed-or-changed-in-v0170-the-mdns-responder)) |
 | `mdns` | `IsEnabled` (`daemon_matter.go:1263`), `Diagnose` (`:1289`), `Advertiser.Active` (`:1265`) | `Node.MDNSEnabled`, `Node.DiagnoseMDNS`, `Node.MDNSServices` (`node.MDNSFinding`, `node.MDNSService`) |
 | `endpoint` | `SourceKey` (`internal/store/matterendpoint/sourcekey.go:68`), `Topology` (`daemon_matter.go:916`) | `device.SourceKey`, `node.Topology`; a source's availability (`assembler.go:861`) is `Device.SetReachable` |
 | `endpoint` | `Assembler`, `New`, `Spec` (`assembler.go:155`, `:184`, `:627`); `endpoint/sqlitestore` (`internal/store/matterendpoint/store.go:10`) | the node's Aggregator with partitions (`Aggregator.Partition`, `Batch`) and the device kit; a host with an assembler of its own stays on [`endpoint`](advanced-seams.md#endpoint) |
@@ -66,6 +66,37 @@ give the reasons. The routes a host meets most:
 | `wire.NewAdministratorCommissioning`, `wire.WindowController`, `wire.OpenWindowParams` … | the same names in `cluster/core` |
 | `core.ArmFailSafeRequest`, `core.AddNOCRequest`, `core.KeySetWriteRequest` and the other `cluster/core` request structs | the generated requests (`gencommdef.ArmFailSafeRequest`, `opcredsdef.AddNocRequest`, `gkmdef.KeySetWriteRequest`, …) |
 | `bridge.Bridge.FailSafeExpired`, a host GeneralCommissioning server the bridge asserted on | the server implements `contract.GeneralCommissioningServer` (the fail-safe's and the completion's PASE session closers, the attempt tracker, the window's end and state); `AttachRootClusters` refuses one that does not, and attaches nothing |
+
+## Changed after v0.35.0: the server contract, the subject, the ports and one shape per form
+
+The second half of the wave released as v0.36.0 settles how a server, a
+port and a constructor look. The `[Unreleased]` section of the
+[CHANGELOG](../../CHANGELOG.md) names every break with its migration and
+the four known consumers' sites;
+[ADR 0036](../adr/0036-the-server-contract.md) gives the reasons for the
+server contract, [ADR 0035](../adr/0035-module-private-seams.md) for the
+seams that left `internal/`. The routes a host meets most:
+
+| Before | Now |
+| --- | --- |
+| `MatterClusterID()`, `MatterReportable()` and the optional capabilities a server implemented beside them (`MatterAttributes`, `MatterAcceptedCommands`, `MinWritePrivilege`, `TimedCommander`, …, each found by a type assertion) | `MatterDescribe() contract.ClusterDescription`, one value: the lists are the whole set (a left-out attribute answers `UNSUPPORTED_ATTRIBUTE` without a read), privileges can only be raised; `contract.ServerBase` embedded refuses writes and commands |
+| `MatterRead(attrID)`, and a fabric-filtered read through `contract.FabricScopedReader` (`MatterReadFiltered`) | `MatterRead(ctx, attrID)`: `contract.SubjectOf(ctx)` is the reader; a host's own read of a fabric-scoped attribute stamps `contract.WithSubject(ctx, contract.InternalSubject())`, without it it sees what a request without a fabric sees |
+| `MatterWrite(…) error` with `MatterWriteChanged(…) (bool, error)` (`contract.ChangeReportingWriter`) or `contract.ChangeNamingWriter` | `MatterWrite(ctx, attrID, value) (changed []datatype.AttributeID, err error)`: the attributes the write changed, none for the held value |
+| `contract.ClusterQuiescer` (`MatterQuiesce()`) | `contract.Lifecycle`: `MatterStart(ctx) error`, `MatterClose(ctx) error`; a close error at `Stop` is `ErrStopIncomplete` joined with it |
+| the accessing fabric, the FabricFiltered flag and the PASE state read from context stamps (`im.FabricFilterFromContext`, …) | one `contract.Subject` (`SubjectOf`, `AccessingFabric`, `IsPASE`, `FabricView`); the zero value is no one and every gate refuses it |
+| a bare `bridge.Bridge` that started without a port | `Start` refuses a missing required port (ACL lister or `endpoint.UnenforcedACL`, session lookup with its `SessionSubjectResolver`, session registry, ack tracker, subscription manager, CASE handler provider; group messaging with a Groups server), each error wrapping `bridge.ErrPortMissing`; the `Attach…` methods return `error`, `bridge.ErrRequiredPortFixed` from `Start` on; `bridgetest.AttachRequiredPortsUnenforcedACL` in a test |
+| `Node.Start` / `Node.Stop` that logged a failed step | `errors.Is(err, node.ErrStartIncomplete)` — the node runs —, `errors.Is(err, node.ErrStopIncomplete)` — the node is stopped, the next `Stop` closes its store |
+| `GeneralCommissioningConfig.OnCommissioningComplete`, `OpcredsConfig.OnFabricRemoved` / `OnFabricUpdated`, the replacing `Set…` hooks of the root servers | `GeneralCommissioning.OnCommissioningComplete(fn)`, `OperationalCredentials.OnFabricRemoved(fn)`, `OnFabricUpdated(fn)`, `OnFabricLeaving(fn)`, `OnAdminEntryInstalled(fn)`, each returning `stop`; the facade's own registration runs first. The fail-safe's consequences are a role, `GeneralCommissioningConfig.FailSafeContext` (`core.FailSafeContext`, `core.FailSafeControl`) |
+| `client.Hooks`, `controller.Config.HooksFor`, `topology.Changes` | `Registry.OnNode…` and `Node.On…` registrations, each returning `stop` |
+| `softwareupdate.New`, `softwareupdate.Manager` | `controller.Config.OTA` and `Controller.SoftwareUpdates()` (`controller.SoftwareUpdates`); the manager is `controller/internal/updates` |
+| `sigma.Identity.PrivateKey`, `attestation.Chain.DACKey`, `OpcredsConfig.DACPrivateKey` | `Identity.Signer`, `Chain.DACSigner`, `OpcredsConfig.DACSigner`, each a `crypto.Signer` (an `*ecdsa.PrivateKey` is one); `attestation.CheckSigner` refuses a key that is not P-256 |
+| the three NOC extractors and `VerifyAndExtractPubKey` | `sigma.PeerVerifier.Verify(noc, icac) (sigma.PeerIdentity, error)`: a NOC whose CATs do not decode fails the handshake |
+| `attestation.PAAStore` without a context, `Revocations` by assertion | `PAAStore` ctx-first with `IsRevoked`; embed `attestation.NoRevocationCheck` to say "no revocation check" |
+| `node.Store{Path}`, `{DB}`, `{Credentials, Endpoints}`; `Config.Advertiser`, `node.MDNS{Off}`; `node.Attestation{Files}`, `{Chain, CertificationDeclaration}`, `{Provider}`; `node.TimeSynchronization{Off}`, `{Config}` | the variants `node.StorePath`, `StoreDB`, `StorePorts`; `Network.MDNS` with `node.MDNSResponder`, `MDNSOff`, `MDNSAdvertiser`; `node.AttestationFromFiles`, `AttestationMaterial`, `AttestationProvider`; `node.TimeSynchronizationOff`, `TimeSynchronizationFeatures` |
+| a nil `OTAConfig.Applier` that installed in place | `node.ErrOTAApplierRequired`: the host's applier is required; `OTAConfig.CanConsent` (default false) says whether it can ask the user |
+| `NewServer`, `New…Server`, a panicking twin, positional parameters, `SetLogger` / `SetClock` after construction | `New<Cluster>(<Cluster>Config) (*T, error)` in every server package (`thermo.NewThermostat`, `core.NewIdentify(core.IdentifyConfig{…})`, …) |
+| `SetAttributes(map[datatype.AttributeID]any)` on a server | the typed server's `Set(patch)`; on a `specserver.Server` `SetAttributes(patch)`, `SetAttributesFrom(origin, patch)`, `SetAttributesKept(origin, patch, keep)` and the transaction `Begin()` (`Tx`); a wrapper that saves or emits around every store path sets `specserver.Config.AroundStore` |
+| an alias of a lower layer's type outside the facade (`fabrictest.ReadRequest`, `fabrictest.Privilege`, `handshake.PeerAddress`, `cluster.DataVersionTracker`, `cluster.AttrGlobal…`, `endpointtest.FakeStore`, …) | the type itself (`client.ReadPaths`, `store.Privilege`, `exchange.PeerAddress`, `contract.DataVersionTracker`, `spec.Attr…`, `endpoint/memstore.Store`); aliases remain in `node`, `controller`, `device` and `controller/client` only |
 
 ## Moved after v0.33.0: the server runtime to `cluster/specserver`
 
@@ -112,7 +143,7 @@ matter.js released MatterScheduleConfiguration (#5044, pin `db91886c`), so
 the Thermostat's MSCH is no longer ahead of matter.js: the device layer
 composes it when the declaration sets
 `thermostatdef.FeatureMatterScheduleConfiguration` (or
-`ThermostatConfig.Features` has `thermo.ThermostatFeatureMSCH`), under any
+`ThermostatConfig.Features` has it), under any
 policies. From v0.29.0 to v0.35.0 the register ID was retired
 (`surface.RetiredExtensions`, `surface.ExtensionRetired`): still accepted,
 selecting nothing. v0.36.0 removes both functions and the ID with them:
@@ -314,7 +345,7 @@ Every method of `jfadef.CommissionerReach` (`jointfabric.CommissionerReach`)
 takes the commissioner as its second argument, a `jfadef.Peer{FabricIndex,
 NodeID}` (`jointfabric.CommissionerPeer`): the invoking session's fabric
 index and node id, which an implementation read from the context before
-(`im.FabricFilterFromContext`, `im.SubjectFromContext`). Add the argument:
+(the subject's fabric and node id). Add the argument:
 
 ```go
 func (r myReach) ReadFabrics(ctx context.Context, peer jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error)
@@ -485,21 +516,24 @@ changes are the rows marked *changed*.
 | `node.ErrCommissioningWindowAlreadyOpen`, `node.ErrCommissioningWindowNotConfigured` | none on the node (no node method returns them); `bridge.CommissioningWindowOpener` returns the `bridge` values |
 | `store.ErrScrubIncomplete`, `store.ErrFabricNotFound`, `dcl.ErrOTAImageTooLarge`, `dcl.DefaultMaxImageSize` compared from a node host | `node.ErrScrubIncomplete`, `node.ErrFabricNotFound`, `node.ErrOTAImageTooLarge`, `node.DCLDefaultMaxImageSize` (the same values) |
 | a host's `SetOnFabricRemoved`, `SetOnFabricUpdated`, `SetOnCommissioningComplete` or the window's `SetTransitionHook` replaced the facade's handler | *changed:* it adds a handler that runs after the facade's |
+| a host's `GeneralCommissioning.SetOnFailSafeArmed`, `SetOnFailSafeStarting`, `SetOnFailSafeExpiry`, `SetFailSafeCommit` or `OperationalCredentials.SetFailSafe` replaced the facade's fail-safe | none: the rollback is the node's `core.FailSafeContext`, given at construction, and its `core.FailSafeControl` is the node's; a host reads `FailSafeArmed`/`FailSafeFabric` |
+| a host called `OperationalCredentials.PrepareFreshFailSafe`, `CommitFailSafe`, `OnFailSafeExpiry` or `ClearPendingState`, `GeneralCommissioning.Close`, `AdministratorCommissioning.SetController`/`SetIsFailSafeArmed`/`SetFabricCounter`/`SetVendorIDResolver`, or `CommissioningWindow.SetFailSafeChecker`/`SetFailSafeExpirer` | none: these are the control's (`FailSafeControl.PrepareCredentials`, `CommitCredentials`, `RollBackCredentials`, `Close`), AdministratorCommissioning's configuration and its once-attached window controller, and the window's construction (`bridge.CommissioningWindowConfig`); `Bridge.AttachCommissioningWindow` is fixed from `Start` |
+| `OperationalCredentials.SetOnFabricLeaving`, `SetOnFabricChanged`, `SetOnAdminEntryInstalled` | `OnFabricLeaving`, `OnFabricChanged`, `OnAdminEntryInstalled`: each adds a callback after the facade's and returns its stop |
 | *changed:* a server built with `spec.NewServer` and an optional command in `Options.Commands` without a handler | `NewServer` refuses it (`spec.ErrMissingHandler`): pass the handler in `ServerConfig.Handlers`, or set `Unimplemented` to register it later with `Handle` |
 | *changed:* a `Declare{Commands: […]}` on a cluster the device serves with its generated default server, without the command's `Handle<Command>` field | `device.New` refuses it (`ErrConfiguration`); set the handler — on a kit server, the declared port carries it |
 | `bridge.Bridge.AttachRootPartsListProvider`, `AttachAggregatorPartsListProvider` | not needed: `Bridge.Start` installs the live PartsList of both itself; the two stay as overrides |
 | `bridge.Bridge.AttachPaseHandler`, `AttachCaseHandler` | `AttachPaseHandlerProvider`, `AttachCaseHandlerProvider` with a provider that returns the one handler for every handshake |
 | `bridge.Bridge.SubscriptionPersistenceEnabled`, `FormerSubscriptionCount` | `bridgetest.SubscriptionPersistence(b)` in a test |
 | `contract.BLEPeripheral`, `node.Network.BLE`, `bridge.Config.BLE` | `contract.GATTPeripheral` (`RegisterService` returns a `contract.GATTService`, whose `Serve` takes the centrals), `node.Network.GATT`, `bridge.Config.GATT`: a refused registration is `StartBLE`'s error and nothing is advertised; both set is refused |
-| `cluster/core.GeneralCommissioning.SetOnFailSafeExpired(func(ctx, fabricIndex))` | `SetOnFailSafeExpiry(func(ctx, core.FailSafeExpiry))`: `ArmedFabric`, `AddedFabric`, `OverPASE` |
-| `GeneralCommissioning.SetOnFailSafeRolledBack(func(ctx))` | `SetFailSafeSessionCloser(func(ctx) (closed []uint16))`, which names the PASE sessions it closed |
-| `GeneralCommissioning.ArmOnPaseEstablished(ctx)` | `ArmOnPaseSession(ctx, sessionID)`: refused only when a rollback closed that session |
+| `cluster/core.GeneralCommissioning.SetOnFailSafeExpired(func(ctx, fabricIndex))` | the role's `FailSafeExpired(ctx, core.FailSafeExpiry)` (`core.FailSafeContext`, given in `GeneralCommissioningConfig.FailSafeContext`): `ArmedFabric`, `AddedFabric`, `OverPASE` |
+| `GeneralCommissioning.SetOnFailSafeRolledBack(func(ctx))` | `contract.CommissioningSessions.CloseFailSafeSessions(ctx) []datatype.SessionID` on the port the bridge attaches, which names the PASE sessions it closed |
+| `GeneralCommissioning.ArmOnPaseEstablished(ctx)` | `core.FailSafeControl.ArmOnPaseSession(ctx, sessionID)` on the control the role receives: refused only when a rollback closed that session |
 | `device.NewRootNode` | none: the root endpoint is the node's (`Node.Root`); `device.RootNodeType` stays for `device.Lookup` |
 | *changed:* the `*device.Type` of `<Name>Type()`, `device.Lookup`, `device.Types`, `Device.Type` was the registry's own value | each is a copy, and `device.New` copies the `Type` it is given: compare types by `ID`, not by pointer |
 | a composite (FloodlightCamera, VideoDoorbell) or a composed device only in code | `device.Spec.Parts`: `FromSpec` builds the parts; a composite missing a mandatory component is refused with the constructor's `ErrComposition` |
 | *breaking:* a device whose kit server lists an attribute without a value — 21 types built bare: AirPurifier, AirQualitySensor, BasicVideoPlayer, Camera, CastingVideoPlayer, Chime, ContentApp, Dishwasher, EnergyEvse, ExtractorHood, Fan, Intercom, JointFabricAdministrator, LaundryDryer, LaundryWasher, ModeSelect, NetworkInfrastructureManager, RoboticVacuumCleaner, SoilSensor, ThreadBorderRouter, WaterHeater; the composites FloodlightCamera and VideoDoorbell through their Camera; and with a feature selection AudioDoorbell, Closure, ClosurePanel, DeviceEnergyManagement, ElectricalMeter, ElectricalSensor, MicrowaveOven, Pump, SecondaryNetworkInterface, PowerSource (Rechargeable, Replaceable) | `device.New` refuses it with `ErrConfiguration` naming the cluster, the attribute and the `<cluster>def.Declare{Initial: <cluster>def.Patch{<Field>: …}}` that states it, as matter.js refuses the server at initialisation (decision 17, confirmed as built by decision 203: 21 types built bare, 36 attributes; `TestRequiredInitialSetIsPinned` holds the count). `(*device.Type).RequiredInitial()` lists them before a build |
 | `ThermostatServer.SetLocalTemperature` for a sensor's reading | `SetMeasuredTemperature`, which applies `LocalTemperatureCalibration`; `SetLocalTemperature` stays the uncalibrated setter |
-| `im.FabricFilterFromContext` / `im.LookupFabricFilter` in a host's server | `contract.AccessingFabric(ctx)` |
+| `im.FabricFilterFromContext` / `im.LookupFabricFilter` in a host's server | `contract.SubjectOf(ctx)` (`.Fabric`, `.FabricFiltered`, `.IsInternal()`) |
 | a host switch source's `WireMatterSwitchHandler` / `WireMatterSwitchPositions` matched by name | `contract.SwitchGestureSource`, `contract.SwitchPositionSource` |
 | a host Wi-Fi driver | may implement `contract.WiFiLinkWatcher` (link changes) and `contract.WiFiDisconnector` (leave the network at the fail-safe's expiry) |
 
@@ -554,7 +588,7 @@ not in the context.
 | Before | Now |
 | --- | --- |
 | `endpoint.WithWriteChanges(ctx, changes)` around `im.HandleWriteRequest`, then `changes.Unchanged(path)`, `Changed`, `ChangedAttributes()` | `out := im.HandleWrite(ctx, d, req)`; `out.Response` is the WriteResponse, each of `out.Results` carries `Commit` (`im.WriteCommit`): the ids of the attributes the write changed, empty for none, nil when the dispatcher gave no verdict |
-| a server whose write moves another attribute answering `MatterWriteChanged` true for the cluster (the written attribute is reported too) | implement `contract.ChangeNamingWriter` (`MatterWriteCommit`) and name the attributes that changed; only those are reported. `spec.Server` names its own |
+| a server whose write moves another attribute answering `MatterWriteChanged` true for the cluster (the written attribute is reported too) | name the attributes that changed (`contract.ChangeNamingWriter`'s `MatterWriteCommit` then; since wave v0.36.0 `MatterWrite` returns them); only those are reported. `spec.Server` names its own |
 
 ## Changed in v0.23.0: fabric-scoped reads
 
@@ -563,9 +597,9 @@ request, whatever the server returns ([ports](ports.md)).
 
 | Before | Now |
 | --- | --- |
-| a server that withheld another fabric's fabric-sensitive fields itself (a `Redacted` entry, a field left nil, an entry reduced to its `FabricIndex`) | returns every fabric's entries whole from `MatterRead` and an unfiltered `MatterReadFiltered`, the reading fabric's alone from a filtered one; the `Redacted` fields of `cluster/core` are deprecated and still honoured by the bridge's writer |
-| a list-append write of a fabric-scoped list handed the server's whole list with the new element | handed the writing fabric's entries with the new element: the dispatcher keeps an entry that encodes itself (`EncodeTLV`) by its `FabricIndex`; an entry that does not is taken from the server's filtered `MatterReadFiltered`, and without a `contract.FabricScopedReader` the append answers `FAILURE` |
-| a server of a vendor cluster with a fabric-scoped list | declares the scope with `contract.FabricScopeDeclarer`; a server built on a `spec.Instance` declares its definition's |
+| a server that withheld another fabric's fabric-sensitive fields itself (a `Redacted` entry, a field left nil, an entry reduced to its `FabricIndex`) | returns every fabric's entries whole from `MatterRead` without a request and on an unfiltered one, the reading fabric's alone on a filtered one; the `Redacted` fields of `cluster/core` are deprecated and still honoured by the bridge's writer |
+| a list-append write of a fabric-scoped list handed the server's whole list with the new element | handed the writing fabric's entries with the new element: the dispatcher keeps an entry that encodes itself (`EncodeTLV`) by its `FabricIndex`; an entry that does not is taken from the server's filtered `MatterRead` when its description sets `FilteredRead`, and the append answers `FAILURE` otherwise |
+| a server of a vendor cluster with a fabric-scoped list | states the scope in its description (`contract.ClusterDescription.FabricScopes`); a server built on a `spec.Instance` states its definition's |
 | an entry of a fabric-scoped list without a `FabricIndex`, or with one outside 1 to 254 | the request is answered `FAILURE` for the attribute's path: give every entry its owning fabric |
 | fabric-sensitive events gated per cluster | gated per event from the generated table (`schema.EventReadScope`), with the event's own read privilege |
 
@@ -709,8 +743,8 @@ listing and removing the records, so the node that comes back on the erased
 store numbers its endpoints from 2 as a fresh install, as matter.js's erase
 restarts its counter. A host that implements the port adds the method; a
 SQL store deletes its rows and sets its counter back in one transaction
-rather than dropping the counter's row. `endpoint/sqlitestore`,
-`endpoint/memstore` and `endpoint/endpointtest.FakeStore` implement it.
+rather than dropping the counter's row. `endpoint/sqlitestore` and
+`endpoint/memstore` implement it (`endpoint/endpointtest.FakeStore`, the wrapper over the latter, is gone since v0.36.0).
 `RemoveEndpoint` keeps the never-reissue rule.
 
 ## Changed after v0.18.0: the BasicInformation restores

@@ -9,6 +9,7 @@ import (
 	jointfabricadministrator "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -88,6 +89,10 @@ func WithoutFailSafeHooks(cfg *Config, hooks failSafeHooks) { cfg.withoutFailSaf
 // FailSafeHooksForTest is the set WithoutFailSafeHooks takes.
 type FailSafeHooksForTest = failSafeHooks
 
+// FailSafeOf is the control of the root's fail-safe, which the node's role
+// holds (failSafeRole).
+func FailSafeOf(root *RootClusters) *mattercore.FailSafeControl { return root.failSafe }
+
 // ReopenPending reports whether a reopen after the last fabric's removal
 // waits for the node to become idle (reopenWhenIdle).
 func ReopenPending(n *Node) bool { return n.reopenPending.Load() }
@@ -123,3 +128,11 @@ func FloodCallbacks(n *Node, k int) {
 // CallbacksDropped is the number of callbacks n's queue dropped at its
 // bound.
 func CallbacksDropped(n *Node) uint64 { return n.callbacks.Dropped() }
+
+// RollBackCredentials runs OperationalCredentials' part of the fail-safe's
+// expiry through the node's control (FailSafeControl.RollBackCredentials),
+// as the role does, for the tests that roll the pending state back without
+// arming a fail-safe.
+func RollBackCredentials(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) {
+	n.root.failSafe.RollBackCredentials(ctx, fabricIndex)
+}

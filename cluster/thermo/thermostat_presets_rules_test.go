@@ -8,6 +8,8 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -80,7 +82,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	wantStatusCode(t, plain.SetPresets(ctx, nil), im.StatusUnsupportedAttribute, "")
 	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), im.StatusUnsupportedAttribute, "")
 	plain.SetOccupied(false) // logged and ignored
-	if _, ok := plain.MatterRead(tdef.AttrOccupancy); ok {
+	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); ok {
 		t.Error("Occupancy served without OCC")
 	}
 
@@ -106,7 +108,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
 		t.Errorf("a RollbackWrite without a BeginWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
-	if err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
 		t.Error("a Presets write of a string accepted")
 	}
 	if _, err := thermo.DecodePresets([]byte{0xFF}); err == nil {
@@ -139,7 +141,7 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	}
 	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(tdef.AttrAbsMaxHeatSetpointLimit, 2000), im.StatusConstraintError,
 		"maxHeatSetpointLimit (3000) must be less than or equal to absMaxHeatSetpointLimit (2000)")
-	heat := mustNew(t, thermo.ThermostatConfig{Features: thermo.ThermostatFeatureHEAT, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
+	heat := mustNew(t, thermo.ThermostatConfig{Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
 	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinCoolSetpointLimit, 1600), im.StatusUnsupportedAttribute, "")
 	// min > max of the user limits cannot arise from an absolute limit
 	// change alone; an absolute minimum above the maximum is refused by the
@@ -187,7 +189,7 @@ func TestSetActivePresetRequestGoesThroughTheSink(t *testing.T) {
 	if err := activate(t, srv, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
+	if _, err := srv.MatterWrite(remoteCtx(1, 5), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
 	sink.err = errors.New("the device refuses")
@@ -230,14 +232,17 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(3)); err != nil {
+	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint8(3)); err != nil {
 		t.Fatal(err)
 	}
 	if settings.values["ui.1"] != "3" {
 		t.Errorf("saved %q, want 3", settings.values["ui.1"])
 	}
 	settings.fail = errors.New("disk full")
-	wantStatusCode(t, srv.MatterWrite(context.Background(), tsuic.AttrKeypadLockout, uint8(4)), im.StatusFailure, "")
+	wantStatusCode(t, func() error {
+		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint8(4))
+		return err
+	}(), im.StatusFailure, "")
 	if err := srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout4); err == nil {
 		t.Error("a local change the settings refused reported no error")
 	}

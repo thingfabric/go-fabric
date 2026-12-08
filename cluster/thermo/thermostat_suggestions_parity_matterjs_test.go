@@ -47,6 +47,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/tlv"
@@ -87,7 +88,7 @@ func (c *suggestClock) epoch() uint32 { v, _ := c.matterTime(); return v }
 // suggestClock, as a node attaches its own.
 func newTSUGGEST(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
-	srv, err := thermo.New(cfg)
+	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func addSuggestion(srv *thermo.ThermostatServer, handle []byte, effective *uint3
 	if effective != nil {
 		req.EffectiveTime = spec.ValueOf(*effective)
 	}
-	resp, err := srv.MatterInvoke(context.Background(), tdef.CmdAddThermostatSuggestion, req)
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdAddThermostatSuggestion, req)
 	if err != nil {
 		return 0, err
 	}
@@ -111,14 +112,14 @@ func addSuggestion(srv *thermo.ThermostatServer, handle []byte, effective *uint3
 }
 
 func removeSuggestion(srv *thermo.ThermostatServer, id uint8) error {
-	_, err := srv.MatterInvoke(context.Background(), tdef.CmdRemoveThermostatSuggestion, tdef.RemoveThermostatSuggestionRequest{UniqueId: id})
+	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdRemoveThermostatSuggestion, tdef.RemoveThermostatSuggestionRequest{UniqueId: id})
 	return err
 }
 
 // readSuggestions reads ThermostatSuggestions.
 func readSuggestions(t *testing.T, srv *thermo.ThermostatServer) []tdef.ThermostatSuggestionStruct {
 	t.Helper()
-	v, ok := srv.MatterRead(tdef.AttrThermostatSuggestions)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestions)
 	if !ok {
 		t.Fatal("ThermostatSuggestions not served")
 	}
@@ -128,7 +129,7 @@ func readSuggestions(t *testing.T, srv *thermo.ThermostatServer) []tdef.Thermost
 // readCurrent reads CurrentThermostatSuggestion; false for null.
 func readCurrent(t *testing.T, srv *thermo.ThermostatServer) (tdef.ThermostatSuggestionStruct, bool) {
 	t.Helper()
-	v, ok := srv.MatterRead(tdef.AttrCurrentThermostatSuggestion)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrCurrentThermostatSuggestion)
 	if !ok {
 		t.Fatal("CurrentThermostatSuggestion not served")
 	}
@@ -141,7 +142,7 @@ func readCurrent(t *testing.T, srv *thermo.ThermostatServer) (tdef.ThermostatSug
 // readReason reads ThermostatSuggestionNotFollowingReason; nil for null.
 func readReason(t *testing.T, srv *thermo.ThermostatServer) *uint16 {
 	t.Helper()
-	v, ok := srv.MatterRead(tdef.AttrThermostatSuggestionNotFollowingReason)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatSuggestionNotFollowingReason)
 	if !ok {
 		t.Fatal("ThermostatSuggestionNotFollowingReason not served")
 	}
@@ -208,7 +209,7 @@ func suggestionPresets() []tdef.PresetStruct {
 // the Unoccupied type, no active preset, presets A and B.
 func suggestionsConfig(clk *suggestClock, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermostatConfig(5, suggestionPresets())
-	cfg.Features |= thermo.ThermostatFeatureTSUGGEST
+	cfg.Features |= tdef.FeatureThermostatSuggestions
 	cfg.PresetTypes = []tdef.PresetTypeStruct{
 		{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 		{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
@@ -277,7 +278,7 @@ func (c *suggestCase) activate(handle []byte) {
 // set is ctx.set: the application's change, its re-evaluation settled.
 func (c *suggestCase) set(values map[datatype.AttributeID]any) {
 	c.t.Helper()
-	if err := c.srv.SetAttributes(values); err != nil {
+	if err := c.srv.SetAttributes(specbase.Values(values)); err != nil {
 		c.t.Fatalf("SetAttributes %v: %v", values, err)
 	}
 	c.settle()
@@ -616,15 +617,15 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		})
 
 		t.Run("stops when the node closes", func(t *testing.T) {
-			// A node closing quiesces its servers (MatterQuiesce).
+			// A node closing quiesces its servers (MatterClose).
 			c := onlineSuggestions(t)
 			c.mustAdd(presetA, nil, 0)
 			if n := c.clk.Pending(); n != 1 {
 				t.Fatalf("%d timers armed, want 1", n)
 			}
-			c.srv.MatterQuiesce()
+			_ = c.srv.MatterClose(context.Background())
 			if n := c.clk.Pending(); n != 0 {
-				t.Errorf("%d timers armed after MatterQuiesce, want none", n)
+				t.Errorf("%d timers armed after MatterClose, want none", n)
 			}
 		})
 
@@ -704,7 +705,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		t.Run("keeps adjusted setpoints while the suggestion's preset stays active", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
-			if _, err := c.srv.MatterInvoke(context.Background(), tdef.CmdSetpointRaiseLower,
+			if _, err := c.srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,
 				tdef.SetpointRaiseLowerRequest{Mode: tdef.SetpointRaiseLowerModeHeat, Amount: 5}); err != nil {
 				t.Fatal(err)
 			}
@@ -963,7 +964,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c.activate(presetA)
 			c.settle()
 			r.wantOverride(&followed)
-			c.srv.MatterQuiesce()
+			_ = c.srv.MatterClose(context.Background())
 			return followed
 		}
 
@@ -999,7 +1000,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			id := first.mustAdd(presetB, nil, 0)
 			first.activate(presetA)
 			first.settle()
-			first.srv.MatterQuiesce()
+			_ = first.srv.MatterClose(context.Background())
 
 			r.clk.setSynced(false)
 			c := r.online(r.stores)
@@ -1058,7 +1059,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				r.store(cfg, stored...)
 				cfg.MaxThermostatSuggestions = 5
 			})
-			if v, _ := c.srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
+			if v, _ := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
 				t.Errorf("MaxThermostatSuggestions %v, want 7", v)
 			}
 			if n := len(readSuggestions(t, c.srv)); n != 7 {
@@ -1177,7 +1178,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 	t.Run("MaxThermostatSuggestions", func(t *testing.T) {
 		t.Run("defaults to 5", func(t *testing.T) {
 			c := onlineSuggestions(t)
-			if v, _ := c.srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
+			if v, _ := c.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMaxThermostatSuggestions); v != uint8(5) {
 				t.Errorf("MaxThermostatSuggestions %v, want 5", v)
 			}
 		})
@@ -1193,7 +1194,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 		t.Run("refuses to start with fewer than 5", func(t *testing.T) {
 			cfg := suggestionsConfig(newSuggestClock(), func(cfg *thermo.ThermostatConfig) { cfg.MaxThermostatSuggestions = 4 })
-			if _, err := thermo.New(cfg); err == nil {
+			if _, err := thermo.NewThermostat(cfg); err == nil {
 				t.Error("New accepted MaxThermostatSuggestions 4")
 			}
 		})
@@ -1272,8 +1273,8 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			occupancyOnline := func(t *testing.T, occupied bool) *thermo.ThermostatServer {
 				t.Helper()
 				cfg := thermostatConfig(5, suggestionPresets())
-				cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO |
-					thermo.ThermostatFeaturePRES | thermo.ThermostatFeatureOCC
+				cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode |
+					tdef.FeaturePresets | tdef.FeatureOccupancy
 				cfg.PresetTypes = []tdef.PresetTypeStruct{
 					{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 5},
 					{PresetScenario: tdef.PresetScenarioUnoccupied, NumberOfPresets: 5},
@@ -1293,13 +1294,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				}
 				t.Run("keeps the preset on a write of "+inactiveName+" and leaves it on a write of "+activeName, func(t *testing.T) {
 					srv := occupancyOnline(t, occupied)
-					if err := srv.SetAttributes(map[datatype.AttributeID]any{inactive: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(specbase.Values{inactive: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); !bytes.Equal(h, presetA) {
 						t.Errorf("ActivePresetHandle %x after a write of %s, want %x", h, inactiveName, presetA)
 					}
-					if err := srv.SetAttributes(map[datatype.AttributeID]any{active: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(specbase.Values{active: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); h != nil {
@@ -1426,7 +1427,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 	t.Run("ActivePresetChange", func(t *testing.T) {
 		t.Run("is generated when the thermostat follows a suggestion", func(t *testing.T) {
-			c := onlineSuggestions(t, func(cfg *thermo.ThermostatConfig) { cfg.Features |= thermo.ThermostatFeatureTEVT })
+			c := onlineSuggestions(t, func(cfg *thermo.ThermostatConfig) { cfg.Features |= tdef.FeatureEvents })
 			rec := &activePresetEvents{}
 			c.srv.SetMatterEventEmitter(rec)
 			c.mustAdd(presetB, c.at(60), 0)
@@ -1519,7 +1520,7 @@ func (p *thermostatPair) write(ctx context.Context, t *testing.T, attr datatype.
 // writeAll sends one Write of reqs from the pair's controller.
 func (p *thermostatPair) writeAll(ctx context.Context, t *testing.T, reqs []interaction.WriteRequest) {
 	t.Helper()
-	ia, err := fabrictestseam.Connect(ctx, p.pair)
+	ia, err := fabrictestseam.PairOf(p.pair).Connect(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

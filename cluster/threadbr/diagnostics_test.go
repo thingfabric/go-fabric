@@ -10,7 +10,9 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specbase"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -62,7 +64,7 @@ func newDiagnostics(t *testing.T, br *fakeBorderRouter, features tnd.Feature) *t
 
 func read(t *testing.T, s *threadbr.DiagnosticsServer, id uint32) any {
 	t.Helper()
-	v, ok := s.MatterRead(datatype.AttributeID(id))
+	v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not served", id)
 	}
@@ -223,7 +225,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	br := newFake()
 	br.active, br.diag = chipDataset, meshDiagnostics()
 	s := newDiagnostics(t, br, threadbr.DiagnosticsFeatures)
-	if fm := read(t, s, uint32(cluster.AttrGlobalFeatureMap)); fm != uint32(threadbr.DiagnosticsFeatures) {
+	if fm := read(t, s, uint32(spec.AttrFeatureMap)); fm != uint32(threadbr.DiagnosticsFeatures) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
 	for id, want := range map[datatype.AttributeID]any{
@@ -237,7 +239,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%T), want %v", id, got, got, want)
 		}
 	}
-	if slices.Contains(s.MatterAttributes(), tnd.AttrTxTotalCount) {
+	if slices.Contains(s.MatterDescribe().Attributes, tnd.AttrTxTotalCount) {
 		t.Error("TxTotalCount, which the record does not carry, is served")
 	}
 	// A record without counters reads 0, as chip's fallback (:733-736).
@@ -249,7 +251,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
 		t.Errorf("OverrunCount = %v (%T), want chip's constant 0", got, got)
 	}
-	if _, err := s.MatterInvoke(context.Background(), tnd.CmdResetCounts, nil); err != nil {
+	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err != nil {
 		t.Errorf("ResetCounts = %v", err)
 	}
 	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
@@ -259,13 +261,13 @@ func TestDiagnosticsCounters(t *testing.T) {
 		t.Errorf("an unknown feature = %v, want ErrDiagnosticsFeature", err)
 	}
 	mle := newDiagnostics(t, br, tnd.FeatureMleCounts)
-	if _, err := mle.MatterInvoke(context.Background(), tnd.CmdResetCounts, nil); err == nil {
+	if _, err := mle.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err == nil {
 		t.Error("ResetCounts without ErrorCounts succeeded")
 	}
 	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
 		t.Errorf("no border router = %v", err)
 	}
-	if err := s.SetAttributes(map[datatype.AttributeID]any{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(specbase.Values{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set = %v, want ErrNotHeld", err)
 	}
 }
@@ -289,7 +291,7 @@ func TestDiagnosticsStartsUnconfiguredAndReports(t *testing.T) {
 	if _, err := s.MatterInvoke(caseCtx(), tnd.CmdResetCounts, tnd.ResetCountsRequest{}); err == nil {
 		t.Error("ResetCounts, ErrorCounts' command, was accepted")
 	}
-	if err := s.MatterWrite(context.Background(), tnd.AttrChannel, uint16(1)); err == nil {
+	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.AttrChannel, uint16(1)); err == nil {
 		t.Error("a write was accepted")
 	}
 	if s.MatterDataVersion() == 0 {

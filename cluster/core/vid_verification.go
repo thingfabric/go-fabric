@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -46,7 +48,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	if !ok {
 		return nil, fmt.Errorf("%w: SetVidVerificationStatementRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
-	_, fabricIndex := im.FabricFilterFromContext(ctx)
+	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabricIndex == 0 {
 		return nil, opcredsUnsupportedAccessErr{"core: SetVIDVerificationStatement needs an accessing fabric"}
 	}
@@ -73,7 +75,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	// and OperationalCredentialsServer.ts:523 at db91886c;
 	// FabricManager.ts:265-275 at b25ed960). The hook runs after nocMu is
 	// released.
-	o.fabricChanged(ctx, fabricIndex)
+	o.notifyFabricChanged(ctx, fabricIndex)
 	return nil, nil
 }
 

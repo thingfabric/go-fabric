@@ -74,7 +74,7 @@ func goInvokeA1(oc *core.OperationalCredentials, fabric datatype.FabricIndex, cm
 func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 	ctx := context.Background()
 	st := newHoldReadStoreA1()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 func TestSetVIDVerificationStatementReadAndWriteAreOneStepA1(t *testing.T) {
 	ctx := context.Background()
 	st := newHoldReadStoreA1()
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}

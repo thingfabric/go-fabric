@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package diag holds the diagnostic shapes both roles serve: the
-// session snapshot ([SessionDiagnostics]), the trace's event ([Event])
+// session snapshot ([SessionDiagnostics]), the trace's event ([thingfabric.dev/go-fabric/diagevent.Event])
 // and the trace's configuration ([Diagnostics]). A node
 // (node.Node.SessionDiagnostics, DiagnosticEvents) and a controller
 // (controller.Controller.SessionDiagnostics, DiagnosticEvents) return
@@ -15,17 +15,11 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/diagevent"
 )
-
-// Event is one entry of a diagnostic trace ([diagevent.Event]): the
-// moments that explain a failed pairing or a lost session, with an
-// operator sentence and the identifiers in Detail.
-type Event = diagevent.Event
 
 // Diagnostics configures a role's diagnostic trace: a bounded in-memory
 // ring of the moments that explain a failed pairing or a lost session
-// ([Event]). The ring is memory only; the logs are the durable record.
+// ([thingfabric.dev/go-fabric/diagevent.Event]). The ring is memory only; the logs are the durable record.
 type Diagnostics struct {
 	// Capacity is the number of events kept, the oldest dropped first; 0
 	// keeps [DefaultDiagnosticsCapacity].

@@ -5,9 +5,10 @@ package endpoint
 
 import (
 	"cmp"
+	"context"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -29,8 +30,10 @@ const (
 // the command lists a []datatype.CommandID, as the dispatcher synthesizes
 // them and the generated servers answer them. Nil when neither answers
 // that form.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint32 {
-	v, ok := srv.MatterRead(attrID)
+	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	if !ok {
 		v, ok = synthesizeGlobalRead(srv, attrID)
 	}
@@ -39,11 +42,11 @@ func GlobalList(srv contract.ClusterServer, attrID datatype.AttributeID) []uint3
 	}
 	switch l := v.(type) {
 	case []datatype.AttributeID:
-		if attrID == cluster.AttrGlobalAttributeList {
+		if attrID == spec.AttrAttributeList {
 			return plainIDs(l)
 		}
 	case []datatype.CommandID:
-		if attrID != cluster.AttrGlobalAttributeList {
+		if attrID != spec.AttrAttributeList {
 			return plainIDs(l)
 		}
 	}
@@ -75,23 +78,25 @@ func typedIDs[T ~uint32](ids []uint32) []T {
 // its ClusterRevision and FeatureMap as the server answers them (0 when it
 // answers none), its AttributeList, AcceptedCommandList and
 // GeneratedCommandList through [GlobalList], and the events the dispatcher
-// accepts an event path for ([contract.ClusterEventLister]). Every list is
+// accepts an event path for ([contract.ClusterDescription]). Every list is
 // a sorted copy. The surface snapshot and the wire read the same function,
 // so they cannot disagree.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 	c := surface.Cluster{
-		ID:         uint32(srv.MatterClusterID()),
+		ID:         uint32(srv.MatterDescribe().ID),
 		FeatureMap: featureMapOf(srv),
-		Attributes: sortedIDs(GlobalList(srv, cluster.AttrGlobalAttributeList)),
-		Accepted:   sortedIDs(GlobalList(srv, cluster.AttrGlobalAcceptedCommandList)),
-		Generated:  sortedIDs(GlobalList(srv, cluster.AttrGlobalGeneratedCommandList)),
+		Attributes: sortedIDs(GlobalList(srv, spec.AttrAttributeList)),
+		Accepted:   sortedIDs(GlobalList(srv, spec.AttrAcceptedCommandList)),
+		Generated:  sortedIDs(GlobalList(srv, spec.AttrGeneratedCommandList)),
 		Events:     []uint32{},
 	}
-	if v, ok := srv.MatterRead(cluster.AttrGlobalClusterRevision); ok {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); ok {
 		c.Revision = uint16(uintOf(v)) //nolint:gosec // a ClusterRevision is a uint16
 	}
-	if lister, ok := srv.(contract.ClusterEventLister); ok {
-		c.Events = sortedIDs(plainIDs(lister.MatterEvents()))
+	if events := srv.MatterDescribe().Events; len(events) > 0 {
+		c.Events = sortedIDs(plainIDs(events))
 	}
 	return c
 }
@@ -101,6 +106,8 @@ func ClusterSurface(srv contract.ClusterServer) surface.Cluster {
 // id, as the dispatcher routes a path — ordered by id, and the device
 // types the endpoint's Descriptor lists, in its order; none without a
 // Descriptor among servers.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpoint {
 	ep := surface.Endpoint{Key: key}
 	seen := map[datatype.ClusterID]bool{}
@@ -108,7 +115,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if srv == nil {
 			continue
 		}
-		id := srv.MatterClusterID()
+		id := srv.MatterDescribe().ID
 		if seen[id] {
 			continue
 		}
@@ -117,7 +124,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 		if id != descriptorClusterID {
 			continue
 		}
-		if v, ok := srv.MatterRead(descriptorAttrDeviceTypeList); ok {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descriptorAttrDeviceTypeList); ok {
 			if list, ok := v.([]descdef.DeviceTypeStruct); ok {
 				for _, dt := range list {
 					ep.DeviceTypes = append(ep.DeviceTypes, surface.DeviceTypeRef{ID: uint32(dt.DeviceType), Revision: dt.Revision})

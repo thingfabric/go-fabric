@@ -24,7 +24,7 @@ type largeMessageFactServer struct {
 }
 
 func (s *largeMessageFactServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
-	switch large, known := im.LargeMessageSessionFromContext(ctx); {
+	switch large, known := contract.SubjectOf(ctx).LargeMessage, contract.SubjectOf(ctx).IsPeer(); {
 	case !known:
 		s.fact.Store(-1)
 	case large:

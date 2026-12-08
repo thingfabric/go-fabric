@@ -72,7 +72,7 @@ type Session struct {
 	inbound bool
 	// lifetime closes an inbound session [inboundUnsecuredLifetime] after
 	// it was opened; guarded by the manager's mu.
-	lifetime Timer
+	lifetime clock.Timer
 
 	// mu guards the session's mutable state: every field below it (route,
 	// parameters, timestamps, the open exchanges, closed, peerLost,
@@ -422,11 +422,12 @@ func (s *Session) isReleased() bool {
 }
 
 // refusesExchanges reports whether the session takes no exchange any
-// more: closed, or released and about to close.
+// more: closed, released and about to close, or lost to its peer
+// ([Session.addExchange]).
 func (s *Session) refusesExchanges() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.closed || s.released
+	return s.closed || s.released || s.peerLost
 }
 
 // IsPeerLost reports whether the session was given up because the peer
@@ -450,9 +451,10 @@ func (s *Session) Closing() <-chan struct{} { return s.closing }
 // or wound down at counter rollover until its last exchange ends. A
 // closing session takes no new exchange. Mirrors matter.js
 // Session.isClosing (packages/protocol/src/session/Session.ts:190-192 at
-// db91886c, closing or deferredClose), which ExchangeManager.ts:441-444
-// consults to decline an exchange the peer opens and Peer.ts:572-573 and
-// :587-590 to choose a session (those three at db021da0).
+// db91886c, closing or deferredClose), which ExchangeManager.ts:435-438
+// consults to decline an exchange the peer opens and peer/Peer.ts:563
+// (hasSession) and :578-580 (newestSession) to choose a session (all at
+// db91886c).
 func (s *Session) IsClosing() bool {
 	select {
 	case <-s.closing:
@@ -546,15 +548,31 @@ func (s *Session) closeIfDeferred() {
 	}
 }
 
-// addExchange adds x unless the session is closed: a close that took its
-// snapshot of the exchanges to abort before x arrived would never abort
-// it (review II, R2-P6-conc-1809). The check and the add are one step
-// under s.mu, the lock closeWith sets closed under and
-// [Manager.releaseInbound] marks a released session under.
+// addExchange adds x unless the session is closed, released or lost: a
+// close that took its snapshot of the exchanges to abort before x arrived
+// would never abort it (review II, R2-P6-conc-1809), and neither would the
+// snapshot a peer loss takes ([Session.handlePeerLoss]) — an exchange
+// added after it would hold a lost session open and wait out its own
+// retransmissions on it. The check and the add are one step under s.mu,
+// the lock closeWith sets closed under, handlePeerLoss sets peerLost
+// under and [Manager.releaseInbound] marks a released session under: what
+// came before the loss is in its snapshot, what comes after is refused.
+//
+// The refusal of a lost session follows connectedhomeip, which creates no
+// exchange on a session that is not active (src/messaging/ExchangeMgr.cpp:115-129,
+// NewContext; src/transport/SecureSession.h:121, IsActiveSession, at
+// 6170af84). matter.js applies the same rule one layer up, in choosing
+// the session (packages/protocol/src/session/SessionManager.ts:690 and
+// peer/Peer.ts:578-580 at db91886c skip a session closing or peer-lost),
+// so the outcome through a peer is the same
+// (BD-Matter-InitiateRefusedOnPeerLostSession). A session merely closing
+// is not refused: the CloseSession [Manager.CloseSession] sends goes out
+// on an exchange of the closing session, and so does the last exchange
+// at a counter rollover.
 func (s *Session) addExchange(x *Exchange) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.released {
+	if s.closed || s.released || s.peerLost {
 		return false
 	}
 	s.exchanges[x] = struct{}{}

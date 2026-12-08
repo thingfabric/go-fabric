@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -19,7 +21,7 @@ import (
 // by value and by pointer — and a nil pointer is malformed (InvalidCommand).
 func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for name, fields := range map[string]any{
 		"request":         admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
 		"request pointer": &admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 200},
@@ -28,7 +30,7 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	} {
 		ac := newBasicAdmComm()
 		ctrl := &fakeWindowController{}
-		ac.SetController(ctrl)
+		ac.SetControllerForTest(ctrl)
 		if _, err := ac.MatterInvoke(ctx, admCommCmdOpenBasicWindow, fields); err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -42,7 +44,7 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 		"nil params pointer":  (*core.OpenWindowParams)(nil),
 	} {
 		ac := newBasicAdmComm()
-		ac.SetController(&fakeWindowController{})
+		ac.SetControllerForTest(&fakeWindowController{})
 		if _, err := ac.MatterInvoke(ctx, admCommCmdOpenBasicWindow, fields); specserver.StatusOf(err) != im.StatusInvalidCommand {
 			t.Errorf("%s: %v, want InvalidCommand", name, err)
 		}

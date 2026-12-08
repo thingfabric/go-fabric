@@ -11,11 +11,12 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut: a fail-safe that
@@ -29,13 +30,13 @@ import (
 // the reverted fabric's keys and group table loaded in the group state.
 func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	st := newFakeStore()
 	mgr, err := groups.NewManager(st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(st, core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,17 +68,17 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	idx := resp.(core.NOCResponse).FabricIndex
 
 	// The controller provisions a group before CommissioningComplete.
-	gkm, err := core.NewGroupKeyManagement(st, core.GroupKeyMgmtConfig{Groups: mgr})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fctx := im.WithFabricFilter(ctx, true, idx)
+	fctx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
 	if _, err := gkm.MatterInvoke(fctx, 0x00, keySetWrite(core.GroupKeySetStruct{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if err := gkm.MatterWrite(fctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 0x10}}); err != nil {
+	if _, err := gkm.MatterWrite(fctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 0x10}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := mgr.AddEndpointForGroup(ctx, idx, 1, 3, ""); err != nil {

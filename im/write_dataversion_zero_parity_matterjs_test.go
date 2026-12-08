@@ -7,26 +7,30 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
 // versionedRecorder answers every read with Success, records every write
 // and reports version as the cluster's current DataVersion.
 type versionedRecorder struct {
+	testCapabilities
+
 	version uint32
 	written int
 }
 
-func (d *versionedRecorder) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
+func (d *versionedRecorder) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: StatusSuccess, DataVersion: datatype.DataVersion(d.version), HasDataVersion: true}}
 }
 
-func (d *versionedRecorder) Write(_ context.Context, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
+func (d *versionedRecorder) Write(_ context.Context, subject contract.Subject, p ConcreteAttributePath, _ AttributeValue) []WriteResult {
 	d.written++
 	return []WriteResult{{Path: p, Status: StatusSuccess}}
 }
 
-func (d *versionedRecorder) Invoke(context.Context, ConcreteCommandPath, any) InvokeResult {
+func (d *versionedRecorder) Invoke(context.Context, contract.Subject, ConcreteCommandPath, any) InvokeResult {
 	return InvokeResult{}
 }
 
@@ -58,7 +62,7 @@ func TestWriteParity_DataVersionZeroIsCompared(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := &versionedRecorder{version: c.current}
-			wr := HandleWriteRequest(unchecked(), d, WriteRequest{Writes: []AttributeWrite{{
+			wr := HandleWriteRequest(unchecked(), d, contract.SubjectOf(unchecked()), WriteRequest{Writes: []AttributeWrite{{
 				Path: path, Value: AttributeValue{Value: "x"}, DataVersion: datatype.DataVersion(c.named), HasDataVersion: true,
 			}}})
 			if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != c.want {

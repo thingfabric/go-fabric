@@ -175,7 +175,7 @@ var ErrInvalidInState error = statusError{im.StatusInvalidInState, "fan: not in 
 
 // Server implements [contract.ClusterServer] for FanControl.
 type Server struct {
-	embedded cluster.DataVersionTracker
+	embedded contract.DataVersionTracker
 	src      source
 	cfg      Config
 	inst     *specserver.Elements
@@ -191,20 +191,18 @@ type Server struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterDataVersion     = (*Server)(nil)
-	_ contract.ClusterAttributeLister = (*Server)(nil)
-	_ contract.ClusterCommandLister   = (*Server)(nil)
-	_ contract.EventReceiver          = (*Server)(nil)
-	_ specserver.AttributeSetter      = (*Server)(nil)
-	_ specserver.CommandRegistrar     = (*Server)(nil)
-	_ specserver.EventEmitting        = (*Server)(nil)
-	_ specserver.BeforeWriteSetter    = (*Server)(nil)
+	_ contract.ClusterServer       = (*Server)(nil)
+	_ contract.ClusterDataVersion  = (*Server)(nil)
+	_ contract.EventReceiver       = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// NewServer validates cfg against the cluster's conformance and
+// New validates cfg against the cluster's conformance and
 // constraints and returns the server.
-func NewServer(cfg Config) (*Server, error) {
+func New(cfg Config) (*Server, error) {
 	if cfg.Source == nil {
 		return nil, ErrNoSource
 	}
@@ -241,42 +239,22 @@ func NewServer(cfg Config) (*Server, error) {
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return fandef.Revision }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
+func (s *Server) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
 func (s *Server) has(f fandef.Feature) bool { return s.cfg.Features&f != 0 }
 
-// MatterClusterID returns 0x0202.
-func (*Server) MatterClusterID() datatype.ClusterID { return fandef.ClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
-// MatterAttributes implements [contract.ClusterAttributeLister]: the four
-// mandatory attributes and those of each advertised feature, in id order.
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists the served attributes that move; the fixed ones
-// (FanModeSequence, SpeedMax, RockSupport, WindSupport — quality F) are
-// left out.
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister]; Step
-// answers with a status.
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// every writable attribute is "RW VO".
-func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns 0x0202.
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = fandef.ClusterID
+	return d
 }
 
 // MatterRead resolves an attribute. Host values are held to the
@@ -287,7 +265,7 @@ func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 // does not admit (a value outside the enum, Auto without the Auto
 // feature) is logged and the last admitted one served instead — Off and
 // Forward before the host reported one (R2-P6-wire-1564).
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -318,7 +296,7 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return uint8(s.cfg.WindSupport), true
 	case fandef.AttrWindSetting:
 		return uint8(st.WindSetting & s.cfg.WindSupport), true
-	default: // AttrAirflowDirection, the last one MatterAttributes can list
+	default: // AttrAirflowDirection, the last one description Attributes can list
 		return s.admitted(fandef.AttrAirflowDirection, uint8(st.AirflowDirection), &s.airflow), true
 	}
 }
@@ -356,33 +334,8 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // reaches no setter and leaves the DataVersion, as a null PercentSetting
 // or SpeedSetting does; any other value reaches the host's setter and
 // advances it once ([Server.MatterWriteChanged]).
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite], changed when it reached the host's
-// setter. The written value, checked and resolved, is compared with the
-// one the host's state holds before the host is called: an equal value
-// reaches no setter and answers unchanged; a different one is applied and
-// answers changed, advancing the server's own version once, whatever the
-// host's state reads when the setter returns — a host that applies a
-// write later is judged by what was written, and a host's own change
-// around the write is never undone by a write that answers unchanged. A
-// host's setter is therefore called only for a value that differs from
-// what its state read. matter.js notes a change, and runs a reactor, only
-// for a value that differs from the held one
-// (packages/node/src/behavior/state/managed/Datasource.ts:1476-1492 at
-// db021da0, #noteIfChanged); its FanControlServer adds no behaviour to a
-// write (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	changed, err := s.MatterWriteCommit(ctx, attrID, value)
-	return len(changed) > 0, err
-}
-
-// MatterWriteCommit implements [contract.ChangeNamingWriter]: the write of
-// [Server.MatterWriteChanged], and the attributes it changed — the written
+//
+// It names the attributes it changed — the written
 // one when it reached the host, and each sibling the coupling rules hand
 // the host with it (PercentSetting, SpeedSetting, FanMode) whose value
 // differs from the one the host's state held before the write; none for
@@ -392,7 +345,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.Attribu
 // :1456-1457, the list handed on at :1319, at db021da0); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
 // F-db021da0-57).
-func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	before := s.src.FanState()
 	var (
 		set    settings
@@ -482,7 +435,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		if err := veto(); err != nil {
 			return settings{}, false, err
 		}
-		setter, _ := s.src.(airflowSetter) // guaranteed by NewServer
+		setter, _ := s.src.(airflowSetter) // guaranteed by New
 		if err := setter.SetAirflowDirection(ctx, dir); err != nil {
 			return settings{}, false, fmt.Errorf("fan: AirflowDirection write: %w", err)
 		}
@@ -644,7 +597,7 @@ func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, v
 	if err := veto(); err != nil {
 		return false, err
 	}
-	setter, _ := s.src.(rockSetter) // guaranteed by NewServer
+	setter, _ := s.src.(rockSetter) // guaranteed by New
 	if err := setter.SetRockSetting(ctx, rock); err != nil {
 		return false, fmt.Errorf("fan: RockSetting write: %w", err)
 	}
@@ -662,7 +615,7 @@ func (s *Server) writeWindSetting(ctx context.Context, wind fandef.WindBitmap, v
 	if err := veto(); err != nil {
 		return false, err
 	}
-	setter, _ := s.src.(windSetter) // guaranteed by NewServer
+	setter, _ := s.src.(windSetter) // guaranteed by New
 	if err := setter.SetWindSetting(ctx, wind); err != nil {
 		return false, fmt.Errorf("fan: WindSetting write: %w", err)
 	}
@@ -851,7 +804,8 @@ func stepRequestFrom(fields any) (stepRequest, error) {
 // through it — and FanModeSequence, SpeedMax, RockSupport and WindSupport
 // are fixed by the [Config]. Each refuses with [specserver.ErrNotHeld]; an
 // empty map changes nothing.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := s.inst.CheckSet(id, values[id], s.peer); err != nil {

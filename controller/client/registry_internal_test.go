@@ -77,7 +77,7 @@ func newRegHarness(t *testing.T) *regHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.set, err = peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: h.fabric.Lookup, Resumption: &peer.MemoryResumptionStore{}, Logger: slog.New(slog.DiscardHandler)})
+	h.set, err = peer.NewSet(peer.Context{Exchanges: mgr, Names: names, Fabrics: h.fabric.Lookup, Resumption: &handshake.MemoryResumptionStore{}, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func (h *regHarness) seed(t *testing.T, id string, rec Record, s settings) {
 
 func commissionedRecord(nodeID datatype.NodeID) Record {
 	return Record{
-		PeerAddress:       &handshake.PeerAddress{FabricIndex: 1, NodeID: nodeID},
+		PeerAddress:       &exchange.PeerAddress{FabricIndex: 1, NodeID: nodeID},
 		Addresses:         []NetworkAddress{{IP: netip.MustParseAddr("fd00::10"), Port: 5540}},
 		DiscoveredAt:      time.UnixMilli(1_800_000_000_000),
 		CommissionedAt:    time.UnixMilli(1_800_000_001_000),
@@ -217,10 +217,10 @@ func TestRegistryRestore(t *testing.T) {
 	if !h.logs.has("matter.controller.client.registry.load_failed") {
 		t.Fatal("no load_failed")
 	}
-	addr := handshake.PeerAddress{FabricIndex: 1, NodeID: 0x10}
+	addr := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x10}
 	p := h.set.Get(addr)
 	n := r.Get("peer1")
-	if p == nil || n.peer() != p || r.GetByAddress(addr) != n || r.GetByAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 1}) != nil {
+	if p == nil || n.peer() != p || r.GetByAddress(addr) != n || r.GetByAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 1}) != nil {
 		t.Fatal("peer1 is not bound to its peer")
 	}
 	d := p.Descriptor()
@@ -237,20 +237,20 @@ func TestRegistryRestore(t *testing.T) {
 		t.Fatalf("an unbound node read: %v", err)
 	}
 	// ForAddress allocates past peer12.
-	n13, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
+	n13, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, "")
 	if err != nil || n13.ID() != "peer13" || !n13.IsCommissioned() || n13.peer() == nil || n13.Record().DiscoveredAt.IsZero() {
 		t.Fatalf("ForAddress %v %v", n13, err)
 	}
-	if again, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil || again != n13 {
+	if again, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x20}, ""); err != nil || again != n13 {
 		t.Fatal("ForAddress created a second node")
 	}
-	if _, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 4, NodeID: 0x20}, ""); !errors.Is(err, ErrForeignFabric) {
+	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 4, NodeID: 0x20}, ""); !errors.Is(err, ErrForeignFabric) {
 		t.Fatalf("a foreign fabric: %v", err)
 	}
-	if _, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x21}, "kitchen"); !errors.Is(err, ErrConfig) {
+	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x21}, "kitchen"); !errors.Is(err, ErrConfig) {
 		t.Fatalf("a taken id: %v", err)
 	}
-	if own, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x22}, "hall"); err != nil || own.ID() != "hall" {
+	if own, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x22}, "hall"); err != nil || own.ID() != "hall" {
 		t.Fatalf("an own id: %v", err)
 	}
 	// A restored record keeps its discovery time; a new node takes now.
@@ -304,7 +304,7 @@ func TestRegistryAutoStart(t *testing.T) {
 	if err := r.Start(t.Context()); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Start after Close: %v", err)
 	}
-	if _, err := r.ForAddress(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x30}, ""); !errors.Is(err, ErrClosed) {
+	if _, err := r.ForAddress(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x30}, ""); !errors.Is(err, ErrClosed) {
 		t.Fatalf("ForAddress after Close: %v", err)
 	}
 	// The store keeps the nodes across Close.
@@ -322,7 +322,7 @@ func TestRegistryErase(t *testing.T) {
 	h.seed(t, "peer2", Record{}, settings{})
 	r := h.registry(t, nil)
 	r.Erase(t.Context())
-	if r.Size() != 0 || h.set.Get(handshake.PeerAddress{FabricIndex: 1, NodeID: 0x10}) != nil {
+	if r.Size() != 0 || h.set.Get(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x10}) != nil {
 		t.Fatal("Erase left nodes")
 	}
 	if ids, _ := h.store.NodeIDs(); len(ids) != 0 {

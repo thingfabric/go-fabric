@@ -38,13 +38,13 @@ func TestWaterHeaterManagementOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			req := whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 600, OneShot: typedPtr(true)}}
-			if _, err := srv.MatterInvoke(context.Background(), whm.CmdBoost, req); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, req); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), whm.AttrBoostState, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.AttrBoostState, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only BoostState succeeded")
 			}
 		}},
@@ -85,7 +85,7 @@ func TestCommodityTariffOrigins(t *testing.T) {
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), ct.AttrTariffUnit, uint8(1)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.AttrTariffUnit, uint8(1)); err == nil {
 				tb.Fatal("a write of the read-only TariffUnit succeeded")
 			}
 		}},
@@ -116,13 +116,13 @@ func TestDeviceEnergyManagementOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "command", Want: contract.OriginCommand, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			req := dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
-			if _, err := srv.MatterInvoke(context.Background(), dem.CmdPowerAdjustRequest, req); err != nil {
+			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dem.CmdPowerAdjustRequest, req); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := srv.MatterWrite(context.Background(), dem.AttrEsaState, uint8(0)); err == nil {
+			if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), dem.AttrEsaState, uint8(0)); err == nil {
 				tb.Fatal("a write of the read-only EsaState succeeded")
 			}
 		}},
@@ -179,7 +179,7 @@ func TestEvseOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "controller write", Want: contract.OriginControllerWrite, Attributes: []datatype.AttributeID{evse.AttrUserMaximumChargeCurrent, evse.AttrMaximumChargeCurrent}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginControllerWrite)
-			if err := srv.MatterWrite(ctx, evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {
+			if _, err := srv.MatterWrite(ctx, evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {
 				tb.Fatal(err)
 			}
 		}},

@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // holdFixture is the "holdUnknownSignals" fixture (:712-822): a requestor
@@ -331,7 +332,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 		f := newHoldFixture(t)
 		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
-		f.r.MatterQuiesce()
+		_ = f.r.MatterClose(context.Background())
 		wantStatus(t, settled(t, out), im.StatusNotFound)
 		if want := []refusal{{wrdef.Signal("offer"), sessionID, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(f.rec.refused(), want) {
 			t.Fatalf("refusals %+v, want %+v", f.rec.refused(), want)
@@ -340,13 +341,13 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 	t.Run("does not hold signals with a hold taken before the node went offline", func(t *testing.T) { // :990
 		f := newHoldFixture(t)
 		release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
-		f.r.MatterQuiesce()
+		_ = f.r.MatterClose(context.Background())
 		wantStatus(t, settled(t, f.offer(sessionID)), im.StatusNotFound)
 		release() // a hold the quiesce ended is released without effect
 	})
 	t.Run("holds signals again after the node comes back online", func(t *testing.T) { // :1000
 		f := newHoldFixture(t)
-		f.r.MatterQuiesce()
+		_ = f.r.MatterClose(context.Background())
 		f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 		out := f.held(t, sessionID)
 		f.register(t, sessionID)
@@ -471,7 +472,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		// One change registers 8 and removes 7, as the other transaction
 		// of :1258-1260 does.
 		go func() {
-			_ = r.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
+			_ = r.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()
 		wait(t, entered)
 		ended := goEnd(r, 7)

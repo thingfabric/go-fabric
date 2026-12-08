@@ -21,8 +21,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -33,19 +35,24 @@ type plainServerW2B2b struct {
 	reportable []datatype.AttributeID
 }
 
-func (s plainServerW2B2b) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
-
-func (plainServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (plainServerW2B2b) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	return uint8(1), attrID == 0
 }
 
-func (plainServerW2B2b) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (plainServerW2B2b) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (plainServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (s plainServerW2B2b) MatterReportable() []datatype.AttributeID { return s.reportable }
+// MatterDescribe implements [contract.ClusterServer].
+func (s plainServerW2B2b) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(datatype.ClusterID(s.id), s.reportable...)
+	d.Reportable = s.reportable
+	return d
+}
 
 // registrationsW2B2b counts the live OnMatterValueChanged and
 // OnAttributeChange registrations made on it.
@@ -111,7 +118,7 @@ func (unknownMeasurementW2B2b) MatterMeasurementClass() contract.MeasurementClas
 // assembleW2B2b assembles one bridged endpoint per source.
 func assembleW2B2b(t *testing.T, sources ...contract.EndpointSource) *endpoint.Topology {
 	t.Helper()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 	if err != nil {
 		t.Fatalf("endpoint.New: %v", err)
 	}

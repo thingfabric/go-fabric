@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // typedEcoDir is a directory with one device.
@@ -33,10 +34,10 @@ func (typedEcoDir) EcosystemLocations(context.Context) []ecodef.EcosystemLocatio
 // a handler and an event are refused (the cluster has neither).
 func TestTypedEcosystemInformationServer(t *testing.T) {
 	t.Parallel()
-	e := core.NewEcosystemInformation(typedEcoDir{})
+	e := mustNew(core.NewEcosystemInformation(core.EcosystemInformationConfig{Directory: typedEcoDir{}}))
 	s := ecodef.Wrap(e)
 
-	if err := e.SetAttributes(map[datatype.AttributeID]any{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := e.SetAttributes(specbase.Values{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set DeviceDirectory: %v, want ErrNotHeld", err)
 	}
 	if err := s.Set(ecodef.Patch{}); err != nil {

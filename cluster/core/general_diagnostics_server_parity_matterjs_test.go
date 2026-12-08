@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -35,7 +37,7 @@ const gdSupportedTrigger = uint64(0x1234)
 // a trigger handler that supports gdSupportedTrigger and records it.
 func gdDevice(t *testing.T, key []byte) (g *core.GeneralDiagnostics, triggered *[]uint64) {
 	t.Helper()
-	g = core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 	triggered = &[]uint64{}
 	if key != nil {
 		if err := g.EnableTestEventTriggers(key, func(_ context.Context, trigger uint64) error {
@@ -65,13 +67,13 @@ func gdStatus(t *testing.T, err error) im.StatusCode {
 
 func gdTrigger(t *testing.T, g *core.GeneralDiagnostics, key []byte, trigger uint64) im.StatusCode {
 	t.Helper()
-	_, err := g.MatterInvoke(context.Background(), 0x00, gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
+	_, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, gendiagdef.TestEventTriggerRequest{EnableKey: key, EventTrigger: trigger})
 	return gdStatus(t, err)
 }
 
 func gdPayload(t *testing.T, g *core.GeneralDiagnostics, key []byte, count uint16, value uint8) (status im.StatusCode, payload []byte) {
 	t.Helper()
-	resp, err := g.MatterInvoke(context.Background(), 0x03, map[uint8]any{0: key, 1: uint64(value), 2: uint64(count)})
+	resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x03, map[uint8]any{0: key, 1: uint64(value), 2: uint64(count)})
 	if err != nil {
 		return gdStatus(t, err), nil
 	}
@@ -80,7 +82,7 @@ func gdPayload(t *testing.T, g *core.GeneralDiagnostics, key []byte, count uint1
 
 func gdEnabled(t *testing.T, g *core.GeneralDiagnostics) bool {
 	t.Helper()
-	v, ok := g.MatterRead(0x0008)
+	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008)
 	if !ok {
 		t.Fatal("TestEventTriggersEnabled is not served")
 	}
@@ -162,7 +164,7 @@ func TestGeneralDiagnosticsServerTestEventTrigger(t *testing.T) {
 
 	t.Run("answers INVALID_COMMAND to any trigger on the default implementation", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 		if err := g.EnableTestEventTriggers(gdEnableKey, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +201,7 @@ func TestGeneralDiagnosticsServerTestEventTriggersEnabled(t *testing.T) {
 
 	t.Run("is true when only a non-zero key is configured", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 		if err := g.EnableTestEventTriggers(gdEnableKey, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -210,7 +212,7 @@ func TestGeneralDiagnosticsServerTestEventTriggersEnabled(t *testing.T) {
 
 	t.Run("refuses to start with a non-zero key that is not 16 bytes", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 		for _, key := range [][]byte{gdEnableKey[:8], append(bytes.Clone(gdEnableKey), 1)} {
 			if err := g.EnableTestEventTriggers(key, nil); err == nil {
 				t.Errorf("a %d-byte key was configured", len(key))
@@ -223,7 +225,7 @@ func TestGeneralDiagnosticsServerTestEventTriggersEnabled(t *testing.T) {
 
 	t.Run("starts with the all-zero key of another length", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
 		if err := g.EnableTestEventTriggers(make([]byte, 8), nil); err != nil {
 			t.Fatalf("an all-zero 8-byte key: %v", err)
 		}
@@ -305,10 +307,10 @@ func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T)
 		count uint16
 		want  im.StatusCode
 	}{
-		{"UDP exchange, response fits", im.WithMaxPayloadSize(context.Background(), udp), 1120, im.StatusSuccess},
-		{"UDP exchange, payload alone fills the message", im.WithMaxPayloadSize(context.Background(), udp), udp, im.StatusResourceExhausted},
-		{"UDP exchange, Count 2048", im.WithMaxPayloadSize(context.Background(), udp), 2048, im.StatusResourceExhausted},
-		{"TCP exchange, Count 2048", im.WithMaxPayloadSize(context.Background(), tcp), 2048, im.StatusSuccess},
+		{"UDP exchange, response fits", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), 1120, im.StatusSuccess},
+		{"UDP exchange, payload alone fills the message", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), udp, im.StatusResourceExhausted},
+		{"UDP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: udp}), 2048, im.StatusResourceExhausted},
+		{"TCP exchange, Count 2048", contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, MaxPayload: tcp}), 2048, im.StatusSuccess},
 		{"no stamp, at the module's bound", context.Background(), 1100, im.StatusSuccess},
 		{"no stamp, above the module's bound", context.Background(), 1101, im.StatusResourceExhausted},
 	} {
@@ -327,7 +329,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Parallel()
 	snapshot := func(t *testing.T, g *core.GeneralDiagnostics) core.TimeSnapshotResponse {
 		t.Helper()
-		resp, err := g.MatterInvoke(context.Background(), 0x01, nil)
+		resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x01, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -336,14 +338,14 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 
 	t.Run("answers a null PosixTimeMs without Time Synchronization", func(t *testing.T) {
 		t.Parallel()
-		if p := snapshot(t, core.NewGeneralDiagnostics(0)).PosixTimeMs; p != nil {
+		if p := snapshot(t, mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0}))).PosixTimeMs; p != nil {
 			t.Errorf("PosixTimeMs %d", *p)
 		}
 	})
 
 	t.Run("answers a null PosixTimeMs when UTCTime is null", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnostics(0)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0}))
 		g.SetUTCClock(func() (time.Time, bool) { return time.Time{}, false })
 		if p := snapshot(t, g).PosixTimeMs; p != nil {
 			t.Errorf("PosixTimeMs %d", *p)
@@ -352,7 +354,7 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 
 	t.Run("answers a PosixTimeMs when UTCTime is set", func(t *testing.T) {
 		t.Parallel()
-		g := core.NewGeneralDiagnostics(0)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0}))
 		utc := time.UnixMilli(1_700_000_000_123)
 		g.SetUTCClock(func() (time.Time, bool) { return utc, true })
 		if p := snapshot(t, g).PosixTimeMs; p == nil || *p != uint64(utc.UnixMilli()) {
@@ -363,12 +365,11 @@ func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Run("reports SystemTimeMs on the same base as UpTime when the host has been up far longer", func(t *testing.T) {
 		t.Parallel()
 		clk := clocktest.New(time.Unix(1_000_000, 0))
-		g := core.NewGeneralDiagnostics(0)
-		g.SetClock(clk)
+		g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: 0, Clock: clk}))
 		agree := func(what string) {
 			t.Helper()
 			sys := snapshot(t, g).SystemTimeMs
-			up, _ := g.MatterRead(0x0002)
+			up, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 			if d := int64(sys) - int64(up.(uint64))*1000; d < 0 || d >= 1000 {
 				t.Errorf("%s: SystemTimeMs %d, UpTime %d s", what, sys, up)
 			}

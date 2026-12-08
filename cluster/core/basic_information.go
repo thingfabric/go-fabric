@@ -116,7 +116,7 @@ type BasicInformation struct {
 	// subscribers see the change. Without
 	// the bump, controllers that cache via DataVersionFilter never
 	// re-read post-write.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 
 	// changes tells the bridge and the host of a NodeLabel or Location
 	// write, a controller's or the host's ([BasicInformation.SetNodeLabel]),
@@ -188,10 +188,10 @@ const (
 // unknown attribute.
 var errBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BasicInformation unknown / read-only attribute")
 
-// Config carries the bridge's static identity. The fields map 1:1 to
+// BasicInformationConfig carries the bridge's static identity. The fields map 1:1 to
 // the Matter BasicInformation attributes; non-empty values pass
 // through to the cluster as-is.
-type Config struct {
+type BasicInformationConfig struct {
 	DataModelRevision uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
 	VendorName        string
 	VendorID          datatype.VendorID
@@ -231,17 +231,17 @@ type Config struct {
 // NewBasicInformation constructs the cluster from cfg. Returns an
 // error when the mandatory fields (VendorID, ProductID) are missing or
 // zero-valued; an empty NodeLabel is the ProductName.
-func NewBasicInformation(cfg Config) (*BasicInformation, error) {
+func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) {
 	// VendorID must be a valid device identity: non-zero and within the
 	// CSA-assignable range. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:32
 	// (`vendorId === 0 || vendorId > 0xfff4` → ImplementationError); 0xFFF5-0xFFFF
 	// are reserved test/anchor IDs that are not valid product identities.
 	if cfg.VendorID == 0 || cfg.VendorID > 0xFFF4 {
-		return nil, fmt.Errorf("core: BasicInformation Config.VendorID 0x%04X is not a valid device identity; it must be in 0x0001-0xFFF4", cfg.VendorID)
+		return nil, fmt.Errorf("core: BasicInformationConfig.VendorID 0x%04X is not a valid device identity; it must be in 0x0001-0xFFF4", cfg.VendorID)
 	}
 	if cfg.ProductID == 0 {
-		return nil, errors.New("core: BasicInformation Config.ProductID must be non-zero")
+		return nil, errors.New("core: BasicInformationConfig.ProductID must be non-zero")
 	}
 	// A pinned UniqueID goes on the wire verbatim, so it has to satisfy
 	// the attribute's own constraint: Matter §11.1.5.13 caps UniqueID at
@@ -250,7 +250,7 @@ func NewBasicInformation(cfg Config) (*BasicInformation, error) {
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:42-44,
 	// and so does validateBasicInfoAttributes below.)
 	if len(cfg.UniqueID) > 32 {
-		return nil, fmt.Errorf("core: BasicInformation Config.UniqueID exceeds 32 utf-8 bytes (got %d)", len(cfg.UniqueID))
+		return nil, fmt.Errorf("core: BasicInformationConfig.UniqueID exceeds 32 utf-8 bytes (got %d)", len(cfg.UniqueID))
 	}
 	loc := cfg.Location
 	if loc == "" {
@@ -483,7 +483,7 @@ func SoftwareVersionFromString(version string) uint32 {
 // configurations caught at construction time. All checks are defensive and
 // advisory — none block construction, and each has a printable fallback, so
 // they log at debug rather than warn to avoid operational noise.
-func validateBasicInfoAttributes(cfg Config, log *slog.Logger) {
+func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 	if cfg.UniqueID != "" && cfg.UniqueID == cfg.SerialNumber {
 		log.Debug("matter.basic_information.validate",
 			slog.String("field", "UniqueID/SerialNumber"),
@@ -575,27 +575,15 @@ const capabilityMinimaRev6Default uint16 = 20
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*BasicInformation)(nil)
-	_ contract.ConfigurationVersionServer     = (*BasicInformation)(nil)
-	_ contract.ClusterEventLister             = (*BasicInformation)(nil)
-	_ contract.EventReceiver                  = (*BasicInformation)(nil)
-	_ contract.ClusterDataVersion             = (*BasicInformation)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*BasicInformation)(nil)
-	_ contract.AttributeChangeNotifier        = (*BasicInformation)(nil)
+	_ contract.ClusterServer              = (*BasicInformation)(nil)
+	_ contract.ConfigurationVersionServer = (*BasicInformation)(nil)
+	_ contract.EventReceiver              = (*BasicInformation)(nil)
+	_ contract.ClusterDataVersion         = (*BasicInformation)(nil)
+	_ contract.AttributeChangeNotifier    = (*BasicInformation)(nil)
 )
 
-// MatterClusterID implements [contract.ClusterServer].
-func (b *BasicInformation) MatterClusterID() datatype.ClusterID { return basicInfoClusterID }
-
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// the definition's — NodeLabel and LocalConfigDisabled "RW VM" (Manage),
-// Location "RW VA" (Administer).
-func (b *BasicInformation) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return b.inst().MinWritePrivilege(attrID)
-}
-
 // MatterRead implements [contract.ClusterServer].
-func (b *BasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	switch attrID {
@@ -690,7 +678,7 @@ func (b *BasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) {
 		return b.maxPathsPerInvoke, true
 	case basicInfoAttrConfigurationVersion:
 		return b.configurationVersion, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return b.inst().ReadGlobal(attrID)
 	}
 	return nil, false
@@ -736,36 +724,10 @@ func (b *BasicInformation) uniqueID() string {
 	return DeriveUniqueID(b.vendorID, b.productID, b.identityLabel, b.serialNumber)
 }
 
-// MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
-// attributes are read-only, and LocalConfigDisabled is not served (the
-// bridge has no local configuration UI; matter.js's bridge sample leaves
-// the optional attribute off the root as well, BasicInformationServer.ts
-// sets no default for it) — a write answers UNSUPPORTED_ATTRIBUTE through
-// the fall-through below, as the dispatcher answers it for an unlisted
-// attribute before this method runs (review 2026-11 W3-clucore-10: the
-// arm that accepted and discarded the value was unreachable).
-//
-// A write that moves the value is stored through the persistence hook,
-// then served with its DataVersion advanced, and then reported to
-// [BasicInformation.OnAttributeChange] with the origin the context
-// carries (contract.OriginFrom): the dispatcher's OriginControllerWrite,
-// or [BasicInformation.SetNodeLabel]'s OriginHostSet; an unchanged value
-// and a store failure commit nothing (commitLabel). Mirrors matter.js's
-// one commit path for a controller's write and a host's set of the
-// behavior state, Datasource.ts at db021da0: #computePostCommitChanges
-// (:1427-1466) collects the changed store fields (:1446-1454) and calls
-// advanceVersion (:1456-1466), commit1 (:1232, store.set :1261) writes
-// the store fields, and postCommit (:1286) emits the change events.
-func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := b.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [BasicInformation.MatterWrite], changed when it committed a new
+// writeChanged applies the write, changed when it committed a new
 // NodeLabel or Location ([BasicInformation.commitLabel], whose comparison
 // advances the server's own version).
-func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	switch attrID {
 	case basicInfoAttrNodeLabel:
 		if err := b.checkLabelWrite(attrID, value); err != nil {
@@ -790,6 +752,36 @@ func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID dataty
 	// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
 	_, err := b.inst().ValidateWrite(attrID, value, nil)
 	return false, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), status: err}
+}
+
+// MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
+// attributes are read-only, and LocalConfigDisabled is not served (the
+// bridge has no local configuration UI; matter.js's bridge sample leaves
+// the optional attribute off the root as well, BasicInformationServer.ts
+// sets no default for it) — a write answers UNSUPPORTED_ATTRIBUTE through
+// the fall-through below, as the dispatcher answers it for an unlisted
+// attribute before this method runs (review 2026-11 W3-clucore-10: the
+// arm that accepted and discarded the value was unreachable).
+//
+// A write that moves the value is stored through the persistence hook,
+// then served with its DataVersion advanced, and then reported to
+// [BasicInformation.OnAttributeChange] with the origin the context
+// carries (contract.OriginFrom): the dispatcher's OriginControllerWrite,
+// or [BasicInformation.SetNodeLabel]'s OriginHostSet; an unchanged value
+// and a store failure commit nothing (commitLabel). Mirrors matter.js's
+// one commit path for a controller's write and a host's set of the
+// behavior state, Datasource.ts at db021da0: #computePostCommitChanges
+// (:1427-1466) collects the changed store fields (:1446-1454) and calls
+// advanceVersion (:1456-1466), commit1 (:1232, store.set :1261) writes
+// the store fields, and postCommit (:1286) emits the change events.
+//
+// It names the written attribute when [BasicInformation.writeChanged] reports a change.
+func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := b.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // commitLabel sets NodeLabel or Location to s. An unchanged value commits
@@ -874,27 +866,6 @@ func (b *BasicInformation) MatterInvoke(_ context.Context, cmdID datatype.Comman
 	return nil, im.UnsupportedCommandf("core: BasicInformation has no commands (got 0x%02X)", cmdID)
 }
 
-// MatterReportable lists the subscribe-able attributes.
-func (b *BasicInformation) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
-		basicInfoAttrNodeLabel,
-		basicInfoAttrLocation,
-		basicInfoAttrReachable,
-	}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister]
-// so wildcard subscribe / read enumerates the full attribute surface.
-// Apple Home builds its HAP service map from the post-CASE wildcard
-// subscribe — without VendorID / ProductID / NodeLabel / UniqueID
-// arriving in the initial-report stream Apple aborts at
-// HMMTRAccessoryPairingStep_BuildingHAPServicesAndCharacteristicsFromCHIP
-// with HAPErrorDomain Code 24. Globals (FeatureMap + ClusterRevision)
-// are merged in by the dispatcher.
-func (b *BasicInformation) MatterAttributes() []datatype.AttributeID {
-	return b.inst().MatterAttributes()
-}
-
 // SetNodeLabel is the host's write of NodeLabel at run time — a rename
 // that reaches controllers without a restart. It has a controller's write
 // semantics, through [BasicInformation.MatterWrite]: the value is held to
@@ -914,7 +885,8 @@ func (b *BasicInformation) MatterAttributes() []datatype.AttributeID {
 // [BasicInformation.RestoreNodeLabel] is the boot-time restore and stays
 // distinct: it neither persists nor reports.
 func (b *BasicInformation) SetNodeLabel(ctx context.Context, label string) error {
-	return b.MatterWrite(contract.WithOrigin(ctx, contract.OriginHostSet), basicInfoAttrNodeLabel, label)
+	_, err := b.MatterWrite(contract.WithOrigin(ctx, contract.OriginHostSet), basicInfoAttrNodeLabel, label)
+	return err
 }
 
 // RestoreNodeLabel is the boot-time restore of a persisted NodeLabel (a
@@ -1049,14 +1021,19 @@ func (b *BasicInformation) SetOnPersistentWrite(fn func(nodeLabel, location stri
 	b.mu.Unlock()
 }
 
-// MatterEvents implements [contract.ClusterEventLister] so the
-// dispatcher synthesises the global EventList (0xFFFA) attribute
-// correctly for this cluster.
-// ReachableChanged (0x0003) is always included because the Reachable
-// attribute is always exposed on Root BasicInformation and BDBI, and the
-// event's conformance is "Reachable" — present exactly when the attribute
-// is present.
-func (b *BasicInformation) MatterEvents() []datatype.EventID { return b.inst().MatterEvents() }
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's Reportable lists the subscribe-able attributes.
+func (b *BasicInformation) MatterDescribe() contract.ClusterDescription {
+	d := b.inst().MatterDescribe()
+	d.ID = basicInfoClusterID
+	d.Reportable = []datatype.AttributeID{
+		basicInfoAttrNodeLabel,
+		basicInfoAttrLocation,
+		basicInfoAttrReachable,
+	}
+	return d
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
 // NodeLabel or Location write, a controller's or the host's

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
@@ -110,7 +111,7 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &fakeMeter{}
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,13 +127,13 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
 		}
-		var lister contract.ClusterEventLister
+		var listed []datatype.EventID
 		for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-			if srv.MatterClusterID() == electricalenergymeasurement.ClusterID {
-				lister, _ = srv.(contract.ClusterEventLister)
+			if srv.MatterDescribe().ID == electricalenergymeasurement.ClusterID {
+				listed = srv.MatterDescribe().Events
 			}
 		}
-		if lister == nil || !slices.Contains(lister.MatterEvents(), electricalenergymeasurement.EventCumulativeEnergyMeasured) {
+		if !slices.Contains(listed, electricalenergymeasurement.EventCumulativeEnergyMeasured) {
 			t.Fatal("the ElectricalEnergyMeasurement server does not list CumulativeEnergyMeasured")
 		}
 		events := func() int { return len(b.EventLog().Query(ep, electricalenergymeasurement.ClusterID, 0x00, 0)) }

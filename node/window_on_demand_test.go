@@ -22,7 +22,7 @@ import (
 func onDemandNode(t *testing.T, adv *mdns.Noop) (*node.Node, node.Config) {
 	t.Helper()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	cfg.Commissioning.WindowOnDemand = true
 	n := newNode(t, cfg)
 	if err := n.Start(context.Background()); err != nil {
@@ -109,7 +109,7 @@ func TestWindowOnDemandStaysClosed(t *testing.T) {
 		t.Parallel()
 		adv := mdns.NewNoop()
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-		cfg.Advertiser = adv
+		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		cfg.Commissioning.WindowOnDemand = true
 		n := newNode(t, cfg)
 		if err := n.Start(ctx); err != nil {
@@ -206,7 +206,7 @@ func TestSetupPayloadStatesTheFlow(t *testing.T) {
 func TestConfigRefusesUnknownFlowAndBadHints(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Path: "unused.db"}
+	cfg.Store = node.StorePath{Path: "unused.db"}
 	cfg.Commissioning.Flow = node.FlowCustom + 1
 	if err := cfg.Validate(); !errors.Is(err, node.ErrInvalidConfig) {
 		t.Errorf("Flow %d: %v, want ErrInvalidConfig", cfg.Commissioning.Flow, err)
@@ -228,7 +228,7 @@ func TestPairingHintsAdvertised(t *testing.T) {
 	t.Parallel()
 	adv := mdns.NewNoop()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.Advertiser = adv
+	cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 	cfg.Commissioning.PairingHints = mdns.PairingHintPowerCycleUntilIndication | mdns.PairingHintPressSetupButtonNumberOfTimes
 	cfg.Commissioning.PairingInstruction = "5"
 	n := newNode(t, cfg)

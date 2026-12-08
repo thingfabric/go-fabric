@@ -25,7 +25,7 @@ func TestRemoveKeepsItsReservationWhenThePriorReadFailsP8G(t *testing.T) {
 	eps := epmem.New()
 	creds := &failingReadA9{Port: memstore.New(), fail: "endpoint_number_reserved.owner"}
 	cfg := minimalConfig(nil)
-	cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+	cfg.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	n := newNode(t, cfg)
 	agg := n.Aggregator()
 	if err := agg.Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {

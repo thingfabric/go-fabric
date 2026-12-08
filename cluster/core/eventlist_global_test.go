@@ -4,10 +4,11 @@
 package core_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -21,7 +22,7 @@ import (
 // it from every synthesised AttributeList and every wildcard expansion
 // (endpoint/dispatcher.go, synthesizeGlobalRead / attributesFor). These three
 // servers answered it and named it in their AttributeList anyway — Groups
-// even named it in AttributeList while leaving it out of MatterAttributes,
+// even named it in AttributeList while leaving it out of the description's Attributes,
 // so a wildcard read did not return an attribute AttributeList promised.
 // Found by the chip-tool data-model sweep (internal/chiptool,
 // testDataModelSweep), which holds every AttributeList against what a
@@ -36,18 +37,18 @@ func TestCoreServersDoNotServeEventList(t *testing.T) {
 	for name, srv := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if v, ok := srv.MatterRead(cluster.AttrGlobalEventList); ok {
+			if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrEventList); ok {
 				t.Errorf("MatterRead(EventList) = %v, true; want unsupported", v)
 			}
-			list, ok := srv.MatterRead(cluster.AttrGlobalAttributeList)
+			list, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrAttributeList)
 			if !ok {
 				t.Fatal("AttributeList not served")
 			}
-			if ids, _ := list.([]datatype.AttributeID); slices.Contains(ids, cluster.AttrGlobalEventList) {
+			if ids, _ := list.([]datatype.AttributeID); slices.Contains(ids, spec.AttrEventList) {
 				t.Errorf("AttributeList %v names EventList", ids)
 			}
-			if lister, ok := srv.(contract.ClusterAttributeLister); ok && slices.Contains(lister.MatterAttributes(), cluster.AttrGlobalEventList) {
-				t.Errorf("MatterAttributes %v names EventList", lister.MatterAttributes())
+			if slices.Contains(srv.MatterDescribe().Attributes, spec.AttrEventList) {
+				t.Errorf("the description's Attributes %v name EventList", srv.MatterDescribe().Attributes)
 			}
 		})
 	}

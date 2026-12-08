@@ -41,7 +41,7 @@ const (
 	testNode     datatype.NodeID   = 0x1234
 )
 
-var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
+var testAddr = exchange.PeerAddress{FabricIndex: 1, NodeID: testNode}
 
 // fakeMDNS is an mDNS socket that sends nowhere; announce injects responses.
 type fakeMDNS struct{ out chan mdns.QueryResponse }
@@ -101,7 +101,7 @@ func startNode(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node, *n
 	d := site.AddDevice(fabrictest.Topology{Configure: func(c *node.Config) {
 		c.Network = node.Network{Listen: listen, PreferIPv4: listen == "127.0.0.1:0"}
 		if adv != nil {
-			c.Advertiser = adv
+			c.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
 		}
 		c.Commissioning.Passcode = nodePasscode
 		c.BasicInformation = node.BasicInformation{
@@ -162,7 +162,7 @@ func commissioned(t *testing.T, adv mdns.Advertiser, listen string) (*node.Node,
 type liveSet struct {
 	set    *peer.Set
 	mgr    *exchange.Manager
-	resume *peer.MemoryResumptionStore
+	resume *handshake.MemoryResumptionStore
 	names  *discovery.Names
 }
 
@@ -182,11 +182,11 @@ func newLiveSet(t *testing.T, names *discovery.Names, fabric handshake.Fabric, l
 		defer close(served)
 		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	ls := &liveSet{mgr: mgr, resume: &peer.MemoryResumptionStore{}, names: names}
+	ls := &liveSet{mgr: mgr, resume: &handshake.MemoryResumptionStore{}, names: names}
 	c := peer.Context{
 		Exchanges:  mgr,
 		Names:      names,
-		Fabrics:    func(a handshake.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
+		Fabrics:    func(a exchange.PeerAddress) (handshake.Fabric, bool) { return fabric, a.FabricIndex == 1 },
 		Resumption: ls.resume,
 		Logger:     slog.New(slog.DiscardHandler),
 	}

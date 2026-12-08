@@ -302,14 +302,11 @@ type ICDManagement struct {
 	changes cluster.AttributeChanges
 	// dataVersion is the cluster's DataVersion: a root server keeps its
 	// own and advances it before it reports a change.
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 }
 
 var (
 	_ contract.ClusterServer           = (*ICDManagement)(nil)
-	_ contract.ClusterAttributeLister  = (*ICDManagement)(nil)
-	_ contract.ClusterCommandLister    = (*ICDManagement)(nil)
-	_ contract.FabricScopedReader      = (*ICDManagement)(nil)
 	_ contract.AttributeChangeNotifier = (*ICDManagement)(nil)
 	_ contract.ClusterDataVersion      = (*ICDManagement)(nil)
 	_ contract.FabricScopedState       = (*ICDManagement)(nil)
@@ -930,30 +927,42 @@ func (s *ICDManagement) MatterHeldFabrics() []datatype.FabricIndex {
 	return out
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (s *ICDManagement) MatterClusterID() datatype.ClusterID { return icddef.ClusterID }
-
-// MatterRead implements [contract.ClusterServer]: a read without a request
-// behind it sees every fabric's registrations whole.
-func (s *ICDManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it, which sees
+// every fabric's registrations whole.
+func (s *ICDManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return s.read(attrID, func(icdClient) bool { return true })
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read lists the accessing fabric's registrations; an
 // unfiltered one lists every fabric's, whole — the dispatcher withholds
 // another fabric's fabric-sensitive fields from the request, as it scopes
 // every fabric-scoped attribute of the model. An entry holds no Key
 // ([icdClient.wire]).
-func (s *ICDManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+func (s *ICDManagement) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, request := subject.FabricView()
 	if attrID != icddef.AttrRegisteredClients || !request {
-		return s.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return s.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	if filtered {
 		return s.read(attrID, func(c icdClient) bool { return c.fabricIndex == fabric })
 	}
-	return s.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+	return s.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [ICDManagement.readScoped] for a reader its value depends on, and
+// [ICDManagement.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (s *ICDManagement) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := s.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return s.readPlain(attrID)
 }
 
 func (c icdClient) wire() icddef.MonitoringRegistrationStruct {
@@ -965,7 +974,7 @@ func (c icdClient) wire() icddef.MonitoringRegistrationStruct {
 
 func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) bool) (any, bool) {
 	switch attrID {
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst.ReadGlobal(attrID)
 	}
 	if !s.inst.Serves(attrID) {
@@ -1010,15 +1019,9 @@ func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) b
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only.
-func (s *ICDManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *ICDManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
-	return refusedWrite{sentinel: fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), status: err}
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *ICDManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	return nil, refusedWrite{sentinel: fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), status: err}
 }
 
 // MatterInvoke implements [contract.ClusterServer]: RegisterClient,
@@ -1055,7 +1058,7 @@ func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID datatype.Command
 // without one is refused, as matter.js's assertRemoteActor and
 // session.associatedFabric refuse it (IcdManagementServer.ts:554-555).
 func accessingFabric(ctx context.Context) (datatype.FabricIndex, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: ICDManagement command requires an accessing fabric")
 	}
@@ -1276,20 +1279,12 @@ func verificationKeyMatches(presented, stored []byte) bool {
 	return subtle.ConstantTimeCompare(presented, stored) == 1
 }
 
-// MatterReportable implements [contract.ClusterServer].
-func (s *ICDManagement) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *ICDManagement) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ICDManagement) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ICDManagement) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *ICDManagement) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = icddef.ClusterID
+	d.FilteredRead = true
+	return d
 }
 
 // notify advances the DataVersion and reports the attributes changed.

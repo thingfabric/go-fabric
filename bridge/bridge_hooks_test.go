@@ -11,6 +11,7 @@ package bridge_test
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -118,21 +120,37 @@ func TestBridge_CommissioningWindow_RoundTrip(t *testing.T) {
 	if b.CommissioningWindow() != nil {
 		t.Fatal("CommissioningWindow() should be nil before attach")
 	}
-	w := bridge.NewCommissioningWindow()
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
 	b.AttachCommissioningWindow(w)
 	if got := b.CommissioningWindow(); got != w {
 		t.Errorf("CommissioningWindow(): want %p, got %p", w, got)
 	}
 }
 
-func TestBridge_AttachCommissioningWindow_Nil_Detaches(t *testing.T) {
+// TestBridge_AttachCommissioningWindow_IsOnce (Fable W7 C6 H2'): the
+// window is attached once — the same window again is a no-op, another
+// window or nil is refused — and the first one stays.
+func TestBridge_AttachCommissioningWindow_IsOnce(t *testing.T) {
 	t.Parallel()
 	b := newTestBridge(t)
-	w := bridge.NewCommissioningWindow()
-	b.AttachCommissioningWindow(w)
-	b.AttachCommissioningWindow(nil)
-	if got := b.CommissioningWindow(); got != nil {
-		t.Errorf("after nil attach, CommissioningWindow should be nil, got %p", got)
+	if err := b.AttachCommissioningWindow(nil); !errors.Is(err, bridge.ErrNilCommissioningWindow) {
+		t.Fatalf("nil before any window: %v, want ErrNilCommissioningWindow", err)
+	}
+	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	if err := b.AttachCommissioningWindow(w); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AttachCommissioningWindow(w); err != nil {
+		t.Fatalf("the same window again: %v, want nil", err)
+	}
+	if err := b.AttachCommissioningWindow(bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})); !errors.Is(err, bridge.ErrCommissioningWindowAttached) {
+		t.Fatalf("another window: %v, want ErrCommissioningWindowAttached", err)
+	}
+	if err := b.AttachCommissioningWindow(nil); !errors.Is(err, bridge.ErrNilCommissioningWindow) {
+		t.Fatalf("nil: %v, want ErrNilCommissioningWindow", err)
+	}
+	if got := b.CommissioningWindow(); got != w {
+		t.Errorf("CommissioningWindow() = %p after the refused attaches, want the first %p", got, w)
 	}
 }
 
@@ -143,23 +161,23 @@ type fakeMatterClusterServer struct {
 	id datatype.ClusterID
 }
 
-func (f *fakeMatterClusterServer) MatterClusterID() datatype.ClusterID {
-	return f.id
-}
-
-func (f *fakeMatterClusterServer) MatterRead(_ datatype.AttributeID) (any, bool) {
+func (f *fakeMatterClusterServer) MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (f *fakeMatterClusterServer) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
-	return nil
+func (f *fakeMatterClusterServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
 }
 
 func (f *fakeMatterClusterServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
 
-func (f *fakeMatterClusterServer) MatterReportable() []datatype.AttributeID { return nil }
+// MatterDescribe implements [contract.ClusterServer].
+func (f *fakeMatterClusterServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(f.id)
+	return d
+}
 
 // fakeDescriptor adds SetPartsListProvider to satisfy PartsListProviderSetter.
 type fakeDescriptor struct {

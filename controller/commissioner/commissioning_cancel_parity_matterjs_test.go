@@ -29,7 +29,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
-	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
@@ -253,7 +253,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 		f, _ := newTestFlow(t, dev.handle)
 		// A finalization that does not observe the cancel (the callback's
 		// ctx is Go's, matter.js's gets none).
-		f.transition = func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) {
+		f.transition = func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) {
 			cancel(errCallerGaveUp)
 			return nil, nil
 		}
@@ -279,12 +279,12 @@ func TestCommissioningCancelParity(t *testing.T) {
 			return dev.handle(req)
 		})
 		var started atomic.Bool
-		opts := Options{FinalizeCommissioning: func(context.Context, handshake.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
+		opts := Options{FinalizeCommissioning: func(context.Context, exchange.PeerAddress, *discovery.Device, *sessionparams.Parameters) error {
 			started.Store(true)
 			return nil
 		}}
 		pase := f.interaction().Session()
-		f.transition = func(ctx context.Context, addr handshake.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
+		f.transition = func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error) {
 			return f.c.transitionToCase(ctx, pase, addr, concurrent, opts)
 		}
 		f.steps = []step{armStep(f), {18, 1, "Reconnect", f.reconnectWithDevice}}
@@ -328,7 +328,7 @@ func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 	dev := newCancelDevice()
 	dev.info.MaxCumulativeFailsafeSeconds = 100
 	f, clock := newTestFlow(t, dev.handle)
-	f.transition = func(context.Context, handshake.PeerAddress, bool) (*interaction.Interaction, error) {
+	f.transition = func(context.Context, exchange.PeerAddress, bool) (*interaction.Interaction, error) {
 		clock.Advance(101 * time.Second)
 		return nil, nil
 	}

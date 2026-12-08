@@ -4,7 +4,10 @@
 package boolcfg_test
 
 import (
+	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -18,14 +21,14 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := boolcfg.New(boolcfg.Config{
-		Features: def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
-		Optional: boolcfg.OptionalSensorFault | boolcfg.OptionalAlarmsEnabled, SupportedSensitivityLevels: 3,
+		Features:   def.FeatureSensitivityLevel | def.FeatureVisual | def.FeatureFaultEvents,
+		Attributes: []datatype.AttributeID{def.AttrSensorFault, def.AttrAlarmsEnabled}, SupportedSensitivityLevels: 3,
 		AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeVisual,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	level, _ := srv.MatterRead(def.AttrCurrentSensitivityLevel)
+	level, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrCurrentSensitivityLevel)
 	next := uint8(1)
 	if level == next {
 		next = 2

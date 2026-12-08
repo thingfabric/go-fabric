@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -22,7 +24,6 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -48,7 +49,7 @@ func providerEndpoint(t *testing.T, n *node.Node) *endpoint.Endpoint {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
-			if srv.MatterClusterID() == provdef.ClusterID {
+			if srv.MatterDescribe().ID == provdef.ClusterID {
 				return ep
 			}
 		}
@@ -97,11 +98,11 @@ func TestOTAProviderEndpoint(t *testing.T) {
 		t.Fatalf("endpoint %d device type 0x%04X parent %d", ep.ID, ep.DeviceType, ep.ParentEndpointID)
 	}
 	d := descriptorOf(t, ep)
-	dts, _ := d.MatterRead(0x0000)
+	dts, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000)
 	if got := dts.([]descdef.DeviceTypeStruct); len(got) != 1 || got[0].DeviceType != 0x0014 || got[0].Revision != 1 {
 		t.Fatalf("DeviceTypeList %+v", got)
 	}
-	servers, _ := d.MatterRead(0x0001)
+	servers, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if got := servers.([]datatype.ClusterID); !slices.Contains(got, 0x0029) || !slices.Contains(got, 0x001D) || slices.Contains(got, 0x0039) {
 		t.Fatalf("ServerList %v", got)
 	}
@@ -321,7 +322,7 @@ func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x55, nil)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x55})
 	ctx = mattercore.WithInvokeSessionID(ctx, 7)
 	resp, err := n.OTAProvider().QueryImage(ctx, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1,

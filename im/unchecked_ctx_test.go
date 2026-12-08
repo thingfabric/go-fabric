@@ -3,11 +3,17 @@
 
 package im
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/contract"
+)
 
 // unchecked is the context of a request the access check grants without
 // an ACL — a PASE session's implicit grant. The tests that exercise
 // decoding, dispatch and response shape run under it, since a dispatcher
 // without an [ACLChecker] no longer grants a request of any other session
 // (review II, R2-P6-sec-0560).
-func unchecked() context.Context { return WithAuthModePASE(context.Background()) }
+func unchecked() context.Context {
+	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
+}

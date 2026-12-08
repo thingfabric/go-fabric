@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
@@ -189,20 +190,15 @@ type pendingSceneApply struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
-	_ contract.ChangeReportingWriter          = (*Server)(nil)
-	_ contract.ClusterAttributeLister         = (*Server)(nil)
-	_ contract.ClusterCommandLister           = (*Server)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*Server)(nil)
-	_ contract.AttributeChangeNotifier        = (*Server)(nil)
-	_ contract.ClusterQuiescer                = (*Server)(nil)
-	_ contract.EventReceiver                  = (*Server)(nil)
-	_ specserver.AttributeSetter              = (*Server)(nil)
-	_ specserver.CommandRegistrar             = (*Server)(nil)
-	_ specserver.EventEmitting                = (*Server)(nil)
-	_ specserver.BeforeWriteSetter            = (*Server)(nil)
+	_ contract.ClusterServer           = (*Server)(nil)
+	_ contract.ClusterDataVersion      = (*Server)(nil)
+	_ contract.AttributeChangeNotifier = (*Server)(nil)
+	_ contract.Lifecycle               = (*Server)(nil)
+	_ contract.EventReceiver           = (*Server)(nil)
+	_ specserver.AttributeSetter       = (*Server)(nil)
+	_ specserver.CommandRegistrar      = (*Server)(nil)
+	_ specserver.EventEmitting         = (*Server)(nil)
+	_ specserver.BeforeWriteSetter     = (*Server)(nil)
 )
 
 // New builds an OnOff server. With LT, StartUpOnOff is applied to OnOff
@@ -233,7 +229,7 @@ func New(cfg Config) (*Server, error) {
 	for id, v := range cfg.Initial {
 		initial[id] = v
 	}
-	if err := srv.SetAttributes(initial); err != nil {
+	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	// OnOffServer.ts:34-38: lighting, not after a software update, not
@@ -324,7 +320,7 @@ func (s *Server) store(st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
-	_ = s.srv.SetAttributesFrom(contract.OriginCommand, values) // every value is one the model admits
+	_ = s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
 }
 
 // command wraps one command's logic in the queue and the
@@ -475,7 +471,7 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 // for none — matter.js's `hasRemoteActor(this.context) &&
 // this.context.session.fabric !== undefined` (:160, :176-177).
 func accessingFabric(ctx context.Context) uint8 {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	return uint8(fabric)
 }
 
@@ -693,25 +689,22 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
+}
 
 // MatterWrite applies a controller write to OnTime, OffWaitTime or
 // StartUpOnOff after the definition's checks. A write never starts a
 // countdown; one that parks the running countdown's attribute at 0 or
 // 0xFFFF stops it (OnOffServer.ts:52-58, #stopHeldTimer :71-84).
-func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [Server.MatterWrite] with the generated server's verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+//
+// It names the attributes the generated server's write changed.
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
+	changed, err := s.srv.MatterWrite(ctx, attrID, value)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
 		s.stopHeldTimer()
@@ -769,13 +762,13 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 	s.srv.SetBeforeWrite(fn)
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: both countdown
+// MatterClose implements [contract.Lifecycle]: both countdown
 // timers stop without a report, as OnOffServer.ts's asyncDispose stops
 // them (:90-95). A later command starts them again. A pending
 // transition-delayed scene apply is dropped as well, which matter.js's
 // asyncDispose does not name: a quiesced server changes nothing on its
 // own.
-func (s *Server) MatterQuiesce() {
+func (s *Server) MatterClose(ctx context.Context) error {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.setTimer(&s.timedOn, false, nil)
@@ -783,7 +776,12 @@ func (s *Server) MatterQuiesce() {
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
+	return nil
 }
+
+// MatterStart implements [contract.Lifecycle]: Server arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*Server) MatterStart(context.Context) error { return nil }
 
 // Set records an OnOff change the device made itself: the value is
 // stored and reported, the sink is not called and no timer moves — a
@@ -799,7 +797,7 @@ func (s *Server) MatterQuiesce() {
 // it: the command wins its own attribute, and the host's echo of the very
 // change carries the same value.
 func (s *Server) Set(on bool) {
-	_ = s.SetAttributes(map[datatype.AttributeID]any{onoffdef.AttrOnOff: on})
+	_ = s.SetAttributes(specbase.Values{onoffdef.AttrOnOff: on})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -808,8 +806,8 @@ func (s *Server) Set(on bool) {
 // attributes. A change of OnOff drops a pending scene apply (:62,
 // onOff$Changed); no timer moves and the [Sink] is not called. It takes
 // the state lock only, as Set does.
-func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, values)
+func (s *Server) SetAttributes(patch specserver.Patch) error {
+	return s.SetAttributesFrom(contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [Server.SetAttributes] reported with origin: the
@@ -818,11 +816,12 @@ func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 // `onOff.state.onOff = …` in the command's transaction
 // (LevelControlServer.ts:597-617) — is reported as
 // [contract.OriginCommand], not as the host's Set (issue #658).
-func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
+func (s *Server) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := s.srv.SetAttributesFrom(origin, values); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
 		return err
 	}
 	if s.OnOff() != before {

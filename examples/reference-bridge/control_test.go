@@ -250,7 +250,7 @@ func (c *eventCapture) all() []any {
 // BUSY (TC-SMOKECO-2.2 steps 9-10).
 func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 	a := newDemoSmokeAlarm("busy")
-	d, err := device.NewSmokeCoAlarm(bridged("smoke", a.name), a.declaration())
+	d, err := device.NewSmokeCoAlarm(context.Background(), bridged("smoke", a.name), a.declaration())
 	if err != nil {
 		t.Fatal(err)
 	}

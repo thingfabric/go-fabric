@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
-	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -38,15 +37,11 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 	stopped := opdef.OperationalStateStopped
 	build := func(d opdef.Declare) (*device.Device, error) {
 		d.Initial.OperationalState = &stopped
-		return device.New(device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
+		return device.New(context.Background(), device.LaundryWasherType(), device.Options{StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
 	}
 	accepted := func(t *testing.T, d *device.Device) []datatype.CommandID {
 		t.Helper()
-		lister, ok := d.Server(opdef.ClusterID).(contract.ClusterCommandLister)
-		if !ok {
-			t.Fatalf("OperationalState server %T lists no commands", d.Server(opdef.ClusterID))
-		}
-		return lister.MatterAcceptedCommands()
+		return d.Server(opdef.ClusterID).MatterDescribe().AcceptedCommands
 	}
 
 	_, err := build(opdef.Declare{Commands: []datatype.CommandID{opdef.CmdPause}})

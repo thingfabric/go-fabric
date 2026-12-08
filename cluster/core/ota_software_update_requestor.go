@@ -68,7 +68,7 @@ type OTASoftwareUpdateRequestor struct {
 	clock  otaClock
 	rnd    func(int) int
 	logger *slog.Logger
-	dv     cluster.DataVersionTracker
+	dv     contract.DataVersionTracker
 
 	// writeMu serialises a controller's DefaultOTAProviders writes: one
 	// write's read of the fabric's held entries, its comparison and its
@@ -367,18 +367,11 @@ var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Comm
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterDataVersion             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeLister         = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterCommandLister           = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterEventLister             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeReadPrivilege  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedReader             = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.AttributeChangeNotifier        = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.EventReceiver                  = (*OTASoftwareUpdateRequestor)(nil)
-	_ contract.FabricScopedState              = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.ClusterServer           = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.ClusterDataVersion      = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.AttributeChangeNotifier = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.EventReceiver           = (*OTASoftwareUpdateRequestor)(nil)
+	_ contract.FabricScopedState       = (*OTASoftwareUpdateRequestor)(nil)
 )
 
 // OtaRequestorDeviceType is the OtaRequestor device type the requestor's
@@ -496,21 +489,44 @@ func (r *OTASoftwareUpdateRequestor) changed(attrs ...datatype.AttributeID) {
 	r.Notify(attrs...)
 }
 
-// MatterRead answers a read without a request: every fabric's providers.
-func (r *OTASoftwareUpdateRequestor) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain answers a read without a request: every fabric's providers.
+func (r *OTASoftwareUpdateRequestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return r.read(attrID, false, 0)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader]: a
+// readScoped is MatterRead's read by its reader: a
 // fabric-filtered read of DefaultOTAProviders sees the reading fabric's
 // entries, an unfiltered one every fabric's (ProviderLocation has no
 // fabric-sensitive field).
-func (r *OTASoftwareUpdateRequestor) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric, request := im.LookupFabricFilter(ctx)
+func (r *OTASoftwareUpdateRequestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, request := subject.FabricView()
 	if !request {
-		return r.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
+		return r.readPlain(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
 	}
 	return r.read(attrID, filtered, fabric)
+}
+
+// MatterDescribe implements [contract.ClusterServer]: the definition's
+// description; MatterRead reads by its reader ([contract.ClusterDescription.FilteredRead]).
+func (r *OTASoftwareUpdateRequestor) MatterDescribe() contract.ClusterDescription {
+	d := r.Elements.MatterDescribe()
+	d.FilteredRead = true
+	return d
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [OTASoftwareUpdateRequestor.readScoped] for a reader its value depends on, and
+// [OTASoftwareUpdateRequestor.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (r *OTASoftwareUpdateRequestor) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := r.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return r.readPlain(attrID)
 }
 
 func (r *OTASoftwareUpdateRequestor) read(attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) (any, bool) {
@@ -534,7 +550,7 @@ func (r *OTASoftwareUpdateRequestor) read(attrID datatype.AttributeID, filtered 
 			return nil, true
 		}
 		return *r.progress, true
-	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
+	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return r.ReadGlobal(attrID)
 	}
 	return nil, false
@@ -552,30 +568,25 @@ func (e otaStatusError) MatterStatusCode() im.StatusCode { return e.code }
 // MatterWrite implements [contract.ClusterServer]. Only DefaultOTAProviders
 // is writable: a fabric-scoped list, so the written entries replace the
 // accessing fabric's, stamped with its FabricIndex.
-func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := r.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [OTASoftwareUpdateRequestor.MatterWrite], changed when it
+//
+// It names the written attribute when it
 // stored the entries — they differed from the accessing fabric's held
 // ones, wherever those sit in the list. Entries equal to the held ones
 // are not stored, advance no version and report nothing; the read, the
 // comparison and the store hold writeMu, and the entries replace the
 // fabric's own in the list as it is when the write commits.
-func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != otadef.AttrDefaultOtaProviders {
 		_, err := r.ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), status: err}
+		return nil, refusedWrite{sentinel: fmt.Errorf("core: OtaSoftwareUpdateRequestor attribute 0x%04X is not writable", attrID), status: err}
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return false, otaStatusError{im.StatusUnsupportedAccess, "DefaultOTAProviders written without an accessing fabric"}
+		return nil, otaStatusError{im.StatusUnsupportedAccess, "DefaultOTAProviders written without an accessing fabric"}
 	}
 	written, ok := value.(spec.List[otadef.ProviderLocation])
 	if !ok {
-		return false, otaStatusError{im.StatusConstraintError, fmt.Sprintf("DefaultOTAProviders value %T", value)}
+		return nil, otaStatusError{im.StatusConstraintError, fmt.Sprintf("DefaultOTAProviders value %T", value)}
 	}
 	entries := make(spec.List[otadef.ProviderLocation], len(written))
 	for i, e := range written {
@@ -583,7 +594,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 		entries[i] = e
 	}
 	if _, err := r.ValidateWrite(attrID, entries, nil); err != nil {
-		return false, err
+		return nil, err
 	}
 
 	r.writeMu.Lock()
@@ -606,7 +617,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	// at db021da0, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
-		return false, nil
+		return nil, nil
 	}
 
 	// #assertDefaultOtaProviders (:339-349): one entry per FabricIndex.
@@ -614,7 +625,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	for _, p := range next {
 		if seen[p.FabricIndex] {
 			r.writeMu.Unlock()
-			return false, otaStatusError{im.StatusConstraintError, fmt.Sprintf("Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)}
+			return nil, otaStatusError{im.StatusConstraintError, fmt.Sprintf("Only one defaultOtaProviders entry per FabricIndex %d is allowed.", p.FabricIndex)}
 		}
 		seen[p.FabricIndex] = true
 	}
@@ -626,7 +637,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 		}
 		if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), fabric, rows); err != nil {
 			r.writeMu.Unlock()
-			return false, otaStatusError{im.StatusFailure, err.Error()}
+			return nil, otaStatusError{im.StatusFailure, err.Error()}
 		}
 	}
 	// The entries replace the fabric's own in the list as it is now: a
@@ -641,7 +652,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWriteChanged(ctx context.Context, att
 	r.writeMu.Unlock()
 	r.NotifyFrom(contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
 	r.handleUpdatedDefaultOtaProviders(ctx, fabric, entries)
-	return true, nil
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // handleUpdatedDefaultOtaProviders mirrors #handleUpdatedDefaultOtaProviders
@@ -679,7 +690,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	if !ok {
 		return nil, otaStatusError{im.StatusInvalidCommand, fmt.Sprintf("AnnounceOTAProvider fields %T", fields)}
 	}
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return nil, r.announceOtaProvider(ctx, fabric, req)
 	}

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -57,10 +59,10 @@ func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
 	}
 	lists := func(wantAccepted, wantGenerated []datatype.CommandID) {
 		t.Helper()
-		if got := srv.MatterAcceptedCommands(); !slices.Equal(got, wantAccepted) {
+		if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, wantAccepted) {
 			t.Errorf("AcceptedCommandList %v, want %v", got, wantAccepted)
 		}
-		if got := srv.MatterGeneratedCommands(); !slices.Equal(got, wantGenerated) {
+		if got := srv.MatterDescribe().GeneratedCommands; !slices.Equal(got, wantGenerated) {
 			t.Errorf("GeneratedCommandList %v, want %v", got, wantGenerated)
 		}
 	}
@@ -68,7 +70,7 @@ func TestOptionalCommandListedOnlyWithHandler(t *testing.T) {
 	if srv.Accepts(1) {
 		t.Error("Accepts(1) without a handler")
 	}
-	if _, err := srv.MatterInvoke(context.Background(), 1, nil); statusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 1, nil); statusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("invoke without a handler: %v", err)
 	}
 	if got := srv.UnimplementedMandatoryCommands(); len(got) != 0 {

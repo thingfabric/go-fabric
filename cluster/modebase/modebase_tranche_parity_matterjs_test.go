@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	"thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
@@ -110,10 +112,10 @@ func TestParityMatterJS_ModeBaseTrancheTags(t *testing.T) {
 func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 	t.Parallel()
 	for _, d := range derivations(t) {
-		if len(d.srv.MatterAcceptedCommands()) == 0 {
+		if len(d.srv.MatterDescribe().AcceptedCommands) == 0 {
 			continue
 		}
-		js := snapshotEnums(t, d.srv.MatterClusterID())["ModeChangeStatus"]
+		js := snapshotEnums(t, d.srv.MatterDescribe().ID)["ModeChangeStatus"]
 		listed := map[uint64]bool{}
 		for _, v := range js {
 			listed[v] = true
@@ -123,7 +125,7 @@ func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 		}
 		for st := range uint8(0x80) {
 			srv := rebuild(t, d.name, &changer{status: modebase.Status(st)})
-			resp, err := srv.MatterInvoke(context.Background(), rvcrunmode.CmdChangeToMode, changeRequestTo(t, srv))
+			resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.CmdChangeToMode, changeRequestTo(t, srv))
 			want := listed[uint64(st)] && modebase.Status(st) != modebase.Status(rvcrunmode.ModeChangeStatusUnsupportedMode)
 			if (err == nil) != want {
 				t.Errorf("%s host status 0x%02X: %+v, %v (listed %v)", d.name, st, resp, err, listed[uint64(st)])

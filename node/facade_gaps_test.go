@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -33,7 +35,7 @@ func TestSubscriptionSnapshot(t *testing.T) {
 	p := site.CommissionedPair(fabrictest.PairOptions{})
 	ctx := parityCtx(t)
 	path := lifecycleAttr(0, bidef.ClusterID, bidef.AttrNodeLabel)
-	sub, err := fabrictest.Subscribe(ctx, p, fabrictest.SubscribeRequest{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
+	sub, err := fabrictest.Subscribe(ctx, p, client.SubscribePaths{Attributes: []im.ConcreteAttributePath{path}, MinIntervalFloor: new(time.Second), MaxIntervalCeiling: new(30 * time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,13 +86,13 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 	site := quietSite(t)
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	user := []userlabeldef.LabelStruct{{Label: "note", Value: "spare"}}
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"},
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}},
 		userlabeldef.Declare{Initial: userlabeldef.Patch{LabelList: &user}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plug, err := device.NewOnOffPlugInUnit(device.Options{StableKey: device.StringKey("plug"), Name: "Plug"})
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "Plug"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 func TestOnAttributeChanged(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
-	light, err := device.NewOnOffLight(device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}

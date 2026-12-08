@@ -58,8 +58,9 @@ var jointFabricHosts = map[string]hostDecl{
 			"RemoveBindingFromEndpointForNode(ctx context.Context, listID uint16, nodeID datatype.NodeID, endpointID datatype.EndpointNumber) error",
 			"AddACLToNode(ctx context.Context, nodeID datatype.NodeID, entry DatastoreAccessControlEntryStruct) error",
 			"RemoveACLFromNode(ctx context.Context, listID uint16, nodeID datatype.NodeID) error",
-			"// Wait waits for the pushes and refreshes the commands started.",
-			"Wait()",
+			"// Wait waits for the pushes and refreshes the commands started,",
+			"// until ctx is done.",
+			"Wait(ctx context.Context) error",
 		},
 	},
 	"JointFabricAdministrator": {

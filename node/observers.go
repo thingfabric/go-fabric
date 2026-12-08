@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/surface"
 )
 
 // Observers are the host's callbacks on the node's fabric and
@@ -117,7 +116,7 @@ type Observers struct {
 	// observer it is in returned. Such a change's observers may therefore
 	// run after the call that caused it returned; with no delivery
 	// running, they run before it returns.
-	OnSurfaceChanged func(surface.SurfaceChange)
+	OnSurfaceChanged func(SurfaceChange)
 	// OnSessionOpened runs after a CASE session was established — by a
 	// controller (the node as responder) or by the node re-establishing a
 	// controller's subscription — with the session as [Node.SessionDiagnostics]
@@ -382,8 +381,8 @@ func (n *Node) eventEmitted(rec im.EventRecord) {
 //
 // matter.js's node events are Observables a handler attaches to and
 // detaches from at any time (packages/general/src/util/Observable.ts:55
-// `on`, :70 `off` at db021da0 — the FabricManager events of
-// packages/protocol/src/fabric/FabricManager.ts:41-48 among them);
+// `on`, :70 `off` at db91886c — the FabricManager events of
+// packages/protocol/src/fabric/FabricManager.ts:61-68 among them);
 // Config.Observers is the attach at construction, Observe the attach later.
 func (n *Node) Observe(o Observers) (unsubscribe func()) {
 	entry := &o

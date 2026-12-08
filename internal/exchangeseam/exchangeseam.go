@@ -32,34 +32,40 @@
 // not a field of exchange.SecureSessionConfig.
 package exchangeseam
 
-// NotifyActivity records traffic on sess (an *exchange.Session, threaded
-// through as any because this package must not import client/exchange):
-// received true is a message from the peer, which also moves the stamp the
-// peer's active threshold and the newest-session order are judged on.
-// Set by client/exchange's init; nil until that package is linked.
-var NotifyActivity func(sess any, received bool)
-
-// NewEstablishingSecureSession registers in m (an *exchange.Manager) the
-// secure session cfg (an exchange.SecureSessionConfig) describes, before
-// its handshake finished. For an initiator (cfg.Responder false) messages
-// that decrypt on it are held, and exchange.Manager.SessionsFor does not
-// list it, until ActivateSecureSession. For a responder (cfg.Responder
-// true) its messages are processed and SessionsFor lists it; the per-peer
-// cap ignores it until CompleteSecureSessionEstablishment. It returns the
-// *exchange.Session. Set by client/exchange's init.
-var NewEstablishingSecureSession func(m, cfg any) (any, error)
-
-// ActivateSecureSession ends the establishment of sess (an
-// *exchange.Session from NewEstablishingSecureSession): it is listed, and
-// the messages it held are delivered in the order received. Set by
-// client/exchange's init.
-var ActivateSecureSession func(sess any)
-
-// CompleteSecureSessionEstablishment ends the establishment of sess (a
-// CASE responder's *exchange.Session from NewEstablishingSecureSession)
-// and reports whether it is established: false when the session is
-// closing and so never established. onEstablished, when not nil, runs once
-// inside the establishment — after the session became established, before
-// what the establishment sets off (the per-peer cap) — and only in the
-// call that established it. Set by client/exchange's init.
-var CompleteSecureSessionEstablishment func(sess any, onEstablished func()) bool
+// The hooks, in form V: this package must not import client/exchange
+// (client/exchange imports it to install them), so each is held as any and
+// carries its function type in its comment; a consumer asserts that type
+// once, at its own package initialisation, so a mismatch fails the first
+// test that links it, not a call. Each is set by client/exchange's init;
+// nil until that package is linked.
+var (
+	// NotifyActivity is func(*exchange.Session, bool): it records traffic
+	// on the session; received true is a message from the peer, which
+	// also moves the stamp the peer's active threshold and the
+	// newest-session order are judged on.
+	NotifyActivity any
+	// NewEstablishingSecureSession is func(*exchange.Manager,
+	// exchange.SecureSessionConfig) (*exchange.Session, error): it
+	// registers in the manager the secure session the config describes,
+	// before its handshake finished. For an initiator (Responder false)
+	// messages that decrypt on it are held, and exchange.Manager.SessionsFor
+	// does not list it, until ActivateSecureSession. For a responder
+	// (Responder true) its messages are processed and SessionsFor lists
+	// it; the per-peer cap ignores it until
+	// CompleteSecureSessionEstablishment.
+	NewEstablishingSecureSession any
+	// ActivateSecureSession is func(*exchange.Session): it ends the
+	// establishment of a session from NewEstablishingSecureSession: it is
+	// listed, and the messages it held are delivered in the order
+	// received.
+	ActivateSecureSession any
+	// CompleteSecureSessionEstablishment is func(*exchange.Session,
+	// func()) bool: it ends the establishment of a CASE responder's
+	// session from NewEstablishingSecureSession and reports whether it is
+	// established: false when the session is closing and so never
+	// established. onEstablished, when not nil, runs once inside the
+	// establishment — after the session became established, before what
+	// the establishment sets off (the per-peer cap) — and only in the call
+	// that established it.
+	CompleteSecureSessionEstablishment any
+)

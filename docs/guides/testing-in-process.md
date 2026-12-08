@@ -19,7 +19,7 @@ default clock is a `clocktest.Fake`, matter.js's `MockTime`.
 ```go
 func TestPlugToggles(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	plug, err := device.NewOnOffPlugInUnit(device.Options{
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
 		StableKey: device.StringKey("plug:1"), Name: "plug",
 	})
 	if err != nil {
@@ -51,9 +51,10 @@ func TestPlugToggles(t *testing.T) {
 `CommissionedPair` adds a controller and a device to the site and runs the
 controller's commissioning flow against the device: PASE, the
 GeneralCommissioning and OperationalCredentials commands, CASE over the
-device's operational record, CommissioningComplete. The pair's `Peer` holds
-the CASE session and its `Interaction` speaks over it. The site closes every
-host when the test ends.
+device's operational record, CommissioningComplete. The pair holds the
+CASE session, and its wire helpers speak over it; `Pair.Node` is the
+controller's client node of the device. The site closes every host when
+the test ends.
 
 *Source: `fabrictest/controller.go` (`AddController`, `Commission`,
 `CommissionedPair`), `fabrictest/device.go` (`AddDevice`, `Topology`),
@@ -95,11 +96,11 @@ subscribed.
 | --- | --- | --- |
 | `Read` | one attribute, fabric-filtered | its `AttributeData` |
 | `ReadCluster` | every attribute of one cluster of an endpoint | its values, for the generated `<cluster>def.StateFrom` |
-| `ReadWith` | any `ReadRequest` (wildcards, events, filters) | the whole `Report` |
+| `ReadWith` | any `client.ReadPaths` (wildcards, events, filters) | the whole `Report` |
 | `Events` | event paths | the events in report order |
 | `Write`, `WriteTimed` | one attribute; timed sends a TimedRequest first | nil |
-| `Invoke`, `InvokeTimed` | one command | the `Result` |
-| `Subscribe` | a `SubscribeRequest` | the `Subscription`, once the device answered |
+| `Invoke`, `InvokeTimed`, `InvokeUntimed` | one command; `InvokeUntimed` sends a timed-required command untimed | the `Result` |
+| `Subscribe` | a `client.SubscribePaths` | the `Subscription`, once the device answered |
 | `Send` | one IM message as it stands (opcode, TLV payload) — a request the controller refuses to formulate | nothing; for a request the device answers with nothing |
 
 Three helpers shape the pair the requests go over. `Pair.Grant(ctx,
@@ -115,16 +116,17 @@ seam, not the harness's API (review 2026-11 W5-ex-12). `Device.OpenWindow(ctx, t
 a basic commissioning window with the device's own passcode, so a second
 controller commissions it onto another fabric.
 
-The helpers' types are `fabrictest`'s own aliases of the controller
-role's (`AttributePath`, `ReadRequest`, `SubscribeRequest`, `Report`,
-`Result`, `StatusError`, …), so a test names no package below the facade;
+The helpers' types are the controller role's own, in `controller/client`
+(`client.AttributePath`, `ReadPaths`, `SubscribePaths`, `Report`,
+`Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them since
+wave v0.36.0 — so a test names no package below the facade;
 paths are built with `client.AttributeAt`, `client.ClusterAt` and
 `client.CommandAt`, a scalar to write with `spec.Uint8(20)`,
 `spec.Int16(2250)` or `spec.Null[uint16]()`. The typed read of a cluster
 is `ReadCluster` with the generated `StateFrom`, which fills the same
 `State` the device's typed server reads.
 
-A status other than Success is an `*StatusError`: the IM status,
+A status other than Success is a `*client.StatusError`: the IM status,
 the cluster status when the device sent one, and the attribute path for an
 attribute. An uncommissioned pair returns `fabrictest.ErrNotCommissioned`.
 `ReadCluster` reads every attribute of the cluster, a wildcard path the

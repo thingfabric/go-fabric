@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -158,23 +159,18 @@ type EvseServer struct {
 	importedAtTransfer int64
 	exportedAtTransfer int64
 	enabledTimer       clock.Timer
-	quiesced           bool // MatterQuiesce stopped the timer; SetEndpoint arms it again
+	quiesced           bool // MatterClose stopped the timer; SetEndpoint arms it again
 	targets            []evse.ChargingTargetScheduleStruct
 	vehicleID          *string
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*EvseServer)(nil)
-	_ contract.ClusterDataVersion             = (*EvseServer)(nil)
-	_ contract.ClusterAttributeLister         = (*EvseServer)(nil)
-	_ contract.ClusterCommandLister           = (*EvseServer)(nil)
-	_ contract.ClusterEventLister             = (*EvseServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*EvseServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege  = (*EvseServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*EvseServer)(nil)
-	_ contract.EventReceiver                  = (*EvseServer)(nil)
-	_ specserver.Sink                         = (*EvseServer)(nil)
+	_ contract.ClusterServer           = (*EvseServer)(nil)
+	_ contract.ClusterDataVersion      = (*EvseServer)(nil)
+	_ contract.AttributeChangeNotifier = (*EvseServer)(nil)
+	_ contract.EventReceiver           = (*EvseServer)(nil)
+	_ specserver.Sink                  = (*EvseServer)(nil)
 )
 
 // NewEnergyEvse builds an EnergyEvse server. The attributes start as
@@ -241,7 +237,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	if s.Serves(evse.AttrUserMaximumChargeCurrent) {
 		values[evse.AttrUserMaximumChargeCurrent] = int64(0)
 	}
-	if err := srv.SetAttributes(values); err != nil {
+	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
 	return s, nil
@@ -1104,7 +1100,7 @@ func (s *EvseServer) enabledTimerExpired() {
 	s.lock()
 	defer s.unlock()
 	if s.enabledTimer == nil {
-		// Stopped after it fired, before it got the lock (MatterQuiesce,
+		// Stopped after it fired, before it got the lock (MatterClose,
 		// Close): it neither checks nor arms again.
 		return
 	}
@@ -1356,7 +1352,7 @@ func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID datatype.Att
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly, for every server of the new topology. A server
-// [EvseServer.MatterQuiesce] stopped comes back here — a reassembly that
+// [EvseServer.MatterClose] stopped comes back here — a reassembly that
 // puts the same object back — and the enabled-until check runs again from
 // the state: a deadline still ahead re-arms the timer, one that passed
 // while the server was out disables at once (review II,
@@ -1382,7 +1378,7 @@ func (s *EvseServer) Close() {
 	s.quiesced = true
 }
 
-// MatterQuiesce implements [contract.ClusterQuiescer]: the bridge calls it
+// MatterClose implements [contract.Lifecycle]: the bridge calls it
 // when the server leaves the topology or stops. It stops the enabled-until
 // timer — the deadline and the 30-s re-check of a node without a time —
 // so the server neither disables the supply nor tells its host or emits
@@ -1390,11 +1386,15 @@ func (s *EvseServer) Close() {
 // EnableDischarging arms the timer again, and so does the
 // [EvseServer.SetEndpoint] of a reassembly that puts the server back. The
 // store's quieter attributes drop a held report as well
-// ([specserver.Server.MatterQuiesce]).
-func (s *EvseServer) MatterQuiesce() {
+// ([specserver.Server.MatterClose]).
+func (s *EvseServer) MatterClose(ctx context.Context) error {
 	s.Close()
-	s.srv.MatterQuiesce()
+	return s.srv.MatterClose(ctx)
 }
+
+// MatterStart implements [contract.Lifecycle]: EvseServer arms nothing ahead;
+// the work MatterClose ends starts with the command or report that needs it.
+func (*EvseServer) MatterStart(context.Context) error { return nil }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *EvseServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -1417,20 +1417,16 @@ func (s *EvseServer) OnAttributeReport(cb func(change contract.Change)) (unsubsc
 }
 
 // MatterRead resolves an attribute.
-func (s *EvseServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return s.srv.MatterRead(attrID)
+func (s *EvseServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite checks a write against the definition, then the cluster's
 // rules ([EvseServer.MatterWriteAttribute]).
-func (s *EvseServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *EvseServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *EvseServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands — to the host's handler when one

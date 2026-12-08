@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -111,7 +112,7 @@ func newPersistRig() *persistRig {
 	}
 }
 
-func (r *persistRig) nodeOf(p softwareupdate.Peer) (nodeView, bool) {
+func (r *persistRig) nodeOf(p exchange.PeerAddress) (nodeView, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if p != testPeer || r.gone {
@@ -132,7 +133,7 @@ func (r *persistRig) manager(t *testing.T) *Manager {
 		t.Fatal(err)
 	}
 	m.node = r.nodeOf
-	m.announce = func(context.Context, softwareupdate.Peer, datatype.EndpointNumber) error { return nil }
+	m.announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
 	r.store.mu.Lock()
 	r.store.m = m
 	r.store.mu.Unlock()
@@ -426,7 +427,7 @@ func awaitStored(t *testing.T, s *memConsents, ok func([]softwareupdate.StoredCo
 
 // otherPeer is a peer the rig has no node for; NodeDeleted of it is an
 // operation that changes no consent.
-var otherPeer = softwareupdate.Peer{FabricIndex: 1, NodeID: 0x99}
+var otherPeer = exchange.PeerAddress{FabricIndex: 1, NodeID: 0x99}
 
 // TestConsentsSaveFailureRetriedByTheNextOperation (#705): a failed save
 // leaves the consents unsaved, and the next operation of the manager saves

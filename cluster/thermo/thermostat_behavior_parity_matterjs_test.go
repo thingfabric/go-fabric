@@ -25,6 +25,8 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
@@ -44,7 +46,7 @@ func i16(v int16) *int16 { return &v }
 func autoThermo(userLimits bool, overrides ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	deadband := int8(20)
 	cfg := thermo.ThermostatConfig{
-		Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO,
+		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 		InitialHeatingSetpoint: 2000, InitialCoolingSetpoint: 2600,
@@ -79,7 +81,10 @@ func createThermo(t *testing.T, cfg thermo.ThermostatConfig) *thermoNode {
 // limit.
 func (n *thermoNode) set(t *testing.T, attr datatype.AttributeID, v int16) error {
 	t.Helper()
-	return act(t, n.dev, func(ctx context.Context) error { return n.srv.MatterWrite(ctx, attr, v) })
+	return act(t, n.dev, func(ctx context.Context) error {
+		_, err := n.srv.MatterWrite(ctx, attr, v)
+		return err
+	})
 }
 
 // setAbs is device.set for an absolute limit.
@@ -92,7 +97,7 @@ func (n *thermoNode) setAbs(t *testing.T, attr datatype.AttributeID, v int16) er
 func (n *thermoNode) want(t *testing.T, want map[uint32]int16) {
 	t.Helper()
 	for attr, v := range want {
-		if got, ok := n.srv.MatterRead(datatype.AttributeID(attr)); !ok || got != v {
+		if got, ok := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(attr)); !ok || got != v {
 			t.Errorf("attribute 0x%04X = %v, want %d", attr, got, v)
 		}
 	}
@@ -124,11 +129,11 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	})
 
 	t.Run("correctly specifies Thermostat-specific value in defaults", func(t *testing.T) {
-		srv, err := thermo.New(thermo.DefaultThermostatConfig())
+		srv, err := thermo.NewThermostat(thermo.DefaultThermostatConfig())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v, _ := srv.MatterRead(tdef.AttrMinSetpointDeadBand); v != int8(20) {
+		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrMinSetpointDeadBand); v != int8(20) {
 			t.Errorf("minSetpointDeadBand %v, want 20", v)
 		}
 	})
@@ -138,18 +143,18 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	t.Run("ThermostatRunningMode", func(t *testing.T) {
 		t.Run("is not exposed with AutoMode and without Events", func(t *testing.T) {
 			n := createThermo(t, autoThermo(true))
-			if slices.Contains(n.srv.MatterAttributes(), tdef.AttrThermostatRunningMode) {
-				t.Errorf("AttributeList %v includes ThermostatRunningMode (0x1E)", n.srv.MatterAttributes())
+			if slices.Contains(n.srv.MatterDescribe().Attributes, tdef.AttrThermostatRunningMode) {
+				t.Errorf("AttributeList %v includes ThermostatRunningMode (0x1E)", n.srv.MatterDescribe().Attributes)
 			}
-			if v, held := n.srv.MatterRead(tdef.AttrThermostatRunningMode); held {
+			if v, held := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningMode); held {
 				t.Errorf("ThermostatRunningMode reads %v without Events", v)
 			}
 		})
 		t.Run("defaults to Off with AutoMode and Events", func(t *testing.T) {
 			cfg := thermo.DefaultThermostatConfig()
-			cfg.Features = thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureAUTO | thermo.ThermostatFeatureTEVT
+			cfg.Features = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeatureEvents
 			srv := mustNew(t, cfg)
-			if v, held := srv.MatterRead(tdef.AttrThermostatRunningMode); !held || v != uint8(tdef.ThermostatRunningModeOff) {
+			if v, held := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrThermostatRunningMode); !held || v != uint8(tdef.ThermostatRunningModeOff) {
 				t.Errorf("ThermostatRunningMode %v (held %v), want Off", v, held)
 			}
 		})
@@ -186,7 +191,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		})
 
 		t.Run("fails startup with the violated condition when the absolute limits leave no room for the deadband", func(t *testing.T) {
-			_, err := thermo.New(autoThermo(false, func(c *thermo.ThermostatConfig) {
+			_, err := thermo.NewThermostat(autoThermo(false, func(c *thermo.ThermostatConfig) {
 				c.AbsMinHeatSetpointLimit, c.AbsMaxCoolSetpointLimit = 2900, 3000
 				c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 2900, 3000
 			}))
@@ -212,7 +217,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 	t.Run("startup limit validation", func(t *testing.T) {
 		t.Run("accepts absolute limits narrower than the defaults without user limits", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
-				Features:                thermo.ThermostatFeatureHEAT,
+				Features:                tdef.FeatureHeating,
 				AbsMinHeatSetpointLimit: 1000, AbsMaxHeatSetpointLimit: 2500,
 				InitialHeatingSetpoint: 2000,
 			})
@@ -220,7 +225,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		})
 
 		t.Run("fails startup with an ImplementationError for unordered absolute limits", func(t *testing.T) {
-			_, err := thermo.New(autoThermo(true, func(c *thermo.ThermostatConfig) {
+			_, err := thermo.NewThermostat(autoThermo(true, func(c *thermo.ThermostatConfig) {
 				c.AbsMinHeatSetpointLimit, c.AbsMaxHeatSetpointLimit = 2500, 2000
 			}))
 			if !errors.Is(err, thermo.ErrSetpoints) {
@@ -240,7 +245,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		// (ThermostatServer.ts:810-822).
 		t.Run("orders unordered cool user limits on a heating and cooling thermostat", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
-				Features:                thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL,
+				Features:                tdef.FeatureHeating | tdef.FeatureCooling,
 				AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 				AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 				MinCoolSetpointLimit: i16(2500), MaxCoolSetpointLimit: i16(2000),
@@ -251,7 +256,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 
 		t.Run("orders unordered cool user limits on a cooling-only thermostat", func(t *testing.T) {
 			n := createThermo(t, thermo.ThermostatConfig{
-				Features:                thermo.ThermostatFeatureCOOL,
+				Features:                tdef.FeatureCooling,
 				AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
 				MinCoolSetpointLimit: i16(2500), MaxCoolSetpointLimit: i16(2000),
 				InitialCoolingSetpoint: 2500,
@@ -370,8 +375,8 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 			if err := n.set(t, maxCool, 1600); err != nil {
 				t.Fatal(err)
 			}
-			cool, _ := n.srv.MatterRead(occCool)
-			heat, _ := n.srv.MatterRead(occHeat)
+			cool, _ := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occCool)
+			heat, _ := n.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occHeat)
 			n.want(t, map[uint32]int16{uint32(maxCool): 1600})
 			if c, h := cool.(int16), heat.(int16); c > 1600 || c-h < 200 {
 				t.Errorf("occupied setpoints heat %d, cool %d: want cool <= 1600 and a 200 deadband", h, c)

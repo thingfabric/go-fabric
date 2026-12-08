@@ -393,7 +393,7 @@ func TestCheckFindsAPathWithoutARowOrAWalkCase(t *testing.T) {
 }
 
 // TestGeneratedDefinitionsDeclareTheTablesScope: the scope specserver.Elements
-// declares from a generated definition (contract.FabricScopeDeclarer) is
+// declares from a generated definition (contract.ClusterDescription) is
 // the generated table's for every attribute of every cluster the table
 // holds, so a vendor definition built the same way is scoped by the same
 // rule as a standard one.
@@ -428,7 +428,7 @@ func TestGeneratedDefinitionsDeclareTheTablesScope(t *testing.T) {
 		for i := range def.Attributes {
 			a := def.Attributes[i].ID
 			want, wantOK := schema.AttributeFabricScope(id, a)
-			got, gotOK := inst.MatterFabricScope(a)
+			got, gotOK := inst.MatterDescribe().FabricScopes[a]
 			if wantOK != gotOK || want.Sensitive != got.Sensitive || !slices.Equal(want.Fields, got.Fields) {
 				t.Errorf("%s.%s: declared %+v (%v), the table %+v (%v)", def.Name, def.Attributes[i].Name, got, gotOK, want, wantOK)
 			}

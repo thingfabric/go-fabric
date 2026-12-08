@@ -23,7 +23,7 @@
 //
 // Wire it as the node's credentials store with the in-memory endpoint store:
 //
-//	cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+//	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 //
 // where epmem is go-fabric/endpoint/memstore.
 package memstore

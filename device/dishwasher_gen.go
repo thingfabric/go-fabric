@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	dishwasheralarmdef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	dishwashermodedef "thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -70,8 +71,8 @@ type Dishwasher struct{ *Device }
 // NewDishwasher returns a Dishwasher device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type DishwasherID (see [New]).
-func NewDishwasher(opts Options, decls ...Declaration) (*Dishwasher, error) {
-	d, err := FromSpec(Spec{Type: DishwasherID, Options: opts, Declarations: decls})
+func NewDishwasher(ctx context.Context, opts Options, decls ...Declaration) (*Dishwasher, error) {
+	d, err := FromSpec(ctx, Spec{Type: DishwasherID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

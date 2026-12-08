@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -34,22 +36,22 @@ func name(s string) *string { return &s }
 func TestTimeSyncCommandLists(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
+	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
 		t.Errorf("accepted %v without features", got)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != im.StatusUnsupportedCommand {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != im.StatusUnsupportedCommand {
 		t.Errorf("SetTimeZone without TZ: %v, want UnsupportedCommand", err)
 	}
 	all, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll})
-	got := all.MatterAcceptedCommands()
+	got := all.MatterDescribe().AcceptedCommands
 	slices.Sort(got)
 	if want := []datatype.CommandID{tsdef.CmdSetUtcTime, tsdef.CmdSetTrustedTimeSource, tsdef.CmdSetTimeZone, tsdef.CmdSetDstOffset, tsdef.CmdSetDefaultNtp}; !slices.Equal(got, want) {
 		t.Errorf("accepted %v, want %v", got, want)
 	}
-	if got := all.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetTimeZoneResponse}) {
+	if got := all.MatterDescribe().GeneratedCommands; !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetTimeZoneResponse}) {
 		t.Errorf("generated %v", got)
 	}
-	ev := all.MatterEvents()
+	ev := all.MatterDescribe().Events
 	slices.Sort(ev)
 	if want := []datatype.EventID{0, 1, 2, 3, 4}; !slices.Equal(ev, want) {
 		t.Errorf("events %v, want %v", ev, want)
@@ -58,7 +60,7 @@ func TestTimeSyncCommandLists(t *testing.T) {
 
 func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	at := epochUs(tsNow.Add(time.Hour))
 	for label, tc := range map[string]struct {
 		list []tsdef.TimeZoneStruct
@@ -80,7 +82,7 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		tz, _ := srv.MatterRead(tsdef.AttrTimeZone)
+		tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone)
 		list := tz.(spec.List[tsdef.TimeZoneStruct])
 		if tc.want != im.StatusSuccess {
 			if len(list) != 1 || list[0].Offset != 0 {
@@ -105,7 +107,7 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 // empty list restores the default entry.
 func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("A")}}}); err != nil {
 		t.Fatal(err)
@@ -124,7 +126,7 @@ func TestTimeSyncTimeZoneStatusAndDefault(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 || tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != 0 {
+	if tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 || tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != 0 {
 		t.Errorf("TimeZone %v after an empty list, want the default entry", tz)
 	}
 }
@@ -139,7 +141,7 @@ func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 		Features: tsdef.FeatureTimeZone, TimeZoneDatabase: &full,
 		DSTOffsetsFor: func(n string) ([]tsdef.DSTOffsetStruct, bool) { return offsets, n == "Europe/Berlin" },
 	})
-	resp, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}})
+	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,14 +152,14 @@ func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	if i := slices.Index(ids, tsdef.EventDstStatus); i < 0 || !data[i].(tsdef.DstStatusEvent).DstOffsetActive {
 		t.Errorf("events %v, want DSTStatus(true)", ids)
 	}
-	if lt, _ := srv.MatterRead(tsdef.AttrLocalTime); lt != epochUs(tsNow)+7200*1_000_000 {
+	if lt, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrLocalTime); lt != epochUs(tsNow)+7200*1_000_000 {
 		t.Errorf("LocalTime %v, want UTC + 2 h", lt)
 	}
 }
 
 func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	now := epochUs(tsNow)
 	h := uint64(time.Hour / time.Microsecond)
 	for label, tc := range map[string]struct {
@@ -176,7 +178,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		dst, _ := srv.MatterRead(tsdef.AttrDstOffset)
+		dst, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDstOffset)
 		if tc.want != im.StatusSuccess {
 			if len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 0 {
 				t.Errorf("%s: a refused list was stored", label)
@@ -196,7 +198,7 @@ func TestTimeSyncSetDSTOffsetRules(t *testing.T) {
 // null (:951-1007).
 func TestTimeSyncLocalTime(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
 	now := epochUs(tsNow)
 	h := uint64(time.Hour / time.Microsecond)
@@ -207,11 +209,11 @@ func TestTimeSyncLocalTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = rec.take()
-	if lt, _ := srv.MatterRead(tsdef.AttrLocalTime); lt != now+2*h {
+	if lt, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrLocalTime); lt != now+2*h {
 		t.Fatalf("LocalTime %v, want UTC + 2 h", lt)
 	}
 	clk.Advance(2 * time.Hour)
-	if lt, ok := srv.MatterRead(tsdef.AttrLocalTime); !ok || lt != nil {
+	if lt, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrLocalTime); !ok || lt != nil {
 		t.Errorf("LocalTime %v after the last DST offset ended, want null", lt)
 	}
 	if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventDstTableEmpty) {
@@ -226,20 +228,20 @@ func TestTimeSyncLocalTime(t *testing.T) {
 	}
 	_, _ = rec.take()
 	clk.Advance(2 * time.Hour)
-	if lt, _ := srv.MatterRead(tsdef.AttrLocalTime); lt != epochUs(clk.Now())+2*h {
+	if lt, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrLocalTime); lt != epochUs(clk.Now())+2*h {
 		t.Errorf("LocalTime %v, want UTC + 2 h under the second zone", lt)
 	}
 	if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventTimeZoneStatus) {
 		t.Errorf("events %v, want TimeZoneStatus", ids)
 	}
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 {
+	if tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 {
 		t.Errorf("TimeZone %v, want the passed zone dropped", tz)
 	}
 }
 
 func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for label, tc := range map[string]struct {
 		dns  bool
 		ntp  spec.Nullable[string]
@@ -260,7 +262,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		v, _ := srv.MatterRead(tsdef.AttrDefaultNtp)
+		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDefaultNtp)
 		switch {
 		case tc.want != im.StatusSuccess && v != nil:
 			t.Errorf("%s: refused, DefaultNTP %v", label, v)
@@ -282,7 +284,7 @@ func TestTimeSyncSetDefaultNTPRules(t *testing.T) {
 func TestTimeSyncFabricRemoved(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient})
-	ctx := im.WithFabricFilter(context.Background(), false, 3)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 5, Endpoint: 0})}); err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +308,7 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	st := &tsSettings{}
 	cfg := core.TimeSynchronizationConfig{Features: tzAll, Store: st, NTPServerAvailable: true}
 	srv, _, _ := tsServer(t, cfg)
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1})
 	for cmd, fields := range map[datatype.CommandID]any{
 		tsdef.CmdSetTrustedTimeSource: tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 9, Endpoint: 1})},
 		tsdef.CmdSetDefaultNtp:        tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::7")},
@@ -328,24 +330,24 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	if ntp, ok := again.DefaultNTP(); !ok || ntp != "fd00::7" {
 		t.Errorf("DefaultNTP %q %v after the restart", ntp, ok)
 	}
-	if tz, _ := again.MatterRead(tsdef.AttrTimeZone); tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != -18000 {
+	if tz, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone); tz.(spec.List[tsdef.TimeZoneStruct])[0].Offset != -18000 {
 		t.Errorf("TimeZone %v after the restart", tz)
 	}
-	if dst, _ := again.MatterRead(tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 1 {
+	if dst, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrDstOffset); len(dst.(spec.List[tsdef.DSTOffsetStruct])) != 1 {
 		t.Errorf("DSTOffset %v after the restart", dst)
 	}
-	if v, _ := again.MatterRead(tsdef.AttrNtpServerAvailable); v != true {
+	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrNtpServerAvailable); v != true {
 		t.Errorf("NTPServerAvailable %v", v)
 	}
 	again.SetNTPServerAvailable(false)
-	if v, _ := again.MatterRead(tsdef.AttrNtpServerAvailable); v != false {
+	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrNtpServerAvailable); v != false {
 		t.Errorf("NTPServerAvailable %v after the setter", v)
 	}
 }
 
 func TestTimeSyncRefusesAnUnknownFeature(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewTimeSynchronizationWith(core.TimeSynchronizationConfig{Features: 1 << 7}); err == nil {
+	if _, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: 1 << 7}); err == nil {
 		t.Fatal("an unknown feature bit was accepted")
 	}
 }
@@ -373,7 +375,7 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 	} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
 		before, _ := srv.UTC()
-		_, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetUtcTime, tc.req)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime, tc.req)
 		if got := tsStatus(err); got != tc.want {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
@@ -395,10 +397,10 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 		if want := time.UnixMicro(int64(tc.req.UtcTime) + 946684800_000_000); !after.Equal(want) { //nolint:gosec // a test constant
 			t.Errorf("%s: UTC %v, want %v", label, after, want)
 		}
-		if g, _ := srv.MatterRead(tsdef.AttrGranularity); g != uint8(tc.req.Granularity) {
+		if g, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrGranularity); g != uint8(tc.req.Granularity) {
 			t.Errorf("%s: Granularity %v, want %d", label, g, tc.req.Granularity)
 		}
-		if src, _ := srv.MatterRead(tsdef.AttrTimeSource); src != uint8(tsdef.TimeSourceAdmin) {
+		if src, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeSource); src != uint8(tsdef.TimeSourceAdmin) {
 			t.Errorf("%s: TimeSource %v, want Admin", label, src)
 		}
 	}

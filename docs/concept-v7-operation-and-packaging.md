@@ -89,8 +89,8 @@ Code, Docs, ADRs oder Issues geht, ist Englisch.
   nur für Teile (`groups.Store`, `ThermostatPresetStore`, `DoorLockAuth`).
   In-Memory-Implementierungen existieren für alle Controller-Stores
   (`client.MemoryStore`, `ca.MemoryStore`, `dcl.MemoryStore`,
-  `peer.MemoryResumptionStore`) und für den Endpoint-Store
-  (`endpointtest.FakeStore`) — **nicht für die Credentials**;
+  `handshake.MemoryResumptionStore`) und für den Endpoint-Store
+  (`endpoint/memstore`) — **nicht für die Credentials**;
   `fabrictest` legt je Gerät eine SQLite-Datei an.
 - Härtung: Session-/Subscription-Caps existieren mit Konstanten; das
   **PASE-Versuchslimit existiert bereits** (`paseMaxErrors = 20`,
@@ -131,7 +131,7 @@ ein Host mit eigenem Backend garantieren muss (Atomarität je Methode,
 Fabric-Scope beim Entfernen). Eine Variante von Store, die ein Host
 schreibt, wird durch die **Vertragstests** geprüft: `store/storetest`
 fährt dieselbe Tabelle gegen SQLite und `memstore` (das Muster von
-`endpointtest.FakeStore`).
+`endpoint/memstore`).
 
 ### A.3 Metrics-Hook und Diagnose-Ring auf der Facade
 

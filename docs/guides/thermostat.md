@@ -2,7 +2,7 @@
 
 The kit's Thermostat server (`cluster/thermo`, cluster `0x0201`) is a
 semantic port of matter.js's `ThermostatServer`. A device declares it with
-`thermostatdef.Declare` (or builds it with `thermo.New`), and the host
+`thermostatdef.Declare` (or builds it with `thermo.NewThermostat`), and the host
 reaches it through the `Sink` and a set of inbound setters. The week
 programs (MatterScheduleConfiguration) add a second port, the
 `SchedulePort`.
@@ -21,7 +21,7 @@ programs (MatterScheduleConfiguration) add a second port, the
 | Events (TEVT) | yes | ahead of matter.js, after connectedhomeip; see [Events](#events-tevt) |
 | ThermostatSuggestions | no | |
 
-`thermo.New` refuses a selection naming a feature it does not serve
+`thermo.NewThermostat` refuses a selection naming a feature it does not serve
 (`thermo.ErrFeatures`).
 
 ## Optional attributes on request
@@ -215,8 +215,7 @@ return the refusal.
 
 *Source: `cluster/thermo/schedules.go`, `cluster/thermo/schedules_write.go`
 (MSCH), `cluster/thermo/atomic.go` (`commitWrite`, `precommitAtomic`);
-`cluster/thermo/thermostat_server.go` (the `ThermostatFeature…`
-constants, `ThermostatConfig`, `Sink`, `servedOptional`, the inbound
+`cluster/thermo/thermostat_server.go` (`ThermostatConfig`, `Sink`, `servedOptional`, the inbound
 `Set…` methods, `writeHold`); `cluster/thermo/thermostat_typed.go`
 (`SetAttributes`); `cluster/thermo/presets.go` (`SetPresets`,
 `SetActivePresetHandle`).*

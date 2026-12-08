@@ -12,7 +12,7 @@
 // (packages/node/src/behaviors/color-control/ColorControlServer.ts) built on
 // the generated ColorControl definition (cluster/spec/colorcontrol, ADR
 // 0013). The host declares the features it serves at construction
-// ([ColorControlServerConfig.Features]); the attribute and command lists
+// ([Config.Features]); the attribute and command lists
 // follow from them by the element file's conformance, as matter.js's
 // ValidatedElements derives them. It serves every feature matter.js
 // implements:
@@ -33,7 +33,7 @@
 //
 // StopMoveStep, the Options / ExecuteIfOff gate, the colour mode switching
 // with its colour-space conversions (ported in colorconversion.go) and —
-// with [ColorControlServerConfig.ManageTransitions] — gradual transitions on
+// with [Config.ManageTransitions] — gradual transitions on
 // the module's transition engine (cluster/transition, matter.js
 // behavior/Transitions.ts) with a live RemainingTime apply to every
 // feature. endpoint.ValidateDeviceTypes accepts a ColorControlServer with
@@ -64,6 +64,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -81,10 +82,10 @@ const (
 	ColorModeEnhancedHueSaturation ccdef.EnhancedColorModeEnum = 3
 )
 
-// ColorControlServerConfig holds the static configuration injected at
+// Config holds the static configuration injected at
 // construction time. The colour temperature fields are in mired units and
 // apply with the CT feature.
-type ColorControlServerConfig struct {
+type Config struct {
 	// Features is the FeatureMap. Zero is CT only, which is what every
 	// configuration written before the other features meant.
 	Features ccdef.Feature
@@ -206,7 +207,7 @@ var primaryAttrs = [maxPrimaries][3]datatype.AttributeID{
 
 // colorPoints maps the primaries, the white point and the colour points
 // cfg supplies onto their attributes, a null intensity onto nil.
-func colorPoints(cfg ColorControlServerConfig) (map[datatype.AttributeID]any, error) {
+func colorPoints(cfg Config) (map[datatype.AttributeID]any, error) {
 	if len(cfg.Primaries) > maxPrimaries {
 		return nil, fmt.Errorf("%w: colorcontrol: %d primaries, at most %d", specserver.ErrInvalidValue, len(cfg.Primaries), maxPrimaries)
 	}
@@ -243,13 +244,13 @@ type OnOffState interface {
 	OnOff() bool
 }
 
-// DefaultColorControlServerConfig returns a sensible default: warm-cool
+// DefaultConfig returns a sensible default: warm-cool
 // LED range (153–500 mireds, corresponding to ~6535 K–2000 K), CT only.
 // Device profiles that expose narrower Kelvin ranges should compute their
 // own config from their Min/MaxKelvin fields before calling
-// [NewColorControlServer].
-func DefaultColorControlServerConfig() ColorControlServerConfig {
-	return ColorControlServerConfig{
+// [New].
+func DefaultConfig() Config {
+	return Config{
 		MinMireds:     153, // ≈ 6535 K
 		MaxMireds:     500, // ≈ 2000 K
 		InitialMireds: 370, // ≈ 2700 K, warm white default
@@ -289,7 +290,7 @@ func (st colorState) color() ccdef.Color {
 // server updates in-process state only and answers Success — the
 // chip-tool conformance / test path that needs no live device.
 type ColorControlServer struct {
-	cfg    ColorControlServerConfig
+	cfg    Config
 	inst   *specserver.Elements
 	engine *transition.Engine
 	// points are the primaries, white point and colour points the
@@ -345,14 +346,10 @@ type ColorControlServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                  = (*ColorControlServer)(nil)
-	_ contract.ClusterAttributeLister         = (*ColorControlServer)(nil)
-	_ contract.ClusterCommandLister           = (*ColorControlServer)(nil)
-	_ contract.ClusterAttributeWritePrivilege = (*ColorControlServer)(nil)
-	_ contract.AttributeChangeNotifier        = (*ColorControlServer)(nil)
-	_ contract.SelfReportedAttributeLister    = (*ColorControlServer)(nil)
-	_ contract.AttributeReportNotifier        = (*ColorControlServer)(nil)
-	_ contract.ClusterQuiescer                = (*ColorControlServer)(nil)
+	_ contract.ClusterServer           = (*ColorControlServer)(nil)
+	_ contract.AttributeChangeNotifier = (*ColorControlServer)(nil)
+	_ contract.AttributeReportNotifier = (*ColorControlServer)(nil)
+	_ contract.Lifecycle               = (*ColorControlServer)(nil)
 )
 
 // ErrColorFeatures reports a feature selection the ColorControl
@@ -372,22 +369,10 @@ const (
 	colorLoopActiveActive   = 1
 )
 
-// NewColorControlServer constructs a ColorControlServer with the given
-// configuration. cfg.InitialMireds is clamped to [cfg.MinMireds,
-// cfg.MaxMireds]. It panics on a feature selection [NewColorControl]
-// refuses; a configuration without Features never does.
-func NewColorControlServer(cfg ColorControlServerConfig) *ColorControlServer {
-	s, err := NewColorControl(cfg)
-	if err != nil {
-		panic(err)
-	}
-	return s
-}
-
-// NewColorControl constructs a ColorControlServer, refusing a feature
+// New constructs a ColorControlServer, refusing a feature
 // selection the cluster's conformance does not allow with
 // [ErrColorFeatures].
-func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) {
+func New(cfg Config) (*ColorControlServer, error) {
 	if cfg.Features == 0 {
 		cfg.Features = ccdef.FeatureColorTemperature
 	}
@@ -410,7 +395,7 @@ func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) 
 	}
 	s := &ColorControlServer{cfg: cfg, inst: inst, onOff: cfg.OnOff, points: points}
 	for _, id := range slices.Sorted(maps.Keys(points)) {
-		if _, err := inst.CheckSet(id, points[id], s.MatterRead); err != nil {
+		if _, err := inst.CheckSet(id, points[id], specserver.LocalRead(s)); err != nil {
 			return nil, fmt.Errorf("colorcontrol: attribute 0x%04X: %w", id, err)
 		}
 	}
@@ -577,17 +562,14 @@ func (s *ColorControlServer) Color() ccdef.Color {
 	return s.st.color()
 }
 
-// MatterClusterID returns the ColorControl cluster ID (0x0300).
-func (s *ColorControlServer) MatterClusterID() datatype.ClusterID { return ccdef.ClusterID }
-
 // MatterRead returns the value of a served attribute. Returns (nil, false)
 // for an attribute the feature selection does not serve, so the IM
 // dispatcher can fall back to the global attribute path.
-func (s *ColorControlServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return uint32(s.cfg.Features), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		return ccdef.Revision, true
 	}
 	if !s.inst.Serves(attrID) {
@@ -674,28 +656,10 @@ func (s *ColorControlServer) readColorPoint(attrID datatype.AttributeID) (any, b
 	return v, ok
 }
 
-// MatterWrite accepts the writable attributes: Options ("RW VO") and, with
-// CT, StartUpColorTemperatureMireds ("RW VM", constraint "1 to 65279",
-// nullable — color-control.element.ts). The generated definition answers
-// every other write and every refused value with matter.js's status
-// (UNSUPPORTED_ATTRIBUTE, UNSUPPORTED_WRITE, CONSTRAINT_ERROR — an Options
-// value with an undefined bit included, TC-CC-6.5 step 0a).
-//
-// A written StartUpColorTemperatureMireds takes effect at the next
-// start-up, where [ColorControlServerConfig.StartUpColorTemperatureMireds]
-// carries it back — not on a Bridged endpoint, where matter.js does not
-// apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
-// `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
-func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
-	_, err := s.MatterWriteChanged(ctx, attrID, value)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// write of [ColorControlServer.MatterWrite], changed when it moved the
+// writeChanged applies the write, changed when it moved the
 // attribute — the comparison, made under the server's lock, that decides
 // the change report.
-func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
+func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -756,11 +720,26 @@ func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID data
 	return changed, nil
 }
 
-// MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
-// Options is "RW VO" (Operate), StartUpColorTemperatureMireds "RW VM"
-// (Manage).
-func (s *ColorControlServer) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
-	return s.inst.MinWritePrivilege(attrID)
+// MatterWrite accepts the writable attributes: Options ("RW VO") and, with
+// CT, StartUpColorTemperatureMireds ("RW VM", constraint "1 to 65279",
+// nullable — color-control.element.ts). The generated definition answers
+// every other write and every refused value with matter.js's status
+// (UNSUPPORTED_ATTRIBUTE, UNSUPPORTED_WRITE, CONSTRAINT_ERROR — an Options
+// value with an undefined bit included, TC-CC-6.5 step 0a).
+//
+// A written StartUpColorTemperatureMireds takes effect at the next
+// start-up, where [Config.StartUpColorTemperatureMireds]
+// carries it back — not on a Bridged endpoint, where matter.js does not
+// apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
+// `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+//
+// It names the written attribute when [ColorControlServer.writeChanged] reports a change.
+func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
+	changed, err := s.writeChanged(ctx, attrID, value)
+	if err != nil || !changed {
+		return nil, err
+	}
+	return []datatype.AttributeID{attrID}, nil
 }
 
 // colorControlConstraintErr answers a command with CONSTRAINT_ERROR.
@@ -775,31 +754,31 @@ type colorControlInvalidCommandErr string
 func (e colorControlInvalidCommandErr) Error() string                 { return string(e) }
 func (colorControlInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
-// MatterReportable implements [contract.ClusterServer]. It is empty: the
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's ID returns the ColorControl cluster ID (0x0300).
+//
+// The description's GeneratedCommands returns nil; ColorControl commands carry no
+// response payload.
+//
+// The description's Reportable implements [contract.ClusterServer]. It is empty: the
 // server reports every attribute it changes itself
 // ([ColorControlServer.OnAttributeChange]), the "Q" ones by their
 // quieter rules, so a change notification of the endpoint's source must
 // not report them as well.
-func (s *ColorControlServer) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{}
+//
+// The description's SelfReported implements
+// [contract.ClusterDescription]: every attribute the server
+// changes is reported by the server — the "Q" ones, RemainingTime, the
+// colour modes where the server has more than one, and the colour loop's.
+func (s *ColorControlServer) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	d.ID = ccdef.ClusterID
+	d.GeneratedCommands = nil
+	d.Reportable = []datatype.AttributeID{}
+	d.SelfReported = s.describeSelfReported()
+	return d
 }
-
-// MatterAttributes lists the attributes the feature selection serves, by
-// the element file's conformance (the generated definition), with
-// RemainingTime.
-func (s *ColorControlServer) MatterAttributes() []datatype.AttributeID {
-	return s.inst.MatterAttributes()
-}
-
-// MatterAcceptedCommands lists the commands the feature selection serves
-// (AcceptedCommandList, 0xFFF9).
-func (s *ColorControlServer) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
-}
-
-// MatterGeneratedCommands returns nil; ColorControl commands carry no
-// response payload.
-func (s *ColorControlServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 // logger is the ColorControlServer's logger; a value built without its constructor
 // logs through slog.Default().

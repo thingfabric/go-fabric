@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -18,28 +19,29 @@ import (
 // its own whose command 0 moves attribute 0.
 type counterServer struct{ n atomic.Uint32 }
 
-func (*counterServer) MatterClusterID() datatype.ClusterID { return 0xFFF1_FC02 }
-
-func (s *counterServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *counterServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
 	return s.n.Load(), true
 }
 
-func (*counterServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (*counterServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{attrID}, nil
+}
 
 func (s *counterServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.n.Add(1)
 	return nil, nil
 }
 
-func (*counterServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
-
-func (*counterServer) MatterAcceptedCommands() []datatype.CommandID  { return []datatype.CommandID{0} }
-func (*counterServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
-
-var _ contract.ClusterCommandLister = (*counterServer)(nil)
+// MatterDescribe implements [contract.ClusterServer].
+func (s *counterServer) MatterDescribe() contract.ClusterDescription {
+	d := paritytest.Describe(0xFFF1_FC02, []datatype.AttributeID{0}...)
+	d.AcceptedCommands = []datatype.CommandID{0}
+	d.Reportable = []datatype.AttributeID{0}
+	return d
+}
 
 // TestRootInvokeChangeAdvancesTheEndpointHeldVersion (review II, decision
 // 46, R2-P2-ctr-05): a command that moves an attribute of a root server
@@ -57,12 +59,12 @@ func TestRootInvokeChangeAdvancesTheEndpointHeldVersion(t *testing.T) {
 		h.allowAll()
 		attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 		root := h.bridge.Topology().FindByID(0)
-		before := root.ClusterDataVersion(srv.MatterClusterID())
-		h.invoke(0, srv.MatterClusterID(), 0, nil)
+		before := root.ClusterDataVersion(srv.MatterDescribe().ID)
+		h.invoke(0, srv.MatterDescribe().ID, 0, nil)
 		if srv.n.Load() != 1 {
 			t.Fatalf("the command ran %d times, want 1", srv.n.Load())
 		}
-		if after := root.ClusterDataVersion(srv.MatterClusterID()); after == before {
+		if after := root.ClusterDataVersion(srv.MatterDescribe().ID); after == before {
 			t.Fatalf("root DataVersion %d unchanged after a command moved its data", after)
 		}
 	})

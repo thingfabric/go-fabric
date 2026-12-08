@@ -7,28 +7,38 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/datatype"
 )
 
 // authorityProbe is a dispatcher whose one command answers with what
 // AuthorityAt says about Administer on (0, 0x0065).
 type authorityProbe struct {
+	testCapabilities
+
 	granted map[uint8]bool // privilege → CheckACL grants
 }
 
-func (d *authorityProbe) Read(context.Context, ConcreteAttributePath) []ReadResult { return nil }
-func (d *authorityProbe) Write(context.Context, ConcreteAttributePath, AttributeValue) []WriteResult {
+func (d *authorityProbe) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
 }
 
-func (d *authorityProbe) Invoke(ctx context.Context, p ConcreteCommandPath, _ any) InvokeResult {
+func (d *authorityProbe) Write(context.Context, contract.Subject, ConcreteAttributePath, AttributeValue) []WriteResult {
+	return nil
+}
+
+func (d *authorityProbe) Invoke(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: AuthorityAt(ctx, 0, 0x0065, 5)}
 }
 
 // authorityProbeACL wraps the probe so it implements ACLChecker.
-type authorityProbeACL struct{ *authorityProbe }
+type authorityProbeACL struct {
+	*authorityProbe
+}
 
-func (d authorityProbeACL) CheckACL(_ context.Context, fabric datatype.FabricIndex, node datatype.NodeID, _ []uint32, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) StatusCode {
+func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) StatusCode {
+	fabric, node := subject.Fabric, subject.NodeID
 	if fabric != 3 || node != 0x77 || endpoint != 0 || cluster != 0x0065 || !d.granted[privilege] {
 		return StatusUnsupportedAccess
 	}
@@ -39,7 +49,7 @@ func (d authorityProbeACL) CheckACL(_ context.Context, fabric datatype.FabricInd
 // so the probe measures AuthorityAt alone — a fabric-scoped command would
 // stop at the accessing-fabric gate first (TestFabricScopedInvokeNeedsAFabric).
 func probeInvoke(ctx context.Context, d Dispatcher) StatusCode {
-	resp := HandleInvokeRequest(ctx, d, InvokeRequest{Invokes: []CommandInvocation{{
+	resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{{
 		Path: ConcreteCommandPath{Endpoint: 0, Cluster: 0x0065, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true},
 	}}})
 	return resp.Responses[0].Status.Status
@@ -55,16 +65,16 @@ func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 	t.Parallel()
 	invoke := func(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID) StatusCode {
 		d := &authorityProbe{}
-		resp := HandleInvokeRequest(ctx, d, InvokeRequest{Invokes: []CommandInvocation{{
+		resp := HandleInvokeRequest(ctx, d, contract.SubjectOf(ctx), InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 0, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}})
 		return resp.Responses[0].Status.Status
 	}
-	noFabric := WithAuthModePASE(WithFabricFilter(context.Background(), false, 0))
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if got := invoke(noFabric, 0x003F, 0x01); got != StatusUnsupportedAccess {
 		t.Errorf("KeySetRead without a fabric: %v, want UnsupportedAccess", got)
 	}
-	if got := invoke(WithAuthModePASE(WithFabricFilter(context.Background(), false, 2)), 0x003F, 0x01); got == StatusUnsupportedAccess {
+	if got := invoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 2}), 0x003F, 0x01); got == StatusUnsupportedAccess {
 		t.Errorf("KeySetRead with a fabric was refused")
 	}
 	if got := invoke(noFabric, 0x0030, 0x00); got == StatusUnsupportedAccess {
@@ -79,7 +89,7 @@ func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 // without an ACL source or outside a command.
 func TestAuthorityAtParityMatterJS(t *testing.T) {
 	t.Parallel()
-	caseCtx := WithSubject(WithFabricFilter(context.Background(), false, 3), 0x77, nil)
+	caseCtx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, NodeID: 0x77})
 
 	probe := &authorityProbe{granted: map[uint8]bool{3: true, 5: true}}
 	if got := probeInvoke(caseCtx, authorityProbeACL{probe}); got != StatusSuccess {
@@ -89,12 +99,16 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	if got := probeInvoke(caseCtx, authorityProbeACL{probe}); got != StatusUnsupportedAccess {
 		t.Errorf("CASE subject without Administer: %v", got)
 	}
-	if got := probeInvoke(WithAuthModePASE(caseCtx), authorityProbeACL{probe}); got != StatusSuccess {
+	if got := probeInvoke(contract.WithSubject(caseCtx, func() contract.Subject {
+		s := contract.SubjectOf(caseCtx)
+		s.AuthMode = contract.AuthModePASE
+		return s
+	}()), authorityProbeACL{probe}); got != StatusSuccess {
 		t.Errorf("PASE: %v, want the implicit Administer", got)
 	}
 	// PASE before AddNOC — fabric 0 with the PASE auth mode — holds the
 	// implicit Administer, with and without an ACL source.
-	preAddNOC := WithAuthModePASE(WithFabricFilter(context.Background(), false, 0))
+	preAddNOC := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE})
 	if got := probeInvoke(preAddNOC, &authorityProbe{}); got != StatusSuccess {
 		t.Errorf("pre-AddNOC PASE without an ACL source: %v, want the implicit Administer", got)
 	}
@@ -105,7 +119,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	// on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
 	// db91886c), as on the read, subscribe and dispatcher gates.
-	noFabric := WithFabricFilter(context.Background(), false, 0)
+	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE})
 	if got := probeInvoke(noFabric, &authorityProbe{}); got != StatusUnsupportedAccess {
 		t.Errorf("fabric 0 without PASE and without an ACL source: %v, want a denial", got)
 	}
@@ -134,11 +148,11 @@ func TestGroupInvokeReport(t *testing.T) {
 	concrete.Path.Endpoint, concrete.Path.HasEndpoint = 2, true
 
 	d := &groupFakeDispatcher{deny: map[uint16]bool{3: true}}
-	r := HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	r := HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if !r.Processed || len(r.Requested) != 1 || len(r.Dispatched) != 1 || r.Status != StatusSuccess {
 		t.Errorf("one member granted, one denied: %+v", r)
 	}
-	r = HandleGroupInvoke(groupCtx(), d, InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
+	r = HandleGroupInvoke(groupCtx(), d, contract.SubjectOf(groupCtx()), InvokeRequest{Invokes: []CommandInvocation{toggle}}, nil)
 	if !r.Processed || len(r.Dispatched) != 0 || len(r.Requested) != 1 {
 		t.Errorf("no member endpoints: %+v", r)
 	}
@@ -147,7 +161,7 @@ func TestGroupInvokeReport(t *testing.T) {
 		"concrete": {Invokes: []CommandInvocation{concrete}},
 		"two":      {Invokes: []CommandInvocation{toggle, toggle}},
 	} {
-		if r := HandleGroupInvoke(groupCtx(2), d, req, nil); r.Processed || r.Status.IsSuccess() {
+		if r := HandleGroupInvoke(groupCtx(2), d, contract.SubjectOf(groupCtx(2)), req, nil); r.Processed || r.Status.IsSuccess() {
 			t.Errorf("%s: %+v, want an unprocessed failure", name, r)
 		}
 	}
@@ -160,7 +174,7 @@ func TestGroupInvokeReport(t *testing.T) {
 	bad := toggle
 	bad.DecodeStatus = StatusConstraintError
 	invokedBefore := len(d.invoked)
-	r = HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{bad}}, nil)
+	r = HandleGroupInvoke(groupCtx(2, 3), d, contract.SubjectOf(groupCtx(2, 3)), InvokeRequest{Invokes: []CommandInvocation{bad}}, nil)
 	if !r.Processed || r.Status != StatusConstraintError || len(r.Dispatched) != 1 ||
 		r.Dispatched[0].Path.Endpoint != 2 || !r.Dispatched[0].Path.HasEndpoint || r.Dispatched[0].Status != StatusConstraintError {
 		t.Errorf("rejected fields: %+v", r)

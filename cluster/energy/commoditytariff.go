@@ -173,7 +173,7 @@ type CommodityTariffConfig struct {
 	// SyncInterval is the time sync's period: every interval the server
 	// runs [CommodityTariffServer.SyncTime] itself — chip's energy-gateway
 	// app polls every 30 s (CommodityTariffInstance.h:27
-	// kTimerPollIntervalInSec) — from construction until MatterQuiesce,
+	// kTimerPollIntervalInSec) — from construction until MatterClose,
 	// and again from the next tariff update. Zero leaves SyncTime to the
 	// host.
 	SyncInterval time.Duration
@@ -201,7 +201,7 @@ type CommodityTariffServer struct {
 	// mu guards active, assigned, pending, syncTimer and quiesced.
 	mu        sync.Mutex
 	syncTimer clock.Timer
-	// quiesced is set by a MatterQuiesce that stopped the sync;
+	// quiesced is set by a MatterClose that stopped the sync;
 	// SetEndpoint starts it again.
 	quiesced bool
 	// active is a tariff the current attributes are derived from —
@@ -216,12 +216,9 @@ type CommodityTariffServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*CommodityTariffServer)(nil)
-	_ contract.ClusterDataVersion            = (*CommodityTariffServer)(nil)
-	_ contract.ClusterAttributeLister        = (*CommodityTariffServer)(nil)
-	_ contract.ClusterCommandLister          = (*CommodityTariffServer)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*CommodityTariffServer)(nil)
-	_ contract.AttributeChangeNotifier       = (*CommodityTariffServer)(nil)
+	_ contract.ClusterServer           = (*CommodityTariffServer)(nil)
+	_ contract.ClusterDataVersion      = (*CommodityTariffServer)(nil)
+	_ contract.AttributeChangeNotifier = (*CommodityTariffServer)(nil)
 )
 
 // NewCommodityTariff builds a CommodityTariff server. Every attribute
@@ -1221,19 +1218,15 @@ func (s *CommodityTariffServer) OnAttributeChange(cb func(change contract.Change
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *CommodityTariffServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(attrID))
+func (s *CommodityTariffServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return commodityRead(s.srv.MatterRead(ctx, attrID))
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *CommodityTariffServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
+//
+// It names the attributes the generated server's write changed.
+func (s *CommodityTariffServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	return s.srv.MatterWrite(ctx, attrID, value)
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// generated server's write and its verdict.
-func (s *CommodityTariffServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches GetTariffComponent and GetDayEntry.

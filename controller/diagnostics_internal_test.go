@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
@@ -56,7 +57,7 @@ func traced() (*Controller, *fakeMetrics) {
 }
 
 // only returns the one event of the trace, failing on another count.
-func only(t *testing.T, c *Controller) diag.Event {
+func only(t *testing.T, c *Controller) diagevent.Event {
 	t.Helper()
 	events := c.DiagnosticEvents()
 	if len(events) != 1 {
@@ -150,8 +151,8 @@ func TestTraceConnectionStates(t *testing.T) {
 func TestTraceOTAStatus(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
-	p := softwareupdate.Peer{FabricIndex: 1, NodeID: 0x55}
-	on := func(p softwareupdate.Peer, s softwareupdate.Status, v uint32) {
+	p := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x55}
+	on := func(p exchange.PeerAddress, s mattercore.OTAUpdateStatus, v uint32) {
 		c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: s, Version: v})
 	}
 	on(p, mattercore.OTAUpdateDownloading, 2)

@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
@@ -135,14 +134,20 @@ var tsNow = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func tsServer(t *testing.T, cfg core.TimeSynchronizationConfig) (*core.TimeSynchronization, *tsEvents, *clocktest.Fake) {
 	t.Helper()
-	srv, err := core.NewTimeSynchronizationWith(cfg)
+	clk := clocktest.New(tsNow)
+	cfg.Clock = clk
+	srv, err := core.NewTimeSynchronization(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clk := clocktest.New(tsNow)
-	srv.SetClock(clk)
 	rec := &tsEvents{}
 	srv.SetMatterEventEmitter(rec)
+	// Started as the bridge starts a mounted server: the stored state
+	// loads and the transition timer runs on clk.
+	if err := srv.MatterStart(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.MatterClose(context.Background()) })
 	return srv, rec, clk
 }
 
@@ -180,7 +185,7 @@ func TestChipTimeSyncAttributeTest(t *testing.T) {
 	} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tc.features})
 		var got []datatype.AttributeID
-		for _, id := range srv.MatterAttributes() {
+		for _, id := range srv.MatterDescribe().Attributes {
 			if id < 0xF000 {
 				got = append(got, id)
 			}
@@ -201,11 +206,11 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tsdef.Feature{0, tsdef.FeatureTimeSyncClient, tsdef.FeatureNtpClient, tsdef.FeatureNtpServer, tsdef.FeatureTimeZone} {
 		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: f})
-		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
+		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 			t.Errorf("features 0x%X: FeatureMap %v", uint32(f), fm)
 		}
-		for _, id := range srv.MatterAttributes() {
-			if _, ok := srv.MatterRead(id); !ok {
+		for _, id := range srv.MatterDescribe().Attributes {
+			if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok {
 				t.Errorf("features 0x%X: attribute 0x%04X does not read", uint32(f), id)
 			}
 		}
@@ -216,15 +221,15 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 		tsdef.AttrDstOffsetListMaxSize: uint8(2),
 		tsdef.AttrTimeZoneDatabase:     uint8(tsdef.TimeZoneDatabaseNone),
 	} {
-		if got, _ := srv.MatterRead(id); got != want {
+		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); got != want {
 			t.Errorf("attribute 0x%04X = %v, want %v", id, got, want)
 		}
 	}
 	// InitTimeZone's one default entry; no DST offset, so LocalTime null.
-	if tz, _ := srv.MatterRead(tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 {
+	if tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 1 {
 		t.Errorf("TimeZone %v, want the default entry", tz)
 	}
-	if lt, ok := srv.MatterRead(tsdef.AttrLocalTime); !ok || lt != nil {
+	if lt, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrLocalTime); !ok || lt != nil {
 		t.Errorf("LocalTime %v %v, want null", lt, ok)
 	}
 }
@@ -235,7 +240,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 func TestChipTimeSyncSetTrustedTimeSource(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient})
-	ctx := im.WithFabricFilter(context.Background(), false, 2)
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 1234, Endpoint: 0})}
 	if _, err := tsInvoke(ctx, srv, tsdef.CmdSetTrustedTimeSource, req); err != nil {
 		t.Fatal(err)
@@ -243,7 +248,7 @@ func TestChipTimeSyncSetTrustedTimeSource(t *testing.T) {
 	if ids, _ := rec.take(); len(ids) != 0 {
 		t.Errorf("events %v, want none", ids)
 	}
-	v, _ := srv.MatterRead(tsdef.AttrTrustedTimeSource)
+	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTrustedTimeSource)
 	if tts, ok := v.(tsdef.TrustedTimeSourceStruct); !ok || tts.NodeId != 1234 || tts.Endpoint != 0 || tts.FabricIndex != 2 {
 		t.Fatalf("TrustedTimeSource %+v", v)
 	}
@@ -253,7 +258,7 @@ func TestChipTimeSyncSetTrustedTimeSource(t *testing.T) {
 	if ids, _ := rec.take(); !slices.Equal(ids, []datatype.EventID{tsdef.EventMissingTrustedTimeSource}) || !rec.onRoot {
 		t.Errorf("events %v, want MissingTrustedTimeSource on the root", ids)
 	}
-	if v, ok := srv.MatterRead(tsdef.AttrTrustedTimeSource); !ok || v != nil {
+	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTrustedTimeSource); !ok || v != nil {
 		t.Errorf("TrustedTimeSource %v, want null", v)
 	}
 }

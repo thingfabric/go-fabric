@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -18,11 +19,11 @@ import (
 // moved to the discarded device and a node refused it as a part.
 func TestRefusedCompositeMovesNoComponent(t *testing.T) {
 	t.Parallel()
-	light, err := NewOnOffLight(testOptions("fc/light"), testWith(t, "OnOffLight")...)
+	light, err := NewOnOffLight(context.Background(), testOptions("fc/light"), testWith(t, "OnOffLight")...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cam, err := NewCamera(testOptions("fc/cam"), testWith(t, "Camera")...)
+	cam, err := NewCamera(context.Background(), testOptions("fc/cam"), testWith(t, "Camera")...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestRefusedCompositeMovesNoComponent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer detach()
-	if _, err := NewFloodlightCamera(testOptions("fc"), light, cam); !errors.Is(err, ErrAddedElsewhere) {
+	if _, err := NewFloodlightCamera(context.Background(), testOptions("fc"), light, cam); !errors.Is(err, ErrAddedElsewhere) {
 		t.Fatalf("NewFloodlightCamera with a Camera a node holds: %v, want ErrAddedElsewhere", err)
 	}
 	if o := light.owner.Load(); o != nil {

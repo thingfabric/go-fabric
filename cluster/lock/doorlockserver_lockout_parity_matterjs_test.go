@@ -96,7 +96,7 @@ func TestDoorLockServerWrongCodeLockoutParity(t *testing.T) {
 	})
 
 	t.Run("does not count PINs refused by the operating mode", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) { c.OperatingMode = lockdef.OperatingModeNoRemoteLockUnlock },
+		f := setUpScheduledLock(t, func(c *lock.Config) { c.OperatingMode = lockdef.OperatingModeNoRemoteLockUnlock },
 			scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		for range 3 {
 			if err := f.unlock("9999"); err == nil {
@@ -125,7 +125,7 @@ func TestDoorLockServerWrongCodeLockoutParity(t *testing.T) {
 	})
 
 	t.Run("counts an omitted PIN as a wrong code when a PIN is required", func(t *testing.T) {
-		f := setUpScheduledLock(t, func(c *lock.DoorLockConfig) { c.RequirePinForRemoteOperation = true },
+		f := setUpScheduledLock(t, func(c *lock.Config) { c.RequirePinForRemoteOperation = true },
 			scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		for range 3 {
 			if err := f.unlock(""); err == nil {

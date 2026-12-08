@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/contract"
@@ -39,8 +40,8 @@ func (h *overlapHost) HandleOperationalCommand(_ context.Context, cmd opstate.Co
 func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	t.Parallel()
 	h := &overlapHost{entered: make(chan struct{}), release: make(chan struct{})}
-	srv, err := opstate.NewServer(opstate.Config{
-		Handler: h, Commands: opstate.CommandPause | opstate.CommandResume | opstate.CommandStop,
+	srv, err := opstate.NewOperationalState(opstate.Config{
+		Handler: h, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStop},
 		States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StatePaused}, {ID: opstate.StateError}},
 		State:  opstate.StateRunning,
 	})
@@ -57,11 +58,11 @@ func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	})
 	paused := make(chan error, 1)
 	go func() {
-		_, err := srv.MatterInvoke(context.Background(), opdef.CmdPause, nil)
+		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil)
 		paused <- err
 	}()
 	<-h.entered
-	if _, err := srv.MatterInvoke(context.Background(), opdef.CmdStop, nil); err != nil {
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStop, nil); err != nil {
 		t.Fatal(err)
 	}
 	close(h.release)

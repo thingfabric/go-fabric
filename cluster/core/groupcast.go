@@ -241,20 +241,15 @@ type Groupcast struct {
 	notifiers       map[uint64]func()
 	nextNotifier    uint64
 
-	dataVersion cluster.DataVersionTracker
+	dataVersion contract.DataVersionTracker
 }
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer                 = (*Groupcast)(nil)
-	_ contract.FabricScopedReader            = (*Groupcast)(nil)
-	_ contract.ClusterAttributeLister        = (*Groupcast)(nil)
-	_ contract.ClusterCommandLister          = (*Groupcast)(nil)
-	_ contract.ClusterEventLister            = (*Groupcast)(nil)
-	_ contract.ClusterCommandInvokePrivilege = (*Groupcast)(nil)
-	_ contract.ClusterDataVersion            = (*Groupcast)(nil)
-	_ contract.EventReceiver                 = (*Groupcast)(nil)
-	_ contract.ChangeNotifier                = (*Groupcast)(nil)
+	_ contract.ClusterServer      = (*Groupcast)(nil)
+	_ contract.ClusterDataVersion = (*Groupcast)(nil)
+	_ contract.EventReceiver      = (*Groupcast)(nil)
+	_ contract.ChangeNotifier     = (*Groupcast)(nil)
 )
 
 // NewGroupcast returns the Groupcast server and registers the group state as
@@ -329,9 +324,6 @@ func (g *Groupcast) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 	}
 }
 
-// MatterClusterID implements [contract.ClusterServer].
-func (g *Groupcast) MatterClusterID() datatype.ClusterID { return GroupcastClusterID }
-
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (g *Groupcast) MatterDataVersion() datatype.DataVersion { return g.dataVersion.Current() }
 
@@ -356,19 +348,36 @@ func (*Groupcast) featureMap() uint32 {
 	return groupcastFeatureListener | groupcastFeatureSender | groupcastFeaturePerGroup
 }
 
-// MatterRead implements [contract.ClusterServer]. A read without an IM
-// request behind it is a local one and sees Membership whole.
-func (g *Groupcast) MatterRead(attrID datatype.AttributeID) (any, bool) {
+// readPlain is MatterRead's read with no request behind it, a local one,
+// which sees Membership whole.
+//
+//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
+func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
 	return g.read(context.Background(), attrID, false, 0, true)
 }
 
-// MatterReadFiltered implements [contract.FabricScopedReader] for the
+// readScoped is MatterRead's read by its reader for the
 // fabric-scoped Membership: a fabric-filtered read sees the accessing
 // fabric's entries, an unfiltered one every fabric's, whole — the
 // dispatcher withholds KeySetId (access "S") from the others'.
-func (g *Groupcast) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	filtered, fabric := im.FabricFilterFromContext(ctx)
+func (g *Groupcast) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	subject := contract.SubjectOf(ctx)
+	fabric, filtered, _ := subject.FabricView()
 	return g.read(ctx, attrID, filtered, fabric, false)
+}
+
+// MatterRead implements [contract.ClusterServer]: the read of
+// [Groupcast.readScoped] for a reader its value depends on, and
+// [Groupcast.readPlain]'s otherwise — except on a request for a fabric-scoped
+// attribute the scoped read could not answer ([cluster.ScopedReadFailed]).
+func (g *Groupcast) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	if v, ok := g.readScoped(ctx, attrID); ok {
+		return v, true
+	}
+	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+		return nil, false
+	}
+	return g.readPlain(attrID)
 }
 
 func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex, local bool) (any, bool) {
@@ -406,9 +415,9 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 		g.mu.RLock()
 		defer g.mu.RUnlock()
 		return g.fabricUnderTest, true
-	case cluster.AttrGlobalFeatureMap:
+	case spec.AttrFeatureMap:
 		return g.featureMap(), true
-	case cluster.AttrGlobalClusterRevision:
+	case spec.AttrClusterRevision:
 		rev, _ := schema.ClusterRevision(GroupcastClusterID)
 		return rev, true
 	}
@@ -437,62 +446,50 @@ func usedMcastAddrCount(ms []groups.GroupcastMembership) uint16 {
 
 // MatterWrite implements [contract.ClusterServer]: Groupcast has no
 // writable attribute.
-func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) error {
-	return spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
+func (g *Groupcast) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: Groupcast attribute 0x%04X is read-only", attrID)
 }
 
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (g *Groupcast) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, g.MatterWrite(ctx, attrID, value)
-}
+// MatterDescribe implements [contract.ClusterServer].
+//
+// The description's AcceptedCommands ([contract.ClusterDescription]):
+// ConfigureAuxiliaryAcl has conformance LN.
+//
+// InvokePrivilege: JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
+// ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
+func (*Groupcast) MatterDescribe() contract.ClusterDescription { return groupcastDescription }
 
-// MatterReportable implements [contract.ClusterServer].
-func (g *Groupcast) MatterReportable() []datatype.AttributeID {
-	return []datatype.AttributeID{
+// groupcastDescription is [Groupcast.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
+var groupcastDescription = contract.ClusterDescription{
+	ID:           GroupcastClusterID,
+	FilteredRead: true,
+	Attributes: []datatype.AttributeID{
 		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
 		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
-	}
-}
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (g *Groupcast) MatterAttributes() []datatype.AttributeID { return g.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister]:
-// ConfigureAuxiliaryAcl has conformance LN.
-func (g *Groupcast) MatterAcceptedCommands() []datatype.CommandID {
-	return []datatype.CommandID{
+	},
+	AcceptedCommands: []datatype.CommandID{
 		groupcastCmdJoinGroup, groupcastCmdLeaveGroup, groupcastCmdUpdateGroupKey,
 		groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting,
-	}
-}
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (g *Groupcast) MatterGeneratedCommands() []datatype.CommandID {
-	return []datatype.CommandID{groupcastCmdLeaveGroupResponse}
-}
-
-// MatterEvents implements [contract.ClusterEventLister].
-func (g *Groupcast) MatterEvents() []datatype.EventID {
-	return []datatype.EventID{groupcastEventGroupcastTesting}
-}
-
-// MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
-// JoinGroup, LeaveGroup and UpdateGroupKey need Manage ("F M"),
-// ConfigureAuxiliaryAcl and GroupcastTesting Administer ("F A").
-func (g *Groupcast) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
-	switch cmdID {
-	case groupcastCmdConfigureAuxiliaryACL, groupcastCmdGroupcastTesting:
-		return 5
-	default:
-		return 4
-	}
+	},
+	GeneratedCommands: []datatype.CommandID{groupcastCmdLeaveGroupResponse},
+	Events:            []datatype.EventID{groupcastEventGroupcastTesting},
+	Reportable: []datatype.AttributeID{
+		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
+		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
+	},
+	InvokePrivilege: map[datatype.CommandID]uint8{
+		groupcastCmdJoinGroup:             contract.PrivilegeManage,
+		groupcastCmdLeaveGroup:            contract.PrivilegeManage,
+		groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,
+		groupcastCmdConfigureAuxiliaryACL: contract.PrivilegeAdminister,
+		groupcastCmdGroupcastTesting:      contract.PrivilegeAdminister,
+	},
 }
 
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped; without an accessing fabric it answers UnsupportedAccess.
 func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	_, fabric := im.FabricFilterFromContext(ctx)
+	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
 		return nil, groupcastErr(im.StatusUnsupportedAccess, "command requires an accessing fabric")
 	}

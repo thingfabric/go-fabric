@@ -70,6 +70,8 @@ type rules struct {
 	Exceptions []exception `json:"exceptions"`
 	Forbidden  []forbidden `json:"forbidden"`
 	Only       []only      `json:"only"`
+	Aliases    aliasRule   `json:"aliases"`
+	Facade     facadeRule  `json:"facade_signatures"`
 }
 
 // matchesAny reports whether path matches one of patterns.
@@ -287,6 +289,12 @@ func loadRules(t *testing.T) rules {
 		if o.Package == "" || strings.HasSuffix(o.Package, "/...") || strings.TrimSpace(o.Reason) == "" {
 			t.Fatalf("layers.json: only rule %+v needs an exact package and a reason", o)
 		}
+	}
+	if err := r.Aliases.validate(); err != nil {
+		t.Fatalf("layers.json: aliases: %v", err)
+	}
+	if err := r.Facade.validate(); err != nil {
+		t.Fatalf("layers.json: facade_signatures: %v", err)
 	}
 	return r
 }

@@ -83,7 +83,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantAll(t, "device PASE", deviceReportedIdle(paseDev.Node(), true), rspControllerIdle)
-	if rp := fabrictestseam.PASESession(pase).ReportedParameters(); rp == nil || time.Duration(rp.SessionIdleInterval)*time.Millisecond != rspDeviceIdle {
+	if rp := fabrictestseam.PairOf(pase).PASESession().ReportedParameters(); rp == nil || time.Duration(rp.SessionIdleInterval)*time.Millisecond != rspDeviceIdle {
 		t.Errorf("controller PASE: reported %+v, want idle %v", rp, rspDeviceIdle)
 	}
 
@@ -95,7 +95,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 	}
 	wantAll(t, "device CASE", deviceReportedIdle(dev.Node(), false), rspControllerIdle)
 	var ctrlIdle []time.Duration
-	for _, s := range fabrictestseam.Peer(pair).Sessions() {
+	for _, s := range fabrictestseam.PairOf(pair).Peer().Sessions() {
 		if rp := s.ReportedParameters(); rp != nil {
 			ctrlIdle = append(ctrlIdle, time.Duration(rp.SessionIdleInterval)*time.Millisecond)
 		}
@@ -116,8 +116,8 @@ func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {
 	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0001} // BasicInformation.VendorName
 	// Under Site.Run: the reconnect's timers run on the site's clock.
 	err := site.Run(ctx, func(ctx context.Context) error {
-		fabrictestseam.Peer(p).Disconnect(ctx, errors.New("test: drop the session for a resume"))
-		_, err := fabrictestseam.Interaction(p).Read(ctx, path)
+		fabrictestseam.PairOf(p).Peer().Disconnect(ctx, errors.New("test: drop the session for a resume"))
+		_, err := fabrictestseam.PairOf(p).Interaction().Read(ctx, path)
 		return err
 	})
 	if err != nil {
@@ -125,7 +125,7 @@ func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {
 	}
 	resumed := false
 	var resumedID datatype.SessionID
-	for _, s := range fabrictestseam.Peer(p).Sessions() {
+	for _, s := range fabrictestseam.PairOf(p).Peer().Sessions() {
 		if !s.Resumed() {
 			continue
 		}

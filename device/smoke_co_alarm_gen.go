@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	carbonmonoxideconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/carbonmonoxideconcentrationmeasurement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -67,8 +68,8 @@ type SmokeCoAlarm struct{ *Device }
 // NewSmokeCoAlarm returns a SmokeCoAlarm device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type SmokeCoAlarmID (see [New]).
-func NewSmokeCoAlarm(opts Options, decls ...Declaration) (*SmokeCoAlarm, error) {
-	d, err := FromSpec(Spec{Type: SmokeCoAlarmID, Options: opts, Declarations: decls})
+func NewSmokeCoAlarm(ctx context.Context, opts Options, decls ...Declaration) (*SmokeCoAlarm, error) {
+	d, err := FromSpec(ctx, Spec{Type: SmokeCoAlarmID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

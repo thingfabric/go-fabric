@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -52,7 +54,9 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+				Store:            newFakeStore(),
+				FailSafe:         core.FixedFailSafe(0, false),
 				SupportedFabrics: 5,
 			})
 			if err != nil {
@@ -60,9 +64,9 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			}
 			// The window is armed so the request at the cap reaches the
 			// handler's in-band answer (Matter §11.18.6.8).
-			oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
+			oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
-			resp, err := oc.MatterInvoke(context.Background(), 0x06, opcredsdef.AddNocRequest{
+			resp, err := oc.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), 0x06, opcredsdef.AddNocRequest{
 				NocValue:         tc.noc,
 				IcacValue:        new(tc.icac),
 				IpkValue:         make([]byte, 16),
@@ -112,11 +116,11 @@ func TestAddNOCRequestLengthsAreJudgedBeforeTheHandler(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
-			_, err = oc.MatterInvoke(context.Background(), 0x06, tc.req)
+			_, err = oc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x06, tc.req)
 			if got := specserver.StatusOf(err); got != im.StatusConstraintError {
 				t.Fatalf("AddNOC: status %v (err %v), want ConstraintError", got, err)
 			}

@@ -581,7 +581,7 @@ type modeSource struct{ s *Server }
 func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode:
-		return m.s.MatterRead(attrID)
+		return m.s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
 	}
 	return nil, false
 }
@@ -589,9 +589,6 @@ func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer           = (*Server)(nil)
-	_ contract.ClusterAttributeLister  = (*Server)(nil)
-	_ contract.ClusterCommandLister    = (*Server)(nil)
-	_ contract.ClusterEventLister      = (*Server)(nil)
 	_ contract.AttributeChangeNotifier = (*Server)(nil)
 )
 
@@ -786,31 +783,14 @@ func (s *Server) supports(mode uint8) bool {
 // Revision returns the cluster revision of the generated definition.
 func (s *Server) Revision() uint16 { return s.inst.Revision() }
 
-// MatterClusterID returns the derivation's cluster id.
-func (s *Server) MatterClusterID() datatype.ClusterID { return s.inst.MatterClusterID() }
-
-// MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
-
-// MatterReportable lists CurrentMode; SupportedModes is fixed.
-func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
-
-// MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
-	return s.inst.MatterAcceptedCommands()
+// MatterDescribe implements [contract.ClusterServer].
+func (s *Server) MatterDescribe() contract.ClusterDescription {
+	d := s.inst.MatterDescribe()
+	return d
 }
-
-// MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
-	return s.inst.MatterGeneratedCommands()
-}
-
-// MatterEvents implements [contract.ClusterEventLister]: ModeBase defines
-// no event.
-func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -828,15 +808,12 @@ func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 // MatterWrite refuses every write: SupportedModes and CurrentMode are
 // read-only, StartUpMode and OnMode are not served. The definition
 // answers each with its status.
-func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
-	return err
-}
-
-// MatterWriteChanged implements [contract.ChangeReportingWriter]: the
-// server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
-	return false, s.MatterWrite(ctx, attrID, value)
+	if err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // MatterInvoke answers ChangeToMode with a ChangeToModeResponse where the
@@ -1014,3 +991,13 @@ func (e statusError) Error() string                   { return e.msg }
 func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
 
 var _ im.StatusCodeError = statusError{}
+
+// MatterStart implements [contract.Lifecycle]: it starts the
+// [specserver.Server] Server wraps, whose lifecycle a type assertion on Server
+// would not otherwise find (decision A35).
+func (s *Server) MatterStart(ctx context.Context) error { return s.srv.MatterStart(ctx) }
+
+// MatterClose implements [contract.Lifecycle]: it closes the
+// [specserver.Server] Server wraps, so its quieter attributes' timers end
+// with the server (decision A35).
+func (s *Server) MatterClose(ctx context.Context) error { return s.srv.MatterClose(ctx) }

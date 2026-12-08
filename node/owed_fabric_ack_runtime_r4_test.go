@@ -30,7 +30,7 @@ func startWithAnnouncedPendingAdd(t *testing.T, register func(*node.Node)) (n *n
 	}
 	cfg := minimalConfig(db)
 	counting = &ackCountingStore{Port: store.New(db)}
-	cfg.Store.Credentials = counting
+	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counting })
 	n = newNode(t, cfg)
 	register(n)
 	// The fixture's fabrics carry no CASE identity: Start reports them (ErrStartIncomplete) and runs.
@@ -56,7 +56,7 @@ func TestRunTimeRollbackAckedAfterTheQueuedHookRan(t *testing.T) {
 			<-release
 		}})
 	})
-	n.Root().OperationalCredentials.OnFailSafeExpiry(context.Background(), 0)
+	node.RollBackCredentials(context.Background(), n, 0)
 	<-entered
 	if got := counting.acks.Load(); got != 0 {
 		close(release)
@@ -100,7 +100,7 @@ func TestRunTimeRollbackSurvivesAFullCallbackQueue(t *testing.T) {
 			second.Add(1)
 		}})
 	})
-	n.Root().OperationalCredentials.OnFailSafeExpiry(context.Background(), 0)
+	node.RollBackCredentials(context.Background(), n, 0)
 	<-entered
 	node.FloodCallbacks(n, serialqueue.Bound+10)
 	close(release)

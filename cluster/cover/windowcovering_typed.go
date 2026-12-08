@@ -44,7 +44,8 @@ var (
 // ConfigStatus and the deprecated CurrentPosition…Percentage are derived,
 // and Type, EndProductType and SafetyStatus are the configuration's: a
 // value other than the one they read is refused with [specserver.ErrNotHeld].
-func (s *WindowCoveringServer) SetAttributes(values map[datatype.AttributeID]any) error {
+func (s *WindowCoveringServer) SetAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], nil)
@@ -55,7 +56,7 @@ func (s *WindowCoveringServer) SetAttributes(values map[datatype.AttributeID]any
 		case wcdef.AttrConfigStatus, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionTiltPercentage:
 			return fmt.Errorf("%w: windowcovering: attribute 0x%04X is derived", specserver.ErrNotHeld, id)
 		case wcdef.AttrType, wcdef.AttrEndProductType, wcdef.AttrSafetyStatus:
-			if cur, _ := s.MatterRead(id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
 				return fmt.Errorf("%w: windowcovering: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue

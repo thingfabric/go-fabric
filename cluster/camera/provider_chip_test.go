@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -103,8 +105,8 @@ func newProvider(t *testing.T, streams camera.StreamSource, edit ...func(*camera
 // TestProviderAttributes (:131-137): CurrentSessions and the globals.
 func TestProviderAttributes(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	if !slices.Contains(p.MatterAttributes(), wpdef.AttrCurrentSessions) {
-		t.Fatalf("AttributeList %v", p.MatterAttributes())
+	if !slices.Contains(p.MatterDescribe().Attributes, wpdef.AttrCurrentSessions) {
+		t.Fatalf("AttributeList %v", p.MatterDescribe().Attributes)
 	}
 }
 
@@ -113,10 +115,10 @@ func TestProviderAttributes(t *testing.T) {
 func TestProviderCommands(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	want := []datatype.CommandID{wpdef.CmdSolicitOffer, wpdef.CmdProvideOffer, wpdef.CmdProvideAnswer, wpdef.CmdProvideIceCandidates, wpdef.CmdEndSession}
-	if got := slices.Sorted(slices.Values(p.MatterAcceptedCommands())); !slices.Equal(got, want) {
+	if got := slices.Sorted(slices.Values(p.MatterDescribe().AcceptedCommands)); !slices.Equal(got, want) {
 		t.Fatalf("AcceptedCommandList %v", got)
 	}
-	if got := slices.Sorted(slices.Values(p.MatterGeneratedCommands())); !slices.Equal(got, []datatype.CommandID{wpdef.CmdSolicitOfferResponse, wpdef.CmdProvideOfferResponse}) {
+	if got := slices.Sorted(slices.Values(p.MatterDescribe().GeneratedCommands)); !slices.Equal(got, []datatype.CommandID{wpdef.CmdSolicitOfferResponse, wpdef.CmdProvideOfferResponse}) {
 		t.Fatalf("GeneratedCommandList %v", got)
 	}
 }
@@ -142,7 +144,7 @@ func TestProviderSessionManagement(t *testing.T) {
 // TestProviderReadCurrentSessions (:179-197).
 func TestProviderReadCurrentSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	v, ok := p.MatterRead(wpdef.AttrCurrentSessions)
+	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wpdef.AttrCurrentSessions)
 	var got []wpdef.WebRTCSessionStruct
 	if !ok || !spec.Assign(&got, v) || len(got) != 0 {
 		t.Fatalf("CurrentSessions %v %v", v, ok)
@@ -152,7 +154,7 @@ func TestProviderReadCurrentSessions(t *testing.T) {
 // TestProviderReadClusterRevision (:199-215).
 func TestProviderReadClusterRevision(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	v, ok := p.MatterRead(0xFFFD)
+	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD)
 	var got uint16
 	if !ok || !spec.Assign(&got, v) || got != wpdef.Revision {
 		t.Fatalf("ClusterRevision %v", v)
@@ -162,7 +164,7 @@ func TestProviderReadClusterRevision(t *testing.T) {
 // TestProviderReadUnsupportedAttribute (:217-233).
 func TestProviderReadUnsupportedAttribute(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	if _, ok := p.MatterRead(0xFFFF); ok {
+	if _, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFF); ok {
 		t.Fatal("attribute 0xFFFF read")
 	}
 }

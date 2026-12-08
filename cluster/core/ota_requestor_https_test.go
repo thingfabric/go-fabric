@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
+
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 )
@@ -94,7 +96,7 @@ func (h *otaHarness) downloadErrors() []otadef.DownloadErrorEvent {
 }
 
 func (h *otaHarness) progressValue() (uint8, bool) {
-	v, _ := h.r.MatterRead(otadef.AttrUpdateStateProgress)
+	v, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress)
 	p, ok := v.(uint8)
 	return p, ok
 }

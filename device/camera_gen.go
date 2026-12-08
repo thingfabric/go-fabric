@@ -6,6 +6,7 @@
 package device
 
 import (
+	"context"
 	cameraavsettingsuserlevelmanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	cameraavstreammanagementdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -88,8 +89,8 @@ type Camera struct{ *Device }
 // NewCamera returns a Camera device: its mandatory server clusters and the
 // optional ones declared, each with its default server or the host's —
 // [FromSpec] with Type CameraID (see [New]).
-func NewCamera(opts Options, decls ...Declaration) (*Camera, error) {
-	d, err := FromSpec(Spec{Type: CameraID, Options: opts, Declarations: decls})
+func NewCamera(ctx context.Context, opts Options, decls ...Declaration) (*Camera, error) {
+	d, err := FromSpec(ctx, Spec{Type: CameraID, Options: opts, Declarations: decls})
 	if d == nil {
 		return nil, err
 	}

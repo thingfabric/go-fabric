@@ -110,7 +110,7 @@ func TestAddOrReplaceRefusesAKeyAnotherEndpointServes(t *testing.T) {
 			t.Parallel()
 			ctx := t.Context()
 			cfg := minimalConfig(nil)
-			cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+			cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 			n := newNode(t, cfg)
 			agg := n.Aggregator()
 			if err := agg.Partition(tc.owner).Add(ctx, bridgedWithParts(t, "owner", partKey)); err != nil {

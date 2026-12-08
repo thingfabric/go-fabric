@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // anImage is an OTAImageSource offering one image to every requestor.
@@ -42,7 +41,7 @@ func TestFabricRemovalReachesTheOTAProvider(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cfg := mdnsTestConfig(t)
-	cfg.Network.MDNS.Off = true
+	cfg.Network.MDNS = MDNSOff{}
 	cfg.DeviceTypeValidation = endpoint.DeviceTypeValidationOff
 	cfg.OTAProvider = &OTAProviderConfig{ImageSource: anImage{img: mattercore.OTAImage{
 		FileDesignator: bdx.FileDesignator("img.ota"), SoftwareVersion: 2, SoftwareVersionString: "2",
@@ -58,7 +57,7 @@ func TestFabricRemovalReachesTheOTAProvider(t *testing.T) {
 	if !slices.ContainsFunc(n.fabricStateServers(nodeTopology{n}.topology(), n.br.Topology()), func(s contract.FabricScopedState) bool { return s == contract.FabricScopedState(p) }) {
 		t.Fatal("the removal fan-out does not walk the OTA provider")
 	}
-	caseCtx := im.WithSubject(im.WithFabricFilter(ctx, false, 3), 0x99, nil)
+	caseCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 3, NodeID: 0x99})
 	if _, err := p.MatterInvoke(caseCtx, provdef.CmdQueryImage, provdef.QueryImageRequest{
 		VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: 1,
 		ProtocolsSupported: []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous},

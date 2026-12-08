@@ -33,9 +33,10 @@ import (
 // through. [*Server] implements all four.
 type (
 	// AttributeSetter is a server the host sets attributes of, all or
-	// nothing ([Server.SetAttributes]).
+	// nothing ([Server.SetAttributes]): the attributes a [Patch] — the
+	// cluster's generated Patch — sets, the form a [Tx] takes too.
 	AttributeSetter interface {
-		SetAttributes(values map[datatype.AttributeID]any) error
+		SetAttributes(patch Patch) error
 	}
 	// CommandRegistrar is a server that takes command handlers. The
 	// host's handler is the whole command method: once registered, the
@@ -95,19 +96,25 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
 	}
-	return setter.SetAttributes(patch.AttributeValues())
+	return setter.SetAttributes(patch)
 }
 
 // StateOf returns the generated State S of srv: each field the value srv
 // reads for its attribute (MatterRead), converted to the field's type
 // ([spec.StateReader]). An attribute srv does not answer, or answers with a
 // value the field's type cannot hold, leaves the field at its zero value.
+// It reads as a local actor does, with no request behind the read: every
+// fabric's entries whole.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader
 }](srv contract.ClusterServer) S {
 	var st S
-	P(&st).FromAttributeValues(srv.MatterRead)
+	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
+	})
 	return st
 }
 
@@ -121,7 +128,7 @@ func stateWith[S any, P interface {
 		if id == attrID {
 			return value, true
 		}
-		return srv.MatterRead(id)
+		return srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	})
 	return st
 }
@@ -154,7 +161,7 @@ func Changes(srv contract.ClusterServer, fn func(contract.Change)) (unsubscribe 
 		return n.OnAttributeChange(fn)
 	case contract.ChangeNotifier:
 		return n.OnMatterValueChanged(func() {
-			fn(contract.Change{Attributes: srv.MatterReportable(), Origin: contract.OriginUnknown})
+			fn(contract.Change{Attributes: srv.MatterDescribe().Reportable, Origin: contract.OriginUnknown})
 		})
 	default:
 		return func() {}
