@@ -258,7 +258,7 @@ const ownNodeKey = "controller.ownnode"
 // (softwareupdate/announcements.go announceDefaultProvider, which writes
 // our record unless the node holds the same one).
 func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *slog.Logger) error {
-	v, ok, err := st.GetSetting(ctx, ownNodeKey)
+	v, ok, err := st.GetSetting(ctx, store.Setting(ownNodeKey))
 	if err != nil || !ok {
 		return err
 	}
@@ -279,7 +279,7 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 			}
 		}
 	}
-	if err := st.DeleteSettings(ctx, ownNodeKey); err != nil {
+	if err := st.DeleteSettings(ctx, store.Setting(ownNodeKey)); err != nil {
 		return err
 	}
 	// The record held the own node's passcode, discriminator and salt in

@@ -239,12 +239,12 @@ func (c *Commissioner) start() error {
 	}()
 	c.conn = &queryConn{out: make(chan mdns.QueryResponse, 64), onQuery: c.feedOperational}
 	c.names = discovery.NewNames(c.conn, discard)
-	if c.ca, err = ca.New(ca.Config{Rand: c.rand, Clock: clocktest.New(certificateInstant)}); err != nil {
+	if c.ca, err = ca.New(context.Background(), ca.Config{Rand: c.rand, Clock: clocktest.New(certificateInstant)}); err != nil {
 		return fmt.Errorf("certificate authority: %w", err)
 	}
 	ipk := make([]byte, 16)
 	_, _ = c.rand.Read(ipk)
-	c.fabric, err = commissioner.NewFabric(c.ca, commissioner.FabricConfig{
+	c.fabric, err = commissioner.NewFabric(context.Background(), c.ca, commissioner.FabricConfig{
 		FabricID: c.opts.FabricID, RootNodeID: c.opts.ControllerNodeID, VendorID: c.opts.AdminVendorID,
 		IPK: ipk, CATs: c.opts.CAT, Rand: c.rand,
 	})
@@ -419,7 +419,7 @@ func (c *Commissioner) CASEAs(ctx context.Context, nodeID datatype.NodeID, cats 
 		return nil, err
 	}
 	c.feedOperational()
-	id := c.ControllerIdentity(nodeID, cats...)
+	id := c.controllerIdentity(ctx, nodeID, cats...)
 	s, _, err := handshake.CASE(ctx, c.mgr, route.FromUDPAddr(addr), handshake.Fabric{
 		Identity: &id, RootPublicKey: c.ca.RootPublicKey(), Verifier: c.ca.Verifier(),
 	}, c.opts.NodeID, handshake.CASEOptions{})
@@ -467,6 +467,12 @@ func (c *Commissioner) RemoveFabric(ctx context.Context, s *Session) (uint8, err
 // one, the fabric index 1. ControllerNodeID's is the fabric's own identity,
 // the NOC the commissioning flow presents.
 func (c *Commissioner) ControllerIdentity(nodeID datatype.NodeID, cats ...uint32) sigma.Identity {
+	return c.controllerIdentity(context.Background(), nodeID, cats...)
+}
+
+// controllerIdentity is [Commissioner.ControllerIdentity] with the context
+// the CA's store I/O runs under.
+func (c *Commissioner) controllerIdentity(ctx context.Context, nodeID datatype.NodeID, cats ...uint32) sigma.Identity {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if id, ok := c.identities[nodeID]; ok {
@@ -475,7 +481,7 @@ func (c *Commissioner) ControllerIdentity(nodeID datatype.NodeID, cats ...uint32
 	key := c.rand.key()
 	pub, err := key.PublicKey.Bytes()
 	mustNot(err)
-	noc, err := c.ca.GenerateNOC(pub, c.opts.FabricID, nodeID, cats)
+	noc, err := c.ca.GenerateNOC(ctx, pub, c.opts.FabricID, nodeID, cats)
 	mustNot(err)
 	own := c.fabric.Identity
 	id := &sigma.Identity{

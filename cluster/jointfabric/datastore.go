@@ -150,7 +150,9 @@ type tables struct {
 }
 
 // settingPrefix keys the persisted record, followed by the device's
-// StableKey — the TLS servers' shape (cluster/tls/persist.go).
+// StableKey — the TLS servers' shape (cluster/tls/persist.go). The record
+// carries the joint fabric's group key sets: its key is a
+// [store.SecretSetting].
 const settingPrefix = "jointfabric.datastore:"
 
 // Datastore implements [contract.ClusterServer] for JointFabricDatastore:
@@ -191,7 +193,7 @@ type Datastore struct {
 	srv   *specserver.Server
 	sync  dsdef.DatastoreSync
 	store dsdef.DatastoreStore
-	key   string
+	key   store.SecretSetting
 
 	// mu guards t, dirty, saved, gen and the refresh state.
 	mu    sync.Mutex
@@ -308,7 +310,7 @@ var (
 // NewDatastore builds a JointFabricDatastore server; with a Store the
 // persisted tables are loaded.
 func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) {
-	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: settingPrefix + cfg.Key, dirty: map[datatype.AttributeID]struct{}{}}
+	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: store.SecretSetting(settingPrefix + cfg.Key), dirty: map[datatype.AttributeID]struct{}{}}
 	if d.store != nil {
 		v, ok, err := d.store.GetSetting(ctx, d.key)
 		if err != nil {

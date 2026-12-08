@@ -297,10 +297,10 @@ func (c *Controller) build() (*stack, error) {
 		}
 	}()
 	st.names = discovery.NewNames(newQueryConn(c.site), log)
-	if st.ca, err = ca.New(ca.Config{Store: c.caStore, Clock: clk, IntermediateCA: c.opts.IntermediateCA}); err != nil {
+	if st.ca, err = ca.New(context.Background(), ca.Config{Store: c.caStore, Clock: clk, IntermediateCA: c.opts.IntermediateCA}); err != nil {
 		return st, fmt.Errorf("certificate authority: %w", err)
 	}
-	if st.fabric, err = commissioner.NewFabric(st.ca, commissioner.FabricConfig{
+	if st.fabric, err = commissioner.NewFabric(context.Background(), st.ca, commissioner.FabricConfig{
 		FabricID: c.opts.FabricID, RootNodeID: c.opts.NodeID, VendorID: c.opts.VendorID, Label: c.opts.Label, CATs: c.opts.CATs,
 		Store: c.caStore,
 	}); err != nil {
@@ -333,7 +333,7 @@ func (c *Controller) build() (*stack, error) {
 		c.opts.Registry(&rc)
 		c.regStore = rc.Store
 	}
-	if st.reg, err = client.NewRegistry(rc); err != nil {
+	if st.reg, err = client.NewRegistry(context.Background(), rc); err != nil {
 		return st, fmt.Errorf("client registry: %w", err)
 	}
 	if c.opts.Observe != nil {

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/store"
 )
 
 // failingSettings is an ACL store whose every settings read fails.
@@ -18,14 +20,14 @@ type failingSettings struct {
 	fail bool
 }
 
-func (s *failingSettings) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (s *failingSettings) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	if s.fail {
 		return "", false, errors.New("busy")
 	}
 	return "", false, nil
 }
 
-func (*failingSettings) SetSetting(context.Context, string, string) error { return nil }
+func (*failingSettings) SetSetting(context.Context, store.SettingKey, string) error { return nil }
 
 // countingHandler counts the records of one message.
 type countingHandler struct {

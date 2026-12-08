@@ -618,8 +618,29 @@ func resolveKey(s settingCall, tree settingsTree) (key string, prefix, ok bool) 
 		left.key = e.X
 		v, _, ok := resolveKey(left, tree)
 		return v, true, ok
+	case *ast.CallExpr:
+		// A conversion to the key's kind, store.Setting(…) or
+		// store.SecretSetting(…), states the key it converts.
+		if isSettingKind(e.Fun) && len(e.Args) == 1 {
+			inner := s
+			inner.key = e.Args[0]
+			return resolveKey(inner, tree)
+		}
 	}
 	return "", false, false
+}
+
+// isSettingKind reports whether e names one of store's two setting key
+// kinds, Setting or SecretSetting, qualified or not.
+func isSettingKind(e ast.Expr) bool {
+	name := ""
+	switch f := e.(type) {
+	case *ast.Ident:
+		name = f.Name
+	case *ast.SelectorExpr:
+		name = f.Sel.Name
+	}
+	return name == "Setting" || name == "SecretSetting"
 }
 
 // rootIdent is the identifier an expression starts with: x, x.f, x + y.
@@ -631,6 +652,10 @@ func rootIdent(e ast.Expr) (string, bool) {
 		return rootIdent(e.X)
 	case *ast.BinaryExpr:
 		return rootIdent(e.X)
+	case *ast.CallExpr:
+		if isSettingKind(e.Fun) && len(e.Args) == 1 {
+			return rootIdent(e.Args[0])
+		}
 	}
 	return "", false
 }

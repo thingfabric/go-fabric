@@ -5,6 +5,7 @@ package ca_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/hex"
@@ -23,13 +24,13 @@ func caAtID(t *testing.T, id uint64) *ca.CA {
 	t.Helper()
 	st := &ca.MemoryStore{}
 	newCA(t, ca.Config{Store: st})
-	s, ok, err := st.Load()
+	s, ok, err := st.Load(context.Background())
 	if err != nil || !ok {
 		t.Fatalf("Load: %v (%v)", err, ok)
 	}
 	s.NextCertificateID = id
 	at := &ca.MemoryStore{}
-	if err := at.Save(s); err != nil {
+	if err := at.Save(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
 	return newCA(t, ca.Config{Store: at})
@@ -93,7 +94,7 @@ func TestSerialIsDERIntegerContent(t *testing.T) {
 			raw := c.RootCert()
 			if tc.id != 0 {
 				var err error
-				if raw, err = c.GenerateNOC(newKey(t), 1, 100, nil); err != nil {
+				if raw, err = c.GenerateNOC(context.Background(), newKey(t), 1, 100, nil); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := c.Verifier().Verify(raw, nil); err != nil {

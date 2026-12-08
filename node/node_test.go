@@ -410,7 +410,7 @@ func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	ctx := context.Background()
 	n := newNode(t, minimalConfig(openDB(t, path)))
-	if err := n.Store().SetSetting(ctx, "bridged_node_label.plug:1", "Kitchen"); err != nil {
+	if err := n.Store().SetSetting(ctx, store.Setting("bridged_node_label.plug:1"), "Kitchen"); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {

@@ -1475,7 +1475,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	if _, err := f.invoke(ctx, opCredsCluster, opcredsdef.CmdAddTrustedRootCertificate, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: f.fabric.CA.RootCert()}, true); err != nil {
 		return 0, err
 	}
-	noc, err := f.fabric.CA.GenerateNOC(operationalKey, f.fabric.FabricID, f.address.NodeID, f.opts.CATs)
+	noc, err := f.fabric.CA.GenerateNOC(ctx, operationalKey, f.fabric.FabricID, f.address.NodeID, f.opts.CATs)
 	if err != nil {
 		return 0, err
 	}

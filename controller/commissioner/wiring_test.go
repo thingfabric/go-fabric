@@ -56,11 +56,11 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 func TestContextWiring(t *testing.T) {
 	t.Parallel()
 	mgr, addr := loopbackManager(t)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestContextWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	pub, _ := key.PublicKey.Bytes()
-	noc, err := authority.GenerateNOC(pub, testFabricID, datatype.NodeID(commissionedNode), nil)
+	noc, err := authority.GenerateNOC(context.Background(), pub, testFabricID, datatype.NodeID(commissionedNode), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

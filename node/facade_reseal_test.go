@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // TestFacadeResealRotatesTheKey (#584, decision 561): a host that imports
@@ -45,7 +46,7 @@ func TestFacadeResealRotatesTheKey(t *testing.T) {
 	}
 	underFirst := func(s *storeFields) { s.Sealer = first }
 	underNext := func(s *storeFields) { s.Sealer = next }
-	const secret = "netcomm.wifi.networks" // a sealed setting (store_sealer_test.go)
+	const secret store.SecretSetting = "netcomm.wifi.networks" // a secret setting (store_sealer_test.go)
 	n, err := start(underFirst)
 	if err != nil {
 		t.Fatalf("New under the first key: %v", err)

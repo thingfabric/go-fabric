@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // State is the typed state of the ThermostatUserInterfaceConfiguration cluster: one field per attribute
@@ -160,8 +161,8 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 // the node's store (node.Node.Store) is one. Without one it stays in
 // memory (cluster/thermo SettingStore).
 type SettingStore interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Declare is the declaration of the ThermostatUserInterfaceConfiguration cluster on a device:

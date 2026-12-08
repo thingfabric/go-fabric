@@ -283,8 +283,6 @@ type DoorLockServer struct {
 	data     store.DoorLockAuth
 	dirty    bool
 	queue    []queuedEvent
-	// base is the context of the timer actions, which no request carries.
-	base context.Context
 
 	// Internal (DoorLockServer.ts:1576-1583).
 	wrongCodeCount int
@@ -326,8 +324,11 @@ func (t *serverTimer) stop() {
 // goTimerAction runs fn, the action of t, on a goroutine the server owns
 // — fn takes op, which a lock operation may hold, so the clock's callback
 // does not wait for it — unless t was stopped meanwhile. MatterClose
-// waits for the running actions.
-func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func()) {
+// waits for the running actions. No request carries a timer action: its
+// context is its own, made for the one run and never cancelled, so a
+// hardware move it started finishes (MatterClose waits for it, as
+// matter.js's dispose lets a running relock end, DoorLockServer.ts:182-189).
+func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func(ctx context.Context)) {
 	s.mu.Lock()
 	if t.stopped {
 		s.mu.Unlock()
@@ -344,7 +345,7 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func()) {
 			}
 			s.mu.Unlock()
 		}()
-		fn()
+		fn(context.Background())
 	}()
 }
 
@@ -364,8 +365,10 @@ var (
 // again. A saved credential that does not decrypt under the loaded
 // credential key refuses the start with ErrConfig. Mirrors matter.js
 // DoorLockServer.ts:114-180 (initialize), but for that refusal, which is
-// this module's (by_design.md).
-func New(cfg Config) (*DoorLockServer, error) {
+// this module's (by_design.md). ctx bounds the reads and the write of the
+// records and the credential key in the AuthStore; the server keeps it
+// beyond New in no form.
+func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 	features := cfg.Features
 	if features&^servedFeatures != 0 {
 		return nil, fmt.Errorf("%w: features 0x%X are not served", ErrConfig, uint32(features&^servedFeatures))
@@ -388,7 +391,6 @@ func New(cfg Config) (*DoorLockServer, error) {
 		hdsch:        features&lockdef.FeatureHolidaySchedules != 0,
 		dps:          features&lockdef.FeatureDoorPositionSensor != 0,
 		expiryTimers: map[uint16]*serverTimer{},
-		base:         context.Background(),
 	}
 	s.idle.L = &s.mu
 	if s.loc == nil {
@@ -427,7 +429,7 @@ func New(cfg Config) (*DoorLockServer, error) {
 	}
 	s.Server = srv
 
-	if err := s.loadRecords(s.base, cfg.Initial); err != nil {
+	if err := s.loadRecords(ctx, cfg.Initial); err != nil {
 		return nil, err
 	}
 	// Re-arm the deadline of every ExpiringUser that is still running
@@ -436,7 +438,7 @@ func New(cfg Config) (*DoorLockServer, error) {
 		if lockdef.UserTypeEnum(u.UserType) == lockdef.UserTypeExpiringUser &&
 			lockdef.UserStatusEnum(u.UserStatus) != lockdef.UserStatusOccupiedDisabled &&
 			u.ExpiringUserExpiresAt != nil {
-			s.armExpiryTimer(u.UserIndex, *u.ExpiringUserExpiresAt)
+			s.armExpiryTimer(u.UserIndex, *u.ExpiringUserExpiresAt) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		}
 	}
 	return s, nil
@@ -505,30 +507,57 @@ func (s *DoorLockServer) initialAttributes(cfg Config, mode lockdef.OperatingMod
 // AuthStore when it saved some, else from initial with its credentials
 // encrypted (DoorLockServer.ts:153-164).
 //
-// A key generated here is stored only once the records passed their
-// check, so a refused start leaves the store as it found it
-// (R4-store-4201): stored first, the key of a start refused for saved
+// A key generated here is created in the AuthStore only once the records
+// passed their check, so a refused start leaves the store as it found it
+// (R4-store-4201): created first, the key of a start refused for saved
 // credentials it does not open would be the key every later start loads.
-// The read, the check and the store are one step per AuthStore
-// (lockKeyCreation), so servers that start together on one store end on
-// one key (R3-store-3254).
+// The creation is the store's atomic CreateSetting, so servers that start
+// together on one store end on one key (R3-store-3254): a server whose
+// key another one created first takes its records again under that key.
 func (s *DoorLockServer) loadRecords(ctx context.Context, initial store.DoorLockAuth) error {
-	var fresh []byte // a generated key, stored once the records passed
-	if s.cipher == nil {
-		if s.auth != nil {
-			defer lockKeyCreation(s.auth)()
-		}
-		key, generated, err := s.credentialKey(ctx)
-		if err != nil {
-			return err
-		}
-		if generated {
-			fresh = key
-		}
-		if s.cipher, err = NewCredentialCipher(key); err != nil {
-			return err
-		}
+	if s.cipher != nil {
+		return s.takeRecords(ctx, initial)
 	}
+	key, generated, err := s.credentialKey(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.takeRecordsUnder(ctx, key, initial); err != nil {
+		return err
+	}
+	if !generated || s.auth == nil {
+		return nil
+	}
+	stored, created, err := s.auth.CreateSetting(ctx, store.SettingDoorLockCredentialKey, hex.EncodeToString(key))
+	if err != nil {
+		return fmt.Errorf("lock: store the credential key: %w", err)
+	}
+	if created {
+		return nil
+	}
+	// Another server on the store created the key between this one's read
+	// and its create: the records are taken again under that key.
+	if key, err = decodeCredentialKey(stored); err != nil {
+		return err
+	}
+	return s.takeRecordsUnder(ctx, key, initial)
+}
+
+// takeRecordsUnder takes the records ([DoorLockServer.takeRecords]) with
+// the cipher of the credential key key.
+func (s *DoorLockServer) takeRecordsUnder(ctx context.Context, key []byte, initial store.DoorLockAuth) error {
+	c, err := NewCredentialCipher(key)
+	if err != nil {
+		return err
+	}
+	s.cipher = c
+	return s.takeRecords(ctx, initial)
+}
+
+// takeRecords takes the records under s.cipher: the AuthStore's when it
+// saved some, each of whose credentials must decrypt, else initial's with
+// their credentials encrypted.
+func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLockAuth) error {
 	if s.auth != nil {
 		saved, ok, err := s.auth.LoadDoorLockAuth(ctx, s.authKey)
 		if err != nil {
@@ -545,7 +574,7 @@ func (s *DoorLockServer) loadRecords(ctx context.Context, initial store.DoorLock
 				}
 			}
 			s.data = saved
-			return s.storeCredentialKey(ctx, fresh)
+			return nil
 		}
 	}
 	data := cloneAuth(initial)
@@ -557,15 +586,14 @@ func (s *DoorLockServer) loadRecords(ctx context.Context, initial store.DoorLock
 		data.Credentials[i].Data = enc
 	}
 	s.data = data
-	return s.storeCredentialKey(ctx, fresh)
+	return nil
 }
 
 // credentialKey returns the node's credential key: the stored one, or a
-// generated one (generated true) the caller stores once the records
-// passed ([DoorLockServer.storeCredentialKey]); without an AuthStore it is
-// a key of this server alone. matter.js DoorLockServer.ts:153-155
-// generates 16 random bytes once. The caller holds the AuthStore's
-// lockKeyCreation slot.
+// generated one (generated true) the caller creates in the AuthStore once
+// the records passed ([DoorLockServer.loadRecords]); without an AuthStore
+// it is a key of this server alone. matter.js DoorLockServer.ts:153-155
+// generates 16 random bytes once.
 func (s *DoorLockServer) credentialKey(ctx context.Context) (key []byte, generated bool, err error) {
 	if s.auth != nil {
 		v, ok, err := s.auth.GetSetting(ctx, store.SettingDoorLockCredentialKey)
@@ -573,11 +601,8 @@ func (s *DoorLockServer) credentialKey(ctx context.Context) (key []byte, generat
 			return nil, false, fmt.Errorf("lock: read the credential key: %w", err)
 		}
 		if ok {
-			key, err := hex.DecodeString(v)
-			if err != nil || len(key) != credentialKeySize {
-				return nil, false, fmt.Errorf("%w: the stored credential key is not %d hex-encoded bytes", ErrConfig, credentialKeySize)
-			}
-			return key, false, nil
+			key, err := decodeCredentialKey(v)
+			return key, false, err
 		}
 	}
 	key = make([]byte, credentialKeySize)
@@ -587,16 +612,13 @@ func (s *DoorLockServer) credentialKey(ctx context.Context) (key []byte, generat
 	return key, true, nil
 }
 
-// storeCredentialKey stores a key [DoorLockServer.credentialKey]
-// generated; nil (a loaded key) or no AuthStore stores nothing.
-func (s *DoorLockServer) storeCredentialKey(ctx context.Context, key []byte) error {
-	if key == nil || s.auth == nil {
-		return nil
+// decodeCredentialKey decodes a stored credential key.
+func decodeCredentialKey(v string) ([]byte, error) {
+	key, err := hex.DecodeString(v)
+	if err != nil || len(key) != credentialKeySize {
+		return nil, fmt.Errorf("%w: the stored credential key is not %d hex-encoded bytes", ErrConfig, credentialKeySize)
 	}
-	if err := s.auth.SetSetting(ctx, store.SettingDoorLockCredentialKey, hex.EncodeToString(key)); err != nil {
-		return fmt.Errorf("lock: store the credential key: %w", err)
-	}
-	return nil
+	return key, nil
 }
 
 // sourceAdapter answers LockState from a [lockdef.StateSource]: NotFullyLocked
@@ -819,7 +841,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		if actuation == ActuationLock {
 			s.stopAutoRelockLocked()
 		} else {
-			s.scheduleAutoRelockLocked(timeout)
+			s.scheduleAutoRelockLocked(timeout) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		}
 		s.mu.Unlock()
 		return nil, err
@@ -1008,12 +1030,12 @@ func (s *DoorLockServer) scheduleAutoRelockLocked(timeoutSeconds *uint16) {
 	// The action takes op, which a lock operation may hold: it runs in a
 	// goroutine of its own, as matter.js's callback waits for the lock
 	// (:167, `{ lock: true }`).
-	t.t = s.clock.AfterFunc(time.Duration(seconds)*time.Second, func() { s.goTimerAction(t, func() { s.runAutoRelock(t) }) })
+	t.t = s.clock.AfterFunc(time.Duration(seconds)*time.Second, func() { s.goTimerAction(t, func(ctx context.Context) { s.runAutoRelock(ctx, t) }) })
 	s.autoRelock = t
 }
 
 // runAutoRelock mirrors matter.js DoorLockServer.ts:969-1011 (#autoRelock).
-func (s *DoorLockServer) runAutoRelock(t *serverTimer) {
+func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -1026,7 +1048,6 @@ func (s *DoorLockServer) runAutoRelock(t *serverTimer) {
 	s.autoRelock = nil
 	s.mu.Unlock()
 
-	ctx := s.base
 	op := LockOperation{Actuation: ActuationLock, Source: lockdef.OperationSourceAuto}
 	if err := s.moveHardware(ctx, op); err != nil {
 		s.emitAuto(lockdef.EventLockOperationError, hardwareFailureReason(err))
@@ -1101,7 +1122,7 @@ func (s *DoorLockServer) authorizeUserLocked(ctx context.Context, opType lockdef
 	expired := s.hasExpired(user)
 	status := lockdef.UserStatusEnum(user.UserStatus)
 	if expired && status != lockdef.UserStatusOccupiedDisabled {
-		s.armExpiryTimer(user.UserIndex, *user.ExpiringUserExpiresAt)
+		s.armExpiryTimer(user.UserIndex, *user.ExpiringUserExpiresAt) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 	}
 	if status == lockdef.UserStatusOccupiedDisabled || expired {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorDisabledUserDenied, req)
@@ -1144,7 +1165,7 @@ func (s *DoorLockServer) completeOperationLocked(ctx context.Context, opType loc
 	if lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeDisposableUser && opType == lockdef.LockOperationTypeUnlock {
 		s.disableUserLocked(user.UserIndex)
 	}
-	s.armExpiringUserOnFirstUseLocked(*user)
+	s.armExpiringUserOnFirstUseLocked(*user) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 }
 
 // identifyPinLocked mirrors matter.js DoorLockServer.ts:1145-1167

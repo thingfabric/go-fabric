@@ -18,7 +18,7 @@ import (
 // reads it back on every start — matter.js keeps the same key as
 // nonvolatile state (DoorLockServer.ts:153-164 initialize, :1569-1573
 // State.credentialKey). One key serves every lock endpoint of the node.
-const SettingDoorLockCredentialKey = "door_lock.credential_key" //nolint:gosec // the name of a settings key, not a credential
+const SettingDoorLockCredentialKey SecretSetting = "door_lock.credential_key" //nolint:gosec // the name of a settings key, not a credential
 
 // settingDoorLockSaved prefixes the matter_settings key that records that
 // a lock endpoint's records were saved at least once, so a lock whose
@@ -132,7 +132,7 @@ func (s *Store) LoadDoorLockAuth(ctx context.Context, endpointKey string) (auth 
 		return DoorLockAuth{}, false, fmt.Errorf("store: load door lock records: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, saved, err = s.readSetting(ctx, tx, settingDoorLockSaved+endpointKey); err != nil {
+	if _, saved, err = s.readSetting(ctx, tx, Setting(settingDoorLockSaved+endpointKey)); err != nil {
 		return DoorLockAuth{}, false, fmt.Errorf("store: load door lock records: %w", err)
 	} else if !saved {
 		return DoorLockAuth{}, false, nil

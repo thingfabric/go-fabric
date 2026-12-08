@@ -168,7 +168,7 @@ func TestICDKeyNotStoredErrorWrapsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `CREATE TRIGGER drop_icd_key AFTER INSERT ON matter_settings WHEN NEW.key = '`+store.SettingICDKey+`'
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER drop_icd_key AFTER INSERT ON matter_settings WHEN NEW.key = '`+store.SettingICDKey.Name()+`'
 BEGIN DELETE FROM matter_settings WHERE key = NEW.key; END`); err != nil {
 		t.Fatal(err)
 	}

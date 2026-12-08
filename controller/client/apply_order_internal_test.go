@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -38,7 +39,7 @@ func TestDeferredReportsPersistInApplyOrder(t *testing.T) {
 		wg.Wait()
 		n.jobs.wait()
 		mem, _ := n.Endpoint(2).Cluster(onoff.ClusterID).Version()
-		eps, _ := st.Load("n")
+		eps, _ := st.Load(context.Background(), "n")
 		var stored uint32
 		for _, e := range eps {
 			for _, c := range e.Clusters {
@@ -89,7 +90,7 @@ func TestReadAppliesInTheReportOrder(t *testing.T) {
 	n.jobs.wait()
 
 	mem, _ := n.Endpoint(2).Cluster(onoff.ClusterID).Version()
-	eps, _ := st.Load("n")
+	eps, _ := st.Load(context.Background(), "n")
 	var stored uint32
 	for _, e := range eps {
 		for _, c := range e.Clusters {

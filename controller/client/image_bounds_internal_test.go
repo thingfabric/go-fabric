@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"log/slog"
 	"runtime"
 	"testing"
@@ -21,7 +22,7 @@ import (
 func quotaNode(t *testing.T, st Store, quota int) (*Node, *logRecorder) {
 	t.Helper()
 	logs := &logRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), maxImageBytes: quota})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), maxImageBytes: quota})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func blobList(count, size int) spec.Node {
 // on endpoints at or above from, and the number of such endpoints.
 func storedBytes(t *testing.T, st Store, from uint16) (total, endpoints int) {
 	t.Helper()
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +254,7 @@ func TestStoredImageIsChargedAsTheImage(t *testing.T) {
 	n, _ := quotaNode(t, st, 0)
 	n.apply(wildcard, &bridge(3).r, true)
 	ApplyAsked(n, 1000, 0xFFF1_FC00, blobList(16, 100))
-	eps, err := st.Load("n")
+	eps, err := st.Load(context.Background(), "n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +275,7 @@ type rowStore struct {
 	clusters  map[[2]uint32]bool
 }
 
-func (r *rowStore) Save(_ string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, _ *datatype.DataVersion) error {
+func (r *rowStore) Save(ctx context.Context, _ string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, _ *datatype.DataVersion) error {
 	for _, v := range values {
 		if v != nil {
 			r.valueRows++

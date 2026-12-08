@@ -111,7 +111,7 @@ func oneInteraction(chunks ...*report) *report {
 func bridgePeer(t *testing.T) (*Node, *recorder, *warnRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &warnRecorder{}
-	n, err := New(Config{ID: "n", Store: &MemoryStore{}, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "n", Store: &MemoryStore{}, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func bridgePeer(t *testing.T) (*Node, *recorder, *warnRecorder) {
 func restartedBridge(t *testing.T, st Store) (*Node, *warnRecorder) {
 	t.Helper()
 	logs := &warnRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -786,7 +786,7 @@ const incompleteRootMsg = "matter.controller.client.root_parts_list_incomplete"
 func pairPeer(t *testing.T, st Store) (*Node, *warnRecorder) {
 	t.Helper()
 	logs := &warnRecorder{}
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}

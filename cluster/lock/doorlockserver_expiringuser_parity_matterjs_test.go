@@ -52,18 +52,21 @@ func newMemoryAuth() *memoryAuth {
 	return &memoryAuth{settings: map[string]string{}, saved: map[string]store.DoorLockAuth{}}
 }
 
-func (m *memoryAuth) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (m *memoryAuth) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	value, ok = m.settings[key]
+	value, ok = m.settings[key.Name()]
 	return value, ok, nil
 }
 
-func (m *memoryAuth) SetSetting(_ context.Context, key, value string) error {
+func (m *memoryAuth) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.settings[key] = value
-	return nil
+	if v, ok := m.settings[key.Name()]; ok {
+		return v, false, nil
+	}
+	m.settings[key.Name()] = value
+	return value, true, nil
 }
 
 func (m *memoryAuth) LoadDoorLockAuth(_ context.Context, key string) (store.DoorLockAuth, bool, error) {

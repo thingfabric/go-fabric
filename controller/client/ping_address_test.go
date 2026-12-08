@@ -91,7 +91,7 @@ func TestPingAddressRefusals(t *testing.T) {
 	t.Parallel()
 	addr := netip.MustParseAddrPort("[fd00::1]:5540")
 	s := newScripted(t)
-	bare, err := client.New(client.Config{ID: "peer1", Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, nil), interaction.Config{})})
+	bare, err := client.New(context.Background(), client.Config{ID: "peer1", Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, nil), interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}

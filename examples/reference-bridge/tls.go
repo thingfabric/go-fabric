@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -19,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // --tls-sim (TESTING ONLY): TlsCertificateManagement and TlsClientManagement
@@ -35,12 +37,32 @@ import (
 // settings (tlsKeysSetting), so a daemon restarted on the same --db still
 // holds the key of every certificate its tables (the node's store) list.
 
-// tlsKeysSetting is the settings key the client keys are kept under. It
-// is not one the sealed store seals (store/seal.go sealedSettings): with
-// --seal-key these test keys stay in clear. A product keeps its private
-// keys in a key store of its own, or under a setting key the seal covers
-// (R2-P6-store-2603).
-const tlsKeysSetting = "tlssim.keys"
+// tlsKeysSetting is the settings key the client keys are kept under: a
+// secret, so with --seal-key the sealed store seals them (R2-P6-store-2603,
+// #50). A release before declared it a plain setting; getSecretSetting
+// is its upgrade step.
+const tlsKeysSetting store.SecretSetting = "tlssim.keys"
+
+// getSecretSetting reads key, a secret a release before kept in clear: a
+// sealed store refuses a SecretSetting whose row is in clear
+// (store.ErrUnseal), so such a row is read as the store.Setting it was
+// written as and written back as the secret it is — the upgrade step a
+// host owes a key that becomes a secret. A sealed row that does not open
+// keeps its error.
+func getSecretSetting(ctx context.Context, st settings, key store.SecretSetting) (value string, ok bool, err error) {
+	value, ok, err = st.GetSetting(ctx, key)
+	if !errors.Is(err, store.ErrUnseal) {
+		return value, ok, err
+	}
+	plain, found, cerr := st.GetSetting(ctx, store.Setting(key))
+	if cerr != nil || !found {
+		return "", false, err
+	}
+	if err := st.SetSetting(ctx, key, plain); err != nil {
+		return "", false, err
+	}
+	return plain, true, nil
+}
 
 // tlsKeys is the CertificatePort of --tls-sim.
 type tlsKeys struct {
@@ -76,7 +98,7 @@ func (k *tlsKeys) attach(ctx context.Context, st settings) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.st = st
-	v, ok, err := st.GetSetting(ctx, tlsKeysSetting)
+	v, ok, err := getSecretSetting(ctx, st, tlsKeysSetting)
 	if err != nil {
 		k.keepUnreadLocked(fmt.Errorf("read %s: %w", tlsKeysSetting, err))
 		return

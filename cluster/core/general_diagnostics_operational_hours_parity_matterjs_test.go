@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -84,7 +85,7 @@ func totalOperationalHoursOf(t *testing.T, g *core.GeneralDiagnostics) uint32 {
 // unsigned integer node reads back at the next boot.
 func persistedOperationalMs(t *testing.T, d *fabrictest.Device) uint64 {
 	t.Helper()
-	raw, ok, err := d.Node().Store().GetSetting(context.Background(), operationalTimeSetting)
+	raw, ok, err := d.Node().Store().GetSetting(context.Background(), store.Setting(operationalTimeSetting))
 	if err != nil || !ok {
 		t.Fatalf("persisted operational time: %q, %v, %v", raw, ok, err)
 	}

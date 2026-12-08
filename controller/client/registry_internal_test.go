@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // The registry harness: a controller with an exchange manager on a socket
@@ -70,11 +71,11 @@ func newRegHarness(t *testing.T) *regHarness {
 	// The CA issues on the harness's clock: a case in a synctest bubble
 	// reads 2000-01-01 UTC on the system clock, and a certificate
 	// backdated from there falls before the Matter epoch.
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}, Clock: h.clock})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}, Clock: h.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.fabric, err = commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: regFabricID, RootNodeID: 112233, VendorID: 0xFFF1, Label: "ours"})
+	h.fabric, err = commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: regFabricID, RootNodeID: 112233, VendorID: 0xFFF1, Label: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func (h *regHarness) registry(t *testing.T, mutate func(*RegistryConfig)) *Regis
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	r, err := NewRegistry(cfg)
+	r, err := NewRegistry(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,14 +126,14 @@ func (h *regHarness) seed(t *testing.T, id string, rec Record, s settings) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.Save(id, 0, recordCluster, values, nil); err != nil {
+	if err := h.store.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entryRecord: values}); err != nil {
 		t.Fatal(err)
 	}
 	sv, err := s.encode()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.Save(id, 0, settingsCluster, sv, nil); err != nil {
+	if err := h.store.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entrySettings: sv}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -168,26 +169,26 @@ func TestRegistryConfig(t *testing.T) {
 	} {
 		cfg := h.config()
 		mutate(&cfg)
-		if _, err := NewRegistry(cfg); !errors.Is(err, ErrConfig) {
+		if _, err := NewRegistry(context.Background(), cfg); !errors.Is(err, ErrConfig) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	// Defaults: a memory store, the system clock, a discarding logger.
-	r, err := NewRegistry(RegistryConfig{Commissioner: h.com, Peers: h.set, Exchanges: h.mgr, Fabrics: []*commissioner.Fabric{h.fabric}})
+	r, err := NewRegistry(context.Background(), RegistryConfig{Commissioner: h.com, Peers: h.set, Exchanges: h.mgr, Fabrics: []*commissioner.Fabric{h.fabric}})
 	if err != nil || r.Size() != 0 {
 		t.Fatalf("%v %d", err, r.Size())
 	}
 	_ = r.Close(t.Context())
 	failing := h.config()
 	failing.Store = &idsFailingStore{}
-	if _, err := NewRegistry(failing); err == nil {
+	if _, err := NewRegistry(context.Background(), failing); err == nil {
 		t.Fatal("a store that cannot list its nodes")
 	}
 }
 
 type idsFailingStore struct{ MemoryStore }
 
-func (*idsFailingStore) NodeIDs() ([]string, error) { return nil, errors.New("down") }
+func (*idsFailingStore) NodeIDs(context.Context) ([]string, error) { return nil, errors.New("down") }
 
 // TestRegistryRestore: Peers.initialize — every stored node is restored in
 // id order, a commissioned one bound to its protocol peer from its record
@@ -204,7 +205,7 @@ func TestRegistryRestore(t *testing.T) {
 	foreign := commissionedRecord(0x11)
 	foreign.PeerAddress.FabricIndex = 9
 	h.seed(t, "foreign", foreign, settings{})
-	_ = h.store.Save("broken", 0, recordCluster, map[datatype.AttributeID][]byte{recHostname: {0xFF}}, nil)
+	_ = h.store.SaveEntries(context.Background(), "broken", map[store.SettingKey]entryFields{entryRecord: {recHostname: {0xFF}}})
 
 	r := h.registry(t, nil)
 	if got := ids(r.Nodes()); !slices.Equal(got, []string{"broken", "foreign", "kitchen", "peer1", "peer12x", "peer3"}) {
@@ -309,7 +310,7 @@ func TestRegistryAutoStart(t *testing.T) {
 		t.Fatalf("ForAddress after Close: %v", err)
 	}
 	// The store keeps the nodes across Close.
-	if ids, _ := h.store.NodeIDs(); len(ids) != 3 {
+	if ids, _ := h.store.NodeIDs(context.Background()); len(ids) != 3 {
 		t.Fatalf("stored %v", ids)
 	}
 }
@@ -326,7 +327,7 @@ func TestRegistryErase(t *testing.T) {
 	if r.Size() != 0 || h.set.Get(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x10}) != nil {
 		t.Fatal("Erase left nodes")
 	}
-	if ids, _ := h.store.NodeIDs(); len(ids) != 0 {
+	if ids, _ := h.store.NodeIDs(context.Background()); len(ids) != 0 {
 		t.Fatalf("stored %v", ids)
 	}
 }

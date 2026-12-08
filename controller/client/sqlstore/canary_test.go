@@ -5,6 +5,7 @@ package sqlstore_test
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"strings"
@@ -57,21 +58,21 @@ func TestSealCanaryMarksTheRegistry(t *testing.T) {
 	}
 
 	plain := sqlstore.New(db)
-	if err := plain.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEARCODE"), 1: {4}}, nil); !errors.Is(err, store.ErrNoSealer) {
+	if err := plain.SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:CLEARCODE")}, onbEntry: {1: {4}}}); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a store without the sealer writes a code into a marked registry = %v, want store.ErrNoSealer", err)
 	}
-	if err := plain.Save("n", 0, icdCluster, map[datatype.AttributeID][]byte{1: {1, 2}}, nil); !errors.Is(err, store.ErrNoSealer) {
+	if err := plain.SaveEntries(context.Background(), "n", entries{icdKeysEntry: {1: {1, 2}}}); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a store without the sealer writes a pending ICD key into a marked registry = %v, want store.ErrNoSealer", err)
 	}
 	var rows int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_values`).Scan(&rows); err != nil || rows != 0 {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_client_entries`).Scan(&rows); err != nil || rows != 0 {
 		t.Errorf("rows after the refused writes = %d, %v; want none", rows, err)
 	}
-	if err := plain.Save("n", 0, 0x0006, map[datatype.AttributeID][]byte{0: {1}}, nil); err != nil {
+	if err := plain.Save(context.Background(), "n", 0, 0x0006, map[datatype.AttributeID][]byte{0: {1}}, nil); err != nil {
 		t.Errorf("a value that is not secret, into a marked registry: %v", err)
 	}
 
-	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES('p', 0, ?, 0, ?, 0)`, icdCluster, []byte{9, 9}); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_entries(node_id, entry, field, value, sealed) VALUES('p', 'icd.keys', 0, ?, 0)`, []byte{9, 9}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sqlstore.NewSealed(ctx, db, sealerOf(t, 1)); !errors.Is(err, store.ErrUnseal) {
@@ -79,7 +80,7 @@ func TestSealCanaryMarksTheRegistry(t *testing.T) {
 	}
 	var v []byte
 	var sealed bool
-	if err := db.QueryRowContext(ctx, `SELECT value, sealed FROM matter_client_values WHERE node_id = 'p'`).Scan(&v, &sealed); err != nil || sealed || string(v) != "\x09\x09" {
+	if err := db.QueryRowContext(ctx, `SELECT value, sealed FROM matter_client_entries WHERE node_id = 'p'`).Scan(&v, &sealed); err != nil || sealed || string(v) != "\x09\x09" {
 		t.Errorf("the planted value after the refusal = %x sealed %v, %v; want it unchanged", v, sealed, err)
 	}
 }
@@ -109,10 +110,10 @@ func TestSealCanaryRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:X")}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := moved.ExecContext(ctx, `UPDATE matter_client_metadata SET data = (SELECT value FROM matter_client_values WHERE node_id = 'n') WHERE key = ?`, sqlstore.MetadataSealCanary); err != nil {
+	if _, err := moved.ExecContext(ctx, `UPDATE matter_client_metadata SET data = (SELECT value FROM matter_client_entries WHERE node_id = 'n') WHERE key = ?`, sqlstore.MetadataSealCanary); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sqlstore.NewSealed(ctx, moved, sealerOf(t, 1)); !errors.Is(err, store.ErrUnseal) {
@@ -125,7 +126,7 @@ func TestSealCanaryRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := sqlstore.NewSealed(ctx, v2, sealerOf(t, 1)); err == nil || !strings.Contains(err.Error(), "v3") {
+	if _, err := sqlstore.NewSealed(ctx, v2, sealerOf(t, 1)); err == nil || !strings.Contains(err.Error(), "v4") {
 		t.Errorf("NewSealed on a v2 registry = %v; want the schema step named", err)
 	}
 
@@ -145,16 +146,8 @@ func TestSealCanaryRefusals(t *testing.T) {
 func v2SealedRegistry(t *testing.T, b byte, code []byte) *sql.DB {
 	t.Helper()
 	ctx := t.Context()
-	src := openTestDB(t)
-	s, err := sqlstore.NewSealed(ctx, src, sealerOf(t, b))
+	sealedCode, err := sealerOf(t, b).Seal(code, sqlstore.V3ValueAAD("n", 0, v3OnboardingCluster, 0))
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
-		t.Fatal(err)
-	}
-	var sealedCode []byte
-	if err := src.QueryRowContext(ctx, `SELECT value FROM matter_client_values WHERE node_id = 'n'`).Scan(&sealedCode); err != nil {
 		t.Fatal(err)
 	}
 	db := openEmptyDB(t)
@@ -163,7 +156,7 @@ func v2SealedRegistry(t *testing.T, b byte, code []byte) *sql.DB {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES('n', 0, ?, 0, ?, 1)`, onboardingCluster, sealedCode); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES('n', 0, ?, 0, ?, 1)`, v3OnboardingCluster, sealedCode); err != nil {
 		t.Fatal(err)
 	}
 	return db
@@ -188,6 +181,9 @@ func TestV3DownRefusesTheSealCanary(t *testing.T) {
 	}
 
 	db := openTestDB(t)
+	if _, err := db.ExecContext(ctx, sqlstore.Migrations()[3].Down); err != nil {
+		t.Fatalf("v4's Down on an empty registry: %v", err)
+	}
 	if _, err := db.ExecContext(ctx, sqlstore.Migrations()[2].Down); err != nil {
 		t.Fatalf("v3's Down on a registry without the canary: %v", err)
 	}
@@ -232,7 +228,7 @@ func TestRegistryUpgradeFromV2(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSealed under the key on an upgraded registry: %v", err)
 	}
-	if got := value(t, up, onboardingCluster, 0); !bytes.Equal(got, code) {
+	if got := value(t, up, codeEntry, 0); !bytes.Equal(got, code) {
 		t.Errorf("the code after the upgrade reads %q", got)
 	}
 	if present, _ := registryCanary(t, db); !present {
@@ -245,7 +241,7 @@ func TestRegistryUpgradeFromV2(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := clearV2.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('n', 0, ?, 1, ?)`, icdCluster, []byte{7, 7}); err != nil {
+	if _, err := clearV2.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value) VALUES('n', 0, ?, 1, ?)`, v3ICDCluster, []byte{7, 7}); err != nil {
 		t.Fatal(err)
 	}
 	if err := sqlstore.Apply(ctx, clearV2); err != nil {
@@ -255,7 +251,7 @@ func TestRegistryUpgradeFromV2(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSealed on a clear v2 registry: %v", err)
 	}
-	if got := value(t, sealed, icdCluster, 1); string(got) != "\x07\x07" {
+	if got := value(t, sealed, icdKeysEntry, 1); string(got) != "\x07\x07" {
 		t.Errorf("the pending key after the sealing reads %x", got)
 	}
 }

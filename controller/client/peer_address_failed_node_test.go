@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/client"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// corruptCommissionedAt stores a commissionedAt (field 5 of the record,
-// cluster 0xFFFF_FFFE on endpoint 0) that is not a timestamp, so id loads
+// corruptCommissionedAt stores a commissionedAt (field 5 of the node's
+// entry "record") that is not a timestamp, so id loads
 // unavailable while its other stored fields stay as they were.
 func corruptCommissionedAt(t *testing.T, st *client.MemoryStore, id string) {
 	t.Helper()
@@ -26,7 +26,7 @@ func corruptCommissionedAt(t *testing.T, st *client.MemoryStore, id string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Save(id, 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
+	if err := st.SaveEntries(context.Background(), id, map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {5: b}}); err != nil {
 		t.Fatal(err)
 	}
 }

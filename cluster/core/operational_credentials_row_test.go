@@ -44,10 +44,11 @@ type rowBacking interface {
 	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error
 	CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error)
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
-	SetSettings(ctx context.Context, values map[string]string) error
-	DeleteSettings(ctx context.Context, keys ...string) error
+	GetSetting(ctx context.Context, key mstore.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key mstore.SettingKey, value string) error
+	SetSettings(ctx context.Context, values map[mstore.SettingKey]string) error
+	CreateSetting(ctx context.Context, key mstore.SettingKey, value string) (string, bool, error)
+	DeleteSettings(ctx context.Context, keys ...mstore.SettingKey) error
 	DeleteSettingsWithPrefix(ctx context.Context, prefix string) error
 	GetMetadataCounter(ctx context.Context, key string) (uint64, bool, error)
 	SetMetadataCounter(ctx context.Context, key string, value uint64) error
@@ -122,21 +123,21 @@ func (s *rowStore) ListFabrics(ctx context.Context) ([]mstore.FabricRecord, erro
 	return s.rowBacking.ListFabrics(ctx)
 }
 
-func (s *rowStore) GetSetting(ctx context.Context, key string) (value string, ok bool, err error) {
+func (s *rowStore) GetSetting(ctx context.Context, key mstore.SettingKey) (value string, ok bool, err error) {
 	if err := s.check("GetSetting", false); err != nil {
 		return "", false, err
 	}
 	return s.rowBacking.GetSetting(ctx, key)
 }
 
-func (s *rowStore) SetSetting(ctx context.Context, key, value string) error {
-	if err := s.check("SetSetting:"+key, true); err != nil {
+func (s *rowStore) SetSetting(ctx context.Context, key mstore.SettingKey, value string) error {
+	if err := s.check("SetSetting:"+key.Name(), true); err != nil {
 		return err
 	}
 	return s.rowBacking.SetSetting(ctx, key, value)
 }
 
-func (s *rowStore) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *rowStore) SetSettings(ctx context.Context, values map[mstore.SettingKey]string) error {
 	if err := s.check("SetSettings", true); err != nil {
 		return err
 	}

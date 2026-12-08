@@ -41,10 +41,10 @@ var tlsPorts = map[string]portSet{
 			"Without one they stay in memory (cluster/tls Store).",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
-	}}},
+	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
 	"TlsClientManagement": {ports: []portDecl{{
 		name: "EndpointStore",
 		doc: []string{
@@ -53,10 +53,10 @@ var tlsPorts = map[string]portSet{
 			"Without one they stay in memory (cluster/tls Store).",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
-	}}},
+	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
 }
 
 func init() {

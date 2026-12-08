@@ -171,7 +171,7 @@ type WiFiNetworkCommissioningConfig struct {
 }
 
 // wifiNetworksKey is the setting the committed networks are stored under.
-const wifiNetworksKey = "netcomm.wifi.networks"
+const wifiNetworksKey store.SecretSetting = "netcomm.wifi.networks"
 
 // storedWiFiNetwork is one committed network as stored: chip's KVS keeps
 // the SSID and the credentials (kWiFiSSIDKeyName, kWiFiCredentialsKeyName);

@@ -25,15 +25,15 @@ import (
 // them.
 
 // pendingNOCSettingKey held an AddNOC's marker (review II, R2-P1-core-01).
-const pendingNOCSettingKey = "operational_credentials.pending_noc"
+const pendingNOCSettingKey store.SecretSetting = "operational_credentials.pending_noc"
 
 // pendingNOCUpdateSettingKey held an UpdateNOC's marker (review II,
 // R2-P1-dr-sec-04).
-const pendingNOCUpdateSettingKey = "operational_credentials.pending_noc_update"
+const pendingNOCUpdateSettingKey store.SecretSetting = "operational_credentials.pending_noc_update"
 
 // pendingNOCKeys are the marker's keys, in the order a start rolls them
 // back. Each holds one marker, which says by its op what it names.
-var pendingNOCKeys = [...]string{pendingNOCSettingKey, pendingNOCUpdateSettingKey}
+var pendingNOCKeys = [...]store.SecretSetting{pendingNOCSettingKey, pendingNOCUpdateSettingKey}
 
 // pendingNOC* name the marker's op.
 const (
@@ -109,7 +109,7 @@ func (o *OperationalCredentials) recoverLegacyPendingNOC(ctx context.Context) er
 }
 
 // recoverPendingNOCKey rolls back what the marker at key names and clears it.
-func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key string) error {
+func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key store.SecretSetting) error {
 	raw, found, err := o.store.GetSetting(ctx, key)
 	if err != nil {
 		return fmt.Errorf("core: OperationalCredentials: read the pending NOC marker: %w", err)
@@ -165,7 +165,7 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 	default:
 		return fmt.Errorf("core: OperationalCredentials: pending NOC marker with op %q", m.Op)
 	}
-	if err := o.store.SetSettings(ctx, map[string]string{key: ""}); err != nil {
+	if err := o.store.SetSettings(ctx, map[store.SettingKey]string{key: ""}); err != nil {
 		return fmt.Errorf("core: OperationalCredentials: clear the pending NOC marker: %w", err)
 	}
 	return nil

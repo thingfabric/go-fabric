@@ -54,14 +54,23 @@ type (
 // portSettings is a setting store that keeps its values.
 type portSettings map[string]string
 
-func (p portSettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
-	value, ok = p[key]
+func (p portSettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	value, ok = p[key.Name()]
 	return value, ok, nil
 }
 
-func (p portSettings) SetSetting(_ context.Context, key, value string) error {
-	p[key] = value
+func (p portSettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
+	p[key.Name()] = value
 	return nil
+}
+
+// CreateSetting writes value unless the key holds one.
+func (p portSettings) CreateSetting(_ context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
+	if v, ok := p[key.Name()]; ok {
+		return v, false, nil
+	}
+	p[key.Name()] = value
+	return value, true, nil
 }
 
 // portAuth is a credential store that keeps nothing.

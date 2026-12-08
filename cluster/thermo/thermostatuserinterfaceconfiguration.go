@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ThermostatUserInterfaceConfiguration (0x0204) is built on its generated
@@ -107,7 +108,7 @@ type keypadSaves struct {
 // save writes v to the Settings; the caller holds k.mu.
 func (k *keypadSaves) save(ctx context.Context, v any) error {
 	text := fmt.Sprintf("%d", v)
-	if err := k.settings.SetSetting(ctx, k.key, text); err != nil {
+	if err := k.settings.SetSetting(ctx, store.Setting(k.key), text); err != nil {
 		return err
 	}
 	k.saved = text
@@ -163,7 +164,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		keypad = *cfg.KeypadLockout
 	}
 	if cfg.Settings != nil {
-		v, ok, err := cfg.Settings.GetSetting(context.Background(), key)
+		v, ok, err := cfg.Settings.GetSetting(context.Background(), store.Setting(key))
 		if err != nil {
 			return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: load KeypadLockout: %w", err)
 		}
@@ -220,14 +221,14 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 // (R2-C2-store-1555). When the store refuses the call, the same step puts
 // the served KeypadLockout back into the Settings. A failed save after a
 // controller's write is logged; the next save of the setting corrects it.
-func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, save func(keep func(stored specserver.Siblings)) error) error {
 	given, ok := call.Values[tsuic.AttrKeypadLockout]
 	if !ok {
-		return store(nil)
+		return save(nil)
 	}
 	if call.Path == specserver.StoreWrite {
 		// persistingSink saved the write before its store.
-		if err := store(nil); err != nil {
+		if err := save(nil); err != nil {
 			return err
 		}
 		if serr := s.settleKeypad(ctx); serr != nil {
@@ -245,7 +246,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
-	if err := store(nil); err != nil {
+	if err := save(nil); err != nil {
 		if rerr := s.settleKeypad(ctx); rerr != nil {
 			return errors.Join(err, fmt.Errorf("thermostatuserinterfaceconfiguration: restore KeypadLockout: %w", rerr))
 		}

@@ -1906,7 +1906,7 @@
   },
   {
     "file": "controller/client/addresses_internal_test.go",
-    "line": 45,
+    "line": 46,
     "citation": "Peers.ts:615-634",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "identifier": "#cullExpiredNodesAndAddresses",
@@ -2122,7 +2122,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 103,
+    "line": 104,
     "citation": "NetworkClient.ts:385-391",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "isNewlyCommissioned",
@@ -2131,7 +2131,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 120,
+    "line": 121,
     "citation": "NetworkClient.ts:268-273",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "fabricLabelReconciled",
@@ -2140,7 +2140,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 454,
+    "line": 461,
     "citation": "NetworkClient.ts:60-102",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -2178,7 +2178,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 65,
+    "line": 63,
     "citation": "CommissioningClient.ts:927-1091",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "onlineAt",
@@ -2187,7 +2187,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 158,
+    "line": 156,
     "citation": "CommissioningClient.ts:836-845",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "AdvertisedIntervals",
@@ -2196,7 +2196,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 165,
+    "line": 163,
     "citation": "CommissioningClient.ts:883-920",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "NetworkAddress",
@@ -2205,7 +2205,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 500,
+    "line": 498,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:214-234",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -2214,7 +2214,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 524,
+    "line": 522,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -2223,7 +2223,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 639,
+    "line": 637,
     "citation": "CommissioningClient.ts:721-741",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#update",
@@ -2232,7 +2232,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 663,
+    "line": 661,
     "citation": "CommissioningClient.ts:699-706",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "addKnownPeer",
@@ -2241,7 +2241,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 775,
+    "line": 773,
     "citation": "CommissioningClient.ts:600-635",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#operationalAddressesChanged",
@@ -2250,7 +2250,7 @@
   },
   {
     "file": "controller/client/registry.go",
-    "line": 430,
+    "line": 440,
     "citation": "CommissioningClient.ts:685-714",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#bindPeer",
@@ -2277,7 +2277,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 822,
+    "line": 819,
     "citation": "ClientStructure.ts:1237-1262",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "b25ed960",
@@ -2406,7 +2406,7 @@
   },
   {
     "file": "controller/dcl/certstore_test.go",
-    "line": 247,
+    "line": 248,
     "citation": "DeviceAttestationValidator.ts:235",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "getCertificate",
@@ -3073,7 +3073,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1986,
+    "line": 1987,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3565,7 +3565,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 320,
+    "line": 322,
     "citation": "FabricManager.ts:178-179",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "#nextFabricIndex",
@@ -3574,7 +3574,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 1047,
+    "line": 1113,
     "citation": "FabricManager.ts:262-271",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "clearAll",

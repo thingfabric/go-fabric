@@ -28,14 +28,14 @@ type keyRecorder struct {
 	keys []string
 }
 
-func (s *keyRecorder) SetSetting(ctx context.Context, key, value string) error {
-	s.record(key)
+func (s *keyRecorder) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	s.record(key.Name())
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *keyRecorder) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *keyRecorder) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	for k := range values {
-		s.record(k)
+		s.record(k.Name())
 	}
 	return s.Port.SetSettings(ctx, values)
 }
@@ -213,7 +213,7 @@ func TestForgetSparesEveryServedEndpoint(t *testing.T) {
 				t.Errorf("the Forget erased the endpoint record of the served key %s", partKey)
 			}
 			for _, k := range stored {
-				if v, found, err := creds.GetSetting(ctx, k); err != nil || found && v != "" {
+				if v, found, err := creds.GetSetting(ctx, store.Setting(k)); err != nil || found && v != "" {
 					t.Errorf("stored %s after the Forget: %q (found %v, %v), want erased", k, v, found, err)
 				}
 			}

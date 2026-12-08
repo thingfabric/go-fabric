@@ -122,11 +122,11 @@ func (stubOpCredsStore) RollbackFabric(context.Context, datatype.FabricIndex) (s
 	return store.FabricCommitted, nil
 }
 
-func (stubOpCredsStore) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (stubOpCredsStore) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	return "", false, nil
 }
 
-func (stubOpCredsStore) SetSettings(context.Context, map[string]string) error { return nil }
+func (stubOpCredsStore) SetSettings(context.Context, map[store.SettingKey]string) error { return nil }
 
 var _ mattercore.StoreFacade = stubOpCredsStore{}
 

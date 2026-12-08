@@ -143,7 +143,7 @@ func twoFabricStore(t *testing.T) *store.Store {
 		}
 		// The setting AccessControl restores a fabric's Extension from
 		// (aclExtensionSettingKey, cluster/core/access_control.go).
-		if err := st.SetSetting(ctx, fmt.Sprintf("access_control.extension.%d", f), hex.EncodeToString([]byte{0x15, 0x18})); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(fmt.Sprintf("access_control.extension.%d", f)), hex.EncodeToString([]byte{0x15, 0x18})); err != nil {
 			t.Fatal(err)
 		}
 		if err := st.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: f, GroupKeySetID: 7, EpochKey0: make([]byte, 16), EpochStart0: 1}); err != nil {

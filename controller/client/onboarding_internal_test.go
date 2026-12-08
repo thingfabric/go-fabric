@@ -5,6 +5,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
+	"thingfabric.dev/go-fabric/store"
 )
 
 const (
@@ -31,7 +33,7 @@ const (
 func onboardingNode(t *testing.T, st Store, mode uint8) (*Node, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
-	n, err := New(Config{
+	n, err := New(context.Background(), Config{
 		ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}),
 		Logger: slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
@@ -95,8 +97,8 @@ func TestOnboardingCodeAttach(t *testing.T) {
 	if got, ok := again.OnboardingCode(); !ok || got.Code.Reveal() != qr || got.Source != OnboardingAttached || got.Checks != c.Checks || !got.StoredAt.Equal(c.StoredAt.Truncate(1e6)) {
 		t.Fatalf("after a reload: ok=%v checks %b at %v, stored at %v", ok, got.Checks, got.StoredAt, c.StoredAt)
 	}
-	if again.Endpoint(0) != nil && again.Endpoint(0).Cluster(onboardingCluster) != nil {
-		t.Fatal("the stored code became a cluster of the image")
+	if code, err := st.LoadEntry(t.Context(), "n", entryOnboardingCode); err != nil || len(code) != 1 {
+		t.Fatalf("the code is not alone in its secret entry: %v, %v", code, err)
 	}
 
 	if err := again.ClearOnboardingCode(); err != nil {
@@ -128,16 +130,8 @@ func TestOnboardingCodeErasedWithTheNode(t *testing.T) {
 	if _, ok := n.OnboardingCode(); ok {
 		t.Fatal("erased, and the node still has its code")
 	}
-	eps, err := st.Load("n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ep := range eps {
-		for _, c := range ep.Clusters {
-			if c.ID == onboardingCluster {
-				t.Fatal("erased, and the store still has the code")
-			}
-		}
+	if ids, err := st.NodeIDs(t.Context()); err != nil || len(ids) != 0 {
+		t.Fatalf("erased, and the store still holds %v (%v)", ids, err)
 	}
 }
 
@@ -240,7 +234,7 @@ func TestOnboardingCodeKeptAtPairing(t *testing.T) {
 func TestOnboardingCodeUnreadableInTheStore(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
-	if err := st.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{onbCode: {0xFF}}, nil); err != nil {
+	if err := st.SaveEntries(t.Context(), "n", map[store.SettingKey]entryFields{entryOnboardingCode: {onbCode: {0xFF}}}); err != nil {
 		t.Fatal(err)
 	}
 	n, logs := onboardingNode(t, st, 1)
@@ -295,7 +289,7 @@ func TestOnboardingCodeClearRemovesAnUnreadableRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	values[onbSource] = []byte{0xFF}
-	if err := st.Save("n", 0, onboardingCluster, values, nil); err != nil {
+	if err := st.SaveEntries(t.Context(), "n", splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode)); err != nil {
 		t.Fatal(err)
 	}
 	n, _ := onboardingNode(t, st, 1)
@@ -305,15 +299,9 @@ func TestOnboardingCodeClearRemovesAnUnreadableRow(t *testing.T) {
 	if err := n.ClearOnboardingCode(); err != nil {
 		t.Fatal(err)
 	}
-	eps, err := st.Load("n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ep := range eps {
-		for _, c := range ep.Clusters {
-			if c.ID == onboardingCluster {
-				t.Fatal("cleared, and the store still has the row")
-			}
+	for _, k := range []store.SettingKey{entryOnboarding, entryOnboardingCode} {
+		if fields, err := st.LoadEntry(t.Context(), "n", k); err != nil || len(fields) != 0 {
+			t.Fatalf("cleared, and the store still has %s: %v (%v)", k.Name(), fields, err)
 		}
 	}
 }

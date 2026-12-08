@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -27,18 +28,18 @@ type gatedSettings struct {
 	release chan struct{}
 }
 
-func (g *gatedSettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (g *gatedSettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	value, ok = g.values[key]
+	value, ok = g.values[key.Name()]
 	return value, ok, nil
 }
 
-func (g *gatedSettings) SetSetting(_ context.Context, key, value string) error {
+func (g *gatedSettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	g.mu.Lock()
 	g.calls++
 	n := g.calls
-	g.values[key] = value
+	g.values[key.Name()] = value
 	g.mu.Unlock()
 	switch n {
 	case 1: // saved; the caller's store waits
@@ -94,7 +95,7 @@ func TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep(t *testing.T) {
 			t.Fatalf("controller write: %v", writeErr)
 		}
 		v, _ := srv.Value(tsuic.AttrKeypadLockout)
-		got, _, _ := settings.GetSetting(context.Background(), thermo.DefaultKeypadLockoutSetting)
+		got, _, _ := settings.GetSetting(context.Background(), store.Setting(thermo.DefaultKeypadLockoutSetting))
 		if fmt.Sprintf("%d", v) != got {
 			t.Errorf("KeypadLockout serves %v while the Settings hold %q", v, got)
 		}

@@ -44,7 +44,7 @@ func TestServerWithEveryFeatureMatchesTheDefinition(t *testing.T) {
 	cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 	cfg.Features |= lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials | lockdef.FeatureFaceCredentials | lockdef.FeatureDoorPositionSensor
 	cfg.NumberOfRfidUsersSupported, cfg.MinRfidCodeLength, cfg.MaxRfidCodeLength = 10, 4, 16
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestNewRefusesAFeatureItDoesNotServe(t *testing.T) {
 	} {
 		cfg := lockState()
 		cfg.Features |= f
-		if _, err := lock.New(cfg); !errors.Is(err, lock.ErrConfig) {
+		if _, err := lock.New(context.Background(), cfg); !errors.Is(err, lock.ErrConfig) {
 			t.Errorf("%s: %v, want ErrConfig", name, err)
 		}
 	}
@@ -78,7 +78,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 	newLock := func() *lock.DoorLockServer {
 		cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		cfg.Auth, cfg.AuthKey = st, "lock:front"
-		srv, err := lock.New(cfg)
+		srv, err := lock.New(context.Background(), cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +140,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 // served Unbolting without UnlockWithTimeout).
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(lock.New(lock.Config{Source: &stubSourceFull{}}))
+	srv := mustServer(lock.New(context.Background(), lock.Config{Source: &stubSourceFull{}}))
 	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}

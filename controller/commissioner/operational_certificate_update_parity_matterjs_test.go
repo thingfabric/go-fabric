@@ -537,7 +537,7 @@ func (p *ocuPair) expectForgedRefused(forge func([]opcreds.NOCStruct) []opcreds.
 // now; the CA numbers its certificates in sequence.
 func (p *ocuPair) probeSerial() uint64 {
 	p.t.Helper()
-	noc, err := p.pair.Controller.CA().GenerateNOC(p.devicePublicKey(), p.pair.Controller.Fabric().FabricID, 0x4242, nil)
+	noc, err := p.pair.Controller.CA().GenerateNOC(context.Background(), p.devicePublicKey(), p.pair.Controller.Fabric().FabricID, 0x4242, nil)
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -956,7 +956,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	t.Run("refuses a fabric whose certificate authority the controller does not hold", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
-		other, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+		other, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1044,12 +1044,12 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	t.Run("refuses a reported NOC that another CA signed", func(t *testing.T) {
 		p := newOCUPair(t, ocuOptions{})
-		other, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+		other, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		f := p.pair.Controller.Fabric()
-		noc, err := other.GenerateNOC(p.devicePublicKey(), f.FabricID, p.node.Record().PeerAddress.NodeID, []uint32{0xfffd_0001})
+		noc, err := other.GenerateNOC(context.Background(), p.devicePublicKey(), f.FabricID, p.node.Record().PeerAddress.NodeID, []uint32{0xfffd_0001})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1057,7 +1057,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 	})
 
 	ownNOC := func(p *ocuPair, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) []byte {
-		noc, err := p.pair.Controller.CA().GenerateNOC(p.devicePublicKey(), fabricID, nodeID, cats)
+		noc, err := p.pair.Controller.CA().GenerateNOC(context.Background(), p.devicePublicKey(), fabricID, nodeID, cats)
 		if err != nil {
 			t.Fatal(err)
 		}

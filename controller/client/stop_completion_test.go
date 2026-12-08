@@ -45,7 +45,7 @@ type closableStore struct {
 	vendor []byte
 }
 
-func (s *closableStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
+func (s *closableStore) Save(ctx context.Context, nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	held := ep == 0 && cluster == basicinfo.ClusterID
 	if held {
 		s.saves.Add(1)
@@ -58,7 +58,7 @@ func (s *closableStore) Save(nodeID string, ep datatype.EndpointNumber, cluster 
 		s.vendor = bytes.Clone(v)
 		s.mu.Unlock()
 	}
-	return s.Store.Save(nodeID, ep, cluster, values, version)
+	return s.Store.Save(ctx, nodeID, ep, cluster, values, version)
 }
 
 // storedHeld reports whether the held report's VendorID is in the store.

@@ -16,22 +16,19 @@ import (
 
 // The node's settings — matter.js NetworkClient.State's persisted fields
 // (behavior/system/network/NetworkClient.ts:497-538 at db91886c, all
-// quality N) — are stored with the image, under a cluster id no cluster
-// has, on endpoint 0: the place of matter.js's "network" behaviour context
-// in ClientNodeStores.
+// quality N) — are the node's entry [entrySettings], one field each: the
+// place of matter.js's "network" behaviour context in ClientNodeStores.
 const (
-	settingsCluster datatype.ClusterID = 0xFFFF_FFFF
-
-	settingDisabled            datatype.AttributeID = 0
-	settingAutoSubscribe       datatype.AttributeID = 1
-	settingMaxEventNumber      datatype.AttributeID = 2
-	settingDefaultSubscription datatype.AttributeID = 3
+	settingDisabled            uint32 = 0
+	settingAutoSubscribe       uint32 = 1
+	settingMaxEventNumber      uint32 = 2
+	settingDefaultSubscription uint32 = 3
 	// settingCacheFabricFiltered is the cache's recorded fabric filter —
 	// ClientNodeStore's "fabricFiltered" key of its cache context
 	// (packages/node/src/storage/client/ClientNodeStore.ts:17, :88-97 at
 	// db021da0). It is written on its own ([Node.adoptFabricFilter]),
 	// never with the other settings.
-	settingCacheFabricFiltered datatype.AttributeID = 4
+	settingCacheFabricFiltered uint32 = 4
 )
 
 // settings are a node's persisted settings.
@@ -46,9 +43,9 @@ type settings struct {
 }
 
 // encode is the settings' stored form.
-func (s settings) encode() (map[datatype.AttributeID][]byte, error) {
-	out := map[datatype.AttributeID][]byte{settingDefaultSubscription: nil}
-	for id, put := range map[datatype.AttributeID]func(e *tlv.Encoder){
+func (s settings) encode() (entryFields, error) {
+	out := entryFields{settingDefaultSubscription: nil}
+	for id, put := range map[uint32]func(e *tlv.Encoder){
 		settingDisabled:       func(e *tlv.Encoder) { e.PutBool(tlv.AnonymousTag(), s.disabled) },
 		settingAutoSubscribe:  func(e *tlv.Encoder) { e.PutBool(tlv.AnonymousTag(), s.autoSubscribe) },
 		settingMaxEventNumber: func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), uint64(s.maxEventNumber)) },
@@ -72,7 +69,7 @@ func (s settings) encode() (map[datatype.AttributeID][]byte, error) {
 }
 
 // decodeSettings reads stored settings; an absent value keeps its default.
-func decodeSettings(values map[datatype.AttributeID][]byte) (settings, error) {
+func decodeSettings(values entryFields) (settings, error) {
 	var s settings
 	for id, b := range values {
 		n, err := decodeValue(b)

@@ -48,7 +48,7 @@ func TestRefusedAddKeepsTheServedSurface(t *testing.T) {
 	}
 	stored := func() string {
 		t.Helper()
-		v, _, err := store.New(db).GetSetting(ctx, "bridged_surface_digest."+key)
+		v, _, err := store.New(db).GetSetting(ctx, store.Setting("bridged_surface_digest."+key))
 		if err != nil {
 			t.Fatal(err)
 		}

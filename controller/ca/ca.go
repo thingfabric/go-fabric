@@ -5,6 +5,7 @@ package ca
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/ecdh"
 	"crypto/ecdsa"
@@ -132,9 +133,9 @@ type StoredICAC struct {
 // Store keeps a CA's key material and certificate counter.
 type Store interface {
 	// Load returns what is stored; ok is false when nothing is.
-	Load() (s Stored, ok bool, err error)
+	Load(ctx context.Context) (s Stored, ok bool, err error)
 	// Save replaces what is stored.
-	Save(s Stored) error
+	Save(ctx context.Context, s Stored) error
 }
 
 // MemoryStore is a [Store] and a [FabricStore] in memory. The zero value is empty and ready to
@@ -148,7 +149,7 @@ type MemoryStore struct {
 }
 
 // Load implements [Store].
-func (m *MemoryStore) Load() (Stored, bool, error) {
+func (m *MemoryStore) Load(context.Context) (Stored, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.stored == nil {
@@ -158,7 +159,7 @@ func (m *MemoryStore) Load() (Stored, bool, error) {
 }
 
 // Save implements [Store].
-func (m *MemoryStore) Save(s Stored) error {
+func (m *MemoryStore) Save(_ context.Context, s Stored) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c := s.clone()
@@ -303,8 +304,9 @@ type CA struct {
 // (:251-285), and the result is saved (:181-183). A stored record that is
 // not valid is [ErrConfig] and stays as it is — never replaced, as
 // matter.js replaces it; the module's own rule (review II,
-// R2-P6-store-1851, owner decision 191).
-func New(cfg Config) (*CA, error) {
+// R2-P6-store-1851, owner decision 191). ctx bounds the load from and
+// the saves to cfg.Store.
+func New(ctx context.Context, cfg Config) (*CA, error) {
 	cfg.Clock = clock.Or(cfg.Clock)
 	if cfg.Rand == nil {
 		cfg.Rand = rand.Reader
@@ -312,7 +314,7 @@ func New(cfg Config) (*CA, error) {
 	var st Stored
 	haveStored := false
 	if cfg.Store != nil {
-		s, ok, err := cfg.Store.Load()
+		s, ok, err := cfg.Store.Load(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("ca: load: %w", err)
 		}
@@ -347,7 +349,7 @@ func New(cfg Config) (*CA, error) {
 		if storedKeyBehindSigner(st, c) {
 			// A private key the configuration now keeps in a signer
 			// leaves the record.
-			if err := cfg.Store.Save(c.stored()); err != nil {
+			if err := cfg.Store.Save(ctx, c.stored()); err != nil {
 				return nil, fmt.Errorf("ca: save: %w", err)
 			}
 		}
@@ -378,7 +380,7 @@ func New(cfg Config) (*CA, error) {
 		}
 	}
 	if cfg.Store != nil {
-		if err := cfg.Store.Save(c.stored()); err != nil {
+		if err := cfg.Store.Save(ctx, c.stored()); err != nil {
 			return nil, fmt.Errorf("ca: save: %w", err)
 		}
 	}
@@ -693,7 +695,7 @@ func (c *CA) Verifier() *mattercert.Verifier { return c.verifier }
 // Unlike matter.js, which writes the counter only when it creates the
 // root (:181-183), the CA saves after each issue so serial numbers do not
 // repeat after a restart; a save error fails the issue.
-func (c *CA) GenerateNOC(pub []byte, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) ([]byte, error) {
+func (c *CA) GenerateNOC(ctx context.Context, pub []byte, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) ([]byte, error) {
 	if _, err := ecdh.P256().NewPublicKey(pub); err != nil {
 		return nil, fmt.Errorf("ca: NOC subject key: %w", err)
 	}
@@ -733,7 +735,7 @@ func (c *CA) GenerateNOC(pub []byte, fabricID datatype.FabricID, nodeID datatype
 		return nil, err
 	}
 	if c.cfg.Store != nil {
-		if err := c.cfg.Store.Save(stored); err != nil {
+		if err := c.cfg.Store.Save(ctx, stored); err != nil {
 			return nil, fmt.Errorf("ca: save the certificate counter: %w", err)
 		}
 	}

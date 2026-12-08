@@ -56,7 +56,7 @@ func TestSimKeysKeepAKeySetTheyCannotRead(t *testing.T) {
 	} {
 		j := newDemoJointFabric(surface.Policies{}, slog.New(slog.DiscardHandler))
 		j.attach(st)
-		if _, err := j.IcacCsr(ctx); err == nil || !strings.Contains(err.Error(), jfKeySetting) {
+		if _, err := j.IcacCsr(ctx); err == nil || !strings.Contains(err.Error(), jfKeySetting.Name()) {
 			t.Errorf("%s: IcacCsr = %v, want a refusal naming %s", name, err, jfKeySetting)
 		}
 		if st.writes != 0 {

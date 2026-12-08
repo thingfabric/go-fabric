@@ -481,7 +481,7 @@ func TestDecommissionParity(t *testing.T) {
 		}
 		cp.eventually(t, "the node deleted by the leave", func() bool { return cp.pair.Controller.Registry().Size() == 0 })
 		cp.advance(t, 5*time.Second)
-		ids, err := st.NodeIDs()
+		ids, err := st.NodeIDs(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -57,7 +58,7 @@ func TestTimeSyncStartSettlementReachesTheEventLog(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := st.SetSetting(context.Background(), "timesync.dst_offset", string(raw)); err != nil {
+				if err := st.SetSetting(context.Background(), store.Setting("timesync.dst_offset"), string(raw)); err != nil {
 					t.Fatal(err)
 				}
 				// A real time: the node's UTC is known.

@@ -5,13 +5,13 @@ package sqlstore_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -39,14 +39,14 @@ func TestReseal(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, key := []byte("MT:RESEALCODE0000"), bytes.Repeat([]byte{0xC3}, 16)
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", entries{codeEntry: {0: code}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, icdCluster, map[datatype.AttributeID][]byte{0: key, 2: {7}}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", entries{icdKeysEntry: {0: key}, icdEntry: {2: {7}}}); err != nil {
 		t.Fatal(err)
 	}
 	var oldCode []byte
-	if err := db.QueryRowContext(ctx, `SELECT value FROM matter_client_values WHERE cluster = ? AND attribute = 0`, onboardingCluster).Scan(&oldCode); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT value FROM matter_client_entries WHERE entry = 'onboarding.code' AND field = 0`).Scan(&oldCode); err != nil {
 		t.Fatal(err)
 	}
 	_, oldCanary := registryCanary(t, db)
@@ -73,10 +73,10 @@ func TestReseal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := value(t, s2, onboardingCluster, 0); !bytes.Equal(got, code) {
+	if got := value(t, s2, codeEntry, 0); !bytes.Equal(got, code) {
 		t.Errorf("the code after Reseal reads %q", got)
 	}
-	if got := value(t, s2, icdCluster, 0); !bytes.Equal(got, key) {
+	if got := value(t, s2, icdKeysEntry, 0); !bytes.Equal(got, key) {
 		t.Errorf("the ICD key after Reseal reads %x", got)
 	}
 	if owed, err := s2.ScrubOwed(ctx); err != nil || owed {
@@ -89,13 +89,13 @@ func TestReseal(t *testing.T) {
 	}
 
 	// A clear secret value: refused, nothing moved.
-	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_values(node_id, endpoint, cluster, attribute, value, sealed) VALUES('p', 0, ?, 1, x'0101', 0)`, icdCluster); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO matter_client_entries(node_id, entry, field, value, sealed) VALUES('p', 'icd.keys', 1, x'0101', 0)`); err != nil {
 		t.Fatal(err)
 	}
 	if err := sqlstore.Reseal(ctx, db, next, old); !errors.Is(err, store.ErrUnseal) {
 		t.Errorf("Reseal over a clear secret value = %v, want store.ErrUnseal", err)
 	}
-	if got := value(t, s2, onboardingCluster, 0); !bytes.Equal(got, code) {
+	if got := value(t, s2, codeEntry, 0); !bytes.Equal(got, code) {
 		t.Errorf("the code after a refused Reseal reads %q under the current key", got)
 	}
 }
@@ -116,7 +116,7 @@ func TestResealRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := sqlstore.Reseal(ctx, v2, sealerOf(t, 1), sealerOf(t, 2)); err == nil || !strings.Contains(err.Error(), "v3") {
+	if err := sqlstore.Reseal(ctx, v2, sealerOf(t, 1), sealerOf(t, 2)); err == nil || !strings.Contains(err.Error(), "v4") {
 		t.Errorf("Reseal on a v2 registry = %v; want the schema step named", err)
 	}
 
@@ -151,7 +151,7 @@ func TestResealRefusals(t *testing.T) {
 	}
 	if moved, err := sqlstore.NewSealed(ctx, unmarked, sealerOf(t, 2)); err != nil {
 		t.Errorf("NewSealed under the new key after Reseal: %v", err)
-	} else if got := value(t, moved, onboardingCluster, 0); string(got) != "MT:X" {
+	} else if got := value(t, moved, codeEntry, 0); string(got) != "MT:X" {
 		t.Errorf("the code after Reseal reads %q", got)
 	}
 
@@ -159,7 +159,7 @@ func TestResealRefusals(t *testing.T) {
 	if _, err := v1.ExecContext(ctx, sqlstore.Migrations()[0].Up); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.Reseal(ctx, v1, sealerOf(t, 1), sealerOf(t, 2)); err == nil || !strings.Contains(err.Error(), "v3") {
+	if err := sqlstore.Reseal(ctx, v1, sealerOf(t, 1), sealerOf(t, 2)); err == nil || !strings.Contains(err.Error(), "v4") {
 		t.Errorf("Reseal on a v1 registry = %v; want the schema step named", err)
 	}
 
@@ -168,7 +168,7 @@ func TestResealRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := k.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:K")}, nil); err != nil {
+	if err := k.SaveEntries(context.Background(), "n", entries{codeEntry: {0: []byte("MT:K")}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := kept.ExecContext(ctx, `CREATE TRIGGER keep_owed BEFORE DELETE ON matter_client_metadata
@@ -185,7 +185,7 @@ WHEN OLD.key = 'sqlstore.seal_scrub_owed' BEGIN SELECT RAISE(ABORT, 'kept'); END
 	if owed, err := n.ScrubOwed(ctx); err != nil || !owed {
 		t.Errorf("ScrubOwed after the mark stayed = %v, %v; want true", owed, err)
 	}
-	if got := value(t, n, onboardingCluster, 0); string(got) != "MT:K" {
+	if got := value(t, n, codeEntry, 0); string(got) != "MT:K" {
 		t.Errorf("the code under the new key reads %q", got)
 	}
 

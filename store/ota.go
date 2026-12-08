@@ -24,7 +24,7 @@ type OTAProviderLocation struct {
 // updateInProgressDetails beside the cluster's attributes
 // (OtaSoftwareUpdateRequestorServer.ts:1354, :1362, "This value is
 // persisted"). The value is the requestor's own encoding.
-const otaRequestorStateKey = "ota_requestor.state"
+const otaRequestorStateKey Setting = "ota_requestor.state"
 
 // ListDefaultOTAProviders returns every fabric's DefaultOTAProviders
 // entries, by fabric and then in the order they were written.

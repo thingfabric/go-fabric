@@ -44,10 +44,10 @@ func (s *refusingKeys) refused(key string) bool {
 	return false
 }
 
-func (s *refusingKeys) GetSetting(ctx context.Context, key string) (value string, found bool, err error) {
+func (s *refusingKeys) GetSetting(ctx context.Context, key store.SettingKey) (value string, found bool, err error) {
 	if s.refuseRead.Load() {
 		for _, k := range s.keys {
-			if strings.HasPrefix(key, k) {
+			if strings.HasPrefix(key.Name(), k) {
 				return "", false, errKeyRefused
 			}
 		}
@@ -55,25 +55,25 @@ func (s *refusingKeys) GetSetting(ctx context.Context, key string) (value string
 	return s.Port.GetSetting(ctx, key)
 }
 
-func (s *refusingKeys) SetSetting(ctx context.Context, key, value string) error {
-	if s.refused(key) {
+func (s *refusingKeys) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if s.refused(key.Name()) {
 		return errKeyRefused
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *refusingKeys) DeleteSettings(ctx context.Context, keys ...string) error {
+func (s *refusingKeys) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
 	for _, k := range keys {
-		if s.refused(k) {
+		if s.refused(k.Name()) {
 			return errKeyRefused
 		}
 	}
 	return s.Port.DeleteSettings(ctx, keys...)
 }
 
-func (s *refusingKeys) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *refusingKeys) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	for k := range values {
-		if s.refused(k) {
+		if s.refused(k.Name()) {
 			return errKeyRefused
 		}
 	}
@@ -95,7 +95,7 @@ func TestRootLabelWriteLandsWholeOrNotAtAll(t *testing.T) {
 	if err := n.Root().BasicInformation.SetNodeLabel(ctx, "refused"); !errors.Is(err, errKeyRefused) {
 		t.Fatalf("SetNodeLabel with the Location write refused: %v, want the store's error", err)
 	}
-	if v, ok, err := st.GetSetting(ctx, "basic_information.node_label"); err != nil || (ok && v == "refused") {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("basic_information.node_label")); err != nil || (ok && v == "refused") {
 		t.Errorf("stored NodeLabel %q (found %v, %v) after a write that answered FAILURE", v, ok, err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -207,19 +208,19 @@ type memorySettings struct {
 	fail   error
 }
 
-func (m *memorySettings) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
-	value, ok = m.values[key]
+func (m *memorySettings) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	value, ok = m.values[key.Name()]
 	return value, ok, nil
 }
 
-func (m *memorySettings) SetSetting(_ context.Context, key, value string) error {
+func (m *memorySettings) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	if m.fail != nil {
 		return m.fail
 	}
 	if m.values == nil {
 		m.values = map[string]string{}
 	}
-	m.values[key] = value
+	m.values[key.Name()] = value
 	return nil
 }
 

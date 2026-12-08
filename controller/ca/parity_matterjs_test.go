@@ -5,6 +5,7 @@ package ca_test
 
 import (
 	"bytes"
+	"context"
 	"slices"
 	"testing"
 
@@ -38,11 +39,11 @@ func TestParityConstants(t *testing.T) {
 // ICAC (:267-275) and the NOC (:308-316) as mattercert decodes them.
 func TestParityCertificateFields(t *testing.T) {
 	t.Parallel()
-	c, err := ca.New(ca.Config{Clock: clocktest.New(issuedAt), IntermediateCA: true})
+	c, err := ca.New(context.Background(), ca.Config{Clock: clocktest.New(issuedAt), IntermediateCA: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	noc, err := c.GenerateNOC(newKey(t), 1, 2, nil)
+	noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

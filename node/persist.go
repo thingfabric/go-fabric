@@ -134,7 +134,7 @@ func keyString(key device.SourceKey) (string, bool) {
 // never decreases" (review II, R2-P6-store-2403). A value that does not
 // decode is logged and read as none.
 func (p persisted) loadUint32(ctx context.Context, key string) (uint32, error) {
-	v, ok, err := p.st.GetSetting(ctx, key)
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
 		return 0, fmt.Errorf("node: load %s: %w", key, err)
 	}
@@ -161,19 +161,30 @@ func (p persisted) configVersion(ctx context.Context, key device.SourceKey) (uin
 
 // configVersionValues are the settings values of what
 // bridge.IncreaseConfigurationVersion raised, by key.
-func (p persisted) configVersionValues(topo *endpoint.Topology, v bridge.ConfigurationVersions) map[string]string {
-	values := map[string]string{}
+func (p persisted) configVersionValues(topo *endpoint.Topology, v bridge.ConfigurationVersions) map[store.SettingKey]string {
+	values := map[store.SettingKey]string{}
 	if v.Node != 0 {
-		values[rootConfigVersionKey] = strconv.FormatUint(uint64(v.Node), 10)
+		values[store.Setting(rootConfigVersionKey)] = strconv.FormatUint(uint64(v.Node), 10)
 	}
 	for id, n := range v.Bridged {
 		if ep := topo.FindByID(id); ep != nil {
 			if k, ok := keyString(ep.SourceKey); ok {
-				values[endpointConfigVersionKey+k] = strconv.FormatUint(uint64(n), 10)
+				values[store.Setting(endpointConfigVersionKey+k)] = strconv.FormatUint(uint64(n), 10)
 			}
 		}
 	}
 	return values
+}
+
+// settingKeys are the names keys as the keys of settings whose values are
+// not secrets: every key the node keeps of its own but the Rotating Device
+// Identifier's unique id (node.go).
+func settingKeys(keys []string) []store.SettingKey {
+	out := make([]store.SettingKey, len(keys))
+	for i, k := range keys {
+		out[i] = store.Setting(k)
+	}
+	return out
 }
 
 // storeConfigVersions persists what bridge.IncreaseConfigurationVersion
@@ -195,7 +206,7 @@ func (p persisted) SaveNodeLabel(ctx context.Context, key device.SourceKey, labe
 	if !ok {
 		return nil
 	}
-	if err := p.st.SetSetting(context.WithoutCancel(ctx), endpointLabelKeyRoot+k, label); err != nil {
+	if err := p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(endpointLabelKeyRoot+k), label); err != nil {
 		p.logger.Warn("label.persist", slog.Any("err", err))
 		return fmt.Errorf("node: persist the NodeLabel of %s: %w", k, err)
 	}
@@ -209,7 +220,7 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 	if !ok {
 		return "", nil
 	}
-	label, _, err := p.st.GetSetting(ctx, endpointLabelKeyRoot+k)
+	label, _, err := p.st.GetSetting(ctx, store.Setting(endpointLabelKeyRoot+k))
 	if err != nil {
 		return "", fmt.Errorf("node: load the NodeLabel of %s: %w", k, err)
 	}
@@ -223,14 +234,14 @@ func (p persisted) LoadNodeLabel(ctx context.Context, key device.SourceKey) (str
 // — one write stores both labels — and a version read as 0 would go down
 // (review II, R2-P6-store-2403).
 func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) error {
-	v, ok, err := p.st.GetSetting(ctx, rootNodeLabelKey)
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(rootNodeLabelKey))
 	if err != nil {
 		return fmt.Errorf("node: load %s: %w", rootNodeLabelKey, err)
 	}
 	if ok {
 		_ = b.RestoreNodeLabel(v)
 	}
-	if v, ok, err = p.st.GetSetting(ctx, rootLocationKey); err != nil {
+	if v, ok, err = p.st.GetSetting(ctx, store.Setting(rootLocationKey)); err != nil {
 		return fmt.Errorf("node: load %s: %w", rootLocationKey, err)
 	}
 	if ok {
@@ -249,7 +260,7 @@ func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) e
 	// (store.Settings.SetSettings): a refused write leaves neither changed,
 	// so a label that answered FAILURE is not served after a restart.
 	b.SetOnPersistentWrite(func(nodeLabel, location string) error {
-		err := p.st.SetSettings(context.WithoutCancel(ctx), map[string]string{rootNodeLabelKey: nodeLabel, rootLocationKey: location})
+		err := p.st.SetSettings(context.WithoutCancel(ctx), map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
 		if err != nil {
 			p.logger.Warn("label.persist", slog.Any("err", err))
 		}
@@ -266,7 +277,7 @@ func (p persisted) LoadScenes(ctx context.Context, key device.SourceKey) ([]byte
 	if !ok {
 		return nil, nil
 	}
-	v, found, err := p.st.GetSetting(ctx, scenesKeyRoot+k)
+	v, found, err := p.st.GetSetting(ctx, store.Setting(scenesKeyRoot+k))
 	if err != nil {
 		p.logger.Warn("scenes.load", slog.Any("err", err))
 		return nil, fmt.Errorf("node: load the scene table of %s: %w", k, err)
@@ -285,7 +296,7 @@ func (p persisted) SaveScenes(ctx context.Context, key device.SourceKey, table [
 	if !ok {
 		return nil
 	}
-	if err := p.st.SetSetting(context.WithoutCancel(ctx), scenesKeyRoot+k, string(table)); err != nil {
+	if err := p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(scenesKeyRoot+k), string(table)); err != nil {
 		p.logger.Warn("scenes.persist", slog.Any("err", err))
 		return fmt.Errorf("node: persist the scene table of %s: %w", k, err)
 	}
@@ -329,7 +340,7 @@ func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, 
 // GeneralDiagnosticsServer.ts initialize(), as the daemon's countBoot
 // (wiring.go:951-971 at b4ea1f96^).
 func countBoot(ctx context.Context, st Settings) (uint16, error) {
-	raw, ok, err := st.GetSetting(ctx, rebootCountSetting)
+	raw, ok, err := st.GetSetting(ctx, store.Setting(rebootCountSetting))
 	if err != nil {
 		return 0, err
 	}
@@ -341,7 +352,7 @@ func countBoot(ctx context.Context, st Settings) (uint16, error) {
 		}
 		count = uint16(min(prev+1, math.MaxUint16))
 	}
-	if err := st.SetSetting(ctx, rebootCountSetting, strconv.FormatUint(uint64(count), 10)); err != nil {
+	if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), strconv.FormatUint(uint64(count), 10)); err != nil {
 		return 0, err
 	}
 	return count, nil
@@ -351,7 +362,7 @@ func countBoot(ctx context.Context, st Settings) (uint16, error) {
 // in milliseconds, or in whole hours under the legacy key
 // (wiring.go:984-1010 at b4ea1f96^).
 func loadOperationalTime(ctx context.Context, st Settings) (time.Duration, error) {
-	raw, ok, err := st.GetSetting(ctx, operationalTimeSetting)
+	raw, ok, err := st.GetSetting(ctx, store.Setting(operationalTimeSetting))
 	if err != nil {
 		return 0, err
 	}
@@ -362,7 +373,7 @@ func loadOperationalTime(ctx context.Context, st Settings) (time.Duration, error
 		}
 		return time.Duration(ms) * time.Millisecond, nil //nolint:gosec // bounded above
 	}
-	raw, ok, err = st.GetSetting(ctx, legacyOperationalHoursSetting)
+	raw, ok, err = st.GetSetting(ctx, store.Setting(legacyOperationalHoursSetting))
 	if err != nil || !ok {
 		return 0, err
 	}
@@ -376,7 +387,7 @@ func loadOperationalTime(ctx context.Context, st Settings) (time.Duration, error
 // storeOperationalTime persists the operational time in milliseconds.
 func storeOperationalTime(ctx context.Context, st Settings, g *GeneralDiagnosticsServer) error {
 	ms := g.TotalOperationalTime().Milliseconds()
-	return st.SetSetting(ctx, operationalTimeSetting, strconv.FormatInt(ms, 10))
+	return st.SetSetting(ctx, store.Setting(operationalTimeSetting), strconv.FormatInt(ms, 10))
 }
 
 // keepOperationalTime persists the operational time every interval until
@@ -441,7 +452,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	return mattercore.BindingConfig{
 		Fabrics: fabrics,
 		Load: func() ([]mattercore.TargetStruct, error) {
-			v, ok, err := p.st.GetSetting(ctx, key)
+			v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 			if err != nil || !ok {
 				return nil, err
 			}
@@ -465,7 +476,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 			}
 			b, err := json.Marshal(stored)
 			if err == nil {
-				err = p.st.SetSetting(context.WithoutCancel(ctx), key, string(b))
+				err = p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(key), string(b))
 			}
 			if err != nil {
 				p.logger.Warn("binding.persist", slog.String("key", key), slog.Any("err", err))

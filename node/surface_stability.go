@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -93,7 +94,7 @@ func assembledSurface(topo *endpoint.Topology) []assembledEndpoint {
 // counts as none). A store that fails the read returns its error: the
 // endpoint's surface is unknown, not absent.
 func (p persisted) loadSurface(ctx context.Context, storeKey string) (digest [32]byte, before *surface.Endpoint, ok bool, err error) {
-	v, found, err := p.st.GetSetting(ctx, storeKey)
+	v, found, err := p.st.GetSetting(ctx, store.Setting(storeKey))
 	if err != nil {
 		return digest, nil, false, err
 	}
@@ -132,7 +133,7 @@ func surfaceValue(ep surface.Endpoint) (string, error) {
 func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface.Endpoint) {
 	v, err := surfaceValue(ep)
 	if err == nil {
-		err = p.st.SetSetting(ctx, storeKey, v)
+		err = p.st.SetSetting(ctx, store.Setting(storeKey), v)
 	}
 	if err != nil {
 		p.logger.Warn("surface.persist", slog.String("key", storeKey), slog.Any("err", err))
@@ -145,10 +146,10 @@ func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface
 // written when none is persisted.
 func (p persisted) forgetSurface(ctx context.Context, key string) {
 	storeKey := endpointSurfaceKey + key
-	if v, found, err := p.st.GetSetting(ctx, storeKey); err != nil || !found || v == "" {
+	if v, found, err := p.st.GetSetting(ctx, store.Setting(storeKey)); err != nil || !found || v == "" {
 		return
 	}
-	if err := p.st.SetSetting(ctx, storeKey, ""); err != nil {
+	if err := p.st.SetSetting(ctx, store.Setting(storeKey), ""); err != nil {
 		p.logger.Warn("surface.persist", slog.String("key", storeKey), slog.Any("err", err))
 	}
 }
@@ -239,7 +240,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 			n.logger.Warn("surface.persist", slog.String("key", drifts[i].storeKey), slog.Any("err", err))
 			continue
 		}
-		values[drifts[i].storeKey] = v
+		values[store.Setting(drifts[i].storeKey)] = v
 	}
 	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
 		n.logger.Warn("configuration_version.persist", slog.Any("err", err))

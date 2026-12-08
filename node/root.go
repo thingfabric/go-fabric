@@ -15,6 +15,7 @@ import (
 	"time"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -526,7 +527,7 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 	// R2-P6-store-2403). A value that does not decode is logged and
 	// served as none.
 	var labels []userlabeldef.LabelStruct
-	v, ok, err := st.GetSetting(ctx, key)
+	v, ok, err := st.GetSetting(ctx, store.Setting(key))
 	if err != nil {
 		return nil, nil, fmt.Errorf("node: load %s: %w", key, err)
 	}
@@ -544,7 +545,7 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 			if err != nil {
 				return fmt.Errorf("user labels: %w", err)
 			}
-			return st.SetSetting(context.WithoutCancel(ctx), key, string(b))
+			return st.SetSetting(context.WithoutCancel(ctx), store.Setting(key), string(b))
 		},
 	})
 	if err != nil {

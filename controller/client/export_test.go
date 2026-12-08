@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ConnectionStateFor exposes the connection-state decision to the tests.
@@ -32,7 +33,7 @@ func SaveRecord(st Store, id string, rec Record) error {
 	if err != nil {
 		return err
 	}
-	return st.Save(id, 0, recordCluster, values, nil)
+	return st.SaveEntries(context.Background(), id, map[store.SettingKey]entryFields{entryRecord: values})
 }
 
 // WaitRegistry waits for the registry's background work (the reactions
@@ -234,30 +235,19 @@ func Started(n *Node) bool {
 // StoredDefaultSubscription is the default subscription st holds in node
 // id's settings, nil when it holds none.
 func StoredDefaultSubscription(st Store, id string) (*SubscribeOptions, error) {
-	eps, err := st.Load(id)
+	values, err := st.LoadEntry(context.Background(), id, entrySettings)
 	if err != nil {
 		return nil, err
 	}
-	for _, ep := range eps {
-		if ep.Number != 0 {
-			continue
-		}
-		for _, c := range ep.Clusters {
-			if c.ID != settingsCluster {
-				continue
-			}
-			s, err := decodeSettings(c.Values)
-			return s.defaultSubscription, err
-		}
-	}
-	return nil, nil
+	s, err := decodeSettings(values)
+	return s.defaultSubscription, err
 }
 
 // NewWithImageQuota is New with the node's image quota set to quota, as
 // [RegistryConfig].MaxImageBytesPerNode sets it for the registry's nodes.
 func NewWithImageQuota(cfg Config, quota int) (*Node, error) {
 	cfg.maxImageBytes = quota
-	return New(cfg)
+	return New(context.Background(), cfg)
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the

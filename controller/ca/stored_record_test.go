@@ -4,6 +4,7 @@
 package ca_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -58,20 +59,20 @@ func TestNewNeverReplacesAStoredRecord(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			st := &ca.MemoryStore{}
-			if _, err := ca.New(ca.Config{Store: st, IntermediateCA: c.icac}); err != nil {
+			if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: c.icac}); err != nil {
 				t.Fatal(err)
 			}
-			rec, _, _ := st.Load()
+			rec, _, _ := st.Load(context.Background())
 			c.damage(t, &rec)
-			if err := st.Save(rec); err != nil {
+			if err := st.Save(context.Background(), rec); err != nil {
 				t.Fatal(err)
 			}
 			for _, cfg := range []ca.Config{{Store: st, IntermediateCA: c.icac}, {Store: st, DetectIntermediateCA: true}} {
-				if _, err := ca.New(cfg); !errors.Is(err, ca.ErrConfig) {
+				if _, err := ca.New(context.Background(), cfg); !errors.Is(err, ca.ErrConfig) {
 					t.Fatalf("New (detect %v) = %v, want ErrConfig", cfg.DetectIntermediateCA, err)
 				}
 			}
-			if after, _, _ := st.Load(); !reflect.DeepEqual(after, rec) {
+			if after, _, _ := st.Load(context.Background()); !reflect.DeepEqual(after, rec) {
 				t.Fatal("the stored record changed")
 			}
 		})
@@ -80,10 +81,10 @@ func TestNewNeverReplacesAStoredRecord(t *testing.T) {
 		t.Parallel()
 		for _, icac := range []bool{false, true} {
 			st := &ca.MemoryStore{}
-			if _, err := ca.New(ca.Config{Store: st, IntermediateCA: icac}); err != nil {
+			if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: icac}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := ca.New(ca.Config{Store: st, DetectIntermediateCA: true}); err != nil {
+			if _, err := ca.New(context.Background(), ca.Config{Store: st, DetectIntermediateCA: true}); err != nil {
 				t.Fatalf("icac %v: %v", icac, err)
 			}
 		}
@@ -98,22 +99,22 @@ func TestSettingStoreKeepsAPartialICAC(t *testing.T) {
 	t.Parallel()
 	settings := &mapSettings{}
 	st := ca.SettingStore{Settings: settings}
-	if _, err := ca.New(ca.Config{Store: st, IntermediateCA: true}); err != nil {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: true}); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"icacCertId", "icacKeyPair"} {
 		var j map[string]any
-		if err := json.Unmarshal([]byte(settings.m[ca.DefaultSettingKey]), &j); err != nil {
+		if err := json.Unmarshal([]byte(settings.m[ca.DefaultSettingKey.Name()]), &j); err != nil {
 			t.Fatal(err)
 		}
 		delete(j, field)
 		b, _ := json.Marshal(j)
 		damaged := string(b)
-		settings.m[ca.DefaultSettingKey] = damaged
-		if _, err := ca.New(ca.Config{Store: st, DetectIntermediateCA: true}); !errors.Is(err, ca.ErrConfig) {
+		settings.m[ca.DefaultSettingKey.Name()] = damaged
+		if _, err := ca.New(context.Background(), ca.Config{Store: st, DetectIntermediateCA: true}); !errors.Is(err, ca.ErrConfig) {
 			t.Fatalf("%s lost: New = %v, want ErrConfig", field, err)
 		}
-		if settings.m[ca.DefaultSettingKey] != damaged {
+		if settings.m[ca.DefaultSettingKey.Name()] != damaged {
 			t.Fatalf("%s lost: the stored record changed", field)
 		}
 	}
@@ -127,11 +128,11 @@ func TestUnparseableStoredRecordIsErrConfig(t *testing.T) {
 	t.Parallel()
 	t.Run("JSON", func(t *testing.T) {
 		t.Parallel()
-		settings := &mapSettings{m: map[string]string{ca.DefaultSettingKey: "{not json"}}
-		if _, err := ca.New(ca.Config{Store: ca.SettingStore{Settings: settings}}); !errors.Is(err, ca.ErrConfig) {
+		settings := &mapSettings{m: map[string]string{ca.DefaultSettingKey.Name(): "{not json"}}
+		if _, err := ca.New(context.Background(), ca.Config{Store: ca.SettingStore{Settings: settings}}); !errors.Is(err, ca.ErrConfig) {
 			t.Fatalf("New = %v, want ErrConfig", err)
 		}
-		if settings.m[ca.DefaultSettingKey] != "{not json" {
+		if settings.m[ca.DefaultSettingKey.Name()] != "{not json" {
 			t.Fatal("the stored record changed")
 		}
 	})
@@ -148,16 +149,16 @@ func TestUnparseableStoredRecordIsErrConfig(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			st := &ca.MemoryStore{}
-			if _, err := ca.New(ca.Config{Store: st, IntermediateCA: c.icac}); err != nil {
+			if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: c.icac}); err != nil {
 				t.Fatal(err)
 			}
-			rec, _, _ := st.Load()
+			rec, _, _ := st.Load(context.Background())
 			c.damage(&rec)
-			_ = st.Save(rec)
-			if _, err := ca.New(ca.Config{Store: st, IntermediateCA: c.icac}); !errors.Is(err, ca.ErrConfig) {
+			_ = st.Save(context.Background(), rec)
+			if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: c.icac}); !errors.Is(err, ca.ErrConfig) {
 				t.Fatalf("New = %v, want ErrConfig", err)
 			}
-			if after, _, _ := st.Load(); !reflect.DeepEqual(after, rec) {
+			if after, _, _ := st.Load(context.Background()); !reflect.DeepEqual(after, rec) {
 				t.Fatal("the stored record changed")
 			}
 		})

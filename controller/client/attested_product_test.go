@@ -4,6 +4,7 @@
 package client_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -21,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -56,23 +58,23 @@ func TestRecordKeepsTheAttestedProduct(t *testing.T) {
 		// The erase that follows a decommission fails, so the record the
 		// decommission saved stays in the store — the one a restarted
 		// registry would load.
-		store := &eraseRefusingStore{}
+		refusing := &eraseRefusingStore{}
 		cp := newClientPair(t, clientPairOptions{
 			rootOnly: true,
 			controller: fabrictest.ControllerOptions{
 				Attestation: productionStore(),
-				Registry:    func(rc *client.RegistryConfig) { rc.Store = store },
+				Registry:    func(rc *client.RegistryConfig) { rc.Store = refusing },
 			},
 			configure: productionCD(t),
 		})
-		if v, ok := storedAttested(t, store, cp.node.ID()); !ok {
+		if v, ok := storedAttested(t, refusing, cp.node.ID()); !ok {
 			t.Fatalf("no attested pair stored after the commission (%x)", v)
 		}
-		store.refuse.Store(true)
+		refusing.refuse.Store(true)
 		if err := cp.decommission(t); err == nil {
 			t.Fatal("the decommission succeeded although the erase was refused")
 		}
-		if v, ok := storedAttested(t, store, cp.node.ID()); ok {
+		if v, ok := storedAttested(t, refusing, cp.node.ID()); ok {
 			t.Fatalf("the stored record still carries the attested pair %x", v)
 		}
 	})
@@ -139,34 +141,25 @@ type eraseRefusingStore struct {
 	refuse atomic.Bool
 }
 
-func (s *eraseRefusingStore) EraseNode(id string) error {
+func (s *eraseRefusingStore) EraseNode(ctx context.Context, id string) error {
 	if s.refuse.Load() {
 		return errors.New("erase refused")
 	}
-	return s.MemoryStore.EraseNode(id)
+	return s.MemoryStore.EraseNode(ctx, id)
 }
 
 // storedAttested is the stored record's attested-pair value: the record is
-// cluster 0xFFFF_FFFE of endpoint 0, the pair its attribute 24
-// (controller/client/record.go, recordCluster and recAttestedProduct).
+// the node's entry "record", the pair its field 24
+// (controller/client entries.go and record.go, entryRecord and
+// recAttestedProduct).
 func storedAttested(t *testing.T, s client.Store, id string) ([]byte, bool) {
 	t.Helper()
-	eps, err := s.Load(id)
+	rec, err := s.LoadEntry(context.Background(), id, store.Setting("record"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, ep := range eps {
-		if ep.Number != 0 {
-			continue
-		}
-		for _, c := range ep.Clusters {
-			if c.ID == 0xFFFF_FFFE {
-				v, ok := c.Values[24]
-				return v, ok && v != nil
-			}
-		}
-	}
-	return nil, false
+	v, ok := rec[24]
+	return v, ok && v != nil
 }
 
 // cdStoreKey stands for a CSA-issued CD signer a DCL answer vouches for:

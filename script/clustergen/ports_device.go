@@ -87,10 +87,10 @@ var devicePorts = map[string]portSet{
 			"memory (cluster/thermo SettingStore).",
 		},
 		methods: []string{
-			"GetSetting(ctx context.Context, key string) (value string, ok bool, err error)",
-			"SetSetting(ctx context.Context, key, value string) error",
+			"GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)",
+			"SetSetting(ctx context.Context, key store.SettingKey, value string) error",
 		},
-	}}},
+	}}, imports: []string{"thingfabric.dev/go-fabric/store"}},
 	"BooleanStateConfiguration": {ports: []portDecl{{
 		name: "Delegate",
 		doc: []string{

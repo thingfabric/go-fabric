@@ -64,12 +64,12 @@ func (c *Controller) Erase(ctx context.Context) error {
 		c.stopping = nil
 	}
 	nodes := c.nodeStore
-	ids, err := nodes.NodeIDs() //nolint:contextcheck // sqlstore's node API carries no context
+	ids, err := nodes.NodeIDs(ctx)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("controller: erase: list nodes: %w", err))
 	}
 	for _, id := range ids {
-		if err := nodes.EraseNode(id); err != nil { //nolint:contextcheck // as above
+		if err := nodes.EraseNode(ctx, id); err != nil {
 			errs = append(errs, fmt.Errorf("controller: erase node %s: %w", id, err))
 		}
 	}

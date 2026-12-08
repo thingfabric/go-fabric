@@ -5,6 +5,7 @@ package commissioner
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"errors"
@@ -28,7 +29,7 @@ type countingFabricStore struct {
 
 var errSaveRefused = errors.New("save refused")
 
-func (s *countingFabricStore) SaveFabric(r ca.FabricRecord) error {
+func (s *countingFabricStore) SaveFabric(ctx context.Context, r ca.FabricRecord) error {
 	s.mu.Lock()
 	s.saves++
 	fail := s.fail
@@ -36,7 +37,7 @@ func (s *countingFabricStore) SaveFabric(r ca.FabricRecord) error {
 	if fail {
 		return errSaveRefused
 	}
-	return s.MemoryStore.SaveFabric(r)
+	return s.MemoryStore.SaveFabric(ctx, r)
 }
 
 func (s *countingFabricStore) count() int {
@@ -50,7 +51,7 @@ func (s *countingFabricStore) count() int {
 func countingStoreWithLabel(t *testing.T, label string, signer *opSigner) (*ca.CA, *countingFabricStore) {
 	t.Helper()
 	st := &countingFabricStore{}
-	c, err := ca.New(ca.Config{Store: st})
+	c, err := ca.New(context.Background(), ca.Config{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,12 +59,12 @@ func countingStoreWithLabel(t *testing.T, label string, signer *opSigner) (*ca.C
 	if signer != nil {
 		cfg.OperationalSigner = signer
 	}
-	if _, err := NewFabric(c, cfg); err != nil {
+	if _, err := NewFabric(context.Background(), c, cfg); err != nil {
 		t.Fatal(err)
 	}
-	rec, _, _ := st.LoadFabric()
+	rec, _, _ := st.LoadFabric(context.Background())
 	rec.Label = label
-	if err := st.MemoryStore.SaveFabric(rec); err != nil {
+	if err := st.MemoryStore.SaveFabric(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
 	st.mu.Lock()
@@ -100,9 +101,9 @@ func TestStoredFabricLabelCutIsSavedOnceAtLoad(t *testing.T) {
 				return cfg
 			}
 			c, st := countingStoreWithLabel(t, stored, s)
-			before, _, _ := st.LoadFabric()
+			before, _, _ := st.LoadFabric(context.Background())
 			var out syncBuffer
-			f, err := NewFabric(c, cfgFor(st, slog.New(slog.NewTextHandler(&out, nil))))
+			f, err := NewFabric(context.Background(), c, cfgFor(st, slog.New(slog.NewTextHandler(&out, nil))))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -112,7 +113,7 @@ func TestStoredFabricLabelCutIsSavedOnceAtLoad(t *testing.T) {
 			if n := st.count(); n != 1 {
 				t.Errorf("the load saved the record %d times, want once", n)
 			}
-			after, _, _ := st.LoadFabric()
+			after, _, _ := st.LoadFabric(context.Background())
 			if after.Label != want {
 				t.Errorf("the record holds label %q after the load, want the cut %q", after.Label, want)
 			}
@@ -125,7 +126,7 @@ func TestStoredFabricLabelCutIsSavedOnceAtLoad(t *testing.T) {
 			}
 			// The next start: nothing to cut, nothing saved, nothing warned.
 			var again syncBuffer
-			if _, err := NewFabric(c, cfgFor(st, slog.New(slog.NewTextHandler(&again, nil)))); err != nil {
+			if _, err := NewFabric(context.Background(), c, cfgFor(st, slog.New(slog.NewTextHandler(&again, nil)))); err != nil {
 				t.Fatal(err)
 			}
 			if n := st.count(); n != 1 {
@@ -150,7 +151,7 @@ func TestStoredFabricLabelCutSaveFailureIsWarned(t *testing.T) {
 	st.fail = true
 	st.mu.Unlock()
 	var out syncBuffer
-	f, err := NewFabric(c, FabricConfig{Store: st, Logger: slog.New(slog.NewTextHandler(&out, nil))})
+	f, err := NewFabric(context.Background(), c, FabricConfig{Store: st, Logger: slog.New(slog.NewTextHandler(&out, nil))})
 	if err != nil {
 		t.Fatalf("a failed save of the cut label failed the load: %v", err)
 	}
@@ -160,7 +161,7 @@ func TestStoredFabricLabelCutSaveFailureIsWarned(t *testing.T) {
 	if n := st.count(); n != 1 {
 		t.Errorf("%d save attempts at load, want 1", n)
 	}
-	if rec, _, _ := st.LoadFabric(); rec.Label != stored {
+	if rec, _, _ := st.LoadFabric(context.Background()); rec.Label != stored {
 		t.Errorf("the record holds %q after a failed save, want the stored %q", rec.Label, stored)
 	}
 	log := out.String()
@@ -181,7 +182,7 @@ func TestStoredFabricLabelCutSignerTakeoverSavesOnce(t *testing.T) {
 	t.Parallel()
 	stored, want := strings.Repeat("ü", 32), strings.Repeat("ü", 16)
 	c, st := countingStoreWithLabel(t, stored, nil)
-	before, _, _ := st.LoadFabric()
+	before, _, _ := st.LoadFabric(context.Background())
 	if before.KeyPair == nil || len(before.KeyPair.PrivateKey) == 0 {
 		t.Fatalf("the stored record holds no private key: %+v", before)
 	}
@@ -189,7 +190,7 @@ func TestStoredFabricLabelCutSignerTakeoverSavesOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := NewFabric(c, FabricConfig{Store: st, OperationalSigner: &opSigner{key: key}, Logger: slog.New(slog.DiscardHandler)})
+	f, err := NewFabric(context.Background(), c, FabricConfig{Store: st, OperationalSigner: &opSigner{key: key}, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +200,7 @@ func TestStoredFabricLabelCutSignerTakeoverSavesOnce(t *testing.T) {
 	if n := st.count(); n != 1 {
 		t.Errorf("the load saved the record %d times, want once", n)
 	}
-	after, _, _ := st.LoadFabric()
+	after, _, _ := st.LoadFabric(context.Background())
 	if after.Label != want {
 		t.Errorf("the record holds label %q after the load, want the cut %q", after.Label, want)
 	}

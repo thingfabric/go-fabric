@@ -18,46 +18,44 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // The node's commissioning record — matter.js CommissioningClient.State's
 // nonvolatile fields (behavior/system/commissioning/CommissioningClient.ts:959-1126
-// at db021da0) — is stored with the image like the settings, on endpoint
-// 0 under a second cluster id no cluster has, one attribute id per field.
+// at db021da0) — is the node's entry [entryRecord], one field each.
 const (
-	recordCluster datatype.ClusterID = 0xFFFF_FFFE
-
-	recPeerAddress datatype.AttributeID = 0 // :931-932
+	recPeerAddress uint32 = 0 // :931-932
 	// recRetiredCATs held the configured CATs (:939-940) until the
 	// db021da0 lift: a CASE session's CATs are the peer's NOC's since
 	// (CaseClient.ts:396-404 at db021da0), so a stored value is read and
 	// ignored, and the next save clears it.
-	recRetiredCATs               datatype.AttributeID = 1
-	recAddresses                 datatype.AttributeID = 2  // :946-947
-	recHostname                  datatype.AttributeID = 3  // :958-959
-	recDiscoveredAt              datatype.AttributeID = 4  // :964-965
-	recCommissionedAt            datatype.AttributeID = 5  // :982-983
-	recFabricIndexOnPeer         datatype.AttributeID = 6  // :992-993
-	recTTL                       datatype.AttributeID = 7  // :998-999
-	recDeviceIdentifier          datatype.AttributeID = 8  // :1004-1005
-	recDiscriminator             datatype.AttributeID = 9  // :1010-1011
-	recCommissioningMode         datatype.AttributeID = 10 // :1016-1017
-	recVendorID                  datatype.AttributeID = 11 // :1022-1023
-	recProductID                 datatype.AttributeID = 12 // :1028-1029
-	recDeviceType                datatype.AttributeID = 13 // :1034-1035
-	recDeviceName                datatype.AttributeID = 14 // :1040-1041
-	recReportedSessionParameters datatype.AttributeID = 15 // :1064-1065
-	recTCPUnsupported            datatype.AttributeID = 16 // :1077-1078
-	recRotatingIdentifier        datatype.AttributeID = 17 // :1046-1047
-	recPairingHint               datatype.AttributeID = 18 // :1052-1053
-	recPairingInstructions       datatype.AttributeID = 19 // :1058-1059
-	recAdvertisedIntervals       datatype.AttributeID = 20 // :1070-1071
-	recTCPSupport                datatype.AttributeID = 21 // :1083-1084
-	recLongIdleTimeOperatingMode datatype.AttributeID = 22 // :1089-1090
-	recOperationalHost           datatype.AttributeID = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
-	recAttestedProduct           datatype.AttributeID = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
-	recordFields                                      = 25
+	recRetiredCATs               uint32 = 1
+	recAddresses                 uint32 = 2  // :946-947
+	recHostname                  uint32 = 3  // :958-959
+	recDiscoveredAt              uint32 = 4  // :964-965
+	recCommissionedAt            uint32 = 5  // :982-983
+	recFabricIndexOnPeer         uint32 = 6  // :992-993
+	recTTL                       uint32 = 7  // :998-999
+	recDeviceIdentifier          uint32 = 8  // :1004-1005
+	recDiscriminator             uint32 = 9  // :1010-1011
+	recCommissioningMode         uint32 = 10 // :1016-1017
+	recVendorID                  uint32 = 11 // :1022-1023
+	recProductID                 uint32 = 12 // :1028-1029
+	recDeviceType                uint32 = 13 // :1034-1035
+	recDeviceName                uint32 = 14 // :1040-1041
+	recReportedSessionParameters uint32 = 15 // :1064-1065
+	recTCPUnsupported            uint32 = 16 // :1077-1078
+	recRotatingIdentifier        uint32 = 17 // :1046-1047
+	recPairingHint               uint32 = 18 // :1052-1053
+	recPairingInstructions       uint32 = 19 // :1058-1059
+	recAdvertisedIntervals       uint32 = 20 // :1070-1071
+	recTCPSupport                uint32 = 21 // :1083-1084
+	recLongIdleTimeOperatingMode uint32 = 22 // :1089-1090
+	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
+	recAttestedProduct           uint32 = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
+	recordFields                        = 25
 )
 
 // Record is a node's commissioning record: who the node is on our fabric,
@@ -220,12 +218,12 @@ func clonePtr[T any](p *T) *T {
 
 // encode is the record's stored form: every field's id, nil for an
 // absent one so a Save deletes what the record no longer holds.
-func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
-	out := make(map[datatype.AttributeID][]byte, recordFields)
-	for id := range datatype.AttributeID(recordFields) {
+func (r Record) encode() (entryFields, error) {
+	out := make(entryFields, recordFields)
+	for id := range uint32(recordFields) {
 		out[id] = nil
 	}
-	put := func(id datatype.AttributeID, f func(e *tlv.Encoder)) error {
+	put := func(id uint32, f func(e *tlv.Encoder)) error {
 		e := tlv.NewEncoder()
 		f(e)
 		b, err := e.Bytes()
@@ -237,7 +235,7 @@ func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
 	}
 	anon := tlv.AnonymousTag()
 	var puts []func() error
-	add := func(cond bool, id datatype.AttributeID, f func(e *tlv.Encoder)) {
+	add := func(cond bool, id uint32, f func(e *tlv.Encoder)) {
 		if cond {
 			puts = append(puts, func() error { return put(id, f) })
 		}
@@ -264,10 +262,10 @@ func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
 		}
 		_ = e.EndContainer()
 	})
-	str := func(id datatype.AttributeID, s string) {
+	str := func(id uint32, s string) {
 		add(s != "", id, func(e *tlv.Encoder) { e.PutUTF8(anon, s) })
 	}
-	millis := func(id datatype.AttributeID, t time.Time) {
+	millis := func(id uint32, t time.Time) {
 		add(!t.IsZero(), id, func(e *tlv.Encoder) { e.PutUint(anon, uint64(t.UnixMilli())) }) //nolint:gosec // a record time is after the epoch
 	}
 	str(recHostname, r.Hostname)
@@ -328,7 +326,7 @@ func encodeTransports(t SupportedTransports) uint8 {
 
 // decodeRecord reads a stored record; an absent field keeps its zero
 // value.
-func decodeRecord(values map[datatype.AttributeID][]byte) (Record, error) {
+func decodeRecord(values entryFields) (Record, error) {
 	var r Record
 	for id, b := range values {
 		if b == nil {
@@ -354,7 +352,7 @@ func decodeRecord(values map[datatype.AttributeID][]byte) (Record, error) {
 }
 
 // stringField is the record's string field of id, nil for another id.
-func (r *Record) stringField(id datatype.AttributeID) *string {
+func (r *Record) stringField(id uint32) *string {
 	switch id {
 	case recHostname:
 		return &r.Hostname
@@ -372,7 +370,7 @@ func (r *Record) stringField(id datatype.AttributeID) *string {
 	return nil
 }
 
-func (r *Record) decodeField(id datatype.AttributeID, n spec.Node) error {
+func (r *Record) decodeField(id uint32, n spec.Node) error {
 	if dst := r.stringField(id); dst != nil {
 		v, err := spec.DecodeString(n)
 		*dst = v
@@ -805,7 +803,7 @@ func (n *Node) saveRecordLocked() error {
 	}
 	values, err := n.record.encode()
 	if err == nil {
-		err = n.store.Save(n.cfg.ID, 0, recordCluster, values, nil)
+		err = n.store.SaveEntries(ownStoreIO(), n.cfg.ID, map[store.SettingKey]entryFields{entryRecord: values})
 	}
 	if err != nil {
 		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)

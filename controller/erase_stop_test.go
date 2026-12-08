@@ -90,7 +90,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	if err := c.Erase(ended); err == nil {
 		t.Fatal("Erase with the node still stopping returned nil")
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) == 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) == 0 {
 		t.Fatalf("stored nodes after the Erase that could not wait: %v (%v), want the paired one kept", ids, err)
 	}
 
@@ -99,7 +99,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	if err := site.Run(ctx, c.Erase); err != nil {
 		t.Fatalf("Erase after the hook returned: %v", err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("stored nodes right after the Erase: %v (%v), want none", ids, err)
 	}
 	// Whatever the node's queue had left has run: a second Close of the
@@ -107,7 +107,7 @@ func TestEraseWaitsForTheNodesStop(t *testing.T) {
 	if err := site.Run(ctx, n.Close); err != nil {
 		t.Fatal(err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("erased node rows came back: %v (%v)", ids, err)
 	}
 }
@@ -177,7 +177,7 @@ func TestConcurrentErasesOfAStoppingNode(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("concurrent Erase: %v", err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("stored nodes after the Erases: %v (%v), want none", ids, err)
 	}
 }
@@ -235,7 +235,7 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	if err := c.Erase(ended); err == nil {
 		t.Fatal("Erase during another Close returned nil")
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) == 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) == 0 {
 		t.Fatalf("stored nodes after the Erase during another Close: %v (%v), want the paired one kept", ids, err)
 	}
 	releaseOnce()
@@ -253,7 +253,7 @@ func TestEraseDuringAnotherClose(t *testing.T) {
 	if err := site.Run(ctx, n.Close); err != nil {
 		t.Fatal(err)
 	}
-	if ids, err := nodes.NodeIDs(); err != nil || len(ids) != 0 {
+	if ids, err := nodes.NodeIDs(context.Background()); err != nil || len(ids) != 0 {
 		t.Fatalf("stored nodes after the Erase: %v (%v), want none", ids, err)
 	}
 }

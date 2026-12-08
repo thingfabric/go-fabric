@@ -173,7 +173,7 @@ func newScriptedNode(t *testing.T, cfg client.Config, observe ...func(*client.No
 	if cfg.Rand == nil {
 		cfg.Rand = func() float64 { return 0 }
 	}
-	n, err := client.New(cfg)
+	n, err := client.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
