@@ -33,7 +33,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 				LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 			})
-			w := NewCommissioningWindow(CommissioningWindowConfig{})
+			w := NewDisarmedWindowForTest()
 			if windowFirst {
 				b.AttachCommissioningWindow(w)
 				mustAttachRoot(t, b, []contract.ClusterServer{gc})
@@ -90,7 +90,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 			t.Fatal(err)
 		}
 		attachSpied(b, mgr)
-		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
 		if err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {
 			t.Fatal(err)

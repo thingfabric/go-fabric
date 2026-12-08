@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1230,
+    "line": 1243,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -1196,7 +1196,7 @@
   },
   {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 347,
+    "line": 351,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "adminFabricIndex",
@@ -1205,7 +1205,7 @@
   },
   {
     "file": "cluster/core/administrator_commissioning_test.go",
-    "line": 377,
+    "line": 381,
     "citation": "AdministratorCommissioningServer.ts:176-180",
     "resolved": "packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts",
     "identifier": "rootVendorId",
@@ -3015,7 +3015,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 696,
+    "line": 699,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",

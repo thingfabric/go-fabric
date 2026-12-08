@@ -233,14 +233,21 @@ type GeneralCommissioningConfig struct {
 	// commissioned over one channel while keeping another active.
 	// go-fabric answers "true" — the bridge runs over Ethernet.
 	SupportsConcurrentConnection bool
-	// FailSafeMaxSeconds bounds how long an ArmFailSafe window stays
-	// active. Matter spec floor is 60 s; the module defaults to 900 s
-	// (15 min) to keep parity with the pairing-window default in
-	// the UI concept.
+	// FailSafeMaxSeconds is BasicCommissioningInfo's
+	// FailSafeExpiryLengthSeconds: the fail-safe length the node suggests
+	// to a commissioner. It does not bound ArmFailSafe, which arms with
+	// the length it is sent. 0 is 60 s, as matter.js seeds the field only
+	// when it is undefined (GeneralCommissioningServer.ts:40-43 at
+	// db91886c); every other value is served as set.
 	FailSafeMaxSeconds uint16
 	// CumulativeFailSafeMaxSeconds bounds the *total* time a
 	// commissioner may spend across multiple ArmFailSafe calls in
-	// one commissioning attempt.
+	// one commissioning attempt, and is BasicCommissioningInfo's
+	// MaxCumulativeFailsafeSeconds. 0 is 900 s
+	// (GeneralCommissioningServer.ts:45-48 at db91886c). Below
+	// FailSafeMaxSeconds (after both defaults) [NewGeneralCommissioning]
+	// fails, as chip asserts the pair at compile time
+	// (GeneralCommissioningCluster.cpp:186 at 6170af84).
 	CumulativeFailSafeMaxSeconds uint16
 	// FailSafeContext is the role of the party that composes the server
 	// in its fail-safe ([FailSafeContext]): the start of a fail-safe
@@ -265,6 +272,18 @@ type GeneralCommissioningConfig struct {
 	Logger *slog.Logger
 }
 
+// The BasicCommissioningInfo defaults of [GeneralCommissioningConfig]
+// (GeneralCommissioningServer.ts:40-43, :45-48 at db91886c).
+const (
+	defaultFailSafeExpiryLengthSeconds  = 60
+	defaultMaxCumulativeFailsafeSeconds = 900
+)
+
+// ErrFailSafeLimitsContradict answers [NewGeneralCommissioning] with a
+// CumulativeFailSafeMaxSeconds below FailSafeMaxSeconds, after both
+// defaults.
+var ErrFailSafeLimitsContradict = errors.New("core: GeneralCommissioning: the cumulative fail-safe limit is below the fail-safe expiry length")
+
 // NewGeneralCommissioning constructs the cluster.
 func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommissioning, error) {
 	if cfg.FailSafeContext == nil {
@@ -273,22 +292,24 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 	if cfg.LocationCapability > RegulatoryIndoorOutdoor {
 		return nil, fmt.Errorf("core: GeneralCommissioning LocationCapability=%d", cfg.LocationCapability)
 	}
-	if cfg.FailSafeMaxSeconds < 900 {
-		// Matter §11.10.5.2 ArmFailSafe ExpiryLengthSeconds field default is
-		// 900 s per matter.js packages/model/src/standard/elements/
-		// general-commissioning.element.ts:66. The spec floor is 60 s; using
-		// 900 s (the field default) gives commissioners the full recommended
-		// window without requiring them to send an explicit larger value.
-		cfg.FailSafeMaxSeconds = 900
+	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
+	// GeneralCommissioningServer.ts:initialize (:40-43, :45-48 at
+	// db91886c): failSafeExpiryLengthSeconds is 60 and
+	// maxCumulativeFailsafeSeconds 900 only where unset (here: 0); no
+	// other value is raised or refused.
+	if cfg.FailSafeMaxSeconds == 0 {
+		cfg.FailSafeMaxSeconds = defaultFailSafeExpiryLengthSeconds
 	}
 	if cfg.CumulativeFailSafeMaxSeconds == 0 {
-		// Matter §11.10.5.3: spec-recommended default is 900 s (15 min).
-		// matter.js HEAD GeneralCommissioningServer.ts seeds this when
-		// the daemon left the field at its zero value.
-		cfg.CumulativeFailSafeMaxSeconds = 900
+		cfg.CumulativeFailSafeMaxSeconds = defaultMaxCumulativeFailsafeSeconds
 	}
+	// A cumulative limit below the suggested length contradicts itself:
+	// chip static_asserts MAX_CUMULATIVE >= EXPIRY_LENGTH
+	// (GeneralCommissioningCluster.cpp:186 at 6170af84). The server used
+	// to raise the cumulative limit silently; it refuses the configuration.
 	if cfg.CumulativeFailSafeMaxSeconds < cfg.FailSafeMaxSeconds {
-		cfg.CumulativeFailSafeMaxSeconds = cfg.FailSafeMaxSeconds
+		return nil, fmt.Errorf("%w: CumulativeFailSafeMaxSeconds=%d < FailSafeMaxSeconds=%d",
+			ErrFailSafeLimitsContradict, cfg.CumulativeFailSafeMaxSeconds, cfg.FailSafeMaxSeconds)
 	}
 	inst := gencommInst
 	if cfg.TermsAndConditions != nil {

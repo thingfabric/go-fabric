@@ -213,7 +213,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("no closer wired", func(t *testing.T) {
 		t.Parallel()
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
@@ -227,7 +227,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		// The close waits for the command's response
 		// (TC-CADMIN-1.10 step 9).
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w := NewDisarmedWindowForTest()
 		b.AttachCommissioningWindow(w)
 		after := &im.AfterResponse{}
 		ctx := im.WithAfterResponse(contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModePASE}), after)
@@ -245,7 +245,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Run("the host's closer still runs", func(t *testing.T) {
 		t.Parallel()
 		b, mgr, _ := paseCloseBridge(t)
-		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w := NewDisarmedWindowForTest()
 		host := &countingPaseCloser{}
 		w.SetPaseSessionCloser(host)
 		b.AttachCommissioningWindow(w)
@@ -263,7 +263,7 @@ func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 		t.Parallel()
 		// Without a bridge there are no sessions to own: the revoke is
 		// what it was.
-		w := NewCommissioningWindow(CommissioningWindowConfig{})
+		w := NewDisarmedWindowForTest()
 		if err := w.RevokeWindow(context.Background()); err != nil {
 			t.Fatalf("RevokeWindow: %v", err)
 		}

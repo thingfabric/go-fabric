@@ -231,8 +231,13 @@ type AdministratorCommissioningConfig struct {
 	// while it is, the "fail-safe fully disarmed" pre-condition of chip
 	// AdministratorCommissioningLogic.cpp:53 (OpenCommissioningWindow) and
 	// :94 (OpenBasicCommissioningWindow) at 6170af84:
-	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy). nil skips the
-	// check — a server built without a GeneralCommissioning beside it.
+	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy); matter.js
+	// takes the commissioner from its environment, so the check always
+	// runs (AdministratorCommissioningServer.ts:216-224 at db91886c,
+	// DeviceCommissioner.isFailsafeArmed). Required:
+	// [NewAdministratorCommissioning] fails without it
+	// ([ErrFailSafeProbeMissing]), so no server opens a window over a
+	// commissioning in progress.
 	FailSafeArmed func() bool
 	// VendorIDResolver answers the calling administrator's VendorID for
 	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:201 at
@@ -245,6 +250,11 @@ type AdministratorCommissioningConfig struct {
 	// may already be paired.
 	FabricCounter FabricCounter
 }
+
+// ErrFailSafeProbeMissing answers [NewAdministratorCommissioning] with
+// a configuration whose FailSafeArmed is nil: the open commands' Busy
+// pre-condition would be skipped.
+var ErrFailSafeProbeMissing = errors.New("core: AdministratorCommissioning: FailSafeArmed is required: without it a window opens over an armed fail-safe")
 
 // ErrWindowControllerAttached answers
 // [AdministratorCommissioning.AttachWindowController] with another
@@ -290,10 +300,14 @@ func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
 	return a.version.Current()
 }
 
-// NewAdministratorCommissioning returns the server with cfg. Until a
+// NewAdministratorCommissioning returns the server with cfg, or
+// [ErrFailSafeProbeMissing] when cfg.FailSafeArmed is nil. Until a
 // window controller is attached ([AdministratorCommissioning.AttachWindowController])
 // every command answers FAILURE with the cluster status Busy.
 func NewAdministratorCommissioning(cfg AdministratorCommissioningConfig) (*AdministratorCommissioning, error) {
+	if cfg.FailSafeArmed == nil {
+		return nil, ErrFailSafeProbeMissing
+	}
 	return &AdministratorCommissioning{
 		basic:           cfg.BasicCommissioning,
 		vendorResolver:  cfg.VendorIDResolver,
@@ -392,11 +406,14 @@ func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datat
 // assertNoCommissioningInProgress is Busy while the fail-safe is armed
 // or an administrator's window is open, and without a controller to
 // open one. Mirrors matter.js
-// AdministratorCommissioningServer.ts:213-221 at db021da0
+// AdministratorCommissioningServer.ts:216-224 at db91886c
 // (#assertNoCommissioningInProgress: isFailsafeArmed, then
-// isAdministratorWindowOpen).
+// isAdministratorWindowOpen). The probe is called without the server's
+// lock. A server without a probe — the zero value, which
+// [NewAdministratorCommissioning] never returns — answers Busy: the
+// pre-condition fails closed.
 func assertNoCommissioningInProgress(c WindowController, failSafeCheck func() bool) error {
-	if failSafeCheck != nil && failSafeCheck() {
+	if failSafeCheck == nil || failSafeCheck() {
 		return errAdmCommBusy
 	}
 	if c == nil {
@@ -425,12 +442,12 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 			return nil, errAdmCommInvalidFields
 		}
 		// The check order of matter.js's openCommissioningWindow
-		// (AdministratorCommissioningServer.ts:70-97 at db021da0, #4878):
+		// (AdministratorCommissioningServer.ts:70-113 at db91886c, #4878):
 		// the administrator's fabric first — a session without one (PASE
 		// before AddNOC) answers PAKEParameterError as chip does
-		// (#adminFabric, :164-177) — then Busy for an armed fail-safe or
+		// (#adminFabric, :171-180) — then Busy for an armed fail-safe or
 		// an administrator's open window (#assertNoCommissioningInProgress,
-		// :213-221), then the PAKE parameters (:82-90, each
+		// :216-224), then (at db021da0) the PAKE parameters (:82-90, each
 		// PAKEParameterError), then the timeout (INVALID_COMMAND,
 		// #windowTimeout :223-235) and the discriminator (:92-97,
 		// INVALID_COMMAND). Ours checks the discriminator here and the
@@ -542,8 +559,8 @@ func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields
 	// (bridge.CommissioningWindow.OpenWindow), as matter.js's
 	// openBasicCommissioningWindow runs #adminFabric and
 	// #assertNoCommissioningInProgress like openCommissioningWindow
-	// (AdministratorCommissioningServer.ts:116-127, :164-177, :213-221
-	// at db021da0) and opens through DeviceCommissioner
+	// (AdministratorCommissioningServer.ts:116-127, :171-180, :216-224
+	// at db91886c) and opens through DeviceCommissioner
 	// .allowBasicCommissioning with the node's own passcode.
 	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {

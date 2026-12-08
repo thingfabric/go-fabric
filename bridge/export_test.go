@@ -47,3 +47,25 @@ func (w *CommissioningWindow) SetFailSafeExpirerForTest(e FailSafeExpirer) {
 	w.failSafeExpirer = e
 	w.mu.Unlock()
 }
+
+// neverArmed is a [FailSafeChecker] that never reports an armed
+// fail-safe, for the tests that do not exercise the window's guard.
+type neverArmed struct{}
+
+func (neverArmed) FailSafeArmed() bool { return false }
+
+// MustCommissioningWindowForTest is [NewCommissioningWindow] for a test
+// that cannot take its error: it panics on one.
+func MustCommissioningWindowForTest(cfg CommissioningWindowConfig) *CommissioningWindow {
+	w, err := NewCommissioningWindow(cfg)
+	if err != nil {
+		panic(err)
+	}
+	return w
+}
+
+// NewDisarmedWindowForTest is a window whose fail-safe is never armed,
+// for the tests that do not exercise the guard.
+func NewDisarmedWindowForTest() *CommissioningWindow {
+	return MustCommissioningWindowForTest(CommissioningWindowConfig{FailSafeChecker: neverArmed{}})
+}

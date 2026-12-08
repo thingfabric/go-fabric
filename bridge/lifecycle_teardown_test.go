@@ -297,7 +297,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 				if err != nil {
 					t.Fatalf("New: %v", err)
 				}
-				w := NewCommissioningWindow(CommissioningWindowConfig{})
+				w := NewDisarmedWindowForTest()
 				b.AttachCommissioningWindow(w)
 				ctx := context.Background()
 				if err := b.AnnounceCommissioning(ctx, CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8000, CommissioningMode: 1}); err != nil {

@@ -23,7 +23,7 @@ func (armedFailSafeW2B2a) FailSafeArmed() bool { return true }
 // [ErrCommissioningBlocked] before the host's fabric counter is consulted.
 func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	w := NewDisarmedWindowForTest()
 	var counted atomic.Int32
 	w.SetFabricCounter(func(context.Context) (int, error) {
 		counted.Add(1)
@@ -45,7 +45,7 @@ func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
 // window that cannot open for a commissioning in progress.
 func TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a(t *testing.T) {
 	t.Parallel()
-	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	w := NewDisarmedWindowForTest()
 	w.SetBlocked(context.Background(), errors.New("attestation unavailable"))
 	w.SetFailSafeCheckerForTest(armedFailSafeW2B2a{})
 	err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
@@ -81,7 +81,7 @@ func TestWindowRefusalPrecedenceW2B2a(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			w := NewCommissioningWindow(CommissioningWindowConfig{})
+			w := NewDisarmedWindowForTest()
 			if tc.armed {
 				w.SetFailSafeCheckerForTest(armedFailSafeW2B2a{})
 			}

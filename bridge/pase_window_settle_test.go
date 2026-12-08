@@ -35,7 +35,7 @@ type blockedOpenRig struct {
 func newBlockedOpenRig(t *testing.T) *blockedOpenRig {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	r := &blockedOpenRig{b: b, w: NewCommissioningWindow(CommissioningWindowConfig{}), entered: make(chan struct{}), release: make(chan struct{}), opened: make(chan error, 1)}
+	r := &blockedOpenRig{b: b, w: NewDisarmedWindowForTest(), entered: make(chan struct{}), release: make(chan struct{}), opened: make(chan error, 1)}
 	if err := b.AttachCommissioningWindow(r.w); err != nil {
 		t.Fatal(err)
 	}

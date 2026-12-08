@@ -237,16 +237,6 @@ Line numbers at `862ad75f`. (Triage 2026-10-29: owner: a re-audit with Apple Hom
   (`AccessControlServer.ts:441-450`) is an overridable check per entry; Go
   has none. (Triage 2026-10-29: wave H2, commissioning and security (Fable).)
 
-- **FailSafeExpiryLengthSeconds is 900 where matter.js seeds 60.**
-  `GeneralCommissioningServer.ts:39-41` seeds 60 s (900 s for
-  MaxCumulativeFailsafeSeconds, `:44-46`); `NewGeneralCommissioning` floors
-  `FailSafeMaxSeconds` at 900 (`cluster/core/general_commissioning.go:226-232`)
-  and refuses a longer ArmFailSafe with ValueOutsideRange (`:594-599`), a
-  check matter.js has not. (Milestone 3, phase 19; decide together with the
-  SetRegulatoryConfig CountryCode item below.) Review II, phase 6a
-  (R2-P6-doc-1019): still true; the floor is
-  `cluster/core/general_commissioning.go:327-334` at `1a0d8ba9`.
-
 Found by the phase-19 port (brief BR, 2026-10-20). Line numbers at
 `862ad75f`. (Triage 2026-10-29: wave H2, commissioning and security (Fable).)
 
