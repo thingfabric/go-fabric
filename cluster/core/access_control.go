@@ -1465,14 +1465,14 @@ func describeAccessControl(auxiliary bool) contract.ClusterDescription {
 		Attributes:   describeAccessControlAttributes(auxiliary),
 		Events:       describeAccessControlEvents(auxiliary),
 		Reportable:   []datatype.AttributeID{accessControlAttrACL, accessControlAttrExtension},
-		ReadPrivilege: map[datatype.AttributeID]uint8{
-			accessControlAttrACL:          accessControlPrivilegeAdminister,
-			accessControlAttrExtension:    accessControlPrivilegeAdminister,
-			accessControlAttrAuxiliaryACL: accessControlPrivilegeAdminister,
+		ReadPrivilege: map[datatype.AttributeID]contract.Privilege{
+			accessControlAttrACL:          contract.PrivilegeAdminister,
+			accessControlAttrExtension:    contract.PrivilegeAdminister,
+			accessControlAttrAuxiliaryACL: contract.PrivilegeAdminister,
 		},
-		WritePrivilege: map[datatype.AttributeID]uint8{
-			accessControlAttrACL:       accessControlPrivilegeAdminister,
-			accessControlAttrExtension: accessControlPrivilegeAdminister,
+		WritePrivilege: map[datatype.AttributeID]contract.Privilege{
+			accessControlAttrACL:       contract.PrivilegeAdminister,
+			accessControlAttrExtension: contract.PrivilegeAdminister,
 		},
 	}
 }

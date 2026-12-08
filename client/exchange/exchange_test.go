@@ -145,7 +145,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 			t.Fatalf("second message does not piggyback the ack of %d: %+v", c, second.proto)
 		}
 		// The owed ack's timer was stopped: no standalone ack follows.
-		clk.Advance(StandaloneAckTimeout)
+		clk.Advance(mrp.DefaultStandaloneAckDelay)
 		conn.none(t)
 		p.reply(x.ID(), 0, uint8(mrp.StandaloneAckOpcode), false, counterPtr(second.hdr.MessageCounter), nil)
 		if err := waitErr(t, done); err != nil {
@@ -188,7 +188,7 @@ func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 		if err := waitErr(t, done); err != nil {
 			t.Fatal(err)
 		}
-		clk.Advance(StandaloneAckTimeout - time.Millisecond)
+		clk.Advance(mrp.DefaultStandaloneAckDelay - time.Millisecond)
 		conn.none(t)
 		p.replyWith(datatype.MessageCounter(c), x.ID(), 0, 0x21, true, counterPtr(first.hdr.MessageCounter), []byte{9})
 		dup := decodeUnsecured(t, conn.next(t).bytes)

@@ -342,7 +342,7 @@ func (b *Bridge) resolveCaseContinuation(key HandshakeKey) (h CaseHandler, begun
 // PBKDFParamRequest began it — has no handler — begun is false — whatever the
 // wiring: the provider is not asked (review II, N5-rw2-1). matter.js routes
 // only a PbkdfParamRequest that opens an exchange to its PASE server
-// (SecureChannelProtocol.ts:129 at db021da0).
+// (SecureChannelProtocol.ts:122-130 at db91886c).
 func (b *Bridge) resolvePaseContinuation(key HandshakeKey) (h PaseHandler, begun bool) {
 	b.mu.RLock()
 	begun = !b.paseInFlightSince.IsZero() && b.paseInFlight == key &&
@@ -370,13 +370,94 @@ func (b *Bridge) paseWindowClosed() bool {
 	return !win.IsOpen()
 }
 
+// paseWindowSettleBound bounds [Bridge.awaitPaseAcceptorOfOpening]: a
+// transition hook that does not return — a host observer blocking — delays
+// the one waiting PBKDFParamRequest by at most this, well inside the
+// commissioner's wait for the PBKDFParamResponse, and it is then judged
+// as before. The bound runs on the bridge's clock: on a fake clock nobody
+// advances it does not fire, and the wait lasts until the bridge stops
+// (its handler context) — one goroutine, as only one waits per
+// transition.
+const paseWindowSettleBound = 2 * time.Second
+
+// awaitPaseAcceptorOfOpening is the wait for the gap between a window's
+// open and the PASE acceptor its transition hook attaches. The window's
+// state changes under its lock and its hooks run after it is released
+// ([CommissioningWindow.transitionHooks]); the node facade attaches the
+// acceptor in its hook. A PBKDFParamRequest in between meets an open
+// window and no acceptor, and the fail-closed noop leaves it unanswered.
+// matter.js has no such gap: it sets the PASE commissioner and then opens
+// the window in one synchronous step
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
+// db91886c). The node cannot attach first: an acceptor attached to a
+// window that then fails to open would run PASE on a closed window
+// ([Bridge.paseWindowClosed] defers to an attached acceptor), and an
+// attach under the window's lock inverts the facade's lock order.
+//
+// It waits only in that state — no acceptor attached, the window open, a
+// transition of it running — and only one request per transition
+// ([CommissioningWindow.claimSettleWait]): a second request of the same
+// transition, and every request after one wait of it ran out its bound,
+// is judged at once, as before. A flood of PBKDFParamRequests thus holds
+// at most one dispatch slot for at most the bound.
+//
+// It reports whether it waited: the caller then reads the window-closed
+// and PASE-session gates again ([Bridge.paseWindowAndSessionGates]).
+func (b *Bridge) awaitPaseAcceptorOfOpening() (waited bool) {
+	b.mu.RLock()
+	win, attached := b.commissioningWindow, b.paseProvider != nil
+	b.mu.RUnlock()
+	if win == nil || attached || !win.IsOpen() || !win.claimSettleWait() {
+		return false
+	}
+	timer := b.clk().NewTimer(paseWindowSettleBound)
+	defer timer.Stop()
+	if !win.awaitSettled(b.handlerContext().Done(), timer.C()) {
+		// One per transition: only one request waits per transition.
+		b.logger.Warn("matter.rx.sc.pase_window_unsettled",
+			slog.Duration("timeout", paseWindowSettleBound))
+	}
+	return true
+}
+
+// paseWindowAndSessionGates are the first gates of [Bridge.dispatchPase],
+// read again after [Bridge.awaitPaseAcceptorOfOpening] waited. It reports
+// whether the request was handled here.
+func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) (handled bool) {
+	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.paseWindowClosed() {
+		// Before the PASE-session gate: the window's timer closes the
+		// window without closing a PASE session that is still alive
+		// (CommissioningWindow.closeLocked), and with no PASE server set
+		// matter.js answers whatever sessions remain
+		// (SecureChannelProtocol.ts:122-130 at db91886c).
+		b.refusePaseWindowClosed(src, requestHdr, proto)
+		return true
+	}
+	if b.paseSessionExists() {
+		// An established PASE session that is not closing: no new PASE
+		// exchange is accepted until it ends. matter.js ignores the
+		// exchange ("Pairing already in progress (PASE session exists)",
+		// PaseServer.ts:84-86 at db91886c); connectedhomeip unregisters the
+		// PBKDFParamRequest handler once the PASE session is established
+		// (src/app/server/CommissioningWindowManager.cpp:211, :224 and
+		// :560-561 at 6170af84). Nothing is resolved or counted; the MRP
+		// layer has already acknowledged the datagram.
+		b.logger.Info("matter.rx.sc.pase_session_exists",
+			slog.String("src", srcString(src)),
+			slog.Int("opcode", int(proto.Opcode)),
+			slog.Int("exchange_id", int(proto.ExchangeID)))
+		return true
+	}
+	return false
+}
+
 // refusePaseWindowClosed answers a PBKDFParamRequest that meets a closed
 // commissioning window ([Bridge.paseWindowClosed]) with a failure report
 // (GeneralFailure, InvalidParameter). matter.js sends InvalidParam when no
-// PASE server is set (SecureChannelProtocol.ts:129-137 at db021da0; review
+// PASE server is set (SecureChannelProtocol.ts:122-130 at db91886c; review
 // II, owner decision 97). It begins no handshake: the single-active-PASE claim
 // is not taken and no PASE failure is counted.
-func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) error {
+func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
 	b.logger.Info("matter.rx.sc.pase_window_closed",
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
@@ -384,7 +465,6 @@ func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header
 	if err := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(nil, b.clk().Now())); err != nil {
 		b.logger.Debug("matter.rx.sc.pase_window_closed.status_report_send_failed", slog.Any("err", err))
 	}
-	return nil
 }
 
 // dropHandshakeNotBegun ends the handling of a Pake1, Pake3, Sigma3 or
@@ -742,27 +822,7 @@ func (b *Bridge) dispatchPase(
 	payload []byte,
 ) error {
 	op := mrp.SCOpcode(proto.Opcode)
-	if op == mrp.SCOpcodePBKDFParamRequest && b.paseWindowClosed() {
-		// Before the PASE-session gate: the window's timer closes the
-		// window without closing a PASE session that is still alive
-		// (CommissioningWindow.closeLocked), and with no PASE server set
-		// matter.js answers whatever sessions remain
-		// (SecureChannelProtocol.ts:129-137 at db021da0).
-		return b.refusePaseWindowClosed(src, requestHdr, proto)
-	}
-	if b.paseSessionExists() {
-		// An established PASE session that is not closing: no new PASE
-		// exchange is accepted until it ends. matter.js ignores the
-		// exchange ("Pairing already in progress (PASE session exists)",
-		// PaseServer.ts:80-82 at db021da0); connectedhomeip unregisters the
-		// PBKDFParamRequest handler once the PASE session is established
-		// (src/app/server/CommissioningWindowManager.cpp:211, :224 and
-		// :560-561 at 6170af84). Nothing is resolved or counted; the MRP
-		// layer has already acknowledged the datagram.
-		b.logger.Info("matter.rx.sc.pase_session_exists",
-			slog.String("src", srcString(src)),
-			slog.Int("opcode", int(proto.Opcode)),
-			slog.Int("exchange_id", int(proto.ExchangeID)))
+	if b.paseWindowAndSessionGates(src, requestHdr, proto) {
 		return nil
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
@@ -781,6 +841,18 @@ func (b *Bridge) dispatchPase(
 	}
 	switch op {
 	case mrp.SCOpcodePBKDFParamRequest:
+		// After the window, session and other-handshake gates and before
+		// the claim: a request that would otherwise reach the fail-closed
+		// noop because the window's open is visible before its hooks
+		// attached the PASE acceptor waits for them (#721, #720). After a
+		// wait the window and the PASE sessions are read again: the
+		// window may have closed meanwhile, or a pairing completed on the
+		// acceptor attached meanwhile.
+		if b.awaitPaseAcceptorOfOpening() {
+			if b.paseWindowAndSessionGates(src, requestHdr, proto) {
+				return nil
+			}
+		}
 		claim := b.claimPase(key)
 		if claim == paseClaimRepeated {
 			// The handshake asks again on its live claim: an error of

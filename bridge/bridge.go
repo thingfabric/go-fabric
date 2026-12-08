@@ -68,15 +68,12 @@
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys. It must resolve a session's
-//     fabric ([SessionFabricResolver]; [ErrSessionFabricResolverMissing]),
-//     a CASE session's peer node and CATs ([SessionSubjectResolver];
-//     [ErrSessionSubjectResolverMissing]) and whether a session is PASE
-//     ([SessionPASEResolver]; [ErrSessionPASEResolverMissing]) as well:
-//     without the fabric no session has a subject, without the peer node a
-//     session that is not PASE is no one, and without the PASE mode no
-//     commissioning session is one — every request on such a session is
-//     refused.
+//     a datagram's session id into its keys. It must describe a session as
+//     well ([SessionDescriptorResolver];
+//     [ErrSessionDescriptorResolverMissing]): its auth mode, fabric, peer
+//     node and CATs and this node's id on the fabric, from one read of the
+//     session ([SessionDescriptor]). Without it no session has a subject,
+//     and every request is refused.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -350,23 +347,13 @@ var (
 	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
 	// every encrypted datagram is dropped.
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
-	// ErrSessionSubjectResolverMissing: the attached session lookup does not
-	// resolve a session's subject ([SessionSubjectResolver]; for an
-	// [OperationalSessionLookup], no [OperationalSessionLookup.WithSubjectResolver]).
-	// Without it no CASE session names its peer node, and every request on
-	// one is refused as from no one.
-	ErrSessionSubjectResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionSubjectResolver", ErrPortMissing)
-	// ErrSessionFabricResolverMissing: the attached session lookup does not
-	// resolve a session's fabric ([SessionFabricResolver]; for an
-	// [OperationalSessionLookup], no [OperationalSessionLookup.WithFabricResolver]).
-	// Without it no session has a subject, and every request is refused.
-	ErrSessionFabricResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionFabricResolver", ErrPortMissing)
-	// ErrSessionPASEResolverMissing: the attached session lookup does not
-	// say whether a session is PASE ([SessionPASEResolver]; for an
-	// [OperationalSessionLookup], no [OperationalSessionLookup.WithPASEResolver]).
-	// Without it no commissioning session has a subject, and commissioning
-	// fails.
-	ErrSessionPASEResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionPASEResolver", ErrPortMissing)
+	// ErrSessionDescriptorResolverMissing: the attached session lookup does
+	// not describe a session ([SessionDescriptorResolver]; for an
+	// [OperationalSessionLookup], no
+	// [OperationalSessionLookup.WithDescriptorResolver]). Without it no
+	// session has a subject — no commissioning session and no CASE session —
+	// and every request is refused.
+	ErrSessionDescriptorResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionDescriptorResolver", ErrPortMissing)
 	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
 	// Without it no session closes on CloseSession, the bridge learns of no
 	// close, and commissioning stops at the attestation step.
@@ -1247,16 +1234,8 @@ func (b *Bridge) missingRequiredPorts() error {
 	}
 	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
 		missing = append(missing, ErrSessionLookupMissing)
-	} else {
-		if !fabricResolutionWired(b.sessions) {
-			missing = append(missing, ErrSessionFabricResolverMissing)
-		}
-		if !subjectResolutionWired(b.sessions) {
-			missing = append(missing, ErrSessionSubjectResolverMissing)
-		}
-		if !paseResolutionWired(b.sessions) {
-			missing = append(missing, ErrSessionPASEResolverMissing)
-		}
+	} else if !descriptorResolutionWired(b.sessions) {
+		missing = append(missing, ErrSessionDescriptorResolverMissing)
 	}
 	if b.sessionRegistry == nil {
 		missing = append(missing, ErrSessionRegistryMissing)
@@ -2343,13 +2322,12 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // exceptSessionID, while its keys are still live. A session the bridge
 // never routed a message of has no address to tell; it closes silently.
 // The fabric of a session is read from the [SessionLookup]'s
-// [SessionFabricResolver]; without one nothing is sent.
+// [SessionDescriptorResolver]; without one nothing is sent.
 func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
-	resolver, ok := lookup.(SessionFabricResolver)
-	if !ok || fabricIndex == 0 {
+	if !descriptorResolutionWired(lookup) || fabricIndex == 0 {
 		return
 	}
 	var sids []datatype.SessionID
@@ -2361,7 +2339,7 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 	})
 	slices.Sort(sids)
 	for _, sid := range sids {
-		if fi, known := resolver.FabricFor(sid); !known || fi != fabricIndex {
+		if d, known := describeSessionWith(lookup, sid); !known || d.Fabric != fabricIndex {
 			continue
 		}
 		sess, live := lookup.Lookup(sid)

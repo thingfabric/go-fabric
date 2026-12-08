@@ -95,6 +95,21 @@
 // not. Both entries take an "except" list, each item exact and with a
 // reason, and report an exception that no longer matches as stale.
 //
+// # Value re-exports
+//
+// The same one-name rule for values is the "value_reexports" entry (#722).
+// [TestValueReexportsOnlyInFacadePackages] reads every non-test file under
+// every load configuration, nested modules included, and fails on an
+// exported constant or variable whose value is only another repository
+// package's exported name ("Name = pkg.Name") outside the packages
+// "allowed" lists (node, controller, controller/client, where ADR 0025
+// principle 7 lets a host compare a sentinel with errors.Is without
+// importing a lower package), "value re-export outside the facade:
+// pkg.Name = target (file:line)". The fix is the declaring package's name
+// at every caller. A value of the standard library (time.Second) is a
+// value, not a second name, and is not judged; the "except" list names
+// the re-exports that stay, each with its reason, and reports a stale one.
+//
 // # Changing the rules
 //
 // An exception needs a reason and is added only in the commit that explains

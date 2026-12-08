@@ -109,7 +109,10 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 // both ends still hold the peer's intervals.
 func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {
 	holdSite(t)
-	site := quietSite(t)
+	// The site keeps its debug log for a failure: CI run 48004770790 once
+	// found no resumed session after the read (full CASE instead of
+	// Sigma2_Resume); 1500 runs under load did not reproduce it (#726).
+	site := loggedSite(t)
 	p := site.CommissionedPair(rspOptions())
 	ctx := context.Background()
 

@@ -99,8 +99,8 @@ type Identify struct {
 	// store, and stop the host while IdentifyTime counted from the new
 	// value. matter.js's tick is a callback under the behaviour's lock
 	// and its handler a reactor of the same value
-	// (packages/node/src/behaviors/identify/IdentifyServer.ts:54, :58,
-	// :108-114, :121-127 at db021da0). The host's MatterIdentify runs
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:55, :59,
+	// :109-115, :122-128 at db91886c). The host's MatterIdentify runs
 	// with op held: it must not set IdentifyTime on this server (a write
 	// or the Identify command) from inside the call.
 	//
@@ -237,8 +237,8 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // closing goroutine holds, cannot hold Close.
 //
 // Mirrors matter.js
-// packages/node/src/behaviors/identify/IdentifyServer.ts:116-119 at
-// db021da0 ([Symbol.asyncDispose] → #stopIdentifying, :100-106), which
+// packages/node/src/behaviors/identify/IdentifyServer.ts:117-120 at
+// db91886c ([Symbol.asyncDispose] → #stopIdentifying, :101-107), which
 // stops the identify timer when the behavior — and with it the endpoint —
 // is destroyed, and, only while the timer runs, clears isIdentifying and
 // emits stopIdentifying without touching identifyTime (F-db021da0-9).
@@ -379,7 +379,7 @@ var (
 // countdown reaching zero reports IdentifyTime, the one edge of the
 // countdown matter.js reports — its quiet event emits at once for a
 // remote actor and for a change from or to 0, and keeps the per-second
-// ticks quiet (IdentifyServer.ts:41-47 at db021da0). A controller's write
+// ticks quiet (IdentifyServer.ts:42-48 at db91886c). A controller's write
 // and the Identify command are reported by the bridge's write and invoke
 // paths (W3-clucore-05).
 func (i *Identify) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -416,8 +416,8 @@ func (i *Identify) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 
 // writeChanged applies the write, changed when it moved IdentifyTime —
 // the comparison, made where the value is stored, that advances the
-// server's own version (matter.js Datasource.ts:1456-1457, :1479 at
-// db021da0: an equal value is no change).
+// server's own version (matter.js Datasource.ts:1672-1673, :1695 at
+// db91886c: an equal value is no change).
 func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != identifyAttrTime {
 		// IdentifyType is "R V": UNSUPPORTED_WRITE; any other id
@@ -450,7 +450,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 // units of seconds, and SHALL be writable." — clients drive Identify
 // either via the command or by setting the attribute directly, and the
 // host's handler sees both: matter.js reacts to identifyTime$Changed
-// whichever wrote it (IdentifyServer.ts:57-58 at db021da0), so the write
+// whichever wrote it (IdentifyServer.ts:58-59 at db91886c), so the write
 // runs the handler as the Identify command does and a refusal refuses the
 // write with its status.
 //
@@ -648,7 +648,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	// The countdown reached zero: the edge advances the DataVersion and
 	// is reported by the caller (W3-clucore-05), and the host is told to
 	// stop, as matter.js's tick drives the reactor to #stopIdentifying
-	// (IdentifyServer.ts:100-114, :121-127 at db021da0); 0 is the
+	// (IdentifyServer.ts:101-115, :122-128 at db91886c); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
 	h := i.hostHandler()

@@ -366,8 +366,8 @@ func (b *Bridge) bdxPeer(sessionID datatype.SessionID) (bdx.Peer, bool) {
 		return bdx.Peer{}, false
 	}
 	peer := bdx.Peer{NodeID: sess.PeerNodeID(), SessionID: sessionID}
-	if resolver, ok := sessions.(SessionFabricResolver); ok {
-		peer.FabricIndex, _ = resolver.FabricFor(sessionID)
+	if d, ok := describeSessionWith(sessions, sessionID); ok {
+		peer.FabricIndex = d.Fabric
 	}
 	return peer, true
 }

@@ -29,7 +29,7 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	if !st.IsResolving() {
 		t.Fatal("an attempt on an unreachable service does not resolve")
 	}
-	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, TypeSRV) })
+	eventually(t, "the SRV query", func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)})
 	m := new(dns.Msg)
 	m.Response = true

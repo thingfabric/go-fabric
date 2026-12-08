@@ -11,6 +11,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -18,7 +19,9 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
-// fabricResolvingLookup implements both SessionLookup and SessionFabricResolver.
+// fabricResolvingLookup implements both SessionLookup and
+// SessionDescriptorResolver, describing each session of its map as a CASE
+// session on that fabric.
 type fabricResolvingLookup struct {
 	fabricMap map[datatype.SessionID]uint8
 }
@@ -27,9 +30,9 @@ func (f fabricResolvingLookup) Lookup(_ datatype.SessionID) (*channel.Session, b
 	return nil, false
 }
 
-func (f fabricResolvingLookup) FabricFor(sessionID datatype.SessionID) (datatype.FabricIndex, bool) {
+func (f fabricResolvingLookup) DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	idx, ok := f.fabricMap[sessionID]
-	return datatype.FabricIndex(idx), ok
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(idx)}, ok
 }
 
 // ─── resolveSessionFabric ────────────────────────────────────────────────────
@@ -52,7 +55,7 @@ func TestResolveSessionFabric_NoResolver_IsUnresolvable(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		// noopSessionLookup does not implement SessionFabricResolver.
+		// noopSessionLookup does not implement SessionDescriptorResolver.
 		b.AttachSessionLookup(nil) // revert to noop
 		if idx := b.resolveSessionFabric(7); idx != endpointpkg.FabricIndexUnresolvable {
 			t.Errorf("noop lookup: want FabricIndexUnresolvable, got %d", idx)

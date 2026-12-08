@@ -526,7 +526,7 @@ const maxHeldWhileEstablishing = 16
 // Each registered session takes the next registration position, which
 // peer loss compares (SessionManager.ts:1271 at db91886c).
 func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (*Session, error) {
-	if cfg.ID == UnsecuredSessionID {
+	if cfg.ID == datatype.UnsecuredSessionID {
 		return nil, errors.New("exchange: secure session id 0")
 	}
 	bound, err := m.bind(cfg.Route)
@@ -964,7 +964,7 @@ func (m *Manager) receive(hdr *message.Header, body []byte, src route.Route) (ag
 		return false
 	}
 	released := m.deliver(s, counter, body, duplicate, src)
-	return released && hdr.SessionID == UnsecuredSessionID && hdr.DestSize != message.DestNodeID
+	return released && hdr.SessionID == datatype.UnsecuredSessionID && hdr.DestSize != message.DestNodeID
 }
 
 // deliver routes the decoded body of a message received on s; released
@@ -1001,7 +1001,7 @@ func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []by
 // it. ok is false when the message is dropped; inbound is true when the
 // session was created for this message.
 func (m *Manager) openSession(hdr *message.Header, body *[]byte, src route.Route) (s *Session, duplicate, inbound, ok bool) {
-	if hdr.SessionID == UnsecuredSessionID {
+	if hdr.SessionID == datatype.UnsecuredSessionID {
 		// A response names our ephemeral node id as destination; a
 		// request names the peer's as source (ExchangeManager.ts:305-311
 		// at db91886c).

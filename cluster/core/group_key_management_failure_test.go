@@ -145,22 +145,22 @@ func TestGKMPrivilegesMatchTheElementAccessTags(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 
-	const administer, manage, operate uint8 = 5, 4, 3
+	const administer, manage, operate contract.Privilege = 5, 4, 3
 	for _, cmdID := range []uint32{0x00, 0x01, 0x03, 0x04} {
-		if got := max(uint8(contract.PrivilegeOperate), gkm.MatterDescribe().InvokePrivilege[datatype.CommandID(cmdID)]); got != administer {
+		if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().InvokePrivilege[datatype.CommandID(cmdID)]); got != administer {
 			t.Errorf("MinInvokePrivilege(0x%02X) = %d, want %d (Administer, access \"F A\")", cmdID, got, administer)
 		}
 	}
 	// A command the cluster does not carry falls back to the standard
 	// default rather than accidentally advertising Administer.
-	if got := max(uint8(contract.PrivilegeOperate), gkm.MatterDescribe().InvokePrivilege[0x7F]); got != operate {
+	if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().InvokePrivilege[0x7F]); got != operate {
 		t.Errorf("MinInvokePrivilege(unknown) = %d, want %d (Operate default)", got, operate)
 	}
 
-	if got := max(uint8(contract.PrivilegeOperate), gkm.MatterDescribe().WritePrivilege[0x0000]); got != manage {
+	if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().WritePrivilege[0x0000]); got != manage {
 		t.Errorf("MinWritePrivilege(GroupKeyMap) = %d, want %d (Manage, access \"RW F VM\")", got, manage)
 	}
-	if got := max(uint8(contract.PrivilegeOperate), gkm.MatterDescribe().WritePrivilege[0x0002]); got != operate {
+	if got := max(contract.PrivilegeOperate, gkm.MatterDescribe().WritePrivilege[0x0002]); got != operate {
 		t.Errorf("MinWritePrivilege(MaxGroupsPerFabric) = %d, want %d (Operate default)", got, operate)
 	}
 }

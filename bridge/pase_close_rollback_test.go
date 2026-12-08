@@ -91,21 +91,11 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 			return e.Session, true
 		}
 		return nil, false
-	}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
-		if e, ok := r.open(uint16(id)); ok {
-			return e.FabricIndex(), true
-		}
-		return 0, false
-	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+	}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
 		if e, ok := r.open(uint16(id)); ok && e.Session != nil {
-			return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
+			return entryDescriptor(e), true
 		}
-		return 0, nil, false
-	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
-		if e, ok := r.open(uint16(id)); ok {
-			return e.IsPASE(), true
-		}
-		return false, false
+		return SessionDescriptor{}, false
 	}))
 
 	secret := []byte("pase-shared-secret")

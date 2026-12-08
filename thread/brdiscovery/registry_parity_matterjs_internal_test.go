@@ -55,7 +55,7 @@ func instanceState(t *testing.T, qname string, entries txt, srvTarget string) di
 	}
 	st := discovery.NameState{QName: qname, Parameters: p, Discovered: true}
 	if srvTarget != "" {
-		st.Records = append(st.Records, discovery.Record{Name: qname, Type: discovery.TypeSRV, SRV: mdns.DNSSRV{Target: srvTarget, Port: 49154}})
+		st.Records = append(st.Records, discovery.Record{Name: qname, Type: mdns.DNSTypeSRV, SRV: mdns.DNSSRV{Target: srvTarget, Port: 49154}})
 	}
 	return st
 }

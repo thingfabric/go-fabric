@@ -102,7 +102,7 @@ func ledgerUpdate(url string, vid datatype.VendorID, pid uint16, version uint32,
 	}
 	return UpdateInfo{
 		VendorID: uint16(vid), ProductID: pid, SoftwareVersion: version, SoftwareVersionString: v.SoftwareVersionString,
-		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: SourceProd, ledger: &v,
+		MinApplicable: version - 1, MaxApplicable: version - 1, SpecificationVersion: spec, Source: dcl.SourceProduction, ledger: &v,
 	}
 }
 
@@ -553,7 +553,7 @@ func TestImagesSpecificationVersionParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Source != SourceLocal || info.MaxApplicable != 2 || info.MinApplicable != 0 {
+		if info.Source != dcl.SourceLocal || info.MaxApplicable != 2 || info.MinApplicable != 0 {
 			t.Fatalf("update info %+v", info)
 		}
 		if _, err := imgs.Store(ctx, img, ModeLocal, &info); err != nil {
@@ -629,7 +629,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		f := newFetchMock(t)
 		imgs, _ := storedV3(t, f, nil, true)
 		u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{IncludeStored: true}))
-		if !ok || u.SoftwareVersion != 3 || u.Source != SourceProd {
+		if !ok || u.SoftwareVersion != 3 || u.Source != dcl.SourceProduction {
 			t.Fatalf("stored update %+v (%v)", u, ok)
 		}
 		if u, ok := found(imgs.CheckForUpdate(ctx, 0xfff1, 0x8000, 2, CheckOptions{})); ok {
@@ -796,7 +796,7 @@ func TestImagesOfflineParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Source != SourceLocal || info.SoftwareVersion != 3 || info.MaxApplicable != 2 {
+		if info.Source != dcl.SourceLocal || info.SoftwareVersion != 3 || info.MaxApplicable != 2 {
 			t.Fatalf("update info %+v", info)
 		}
 		if name := mustDownload(t, imgs, info, false); name != "fff1.8000.local.3" {

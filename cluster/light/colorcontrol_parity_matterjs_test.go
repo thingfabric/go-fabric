@@ -318,7 +318,7 @@ func TestParityMatterJS_ColorControlStartUpColorTemperatureMireds(t *testing.T) 
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != nil {
 		t.Fatalf("initial read = %v, %v; want null", v, ok)
 	}
-	if got := max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[attr]); got != 4 {
+	if got := max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[attr]); got != 4 {
 		t.Errorf("MinWritePrivilege = %d, want 4 (Manage, access RW VM)", got)
 	}
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attr, uint64(250)); err != nil {

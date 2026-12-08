@@ -77,7 +77,7 @@ type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUp
 	SoftwareVersionString string
 	ReleaseNotesURL       string
 	SpecificationVersion  uint32
-	// Source is SourceLocal, SourceProd or SourceTest.
+	// Source is dcl.SourceLocal, dcl.SourceProduction or dcl.SourceTest.
 	Source string
 }
 

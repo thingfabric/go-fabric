@@ -78,19 +78,11 @@ type caseOnFabricLookup struct {
 	fabric datatype.FabricIndex
 }
 
-func (l caseOnFabricLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (l caseOnFabricLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	if id != datatype.SessionID(l.id) {
-		return 0, false
+		return SessionDescriptor{}, false
 	}
-	return l.fabric, true
-}
-
-func (l caseOnFabricLookup) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	return 0x1234, nil, id == datatype.SessionID(l.id)
-}
-
-func (l caseOnFabricLookup) IsPASE(id datatype.SessionID) (pase, ok bool) {
-	return false, id == datatype.SessionID(l.id)
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: l.fabric, PeerNodeID: 0x1234, LocalNodeID: localNodeOf(l, id)}, true
 }
 
 // TestCommissioningCompleteThroughTheBridgeClosesThePASESessions: a host

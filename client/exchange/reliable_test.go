@@ -44,7 +44,7 @@ func TestReliableManagerRunsNoMRP(t *testing.T) {
 		if err != nil || msg.RequiresAck {
 			t.Fatalf("Next = %+v, %v", msg, err)
 		}
-		clock.Advance(StandaloneAckTimeout)
+		clock.Advance(mrp.DefaultStandaloneAckDelay)
 		conn.none(t)
 		if err := x.Send(context.Background(), uint8(mrp.SCOpcodePake1), nil, SendOptions{}); err != nil {
 			t.Fatal(err)

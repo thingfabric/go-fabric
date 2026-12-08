@@ -203,15 +203,15 @@ func (i *Elements) describe() contract.ClusterDescription {
 		if !a.Quality.Fixed {
 			d.Reportable = append(d.Reportable, id)
 		}
-		if p := uint8(a.Access.ReadPrivilege()); p > uint8(spec.PrivilegeView) {
+		if p := contract.Privilege(a.Access.ReadPrivilege()); p > contract.PrivilegeView {
 			if d.ReadPrivilege == nil {
-				d.ReadPrivilege = map[datatype.AttributeID]uint8{}
+				d.ReadPrivilege = map[datatype.AttributeID]contract.Privilege{}
 			}
 			d.ReadPrivilege[id] = p
 		}
-		if p := uint8(a.Access.WritePrivilege()); a.Access.Writable() && p > uint8(spec.PrivilegeOperate) {
+		if p := contract.Privilege(a.Access.WritePrivilege()); a.Access.Writable() && p > contract.PrivilegeOperate {
 			if d.WritePrivilege == nil {
-				d.WritePrivilege = map[datatype.AttributeID]uint8{}
+				d.WritePrivilege = map[datatype.AttributeID]contract.Privilege{}
 			}
 			d.WritePrivilege[id] = p
 		}
@@ -228,9 +228,9 @@ func (i *Elements) describe() contract.ClusterDescription {
 	}
 	for _, id := range i.accepted {
 		c := i.def.Command(id, spec.Request)
-		if p := uint8(c.Access.WritePrivilege()); p > uint8(spec.PrivilegeOperate) {
+		if p := contract.Privilege(c.Access.WritePrivilege()); p > contract.PrivilegeOperate {
 			if d.InvokePrivilege == nil {
-				d.InvokePrivilege = map[datatype.CommandID]uint8{}
+				d.InvokePrivilege = map[datatype.CommandID]contract.Privilege{}
 			}
 			d.InvokePrivilege[id] = p
 		}

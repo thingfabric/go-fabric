@@ -116,8 +116,8 @@ type fake struct {
 	attrs       []datatype.AttributeID
 	generated   []datatype.CommandID
 	writeErr    error
-	writePriv   uint8
-	invokePriv  uint8
+	writePriv   contract.Privilege
+	invokePriv  contract.Privilege
 	events      []datatype.EventID
 	spoilWrites bool
 }
@@ -173,13 +173,13 @@ func (f *fake) MatterDescribe() contract.ClusterDescription {
 	d.GeneratedCommands = f.describeGeneratedCommands()
 	d.Events = f.describeEvents()
 	if f.writePriv != 0 {
-		d.WritePrivilege = map[datatype.AttributeID]uint8{}
+		d.WritePrivilege = map[datatype.AttributeID]contract.Privilege{}
 		for _, id := range d.Attributes {
 			d.WritePrivilege[id] = f.writePriv
 		}
 	}
 	if f.invokePriv != 0 {
-		d.InvokePrivilege = map[datatype.CommandID]uint8{}
+		d.InvokePrivilege = map[datatype.CommandID]contract.Privilege{}
 		for _, id := range d.AcceptedCommands {
 			d.InvokePrivilege[id] = f.invokePriv
 		}

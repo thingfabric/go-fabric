@@ -57,8 +57,13 @@ var ErrOTAImageTooLarge = errors.New("dcl: OTA image exceeds the size bound")
 // own error instead, so "nothing" and "failed" stay apart.
 var ErrNotFound = errors.New("dcl: not found")
 
-// Update sources — OtaUpdateSource (DclOtaUpdateService.ts:39).
+// Update sources — OtaUpdateSource (DclOtaUpdateService.ts:39 at db91886c), the whole
+// set in one place as matter.js declares it: an update this package finds
+// is of SourceProduction or SourceTest; SourceLocal is an image a host
+// stored itself (controller/softwareupdate), which no ledger lookup
+// returns (#722).
 const (
+	SourceLocal      = "local"
 	SourceProduction = "dcl-prod"
 	SourceTest       = "dcl-test"
 )

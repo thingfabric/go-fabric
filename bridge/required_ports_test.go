@@ -121,17 +121,19 @@ func TestStartRefusesAMissingRequiredPort(t *testing.T) {
 	})
 }
 
-// TestStartRequiresTheSessionSubjectResolver pins decision A55: the
-// session lookup must resolve a CASE session's peer subject. Start refuses
-// a lookup that cannot — an OperationalSessionLookup without
-// WithSubjectResolver, a lookup without SubjectFor — with
-// ErrSessionSubjectResolverMissing, before it binds a socket; the
-// helper's lookup resolves it, and a CASE read on it is served.
-func TestStartRequiresTheSessionSubjectResolver(t *testing.T) {
+// TestStartRequiresTheSessionDescriptorResolver pins decision A55 and
+// finding A-1 of the PR 2 review in the one capability that replaced the
+// fabric, subject and PASE resolvers (#719): the session lookup must
+// describe a session. Start refuses a lookup that cannot — an
+// OperationalSessionLookup without WithDescriptorResolver, a lookup
+// without DescriptorFor — with ErrSessionDescriptorResolverMissing, an
+// ErrPortMissing, before it binds a socket; the helper's lookup describes
+// sessions, and a CASE read on it is served.
+func TestStartRequiresTheSessionDescriptorResolver(t *testing.T) {
 	t.Parallel()
 	for name, lookup := range map[string]bridge.SessionLookup{
-		"an adapter without WithSubjectResolver": bridge.NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }),
-		"a lookup without SubjectFor":            lookupOnly{},
+		"an adapter without WithDescriptorResolver": bridge.NewOperationalSessionLookup(func(datatype.SessionID) (*channel.Session, bool) { return nil, false }),
+		"a lookup without DescriptorFor":            lookupOnly{},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -139,7 +141,7 @@ func TestStartRequiresTheSessionSubjectResolver(t *testing.T) {
 			if err := r.b.AttachSessionLookup(lookup); err != nil {
 				t.Fatal(err)
 			}
-			r.refused(t, bridge.ErrSessionSubjectResolverMissing)
+			r.refused(t, bridge.ErrSessionDescriptorResolverMissing)
 		})
 	}
 
@@ -183,138 +185,58 @@ type lookupOnly struct{}
 
 func (lookupOnly) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-// paseWithoutFabric resolves one session as PASE and resolves no fabric:
-// a lookup without a SessionFabricResolver.
-type paseWithoutFabric struct{ id datatype.SessionID }
-
-func (paseWithoutFabric) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
-
-func (l paseWithoutFabric) IsPASE(id datatype.SessionID) (pase, ok bool) {
-	return id == l.id, id == l.id
+// describedAs describes one session with a fixed descriptor and knows no
+// other.
+type describedAs struct {
+	id datatype.SessionID
+	d  bridge.SessionDescriptor
 }
 
-func (paseWithoutFabric) SubjectFor(datatype.SessionID) (datatype.NodeID, []uint32, bool) {
-	return 0, nil, false
-}
+func (describedAs) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
-// TestStartRequiresTheSessionFabricAndPASEResolvers pins finding A-1 of
-// the PR 2 review: the session lookup must resolve a session's fabric and
-// say whether it is PASE, as it must resolve the subject. Start refuses a
-// lookup that cannot — an OperationalSessionLookup without
-// WithFabricResolver or WithPASEResolver, a lookup without FabricFor or
-// IsPASE — with ErrSessionFabricResolverMissing and
-// ErrSessionPASEResolverMissing, each an ErrPortMissing, before it binds a
-// socket.
-func TestStartRequiresTheSessionFabricAndPASEResolvers(t *testing.T) {
-	t.Parallel()
-	get := func(datatype.SessionID) (*channel.Session, bool) { return nil, false }
-	subject := func(datatype.SessionID) (datatype.NodeID, []uint32, bool) { return 0, nil, false }
-	fabric := func(datatype.SessionID) (datatype.FabricIndex, bool) { return 0, false }
-	pase := func(datatype.SessionID) (bool, bool) { return false, false }
-	for _, c := range []struct {
-		name    string
-		lookup  bridge.SessionLookup
-		want    []error
-		notWant []error
-	}{
-		{
-			"an adapter with the subject resolver alone",
-			bridge.NewOperationalSessionLookup(get).WithSubjectResolver(subject),
-			[]error{bridge.ErrSessionFabricResolverMissing, bridge.ErrSessionPASEResolverMissing},
-			[]error{bridge.ErrSessionSubjectResolverMissing},
-		},
-		{
-			"an adapter without WithPASEResolver",
-			bridge.NewOperationalSessionLookup(get).WithSubjectResolver(subject).WithFabricResolver(fabric),
-			[]error{bridge.ErrSessionPASEResolverMissing},
-			[]error{bridge.ErrSessionFabricResolverMissing, bridge.ErrSessionSubjectResolverMissing},
-		},
-		{
-			"an adapter without WithFabricResolver",
-			bridge.NewOperationalSessionLookup(get).WithSubjectResolver(subject).WithPASEResolver(pase),
-			[]error{bridge.ErrSessionFabricResolverMissing},
-			[]error{bridge.ErrSessionPASEResolverMissing, bridge.ErrSessionSubjectResolverMissing},
-		},
-		{
-			"a lookup without FabricFor",
-			paseWithoutFabric{},
-			[]error{bridge.ErrSessionFabricResolverMissing},
-			[]error{bridge.ErrSessionPASEResolverMissing, bridge.ErrSessionSubjectResolverMissing},
-		},
-		{
-			"a lookup with no resolver",
-			lookupOnly{},
-			[]error{bridge.ErrSessionFabricResolverMissing, bridge.ErrSessionSubjectResolverMissing, bridge.ErrSessionPASEResolverMissing},
-			nil,
-		},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			r := newPortRig(t)
-			if err := r.b.AttachSessionLookup(c.lookup); err != nil {
-				t.Fatal(err)
-			}
-			r.refused(t, c.want[0])
-			err := r.b.Start(t.Context())
-			for _, w := range c.want {
-				if !errors.Is(err, w) {
-					t.Errorf("Start = %v, lacks %v", err, w)
-				}
-			}
-			for _, w := range c.notWant {
-				if errors.Is(err, w) {
-					t.Errorf("Start = %v, names %v, which the lookup has", err, w)
-				}
-			}
-		})
-	}
+func (l describedAs) DescriptorFor(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+	return l.d, id == l.id
 }
 
 // TestSessionSubjectRefusesAnUnresolvableFabric pins the other half of
-// A-1: a session whose fabric the lookup cannot resolve has no subject,
-// PASE or not — not a PASE subject on FabricIndexUnresolvable, which the
-// fail-safe would take as its owner and every fabric-scoped server as a
-// fabric.
+// A-1: a session whose descriptor names FabricIndexUnresolvable has no
+// subject, PASE or not — not a PASE subject on FabricIndexUnresolvable,
+// which the fail-safe would take as its owner and every fabric-scoped
+// server as a fabric.
 func TestSessionSubjectRefusesAnUnresolvableFabric(t *testing.T) {
 	t.Parallel()
-	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const id datatype.SessionID = 0x0A0A
-	if err := b.AttachSessionLookup(paseWithoutFabric{id: id}); err != nil {
-		t.Fatal(err)
-	}
-	if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
-		t.Fatalf("subject of a PASE session with no resolvable fabric = %+v, want the zero subject", s)
+	for _, mode := range []contract.AuthMode{contract.AuthModePASE, contract.AuthModeCASE} {
+		b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const id datatype.SessionID = 0x0A0A
+		d := bridge.SessionDescriptor{AuthMode: mode, Fabric: endpoint.FabricIndexUnresolvable, PeerNodeID: 0x20}
+		if err := b.AttachSessionLookup(describedAs{id: id, d: d}); err != nil {
+			t.Fatal(err)
+		}
+		if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
+			t.Fatalf("subject of a %v session on the unresolvable fabric = %+v, want the zero subject", mode, s)
+		}
 	}
 }
 
-// paseUnknownToFabric resolves one session as PASE and has a fabric
-// resolver that does not know it: FabricFor answers (0, false), as a host
-// lookup whose two resolvers disagree would.
-type paseUnknownToFabric struct{ paseWithoutFabric }
-
-func (paseUnknownToFabric) FabricFor(datatype.SessionID) (datatype.FabricIndex, bool) {
-	return 0, false
-}
-
-// TestSessionSubjectRefusesAFabricTheResolverDoesNotKnow pins the low of
-// the F1 read (notes/review/fact-f1-f3.md §2): a PASE session whose wired
-// fabric resolver does not know it has no subject — its fabric is
-// FabricIndexUnresolvable, not the 0 of a PASE session before AddNOC.
-func TestSessionSubjectRefusesAFabricTheResolverDoesNotKnow(t *testing.T) {
+// TestSessionSubjectRefusesASessionTheResolverDoesNotKnow pins the low of
+// the F1 read (notes/review/fact-f1-f3.md §2) on the one descriptor: a
+// session the resolver does not know has no subject — not the PASE
+// subject of a session before AddNOC.
+func TestSessionSubjectRefusesASessionTheResolverDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	b, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	const id datatype.SessionID = 0x0B0B
-	if err := b.AttachSessionLookup(paseUnknownToFabric{paseWithoutFabric{id: id}}); err != nil {
+	if err := b.AttachSessionLookup(describedAs{id: id + 1, d: bridge.SessionDescriptor{AuthMode: contract.AuthModePASE}}); err != nil {
 		t.Fatal(err)
 	}
 	if s := bridge.SessionSubject(b, id); s.AuthMode != contract.AuthModeNone || s.Fabric != 0 {
-		t.Fatalf("subject of a PASE session its fabric resolver does not know = %+v, want the zero subject", s)
+		t.Fatalf("subject of a session the resolver does not know = %+v, want the zero subject", s)
 	}
 }
 

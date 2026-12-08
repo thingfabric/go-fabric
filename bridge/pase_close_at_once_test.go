@@ -151,21 +151,11 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				return e.Session, true
 			}
 			return nil, false
-		}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
-			if e, ok := get(uint16(id)); ok {
-				return e.FabricIndex(), true
-			}
-			return 0, false
-		}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+		}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
 			if e, ok := get(uint16(id)); ok && e.Session != nil {
-				return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
+				return entryDescriptor(e), true
 			}
-			return 0, nil, false
-		}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
-			if e, ok := get(uint16(id)); ok {
-				return e.IsPASE(), true
-			}
-			return false, false
+			return SessionDescriptor{}, false
 		}))
 
 		// The commissioning's PASE session, adopted onto the fabric by AddNOC,

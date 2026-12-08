@@ -34,7 +34,7 @@ func TestKnownAnswersParityMatterJS(t *testing.T) {
 			deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true)})
 			clk.advance(n, c.elapsed)
 			conn.reset()
-			n.Solicitor().Solicit(Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{TypeSRV}})
+			n.Solicitor().Solicit(Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeSRV}})
 			qs := conn.queries(t)
 			if len(qs) != 1 {
 				t.Fatalf("queries = %+v, want one", qs)

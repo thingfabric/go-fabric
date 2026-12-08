@@ -180,10 +180,10 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 	}
 	b.sessionPeerAddrs.Range(func(sid datatype.SessionID, v any) bool {
 		addr, ok := v.(*net.UDPAddr)
-		if !ok || addr == nil || b.resolveSessionFabric(sid) != fabricIndex {
+		if !ok || addr == nil {
 			return true
 		}
-		if n, _ := b.resolveSessionSubject(sid); n != nodeID {
+		if d, known := b.describeSession(sid); !known || d.Fabric != fabricIndex || d.PeerNodeID != nodeID {
 			return true
 		}
 		found = addr

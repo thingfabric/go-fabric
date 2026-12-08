@@ -24,6 +24,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -633,36 +634,20 @@ func wireSecurity(
 		tr, mx := e.PeerTransportParameters()
 		return tr, mx, tr != 0 || mx != 0
 	}).WithPeerScheduleResolver(peerScheduleOf(sessions)).
-		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil {
-			return 0, false
-		}
-		return entry.FabricIndex(), true
-	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil || entry.Session == nil {
-			return 0, nil, false
-		}
-		return entry.Session.PeerNodeID(), entry.Session.PeerCATs(), true
-	}).WithPASEResolver(func(id datatype.SessionID) (bool, bool) {
-		entry, err := sessions.Get(id)
-		if err != nil || entry == nil {
-			return false, false
-		}
-		return entry.IsPASE(), true
-	}).WithActivityMarkers(
-		func(id datatype.SessionID) {
-			if e, err := sessions.Get(id); err == nil && e != nil {
-				e.MarkActiveRx()
-			}
-		},
-		func(id datatype.SessionID) {
-			if e, err := sessions.Get(id); err == nil && e != nil {
-				e.MarkActiveTx()
-			}
-		},
-	)
+		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).
+		WithDescriptorResolver(sessionDescriptorOf(sessions)).
+		WithActivityMarkers(
+			func(id datatype.SessionID) {
+				if e, err := sessions.Get(id); err == nil && e != nil {
+					e.MarkActiveRx()
+				}
+			},
+			func(id datatype.SessionID) {
+				if e, err := sessions.Get(id); err == nil && e != nil {
+					e.MarkActiveTx()
+				}
+			},
+		)
 	// The required ports are attached before Start, which fixes them; an
 	// attach error here is a facade defect, not a host's.
 	var attachErrs []error
@@ -851,6 +836,36 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 	}
 }
 
+// sessionDescriptorOf answers a session's [bridge.SessionDescriptor] from
+// one read of its operational entry. Of the parts, only the fabric changes
+// while the session lives — [operational.Manager.AdoptFabricIndex] rewrites
+// it under the entry's lock when AddNOC adopts a PASE session — and it is
+// read once, under that lock ([operational.Entry.FabricIndex]). The PASE
+// mark is fixed when the entry is built, and the peer node, its CATs and
+// this node's own node id when its [channel.Session] is: none of them can
+// change between this read and the fabric's, so the descriptor is one
+// state the session had. An entry without a session (a placeholder
+// [operational.Manager.Get] does not hand out) is unknown.
+func sessionDescriptorOf(sessions *operational.Manager) func(datatype.SessionID) (bridge.SessionDescriptor, bool) {
+	return func(id datatype.SessionID) (bridge.SessionDescriptor, bool) {
+		e, err := sessions.Get(id)
+		if err != nil || e == nil || e.Session == nil {
+			return bridge.SessionDescriptor{}, false
+		}
+		mode := contract.AuthModeCASE
+		if e.IsPASE() {
+			mode = contract.AuthModePASE
+		}
+		return bridge.SessionDescriptor{
+			AuthMode:    mode,
+			Fabric:      e.FabricIndex(),
+			PeerNodeID:  e.Session.PeerNodeID(),
+			PeerCATs:    e.Session.PeerCATs(),
+			LocalNodeID: e.Session.LocalNodeID(),
+		}, true
+	}
+}
+
 // retransmitIntervalOf answers the base interval of a (re)transmission on
 // a session from its entry: the interval the peer advertised for its
 // state now, active or idle, the spec default where it advertised none
@@ -971,14 +986,10 @@ func (w *windowSalt) current() ([]byte, *spake2.VerifierContext, error) {
 	}
 	if w.vc == nil {
 		// Derived on the first exchange of the window, not in the window's
-		// transition, which keeps the transition hook short. The window
-		// reads as open before the hook has run (the hooks fire after the
-		// window's lock is released), and the hook renews the salt before
-		// it attaches the PASE acceptor (renewSalt before attachPase): a
-		// PBKDFParamRequest that arrives in between finds no acceptor and
-		// is consumed by the fail-closed noop. A derivation in the hook
-		// widened that gap; it is older than decision 251 and open in the
-		// findings register.
+		// transition, which keeps the transition hook short: one
+		// PBKDFParamRequest that arrives before the hook attached the
+		// acceptor waits for it (Bridge.awaitPaseAcceptorOfOpening), at
+		// most paseWindowSettleBound.
 		vc, err := spake2.NewVerifierContext(w.passcode, w.salt, w.iterations)
 		if err != nil {
 			return nil, nil, fmt.Errorf("spake2 verifier context: %w", err)

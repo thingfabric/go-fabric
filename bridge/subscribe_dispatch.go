@@ -408,9 +408,10 @@ func (b *Bridge) registerSubscriptionAt(
 	// drives delivery through the per-subscription subTarget.
 	var subID uint32
 	if m := b.subscriptionManagerLocked(); m != nil {
-		fabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-		subjectNodeID, _ := b.resolveSessionSubject(requestHdr.SessionID)
-		peerNodeID := subscriptionPeerNodeID(requestHdr, subjectNodeID)
+		d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+		fabricIndex := d.Fabric
+		peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
+		localNodeID := d.localNodeID()
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex:        fabricIndex,
 			PeerNodeID:         peerNodeID,
@@ -424,7 +425,7 @@ func (b *Bridge) registerSubscriptionAt(
 			// did (review II, R2-P2-alloc-07). A path naming another
 			// node is left out: it selects nothing in the priming
 			// report and matches no change (R2-P2-dr-req-06).
-			AttributePaths: pathsForThisNode(req.AttributeRequests, b.localNodeIDFor(requestHdr.SessionID, fabricIndex)),
+			AttributePaths: pathsForThisNode(req.AttributeRequests, localNodeID),
 			// EventPaths wiring was missing — without this every
 			// cluster-emitted event (GenericSwitch press, BDBI
 			// ReachableChanged, OperationalCredentials NOCsChanged,
@@ -436,7 +437,7 @@ func (b *Bridge) registerSubscriptionAt(
 			// node is left out and the node of one naming this node
 			// cleared, as for the attribute paths (review II,
 			// R2-P4-imread-07).
-			EventPaths: im.EventPathsForNode(req.EventRequests, b.localNodeIDFor(requestHdr.SessionID, fabricIndex)),
+			EventPaths: im.EventPathsForNode(req.EventRequests, localNodeID),
 			// Nothing is reported on it until the priming report and the
 			// SubscribeResponse have gone out (EndPriming below).
 			Priming: true,
@@ -520,9 +521,9 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 	if m == nil || req.KeepSubscriptions {
 		return
 	}
-	fabricIndex := b.resolveSessionFabric(requestHdr.SessionID)
-	subjectNodeID, _ := b.resolveSessionSubject(requestHdr.SessionID)
-	peerNodeID := subscriptionPeerNodeID(requestHdr, subjectNodeID)
+	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID)
+	fabricIndex := d.Fabric
+	peerNodeID := subscriptionPeerNodeID(requestHdr, d.PeerNodeID)
 	// KeepSubscriptions=false teardown — Matter §10.6.5: when the
 	// commissioner clears `KeepSubscriptions`, the bridge cancels
 	// every existing subscription owned by the same peer before

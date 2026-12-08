@@ -982,7 +982,7 @@ func (x *Exchange) onMessageReceived(msg *Message, duplicate bool) {
 			x.transmitAckLocked(&old.Counter)
 		}
 		x.receivedToAck = msg
-		x.ackTimer = x.m.clock.AfterFunc(StandaloneAckTimeout, func() { x.ackTimeout(msg) })
+		x.ackTimer = x.m.clock.AfterFunc(mrp.DefaultStandaloneAckDelay, func() { x.ackTimeout(msg) })
 	}
 	x.enqueueLocked(msg)
 }
@@ -1048,7 +1048,7 @@ func (x *Exchange) onDuplicateLocked(msg *Message) {
 }
 
 // ackTimeout sends the standalone ack for msg when no outbound message
-// carried it within [StandaloneAckTimeout] (MessageExchange.ts:232-241).
+// carried it within [mrp.DefaultStandaloneAckDelay] (MessageExchange.ts:274-283 at db91886c).
 func (x *Exchange) ackTimeout(msg *Message) {
 	x.mu.Lock()
 	defer x.mu.Unlock()

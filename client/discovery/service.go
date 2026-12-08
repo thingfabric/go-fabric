@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"thingfabric.dev/go-fabric/mdns"
 )
 
 // Address is one way to reach a service: matter.js ServerAddressIp
@@ -218,7 +220,7 @@ func newService(names *Names, qname string, resolves bool) *Service {
 	s.nameObserver = &nameObserver{fn: s.onServiceChanged, resolution: resolves}
 	s.name.on(s.nameObserver)
 	for _, r := range s.name.records.values() {
-		if r.Type == TypeSRV {
+		if r.Type == mdns.DNSTypeSRV {
 			s.updateService(r.TTL, r.SRV.Target, r.SRV.Port, r.SRV.Priority, r.SRV.Weight)
 		}
 	}
@@ -389,7 +391,7 @@ func (s *Service) orderedAddresses() []Address {
 
 func (s *Service) hasTXTRecord() bool {
 	for _, r := range s.name.records.values() {
-		if r.Type == TypeTXT {
+		if r.Type == mdns.DNSTypeTXT {
 			return true
 		}
 	}
@@ -428,18 +430,18 @@ func (s *Service) onServiceChanged(c Changes) {
 	txtUpdated, txtSuperseded := false, false
 	for _, r := range c.Updated {
 		switch r.Type {
-		case TypeSRV:
+		case mdns.DNSTypeSRV:
 			s.updateService(r.TTL, r.SRV.Target, r.SRV.Port, r.SRV.Priority, r.SRV.Weight)
-		case TypeTXT:
+		case mdns.DNSTypeTXT:
 			txtUpdated = true
 		default:
 		}
 	}
 	for _, r := range c.Deleted {
 		switch r.Type {
-		case TypeSRV:
+		case mdns.DNSTypeSRV:
 			s.deleteService(r.SRV.Target, r.SRV.Port)
-		case TypeTXT:
+		case mdns.DNSTypeTXT:
 			txtSuperseded = txtSuperseded || s.isSuperseded(r)
 		default:
 		}
@@ -464,7 +466,7 @@ func (s *Service) onServiceChanged(c Changes) {
 // isSuperseded. Mirrors matter.js 0ceb202d IpService.ts:240-247.
 func (s *Service) isSuperseded(deleted *Record) bool {
 	for _, r := range s.name.records.values() {
-		if r.Type == TypeTXT && r.InstalledAt.After(deleted.InstalledAt) {
+		if r.Type == mdns.DNSTypeTXT && r.InstalledAt.After(deleted.InstalledAt) {
 			return true
 		}
 	}
@@ -579,10 +581,10 @@ func (s *Service) onAddressChanged(e *srvEntry, c Changes) {
 // zoned to the interface it arrived on. Mirrors matter.js 0ceb202d
 // IpService.ts:392-408.
 func ipOf(r *Record) (netip.Addr, bool) {
-	if r.Type == TypeA {
+	if r.Type == mdns.DNSTypeA {
 		return r.IP, r.IP.IsValid()
 	}
-	if r.Type != TypeAAAA || !r.IP.IsValid() {
+	if r.Type != mdns.DNSTypeAAAA || !r.IP.IsValid() {
 		return netip.Addr{}, false
 	}
 	if r.SourceIntf != "" && r.IP.IsLinkLocalUnicast() && r.IP.Zone() == "" {

@@ -585,18 +585,12 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id datatype.SessionID) (datatype.FabricIndex, bool) {
-		e, err := sessions.Get(id)
-		if err != nil || e == nil {
-			return 0, false
-		}
-		return e.FabricIndex(), true
-	}).WithSubjectResolver(func(id datatype.SessionID) (datatype.NodeID, []uint32, bool) {
+	}).WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
-			return 0, nil, false
+			return SessionDescriptor{}, false
 		}
-		return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
+		return entryDescriptor(e), true
 	}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)

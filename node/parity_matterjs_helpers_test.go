@@ -90,6 +90,49 @@ func quietSite(t *testing.T) *fabrictest.Site {
 	return fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
 }
 
+// loggedSite is quietSite whose hosts log at debug into a buffer the test
+// prints only when it fails (keptDebugLog), for a test whose rare failure
+// left nothing to read at the level a quiet site keeps.
+func loggedSite(t *testing.T) *fabrictest.Site {
+	t.Helper()
+	holdSite(t)
+	return fabrictest.NewSite(t, fabrictest.Options{Logger: keptDebugLog(t, "site log")})
+}
+
+// keptDebugLog is a debug logger whose output the test prints under what
+// when it fails, and discards when it passes. Its cleanup is registered
+// before the caller builds the node or site it hands the logger to, so it
+// runs after theirs and reads the whole log.
+func keptDebugLog(t *testing.T, what string) *slog.Logger {
+	t.Helper()
+	w := &lockedLog{}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("%s:\n%s", what, w.String())
+		}
+	})
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelDebug}))
+}
+
+// lockedLog is a log buffer safe to read while a straggling goroutine still
+// writes to it.
+type lockedLog struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
 // steppedSite is a quiet site whose settle period is short, for a test
 // that steps the clock deadline by deadline itself.
 func steppedSite(t *testing.T) *fabrictest.Site {

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -20,9 +21,13 @@ type fabricPeersLookup struct {
 	fabric map[datatype.SessionID]uint8
 }
 
-func (l fabricPeersLookup) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (l fabricPeersLookup) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	f, ok := l.fabric[id]
-	return datatype.FabricIndex(f), ok
+	d := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: datatype.FabricIndex(f), LocalNodeID: localNodeOf(l, id)}
+	if _, pase := l.pasePeersLookup[id]; pase {
+		d.AuthMode = contract.AuthModePASE
+	}
+	return d, ok
 }
 
 func (c *chunkWaitClaims) heldTotal() int {

@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package bridge
+
+import (
+	"slices"
+	"sync/atomic"
+	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
+)
+
+// entryDescriptor is the descriptor of an operational entry, as the node
+// facade's resolver answers it: one read of the entry's fabric, the rest
+// fixed when the entry and its session were built.
+func entryDescriptor(e *operational.Entry) SessionDescriptor {
+	mode := contract.AuthModeCASE
+	if e.IsPASE() {
+		mode = contract.AuthModePASE
+	}
+	return SessionDescriptor{
+		AuthMode:    mode,
+		Fabric:      e.FabricIndex(),
+		PeerNodeID:  e.Session.PeerNodeID(),
+		PeerCATs:    e.Session.PeerCATs(),
+		LocalNodeID: e.Session.LocalNodeID(),
+	}
+}
+
+// localNodeOf is the local node id of the session l holds for id, 0 when
+// it holds none: what a test lookup's descriptor names as LocalNodeID.
+func localNodeOf(l SessionLookup, id datatype.SessionID) datatype.NodeID {
+	if s, ok := l.Lookup(id); ok && s != nil {
+		return s.LocalNodeID()
+	}
+	return 0
+}
+
+// countingDescriber answers one descriptor for one session and counts
+// every port call the bridge makes on it.
+type countingDescriber struct {
+	id        datatype.SessionID
+	d         SessionDescriptor
+	known     bool
+	describes atomic.Int32
+	lookups   atomic.Int32
+}
+
+func (c *countingDescriber) Lookup(datatype.SessionID) (*channel.Session, bool) {
+	c.lookups.Add(1)
+	return nil, false
+}
+
+func (c *countingDescriber) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	c.describes.Add(1)
+	if id != c.id || !c.known {
+		return SessionDescriptor{}, false
+	}
+	return c.d, true
+}
+
+// TestSessionSubjectReadsTheDescriptorOnce pins #719: the subject of a
+// request is built from one DescriptorFor call — no further read of the
+// session, not even its Lookup — so it is one state the session had.
+func TestSessionSubjectReadsTheDescriptorOnce(t *testing.T) {
+	t.Parallel()
+	for name, d := range map[string]SessionDescriptor{
+		"CASE":               {AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1111, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222},
+		"PASE before AddNOC": {AuthMode: contract.AuthModePASE},
+		"PASE adopted":       {AuthMode: contract.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333},
+		"CASE without node":  {AuthMode: contract.AuthModeCASE, Fabric: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := &countingDescriber{id: 9, d: d, known: true}
+			b := newACLTestBridge(t, &aclStoreFake{})
+			b.mu.Lock()
+			b.sessions = c
+			b.mu.Unlock()
+			_ = b.sessionSubject(9, true)
+			if n := c.describes.Load(); n != 1 {
+				t.Errorf("DescriptorFor called %d times, want 1", n)
+			}
+			if n := c.lookups.Load(); n != 0 {
+				t.Errorf("Lookup called %d times, want 0", n)
+			}
+		})
+	}
+	t.Run("session 0 reads nothing", func(t *testing.T) {
+		t.Parallel()
+		c := &countingDescriber{id: 0, known: true, d: SessionDescriptor{AuthMode: contract.AuthModePASE}}
+		b := newACLTestBridge(t, &aclStoreFake{})
+		b.mu.Lock()
+		b.sessions = c
+		b.mu.Unlock()
+		if s := b.sessionSubject(0, false); s.AuthMode != contract.AuthModeNone {
+			t.Errorf("sessionSubject(0) = %+v, want the zero subject", s)
+		}
+		if n := c.describes.Load() + c.lookups.Load(); n != 0 {
+			t.Errorf("session 0 made %d port calls, want 0", n)
+		}
+	})
+}
+
+// TestSessionSubjectFromTheDescriptor pins the branches of sessionSubject
+// on one descriptor: every one that is not a PASE or a CASE subject the
+// gates can judge is the zero subject (fail-closed), and the subjects it
+// does build carry the descriptor's parts as they are.
+func TestSessionSubjectFromTheDescriptor(t *testing.T) {
+	t.Parallel()
+	zero := contract.Subject{}
+	for _, c := range []struct {
+		name  string
+		d     SessionDescriptor
+		known bool
+		want  contract.Subject
+	}{
+		{"an unknown session", SessionDescriptor{AuthMode: contract.AuthModePASE}, false, zero},
+		{"no auth mode", SessionDescriptor{Fabric: 1, PeerNodeID: 0x1111}, true, zero},
+		{"a group auth mode", SessionDescriptor{AuthMode: contract.AuthModeGroup, Fabric: 1, PeerNodeID: 0x1111}, true, zero},
+		{"an internal auth mode", SessionDescriptor{AuthMode: contract.AuthModeInternal, Fabric: 1, PeerNodeID: 0x1111}, true, zero},
+		{"PASE on the unresolvable fabric", SessionDescriptor{AuthMode: contract.AuthModePASE, Fabric: endpointpkg.FabricIndexUnresolvable}, true, zero},
+		{"CASE on the unresolvable fabric", SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: endpointpkg.FabricIndexUnresolvable, PeerNodeID: 0x1111}, true, zero},
+		{"CASE without a fabric", SessionDescriptor{AuthMode: contract.AuthModeCASE, PeerNodeID: 0x1111}, true, zero},
+		{"CASE without a peer node", SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1}, true, zero},
+		{
+			"PASE before AddNOC",
+			SessionDescriptor{AuthMode: contract.AuthModePASE, LocalNodeID: 0x9999},
+			true,
+			contract.Subject{AuthMode: contract.AuthModePASE, FabricFiltered: true},
+		},
+		{
+			"PASE adopted onto a fabric",
+			SessionDescriptor{AuthMode: contract.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333},
+			true,
+			contract.Subject{AuthMode: contract.AuthModePASE, Fabric: 3, LocalNodeID: 0x3333, FabricFiltered: true},
+		},
+		{
+			"CASE",
+			SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: 0x1111, PeerCATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222},
+			true,
+			contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111, CATs: []uint32{0x0001_0001}, LocalNodeID: 0x2222, FabricFiltered: true},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			b := newACLTestBridge(t, &aclStoreFake{})
+			b.mu.Lock()
+			b.sessions = &countingDescriber{id: 9, d: c.d, known: c.known}
+			b.mu.Unlock()
+			got := b.sessionSubject(9, true)
+			if got.AuthMode != c.want.AuthMode || got.Fabric != c.want.Fabric || got.NodeID != c.want.NodeID ||
+				!slices.Equal(got.CATs, c.want.CATs) || got.LocalNodeID != c.want.LocalNodeID || got.FabricFiltered != c.want.FabricFiltered {
+				t.Errorf("sessionSubject = %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestSessionSubjectWithoutAWiredResolver: an adapter whose descriptor
+// closure was never supplied describes nothing, and every session on it
+// has the zero subject — fail-closed (Start refuses it besides,
+// ErrSessionDescriptorResolverMissing).
+func TestSessionSubjectWithoutAWiredResolver(t *testing.T) {
+	t.Parallel()
+	b := newACLTestBridge(t, &aclStoreFake{})
+	b.mu.Lock()
+	b.sessions = NewOperationalSessionLookup(nil)
+	b.mu.Unlock()
+	if s := b.sessionSubject(9, false); s.AuthMode != contract.AuthModeNone {
+		t.Errorf("sessionSubject on an unwired adapter = %+v, want the zero subject", s)
+	}
+	if f := b.resolveSessionFabric(9); f != endpointpkg.FabricIndexUnresolvable {
+		t.Errorf("resolveSessionFabric on an unwired adapter = %d, want FabricIndexUnresolvable", f)
+	}
+}
+
+// TestSessionDescriptorOfAnAdoptedPASEEntry: an operational PASE entry
+// that AddNOC adopted onto a fabric is described as PASE on that fabric,
+// in one read — the mode survives the adoption, as chip's AdoptFabricIndex
+// changes the fabric index alone.
+func TestSessionDescriptorOfAnAdoptedPASEEntry(t *testing.T) {
+	t.Parallel()
+	mgr := operational.NewManager(nil)
+	secret := make([]byte, 16)
+	for i := range secret {
+		secret[i] = byte(i + 3)
+	}
+	e, err := mgr.OpenFromPase(1, 2, 0, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := entryDescriptor(e); d.AuthMode != contract.AuthModePASE || d.Fabric != 0 {
+		t.Fatalf("before AddNOC: %+v, want PASE without a fabric", d)
+	}
+	if err := mgr.AdoptFabricIndex(e.SessionID, 2); err != nil {
+		t.Fatal(err)
+	}
+	if d := entryDescriptor(e); d.AuthMode != contract.AuthModePASE || d.Fabric != 2 {
+		t.Fatalf("after AddNOC: %+v, want PASE on fabric 2", d)
+	}
+}
+
+// TestOperationalSessionLookupDescriptorResolver: the adapter answers
+// (_, false) until its closure is supplied and says whether it is wired;
+// With… returns the receiver and is nil-safe.
+func TestOperationalSessionLookupDescriptorResolver(t *testing.T) {
+	t.Parallel()
+	bare := NewOperationalSessionLookup(nil)
+	if bare.DescriptorResolutionWired() {
+		t.Fatal("unwired adapter reports DescriptorResolutionWired")
+	}
+	if d, ok := bare.DescriptorFor(7); ok || d.AuthMode != contract.AuthModeNone {
+		t.Fatalf("unwired DescriptorFor(7) = (%+v, %v), want the zero descriptor and false", d, ok)
+	}
+	want := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 2, PeerNodeID: 0x10}
+	wired := bare.WithDescriptorResolver(func(id datatype.SessionID) (SessionDescriptor, bool) {
+		return want, id == 7
+	})
+	if wired != bare {
+		t.Fatal("WithDescriptorResolver did not return the receiver")
+	}
+	if !wired.DescriptorResolutionWired() {
+		t.Fatal("wired adapter does not report DescriptorResolutionWired")
+	}
+	if d, ok := wired.DescriptorFor(7); !ok || d.Fabric != 2 || d.PeerNodeID != 0x10 {
+		t.Fatalf("wired DescriptorFor(7) = (%+v, %v), want (%+v, true)", d, ok, want)
+	}
+	if _, ok := wired.DescriptorFor(8); ok {
+		t.Fatal("wired DescriptorFor(8) = known, want unknown")
+	}
+	var nilLookup *OperationalSessionLookup
+	if nilLookup.WithDescriptorResolver(nil) != nil || nilLookup.DescriptorResolutionWired() {
+		t.Fatal("nil adapter: WithDescriptorResolver must return nil and report unwired")
+	}
+	if _, ok := nilLookup.DescriptorFor(7); ok {
+		t.Fatal("nil adapter DescriptorFor = known")
+	}
+	var _ SessionDescriptorResolver = (*OperationalSessionLookup)(nil)
+}
+
+// paseIs5 describes session 5 as a PASE session and every other one as a
+// CASE session, each without a fabric: the AdoptFabric tests' lookup.
+func paseIs5(id datatype.SessionID) (SessionDescriptor, bool) {
+	if id == 5 {
+		return SessionDescriptor{AuthMode: contract.AuthModePASE}, true
+	}
+	return SessionDescriptor{AuthMode: contract.AuthModeCASE}, true
+}

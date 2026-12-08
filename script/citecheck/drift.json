@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1974,
+    "line": 1953,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2227,
+    "line": 2206,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2234,
+    "line": 2213,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2272,
+    "line": 2251,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 3381,
+    "line": 3359,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1193,
+    "line": 1230,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -604,7 +604,7 @@
   },
   {
     "file": "client/exchange/mrp.go",
-    "line": 111,
+    "line": 105,
     "citation": "MessageExchange.ts:840-847",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "calculateMaximumPeerResponseTime",
@@ -631,7 +631,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 296,
+    "line": 292,
     "citation": "NodeSession.ts:408-413",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "peerAddress",
@@ -640,7 +640,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 435,
+    "line": 431,
     "citation": "NodeSession.ts:320-322",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "isPeerLost",
@@ -649,7 +649,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 474,
+    "line": 470,
     "citation": "NodeSession.ts:311-314",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerLoss",
@@ -658,7 +658,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 482,
+    "line": 478,
     "citation": "NodeSession.ts:354-362",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "deferredClose",
@@ -3120,7 +3120,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 140,
+    "line": 141,
     "citation": "FabricManager.ts:325-331",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "findFabricFromDestinationId",
@@ -3129,7 +3129,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1232,
+    "line": 1243,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3619,7 +3619,7 @@
   },
   {
     "file": "transport/mrp/ack.go",
-    "line": 111,
+    "line": 114,
     "citation": "ExchangeManager.ts:138",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "exchangeID",
@@ -3628,7 +3628,7 @@
   },
   {
     "file": "transport/mrp/ack.go",
-    "line": 241,
+    "line": 244,
     "citation": "MessageExchange.ts:428-433",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "requiresAck",

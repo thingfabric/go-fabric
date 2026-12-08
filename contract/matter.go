@@ -212,21 +212,28 @@ type ClusterDataVersion interface {
 	MatterDataVersion() datatype.DataVersion
 }
 
-// The Matter privileges (Matter §9.10.4.4) the privilege maps of
-// [ClusterDescription] hold.
+// Privilege is a Matter privilege (Matter §9.10.4.4), numbered as the
+// AccessControlEntryPrivilegeEnum on the wire: View 1, ProxyView 2,
+// Operate 3, Manage 4, Administer 5. An access control entry grants one
+// ([ACLEntry]) and the privilege maps of [ClusterDescription] raise an
+// element's to one.
+type Privilege uint8
+
+// The Matter privileges (Matter §9.10.4.4) an [ACLEntry] grants and the
+// privilege maps of [ClusterDescription] hold.
 const (
 	// PrivilegeView reads (1).
-	PrivilegeView = 1
+	PrivilegeView Privilege = 1
 	// PrivilegeProxyView reads as a proxy (2): it brings View and stands
 	// beside the hierarchy — Operate, Manage and Administer do not bring it.
 	// An access control entry may grant it ([ACLEntry]).
-	PrivilegeProxyView = 2
+	PrivilegeProxyView Privilege = 2
 	// PrivilegeOperate writes and invokes what an operator may (3).
-	PrivilegeOperate = 3
+	PrivilegeOperate Privilege = 3
 	// PrivilegeManage writes and invokes what configures the device (4).
-	PrivilegeManage = 4
+	PrivilegeManage Privilege = 4
 	// PrivilegeAdminister administers the node (5).
-	PrivilegeAdminister = 5
+	PrivilegeAdminister Privilege = 5
 )
 
 // MeasurementClass classifies a host sensor — a scalar or a boolean

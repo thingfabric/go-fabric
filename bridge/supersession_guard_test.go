@@ -38,26 +38,17 @@ func (r *supersessionRegistry) Lookup(id datatype.SessionID) (*channel.Session, 
 	return s, err == nil
 }
 
-func (r *supersessionRegistry) FabricFor(id datatype.SessionID) (datatype.FabricIndex, bool) {
+func (r *supersessionRegistry) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	d := SessionDescriptor{AuthMode: contract.AuthModeCASE, Fabric: 1, PeerNodeID: r.subjects[uint16(id)]}
 	if idx, ok := r.fabrics[id]; ok {
-		return datatype.FabricIndex(idx), r.live[uint16(id)]
+		d.Fabric = datatype.FabricIndex(idx)
 	}
-	return 1, r.live[uint16(id)]
-}
-
-func (r *supersessionRegistry) IsPASE(id datatype.SessionID) (pase, ok bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.pase[uint16(id)], r.live[uint16(id)]
-}
-
-func (r *supersessionRegistry) SubjectFor(id datatype.SessionID) (nodeID datatype.NodeID, cats []uint32, ok bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	nodeID, ok = r.subjects[uint16(id)]
-	return nodeID, nil, ok && r.live[uint16(id)]
+	if r.pase[uint16(id)] {
+		d.AuthMode = contract.AuthModePASE
+	}
+	return d, r.live[uint16(id)]
 }
 
 // TestSessionSupersededGuards: Bridge.SessionSuperseded, as a host without

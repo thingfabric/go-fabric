@@ -345,7 +345,7 @@ func TestScenesCommandGates(t *testing.T) {
 	if s.MatterDescribe().ID != 0x0062 || len(s.MatterDescribe().Attributes) == 0 || len(s.MatterDescribe().Reportable) == 0 {
 		t.Error("cluster identity or attribute lists missing")
 	}
-	if max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[0x00]) != 4 || max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[0x01]) != 3 {
+	if max(contract.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[0x00]) != 4 || max(contract.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[0x01]) != 3 {
 		t.Error("AddScene needs Manage, ViewScene Operate")
 	}
 	if _, err := core.NewScenesManagement(core.ScenesConfig{}); err == nil {
