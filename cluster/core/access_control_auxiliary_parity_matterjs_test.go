@@ -209,7 +209,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 			wantEps = append(wantEps, *tg.Endpoint)
 		}
 		if !slices.Equal(g.Entry.Subjects, w.Subjects) || !slices.Equal(eps, wantEps) ||
-			g.Entry.Privilege != w.Privilege || w.AuthMode != contract.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
+			contract.Privilege(g.Entry.Privilege) != w.Privilege || w.AuthMode != contract.AuthModeGroup || g.Entry.AuthMode != wireAuthModeGroup ||
 			g.Entry.FabricIndex != 1 || g.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast {
 			t.Errorf("AuxiliaryAcl[%d] = subjects %v targets %v %+v, want subjects %v targets %v", i, g.Entry.Subjects, eps, g, w.Subjects, wantEps)
 		}

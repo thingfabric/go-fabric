@@ -311,8 +311,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27572,
-    "reachable": 21240,
+    "total_exported": 27573,
+    "reachable": 21241,
     "whitelisted": 6313,
     "unreachable": 19
   },

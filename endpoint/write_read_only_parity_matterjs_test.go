@@ -65,7 +65,7 @@ var (
 // readOnlyRig mounts one storingServer on the root endpoint and a second
 // one for the same cluster on a bare endpoint, behind an access-control
 // list with one CASE entry of the given privilege (0 for none).
-func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, priv uint8) (d *TopologyDispatcher, root, other *storingServer) {
+func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, priv contract.Privilege) (d *TopologyDispatcher, root, other *storingServer) {
 	root = &storingServer{id: uint32(clusterID), attrs: attrs, version: 7}
 	other = &storingServer{id: uint32(clusterID), attrs: attrs, version: 7}
 	bare := &Endpoint{ID: 5}
@@ -119,7 +119,7 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 	}
 	subjects := []struct {
 		name string
-		priv uint8
+		priv contract.Privilege
 		// concrete is the status of a concrete path.
 		concrete im.StatusCode
 	}{
@@ -176,7 +176,7 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 	}
 	cases := []struct {
 		name   string
-		priv   uint8
+		priv   contract.Privilege
 		stale  bool
 		want   im.StatusCode
 		stored bool

@@ -723,7 +723,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	if !slices.Contains(f.acl.MatterDescribe().Attributes, 0x0007) || !slices.Contains(f.acl.MatterDescribe().Events, 0x0003) {
 		t.Error("AuxiliaryAcl / AuxiliaryAccessUpdated not advertised")
 	}
-	if max(uint8(contract.PrivilegeView), f.acl.MatterDescribe().ReadPrivilege[0x0007]) != 5 {
+	if max(contract.PrivilegeView, f.acl.MatterDescribe().ReadPrivilege[0x0007]) != 5 {
 		t.Error("AuxiliaryAcl is not Administer-read")
 	}
 	if slices.Contains(f.acl.MatterDescribe().Reportable, 0x0007) {
@@ -841,8 +841,8 @@ func TestGroupcastMembershipReadsAndSurfaceParityMatterJS(t *testing.T) {
 		!slices.Equal(f.gc.MatterDescribe().Events, []datatype.EventID{0}) {
 		t.Error("attribute / command / event lists differ from groupcast.element.ts")
 	}
-	for cmd, want := range map[uint32]uint8{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
-		if got := max(uint8(contract.PrivilegeOperate), f.gc.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
+	for cmd, want := range map[uint32]contract.Privilege{0: 4, 1: 4, 3: 4, 4: 5, 5: 5} {
+		if got := max(contract.PrivilegeOperate, f.gc.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
 			t.Errorf("command %d privilege %d, want %d", cmd, got, want)
 		}
 	}

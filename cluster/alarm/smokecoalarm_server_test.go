@@ -344,7 +344,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 	if _, err := plain.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("write without the attribute: %v, want UnsupportedAttribute", err)
 	}
-	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[smokedef.AttrSmokeSensitivityLevel]) != 4 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[smokedef.AttrExpressedState]) != 3 {
+	if max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[smokedef.AttrSmokeSensitivityLevel]) != 4 || max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[smokedef.AttrExpressedState]) != 3 {
 		t.Error("SmokeSensitivityLevel is written with Manage, the rest with the Operate default")
 	}
 }

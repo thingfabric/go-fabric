@@ -71,7 +71,7 @@ func storeAuthMode(m contract.AuthMode) store.AuthMode {
 func contractACLEntry(e store.ACLEntry) contract.ACLEntry {
 	out := contract.ACLEntry{
 		FabricIndex: e.FabricIndex,
-		Privilege:   uint8(e.Privilege),
+		Privilege:   contract.Privilege(e.Privilege),
 		AuthMode:    contractAuthMode(e.AuthMode),
 		Subjects:    append([]uint64(nil), e.Subjects...),
 	}

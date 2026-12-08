@@ -20,7 +20,7 @@ type ACLEntry struct {
 	// privileges: [PrivilegeView] 1, [PrivilegeProxyView] 2, [PrivilegeOperate] 3,
 	// [PrivilegeManage] 4, [PrivilegeAdminister] 5 — the representation
 	// [ClusterDescription]'s privilege maps use.
-	Privilege uint8
+	Privilege Privilege
 	// AuthMode is the authentication the entry applies to:
 	// [AuthModePASE], [AuthModeCASE] or [AuthModeGroup]. It is the auth
 	// mode a [Subject] carries, as connectedhomeip's access-control entry

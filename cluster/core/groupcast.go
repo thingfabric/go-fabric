@@ -477,7 +477,7 @@ var groupcastDescription = contract.ClusterDescription{
 		groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
 		groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
 	},
-	InvokePrivilege: map[datatype.CommandID]uint8{
+	InvokePrivilege: map[datatype.CommandID]contract.Privilege{
 		groupcastCmdJoinGroup:             contract.PrivilegeManage,
 		groupcastCmdLeaveGroup:            contract.PrivilegeManage,
 		groupcastCmdUpdateGroupKey:        contract.PrivilegeManage,

@@ -95,13 +95,13 @@ func TestNewResolvesElements(t *testing.T) {
 	if _, ok := inst.ReadGlobal(spec.AttrAttributeList); ok {
 		t.Error("AttributeList is the dispatcher's")
 	}
-	if max(uint8(contract.PrivilegeView), inst.MatterDescribe().ReadPrivilege[0]) != 1 || max(uint8(contract.PrivilegeView), inst.MatterDescribe().ReadPrivilege[99]) != 1 {
+	if max(contract.PrivilegeView, inst.MatterDescribe().ReadPrivilege[0]) != 1 || max(contract.PrivilegeView, inst.MatterDescribe().ReadPrivilege[99]) != 1 {
 		t.Error("read privilege")
 	}
-	if max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().WritePrivilege[1]) != 4 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().WritePrivilege[0]) != 3 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().WritePrivilege[99]) != 3 {
+	if max(contract.PrivilegeOperate, inst.MatterDescribe().WritePrivilege[1]) != 4 || max(contract.PrivilegeOperate, inst.MatterDescribe().WritePrivilege[0]) != 3 || max(contract.PrivilegeOperate, inst.MatterDescribe().WritePrivilege[99]) != 3 {
 		t.Error("write privilege")
 	}
-	if max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().InvokePrivilege[0]) != 5 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().InvokePrivilege[2]) != 3 || max(uint8(contract.PrivilegeOperate), inst.MatterDescribe().InvokePrivilege[99]) != 3 {
+	if max(contract.PrivilegeOperate, inst.MatterDescribe().InvokePrivilege[0]) != 5 || max(contract.PrivilegeOperate, inst.MatterDescribe().InvokePrivilege[2]) != 3 || max(contract.PrivilegeOperate, inst.MatterDescribe().InvokePrivilege[99]) != 3 {
 		t.Error("invoke privilege")
 	}
 	if !inst.IsTimed(0) || inst.IsTimed(2) || inst.IsTimed(99) {

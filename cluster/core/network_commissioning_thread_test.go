@@ -172,8 +172,8 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	}
 	if n.MatterDescribe().ID != netcommClusterID || n.MatterDataVersion() == 0 || len(n.MatterDescribe().Reportable) == 0 ||
 		len(n.MatterDescribe().AcceptedCommands) != 5 || len(n.MatterDescribe().GeneratedCommands) == 0 ||
-		max(uint8(contract.PrivilegeOperate), n.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) == 0 || max(uint8(contract.PrivilegeView), n.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) == 0 ||
-		max(uint8(contract.PrivilegeOperate), n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
+		max(contract.PrivilegeOperate, n.MatterDescribe().InvokePrivilege[netcommdef.CmdConnectNetwork]) == 0 || max(contract.PrivilegeView, n.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) == 0 ||
+		max(contract.PrivilegeOperate, n.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) == 0 {
 		t.Error("the plumbing does not answer")
 	}
 	if _, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{}); err == nil {

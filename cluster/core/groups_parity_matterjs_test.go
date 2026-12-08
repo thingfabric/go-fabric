@@ -316,8 +316,8 @@ func TestGroupsServerSurface(t *testing.T) {
 	if !slices.Equal(s.MatterDescribe().AcceptedCommands, []datatype.CommandID{0, 1, 2, 3, 4, 5}) || !slices.Equal(s.MatterDescribe().GeneratedCommands, []datatype.CommandID{0, 1, 2, 3}) {
 		t.Fatal("command lists")
 	}
-	for cmd, want := range map[uint32]uint8{0: 4, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4} {
-		if got := max(uint8(contract.PrivilegeOperate), s.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
+	for cmd, want := range map[uint32]contract.Privilege{0: 4, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4} {
+		if got := max(contract.PrivilegeOperate, s.MatterDescribe().InvokePrivilege[datatype.CommandID(cmd)]); got != want {
 			t.Errorf("MinInvokePrivilege(0x%02X) = %d, want %d (groups.element.ts access)", cmd, got, want)
 		}
 	}
