@@ -61,7 +61,7 @@ func TestOpcreds_ClusterRevision(t *testing.T) {
 func TestOpcreds_MinReadPrivilege_NOCsRequiresAdminister(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
+	if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
 		t.Fatalf("MinReadPrivilege(NOCs) = %d, want 5 (Administer)", got)
 	}
 }
@@ -73,7 +73,7 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	for _, attrID := range []uint32{0x0001, 0x0002, 0x0004} {
-		if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
+		if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[datatype.AttributeID(attrID)]); got != 1 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want 1 (View)", attrID, got)
 		}
 	}
@@ -86,10 +86,10 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
 	t.Parallel()
 	var oc *core.OperationalCredentials
-	if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
+	if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
 		t.Fatalf("MinReadPrivilege(NOCs) on nil receiver = %d, want 5", got)
 	}
-	if got := max(uint8(contract.PrivilegeView), oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
+	if got := max(contract.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
 		t.Fatalf("MinReadPrivilege(Fabrics) on nil receiver = %d, want 1", got)
 	}
 }

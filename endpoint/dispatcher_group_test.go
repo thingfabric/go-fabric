@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-func groupEntry(f, priv uint8, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
+func groupEntry(f uint8, priv contract.Privilege, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
 	return contract.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: priv, AuthMode: contract.AuthModeGroup, Subjects: subjects, Targets: targets}
 }
 

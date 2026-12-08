@@ -37,7 +37,7 @@ func TestContractStatusesAreTheEngines(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name     string
-		contract uint8
+		contract contract.Privilege
 		store    uint8
 	}{
 		{"View", contract.PrivilegeView, uint8(store.PrivilegeView)},
@@ -45,7 +45,7 @@ func TestContractStatusesAreTheEngines(t *testing.T) {
 		{"Manage", contract.PrivilegeManage, uint8(store.PrivilegeManage)},
 		{"Administer", contract.PrivilegeAdminister, uint8(store.PrivilegeAdminister)},
 	} {
-		if c.contract != c.store {
+		if c.contract != contract.Privilege(c.store) {
 			t.Errorf("contract.Privilege%s = %d, the store's is %d", c.name, c.contract, c.store)
 		}
 	}

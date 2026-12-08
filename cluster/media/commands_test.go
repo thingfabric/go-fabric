@@ -182,8 +182,8 @@ func TestAccountLogin(t *testing.T) {
 			t.Errorf("command 0x%02X is not timed", cmd)
 		}
 	}
-	if max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdGetSetupPin]) != 5 || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdLogout]) != 3 {
-		t.Errorf("privileges %d %d", max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdGetSetupPin]), max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().InvokePrivilege[logindef.CmdLogout]))
+	if max(contract.PrivilegeOperate, srv.MatterDescribe().InvokePrivilege[logindef.CmdGetSetupPin]) != 5 || max(contract.PrivilegeOperate, srv.MatterDescribe().InvokePrivilege[logindef.CmdLogout]) != 3 {
+		t.Errorf("privileges %d %d", max(contract.PrivilegeOperate, srv.MatterDescribe().InvokePrivilege[logindef.CmdGetSetupPin]), max(contract.PrivilegeOperate, srv.MatterDescribe().InvokePrivilege[logindef.CmdLogout]))
 	}
 	ev := &emitted{}
 	srv.SetMatterEventEmitter(ev)

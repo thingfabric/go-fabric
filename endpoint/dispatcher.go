@@ -1529,7 +1529,7 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 		if want > privilegeView && !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
 			want = privilegeView
 		}
-		want = max(want, srv.MatterDescribe().ReadPrivilege[attrID])
+		want = max(want, uint8(srv.MatterDescribe().ReadPrivilege[attrID]))
 		return want
 	}
 	return privilegeView
@@ -1578,7 +1578,7 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 		if !isGlobalAttribute(attrID) && !attributeListed(srv, attrID) {
 			return privilegeView
 		}
-		want = max(want, srv.MatterDescribe().WritePrivilege[attrID])
+		want = max(want, uint8(srv.MatterDescribe().WritePrivilege[attrID]))
 		return want
 	}
 	return privilegeView
@@ -1616,7 +1616,7 @@ func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber
 		if !slices.Contains(srv.MatterDescribe().AcceptedCommands, cmdID) {
 			return min(want, privilegeOperate)
 		}
-		want = max(want, srv.MatterDescribe().InvokePrivilege[cmdID])
+		want = max(want, uint8(srv.MatterDescribe().InvokePrivilege[cmdID]))
 		return want
 	}
 	return min(want, privilegeOperate)
@@ -1764,7 +1764,7 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 		}
 		granted |= grantedBy(e.Privilege)
 	}
-	if granted.grants(requiredPrivilege) {
+	if granted.grants(contract.Privilege(requiredPrivilege)) {
 		return im.StatusSuccess
 	}
 	return im.StatusUnsupportedAccess
@@ -1845,7 +1845,7 @@ func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep 
 	if sawAdminister {
 		return im.StatusUnsupportedAccess
 	}
-	if granted.grants(requiredPrivilege) {
+	if granted.grants(contract.Privilege(requiredPrivilege)) {
 		return im.StatusSuccess
 	}
 	return im.StatusUnsupportedAccess
@@ -2031,8 +2031,8 @@ type privilegeSet uint8
 // Manage and Administer do not bring it (R2-P6-acl-0408; matter.js
 // packages/protocol/src/interaction/FabricAccessControl.ts:148-173,
 // #addGrantedPrivilege). An unknown value grants nothing.
-func grantedBy(p uint8) privilegeSet {
-	bit := func(q uint8) privilegeSet { return 1 << q }
+func grantedBy(p contract.Privilege) privilegeSet {
+	bit := func(q contract.Privilege) privilegeSet { return 1 << q }
 	switch p {
 	case contract.PrivilegeView:
 		return bit(contract.PrivilegeView)
@@ -2051,7 +2051,7 @@ func grantedBy(p uint8) privilegeSet {
 
 // grants reports whether the set holds the required privilege. A
 // requirement outside the five privileges is satisfied by nothing.
-func (s privilegeSet) grants(required uint8) bool {
+func (s privilegeSet) grants(required contract.Privilege) bool {
 	return required >= contract.PrivilegeView && required <= contract.PrivilegeAdminister && s&(1<<required) != 0
 }
 

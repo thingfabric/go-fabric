@@ -61,7 +61,7 @@ func (s gateSource) MatterClusterServers() []contract.ClusterServer { return s.s
 
 // gateDispatcher is a topology with endpoint 2 serving srvs, behind an ACL
 // that grants fabric 1's CASE subjects priv.
-func gateDispatcher(t *testing.T, priv uint8, srvs ...contract.ClusterServer) *TopologyDispatcher {
+func gateDispatcher(t *testing.T, priv contract.Privilege, srvs ...contract.ClusterServer) *TopologyDispatcher {
 	t.Helper()
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: srvs}}))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, priv, nil)}})

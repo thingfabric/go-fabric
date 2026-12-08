@@ -211,7 +211,7 @@ func TestAccessControlEnsureEntryRefusesAnInvalidEntry(t *testing.T) {
 	// Each privilege and each entry auth mode passes the check (Group with
 	// Administer, which a controller's write refuses, is left unpinned).
 	for _, m := range []contract.AuthMode{contract.AuthModePASE, contract.AuthModeCASE, contract.AuthModeGroup} {
-		for p := uint8(contract.PrivilegeView); p <= contract.PrivilegeAdminister; p++ {
+		for p := contract.PrivilegeView; p <= contract.PrivilegeAdminister; p++ {
 			if m == contract.AuthModeGroup && p == contract.PrivilegeAdminister {
 				continue
 			}

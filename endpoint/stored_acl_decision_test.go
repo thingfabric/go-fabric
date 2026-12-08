@@ -101,7 +101,7 @@ func storedACLDecisions(t *testing.T) string {
 // auxGroupEntry is an auxiliary Group entry of fabric 1 for group 7 on
 // endpoint ep, as groups.Manager.AuxiliaryACL lists one.
 func auxGroupEntry(priv store.Privilege, ep datatype.EndpointNumber) contract.ACLEntry {
-	return contract.ACLEntry{FabricIndex: 1, Privilege: uint8(priv), AuthMode: contract.AuthModeGroup, Subjects: []uint64{7}, Targets: []contract.ACLTarget{{Endpoint: &ep}}}
+	return contract.ACLEntry{FabricIndex: 1, Privilege: contract.Privilege(priv), AuthMode: contract.AuthModeGroup, Subjects: []uint64{7}, Targets: []contract.ACLTarget{{Endpoint: &ep}}}
 }
 
 // auxRows is an auxiliary source over fixed entries.

@@ -1779,8 +1779,8 @@ var opcredsDescription = contract.ClusterDescription{
 		opcredsCmdSignVidVerificationResponse, // 0x0E
 	},
 	Reportable:    []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex},
-	ReadPrivilege: map[datatype.AttributeID]uint8{opcredsAttrNOCs: contract.PrivilegeAdminister},
-	InvokePrivilege: map[datatype.CommandID]uint8{
+	ReadPrivilege: map[datatype.AttributeID]contract.Privilege{opcredsAttrNOCs: contract.PrivilegeAdminister},
+	InvokePrivilege: map[datatype.CommandID]contract.Privilege{
 		opcredsCmdAttestationRequest:          contract.PrivilegeAdminister,
 		opcredsCmdCertificateChainRequest:     contract.PrivilegeAdminister,
 		opcredsCmdCSRRequest:                  contract.PrivilegeAdminister,

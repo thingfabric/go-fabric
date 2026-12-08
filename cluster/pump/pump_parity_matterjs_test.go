@@ -69,7 +69,7 @@ func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, datatype.AttributeID(a.ID)) {
 			t.Errorf("%s access %q disagrees with the server's writable set", a.Name, a.Access)
 		}
-		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || max(uint8(contract.PrivilegeOperate), srv.MatterDescribe().WritePrivilege[datatype.AttributeID(a.ID)]) != 4) {
+		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || max(contract.PrivilegeOperate, srv.MatterDescribe().WritePrivilege[datatype.AttributeID(a.ID)]) != 4) {
 			t.Errorf("%s access %q: the server asks for Manage", a.Name, a.Access)
 		}
 	}
