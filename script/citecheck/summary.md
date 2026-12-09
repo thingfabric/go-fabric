@@ -11,8 +11,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3503 |
 | Resolved: unique suffix | 248 |
 | Resolved: unique basename | 8246 |
-| Checked at their own `at <sha>`, the pin | 2369 |
-| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3141 |
+| Checked at their own `at <sha>`, the pin | 2370 |
+| **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3140 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 666 |
 | Drift-checked (the sentence names a name the file contains) | 5414 |
 | Hard-checked only | 6583 |
@@ -30,21 +30,21 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | `9892fa39` | 2 | 0 |
 | `b25ed960` | 662 | 12 |
 | `d87d1de4` | 2 | 0 |
-| `db021da0` | 2358 | 175 |
+| `db021da0` | 2357 | 174 |
 | `e812bd07` | 1 | 0 |
 
 ## Counted, not ratcheted
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2754 |
-| … whose sentence names another matter.js commit | 607 |
+| A .ts file named without a line part | 2755 |
+| … whose sentence names another matter.js commit | 606 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 622 |
-| … checked at another matter.js commit | 314 |
+| … checked at another matter.js commit | 313 |
 | … with a hard error at the commit it was checked at | 3 |
 | A bare line part after a .ts citation or after no file (not checked) | 3215 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1878 |
-| … naming a commit that is no matter.js commit | 939 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1879 |
+| … naming a commit that is no matter.js commit | 940 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
 | chip commit | chip citations |

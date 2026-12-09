@@ -326,7 +326,7 @@ type GeneralDiagnosticsConfig struct {
 	// RebootCount is the RebootCount attribute: the boots the host
 	// counted, this one included (the node counts them in its store).
 	// Zero, a host that keeps no count, is what matter.js starts an unset
-	// RebootCount at (GeneralDiagnosticsServer.ts:159-163 at db021da0).
+	// RebootCount at (GeneralDiagnosticsServer.ts:159-163 at db91886c).
 	RebootCount uint16
 	// OperationalTime is the operational time earlier process lifetimes
 	// accumulated, at full resolution, so a node restarting more often
@@ -608,7 +608,7 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 	case gendiagAttrTestEventTriggersEnabled:
 		// True exactly when a non-zero enable key is configured:
 		// matter.js GeneralDiagnosticsServer.ts initialize derives the
-		// attribute from deviceTestEnableKey (:143-157 at db021da0, Core
+		// attribute from deviceTestEnableKey (:143-157 at db91886c, Core
 		// §11.12.6.9).
 		return g.testEnableKey != nil, true
 
