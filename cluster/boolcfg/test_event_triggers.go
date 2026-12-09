@@ -27,9 +27,10 @@ var _ contract.TestEventTriggerHandler = (*Server)(nil)
 // (BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32 at 6170af84).
 // SensorTrigger raises every enabled alarm ([Server.SetAllEnabledAlarmsActive]),
 // SensorUntrigger clears the active and the suppressed alarms
-// ([Server.ClearAllAlarms]), as connectedhomeip's all-clusters app does
+// ([Server.ClearAllAlarms]), as connectedhomeip's all-clusters app does —
+// the app on its endpoint 1, the server on its own
 // (examples/all-clusters-app/all-clusters-common/src/boolcfg-stub.cpp:
-// 27-49); the app ignores the result of either call and reports the
+// 27-49, endpoint 1 at :35 and :40); the app ignores the result of either call and reports the
 // trigger handled, and so does the server. Any other trigger is not its
 // ([contract.ErrUnknownTestEventTrigger]).
 func (s *Server) HandleTestEventTrigger(_ context.Context, trigger uint64) error {
