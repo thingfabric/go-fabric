@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -542,5 +543,63 @@ func TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// sealedSQLite is a SQLite store under a sealer, as a host opens it with
+// store.NewSealed.
+func sealedSQLite(t *testing.T) restartStore {
+	t.Helper()
+	db, err := mstore.OpenSQLite(filepath.Join(t.TempDir(), "matter.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := mstore.Apply(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := mstore.NewAESGCMSealer(bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := mstore.NewSealed(context.Background(), db, sealer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore is review W2
+// B1 on the server: with a host keystore the identity's key is empty, and
+// under a sealer the fail-safe's end after an UpdateNOC rolls the row back
+// — it does not stay pending — and the node starts again afterwards.
+func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := sealedSQLite(t)
+	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+	cfg := core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks}
+	oc, err := core.NewOperationalCredentials(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
+	commitForTest(t, oc)
+	oldNOC := nocPublicKey(ctx, t, st, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+		t.Fatalf("UpdateNOC = %+v, %v", resp, err)
+	}
+	oc.OnFailSafeExpiry(ctx, idx)
+	f, err := st.GetFabric(ctx, idx)
+	if err != nil || f.Pending != mstore.FabricCommitted {
+		t.Fatalf("after the fail-safe's end the row is %+v, %v; want it committed again", f, err)
+	}
+	if !bytes.Equal(nocPublicKey(ctx, t, st, idx), oldNOC) || !signsWith(t, ks.Signer(idx), oldNOC) {
+		t.Fatal("the rollback did not bring the replaced NOC and key back")
+	}
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, false), Keystore: ks}); err != nil {
+		t.Fatalf("the node does not start after the rollback: %v", err)
 	}
 }
