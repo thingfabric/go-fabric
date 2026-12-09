@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11407,
+  "entry_points": 11422,
   "initializers": 392,
   "entry_packages": [
     ".",
@@ -315,9 +315,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27737,
-    "reachable": 21366,
-    "whitelisted": 6352,
+    "total_exported": 27756,
+    "reachable": 21371,
+    "whitelisted": 6366,
     "unreachable": 19
   },
   "by_package": [
@@ -21506,6 +21506,13 @@
     },
     {
       "package": "controller",
+      "identifier": "OTAAvailableUpdate",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "controller/facade_types.go",
+      "line": 176
+    },
+    {
+      "package": "controller",
       "identifier": "OTACheckPolicy",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
@@ -21558,7 +21565,7 @@
       "identifier": "OTAUpdateEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 176
+      "line": 179
     },
     {
       "package": "controller",
@@ -26662,6 +26669,97 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/announcements_close_internal_test.go",
       "line": 15
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesCompletionAndDeletionDropSilently",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 280
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesEmptyCheckRespectsScope",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 444
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesEmptyCheckWithdraws",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 230
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesGetterRace",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 409
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesListedAndSaved",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 189
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesLoadFailureSavesNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 378
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesNodeAtTheVersionDuringTheCheck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 484
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesOlderSnapshotNeverOverwritesANewer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 573
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesOtherProductUntouched",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 530
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesSaveFailureRetriedByTheNextOperation",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 553
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesSurviveARestart",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 332
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesVersionReachedWithdraws",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 255
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestAvailableUpdatesWithoutStoreInMemory",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/available_test.go",
+      "line": 395
     },
     {
       "package": "controller/internal/updates",
