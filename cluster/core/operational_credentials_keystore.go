@@ -272,7 +272,7 @@ func csrPublicKey(csr []byte) ([]byte, error) {
 	}
 	pub, ok := req.PublicKey.(*ecdsa.PublicKey)
 	if !ok || pub.Curve != elliptic.P256() {
-		return nil, errors.New("the CSR's key is not a P-256 ECDSA key")
+		return nil, errors.New("core: the CSR's key is not a P-256 ECDSA key")
 	}
 	return pub.Bytes()
 }
