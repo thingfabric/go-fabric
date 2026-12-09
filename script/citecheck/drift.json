@@ -2634,7 +2634,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 582,
+    "line": 593,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "identifier": "CanConsent",
@@ -3072,16 +3072,6 @@
     "occurrences": 4
   },
   {
-    "file": "node/node.go",
-    "line": 1989,
-    "citation": "GeneralDiagnosticsServer.ts:527",
-    "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
-    "at": "db021da0",
-    "identifier": "NetworkInterfaces",
-    "nearest": 506,
-    "occurrences": 0
-  },
-  {
     "file": "node/node_test.go",
     "line": 823,
     "citation": "GeneralDiagnosticsServer.ts:527",
@@ -3117,6 +3107,16 @@
     "identifier": "deleteResumptionRecordsForFabric",
     "nearest": 583,
     "occurrences": 2
+  },
+  {
+    "file": "node/root.go",
+    "line": 746,
+    "citation": "GeneralDiagnosticsServer.ts:527",
+    "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
+    "at": "db021da0",
+    "identifier": "NetworkInterfaces",
+    "nearest": 506,
+    "occurrences": 0
   },
   {
     "file": "node/security.go",

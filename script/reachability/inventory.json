@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11378,
+  "entry_points": 11383,
   "initializers": 388,
   "entry_packages": [
     ".",
@@ -311,9 +311,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27635,
-    "reachable": 21269,
-    "whitelisted": 6347,
+    "total_exported": 27734,
+    "reachable": 21367,
+    "whitelisted": 6348,
     "unreachable": 19
   },
   "by_package": [
@@ -13336,7 +13336,7 @@
       "identifier": "TestActionsMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 276
+      "line": 275
     },
     {
       "package": "cluster/core",
@@ -13518,7 +13518,7 @@
       "identifier": "TestEcosystemInformationMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 255
+      "line": 254
     },
     {
       "package": "cluster/core",
@@ -13651,14 +13651,14 @@
       "identifier": "TestGeneralCommissioningMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 187
+      "line": 186
     },
     {
       "package": "cluster/core",
       "identifier": "TestGeneralDiagnosticsFaultsAbsentWithoutPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_faults_parity_matterjs_test.go",
-      "line": 295
+      "line": 294
     },
     {
       "package": "cluster/core",
@@ -13672,14 +13672,14 @@
       "identifier": "TestGeneralDiagnosticsFaultsHostCallbacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_faults_parity_matterjs_test.go",
-      "line": 330
+      "line": 326
     },
     {
       "package": "cluster/core",
       "identifier": "TestGeneralDiagnosticsFaultsParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_faults_parity_matterjs_test.go",
-      "line": 194
+      "line": 193
     },
     {
       "package": "cluster/core",
@@ -13693,21 +13693,21 @@
       "identifier": "TestGeneralDiagnosticsNetworkInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_network_interfaces_parity_matterjs_test.go",
-      "line": 76
+      "line": 84
     },
     {
       "package": "cluster/core",
       "identifier": "TestGeneralDiagnosticsNetworkInterfacesSelection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_network_interfaces_parity_matterjs_test.go",
-      "line": 158
+      "line": 165
     },
     {
       "package": "cluster/core",
       "identifier": "TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_network_interfaces_parity_matterjs_test.go",
-      "line": 265
+      "line": 272
     },
     {
       "package": "cluster/core",
@@ -14134,7 +14134,7 @@
       "identifier": "TestOTARequestorMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 229
+      "line": 228
     },
     {
       "package": "cluster/core",
@@ -14603,7 +14603,7 @@
       "identifier": "TestPowerSourceConfigurationMatchesTheGeneratedDefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 246
+      "line": 245
     },
     {
       "package": "cluster/core",
@@ -14708,7 +14708,7 @@
       "identifier": "TestSmallSystemServersMatchTheGeneratedDefinitions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/spec_parity_matterjs_test.go",
-      "line": 200
+      "line": 199
     },
     {
       "package": "cluster/core",
@@ -28589,7 +28589,7 @@
       "identifier": "TestEveryKitServerHasItsHostDecided",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 376
+      "line": 378
     },
     {
       "package": "device",
@@ -28680,7 +28680,7 @@
       "identifier": "TestHostIsTheKitServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 411
+      "line": 413
     },
     {
       "package": "device",
@@ -31270,7 +31270,7 @@
       "identifier": "TestBoolCfgTestEventTriggers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_triggers_test.go",
-      "line": 22
+      "line": 28
     },
     {
       "package": "examples/reference-bridge",
@@ -31299,13 +31299,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_test.go",
       "line": 429
-    },
-    {
-      "package": "examples/reference-bridge",
-      "identifier": "TestCameraKeepsAStateItCannotRead",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "examples/reference-bridge/camera_test.go",
-      "line": 196
     },
     {
       "package": "examples/reference-bridge",
@@ -31368,28 +31361,28 @@
       "identifier": "TestCameraSimAppPipeRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1073
+      "line": 1087
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAudioAndSnapshotStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 198
+      "line": 197
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimChime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1046
+      "line": 1060
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimDigitalPTZ",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 837
+      "line": 851
     },
     {
       "package": "examples/reference-bridge",
@@ -31403,35 +31396,35 @@
       "identifier": "TestCameraSimMechanicalPTZ",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 787
+      "line": 801
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimMotionTransport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 659
+      "line": 671
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimMotionTransportAugmentation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 722
+      "line": 735
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimPushEventsKeepTheirOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1138
+      "line": 1153
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimPushTransportLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 553
+      "line": 564
     },
     {
       "package": "examples/reference-bridge",
@@ -31452,56 +31445,49 @@
       "identifier": "TestCameraSimStaleRecordingEndLeavesTheNewRecording",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1108
+      "line": 1122
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimVideoStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 135
+      "line": 134
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 291
+      "line": 288
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCReOffer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 419
+      "line": 416
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCSessionBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 367
+      "line": 364
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimZoneTriggers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 931
-    },
-    {
-      "package": "examples/reference-bridge",
-      "identifier": "TestCameraStateSurvivesARestart",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "examples/reference-bridge/camera_test.go",
-      "line": 45
+      "line": 945
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraVideoStreamCompatibility",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_test.go",
-      "line": 71
+      "line": 40
     },
     {
       "package": "examples/reference-bridge",
@@ -31669,7 +31655,7 @@
       "identifier": "TestEveryTriggerAtEveryLevelAnswersWithoutPanic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/trigger_sweep_test.go",
-      "line": 139
+      "line": 137
     },
     {
       "package": "examples/reference-bridge",
@@ -31704,7 +31690,7 @@
       "identifier": "TestFleetWireShapes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/wire_shape_test.go",
-      "line": 77
+      "line": 78
     },
     {
       "package": "examples/reference-bridge",
@@ -31872,7 +31858,7 @@
       "identifier": "TestMeterTestEventTriggers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_triggers_test.go",
-      "line": 42
+      "line": 64
     },
     {
       "package": "examples/reference-bridge",
@@ -32145,7 +32131,7 @@
       "identifier": "TestStateForecastEsaTakesNoPowerAdjustmentCapability",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/trigger_sweep_test.go",
-      "line": 211
+      "line": 209
     },
     {
       "package": "examples/reference-bridge",
@@ -32159,14 +32145,14 @@
       "identifier": "TestSweptTriggersAreEveryTriggerConstant",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/trigger_sweep_test.go",
-      "line": 163
+      "line": 161
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestTLSKeysMatchTheirCertificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_test.go",
-      "line": 100
+      "line": 69
     },
     {
       "package": "examples/reference-bridge",
@@ -32341,7 +32327,7 @@
       "identifier": "TestWithheldDevicesHandleNoTrigger",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/trigger_sweep_test.go",
-      "line": 236
+      "line": 234
     },
     {
       "package": "examples/reference-bridge",
@@ -37539,6 +37525,13 @@
     },
     {
       "package": "node",
+      "identifier": "RecordDiagnostic",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 142
+    },
+    {
+      "package": "node",
       "identifier": "RemoveFabricBindings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
@@ -38106,6 +38099,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestDGGEN23",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/test_event_triggers_internal_test.go",
+      "line": 129
+    },
+    {
+      "package": "node",
       "identifier": "TestDefaultAdvertiser",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/mdns_internal_test.go",
@@ -38253,6 +38253,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestNodeTestEventTriggersDispatch",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/test_event_triggers_internal_test.go",
+      "line": 44
+    },
+    {
+      "package": "node",
       "identifier": "TestOperationalConnectedEndsTheBroadcast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/mdns_internal_test.go",
@@ -38284,7 +38291,7 @@
       "identifier": "TestPersistedKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 105
+      "line": 104
     },
     {
       "package": "node",
@@ -38347,7 +38354,7 @@
       "identifier": "TestRestoreShortensStoredStrings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_shorten_internal_test.go",
-      "line": 27
+      "line": 30
     },
     {
       "package": "node",
@@ -38361,28 +38368,28 @@
       "identifier": "TestRingLogs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 157
+      "line": 156
     },
     {
       "package": "node",
       "identifier": "TestRingLogsCarryNoPeerDetail",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 181
+      "line": 180
     },
     {
       "package": "node",
       "identifier": "TestRingLogsServeTheAccessingFabricsOwnSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 213
+      "line": 212
     },
     {
       "package": "node",
       "identifier": "TestRuntimeHeapAndUnknownEthernet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/wiring_internal_test.go",
-      "line": 128
+      "line": 126
     },
     {
       "package": "node",
@@ -38459,7 +38466,7 @@
       "identifier": "TestShortenStoredLabels",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/nonvolatile_shorten_internal_test.go",
-      "line": 125
+      "line": 166
     },
     {
       "package": "node",
@@ -38522,7 +38529,7 @@
       "identifier": "TestUniqueIDRotationOnOffOn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 260
+      "line": 259
     },
     {
       "package": "node",
