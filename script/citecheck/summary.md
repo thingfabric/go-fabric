@@ -43,8 +43,8 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | … checked at another matter.js commit | 313 |
 | … with a hard error at the commit it was checked at | 3 |
 | A bare line part after a .ts citation or after no file (not checked) | 3214 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1891 |
-| … naming a commit that is no matter.js commit | 951 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1892 |
+| … naming a commit that is no matter.js commit | 952 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
 | chip commit | chip citations |
