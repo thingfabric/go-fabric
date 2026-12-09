@@ -71,6 +71,21 @@ type SessionDescriptorResolver interface {
 	DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool)
 }
 
+// DescriptorResolutionReporter is the capability of a
+// [SessionDescriptorResolver] that carries DescriptorFor unconditionally
+// to say whether it can answer: [OperationalSessionLookup] reports whether
+// [OperationalSessionLookup.WithDescriptorResolver] supplied its closure.
+// [Bridge.Start] refuses a lookup that reports false
+// ([ErrSessionDescriptorResolverMissing]). A resolver without it is taken
+// at its word; a wrapper of an OperationalSessionLookup forwards it, or an
+// unwired adapter behind it passes Start and refuses every request as
+// from no one — fail-closed, but at run time instead of at Start.
+type DescriptorResolutionReporter interface {
+	DescriptorResolutionWired() bool
+}
+
+var _ DescriptorResolutionReporter = (*OperationalSessionLookup)(nil)
+
 // WithDescriptorResolver wires the DescriptorFor side of the adapter,
 // which [Bridge.Start] requires ([ErrSessionDescriptorResolverMissing]).
 // Pass a closure that answers a known session's [SessionDescriptor] from
@@ -84,8 +99,9 @@ func (l *OperationalSessionLookup) WithDescriptorResolver(descriptorFor func(ses
 	return l
 }
 
-// DescriptorResolutionWired reports whether a descriptor-resolver closure
-// was supplied ([OperationalSessionLookup.WithDescriptorResolver]).
+// DescriptorResolutionWired implements [DescriptorResolutionReporter]: it
+// reports whether a descriptor-resolver closure was supplied
+// ([OperationalSessionLookup.WithDescriptorResolver]).
 //
 // Implementing [SessionDescriptorResolver] is not the same as being able
 // to resolve: this adapter carries the method unconditionally, so a type
@@ -117,7 +133,7 @@ func descriptorResolutionWired(sessions SessionLookup) bool {
 	if _, ok := sessions.(SessionDescriptorResolver); !ok {
 		return false
 	}
-	if r, reports := sessions.(interface{ DescriptorResolutionWired() bool }); reports {
+	if r, reports := sessions.(DescriptorResolutionReporter); reports {
 		return r.DescriptorResolutionWired()
 	}
 	return true

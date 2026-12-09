@@ -1075,8 +1075,11 @@ type ConfigurationVersions struct {
 // requestDispatcher is the dispatcher of one request: one materialisation
 // per endpoint, so the ACL verdict, the privilege checks and the answer come
 // from the same cluster servers, and none outlives the request (review E17,
-// finding 138; endpoint.TopologyDispatcher.ForRequest). nil when the bridge
-// has no dispatcher.
+// finding 138; endpoint.TopologyDispatcher.ForRequest). A subscription's
+// priming report (handleSubscribeRequest, establishFormerSubscription) and
+// each later report pass (reportSubscription, reportEventsWith,
+// reportSubscriptionFlush) are a request each. nil when the bridge has no
+// dispatcher.
 func (b *Bridge) requestDispatcher() im.Dispatcher {
 	dispatcher := b.Dispatcher()
 	if td, ok := dispatcher.(*endpoint.TopologyDispatcher); ok {

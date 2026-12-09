@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -359,10 +360,8 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 		// An accepted command has an implementation: matter.js lists the
 		// implemented commands only (ValidatedElements.ts:341-343,
 		// ServerBehaviorBacking.ts:122-135 at db021da0). Checked where the
-		// server can say so ([specserver.Server.Handles]).
-		if h, ok := srv.(interface {
-			Handles(cmdID datatype.CommandID) bool
-		}); ok {
+		// server can say so ([specserver.CommandImplementationReporter]).
+		if h, ok := srv.(specserver.CommandImplementationReporter); ok {
 			for _, id := range accepted {
 				if !h.Handles(id) {
 					tb.Errorf("%s: accepted command 0x%02X has no handler", def.Name, id)
