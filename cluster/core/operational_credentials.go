@@ -1054,6 +1054,14 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 			return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: read fabric %d: %w", accessing, err)
 		}
 	}
+	// No row is committed whose fabric has no key to sign with: the
+	// keystore must hold one for the fail-safe's fabric — its activated
+	// pending key — before the store commits anything, as connectedhomeip
+	// refuses the commit of pending fabric data without an operational
+	// key (FabricTable.cpp:1905-1912 at 6170af84; review W2 B5).
+	if idx != 0 && !o.keystore.Has(context.WithoutCancel(ctx), idx) {
+		return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", idx, contract.ErrKeystoreFabric)
+	}
 	for _, i := range commit {
 		if err := o.store.CommitFabric(ctx, i); err != nil {
 			return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", i, err)

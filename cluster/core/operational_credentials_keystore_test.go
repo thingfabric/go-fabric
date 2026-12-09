@@ -681,3 +681,28 @@ func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 		})
 	}
 }
+
+// TestOpcredsKeystore_NoCommitWithoutAKey is review W2 B5 (i): a keystore
+// that holds no key for the fail-safe's fabric fails CommissioningComplete
+// before the store commits the row (FabricTable.cpp:1905-1912 at
+// 6170af84): the row stays pending for the fail-safe's end.
+func TestOpcredsKeystore_NoCommitWithoutAKey(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := memstore.New()
+	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, oc)
+	ks.RevertPending(ctx) // the keystore lost the key
+	var commitErr error
+	oc.CommitFailSafe(ctx, func(commit func(context.Context) error) { commitErr = commit(ctx) })
+	if !errors.Is(commitErr, contract.ErrKeystoreFabric) {
+		t.Fatalf("the commit without a key = %v, want ErrKeystoreFabric", commitErr)
+	}
+	if f, err := st.GetFabric(ctx, idx); err != nil || f.Pending != mstore.FabricPendingAdd {
+		t.Fatalf("the row after the refused commit = %+v, %v; want it still pending", f, err)
+	}
+}
