@@ -1353,7 +1353,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 718,
+    "line": 764,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",
