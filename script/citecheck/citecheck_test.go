@@ -197,7 +197,9 @@ import (
 // E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
-const citecheckDriftRatchet = 399
+// The D9 fix round drops opcreds' free-standing ConstraintError paragraph,
+// and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
+const citecheckDriftRatchet = 398
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

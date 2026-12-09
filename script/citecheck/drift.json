@@ -1250,7 +1250,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1041,
+    "line": 1033,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1331,15 +1331,6 @@
     "identifier": "UpdateNOC",
     "nearest": 583,
     "occurrences": 1
-  },
-  {
-    "file": "cluster/core/operational_credentials.go",
-    "line": 474,
-    "citation": "OperationalCredentialsServer.ts:247-252",
-    "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
-    "identifier": "addNoc",
-    "nearest": 273,
-    "occurrences": 4
   },
   {
     "file": "cluster/core/operational_credentials_nocvalidation_test.go",
@@ -1427,7 +1418,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 884,
+    "line": 880,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1805,7 +1796,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1680,
+    "line": 1684,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
