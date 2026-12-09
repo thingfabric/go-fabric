@@ -86,7 +86,8 @@ type clusterAttribute struct {
 //     earlier start would contradict: FixedLabel's LabelList, a
 //     PowerSource's Order, PowerSourceConfiguration's Sources,
 //     PowerTopology's ActiveEndpoints, and the launchers' declared
-//     AcceptHeader, SupportedStreamingProtocols and CatalogList.
+//     AcceptHeader, SupportedStreamingProtocols and CatalogList (see
+//     notes/parity/by_design.md BD-Matter-NonVolatile-ConfigurationOverStore).
 var keptElsewhere = map[clusterAttribute]bool{
 	{basicdef.ClusterID, basicdef.AttrNodeLabel}:                                       true,
 	{basicdef.ClusterID, basicdef.AttrLocation}:                                        true,
