@@ -3129,7 +3129,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1256,
+    "line": 1285,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3565,7 +3565,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 322,
+    "line": 323,
     "citation": "FabricManager.ts:178-179",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "#nextFabricIndex",
@@ -3574,7 +3574,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 1116,
+    "line": 1117,
     "citation": "FabricManager.ts:262-271",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "clearAll",
