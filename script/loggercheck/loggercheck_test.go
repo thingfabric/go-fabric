@@ -297,9 +297,8 @@ func visit(pkgs []*packages.Package, root string, each func(p *packages.Package,
 // itself builds one without a logger (a default the caller completes,
 // such as thermo.DefaultThermostatConfig): a call of any other function
 // yields a configuration the function completed.
-func scan(pkgs []*packages.Package, root string) (map[string]int, []string) {
-	found := map[string]int{}
-	var where []string
+func scan(pkgs []*packages.Package, root string) (found map[string]int, where []string) {
+	found = map[string]int{}
 	flag := func(p *packages.Package, rel string, fn *ast.FuncDecl, n ast.Node, what string) {
 		key := rel + ": " + funcName(fn)
 		found[key]++
