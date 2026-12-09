@@ -466,6 +466,7 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W5-e | PR + Host-Issues | — | **Owner 2026-12-09 (Wizard)**: Entwurfs-PR und Host-Issues nach grünen Guards und Fable-Read | — | — |
 | W5-f | Status des matter.js-Testfalls `ConfigurationVersionTest.ts` im testparity-Register (D10b) | `partial` / `ported` | `ported` (`register.json:3598`, Ratsche 185/1003) | letzter fehlender Fall portiert; `partial` ohne missing lehnt das Register ab | gering |
 | W5-g | Ort der ADR-Amendments 2026-12-09 (D10a/D10b) | am Satz / am Dateiende | eigener Abschnitt am Dateiende; 0018 trägt zwei (K8, Entscheidung 4) | Form der Amendments vom 2026-12-07 | gering |
+| W5-h | Fable-Gegenread D10b (`fact-pr-d-w5.md` §Gegenread): M1, M2, L3, L4 | — | umgesetzt (ADR 0038 „Than connectedhomeip" ohne die falsche CSR-Aussage; Dateinamen an nackten Zeilenzitaten in ADR 0018 und by_design; Schluss in der Register-Zeile gekennzeichnet). L1/L2 (`at db91886c` anhängen) nicht umgesetzt | Repo-Konvention: Zitate am Pin tragen kein Etikett, nur fremde Pins (`citecheckOffPinRatchet`, Lehre #729) | fünf Kommentare |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 

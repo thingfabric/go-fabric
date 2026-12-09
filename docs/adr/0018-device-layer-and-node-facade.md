@@ -298,13 +298,15 @@ state change. matter.js references are at `db91886c`.
   (`:100-102`); `$Changed` fires only on a real change
   (`packages/node/src/behavior/state/managed/Datasource.ts:1692-1697`).
   That its state lives in the endpoint's behavior, one server per device,
-  is inferred from the state class (`:129-132`), not a sentence of
+  is inferred from the state class
+  (`BridgedDeviceBasicInformationServer.ts:129-132`), not a sentence of
   matter.js. The cluster servers of a request are materialised once per
   request and do not outlive it (`endpoint.TopologyDispatcher.ForRequest`).
 - **Only what the host states.** The server serves VendorName, VendorID,
   ProductName, ProductID, ProductLabel and SerialNumber only when the
   host states them. matter.js's bridged server backfills `uniqueId` alone
-  (`:39-43`) and defaults `reachable` to true (`:129-132`);
+  (`BridgedDeviceBasicInformationServer.ts:39-43`) and defaults `reachable`
+  to true (`BridgedDeviceBasicInformationServer.ts:129-132`);
   `validateBasicInfoAttributes` sets nothing and throws for a VendorID of
   0 or above 0xFFF4 and a ProductID of 0
   (`basic-information-validators.ts:29-57`, `:32-36`, `:38-40`) — so the

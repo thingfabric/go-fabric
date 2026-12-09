@@ -355,3 +355,86 @@ Ende), `ACS.ts` nur ab `:134` (revokeCommissioning), `Fabric.ts` und `SessionMan
 | Pin-Zitate | `cluster/core/operational_credentials.go:320-322`, `…_test.go:390-391`, `…_parity_test.go:813-817`, `…_expiry_race_test.go:151-153` | Zeilen + Etikett | §9-Tabelle |
 | Pin-Zitate AdmComm | `administrator_commissioning.go:70`, `:81`, `:226-227` | Etikett; `:223-227` Wortlaut | §9 |
 | `bootid` | `by_design.md` | erledigt | §11 |
+
+## Gegenread D10b (2026-12-09)
+
+Go `12f2bc7f3`, matter.js `db91886cbe`, connectedhomeip `6170af8461b` (alle drei `git rev-parse` gemessen). Gelesen:
+jede Stelle am HEAD gegen diese Notiz, die zitierten Zeilen am Pin mit `sed -n` erneut gelesen. Nichts ausgeführt.
+**Ergebnis: Freigabe mit Auflage** — ein Befund medium (M1) und ein medium der Zitatform (M2), sonst low.
+
+### Befunde
+
+- **M1 (medium) — `docs/adr/0038-operational-keystore-port.md`, Abschnitt „Better than …", Zeile „Than
+  connectedhomeip": „`New` returns key and CSR in one call"** steht als Unterschied zu chip da und ist an beiden
+  Enden falsch: Go `New` gibt nur die CSR zurück (`contract/keystore.go:57`, `(csr []byte, err error)`), und chips
+  `NewOpKeypairForFabric` zieht das Paar und schreibt die CSR ebenfalls in einem Aufruf (`OK.h:59-60`, Signatur
+  `:80`). Steht nicht in dieser Notiz. Korrigiert: „**Than connectedhomeip:** the same lifecycle, but the fabric
+  index stays matter.js's (bound at `Activate`), and the signing surface is Go's `crypto.Signer`, which HSM and KMS
+  libraries already implement."
+- **M2 (medium, Zitatform) — `docs/adr/0018-*.md` Amendment, zweiter und dritter Punkt:** die nackten `(:129-132)`
+  („inferred from the state class") und `(:39-43)`, `(:129-132)` („backfills `uniqueId` alone") stehen hinter
+  `packages/node/src/behavior/state/managed/Datasource.ts:1692-1697` und lesen sich als Datasource-Zeilen; gemeint
+  und am Pin richtig ist `BridgedDeviceBasicInformationServer.ts`. Korrigiert: Dateiname an beiden Stellen
+  ausschreiben (`BridgedDeviceBasicInformationServer.ts:129-132`; `BridgedDeviceBasicInformationServer.ts:39-43`,
+  `:129-132`). Wie `script/citecheck` die Stellen bindet: nicht gemessen.
+- **L1 (low) — Pin-Etikett entfernt statt gehoben:** `cluster/core/administrator_commissioning.go:70`, `:81`,
+  `:223-227` und `cluster/core/operational_credentials.go:318-321` trugen `at db021da0`; der Diff streicht das
+  Etikett, §9 verlangte es auf `db91886c`. Zeilen und Sätze halten am Pin (unten). Korrigiert: je `at db91886c`
+  anhängen, wie die übrigen Zitate derselben Dateien (z. B. `administrator_commissioning.go:237`,
+  `operational_credentials.go:838`).
+- **L2 (low) — `cluster/core/general_commissioning.go:~775`:** `GeneralCommissioningServer.ts:90-95, :101-107`
+  ohne Etikett (chip daneben hat `at 6170af84`). Zeilen halten am Pin. Korrigiert: `… :101-107 at db91886c`.
+- **L3 (low) — `by_design.md:252` (Register-Zeile):** „no seam stands between the fabric and its key" steht ohne
+  Kennzeichnung; der Eintrag `:10354` und ADR 0038 kennzeichnen es als Schluss. Korrigiert: „… (`:161`); that no
+  seam stands between the fabric and its key is inferred (presence: `sign`)".
+- **L4 (low, Zitatform) — `by_design.md:5246` (zurückgezogen):** das letzte `(:22-23)` („leaves to the host")
+  folgt auf `ConfigurationVersionTest.ts:110-125` und Go-Dateien. Korrigiert:
+  `BridgedDeviceBasicInformationServer.ts:22-23`. Gleiche Form in `:7736`: `:99`, `:100`, `:101-102`, `:103-105`
+  stehen vor dem Dateinamen `OperationalBase.ts:99-106` — inhaltlich richtig, Datei vorziehen.
+
+### Hält (am Pin nachgelesen)
+
+- `by_design.md:10354` Eintrag: `Fabric.ts:75`, `:161`, `:163`, `:172`, `:355-357`, `:546-548`;
+  `FabricManager.ts:216-228`; `FC.ts:61`, `:185`, `:186-187`, `:259`; `OK.h:28-249`, `:62-63`, `:65`, `:67`,
+  `:75-76`, `:87-88`, `:97-98`, `:105-109`, `:114-115`, `:179-180`, `:184-186`; `FT.cpp:1563`, `:1604-1608`,
+  `:1617`, `:1618`, `:2064-2071` (`:2066`, `:2068`); `PS.cpp:204`, `:205-209`, `:244`, `:262`, `:297-303`
+  (`:301`); `OCC.cpp:359-376`; Test `:139-306`, `TestEphemeralKeys` `:308`, `TestMigrationKeys` `:330`. „No seam"
+  als Schluss gekennzeichnet; beide [U] („no earlier guard … not read", „when in the AddNOC flow was not read")
+  stehen als unverified. Nichts überdehnt.
+- `:4630` (B7): keine neue Referenzaussage, Verweis auf den Eintrag. `:1436`: reiner Go-Satz.
+- `:1075`, `:5246` (zurückgezogen): `BDBI.ts:22-23`, `:39-43`, `:58-59`, `:65-70`; `val.ts:29-57`;
+  `ValidatedElements.ts:252`, `:269-274`. Beide Apple-Sätze als unverified gekennzeichnet.
+- `:9691`: `ElectricalEnergyMeasurementServer.ts:44-62` (emit ohne Vergleich `:54-62`),
+  `ElectricalEnergyMeasurementCluster.cpp:442-469` (`kMustReport` `:450`, `:459`), Go `subscribe.go:3477-3502`
+  (Kommentar ab `:3477`, nächste Funktion `:3503`).
+- `:5213`, `:197` (K5): `DLS.ts:153-164`, `:245-250`, `:1574-1578`, Marker-Text = `:1577-1578`;
+  `LockAuth.ts:129-278` ist `class Store` (`:129` bis `}` `:278`). Die in §8 offenen chip-Zeilen von `:197` jetzt
+  gelesen: `Server.h:295-300` (Default-Keystore über `persistentStorageDelegate`), `PS.cpp:83`
+  (`SyncSetKeyValue(…FabricOpKey…)`, `:82-83`) — halten.
+- `:7736`: `OperationalBase.ts:99-106` mit den Einzelzeilen; `CertificateAuthority.ts:233`, `:263`, `:304`;
+  `asn.ts:18-22`; „names no reason" steht; chip-Policy als unverified.
+- `:10346`: `ControllerCommissioner.ts:720-722`; `DeviceAttestationValidator.ts:225-230`, `:359-366`;
+  `ControllerCommissioningFlow.ts:126-127` (stand nicht in §8, jetzt gelesen: optionales Feld „Looked up from
+  environment"); `DclCertificateService.ts:433-435`; `CHIPDeviceController.cpp:502-512`, `:502-505`, `:506-511`;
+  `DeviceAttestationVerifier.cpp:30-86`, `:210-217`. Wortlaut = der korrigierte aus §8.
+- ADR 0038 Context, Decision 1 und 4, Alternatives: decken sich mit §1/§2; Fehlerzuordnung `:75-76`, `:114-115`,
+  `:97-98` in der genannten Reihenfolge richtig; `Crypto::OperationalKeystore` (`OK.h:25-28` Namespace).
+- ADR 0018 (bis auf M2): `BDBI.ts:37`, `:100-102`, `:22-23`, `:65-70`, `:79-88`, `:93-95`; `DS.ts:1692-1697`;
+  `BasicInformationServer.ts:144-146`, `:157-159`, `:161-169`; Schluss „one server per device" gekennzeichnet;
+  keine Aussage über Gruppierungsschlüssel in matter.js.
+- ADR 0020, 0026, 0029: Wortlaut und Zeilen wie §8 (`Fabric.ts:158-163`, `:172`; `DS.ts:337-339`, `:746-749`,
+  `:1662-1667`; `IcdManagementServer.ts:777-792`, `:790-791`); „protects none" als Schluss gekennzeichnet.
+- `matter_behaviour_findings_closed.md:1279ff` (K7): `GCS.ts:40-43`, `:45-48`;
+  `GeneralCommissioningCluster.cpp:186-187`. Der Zusatz „`:39-41` and `:44-46` are lines at `862ad75f`" stand
+  nicht in §7; gemessen (`git show 862ad75f:…GeneralCommissioningServer.ts`, `:39-46`) — hält.
+- Go-Kommentare (Inhalt): `ACS.ts:46`, `:92-97`, `:58-59`, `:115-127`; `…element.ts:23`, `:43`, `:55`;
+  `OCS.ts:144-147`, `:241-246`; `FC.ts:180-189`; `SessionManager.ts:627-652`; `bridge/subscribe.go:3403`
+  (`OccupancySensingServer.ts:67-74`, `:88-90 at db021da0`, an `db021da0` und am Pin gleich), `:3486`;
+  `store/doorlock.go:19` (`:1574-1578`).
+- `docs/guides/persistence.md`, `docs/security.md`: die Keystore-Sätze des Diffs behaupten nichts über matter.js
+  oder chip.
+- Nebenpunkt `store/icd_cipher.go:26` `IcdManagementServer.ts:787-791 at db91886c`: richtig am Pin — `:788`
+  `export class State`, `:790` `@field(listOf(IcdKeyEntry), nonvolatile)`, `:791` `icdKeys`, `}` `:792`. Engerer
+  Bereich als §8 (`:777-792` schließt `IcdKeyEntry` ein), kein Widerspruch; nichts zu ändern.
+- Nachtrag zu §1 [U]: `OK.h:207-209` (aus `contract/keystore.go:30`) gelesen — „temporarily active … Otherwise, the
+  last committed private key is used" — hält.

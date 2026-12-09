@@ -104,8 +104,7 @@ committed key signs again (`:179-180`).
 - **Than matter.js:** a key the process cannot read becomes possible; in
   matter.js the key is a field of the fabric's persisted configuration.
 - **Than connectedhomeip:** the same lifecycle, but the fabric index stays
-  matter.js's (bound at `Activate`), `New` returns key and CSR in one call,
-  and the signing surface is Go's `crypto.Signer`, which HSM and KMS
+  matter.js's (bound at `Activate`), and the signing surface is Go's `crypto.Signer`, which HSM and KMS
   libraries already implement.
 - **Than before:** the node's last in-process key has its seam, and a host
   without a keystore sees no change.
