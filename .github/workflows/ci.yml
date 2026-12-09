@@ -132,6 +132,13 @@ jobs:
       # the test files' build graph as the toolchain sees it.
       - name: go vet
         run: make vet
+      # The ADR 0026 principles that are structural rules held as Go tests
+      # beside archcheck (principle 11): one status type (8), injected
+      # loggers (9), every Close takes a context (5), a public port's
+      # capability in its contract (E21). make race runs them too; this
+      # step names them.
+      - name: principles
+        run: make principles-check
 
   test:
     name: test (linux, race)
