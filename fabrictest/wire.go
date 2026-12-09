@@ -41,6 +41,16 @@ func run(ctx context.Context, p *Pair, fn func(ctx context.Context) error) error
 	return p.Controller.site.Run(ctx, fn)
 }
 
+// runFor is [run] for an fn with a result, returned as [runValue] returns
+// it.
+func runFor[T any](ctx context.Context, p *Pair, fn func(ctx context.Context) (T, error)) (T, error) {
+	if p == nil || (!p.Commissioned() && p.paseSession == nil) {
+		var zero T
+		return zero, ErrNotCommissioned
+	}
+	return runValue(ctx, p.Controller.site, fn)
+}
+
 // connect returns the controller's interaction with the pair's device
 // (internal/fabrictestseam.Pair.Connect),
 // opening a CASE session first when the peer holds none —
@@ -84,13 +94,9 @@ func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.Attri
 // ReadWith runs one read request — attribute and event paths, wildcards
 // and filters — and returns the whole report.
 func ReadWith(ctx context.Context, p *Pair, req client.ReadPaths) (*client.Report, error) {
-	var r *client.Report
-	err := run(ctx, p, func(ctx context.Context) error {
-		var err error
-		r, err = p.interaction.ReadWith(ctx, req)
-		return err
+	return runFor(ctx, p, func(ctx context.Context) (*client.Report, error) {
+		return p.interaction.ReadWith(ctx, req)
 	})
-	return r, err
 }
 
 // ReadCluster reads every attribute of one cluster of an endpoint and
@@ -195,13 +201,9 @@ func InvokeTimed(ctx context.Context, p *Pair, path client.CommandPath, fields s
 }
 
 func invoke(ctx context.Context, p *Pair, path client.CommandPath, fields spec.Encodable, opts client.InvokeOptions) (client.Result, error) {
-	var res client.Result
-	err := run(ctx, p, func(ctx context.Context) error {
-		var err error
-		res, err = p.interaction.Invoke(ctx, path, fields, opts)
-		return err
+	return runFor(ctx, p, func(ctx context.Context) (client.Result, error) {
+		return p.interaction.Invoke(ctx, path, fields, opts)
 	})
-	return res, err
 }
 
 // Subscribe subscribes and returns once the device has answered with its
@@ -209,13 +211,9 @@ func invoke(ctx context.Context, p *Pair, path client.CommandPath, fields spec.E
 // interaction.subscribe (:465). The reports that follow arrive through
 // req.Updated as the site's clock reaches the subscription's intervals.
 func Subscribe(ctx context.Context, p *Pair, req client.SubscribePaths) (*client.Subscription, error) {
-	var sub *client.Subscription
-	err := run(ctx, p, func(ctx context.Context) error {
-		var err error
-		sub, err = p.interaction.Subscribe(ctx, req)
-		return err
+	return runFor(ctx, p, func(ctx context.Context) (*client.Subscription, error) {
+		return p.interaction.Subscribe(ctx, req)
 	})
-	return sub, err
 }
 
 func eventPathString(p client.EventPath) string {

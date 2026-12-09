@@ -528,11 +528,8 @@ func (c *Controller) Commission(ctx context.Context, d *Device, opts CommissionO
 	if opts.Edit != nil {
 		opts.Edit(&o)
 	}
-	var res commissioner.Result
-	err := c.site.Run(ctx, func(ctx context.Context) error {
-		var err error
-		res, err = com.Commission(ctx, o)
-		return err
+	res, err := runValue(ctx, c.site, func(ctx context.Context) (commissioner.Result, error) {
+		return com.Commission(ctx, o)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("fabrictest: commission device %d: %w", d.index, err)

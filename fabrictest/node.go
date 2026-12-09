@@ -25,17 +25,17 @@ func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, time
 	c.mu.RUnlock()
 	s := discovery.NewScanner(names)
 	defer s.Close()
-	var found []client.Device
-	err := c.site.Run(ctx, func(ctx context.Context) error {
+	found, err := runValue(ctx, c.site, func(ctx context.Context) ([]client.Device, error) {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		t := c.site.clk.AfterFunc(timeout, cancel)
 		defer t.Stop()
+		var found []client.Device
 		_, err := s.FindCommissionable(ctx, id, func(d client.Device) {
 			found = append(found, d)
 			cancel()
 		})
-		return err
+		return found, err
 	})
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 		return found, err

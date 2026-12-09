@@ -22,27 +22,24 @@ import (
 // has arrived; an answer that is itself a request for more (a chunked
 // report) is the caller's to read no further.
 func rawExchange(ctx context.Context, p *Pair, opcode uint8, payload []byte) (*exchange.Message, error) {
-	var msg *exchange.Message
-	err := run(ctx, p, func(ctx context.Context) error {
+	return runFor(ctx, p, func(ctx context.Context) (*exchange.Message, error) {
 		x, err := p.interaction.Provider().InitiateExchange(ctx, interaction.ExchangeOptions{})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		defer x.Close()
 		if err := x.Send(ctx, opcode, payload, exchange.SendOptions{}); err != nil {
-			return err
+			return nil, err
 		}
 		m, err := x.Next(ctx, exchange.ReceiveOptions{})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if m.ProtocolID != im.InteractionModelProtocolID {
-			return interaction.ErrUnexpectedMessage
+			return nil, interaction.ErrUnexpectedMessage
 		}
-		msg = m
-		return nil
+		return m, nil
 	})
-	return msg, err
 }
 
 // Send sends one Interaction Model message on a new exchange over the

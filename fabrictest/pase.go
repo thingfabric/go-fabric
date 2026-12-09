@@ -31,11 +31,9 @@ func (c *Controller) PASE(ctx context.Context, d *Device) (*Pair, error) {
 	c.mu.RLock()
 	com, mgr := c.com, c.mgr
 	c.mu.RUnlock()
-	var s *exchange.Session
-	err := c.site.Run(ctx, func(ctx context.Context) error {
-		var err error
-		s, _, err = com.EstablishPASE(ctx, commissioner.PASEOptions{Passcode: d.Passcode(), Addresses: []*net.UDPAddr{d.Addr()}})
-		return err
+	s, err := runValue(ctx, c.site, func(ctx context.Context) (*exchange.Session, error) {
+		s, _, err := com.EstablishPASE(ctx, commissioner.PASEOptions{Passcode: d.Passcode(), Addresses: []*net.UDPAddr{d.Addr()}})
+		return s, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("fabrictest: PASE to device %d: %w", d.index, err)

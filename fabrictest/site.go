@@ -726,6 +726,28 @@ func (s *Site) Run(ctx context.Context, fn func(ctx context.Context) error) erro
 	}
 }
 
+// runValue is [Site.Run] for an fn with a result. The result comes back
+// over a channel once fn has finished, never through a variable the
+// caller reads: a Run that gives up leaves fn running (ADR 0028 decision
+// 3), and an abandoned fn that wrote a captured variable would race with
+// the caller reading it (review #155). When Run gives up before fn
+// finished, the result is T's zero value with Run's error.
+func runValue[T any](ctx context.Context, s *Site, fn func(ctx context.Context) (T, error)) (T, error) {
+	out := make(chan T, 1)
+	err := s.Run(ctx, func(ctx context.Context) error {
+		v, err := fn(ctx)
+		out <- v
+		return err
+	})
+	select {
+	case v := <-out:
+		return v, err
+	default:
+		var zero T
+		return zero, err
+	}
+}
+
 // Eventually runs [Site.Run] until cond holds and returns an error naming
 // what when ctx ends first — or, for a ctx without a deadline, once
 // [Options].Wait has passed on the wall clock ([ErrWaited]). A test waits

@@ -52,6 +52,11 @@ pseudo-version of `main`.
 - `endpoint`, `bridge`: `TopologyDispatcher.ForRequest()` returns a view that materialises each endpoint's cluster servers once per request, so the ACL verdict, the privilege checks and the answer of one request come from the same instances and no materialisation outlives the request (review E17, finding 138); the bridge dispatches every Read, Write and Invoke request through one. The view reads and sets the dispatcher's ACL sources and response writer. Subscriptions' priming and reports still materialise per call.
 - **Breaking:** `store`: an identity's operational key may be empty — the key of a host's `contract.OperationalKeystore`, which keeps it (PR D, D6). `store.Store.UpsertIdentity` and `store/memstore.Store.UpsertIdentity` accept an empty or nil `IdentityRecord.PrivateKey` (stored as an empty value), `UpdateFabricCredentials` an empty `FabricCredentials.PrivateKey`, and `GetIdentity` returns an empty key instead of failing; `store/storetest` holds a store to that. With the default keystore the module writes the key as before. Migration: a host's own `store.Port` implementation stops refusing an empty private key.
 
+### Fixed
+
+- `fabrictest`: the wire helpers (`ReadWith`, `Invoke`, `InvokeTimed`, `Subscribe`, the raw exchange), `Controller.Discover`, the commissioning and PASE pairing return their result over a channel once the work finished, no longer through a variable the work Site.Run gave up on could still write: a test that hit the site's wait raced with that work (review #155). A helper that gives up returns the zero value with the error; ADR 0028 decision 3 stands — Run still leaves the work running.
+
+
 ## [0.36.1] — 2026-12-08
 
 After v0.36.0, a patch release: `controller.Config.ManualStart` followed by `Registry().Start` starts the stored nodes again (issue 729), which go-fabric-server 0.13.0 relies on. No API change.
