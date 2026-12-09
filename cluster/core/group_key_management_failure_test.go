@@ -6,6 +6,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -20,7 +21,16 @@ import (
 )
 
 // errStoreDown stands in for a persistence layer that cannot answer.
-var errStoreDown = errors.New("group store is unavailable")
+// It carries a host's status in its chain: the server answers FAILURE all
+// the same, and the host's status does not reach the wire (review II,
+// R2-P6-err-1027).
+var errStoreDown = fmt.Errorf("group store is unavailable: %w", contract.StatusError{Status: contract.StatusBusy, Message: "host store busy"})
+
+// isStoreFailure reports whether err answers FAILURE and still reaches
+// errStoreDown through errors.Is.
+func isStoreFailure(err error) bool {
+	return errors.Is(err, errStoreDown) && specserver.StatusOf(err) == im.StatusFailure
+}
 
 // brokenGroupStore fails the one call each test names and answers every
 // other call the way an empty store would. It exists because the
@@ -222,23 +232,23 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("KeySetWrite upsert fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failUpsert: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetWrite budget list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failList: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x00, validKeySet(7)); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetRead get fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failGet: true})
 		_, err := gkm.MatterInvoke(ctx, 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 7})
-		if !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 		// A store outage is not a NotFound: telling a controller the key
 		// set does not exist would have it write a fresh one over a key
@@ -251,8 +261,8 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 	t.Run("KeySetRemove existence check fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failGet: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetRemove delete fails", func(t *testing.T) {
@@ -261,15 +271,15 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			failRemoveSet: true,
 			sets:          []mstore.GroupKeySet{{FabricIndex: 1, GroupKeySetID: 7}},
 		})
-		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x03, gkmdef.KeySetRemoveRequest{GroupKeySetId: 7}); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("KeySetReadAllIndices list fails", func(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failList: true})
-		if _, err := gkm.MatterInvoke(ctx, 0x04, nil); !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if _, err := gkm.MatterInvoke(ctx, 0x04, nil); !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("GroupKeyMap read fails", func(t *testing.T) {
@@ -283,8 +293,8 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 		t.Parallel()
 		gkm := newBrokenGKM(t, &brokenGroupStore{failListMappings: true})
 		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
-		if !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 	t.Run("GroupKeyMap write replace fails", func(t *testing.T) {
@@ -294,8 +304,8 @@ func TestGKMSurfacesStoreFailures(t *testing.T) {
 			mappings:       []mstore.GroupKeyMapping{{FabricIndex: 1, GroupID: 9, GroupKeySetID: 2}},
 		})
 		_, err := gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
-		if !errors.Is(err, errStoreDown) {
-			t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+		if !isStoreFailure(err) {
+			t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 		}
 	})
 }
@@ -339,8 +349,8 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 	}
 	before := gkm.MatterDataVersion()
 	_, err = gkm.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx}), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
-	if !errors.Is(err, errStoreDown) {
-		t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
+	if !isStoreFailure(err) {
+		t.Fatalf("err = %v (status %v), want FAILURE wrapping %v", err, specserver.StatusOf(err), errStoreDown)
 	}
 	got, err := mem.ListGroupKeyMappings(ctx, idx)
 	if err != nil {

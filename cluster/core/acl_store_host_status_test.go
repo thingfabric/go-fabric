@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
+	mstore "thingfabric.dev/go-fabric/store"
+)
+
+// replaceFailingExtStore is a p7ExtStore whose ReplaceACL answers
+// replaceErr when it is set.
+type replaceFailingExtStore struct {
+	*p7ExtStore
+	replaceErr error
+}
+
+func (s *replaceFailingExtStore) ReplaceACL(ctx context.Context, fabric datatype.FabricIndex, entries []mstore.ACLEntry) error {
+	if s.replaceErr != nil {
+		return s.replaceErr
+	}
+	return s.p7ExtStore.ReplaceACL(ctx, fabric, entries)
+}
+
+// wantStoreFailure fails t unless err answers FAILURE and still reaches
+// errHostBusy through errors.Is: the host's status in the store's error
+// does not reach the wire (review II, R2-P6-err-1027).
+func wantStoreFailure(t *testing.T, what string, err error) {
+	t.Helper()
+	if got := specserver.StatusOf(err); got != im.StatusFailure {
+		t.Errorf("%s with a host status from the store: %v (status %v), want FAILURE", what, err, got)
+	}
+	if !errors.Is(err, errHostBusy) {
+		t.Errorf("%s: %v does not reach the store's error through errors.Is", what, err)
+	}
+}
+
+// Every AccessControl write whose store fails answers FAILURE, whatever
+// the store's error carries (review II, R2-P6-err-1027; chip
+// access-control-cluster.cpp:376-401 at 6170af84).
+func TestACLStoreHostStatusIsFailure(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true})
+	ext := func(t *testing.T) []core.AccessControlExtensionEntry {
+		t.Helper()
+		return []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 2}}
+	}
+
+	t.Run("fabric list on a write", func(t *testing.T) {
+		t.Parallel()
+		st, ac := heldExtensionStore(t)
+		st.listErr = errHostBusy
+		_, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{})
+		wantStoreFailure(t, "Extension write over a failing fabric list", err)
+	})
+	t.Run("ACL write", func(t *testing.T) {
+		t.Parallel()
+		st, _ := heldExtensionStore(t)
+		rs := &replaceFailingExtStore{p7ExtStore: st, replaceErr: errHostBusy}
+		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: rs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := core.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1122}, FabricIndex: 2}
+		_, err = ac.MatterWrite(ctx, 0x0000, []core.AccessControlEntryStruct{entry})
+		wantStoreFailure(t, "ACL write", err)
+	})
+	t.Run("Extension persist", func(t *testing.T) {
+		t.Parallel()
+		st, ac := heldExtensionStore(t)
+		st.setErr = errHostBusy
+		_, err := ac.MatterWrite(ctx, 0x0001, []core.AccessControlExtensionEntry{})
+		wantStoreFailure(t, "Extension write", err)
+	})
+	t.Run("owed clear before an Extension write", func(t *testing.T) {
+		t.Parallel()
+		st, ac := heldExtensionStore(t)
+		failedDrop(t, st, ac)
+		st.setErr = errHostBusy
+		_, err := ac.MatterWrite(ctx, 0x0001, ext(t))
+		wantStoreFailure(t, "Extension write over an owed clear", err)
+	})
+}
+
+// Compile-time check that the wrapper still satisfies the store the
+// AccessControl constructor takes.
+var _ core.ACLStoreFacade = (*replaceFailingExtStore)(nil)

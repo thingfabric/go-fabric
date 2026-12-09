@@ -956,7 +956,9 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	defer g.writeMu.Unlock()
 	existing, err := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err != nil {
-		return nil, fmt.Errorf("core: GroupKeyMap write: list current bindings: %w", err)
+		// FAILURE whatever the store's error carries: storeFailure keeps a
+		// host status in it from the wire (R2-P6-err-1027).
+		return nil, spec.Errorf(im.StatusFailure, "core: GroupKeyMap write: list current bindings: %w", storeFailure(err))
 	}
 	if sameGroupKeyMap(existing, list) {
 		return nil, nil
@@ -968,7 +970,12 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 		mappings = append(mappings, store.GroupKeyMapping{FabricIndex: fabric, GroupID: m.GroupID, GroupKeySetID: m.GroupKeySetID})
 	}
 	if err := g.store.ReplaceGroupKeyMappings(ctx, fabric, mappings); err != nil {
-		return nil, fmt.Errorf("core: GroupKeyMap write: %w", err)
+		// FAILURE whatever the store's error carries (R2-P6-err-1027): chip
+		// returns a failed SetGroupKeyAt's error
+		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, :223
+		// at 6170af84), and an error that is no IM status is FAILURE
+		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
+		return nil, spec.Errorf(im.StatusFailure, "core: GroupKeyMap write: %w", storeFailure(err))
 	}
 	g.markHeld(false, fabric, len(mappings) > 0)
 	// A GroupKeyMap that changed advances DataVersion so DataVersionFilter
@@ -1368,7 +1375,13 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 	err := g.store.UpsertGroupKeySet(ctx, rec)
 	g.keySetMu.Unlock()
 	if err != nil {
-		return nil, fmt.Errorf("core: KeySetWrite: %w", err)
+		// chip answers ResourceExhausted for CHIP_ERROR_INVALID_LIST_LENGTH
+		// and otherwise the status of the provider's error, FAILURE for one
+		// that is no IM status (GroupKeyManagementCluster.cpp:466-483 at
+		// 6170af84; src/protocols/interaction_model/StatusCode.cpp:41-63);
+		// a host status in the store's error does not reach the wire
+		// (R2-P6-err-1027).
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
 	}
 	// Bump DataVersion after a successful KeySetWrite so DataVersionFilter
 	// evaluation correctly detects the cluster changed.
@@ -1388,7 +1401,7 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric datatype.FabricIndex, id uint16) error {
 	existing, err := g.store.ListGroupKeySets(ctx, fabric)
 	if err != nil {
-		return fmt.Errorf("core: KeySetWrite: %w", err)
+		return spec.Errorf(im.StatusFailure, "core: KeySetWrite: %w", storeFailure(err))
 	}
 	written := 0
 	for _, ks := range existing {
@@ -1425,7 +1438,14 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("core: KeySetRead: %w", err)
+		// A store failure answers FAILURE, not NotFound (R2-P6-err-1027).
+		// chip answers NotFound for every error of GetKeySet
+		// (GroupKeyManagementCluster.cpp:492-496 at 6170af84); matter.js
+		// reads the key set from memory and answers NotFound only for one
+		// it does not hold
+		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:388-398
+		// at db91886c).
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
 	}
 	return KeySetReadResponse{
 		GroupKeySet: GroupKeySetStruct{
@@ -1466,10 +1486,16 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	if _, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId); errors.Is(err, store.ErrGroupKeySetNotFound) {
 		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	} else if err != nil {
-		return nil, fmt.Errorf("core: KeySetRemove: %w", err)
+		// FAILURE whatever the store's error carries (R2-P6-err-1027).
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
 	}
 	if err := g.store.RemoveGroupKeySet(ctx, fabric, req.GroupKeySetId); err != nil {
-		return nil, fmt.Errorf("core: KeySetRemove: %w", err)
+		// chip answers NotFound for CHIP_ERROR_NOT_FOUND /
+		// CHIP_ERROR_KEY_NOT_FOUND and FAILURE for every other error of
+		// RemoveKeySet (GroupKeyManagementCluster.cpp:558-568 at 6170af84);
+		// a host status in the store's error does not reach the wire
+		// (R2-P6-err-1027).
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetRemove: %w", storeFailure(err))
 	}
 	// Bump DataVersion after a successful KeySetRemove. The store has
 	// dropped the fabric's GroupKeyMap entries that referred to the key
@@ -1483,7 +1509,9 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 func (g *GroupKeyManagement) handleKeySetReadAllIndices(ctx context.Context, fabric datatype.FabricIndex) (any, error) {
 	sets, err := g.store.ListGroupKeySets(ctx, fabric)
 	if err != nil {
-		return nil, fmt.Errorf("core: KeySetReadAllIndices: %w", err)
+		// chip answers FAILURE when the key set iterator cannot be had
+		// (GroupKeyManagementCluster.cpp:578-582 at 6170af84).
+		return nil, spec.Errorf(im.StatusFailure, "core: KeySetReadAllIndices: %w", storeFailure(err))
 	}
 	// Key set 0 (the IPK) is always listed, first, whether or not the
 	// store holds a row for it. Mirrors matter.js

@@ -162,10 +162,10 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 		// is the command's FAILURE, as chip reports every other failure
 		// (OperationalCredentialsCluster.cpp:927-931 at 6170af84) and as
 		// UpdateNOC and UpdateFabricLabel answer it (opcredsFabricReadFailure;
-		// R3-err-3053). FAILURE whatever the store's error carries: its
-		// chain is formatted, not wrapped, so a host status in it does not
-		// reach the wire (review II, R2-P6-err-1027).
-		return nil, spec.Errorf(im.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %s", req.FabricIndex, err.Error())
+		// R3-err-3053). FAILURE whatever the store's error carries:
+		// storeFailure keeps a host status in it from the wire (review II,
+		// R2-P6-err-1027).
+		return nil, spec.Errorf(im.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %w", req.FabricIndex, storeFailure(err))
 	}
 	tbs := vidVerificationTBS(req.ClientChallenge, challenge, req.FabricIndex, fabric.RootPublicKey, fabric.FabricID, fabric.VendorID,
 		fabric.VIDVerificationStatement)

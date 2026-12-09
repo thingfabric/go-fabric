@@ -12,10 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -53,8 +51,8 @@ func (s *hostStatusStore) GetSetting(ctx context.Context, key mstore.SettingKey)
 
 // A store error on the security paths answers FAILURE even when it carries
 // a host's contract.StatusError: FAILURE is the command's or the write's
-// status there, and the store's chain does not reach the wire (review II,
-// R2-P6-err-1027).
+// status there, and the host's status does not reach the wire, while
+// errors.Is still reaches the store's error (review II, R2-P6-err-1027).
 func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -71,12 +69,10 @@ func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.fail.Store(true)
-	if resp, err := oc.MatterInvoke(fabricCtx(1), 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: 1}); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("RemoveFabric with a host status from the store = %#v, %v (status %v), want FAILURE", resp, err, specserver.StatusOf(err))
-	}
-	if resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: "kitchen"}); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("UpdateFabricLabel with a host status from the store = %#v, %v (status %v), want FAILURE", resp, err, specserver.StatusOf(err))
-	}
+	_, err = oc.MatterInvoke(fabricCtx(1), 0x0A, opcredsdef.RemoveFabricRequest{FabricIndex: 1})
+	wantStoreFailure(t, "RemoveFabric", err)
+	_, err = oc.MatterInvoke(fabricCtx(1), 0x09, opcredsdef.UpdateFabricLabelRequest{Label: "kitchen"})
+	wantStoreFailure(t, "UpdateFabricLabel", err)
 
 	st.fail.Store(false)
 	st.failExt.Store(true)
@@ -85,7 +81,6 @@ func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	ext := []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: 1}}
-	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext); specserver.StatusOf(err) != im.StatusFailure {
-		t.Errorf("Extension write with a host status from the store: %v (status %v), want FAILURE", err, specserver.StatusOf(err))
-	}
+	_, err = ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext)
+	wantStoreFailure(t, "Extension write over an unreadable stored Extension", err)
 }
