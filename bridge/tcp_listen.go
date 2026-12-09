@@ -4,13 +4,12 @@
 package bridge
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"strconv"
-	"syscall"
 
+	"thingfabric.dev/go-fabric/internal/portbind"
 	"thingfabric.dev/go-fabric/transport/tcp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -56,11 +55,18 @@ func (t TCPConfig) maxInboundConnections() int {
 // port (:164).
 const maxPortAssignmentRetries = 10
 
+// tcpListen is the TCP listener's constructor; a test replaces it to make
+// a bind fail (as controller/tcp.go's tcpListen).
+var tcpListen = tcp.Listen
+
 // openTransports binds the UDP socket and, with TCP incoming, the TCP
 // listener on the same port. Mirrors matter.js
 // ServerNetworkRuntime.ts:203-226: the TCP transport listens on the UDP
 // interface's port; when that port is taken for TCP and the port was
 // auto-assigned, both sockets are closed and the pair is tried again.
+// "Taken" is portbind.Taken: the port in use, and on Windows also a port
+// excluded for TCP (WSAEACCES), a divergence recorded in
+// notes/parity/by_design.md (#732).
 func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.Listener, err error) {
 	if open := b.cfg.OpenListener; open != nil {
 		udpListener, err = open()
@@ -81,7 +87,7 @@ func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.L
 			return nil, nil, err
 		}
 		port := udpListener.LocalAddr().Port
-		tcpListener, err = tcp.Listen(tcp.Config{
+		tcpListener, err = tcpListen(tcp.Config{
 			LocalAddr:  tcpBindAddr(b.cfg.Listen, b.cfg.PreferIPv4, port),
 			PreferIPv4: b.cfg.PreferIPv4,
 			Logger:     b.logger,
@@ -93,13 +99,14 @@ func (b *Bridge) openTransports() (udpListener *udp.Listener, tcpListener *tcp.L
 			return udpListener, tcpListener, nil
 		}
 		_ = udpListener.Close()
-		if !errors.Is(err, syscall.EADDRINUSE) || attempt >= attempts {
+		if !portbind.Taken(err) || attempt >= attempts {
 			return nil, nil, fmt.Errorf("tcp: %w", err)
 		}
 		b.logger.Info("matter.tcp.port_in_use",
 			slog.Int("port", port),
 			slog.Int("attempt", attempt),
-			slog.Int("max_attempts", attempts))
+			slog.Int("max_attempts", attempts),
+			slog.Any("err", err))
 	}
 }
 

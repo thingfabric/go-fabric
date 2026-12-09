@@ -5,14 +5,13 @@ package controller
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"math"
 	"net"
 	"strconv"
-	"syscall"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/internal/portbind"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -157,6 +156,9 @@ var tcpListen = tcp.Listen
 // (matter.js closes its UDP interfaces, :224-227; the TCP listener that
 // failed was never open), up to maxPortAssignmentRetries times. A socket the host gave is not
 // replaced: its port is the host's choice, as a configured one is.
+// "Taken" is portbind.Taken, shared with the bridge's openTransports: the
+// port in use, and on Windows also a port excluded for TCP (WSAEACCES,
+// #732, notes/parity/by_design.md).
 func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListener *UDPListener, tcpListener *tcp.Listener, err error) {
 	attempts := 1
 	if given == nil && autoAssignedPort(listen) {
@@ -182,13 +184,14 @@ func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListe
 		if given == nil {
 			_ = udpListener.Close()
 		}
-		if !errors.Is(err, syscall.EADDRINUSE) || attempt >= attempts {
+		if !portbind.Taken(err) || attempt >= attempts {
 			return nil, nil, err
 		}
 		c.log.Info("matter.tcp.port_in_use",
 			slog.Int("port", ua.Port),
 			slog.Int("attempt", attempt),
-			slog.Int("max_attempts", attempts))
+			slog.Int("max_attempts", attempts),
+			slog.Any("err", err))
 	}
 }
 

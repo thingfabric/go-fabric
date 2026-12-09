@@ -555,10 +555,16 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) e
 	return nil
 }
 
-// Start brings the registry online — Peers.#nodeOnline (Peers.ts:154-169):
-// with AutoStart every commissioned, enabled node is started in turn, an
-// error logged and the next one started (:157-165); then the expiry timer
-// is managed (:168).
+// Start brings the registry online — Peers.#nodeOnline (Peers.ts:170-185
+// at db91886c): with AutoStart (autoStartCommissionedPeers, Peers.ts:171)
+// every node is visited in turn (the loop, Peers.ts:172-182), one not
+// commissioned or disabled skipped (Peers.ts:173-175), the others
+// started, an error logged and the next one started (the try/catch,
+// Peers.ts:176-181); then the expiry timer is managed (Peers.ts:184).
+// One deliberate difference: matter.js's catch accepts only a MatterError
+// (MatterError.accept, Peers.ts:179) and rethrows any other, ending the
+// loop, where Start logs every node's error and goes on. ErrClosed has
+// no counterpart in #nodeOnline.
 func (r *Registry) Start(ctx context.Context) error {
 	r.mu.Lock()
 	closed := r.closed
@@ -580,11 +586,14 @@ func (r *Registry) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop takes the registry offline — Peers.#nodeOffline (Peers.ts:171-176):
-// the expiry timer is cancelled and every node stopped in turn. It returns
-// the nodes' errors joined: a node whose stop outlasted ctx is offline and
-// completes its stop by itself ([Node.Stop]); a second Stop stops every
-// node again and waits, within its own ctx, for those.
+// Stop takes the registry offline — Peers.#nodeOffline (Peers.ts:187-192
+// at db91886c): the expiry timer is cancelled (Peers.ts:188) and every
+// node stopped in turn (Peers.ts:189-191). The rest is Go's own, where
+// matter.js catches nothing and a failed peer.stop() ends the loop: Stop
+// stops every node and returns their errors joined; a node whose stop
+// outlasted ctx is offline and completes its stop by itself
+// ([Node.Stop]); a second Stop stops every node again and waits, within
+// its own ctx, for those.
 func (r *Registry) Stop(ctx context.Context) error {
 	r.cancelExpiration()
 	nodes := r.Nodes()
