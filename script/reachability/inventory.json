@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11387,
+  "entry_points": 11388,
   "initializers": 391,
   "entry_packages": [
     ".",
@@ -314,9 +314,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27725,
+    "total_exported": 27726,
     "reachable": 21359,
-    "whitelisted": 6347,
+    "whitelisted": 6348,
     "unreachable": 19
   },
   "by_package": [
@@ -21187,6 +21187,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/valve/held_internal_test.go",
       "line": 21
+    },
+    {
+      "package": "cluster/valve",
+      "identifier": "TestLoggerIsTheConfigured",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/valve/logger_internal_test.go",
+      "line": 13
     },
     {
       "package": "cluster/wire",
