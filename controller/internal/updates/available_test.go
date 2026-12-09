@@ -481,8 +481,8 @@ func TestAvailableUpdatesEmptyCheckRespectsScope(t *testing.T) {
 // node seen at the found version while the check runs gets no kept update,
 // and a stale one is withdrawn; updateAvailable is still reported, as
 // matter.js reports it: the check calls requestConsentForUpdate
-// (SoftwareUpdateManager.ts:921-935 at db91886c), which emits updateAvailable
-// (SoftwareUpdateManager.ts:1257-1258). In
+// (SoftwareUpdateManager.ts:932 at db91886c, inside #mutate :926-934), which
+// emits updateAvailable (SoftwareUpdateManager.ts:1257-1258). In
 // the other order, the version reported after the check withdraws it.
 func TestAvailableUpdatesNodeAtTheVersionDuringTheCheck(t *testing.T) {
 	t.Parallel()
