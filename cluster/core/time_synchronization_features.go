@@ -1205,7 +1205,7 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 	var p pending
 	t.mu.Lock()
 	current := t.quality().granularity
-	err := error(spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current))
+	err := spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)
 	if req.Granularity != timesyncdef.GranularityNoTimeGranularity &&
 		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // :1127-1129
 		if serr := t.setUTCLocked(ctx, req.UtcTime, req.Granularity, timesyncdef.TimeSourceAdmin, &p); serr == nil {

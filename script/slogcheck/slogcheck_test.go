@@ -156,7 +156,7 @@ func judge(fset *token.FileSet, body *ast.BlockStmt) (judged, bad int) {
 // blocks included).
 func markAllowed(fset *token.FileSet, block *ast.BlockStmt, allowed map[ast.Node]bool) {
 	ast.Inspect(block, func(n ast.Node) bool {
-		// cmp.Or(x, slog.Default())
+		// The cmp.Or shape: the default as the second operand.
 		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 2 && isDefaultCall(call.Args[1]) {
 			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Or" {
 				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "cmp" {
@@ -187,7 +187,7 @@ func markAllowed(fset *token.FileSet, block *ast.BlockStmt, allowed map[ast.Node
 					}
 				}
 			}
-			// if x != nil { return x }; return slog.Default()
+			// The accessor shape: a return of the default after the non-nil return.
 			ret, ok := st.(*ast.ReturnStmt)
 			if !ok || i == 0 || len(ret.Results) != 1 || !isDefaultCall(ret.Results[0]) {
 				continue
@@ -257,7 +257,7 @@ func violations(found sites, exc map[string]exception) []string {
 	}
 	for _, k := range slices.Sorted(maps.Keys(exc)) {
 		if _, ok := found[k]; !ok {
-			out = append(out, fmt.Sprintf("%s is an exception but calls slog.Default() no more: delete the entry", k))
+			out = append(out, k+" is an exception but calls slog.Default() no more: delete the entry")
 		}
 	}
 	return out

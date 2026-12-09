@@ -211,7 +211,7 @@ func TestTheGuardSeesASecondStatusType(t *testing.T) {
 	pkgs := load(t, repoRoot, "./script/statuscheck/testdata/cluster/fixture")
 	const fixture = "thingfabric.dev/go-fabric/script/statuscheck/testdata/cluster/fixture"
 	got := statusTypes(pkgs, func(p string) bool { return p == fixture })
-	var names []string
+	names := make([]string, 0, len(got))
 	for _, v := range got {
 		key, _, _ := strings.Cut(v, " ")
 		names = append(names, strings.TrimPrefix(key, fixture+"."))
@@ -220,7 +220,7 @@ func TestTheGuardSeesASecondStatusType(t *testing.T) {
 		t.Errorf("status types %v, want %v:\n%s", names, want, strings.Join(got, "\n"))
 	}
 	lossy := lossyFormats(pkgs)
-	var verbs []string
+	verbs := make([]string, 0, len(lossy))
 	for _, v := range lossy {
 		_, rest, _ := strings.Cut(v, " ")
 		verbs = append(verbs, rest)
