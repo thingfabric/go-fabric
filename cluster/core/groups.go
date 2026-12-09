@@ -310,7 +310,8 @@ func (s *Groups) removeGroup(ctx context.Context, fabric datatype.FabricIndex, g
 		return RemoveGroupResponse{Status: im.StatusNotFound, GroupID: groupID}, nil
 	}
 	if s.scenes != nil {
-		s.scenes.removeScenesForGroup(ctx, false, fabric, groupID)
+		_, err := s.scenes.removeScenesForGroup(ctx, false, fabric, groupID)
+		s.scenes.logConsequence("the removal of a group's scenes", fabric, err)
 	}
 	return RemoveGroupResponse{Status: im.StatusSuccess, GroupID: groupID}, nil
 }

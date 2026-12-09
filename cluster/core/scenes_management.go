@@ -335,25 +335,32 @@ func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
 	return out
 }
 
-// ensureLoaded loads the stored table when the state is not loaded and
-// reports whether it is loaded. The consequences that reached the
-// unloaded table are applied to the loaded one and stored. Caller holds
-// mu.
-func (st *ScenesState) ensureLoaded(ctx context.Context) bool {
+// ensureLoaded loads the stored table when the state is not loaded; nil
+// reports it loaded. A load the store refuses returns its cause wrapped
+// in errScenesNotLoaded, logged once per failed load (review #115). A
+// stored table that does not decode loads as empty, with a warning: the
+// next change replaces it, and the loss is otherwise invisible. The
+// consequences that reached the unloaded table are applied to the loaded
+// one and stored; a store that refuses them is logged and owed (dirty).
+// Caller holds mu.
+func (st *ScenesState) ensureLoaded(ctx context.Context) error {
 	if st.loaded {
-		return true
+		return nil
 	}
 	if st.load == nil {
 		st.loaded = true
-		return true
+		return nil
 	}
 	data, err := st.load(context.WithoutCancel(ctx))
 	if err != nil {
-		return false
+		st.logger().Warn("core: ScenesManagement: the store did not load the scene table", "err", err)
+		return fmt.Errorf("%w: %w", errScenesNotLoaded, err)
 	}
 	st.table = nil
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &st.table); err != nil {
+			st.logger().Warn("core: ScenesManagement: the stored scene table does not decode; it loads as empty and the next change replaces it",
+				"err", err)
 			st.table = nil
 		}
 	}
@@ -364,13 +371,17 @@ func (st *ScenesState) ensureLoaded(ctx context.Context) bool {
 			p.apply()
 		}
 		st.pending = nil
-		st.store(ctx, false)
+		if err := st.store(ctx, false); err != nil {
+			st.logger().Warn("core: ScenesManagement: the store refused the scene table changes that waited for its load; they are kept and stored with the next change",
+				"err", err)
+		}
 	}
-	return true
+	return nil
 }
 
-// ready loads the table when it is not loaded and reports whether it is.
-func (st *ScenesState) ready(ctx context.Context) bool {
+// ready loads the table when it is not loaded; nil reports it loaded
+// ([ScenesState.ensureLoaded]).
+func (st *ScenesState) ready(ctx context.Context) error {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return st.ensureLoaded(ctx)
@@ -434,13 +445,13 @@ func (st *ScenesState) remainingCapacity(count int) int {
 	return max(min(st.fabricCapacity()-count, int(st.tableSize)-len(st.table)), 0)
 }
 
-// store stores the table and reports whether the store took it. A refused
+// store stores the table and returns the store's refusal. A refused
 // store marks the table owed (dirty) when keep is false — a consequence's
 // change, kept and stored again with the next — and leaves the caller to
 // restore the previous table when keep is true. Caller holds mu.
-func (st *ScenesState) store(ctx context.Context, keep bool) bool {
+func (st *ScenesState) store(ctx context.Context, keep bool) error {
 	if st.save == nil {
-		return true
+		return nil
 	}
 	data, err := json.Marshal(st.table)
 	if err == nil {
@@ -449,11 +460,11 @@ func (st *ScenesState) store(ctx context.Context, keep bool) bool {
 	switch {
 	case err == nil:
 		st.dirty = false
-		return true
+		return nil
 	case !keep:
 		st.dirty = true
 	}
-	return false
+	return err
 }
 
 // change applies mutate to the loaded table and stores it when mutate
@@ -463,24 +474,29 @@ func (st *ScenesState) store(ctx context.Context, keep bool) bool {
 // is monitored as they were — a removal that invalidated the current
 // scene leaves it valid — and the change answers FAILURE. A consequence's change
 // (command false) is kept when the store refuses it, and reaches an
-// unloaded table as a pending change. Caller holds mu.
+// unloaded table as a pending change. A command's refused store is
+// logged at error level with its cause (review #115). Caller holds mu.
 func (st *ScenesState) change(ctx context.Context, command bool, fabric datatype.FabricIndex, mutate func() (im.StatusCode, bool)) im.StatusCode {
-	return st.changeKeyed(ctx, command, fabric, "", mutate)
+	status, _ := st.changeKeyed(ctx, command, fabric, "", mutate)
+	return status
 }
 
 // changeKeyed is [ScenesState.change] whose pending consequence, when key
 // is not empty, replaces the pending ones it makes redundant
-// (scenesReplaces). Caller holds mu.
-func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric datatype.FabricIndex, key string, mutate func() (im.StatusCode, bool)) im.StatusCode {
-	if !st.ensureLoaded(ctx) {
+// (scenesReplaces). The error reports that the change did not reach the
+// store: the load's error (wrapping errScenesNotLoaded, already logged by
+// ensureLoaded) or the store's refusal. A consequence's caller logs or
+// returns it; a command's refusal is logged here. Caller holds mu.
+func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric datatype.FabricIndex, key string, mutate func() (im.StatusCode, bool)) (im.StatusCode, error) {
+	if err := st.ensureLoaded(ctx); err != nil {
 		if command {
-			return im.StatusFailure
+			return im.StatusFailure, err
 		}
 		if key != "" {
 			st.pending = slices.DeleteFunc(st.pending, func(p scenesPending) bool { return scenesReplaces(key, p.key) })
 		}
 		st.pending = append(st.pending, scenesPending{key: key, apply: func() { mutate() }})
-		return im.StatusSuccess
+		return im.StatusSuccess, err
 	}
 	prev := slices.Clone(st.table)
 	prevMonitor := st.monitor
@@ -490,9 +506,20 @@ func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric dat
 	}
 	status, changed := mutate()
 	if status != im.StatusSuccess || !changed && !st.dirty {
-		return status
+		return status, nil
 	}
-	if !st.store(ctx, command) && command {
+	err := st.store(ctx, command)
+	if err == nil {
+		return im.StatusSuccess, nil
+	}
+	if command {
+		// Mirrors matter.js
+		// packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520
+		// at db91886c:
+		// an error that is no status error answers FAILURE and is logged
+		// at error level.
+		st.logger().Error("core: ScenesManagement: the store refused the scene table; the command is undone and answers FAILURE",
+			"fabric", fabric, "err", err)
 		st.table, st.monitor = prev, prevMonitor
 		// The fabric's entry as it was: restored and its counts
 		// recomputed, or — one the refused command created — gone
@@ -503,9 +530,21 @@ func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric dat
 		} else {
 			delete(st.info, fabric)
 		}
-		return im.StatusFailure
+		return im.StatusFailure, err
 	}
-	return im.StatusSuccess
+	return im.StatusSuccess, err
+}
+
+// logConsequence logs the error of a consequence's change no caller
+// returns: a store refusal (the change is kept and owed). A load failure
+// (errScenesNotLoaded) was logged by ensureLoaded and is not logged
+// again.
+func (st *ScenesState) logConsequence(what string, fabric datatype.FabricIndex, err error) {
+	if err == nil || errors.Is(err, errScenesNotLoaded) {
+		return
+	}
+	st.logger().Warn("core: ScenesManagement: the store refused "+what+"; it is kept and stored with the next change",
+		"fabric", fabric, "err", err)
 }
 
 // addOrReplace is matter.js #addOrReplaceSceneEntry, stored with the
@@ -555,13 +594,14 @@ func (st *ScenesState) activateIfHeld(fabric datatype.FabricIndex, groupID datat
 // A refused store keeps the removal and stores it with the next change.
 // No request bounds the store work of this consequence.
 func (st *ScenesState) RemoveScenesForGroup(fabric datatype.FabricIndex, groupID datatype.GroupID) {
-	st.removeScenesForGroup(context.Background(), false, fabric, groupID)
+	_, err := st.removeScenesForGroup(context.Background(), false, fabric, groupID)
+	st.logConsequence("the removal of a group's scenes", fabric, err)
 }
 
 // removeScenesForGroup is RemoveScenesForGroup; a command's removal
 // (RemoveAllScenes) the store refuses answers FAILURE with the scenes
-// kept.
-func (st *ScenesState) removeScenesForGroup(ctx context.Context, command bool, fabric datatype.FabricIndex, groupID datatype.GroupID) im.StatusCode {
+// kept. The error is changeKeyed's.
+func (st *ScenesState) removeScenesForGroup(ctx context.Context, command bool, fabric datatype.FabricIndex, groupID datatype.GroupID) (im.StatusCode, error) {
 	defer st.reportIfChanged(st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -594,11 +634,12 @@ func (st *ScenesState) removeScenesForFabric(ctx context.Context, fabric datatyp
 	defer st.reportIfChanged(st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (im.StatusCode, bool) {
+	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (im.StatusCode, bool) {
 		changed := st.dropFabricScenesLocked(fabric)
 		st.infoFor(fabric)
 		return im.StatusSuccess, changed
 	})
+	st.logConsequence("the removal of a fabric's scenes", fabric, err)
 }
 
 // dropFabricScenesLocked removes fabric's scenes and ends its current
@@ -618,8 +659,12 @@ func (st *ScenesState) dropFabricScenesLocked(fabric datatype.FabricIndex) bool 
 // ForgetFabric drops everything the table holds for a removed fabric: its
 // scenes ([ScenesState.RemoveScenesForFabric]) and its scene info entry,
 // so a later fabric with the same index starts without a current scene.
-func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) {
-	st.forgetFabric(context.Background(), fabric)
+// The error reports that the removal did not reach the store: the store
+// refused it (kept, and stored with the next change) or the table does
+// not load (applied once it loads). The removal is made in memory either
+// way.
+func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) error {
+	return st.forgetFabric(context.Background(), fabric)
 }
 
 // forgetFabric is ForgetFabric with ctx for the store: one keyed
@@ -627,16 +672,17 @@ func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) {
 // not loaded yet the removal applied at the load does not create the
 // entry again (review II, R4-store-4154). The entry goes at once as well:
 // while the table does not load, Fabrics lists the info entries.
-func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) {
+func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) error {
 	defer st.reportIfChanged(st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (im.StatusCode, bool) {
+	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (im.StatusCode, bool) {
 		changed := st.dropFabricScenesLocked(fabric)
 		delete(st.info, fabric)
 		return im.StatusSuccess, changed
 	})
 	delete(st.info, fabric)
+	return err
 }
 
 // Fabrics lists the fabrics the table holds scenes or a scene info entry
@@ -649,7 +695,7 @@ func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricI
 func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.ensureLoaded(context.Background())
+	_ = st.ensureLoaded(context.Background()) // a refused load is logged; the info entries are listed
 	out := fabricsOf(st.table, func(e SceneEntry) datatype.FabricIndex { return e.FabricIndex })
 	for f := range st.info {
 		if !slices.Contains(out, f) {
@@ -753,7 +799,7 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 	// change waited for the load — never on a table not loaded yet, where
 	// it would be missed and a second (fabric, 0, 0) entry appended
 	// (review II, R2-P6-store-1202).
-	_ = st.changeKeyed(ctx, false, fabricIndex, scenesGlobalKey(fabricIndex), func() (im.StatusCode, bool) {
+	_, err := st.changeKeyed(ctx, false, fabricIndex, scenesGlobalKey(fabricIndex), func() (im.StatusCode, bool) {
 		entry := SceneEntry{
 			FabricIndex: fabricIndex, GroupID: scenesUndefinedGroup, SceneID: scenesGlobalSceneID,
 			Name: scenesGlobalSceneName, TransitionTime: 0, Values: values,
@@ -769,6 +815,7 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 		st.infoFor(fabricIndex)
 		return im.StatusSuccess, true
 	})
+	st.logConsequence("the global scene", fabricIndex, err)
 }
 
 // RecallGlobalScene mirrors matter.js recallGlobalScene
@@ -783,10 +830,10 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 	st.mu.Lock()
 	// The table is loaded first: on one nothing has loaded since start the
 	// stored global scene would be missed (review II, R2-P6-store-1203).
-	if !st.ensureLoaded(ctx) {
+	if err := st.ensureLoaded(ctx); err != nil {
 		st.mu.Unlock()
 		st.logger().Warn("core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
-			"fabric", fabricIndex)
+			"fabric", fabricIndex, "err", err)
 		return
 	}
 	i := st.indexOf(fabricIndex, scenesUndefinedGroup, scenesGlobalSceneID)
@@ -813,25 +860,24 @@ func (s *ScenesManagement) OnAttributeChange(cb func(change contract.Change)) (u
 // MatterDropFabric implements [contract.FabricScopedState]: the endpoint's
 // table forgets the fabric ([ScenesState.ForgetFabric]); a removal the
 // store refuses is kept and stored with the next change, and one that
-// reaches a table not loaded yet is applied once it loads.
+// reaches a table not loaded yet is applied once it loads. Either returns
+// the error (contract.FabricScopedState: the persistence was not
+// updated); the fabric's removal goes on, its caller logs it and the next
+// reconcile drops what a restart restored (review #115).
 func (s *ScenesManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	s.cfg.State.forgetFabric(ctx, fabricIndex)
-	return nil
+	return s.cfg.State.forgetFabric(ctx, fabricIndex)
 }
 
-// errScenesNotLoaded is MatterStart's error for a table the store did not
-// load.
+// errScenesNotLoaded wraps the store's error for a table it did not load:
+// MatterStart's error and a change's that waited for the load.
 var errScenesNotLoaded = errors.New("core: ScenesManagement: the store did not load the scene table")
 
 // MatterStart implements [contract.Lifecycle]: it loads the stored
 // table, so a read answers from memory (review #116). A table the store
 // refuses stays unloaded — a read fails, a command loads it again — and
-// MatterStart returns the store's refusal.
+// MatterStart returns the store's refusal wrapped in errScenesNotLoaded.
 func (s *ScenesManagement) MatterStart(ctx context.Context) error {
-	if !s.cfg.State.ready(ctx) {
-		return errScenesNotLoaded
-	}
-	return nil
+	return s.cfg.State.ready(ctx)
 }
 
 // MatterClose implements [contract.Lifecycle]: the server holds no
@@ -1061,8 +1107,8 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	// FAILURE until a load succeeds: a command on the empty table would
 	// answer NOT_FOUND for a stored scene, and its change would be stored
 	// over the stored table.
-	if !s.cfg.State.ready(ctx) {
-		return nil, spec.Errorf(im.StatusFailure, "core: ScenesManagement: the scene table is not loaded from the store")
+	if err := s.cfg.State.ready(ctx); err != nil {
+		return nil, spec.Errorf(im.StatusFailure, "core: ScenesManagement: the scene table is not loaded from the store: %w", err)
 	}
 	bad := func() (any, error) {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "core: ScenesManagement: command 0x%02X: unexpected fields %T", cmdID, fields)
@@ -1257,7 +1303,8 @@ func (s *ScenesManagement) removeAllScenes(ctx context.Context, fabric datatype.
 	if !s.groupValid(ctx, fabric, groupID) {
 		return RemoveAllScenesResponse{Status: im.StatusInvalidCommand, GroupID: groupID}
 	}
-	return RemoveAllScenesResponse{Status: s.cfg.State.removeScenesForGroup(ctx, true, fabric, groupID), GroupID: groupID}
+	status, _ := s.cfg.State.removeScenesForGroup(ctx, true, fabric, groupID) // a refused store is logged by changeKeyed
+	return RemoveAllScenesResponse{Status: status, GroupID: groupID}
 }
 
 func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.FabricIndex, req sceneRef) SceneStatusResponse {

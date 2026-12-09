@@ -5,19 +5,36 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 )
 
-// settingSecretSealedPrefix prefixes the mark AdoptSecretSetting keeps
+// settingSecretSealedPrefix prefixes the mark [Store.AdoptSecret] keeps
 // beside a secret it has seen sealed: the setting
-// "store.secret_sealed:<name>", a plain Setting of value "1".
+// "store.secret_sealed:<name>", a plain row of value "1". The prefix is
+// reserved for the store: a [Settings] write of a key that begins with it
+// is refused, and a mark goes only with its value ([Store.DeleteSettings],
+// [Store.DeleteSettingsWithPrefix]).
 const settingSecretSealedPrefix = "store.secret_sealed:"
 
-// secretSealedMark is the mark of key.
-func secretSealedMark(key SecretSetting) Setting {
-	return Setting(settingSecretSealedPrefix + key.Name())
+// isReservedSetting reports whether name is the store's own: the seal
+// canary or a sealed mark.
+func isReservedSetting(name string) bool {
+	return name == settingSealCanary || strings.HasPrefix(name, settingSecretSealedPrefix)
+}
+
+// SecretAdopter is the capability [AdoptSecretSetting] uses: a [Settings]
+// that adopts a secret kept in clear once, in one transaction with the
+// mark that bounds the adoption to once. [Store] has it; a store that
+// seals nothing (store/memstore) has no clear row to adopt and need not.
+type SecretAdopter interface {
+	// AdoptSecret reads key as [AdoptSecretSetting] describes, in one
+	// transaction: value and ok as GetSetting returns them, adopted true
+	// when a clear row was sealed and marked by this call.
+	AdoptSecret(ctx context.Context, key SecretSetting) (value string, ok, adopted bool, err error)
 }
 
 // AdoptSecretSetting reads key, a host's secret that a release of the
@@ -29,76 +46,104 @@ func secretSealedMark(key SecretSetting) Setting {
 // from one written into the file since. AdoptSecretSetting adopts the
 // clear row once: it reads it as the [Setting] it was written as, writes
 // it back sealed under key together with a mark that key's value is
-// sealed (one [Settings.SetSettings]), and logs the adoption on logger
-// (nil is [slog.Default]). The mark is also set on the first read that
-// finds the row sealed. Once the mark stands, a clear row is the
-// [ErrUnseal] it is, adopted no more. A sealed row that does not open
-// keeps its error, and a store that seals nothing (store.New,
-// store/memstore) reads the value as it is and sets no mark, so turning a
-// sealer on later still finds the one adoption.
+// sealed, and logs the adoption on logger (nil is [slog.Default]). The
+// mark is also set on the first read that finds the row sealed. Once the
+// mark stands, a clear row is the [ErrUnseal] it is, adopted no more. A
+// sealed row that does not open keeps its error.
+//
+// The adoption is st's [SecretAdopter] capability, which [Store] has: the
+// read, the sealed write and the mark are one transaction, and the mark is
+// the store's own row, which no [Settings] write sets and no delete
+// removes apart from its value. A st without the capability — a store
+// that seals nothing (store.New, store/memstore) reads the value as it
+// is and sets no mark, so turning a sealer on later still finds the one
+// adoption — is read with GetSetting.
 //
 // The mark lives in the same settings table as the value: it bounds the
 // adoption to once, it is no integrity protection against a writer of the
 // file, who could delete the mark as well as the seal canary
-// ([NewSealed]). [Settings.DeleteSettings] of every key (a factory reset)
-// removes the marks with the values.
-//
-// The read of the clear row and the sealed write are not one transaction:
-// a sealed write of key by another caller in between is replaced by the
-// adopted value. Call it once at start, before anything else writes key.
+// ([NewSealed]). [Settings.DeleteSettings] of a key (a factory reset)
+// removes its mark with the value.
 func AdoptSecretSetting(ctx context.Context, st Settings, key SecretSetting, logger *slog.Logger) (value string, ok bool, err error) {
-	value, ok, err = st.GetSetting(ctx, key)
-	switch {
-	case err == nil:
-		if ok {
-			if err := markSealedOnce(ctx, st, key); err != nil {
-				return "", false, err
-			}
+	a, can := st.(SecretAdopter)
+	if !can {
+		return st.GetSetting(ctx, key)
+	}
+	value, ok, adopted, err := a.AdoptSecret(ctx, key)
+	if err != nil {
+		return "", false, err
+	}
+	if adopted {
+		if logger == nil {
+			logger = slog.Default()
 		}
-		return value, ok, nil
-	case !errors.Is(err, ErrUnseal):
-		return "", false, err
+		logger.WarnContext(ctx, "store: adopted a secret setting kept in clear and sealed it; a clear value of it is refused from now on",
+			"key", key.Name())
 	}
-	_, marked, merr := st.GetSetting(ctx, secretSealedMark(key))
-	if merr != nil {
-		return "", false, fmt.Errorf("store: read the sealed mark of %q: %w", key.Name(), merr)
-	}
-	if marked {
-		return "", false, fmt.Errorf("%w: %q does not open, and its value was sealed before; a value in clear is not adopted again", err, key.Name())
-	}
-	plain, found, cerr := st.GetSetting(ctx, Setting(key))
-	if cerr != nil || !found {
-		// A sealed row that does not open: ErrSettingKind on the Setting
-		// read. Its own error stands.
-		return "", false, err
-	}
-	if err := st.SetSettings(ctx, map[SettingKey]string{key: plain, secretSealedMark(key): "1"}); err != nil {
-		return "", false, fmt.Errorf("store: adopt %q: %w", key.Name(), err)
-	}
-	if logger == nil {
-		logger = slog.Default()
-	}
-	logger.WarnContext(ctx, "store: adopted a secret setting kept in clear and sealed it; a clear value of it is refused from now on",
-		"key", key.Name())
-	return plain, true, nil
+	return value, ok, nil
 }
 
-// markSealedOnce sets key's mark when key's row is sealed and the mark is
-// not yet set. A sealed row read through a Setting is [ErrSettingKind];
-// a row a store without a sealer kept reads, and is not marked.
-func markSealedOnce(ctx context.Context, st Settings, key SecretSetting) error {
-	_, marked, err := st.GetSetting(ctx, secretSealedMark(key))
+// insertSealedMark is the statement that sets a mark; one that stands
+// stays.
+const insertSealedMark = `INSERT INTO matter_settings (key, value, sealed) VALUES (?, '1', 0) ON CONFLICT(key) DO NOTHING`
+
+// AdoptSecret implements [SecretAdopter] in one transaction: the row of
+// key and its mark are read, and a clear row a sealer refuses is written
+// back sealed with its mark, or a sealed row that opens is marked. A
+// Store without a sealer reads the value as it is and marks nothing.
+func (s *Store) AdoptSecret(ctx context.Context, key SecretSetting) (value string, ok, adopted bool, err error) {
+	if err := checkSettingKey(key); err != nil {
+		return "", false, false, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("store: read the sealed mark of %q: %w", key.Name(), err)
+		return "", false, false, fmt.Errorf("store: adopt %q: begin tx: %w", key.Name(), err)
 	}
-	if marked {
-		return nil
+	defer func() { _ = tx.Rollback() }()
+	var stored string
+	var sealed bool
+	switch err := tx.QueryRowContext(ctx, `SELECT value, sealed FROM matter_settings WHERE key = ?`, key.Name()).Scan(&stored, &sealed); {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", false, false, nil
+	case err != nil:
+		return "", false, false, fmt.Errorf("store: get setting %q: %w", key.Name(), err)
 	}
-	if _, _, err := st.GetSetting(ctx, Setting(key)); !errors.Is(err, ErrSettingKind) {
-		return nil
+	mark := settingSecretSealedPrefix + key.Name()
+	var one int
+	marked := true
+	switch err := tx.QueryRowContext(ctx, `SELECT 1 FROM matter_settings WHERE key = ?`, mark).Scan(&one); {
+	case errors.Is(err, sql.ErrNoRows):
+		marked = false
+	case err != nil:
+		return "", false, false, fmt.Errorf("store: read the sealed mark of %q: %w", key.Name(), err)
 	}
-	if err := st.SetSetting(ctx, secretSealedMark(key), "1"); err != nil {
-		return fmt.Errorf("store: mark %q sealed: %w", key.Name(), err)
+	value, oerr := s.openSetting(key, stored, sealed)
+	switch {
+	case oerr == nil && (!sealed || marked):
+		return value, true, false, nil
+	case oerr == nil:
+		if _, err := tx.ExecContext(ctx, insertSealedMark, mark); err != nil {
+			return "", false, false, fmt.Errorf("store: mark %q sealed: %w", key.Name(), err)
+		}
+		if err := tx.Commit(); err != nil {
+			return "", false, false, fmt.Errorf("store: mark %q sealed: commit: %w", key.Name(), err)
+		}
+		return value, true, false, nil
+	case !errors.Is(oerr, ErrUnseal) || sealed:
+		// Another error, or a sealed row that does not open: its own
+		// error stands.
+		return "", false, false, fmt.Errorf("store: get setting %q: %w", key.Name(), oerr)
+	case marked:
+		return "", false, false, fmt.Errorf("%w: %q does not open, and its value was sealed before; a value in clear is not adopted again", oerr, key.Name())
 	}
-	return nil
+	if err := s.writeSetting(ctx, tx, key, stored); err != nil {
+		return "", false, false, fmt.Errorf("store: adopt %q: %w", key.Name(), err)
+	}
+	if _, err := tx.ExecContext(ctx, insertSealedMark, mark); err != nil {
+		return "", false, false, fmt.Errorf("store: adopt %q: mark: %w", key.Name(), err)
+	}
+	if err := tx.Commit(); err != nil {
+		return "", false, false, fmt.Errorf("store: adopt %q: commit: %w", key.Name(), err)
+	}
+	return stored, true, true, nil
 }

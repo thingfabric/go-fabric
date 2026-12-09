@@ -261,6 +261,12 @@ type ServerSubscriptions interface {
 // implementation that keeps secrets apart — sealed, as [NewSealed]'s
 // Store, or in a key store of its own — tells them by the key, never by a
 // list of names. A counter is a uint64 at most 1<<62.
+//
+// An implementation may reserve keys for itself: [Store] keeps the seal
+// canary and the sealed marks of [AdoptSecretSetting]
+// ("store.secret_sealed:<name>"). A write of a reserved key is refused, a
+// delete that names one leaves it, and a key's mark goes only with the
+// key's own delete.
 type Settings interface {
 	GetSetting(ctx context.Context, key SettingKey) (value string, ok bool, err error)
 	SetSetting(ctx context.Context, key SettingKey, value string) error
