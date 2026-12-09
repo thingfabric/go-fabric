@@ -260,9 +260,13 @@ const testparityPlannedRatchet = 3
 // WebRtcTransportRequestorServerTest.ts's late-endpoint case is ported
 // (node:TestWebRTCRequestorACLOnEndpointAddedAfterStart) and the file
 // partial → ported: 184 ported, 1004 missing.
+// PR D W2-D5: a bridged ConfigurationVersion that is not enabled refuses the
+// increase, so ConfigurationVersionTest.ts's "not enabled" case is ported
+// (cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange)
+// and the file partial → ported: 185 ported, 1003 missing.
 const (
-	testparityPortedRatchet  = 184
-	testparityMissingRatchet = 1004
+	testparityPortedRatchet  = 185
+	testparityMissingRatchet = 1003
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the

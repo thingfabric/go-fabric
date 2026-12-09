@@ -15,8 +15,8 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | status | files |
 | --- | ---: |
-| ported | 184 |
-| partial | 154 |
+| ported | 185 |
+| partial | 153 |
 | planned | 3 |
 | excluded | 301 |
 | total | 642 |
@@ -72,7 +72,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 | [node/test/behavior/system/subscriptions](#nodetestbehaviorsystemsubscriptions) | 1 | 0 | 1 | 0 | 0 |
 | [node/test/behaviors/access-control](#nodetestbehaviorsaccess-control) | 2 | 0 | 1 | 1 | 0 |
 | [node/test/behaviors/administrator-commissioning](#nodetestbehaviorsadministrator-commissioning) | 1 | 0 | 1 | 0 | 0 |
-| [node/test/behaviors/basic-information](#nodetestbehaviorsbasic-information) | 4 | 3 | 1 | 0 | 0 |
+| [node/test/behaviors/basic-information](#nodetestbehaviorsbasic-information) | 4 | 4 | 0 | 0 | 0 |
 | [node/test/behaviors/binding](#nodetestbehaviorsbinding) | 3 | 1 | 2 | 0 | 0 |
 | [node/test/behaviors/boolean-state](#nodetestbehaviorsboolean-state) | 1 | 1 | 0 | 0 | 0 |
 | [node/test/behaviors/color-control](#nodetestbehaviorscolor-control) | 3 | 2 | 1 | 0 | 0 |
@@ -616,7 +616,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 | --- | ---: | --- | --- | --- |
 | BasicInformationValidatorsTest.ts | 44 | ported | `cluster/core:TestBasicInfo_ValidationVendorIDZero`<br>`cluster/core:TestBasicInfo_ValidationVendorIDAboveFFF4`<br>`cluster/core:TestBasicInfo_ValidationProductIDZero`<br>`cluster/core:TestBasicInfo_ValidationVendorID0001Accepted`<br>`cluster/core:TestBasicInfo_ValidationVendorIDFFF4Accepted`<br>`cluster/core:TestBasicInformationValidatorsSkipsAbsentIdentity` | The VendorID/ProductID identity checks run in the Go constructors (a thrown ImplementationError is a constructor error); a bridged device without VendorID/ProductID constructs and serves neither attribute. |
 | CapabilityMinimaTest.ts | 44 | ported | `cluster/core:TestCapabilityMinimaRev6Defaults`<br>`cluster/core:TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum`<br>`cluster/core:TestCapabilityMinimaPreservesCallerValues`<br>`node:TestConfigCapabilityMinima` | The Matter 1.6 CapabilityMinima defaults and caller-provided values winning over them are ported on core.Config.CapabilityMinima and on node.Config.CapabilityMinima, which the node hands to the root BasicInformation (node:TestConfigCapabilityMinima, brief BO). |
-| ConfigurationVersionTest.ts | 126 | partial | `bridge:TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode`<br>`cluster/core:TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne`<br>`cluster/core:TestConfigurationVersionRunsTheChangeThenIncrements`<br>`cluster/core:TestConfigurationVersionRefusesADecrease`<br>`cluster/core:TestConfigurationVersionGroupsBridgedChanges`<br>`bridge:TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce`<br>`node:TestAggregatorIncreaseConfigurationVersions` | The change before the increment, the refused decrease (the Go server has no setter that lowers the version), the grouped bump through Bridge.IncreaseNodeConfigurationVersionWith and through the node facade's Aggregator.IncreaseConfigurationVersions (persisted once, kept across a restart), and the standalone bridged bump are ported on a fabrictest device. Missing, by_design BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed: a bridged endpoint always serves ConfigurationVersion (Apple iOS 18.4+ probes it), so there is no endpoint without it to refuse. Missing: “throws when increasing a bridged node's ConfigurationVersion that is not enabled”. |
+| ConfigurationVersionTest.ts | 126 | ported | `bridge:TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode`<br>`cluster/core:TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne`<br>`cluster/core:TestConfigurationVersionRunsTheChangeThenIncrements`<br>`cluster/core:TestConfigurationVersionRefusesADecrease`<br>`cluster/core:TestConfigurationVersionGroupsBridgedChanges`<br>`bridge:TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce`<br>`node:TestAggregatorIncreaseConfigurationVersions`<br>`cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange` | The change before the increment, the refused decrease (the Go server has no setter that lowers the version), the grouped bump through Bridge.IncreaseNodeConfigurationVersionWith and through the node facade's Aggregator.IncreaseConfigurationVersions (persisted once, kept across a restart), and the standalone bridged bump are ported on a fabrictest device. The bridged device whose ConfigurationVersion is not enabled refuses the increase with core.ErrConfigurationVersionNotEnabled and does not serve the attribute, as matter.js (PR D W2-D5; BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed withdrawn). |
 | StoredNodeLabelTest.ts | 34 | ported | `node:TestStoredNodeLabelParityMatterJS` | A stored NodeLabel over 32 bytes in UTF-8 is served and stored shortened at start (#4995, decision 294): BasicInformation.RestoreNodeLabel cuts it between two characters with a warning, and the next NodeLabel or Location write stores it (node:TestStoredNodeLabelParityMatterJS; pin lift b25ed960, P2b-A). |
 
 ## node/test/behaviors/binding
