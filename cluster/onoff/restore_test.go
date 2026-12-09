@@ -55,6 +55,9 @@ func TestRestoreAppliesStartUpOnOffToTheRestoredOnOff(t *testing.T) {
 			if got := s.OnOff(); got != c.want {
 				t.Errorf("OnOff %v, want %v", got, c.want)
 			}
+			if err := s.RestoreAttributes(specbase.Values{onoffdef.AttrOnOff: "not a bool"}); err == nil {
+				t.Error("a value of another type was restored")
+			}
 		})
 	}
 }
