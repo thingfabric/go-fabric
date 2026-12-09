@@ -603,3 +603,81 @@ func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) 
 		t.Fatalf("the node does not start after the rollback: %v", err)
 	}
 }
+
+// stuckStore is a store whose CommitFabric and RollbackFabric fail for
+// one fabric: a row an earlier fail-safe's end could not roll back.
+type stuckStore struct {
+	restartStore
+	stuck datatype.FabricIndex
+}
+
+func (s *stuckStore) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	if fabricIndex == s.stuck {
+		return errCrashed
+	}
+	return s.restartStore.CommitFabric(ctx, fabricIndex)
+}
+
+func (s *stuckStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
+	if fabricIndex == s.stuck {
+		return mstore.FabricCommitted, errCrashed
+	}
+	return s.restartStore.RollbackFabric(ctx, fabricIndex)
+}
+
+// TestOpcredsKeystore_KeyCommittedWithItsRow is review W2 B2: when
+// CommissioningComplete commits the fail-safe's row and then fails on a
+// second row (the accessing fabric's, left pending by an earlier end), the
+// first row's key is committed with it — it does not stay pending, and the
+// fail-safe's end that follows does not take it away.
+func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
+	t.Parallel()
+	for name, keys := range map[string]func() contract.OperationalKeystore{
+		"default": func() contract.OperationalKeystore { return nil },
+		"host": func() contract.OperationalKeystore {
+			return &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := &stuckStore{restartStore: memstore.New()}
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: keys()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, first := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			// The first fabric's row is left pending and cannot move.
+			id, err := st.GetIdentity(ctx, first)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := st.UpdateFabricCredentials(ctx, first, mstore.FabricCredentials{NOC: id.NOC, PrivateKey: id.PrivateKey, NodeID: testDefaultNodeID}); err != nil {
+				t.Fatal(err)
+			}
+			st.stuck = first
+
+			oc.ReplaceFailSafeForTest(armedFailSafe(first))
+			_, _, second := commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, oc)
+			ks := oc.Keystore()
+			pub := nocPublicKey(ctx, t, st, second)
+			var commitErr error
+			accessing := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true})
+			oc.CommitFailSafe(accessing, func(commit func(context.Context) error) { commitErr = commit(accessing) })
+			if commitErr == nil {
+				t.Fatal("the commit answered success although the second row did not commit")
+			}
+			if f, _ := st.GetFabric(ctx, second); f.Pending != mstore.FabricCommitted {
+				t.Fatalf("the fail-safe's row is %v, want committed", f.Pending)
+			}
+			if ks.HasPending() {
+				t.Fatal("the committed row's key is still pending")
+			}
+			oc.OnFailSafeExpiry(ctx, second)
+			if !signsWith(t, ks.Signer(second), pub) {
+				t.Fatal("the fail-safe's end took the committed row's key away")
+			}
+		})
+	}
+}

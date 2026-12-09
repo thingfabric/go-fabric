@@ -902,32 +902,32 @@ func (o *OperationalCredentials) removeKey(ctx context.Context, fabricIndex data
 	}
 }
 
-// commitKeys follows CommissioningComplete's commit of the rows into the
-// keystore: the key the fail-safe's AddNOC or UpdateNOC activated for
-// pendingFabric is committed (connectedhomeip commits it in the fabric's
-// commit, FabricTable.cpp:1996 at 6170af84). A keystore that refuses the
-// commit is reported as failed: the caller deletes that fabric
-// (commitLocked), as a fabric without its key is the worse state.
-// A row the commit named that no NOC command of this fail-safe wrote (an
-// earlier end left it pending) has no key pending here: the default
-// keystore reads that row's key again, now that it is committed.
-func (o *OperationalCredentials) commitKeys(ctx context.Context, pendingFabric datatype.FabricIndex, committed []datatype.FabricIndex) (failed datatype.FabricIndex) {
+// commitKey follows CommissioningComplete's commit of one row into the
+// keystore, right after the store committed it, so no later failure of the
+// commit leaves a committed row whose key is still pending (review W2 B2):
+// the key the fail-safe's AddNOC or UpdateNOC activated for pendingFabric
+// is committed (connectedhomeip commits it in the fabric's commit,
+// FabricTable.cpp:1996 at 6170af84). A keystore that refuses the commit
+// reports false: the caller deletes that fabric (commitLocked), as a
+// fabric without its key is the worse state. A row the commit named that
+// no NOC command of this fail-safe wrote (an earlier end left it pending)
+// has no key pending here: the default keystore reads that row's key
+// again, now that it is committed.
+func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, fabricIndex datatype.FabricIndex) (ok bool) {
 	ctx = context.WithoutCancel(ctx)
-	for _, i := range committed {
-		if i == pendingFabric && o.keystore.HasPending() {
-			if err := o.keystore.Commit(ctx, i); err != nil {
-				o.logger().Error("matter.opcreds.keystore.commit_failed", slog.Int("fabric_index", int(i)), slog.Any("err", err))
-				failed = i
-			}
-			continue
+	if fabricIndex == pendingFabric && o.keystore.HasPending() {
+		if err := o.keystore.Commit(ctx, fabricIndex); err != nil {
+			o.logger().Error("matter.opcreds.keystore.commit_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+			return false
 		}
-		if o.storeKeys != nil {
-			if err := o.storeKeys.reload(ctx, o.store, i); err != nil {
-				o.logger().Error("matter.opcreds.keystore.reload_failed", slog.Int("fabric_index", int(i)), slog.Any("err", err))
-			}
+		return true
+	}
+	if o.storeKeys != nil {
+		if err := o.storeKeys.reload(ctx, o.store, fabricIndex); err != nil {
+			o.logger().Error("matter.opcreds.keystore.reload_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 		}
 	}
-	return failed
+	return true
 }
 
 // prepareFreshFailSafe resets the fail-safe-scoped state of this server
@@ -1058,10 +1058,10 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 		if err := o.store.CommitFabric(ctx, i); err != nil {
 			return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", i, err)
 		}
-	}
-	failed := o.commitKeys(ctx, idx, commit)
-	if failed != 0 {
-		deleted, err = o.deleteKeylessFabric(ctx, failed)
+		if !o.commitKey(ctx, idx, i) {
+			deleted, err = o.deleteKeylessFabric(ctx, i)
+			break
+		}
 	}
 	o.mu.Lock()
 	o.clearPendingState()
