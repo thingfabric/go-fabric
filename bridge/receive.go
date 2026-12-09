@@ -785,6 +785,12 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 	}
 
 	dispatcher := b.Dispatcher()
+	// One request, one materialisation per endpoint: the ACL verdict, the
+	// privilege checks and the answer come from the same cluster servers,
+	// and none outlives the request (review E17, finding 138).
+	if td, ok := dispatcher.(*endpoint.TopologyDispatcher); ok {
+		dispatcher = td.ForRequest()
+	}
 	if dispatcher == nil {
 		b.logger.Debug("matter.rx.im.no_dispatcher",
 			slog.String("src", srcString(src)),
