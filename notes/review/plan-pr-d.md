@@ -446,6 +446,8 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W3-D8f | Doppelte Codes | Fehler beim Aufbau / Listen-Semantik | Listen-Semantik: Server in Endpoint-Reihenfolge, dann Host; erstes nil gewinnt, sonst letzter Fehler | wie chip `TestEventTriggerDelegate.h:75-95` | gering |
 | W3-D8g | #18 und #52 | zwei Commits / einer | ein Commit (geteilte `general_diagnostics.go`); `SetDeviceLoadProvider`, `SetMatterEventEmitter`, `SetEndpoint` bleiben (binden Späteres) | — | — |
 | W3-Int | `node.Config.TestEventTriggers` | — | bei der Integration eingehängt (D7 hielt `node/config.go`), Referenz-Bridge setzt es im Compose vor `node.New` | — | — |
+| W3-Fix | Befunde Fable-Read + Gegenlese (`fact-pr-d-w3-read.md`) | — | M1–M3, L1–L5, G1–G3, (a)–(c) umgesetzt; neue Register-Zeilen `BD-chip-TestEventTriggers-PerServer`, `BD-chip-DiagLogs-BDX` (ältere Lücke) | Regel: lows in den Fix-PR | — |
+| W3-Fix2 | Fabric-scoped Einträge in `keptElsewhere` (Binding, GroupKeyMap, DefaultOTAProviders) | streichen / behalten | behalten | dokumentiert den eigenen Speicher, schützt falls F-Attribute je aufgenommen werden; Test nennt sie | drei Zeilen |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
