@@ -160,3 +160,19 @@ Wave v0.36.0, review findings E1 and E20, owner decision C-O3.
   The containment of a panic is the module's own rule
   (`docs/guides/concurrency.md`), not a statement about how matter.js
   handles an observer's error.
+
+## Amendment of 2026-12-09 — the deprecation window is suspended until `v1.0.0`
+
+PR D, review K8. Principles 4 and 9 name the deprecation window as if it
+were in force: the advanced seams are public API "under the same
+deprecation window as the facade", and "the deprecation window of
+`README.md` applies as written". Since the owner's decision of 2026-12-04
+(`README.md` §The deprecation window, "Suspended until `v1.0.0`") it does
+not apply before `v1.0.0`: a replaced identifier of the facade or of an
+advanced seam is removed in the release that replaces it, without a
+`Deprecated:` paragraph or a forwarding name, and announced under
+`### Changed` or `### Removed` with its migration. The rest of both
+principles stands: the seams are public API that apidiff watches like the
+facade, and no break ships unannounced — `script/apidiff -check` reads the
+`Changed`, `Removed` and `Deprecated` sections of `[Unreleased]`
+(`script/apidiff/check.go`). From `v1.0.0` both sentences apply as written.
