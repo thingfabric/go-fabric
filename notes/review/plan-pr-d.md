@@ -448,6 +448,14 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W3-Int | `node.Config.TestEventTriggers` | — | bei der Integration eingehängt (D7 hielt `node/config.go`), Referenz-Bridge setzt es im Compose vor `node.New` | — | — |
 | W3-Fix | Befunde Fable-Read + Gegenlese (`fact-pr-d-w3-read.md`) | — | M1–M3, L1–L5, G1–G3, (a)–(c) umgesetzt; neue Register-Zeilen `BD-chip-TestEventTriggers-PerServer`, `BD-chip-DiagLogs-BDX` (ältere Lücke) | Regel: lows in den Fix-PR | — |
 | W3-Fix2 | Fabric-scoped Einträge in `keptElsewhere` (Binding, GroupKeyMap, DefaultOTAProviders) | streichen / behalten | behalten | dokumentiert den eigenen Speicher, schützt falls F-Attribute je aufgenommen werden; Test nennt sie | drei Zeilen |
+| W4-a | Umfang des #119-Sweeps | (a) nur `cluster/core` (Plan, 24); (b) ganz `cluster/**` | (b): 54 Typen (core 27, übrige 27), dazu `bridge.commWindowDurationInvalidErr`, `controller.invalidCommand` | Prinzip-8-Guard `script/statuscheck` startet ohne Ausnahmeliste; Welle allein, kein Pfadkonflikt; `bridge.invokeStatusError`, `node.peerStatusError` bleiben (Status des Peers) | Guard mit Ausnahmeliste |
+| W4-b | Cluster-Status in der einen Form | Feld an `spec.StatusError` + `im.MatterClusterStatusError` `(uint8, bool)` / Dispatcher liest `*spec.StatusError` / zweiter Typ | Feld + `spec.ClusterErrorf`; Interface-Signatur bricht (CHANGELOG) | Dispatcher bleibt typagnostisch über `im`, ein Typ | weiterer Bruch in `im` |
+| W4-c | `media.StatusError` | `contract.StatusError` / eigener Typ | `contract.StatusError` (Bruch, CHANGELOG) | Statustyp des Hosts, den der Dispatcher kennt | gering |
+| W4-d | Exportierte AdmComm-Sentinels | Typ `error` / `im.StatusCodeError` behalten | behalten | kein API-Bruch, `errors.Is` erreichbar | gering |
+| W4-e | `%v` → `%w` in `spec.Errorf` | überall `%w` / `.Error()` | `%w`, außer zwei sekundären Port-Fehlern (`camera/avstream.go`, `camera/provider.go`); ein Host-`contract.StatusError` in der Kette gewinnt nun (CHANGELOG); Fable prüft Sicherheitspfade (`fact-pr-d-w4-read.md`) | Fehlerkette erhalten (#119) | gering |
+| W4-f | Prinzip 5: Guard | ADR-0036-Regel „jedes `Close` nimmt ctx" / engere Regel | `script/closecheck`: wer Goroutinen startet, nimmt ctx in `Close`; 22 Ausnahmen „gemessen, nicht gelesen" als Ratsche | ADR-0036-Regel hält am Baum nicht (10 von 80) | Guard verschärfen |
+| W4-g | Prinzip 9 und E21 | Ratschen | `script/slogcheck` (6 begründete Ausnahmen; sieben Server bekommen `Logger`-Feld, additiv), `script/assertcheck` (anonyme Interfaces, 10 Ausnahmen „nicht gegen E21 gelesen") | ehrliche Marker statt geratener Gründe | — |
+| W4-h | Make-Target | je Guard / gemeinsam | `make principles-check` in `ci:` und im vet-Job von `ci.yml` | ein Schritt | gering |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
