@@ -1027,7 +1027,7 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 	if st.scenes != nil {
 		return st.scenes
 	}
-	cfg := mattercore.ScenesStateConfig{}
+	cfg := mattercore.ScenesStateConfig{Logger: e.logger()}
 	if e.persistence != nil && e.SourceKey != nil {
 		p, key := e.persistence, e.SourceKey
 		cfg.Load = func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) }

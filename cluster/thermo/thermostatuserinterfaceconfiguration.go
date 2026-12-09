@@ -72,6 +72,9 @@ type ThermostatUIConfig struct {
 	// definition admits, before it is stored (the host persists the
 	// setting); an error refuses the write.
 	Sink specserver.Sink
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // DefaultKeypadLockoutSetting is the settings key KeypadLockout persists
@@ -88,6 +91,8 @@ const DefaultKeypadLockoutSetting = "thermostat_user_interface_configuration.key
 type ThermostatUIServer struct {
 	*specserver.Server
 	keypad *keypadSaves
+	// log is Config.Logger; nil logs to slog.Default() ([ThermostatUIServer.logger]).
+	log *slog.Logger
 }
 
 // keypadSaves serialises the saves of KeypadLockout: the host's save in
@@ -185,7 +190,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		opts.Attributes = []datatype.AttributeID{tsuic.AttrScheduleProgrammingVisibility}
 		initial[tsuic.AttrScheduleProgrammingVisibility] = *cfg.ScheduleProgrammingVisibility
 	}
-	t := &ThermostatUIServer{}
+	t := &ThermostatUIServer{log: cfg.Logger}
 	sc := specserver.Config{Sink: cfg.Sink, Initial: initial}
 	if cfg.Settings != nil {
 		t.keypad = &keypadSaves{mu: make(chan struct{}, 1), settings: cfg.Settings, key: key}
@@ -270,6 +275,11 @@ func (s *ThermostatUIServer) settleKeypad(ctx context.Context) error {
 	return s.keypad.save(ctx, cur)
 }
 
-// logger is the server's logger: the process default
-// (ThermostatUIConfig carries none).
-func (*ThermostatUIServer) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *ThermostatUIServer) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}

@@ -155,6 +155,9 @@ type Config struct {
 	// restrictions on the cluster: ExtractorHood excludes RCK, WND and
 	// DIR (extractor-hood.element.ts).
 	DeviceType datatype.DeviceTypeID
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // Configuration errors.
@@ -187,6 +190,8 @@ type Server struct {
 	// host reported that the selection admits, served in place of one it
 	// does not (R2-P6-wire-1564); zero is Off and Forward, both mandatory.
 	fanMode, airflow atomic.Uint32
+	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
+	log *slog.Logger
 }
 
 // Compile-time assertions.
@@ -233,7 +238,7 @@ func New(cfg Config) (*Server, error) {
 	// Without declared optionals the feature check above is the only
 	// refusal New can make.
 	inst, _ := specserver.NewElements(fandef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
-	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), cfg: cfg, inst: inst}, nil
+	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), cfg: cfg, inst: inst, log: cfg.Logger}, nil
 }
 
 // Revision returns the cluster revision of the generated definition.
@@ -301,9 +306,14 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	}
 }
 
-// logger is the server's logger: the process default (Config carries
-// none).
-func (*Server) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // admitted is the host's enum value v of attrID when the selection admits
 // it, remembered in last; the last admitted one otherwise, with a warning.

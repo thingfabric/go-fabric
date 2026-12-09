@@ -193,6 +193,9 @@ type Config struct {
 	// ExpressedStatePriority overrides [DefaultExpressedStatePriority].
 	// Every entry must be a condition the server can evaluate.
 	ExpressedStatePriority []sdef.ExpressedStateEnum
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // Server implements [contract.ClusterServer] for SmokeCoAlarm.
@@ -232,6 +235,8 @@ type Server struct {
 	// reported, served in place of an undefined one (R2-C2-wire-1553);
 	// before any, the first value of the enum the instance admits.
 	admitted map[datatype.AttributeID]*atomic.Uint32
+	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
+	log *slog.Logger
 }
 
 // enumAttrs are the enum attributes [Server.MatterRead] holds to their
@@ -282,6 +287,7 @@ func New(cfg Config) (*Server, error) {
 		}
 	}
 	s := &Server{
+		log:      cfg.Logger,
 		refresh:  make(chan struct{}, 1),
 		src:      cfg.Source,
 		features: cfg.Features,
@@ -534,9 +540,14 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	}
 }
 
-// logger is the server's logger: the process default (Config carries
-// none).
-func (*Server) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // admit is the host's enum value v of attrID when the instance admits it,
 // remembered as the last admitted one; the last admitted one otherwise,

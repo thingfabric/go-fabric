@@ -246,6 +246,9 @@ type Config struct {
 	// the zone matter.js's localInstant reads a Date in
 	// (LockSchedule.ts:97-112).
 	Location *time.Location
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // DoorLockServer implements [contract.ClusterServer] for the DoorLock
@@ -294,6 +297,8 @@ type DoorLockServer struct {
 	// MatterClose waits for.
 	actions int
 	idle    sync.Cond
+	// log is Config.Logger; nil logs to slog.Default() ([DoorLockServer.logger]).
+	log *slog.Logger
 }
 
 // queuedEvent is an event decided under mu and emitted after it.
@@ -376,6 +381,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		return nil, fmt.Errorf("%w: features 0x%X are not served", ErrConfig, uint32(features&^servedFeatures))
 	}
 	s := &DoorLockServer{
+		log:          cfg.Logger,
 		src:          cfg.Source,
 		hardware:     cfg.Hardware,
 		clock:        clock.Or(cfg.Clock),
@@ -1422,9 +1428,14 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	return err
 }
 
-// logger is the server's logger: the process default (Config
-// carries none).
-func (*DoorLockServer) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *DoorLockServer) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // commitMoved runs fn under mu after the hardware moved and saves the
 // records it changed. A failed save keeps them — the physical outcome

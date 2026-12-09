@@ -140,6 +140,9 @@ type Config struct {
 	// Events lists the optional events the host raises through
 	// [Server.Emit]; they make up EventList.
 	Events []datatype.EventID
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // Configuration errors.
@@ -173,6 +176,8 @@ type Server struct {
 	// not (R2-C2-wire-1553); before any, the first value of the enum the
 	// selection admits.
 	admitted map[datatype.AttributeID]*atomic.Uint32
+	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
+	log *slog.Logger
 }
 
 // Compile-time assertions.
@@ -227,7 +232,7 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pump: %w", err)
 	}
-	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[datatype.AttributeID]*atomic.Uint32{}}
+	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[datatype.AttributeID]*atomic.Uint32{}, log: cfg.Logger}
 	for id, def := range modeEnums {
 		s.admitted[id] = new(atomic.Uint32)
 		for i := range def.Values {
@@ -336,9 +341,14 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	}
 }
 
-// logger is the server's logger: the process default (Config carries
-// none).
-func (*Server) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // modeEnums are the enum attributes [Server.MatterRead] holds to the
 // selection on the way out.

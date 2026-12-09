@@ -140,6 +140,8 @@ type ScenesState struct {
 	// fabricSceneInfo as behavior state, so every change to a count, the
 	// current scene or its validity reaches subscribers.
 	changes cluster.AttributeChanges
+	// log is ScenesStateConfig.Logger; nil logs to slog.Default().
+	log *slog.Logger
 }
 
 // infoDigest is the FabricSceneInfo content of every fabric with an entry
@@ -185,9 +187,14 @@ func (st *ScenesState) reportIfChanged(before string) {
 	}
 }
 
-// logger is the state's logger: the default one, as the state carries no
-// configuration of its own.
-func (st *ScenesState) logger() *slog.Logger { return slog.Default() }
+// logger is the state's logger: ScenesStateConfig.Logger, the process
+// default when nil.
+func (st *ScenesState) logger() *slog.Logger {
+	if st.log != nil {
+		return st.log
+	}
+	return slog.Default()
+}
 
 // scenesPending is a consequence waiting for the table to load. A keyed
 // one replaces the earlier one of the same key — a global scene's store,
@@ -242,6 +249,9 @@ type ScenesStateConfig struct {
 	// Persist takes each changed table, for a state without a store to
 	// load from ([LoadScenesState] restores one); it cannot fail.
 	Persist func([]byte)
+	// Logger receives the state's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // NewScenesState returns an empty state kept as cfg says.
@@ -250,9 +260,9 @@ func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
 		return nil, errors.New("core: ScenesState: Persist excludes Load and Save")
 	}
 	if cfg.Load != nil {
-		return &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, load: cfg.Load, save: cfg.Save}, nil
+		return &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, load: cfg.Load, save: cfg.Save, log: cfg.Logger}, nil
 	}
-	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save}
+	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save, log: cfg.Logger}
 	if persist := cfg.Persist; persist != nil {
 		st.save = func(_ context.Context, data []byte) error {
 			persist(data)
