@@ -50,7 +50,7 @@ func TestTakenWindows(t *testing.T) {
 func TestTakenOnARealBind(t *testing.T) {
 	held, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Skipf("no loopback TCP: %v", err)
+		t.Fatalf("listen on the loopback: %v", err)
 	}
 	defer func() { _ = held.Close() }()
 	second, err := net.Listen("tcp", held.Addr().String())

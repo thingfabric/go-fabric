@@ -6,7 +6,6 @@ package bridge
 import (
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -48,7 +47,7 @@ func setTCPListen(t *testing.T, fn func(tcp.Config) (*tcp.Listener, error)) {
 func transportsBridge(listen string) *Bridge {
 	return &Bridge{
 		cfg:    Config{Listen: listen, TCP: TCPConfig{Incoming: true}},
-		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		logger: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -63,7 +62,7 @@ func TestOpenTransportsRetriesATakenPair(t *testing.T) {
 	setTCPListen(t, f.listen)
 	udpL, tcpL, err := transportsBridge("[::1]:0").openTransports()
 	if err != nil {
-		t.Skipf("no IPv6 loopback: %v", err)
+		t.Fatalf("binding on the IPv6 loopback: %v", err)
 	}
 	defer func() { _ = tcpL.Close(); _ = udpL.Close() }()
 	if len(f.asked) != 3 {
@@ -100,7 +99,7 @@ func TestOpenTransportsGivesUpOnATakenPair(t *testing.T) {
 				t.Fatal("openTransports succeeded")
 			}
 			if len(f.asked) == 0 {
-				t.Skipf("no IPv6 loopback: %v", err)
+				t.Fatalf("binding on the IPv6 loopback: %v", err)
 			}
 			if !errors.Is(err, tc.err) {
 				t.Fatalf("err %v, want it to wrap %v", err, tc.err)
@@ -120,7 +119,7 @@ func TestOpenTransportsKeepsAConfiguredPort(t *testing.T) {
 	probe.cfg.TCP.Incoming = false
 	udpL, _, err := probe.openTransports()
 	if err != nil {
-		t.Skipf("no IPv6 loopback: %v", err)
+		t.Fatalf("binding on the IPv6 loopback: %v", err)
 	}
 	port := udpL.LocalAddr().Port
 	if err := udpL.Close(); err != nil {
