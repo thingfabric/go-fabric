@@ -365,7 +365,7 @@ type GeneralDiagnosticsConfig struct {
 	// the attribute and emits its change event with the current and the
 	// previous list: what matter.js GeneralDiagnosticsServer's
 	// register…Fault / clear…Fault convenience methods drive
-	// (GeneralDiagnosticsServer.ts:296-411 at db021da0) through the
+	// (GeneralDiagnosticsServer.ts:300-412 at db91886c) through the
 	// lists' $Changed reactors (:173-177). A value a list names twice is
 	// served once, at its first place (§11.12.6.6); a value outside its
 	// enum, and an entry past the list's maximum (11, 7, 4), is dropped
