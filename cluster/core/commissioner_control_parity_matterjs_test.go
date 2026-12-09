@@ -31,7 +31,7 @@ func TestCommissionerControlMatchesTheGeneratedDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close(context.Background()) }()
 	spectest.CheckServer(t, c, commctrldef.Definition, 0)
 	if v, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), commctrldef.AttrSupportedDeviceCategories); !ok || v != uint32(commctrldef.SupportedDeviceCategoryFabricSynchronization) {
 		t.Fatalf("SupportedDeviceCategories %v %v", v, ok)

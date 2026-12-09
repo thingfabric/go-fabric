@@ -103,7 +103,7 @@ func newCCHarness(t *testing.T, edit func(*CommissionerControlConfig)) *ccHarnes
 	}
 	c.SetMatterEventEmitter(h.events)
 	c.SetEndpoint(1)
-	t.Cleanup(c.Close)
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
 	h.c = c
 	return h
 }
@@ -345,7 +345,9 @@ func TestCommissionerControlClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-h.approved
-	h.c.Close()
+	if err := h.c.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case <-h.events.ch:
 		t.Fatal("a result after Close")
@@ -353,6 +355,42 @@ func TestCommissionerControlClose(t *testing.T) {
 	}
 	if err := h.request(caseCtx(clientNode), goodRequest); statusOf(err) != im.StatusFailure {
 		t.Fatalf("after Close: %v", err)
+	}
+}
+
+// TestCommissionerControlCloseBounded: a ReverseCommissioner that ignores
+// its cancelled context holds Close only until Close's own context ends
+// (ADR 0026 principle 5); a later Close, once the call returned, waits it
+// out.
+func TestCommissionerControlCloseBounded(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	started := make(chan struct{})
+	h := newCCHarness(t, func(c *CommissionerControlConfig) {
+		c.Commissioner = reverseCommissionerFunc(func(context.Context, ReverseCommissioning) error {
+			close(started)
+			<-release
+			return nil
+		})
+	})
+	if err := h.request(caseCtx(clientNode), goodRequest); err != nil {
+		t.Fatal(err)
+	}
+	<-h.approved
+	h.decisions <- true
+	h.events.next(t)
+	if _, err := h.commission(caseCtx(clientNode), goodRequest, 30); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := h.c.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Close with the commissioning held: %v, want the deadline", err)
+	}
+	close(release)
+	if err := h.c.Close(context.Background()); err != nil {
+		t.Fatalf("Close after the commissioning returned: %v", err)
 	}
 }
 

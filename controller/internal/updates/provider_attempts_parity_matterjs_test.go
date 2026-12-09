@@ -121,10 +121,35 @@ func (r *attemptRig) startTransfer(t *testing.T, sessionID datatype.SessionID, u
 	if _, _, err := m.Next(context.Background(), bdx.MessageBlock); err != nil {
 		t.Fatalf("first Block: %v", err)
 	}
-	if s := r.bdx.SessionFor(bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID}, "ota"); s == nil {
+	s := r.bdx.SessionFor(bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID}, "ota")
+	if s == nil {
 		t.Fatal("no transfer runs after its first block")
 	} else if _, ok := s.Negotiated(); !ok {
 		t.Fatal("the transfer serves blocks without a recorded negotiation")
+	}
+	// The flow records the block's progress — and with it the transfer's
+	// last activity — after it sent the block (bdx/outbound.go process,
+	// emit after followingNext): a caller that moves the clock before
+	// then stamps the activity at the later time, and a query at that time
+	// finds the transfer no older than its own session (Busy, not the
+	// restart).
+	// The observer is registered under the lock the progress takes: a
+	// progress before it shows in Transferred, one after it calls it.
+	progressed := make(chan struct{}, 1)
+	s.OnProgress(func(uint64, *uint64) {
+		select {
+		case progressed <- struct{}{}:
+		default:
+		}
+	})
+	if s.Transferred() == 0 {
+		limit, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		select {
+		case <-progressed:
+		case <-limit.Done():
+			t.Fatal("the first block's progress was not recorded")
+		}
 	}
 	return done
 }

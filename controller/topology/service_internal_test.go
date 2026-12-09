@@ -272,7 +272,9 @@ func newBlocking() *blocking {
 }
 
 func (b *blocking) member(img Image) *fakeMember {
-	return &fakeMember{img: img, onRead: func(context.Context, []client.AttributePath) {
+	// The read ends on release or on its context, as client.Node.Read ends
+	// on the service's life, which Close cancels.
+	return &fakeMember{img: img, onRead: func(ctx context.Context, _ []client.AttributePath) {
 		n := b.active.Add(1)
 		for {
 			m := b.max.Load()
@@ -281,7 +283,10 @@ func (b *blocking) member(img Image) *fakeMember {
 			}
 		}
 		b.started <- uint64(img.NodeID)
-		<-b.release
+		select {
+		case <-b.release:
+		case <-ctx.Done():
+		}
 		b.active.Add(-1)
 	}}
 }
@@ -344,6 +349,26 @@ func TestServiceRefreshDeadline(t *testing.T) {
 	case n := <-b.started:
 		t.Errorf("node %d read after the deadline", n)
 	default:
+	}
+}
+
+// TestServiceCloseWaitsForAReadPastTheDeadline: a read the refresh's
+// deadline left running is cancelled by Close and has returned when Close
+// does (ADR 0026 principle 5).
+func TestServiceCloseWaitsForAReadPastTheDeadline(t *testing.T) {
+	h := newHarness(t, Config{RefreshConcurrency: 1, RefreshTimeout: 20 * time.Millisecond})
+	b := newBlocking()
+	h.setMembers(b.member(router(1, 1024)))
+	done := make(chan error, 1)
+	go func() { _, err := h.svc.Refresh(context.Background()); done <- err }()
+	recv(t, b.started)
+	h.settle("the refresh past its deadline", func() error { return <-done })
+	if n := b.active.Load(); n != 1 {
+		t.Fatalf("%d reads running after the deadline, want the one left behind", n)
+	}
+	h.svc.Close()
+	if n := b.active.Load(); n != 0 {
+		t.Errorf("%d reads running after Close", n)
 	}
 }
 
