@@ -52,21 +52,19 @@ func TestResealCarriesAnEmptyOperationalKey(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows := []row{
-		{idx: add(1, []byte{}), live: []byte{}},
-		{idx: add(2, key), live: key},
-	}
 	emptyToEmpty := add(3, []byte{})
 	update(emptyToEmpty, []byte{})
 	keyToEmpty := add(4, key)
 	update(keyToEmpty, []byte{})
 	emptyToKey := add(5, []byte{})
 	update(emptyToKey, key)
-	rows = append(rows,
-		row{idx: emptyToEmpty, live: []byte{}, prior: []byte{}, pendingUpdate: true},
-		row{idx: keyToEmpty, live: []byte{}, prior: key, pendingUpdate: true},
-		row{idx: emptyToKey, live: key, prior: []byte{}, pendingUpdate: true},
-	)
+	rows := []row{
+		{idx: add(1, []byte{}), live: []byte{}},
+		{idx: add(2, key), live: key},
+		{idx: emptyToEmpty, live: []byte{}, prior: []byte{}, pendingUpdate: true},
+		{idx: keyToEmpty, live: []byte{}, prior: key, pendingUpdate: true},
+		{idx: emptyToKey, live: key, prior: []byte{}, pendingUpdate: true},
+	}
 
 	if err := store.Reseal(ctx, db, old, next); err != nil {
 		t.Fatalf("Reseal with empty operational keys: %v", err)
