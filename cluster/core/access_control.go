@@ -937,9 +937,9 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 	listed, err := fabricListed(ctx, lister, fabric)
 	if err != nil {
 		// A security-path server's refusal because its store failed is
-		// FAILURE, wrapping the store's error for errors.Is (review II,
-		// W6-test-17, R2-P6-err-3112).
-		return spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, err))
+		// FAILURE, whatever the store's error carries: storeFailure keeps
+		// it for errors.Is and from the wire (review II, R2-P6-err-1027).
+		return spec.Errorf(im.StatusFailure, "core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, storeFailure(err))
 	}
 	if listed {
 		return nil
@@ -1176,7 +1176,14 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		}
 
 		if err := a.store.ReplaceACL(ctx, fabric, out); err != nil {
-			return nil, fmt.Errorf("core: AccessControl.ACL write: %w", err)
+			// FAILURE whatever the store's error carries (R2-P6-err-1027):
+			// chip maps only INVALID_ARGUMENT / NOT_FOUND (ConstraintError)
+			// and NO_MEMORY (ResourceExhausted) on this write and returns
+			// every other error unchanged
+			// (src/app/clusters/access-control-server/access-control-cluster.cpp:376-401
+			// at 6170af84, applied in WriteAttribute :529-535), and an error that is no IM status is FAILURE
+			// (src/protocols/interaction_model/StatusCode.cpp:41-63).
+			return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.ACL write: %w", storeFailure(err))
 		}
 		a.markACLHeld(fabric, len(out) > 0)
 		// Bump DataVersion after a successful mutation so DataVersionFilter
@@ -1303,10 +1310,10 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 			}
 			if loadErr != nil {
 				// FAILURE is the write's status, whatever the store's
-				// error carries: the store's chain is formatted, not
-				// wrapped, so a host status in it does not reach the wire
-				// on this security path (review II, R2-P6-err-1027).
-				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %s", fabric, loadErr.Error())
+				// error carries: storeFailure keeps a host status in it
+				// from the wire on this security path (review II,
+				// R2-P6-err-1027).
+				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %w", fabric, storeFailure(loadErr))
 			}
 		}
 		// A removed fabric's setting still stored at this index is cleared
@@ -1314,7 +1321,7 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		// stores nothing, and would leave it to the next start (review II,
 		// R2-C2-store-1004).
 		if err := a.settleOwedClear(ctx, fabric); err != nil {
-			return nil, spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: AccessControl.Extension write: %w", err))
+			return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: %w", storeFailure(err))
 		}
 		a.mu.RLock()
 		oldExtensions := a.extensions[fabric]
@@ -1323,7 +1330,8 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 			return nil, nil
 		}
 		if err := a.persistExtension(ctx, fabric, stamped); err != nil {
-			return nil, fmt.Errorf("core: AccessControl.Extension write: persist: %w", err)
+			// FAILURE, as for the ACL write (chip access-control-cluster.cpp:376-401).
+			return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: persist: %w", storeFailure(err))
 		}
 		a.mu.Lock()
 		if a.extensions == nil {

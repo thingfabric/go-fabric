@@ -80,6 +80,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `cluster/core`: a store error on the AccessControl and GroupKeyManagement security paths answers FAILURE even when its chain carries a host's `contract.StatusError` — the ACL write, the Extension write (the fabric list, the owed clear, the persist), the GroupKeyMap write and KeySetWrite, KeySetRead, KeySetRemove and KeySetReadAllIndices (review II, R2-P6-err-1027; connectedhomeip answers FAILURE for every error that is no IM status). Before, the host's status reached the wire. The store's error stays reachable through `errors.Is`, now also on the five OperationalCredentials and AccessControl paths that already answered FAILURE; `errors.As` no longer reaches it there. KeySetRead answers FAILURE, not NotFound, for a store failure, as before (`notes/parity/by_design.md` `BD-chip-KeySetReadStoreFailureIsFailure`).
 - `fabrictest`: the wire helpers (`ReadWith`, `Invoke`, `InvokeTimed`, `Subscribe`, the raw exchange), `Controller.Discover`, the commissioning and PASE pairing return their result over a channel once the work finished, no longer through a variable the work Site.Run gave up on could still write: a test that hit the site's wait raced with that work (review #155). A helper that gives up returns the zero value with the error; ADR 0028 decision 3 stands — Run still leaves the work running.
 
 

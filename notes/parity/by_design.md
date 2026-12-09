@@ -776,6 +776,23 @@ and decides. The dispatcher keeps the status for a path that names its
 endpoint (`endpoint/dispatcher.go`, `readAt`) so that `node.Node.ReadCluster`
 reports it to the host; no wire path hands it out.
 
+### BD-chip-KeySetReadStoreFailureIsFailure — a KeySetRead whose store fails answers FAILURE, where chip answers NotFound
+
+A KeySetRead whose store cannot read the key set answers FAILURE; NotFound is
+the answer for a key set the store does not hold (`store.ErrGroupKeySetNotFound`)
+alone (`cluster/core/group_key_management.go`, `handleKeySetRead`; test
+`TestGKMSurfacesStoreFailures` "KeySetRead get fails"). connectedhomeip at
+`6170af84` answers NotFound for every error of `GetKeySet`
+(`src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:492-496`),
+a load failure of its provider included
+(`src/credentials/GroupDataProviderImpl.cpp:1723`); matter.js at `db91886c`
+reads the key set from memory and answers NotFound only for one it does not
+hold (`packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:388-398`),
+so it has no store failure to answer. Kept: a store outage reported as
+NotFound would have a controller write a fresh key set over one that may
+still be there, and FAILURE is how the module answers a store failure on
+every security path (review II, R2-P6-err-1027).
+
 ### BD-Matter-Datatype-TransportIDsTyped — the session id, the exchange id and the message counter are types of their own
 
 matter.js brands none of the transport identifiers: the header's `sessionId`, `messageId`, `exchangeId` and `ackedMessageId` are plain numbers (`packages/protocol/src/codec/MessageCodec.ts:39`, `:44`, `:58`, `:63` at `db91886c`), as are a session's `id` and `peerSessionId` (`packages/protocol/src/session/Session.ts:269-270`), an exchange's id (`packages/protocol/src/protocol/MessageExchange.ts:294`) and a message counter (`packages/protocol/src/protocol/MessageCounter.ts:46`); outside `datatype/` its packages brand only `Type.ts:68`, `Timestamp.ts:17` and `Duration.ts:22`. Here `datatype.SessionID`, `datatype.ExchangeID` (`uint16`) and `datatype.MessageCounter` (`uint32`) carry them from the message header up (`datatype/transport.go`), at the widths matter.js reads and writes (`MessageCodec.ts:226`/`:509`, `:467`/`:536`, `:276`/`:511`, the acknowledged counter `:470`/`:541`), with the one constant matter.js names, `datatype.UnsecuredSessionID` (`UNICAST_UNSECURE_SESSION_ID = 0x0000`, `:33`). One `SessionID` names the local id and the peer's, kept apart by field name (owner decision O2: the wire has one field); `tlv` and the conversions at the wire stay raw, and a cluster's WebRTC session id is no transport id. Reason: owner decision A7 (2026-12-06, [ADR 0034](../../docs/adr/0034-one-transport-seam.md)) — the module's signatures carry several of these side by side, where a swapped argument compiles. Who sees it: a host that names one of these ids converts once; nothing on the wire changes. Pinned by `datatype:TestDatatypeWidthParityMatterJS`. Register row above; the row closes when matter.js brands them.
