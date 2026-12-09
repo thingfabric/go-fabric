@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/mdns"
@@ -193,6 +194,11 @@ type Service struct {
 	reachable    bool
 	status       statusState
 	closed       bool
+	// ended is closed by close: an AddressChanges stream ends on it.
+	ended chan struct{}
+	// streams counts the AddressChanges goroutines; Close waits for them.
+	// Added to on the loop while the service is open only.
+	streams sync.WaitGroup
 }
 
 // NewService returns the view of qname (without the trailing dot) on
@@ -200,7 +206,9 @@ type Service struct {
 func NewService(names *Names, qname string) *Service {
 	var s *Service
 	if err := names.loop.call(func() { s = newService(names, qname, true) }); err != nil {
-		return &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true}
+		ended := make(chan struct{})
+		close(ended)
+		return &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true, ended: ended}
 	}
 	return s
 }
@@ -215,6 +223,7 @@ func newService(names *Names, qname string, resolves bool) *Service {
 		resolves:  resolves,
 		services:  newOmap[string, *srvEntry](),
 		addresses: newOmap[netip.AddrPort, Address](),
+		ended:     make(chan struct{}),
 	}
 	s.name = names.get(qname)
 	s.nameObserver = &nameObserver{fn: s.onServiceChanged, resolution: resolves}
@@ -264,9 +273,10 @@ func (s *Service) Reachable() bool {
 }
 
 // Close releases the service's observers, letting the cache drop its
-// names once nothing else holds them, and stops an active resolution of
-// its [Status], waiting for it to end (matter.js IpService.ts:85-88 with
-// IpServiceStatus.ts:36-41). Idempotent.
+// names once nothing else holds them, stops an active resolution of its
+// [Status], waiting for it to end (matter.js IpService.ts:85-88 with
+// IpServiceStatus.ts:36-41), and ends every [Service.AddressChanges]
+// stream, waiting for its goroutine. Idempotent.
 func (s *Service) Close() {
 	var resolving chan struct{}
 	_ = s.names.loop.call(func() {
@@ -280,6 +290,7 @@ func (s *Service) Close() {
 		case <-s.names.loop.done:
 		}
 	}
+	s.streams.Wait()
 }
 
 // AddressChanges streams the service's addresses: first every known
@@ -300,11 +311,18 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		}
 	}
 	var obs *changeObserver
-	if err := s.names.loop.call(func() { obs = s.onChanged(signal) }); err != nil {
+	if err := s.names.loop.call(func() {
+		if s.closed {
+			return
+		}
+		obs = s.onChanged(signal)
+		s.streams.Add(1)
+	}); err != nil || obs == nil {
 		close(out)
 		return out
 	}
 	go func() {
+		defer s.streams.Done()
 		defer close(out)
 		defer func() { s.names.loop.post(func() { s.offChanged(obs) }) }()
 		var known []netip.AddrPort
@@ -327,6 +345,8 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 				case out <- c:
 				case <-ctx.Done():
 					return
+				case <-s.ended:
+					return
 				}
 				if ctx.Err() != nil {
 					return
@@ -346,6 +366,8 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 			select {
 			case <-dirty:
 			case <-ctx.Done():
+				return
+			case <-s.ended:
 				return
 			case <-s.names.loop.done:
 				return
@@ -413,6 +435,7 @@ func (s *Service) close() {
 		return
 	}
 	s.closed = true
+	close(s.ended)
 	s.name.off(s.nameObserver)
 	for _, e := range s.services.values() {
 		e.name.off(e.observer)

@@ -120,6 +120,8 @@ type Channel struct {
 
 	closeOnce sync.Once
 	closed    chan struct{}
+	// watched is closed when watch returned; Close waits for it.
+	watched chan struct{}
 }
 
 // lifetime is the channel's lifetime context and its cancel, behind one
@@ -223,6 +225,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	c := &Channel{
 		peripheral: p, conn: conn, log: opts.Logger, clock: opts.Clock, c2: h,
 		swapped: make(chan struct{}), stallReported: make(chan struct{}), closed: make(chan struct{}),
+		watched: make(chan struct{}),
 	}
 	// The route the manager names the peer by: the sessions on it run
 	// no MRP (BTP is reliable, matter.js Ble.ts:38).
@@ -241,6 +244,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 	if err != nil {
 		c.life.end()
 		_ = session.Close()
+		close(c.watched)
 		return nil, err
 	}
 	h.attach(session)
@@ -418,7 +422,8 @@ func (c *Channel) releaseGATT(unsubscribe bool) error {
 // already (:872-888).
 func (c *Channel) startRenegotiation(replay [][]byte) {
 	c.mu.Lock()
-	if c.renegotiation != nil {
+	// None starts once Close began: Close waits only for one it saw.
+	if c.renegotiation != nil || c.closing {
 		c.mu.Unlock()
 		return
 	}
@@ -444,7 +449,8 @@ func (c *Channel) startRenegotiation(replay [][]byte) {
 		} else {
 			c.log.Debug("matter.ble.renegotiation_ended_by_disconnect", slog.String("address", c.peripheral.Address), slog.Any("err", err))
 		}
-		if cerr := c.Close(); cerr != nil {
+		// Not Close: it waits for this renegotiation.
+		if cerr := c.close(false); cerr != nil {
 			c.log.Debug("matter.ble.close_after_renegotiation_failed", slog.Any("err", cerr))
 		}
 	}()
@@ -532,7 +538,12 @@ func (c *Channel) usableLocked() bool {
 // watch closes the channel when the current session closes or the
 // connection drops (NobleBleChannel.ts:738-754, :830-834); a session
 // swapped in by a renegotiation is watched in its turn.
+//
+// It returns, too, when the channel's life ended — by Close, or by the
+// loss the session's release reports (endLost) — so Close's wait for it
+// does not depend on the platform reporting the disconnect.
 func (c *Channel) watch() {
+	defer close(c.watched)
 	for {
 		c.mu.Lock()
 		s, swapped := c.session, c.swapped
@@ -543,6 +554,8 @@ func (c *Channel) watch() {
 			_ = s.Close()
 		case <-swapped:
 			continue
+		case <-c.life.ctx.Done():
+			return
 		}
 		c.endLost()
 		return
@@ -671,10 +684,23 @@ func (c *Channel) ClosedCause() error { return ErrChannelClosed }
 // is abandoned, its parked sends released, the C2 handler detached so
 // data that still arrives is dropped (:1010 #detachDataHandler), and the
 // connection a suspended session no longer owns is dropped here.
+//
+// Close returns once the channel's goroutines have: the watcher of its
+// session, which ends with the channel's life, and a renegotiation in
+// flight, whose handshake runs under that life and whose GATT writes end
+// with the connection Close dropped (ADR 0026 principle 5). It is not to
+// be called from a handler of the channel's exchange manager, which it
+// waits for.
 func (c *Channel) Close() error {
+	return c.close(true)
+}
+
+// close is Close; a renegotiation that failed closes the channel without
+// waiting for itself (waitRenegotiation false).
+func (c *Channel) close(waitRenegotiation bool) error {
 	c.mu.Lock()
 	c.closing = true
-	s, h := c.session, c.c2
+	s, h, renegotiation := c.session, c.c2, c.renegotiation
 	c.mu.Unlock()
 	c.life.end()
 	h.detach()
@@ -684,5 +710,9 @@ func (c *Channel) Close() error {
 		err = rerr
 	}
 	c.closeOnce.Do(func() { close(c.closed) })
+	<-c.watched
+	if waitRenegotiation && renegotiation != nil {
+		<-renegotiation
+	}
 	return err
 }

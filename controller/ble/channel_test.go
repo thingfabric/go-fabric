@@ -279,6 +279,30 @@ func (c *answeringConnCentral) Connect(context.Context, ble.Peripheral) (ble.Con
 	return c.conn, nil
 }
 
+// TestCloseWaitsForTheRenegotiation: a renegotiation in flight — its
+// handshake write hanging — has ended when Close returns (ADR 0026
+// principle 5): Close ends the channel's life, which the handshake runs
+// under, and waits for the renegotiation's goroutine.
+func TestCloseWaitsForTheRenegotiation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		clock := clocktest.New(time.Unix(0, 0))
+		peer := newStallPeer(btp.MinimumATTMTU)
+		peer.p.Faults.HangHandshakeWriteFrom = 2
+		rec := &recorder{}
+		ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address},
+			ble.DialOptions{Clock: clock, Logger: slog.New(rec)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stall(t, clock, ch, peer, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99})
+		synctest.Wait()
+		_ = ch.Close()
+		if !slices.Contains(rec.seen(), "matter.ble.renegotiation_ended_by_close") {
+			t.Errorf("Close returned before the renegotiation ended (log %q)", rec.seen())
+		}
+	})
+}
+
 // TestCloseDetachesTheC2Handler: data on C2 after Close reaches no
 // session — matter.js's close detaches the handler
 // (packages/nodejs-ble/src/NobleBleChannel.ts:1010 at b25ed960).

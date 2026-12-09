@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11396,
+  "entry_points": 11399,
   "initializers": 392,
   "entry_packages": [
     ".",
@@ -315,9 +315,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27733,
+    "total_exported": 27735,
     "reachable": 21364,
-    "whitelisted": 6350,
+    "whitelisted": 6352,
     "unreachable": 19
   },
   "by_package": [
@@ -9777,7 +9777,7 @@
       "identifier": "TestDiffAddresses_RestartKeepsInterruptedRoundKnown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/service_test.go",
-      "line": 172
+      "line": 181
     },
     {
       "package": "client/discovery",
@@ -13400,6 +13400,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestCommissionerControlCloseBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/commissioner_control_test.go",
+      "line": 365
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestCommissionerControlDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
@@ -13424,7 +13431,7 @@
       "identifier": "TestCommissionerControlRandFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 361
+      "line": 399
     },
     {
       "package": "cluster/core",
@@ -13438,7 +13445,7 @@
       "identifier": "TestCommissioningApprovalRequestMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 377
+      "line": 415
     },
     {
       "package": "cluster/core",
@@ -26794,7 +26801,7 @@
       "identifier": "TestManagerAdmissionFailsAnAppliedUpdateParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 206
+      "line": 231
     },
     {
       "package": "controller/internal/updates",
@@ -26836,7 +26843,7 @@
       "identifier": "TestManagerAttemptsUnderTheManagerLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 348
+      "line": 373
     },
     {
       "package": "controller/internal/updates",
@@ -26899,14 +26906,14 @@
       "identifier": "TestManagerConsentRemovalEndsTheApplyRightParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 163
+      "line": 188
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestManagerConsentRemovalKeepsAnApplyingUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 495
+      "line": 520
     },
     {
       "package": "controller/internal/updates",
@@ -26927,7 +26934,7 @@
       "identifier": "TestManagerDelegatesConsentOnlyWhenOnParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 516
+      "line": 541
     },
     {
       "package": "controller/internal/updates",
@@ -27046,7 +27053,7 @@
       "identifier": "TestManagerQueueRunWithAnUpdateInProgress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 390
+      "line": 415
     },
     {
       "package": "controller/internal/updates",
@@ -27060,7 +27067,7 @@
       "identifier": "TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 247
+      "line": 272
     },
     {
       "package": "controller/internal/updates",
@@ -27088,7 +27095,7 @@
       "identifier": "TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 437
+      "line": 462
     },
     {
       "package": "controller/internal/updates",
@@ -27109,7 +27116,7 @@
       "identifier": "TestManagerUpdateAppliedBranchesParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 291
+      "line": 316
     },
     {
       "package": "controller/internal/updates",
@@ -27627,14 +27634,21 @@
       "identifier": "TestServiceBorderRouters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 697
+      "line": 722
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 415
+      "line": 440
+    },
+    {
+      "package": "controller/topology",
+      "identifier": "TestServiceCloseWaitsForAReadPastTheDeadline",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/topology/service_internal_test.go",
+      "line": 358
     },
     {
       "package": "controller/topology",
@@ -27676,14 +27690,14 @@
       "identifier": "TestServiceObservers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 456
+      "line": 481
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceOverlappingRebuildsKeepTheNewerGraph",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 789
+      "line": 814
     },
     {
       "package": "controller/topology",
@@ -27697,14 +27711,14 @@
       "identifier": "TestServiceRefreshConcurrency",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 303
+      "line": 308
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshDeadline",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 331
+      "line": 336
     },
     {
       "package": "controller/topology",
@@ -27718,49 +27732,49 @@
       "identifier": "TestServiceRefreshShared",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 356
+      "line": 381
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSnapshotMovesTheGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 741
+      "line": 766
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceChanged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 565
+      "line": 590
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 627
+      "line": 652
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceMerges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 544
+      "line": 569
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceNotRead",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 583
+      "line": 608
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceRemove",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 611
+      "line": 636
     },
     {
       "package": "controller/topology",
@@ -27774,7 +27788,7 @@
       "identifier": "TestWatchNodes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 481
+      "line": 506
     },
     {
       "package": "controller/topology",

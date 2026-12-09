@@ -160,8 +160,10 @@ type Service struct {
 	logged map[string]bool
 	life   context.Context //nolint:containedctx // the service's lifetime, cancelled by Close: a refresh's reads outlive their caller
 	cancel context.CancelFunc
-	// work counts the refreshes and timer rebuilds running; Close waits
-	// for them. Added to under mu while not closed only (enter).
+	// work counts the refreshes, the timer rebuilds and a refresh's read
+	// workers running; Close waits for them. Added to under mu while not
+	// closed only (enter), or by a refresh it counts already
+	// (runWithDeadline).
 	work sync.WaitGroup
 }
 
@@ -498,7 +500,10 @@ func (s *Service) runRefresh(f *flight) {
 // runWithDeadline runs tasks on RefreshConcurrency workers until all
 // returned or the deadline passed; after it no worker starts a task —
 // matterjs-server's runWithConcurrency at 0bd06f22
-// (NetworkTopologyService.ts:550-564).
+// (NetworkTopologyService.ts:550-564). A task still running at the
+// deadline is not waited for here, but the workers count in work: Close,
+// which cancels the reads (life), waits for them, so no read outlives the
+// service. It runs on a refresh work counts.
 func (s *Service) runWithDeadline(tasks []func()) {
 	if len(tasks) == 0 {
 		return
@@ -507,8 +512,11 @@ func (s *Service) runWithDeadline(tasks []func()) {
 	var next atomic.Int64
 	all := make(chan struct{})
 	var wg sync.WaitGroup
-	for range min(s.cfg.RefreshConcurrency, len(tasks)) {
+	workers := min(s.cfg.RefreshConcurrency, len(tasks))
+	s.work.Add(workers + 1) // the workers and the goroutine that waits for them
+	for range workers {
 		wg.Go(func() {
+			defer s.work.Done()
 			for !expired.Load() {
 				i := int(next.Add(1)) - 1
 				if i >= len(tasks) {
@@ -519,6 +527,7 @@ func (s *Service) runWithDeadline(tasks []func()) {
 		})
 	}
 	go func() {
+		defer s.work.Done()
 		wg.Wait()
 		close(all)
 	}()
