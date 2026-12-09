@@ -225,8 +225,9 @@ func TestAvailableUpdatesListedAndSaved(t *testing.T) {
 
 // TestAvailableUpdatesEmptyCheckWithdraws (go-fabric#733): a successful
 // check of the product that finds no update withdraws the node's update,
-// reported as UpdateWithdrawn, where matter.js leaves knownUpdates as it
-// is (SoftwareUpdateManager.ts:886-888 at db91886c).
+// reported as UpdateWithdrawn, where matter.js keeps it: its check returns
+// early (SoftwareUpdateManager.ts:886-888 at db91886c). knownUpdates is set
+// only after that return (SoftwareUpdateManager.ts:920 at db91886c).
 func TestAvailableUpdatesEmptyCheckWithdraws(t *testing.T) {
 	t.Parallel()
 	r := newAvailableRig()
@@ -479,7 +480,9 @@ func TestAvailableUpdatesEmptyCheckRespectsScope(t *testing.T) {
 // TestAvailableUpdatesNodeAtTheVersionDuringTheCheck (go-fabric#733): a
 // node seen at the found version while the check runs gets no kept update,
 // and a stale one is withdrawn; updateAvailable is still reported, as
-// matter.js reports it (SoftwareUpdateManager.ts:921-935 at db91886c). In
+// matter.js reports it: the check calls requestConsentForUpdate
+// (SoftwareUpdateManager.ts:921-935 at db91886c), which emits updateAvailable
+// (SoftwareUpdateManager.ts:1257-1258). In
 // the other order, the version reported after the check withdraws it.
 func TestAvailableUpdatesNodeAtTheVersionDuringTheCheck(t *testing.T) {
 	t.Parallel()

@@ -1958,7 +1958,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 	}
 	if errors.Is(err, dcl.ErrNotFound) {
 		// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:886-888 at db91886c
-		// (a check that finds nothing leaves knownUpdates as it is): the
+		// (a check that finds nothing returns before knownUpdates.set at :920, so it leaves knownUpdates as it is): the
 		// product's kept updates are withdrawn
 		// (BD-Matter-OTAManager-KnownUpdatesKept).
 		m.productHasNoUpdate(vid, pid, targets, includeStored)

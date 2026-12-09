@@ -2459,46 +2459,6 @@
     "occurrences": 4
   },
   {
-    "file": "controller/internal/updates/available.go",
-    "line": 50,
-    "citation": "SoftwareUpdateManager.ts:920",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "at": "db91886c",
-    "identifier": "#checkProductForUpdates",
-    "nearest": 876,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/internal/updates/available_test.go",
-    "line": 229,
-    "citation": "SoftwareUpdateManager.ts:886-888",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "at": "db91886c",
-    "identifier": "knownUpdates",
-    "nearest": 854,
-    "occurrences": 7
-  },
-  {
-    "file": "controller/internal/updates/available_test.go",
-    "line": 482,
-    "citation": "SoftwareUpdateManager.ts:921-935",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "at": "db91886c",
-    "identifier": "updateAvailable",
-    "nearest": 1253,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/internal/updates/manager.go",
-    "line": 1960,
-    "citation": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:886-888",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "at": "db91886c",
-    "identifier": "knownUpdates",
-    "nearest": 854,
-    "occurrences": 7
-  },
-  {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
     "line": 159,
     "citation": "OtaTest.ts:1660-1691",
