@@ -971,9 +971,9 @@ func decodeNonVolatile(a *spec.Attribute, raw string) (val any, cut int, err err
 // strings in lists and structs are cut too; a bound that is not a number
 // cuts nothing. A value stored while the bound counted UTF-16 code units
 // can be longer than it now is. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:124-220 at
-// b25ed960 (shortenStoredStrings, Bytes.truncateUtf8, #4995), applied to
-// stored values at load (:656-661).
+// packages/node/src/behavior/state/managed/Datasource.ts:134 at db91886c
+// (shortenStoredStrings, Bytes.truncateUtf8, #4995), applied to stored
+// values at load (:657).
 func shortenStored(t spec.Type, c spec.Constraint, listMax *spec.Bound, n spec.Node) (out spec.Node, cut int) {
 	switch t.Kind { //nolint:exhaustive // only strings are cut; lists and structs are walked for them
 	case spec.KindString:

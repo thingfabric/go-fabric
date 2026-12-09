@@ -37,7 +37,7 @@ import (
 // BD-chip-TestEventTriggers-PerServer. Handlers receive every trigger,
 // endpoint bits included. A trigger whose code — the trigger without its endpoint bits —
 // is 0 reaches no handler and answers InvalidCommand, which
-// TC-DGGEN-2.3 step 3 requires (Test_TC_DGGEN_2_3.yaml:65-77 at 6170af84).
+// TC-DGGEN-2.3 step 3 requires (Test_TC_DGGEN_2_3.yaml:64-77 at 6170af84).
 // When no handler takes the trigger, the last one's error answers:
 // InvalidCommand, or the status a [contract.StatusError] carries.
 type TestEventTriggers struct {
