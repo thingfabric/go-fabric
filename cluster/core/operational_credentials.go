@@ -988,34 +988,35 @@ func (o *OperationalCredentials) prepareFreshFailSafe(ctx context.Context) (remo
 func (o *OperationalCredentials) commitFailSafe(ctx context.Context, complete func(commit func(ctx context.Context) error)) {
 	var (
 		added, updated []store.FabricRecord
-		deleted        *store.FabricRecord
+		keyless        datatype.FabricIndex
 	)
 	o.nocMu.Lock()
 	complete(func(ctx context.Context) error {
 		var err error
-		added, updated, deleted, err = o.commitLocked(ctx)
+		added, updated, keyless, err = o.commitLocked(ctx)
 		return err
 	})
 	o.nocMu.Unlock()
 	o.reportRolledBack(ctx, added, updated)
-	if deleted != nil {
-		o.reportFabricDeleted(ctx, deleted)
+	if keyless != 0 {
+		o.deleteKeylessFabric(ctx, keyless)
 	}
 }
 
-// reportFabricDeleted runs the consequences of a removal for a fabric the
-// commit deleted because the keystore refused its key (commitLocked): the
-// cluster's own, the host's fan-out (OnFabricRemoved) and the withdrawal
-// of its operational record, as RemoveFabric runs them. nocMu is not held.
-func (o *OperationalCredentials) reportFabricDeleted(ctx context.Context, rec *store.FabricRecord) {
-	o.notifyFabricRemoved(rec.FabricIndex)
-	o.notifyChanged()
-	o.fabricRemoved.emit(ctx, o.logger(), "fabric_removed", rec.FabricIndex)
-	o.mu.RLock()
-	withdraw := o.onFabricWithdraw
-	o.mu.RUnlock()
-	if withdraw != nil {
-		withdraw(ctx, rec.CompressedID, rec.NodeID)
+// deleteKeylessFabric deletes a fabric whose key the keystore did not
+// commit (commitLocked) the way RemoveFabric deletes one: it leaves first
+// — the Leave event and the flush of its subscriptions, while the store
+// still holds it — then its row and every row it owns and its keys go, and
+// the removal's consequences run (review W2 B4). connectedhomeip deletes
+// such a fabric through FabricTable::Delete (FabricTable.cpp:2064-2071 at
+// 6170af84), which tells every delegate that the fabric will be removed
+// before it goes (FabricTable.cpp:955-970). It runs after nocMu is
+// released, as the leaving hook must; until it lands the committed row has
+// no key and signs nothing. A deletion that fails is logged and leaves
+// that keyless row.
+func (o *OperationalCredentials) deleteKeylessFabric(ctx context.Context, fabricIndex datatype.FabricIndex) {
+	if err := o.RemoveFabric(context.WithoutCancel(ctx), fabricIndex); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
+		o.logger().Error("matter.opcreds.keystore.keyless_fabric_remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -1036,8 +1037,9 @@ func (o *OperationalCredentials) reportFabricDeleted(ctx context.Context, rec *s
 // and the commit fails, as connectedhomeip deletes the fabric when the
 // commit of its pending data fails, on an update as well
 // (FabricTable.cpp:2064-2071 at 6170af84: "Blow-away everything … even on
-// Update"); deleted is its row as it stood, for reportFabricDeleted.
-func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updated []store.FabricRecord, deleted *store.FabricRecord, err error) {
+// Update"); keyless names that fabric, which commitFailSafe deletes once
+// nocMu is released (deleteKeylessFabric).
+func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updated []store.FabricRecord, keyless datatype.FabricIndex, err error) {
 	o.mu.RLock()
 	idx := o.pendingFabric
 	o.mu.RUnlock()
@@ -1051,7 +1053,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 		case err == nil && f.Pending != store.FabricCommitted:
 			commit = append(commit, accessing)
 		case err != nil && !errors.Is(err, store.ErrFabricNotFound):
-			return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: read fabric %d: %w", accessing, err)
+			return nil, nil, 0, fmt.Errorf("core: OperationalCredentials: read fabric %d: %w", accessing, err)
 		}
 	}
 	// No row is committed whose fabric has no key to sign with: the
@@ -1060,14 +1062,15 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	// refuses the commit of pending fabric data without an operational
 	// key (FabricTable.cpp:1905-1912 at 6170af84; review W2 B5).
 	if idx != 0 && !o.keystore.Has(context.WithoutCancel(ctx), idx) {
-		return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", idx, contract.ErrKeystoreFabric)
+		return nil, nil, 0, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", idx, contract.ErrKeystoreFabric)
 	}
 	for _, i := range commit {
 		if err := o.store.CommitFabric(ctx, i); err != nil {
-			return nil, nil, nil, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", i, err)
+			return nil, nil, 0, fmt.Errorf("core: OperationalCredentials: commit fabric %d: %w", i, err)
 		}
 		if !o.commitKey(ctx, idx, i) {
-			deleted, err = o.deleteKeylessFabric(ctx, i)
+			keyless = i
+			err = fmt.Errorf("core: OperationalCredentials: the keystore did not commit the key of fabric %d; the fabric is deleted", i)
 			break
 		}
 	}
@@ -1078,28 +1081,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	// What the commit did not name is not this commissioning's: no NOC
 	// command in this fail-safe answered success for it.
 	added, updated, _ = o.rollbackPendingLocked(ctx)
-	return added, updated, deleted, err
-}
-
-// deleteKeylessFabric deletes a fabric whose key the keystore did not
-// commit: its row and every row it owns, and its keys. It returns the row
-// as it stood when it is gone, and the commit's error either way; a row
-// the store cannot delete is logged and stays — committed, without a key,
-// so it signs nothing and loads no CASE identity. nocMu is held.
-func (o *OperationalCredentials) deleteKeylessFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (*store.FabricRecord, error) {
-	ctx = context.WithoutCancel(ctx)
-	commitErr := fmt.Errorf("core: OperationalCredentials: the keystore did not commit the key of fabric %d; the fabric is deleted", fabricIndex)
-	rec, gerr := o.store.GetFabric(ctx, fabricIndex)
-	if err := o.store.RemoveFabric(ctx, fabricIndex); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
-		o.logger().Error("matter.opcreds.keystore.keyless_fabric_remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
-		o.removeKey(ctx, fabricIndex)
-		return nil, commitErr
-	}
-	o.removeKey(ctx, fabricIndex)
-	if gerr != nil {
-		return nil, commitErr
-	}
-	return &rec, commitErr
+	return added, updated, keyless, err
 }
 
 // onFailSafeExpiry is the cluster-level fail-safe expiry handler

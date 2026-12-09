@@ -477,6 +477,14 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				}
 				removed := 0
 				oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { removed++ })
+				// The fabric leaves before its row goes, as RemoveFabric's
+				// does (review W2 B4): the hook still finds the row.
+				left, rowWhileLeaving := 0, false
+				oc.OnFabricLeaving(func(ctx context.Context, f datatype.FabricIndex) {
+					left++
+					_, err := st.GetFabric(ctx, f)
+					rowWhileLeaving = err == nil
+				})
 				_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 				if update {
 					commitForTest(t, oc)
@@ -500,6 +508,9 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				}
 				if removed != 1 {
 					t.Fatalf("the removal fan-out ran %d times, want 1", removed)
+				}
+				if left != 1 || !rowWhileLeaving {
+					t.Fatalf("the leaving hook ran %d times (row present: %v), want once before the row went", left, rowWhileLeaving)
 				}
 				restartOpcreds(t, st)
 				if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
