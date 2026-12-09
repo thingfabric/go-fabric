@@ -3033,10 +3033,12 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 	// OperationalCredentialsCluster.cpp:719-725 compares the same way.
 	// A list the store cannot read is the command's FAILURE: the check is
 	// not skipped, so no conflicting label is written past it (review II,
-	// R2-C2-err-1003).
+	// R2-C2-err-1003). FAILURE is the command's status, whatever the
+	// store's error carries: its chain is formatted, not wrapped, so a host
+	// status in it does not reach the wire (R2-P6-err-1027).
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
-		return nil, false, spec.Errorf(im.StatusFailure, "core: UpdateFabricLabel: the fabric list: %w", err)
+		return nil, false, spec.Errorf(im.StatusFailure, "core: UpdateFabricLabel: the fabric list: %s", err.Error())
 	}
 	for i := range fabrics {
 		f := &fabrics[i]
@@ -3064,10 +3066,12 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 // NOCResponse InvalidFabricIndex only when the store does not hold what
 // was asked for (notFound), any other error — the fabric exists, the
 // store failed — the command's FAILURE, as handleRemoveFabric answers it
-// (review II, R2-P6-err-1027, R2-C2-err-1003).
+// (review II, R2-P6-err-1027, R2-C2-err-1003). FAILURE is the command's
+// status, whatever the store's error carries: its chain is formatted, not
+// wrapped, so a host status in it does not reach the wire.
 func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFound error) (any, error) {
 	if !errors.Is(err, notFound) {
-		return nil, spec.Errorf(im.StatusFailure, "core: %s on fabric %d: %w", cmd, idx, err)
+		return nil, spec.Errorf(im.StatusFailure, "core: %s on fabric %d: %s", cmd, idx, err.Error())
 	}
 	return NOCResponse{StatusCode: NOCStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 }
@@ -3082,9 +3086,11 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 		// hold (OperationalCredentialsServer.ts:412-419). Any other error —
 		// the store could not remove a fabric it holds — is the command's
 		// FAILURE: the fabric exists, and the controller may retry (review
-		// II, R2-P6-err-1027).
+		// II, R2-P6-err-1027). FAILURE whatever the store's error
+		// carries: its chain is formatted, not wrapped, so a host status
+		// in it does not reach the wire.
 		if !errors.Is(err, store.ErrFabricNotFound) {
-			return nil, spec.Errorf(im.StatusFailure, "core: RemoveFabric %d: %w", req.FabricIndex, err)
+			return nil, spec.Errorf(im.StatusFailure, "core: RemoveFabric %d: %s", req.FabricIndex, err.Error())
 		}
 		return NOCResponse{StatusCode: NOCStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}

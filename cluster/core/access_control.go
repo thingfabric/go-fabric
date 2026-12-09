@@ -1299,7 +1299,11 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 				loadErr = a.loadExtension(ctx, p, fabric)
 			}
 			if loadErr != nil {
-				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %w", fabric, loadErr)
+				// FAILURE is the write's status, whatever the store's
+				// error carries: the store's chain is formatted, not
+				// wrapped, so a host status in it does not reach the wire
+				// on this security path (review II, R2-P6-err-1027).
+				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %s", fabric, loadErr.Error())
 			}
 		}
 		// A removed fabric's setting still stored at this index is cleared
