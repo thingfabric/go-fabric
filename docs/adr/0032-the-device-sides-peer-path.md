@@ -196,3 +196,18 @@ server as `contract.SubjectOf(ctx)`. The Large Message gate reads
 of the request's exchange is `Subject.MaxPayload`, which the client
 stack's server sets from its session (`im.WithMaxPayloadSize` is removed).
 The two stacks of decision 1 state the same subject.
+
+## Amendment of 2026-12-09 — `ConnectPeer` and `ConnectOtaProvider` are removed
+
+PR D, review K8. The Context and the decision describe
+`bridge.Bridge.ConnectPeer` and `ConnectOtaProvider` as deprecated and
+working until their removal. Both were removed in `v0.34.0` by the cleanup
+wave of issue 682 (`CHANGELOG.md` [0.34.0], `### Removed`): a node reaches
+a peer through the peer path of this decision, and no bridge method of
+those names exists. The names that remain are the ports of the two
+servers — `camera.PeerConnector.ConnectPeer`
+(`cluster/camera/provider_peer.go`) and
+`core.OtaProviderConnector.ConnectOtaProvider`
+(`cluster/core/ota_software_update_requestor.go`) — which the node
+implements over its peer path (`node/peer_path.go`). The Context paragraph keeps
+its wording as the history of the decision.

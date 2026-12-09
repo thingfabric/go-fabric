@@ -102,12 +102,13 @@ in the module.
 | `Observers` | the host's callbacks on fabric, commissioning and window events; `Node.Observe` (inline) and `Node.ObserveAsync` (queued) register more on a running node, each after these, in registration order, until its unsubscribe | nothing observes. An observer's panic is logged, never returned |
 | `Metrics` | the node's named counters and gauges ([Observability](observability.md)); `node/metrics/expvar` publishes them on expvar | nothing recorded |
 | `Diagnostics` | the capacity of the diagnostic trace (`Node.DiagnosticEvents`) | 256 events |
+| `TestEventTriggers` | the GeneralDiagnostics TestEventTrigger enable key (`EnableKey`) and the host's own handlers (`Handlers`, `contract.TestEventTriggerHandler`): a trigger that passed the key check goes to every server of the topology that handles triggers, then to these | TestEventTrigger disabled |
+| `RotateUniqueIDs` | the development rotation of the UniqueIDs, per node: a salt drawn at `node.New` mixes into the root's and the bridged endpoints' UniqueIDs, and the pinned UniqueID is neither read nor written | stable UniqueIDs |
 | `Logger` | the node's logger; the attribute keys and event names are in [Observability](observability.md) | `slog.Default()` |
 
 Ports the facade leaves to the host are reached through `Node.Root()` and
 `Node.Bridge()`:
 
-- the GeneralDiagnostics TestEventTrigger enable key;
 - the PowerSource endpoints of PowerSourceConfiguration;
 - the bridge's `SetOnReassembled` hook.
 

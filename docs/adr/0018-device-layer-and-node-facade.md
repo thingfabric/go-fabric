@@ -265,3 +265,16 @@ either.
   guarantee instead.
 
 PR D of the wave amends decision 4 and the device layer separately (E17).
+
+## Amendment of 2026-12-09 — no deprecated alias before `v1.0.0`
+
+PR D, review K8. The first consequence's last sentence — "a device type
+renamed upstream becomes an alias with a deprecation, not a break" —
+describes the deprecation window, which is suspended until `v1.0.0`
+(`README.md` §The deprecation window, owner 2026-12-04). Until then a
+device type renamed upstream is renamed in the release whose snapshot
+carries the new name, without an alias: the old constructor is removed,
+the break is a `CHANGELOG.md` line under `### Changed` or `### Removed`
+with its migration (the apidiff guard holds that), and the four known
+consumers migrate in the same wave. From `v1.0.0` the sentence applies
+as written.
