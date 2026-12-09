@@ -127,7 +127,8 @@ type Fabrics interface {
 	// A crash at any point leaves the row as it was before the call or as
 	// it is after it. Returns [ErrFabricNotFound] for an index the table
 	// does not hold, [ErrIdentityNotFound] for a fabric without an identity,
-	// and an error for an empty NOC or private key; each changes nothing.
+	// and an error for an empty NOC; each changes nothing. An empty private
+	// key is the key of a host's operational keystore, which keeps it.
 	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c FabricCredentials) error
 	// CommitFabric commits a pending row in one atomic write: the row
 	// becomes [FabricCommitted] and every prior value is erased, so no later

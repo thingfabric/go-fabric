@@ -325,8 +325,8 @@ func (s *Store) UpdateFabricVendorVerification(_ context.Context, fabricIndex da
 // marked, then the new identity and node id written; the vendor id and VID
 // verification data stay.
 func (s *Store) UpdateFabricCredentials(_ context.Context, fabricIndex datatype.FabricIndex, c store.FabricCredentials) error {
-	if len(c.NOC) == 0 || len(c.PrivateKey) == 0 {
-		return errors.New("memstore: update fabric credentials: a NOC and a private key are required")
+	if len(c.NOC) == 0 {
+		return errors.New("memstore: update fabric credentials: a NOC is required")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -493,10 +493,8 @@ func (s *Store) removeResumptions(fabricIndex datatype.FabricIndex) {
 
 // UpsertIdentity implements [store.Identity].
 func (s *Store) UpsertIdentity(_ context.Context, rec store.IdentityRecord) error {
-	// store.Store's checkIdentity: a non-empty private key, a 16-byte IPK.
-	if len(rec.PrivateKey) == 0 {
-		return errors.New("memstore: upsert identity: empty private_key")
-	}
+	// store.Store's checkIdentity: a 16-byte IPK; the private key may be
+	// empty (a host keystore keeps it).
 	if len(rec.IPK) != identityIPKSize {
 		return fmt.Errorf("memstore: upsert identity: ipk length=%d (want %d)", len(rec.IPK), identityIPKSize)
 	}

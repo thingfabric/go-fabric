@@ -82,7 +82,8 @@ type FabricCredentials struct {
 	// ICAC is the new intermediate certificate; nil means none.
 	ICAC []byte
 	// PrivateKey is the operational key matching the NOC, stored as
-	// [IdentityRecord.PrivateKey] is; it must not be empty.
+	// [IdentityRecord.PrivateKey] is: the default operational keystore's
+	// storage, empty when the host's keystore holds the key.
 	PrivateKey []byte
 	// NodeID is the node id of the new NOC.
 	NodeID datatype.NodeID
@@ -417,9 +418,10 @@ WHERE fabric_index = ?`,
 // CommitFabric and RollbackFabric open with their write for the same
 // reason.
 func (s *Store) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c FabricCredentials) error {
-	if len(c.NOC) == 0 || len(c.PrivateKey) == 0 {
-		return errors.New("store: update fabric credentials: a NOC and a private key are required")
+	if len(c.NOC) == 0 {
+		return errors.New("store: update fabric credentials: a NOC is required")
 	}
+	c.PrivateKey = nonNilKey(c.PrivateKey)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: update fabric credentials: begin tx: %w", err)

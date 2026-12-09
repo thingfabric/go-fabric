@@ -264,9 +264,9 @@ func fabricsUpdateRefused(ctx context.Context, t *testing.T, p store.Port) {
 
 	idx := installedFabric(ctx, t, p, 2, store.FabricCommitted)
 	before := stateOf(ctx, t, p, idx)
-	noNOC, noKey := newCredentials(2), newCredentials(2)
-	noNOC.NOC, noKey.PrivateKey = nil, []byte{}
-	for name, c := range map[string]*store.FabricCredentials{"no NOC": &noNOC, "no private key": &noKey} {
+	noNOC := newCredentials(2)
+	noNOC.NOC = nil
+	for name, c := range map[string]*store.FabricCredentials{"no NOC": &noNOC} {
 		if err := p.UpdateFabricCredentials(ctx, idx, *c); err == nil {
 			t.Errorf("UpdateFabricCredentials with %s succeeded", name)
 		}

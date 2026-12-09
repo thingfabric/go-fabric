@@ -745,10 +745,6 @@ func TestReadSideLengthChecks(t *testing.T) {
 			_, err := s.GetIdentity(ctx, w.fabric)
 			return err
 		}},
-		{"private_key", `UPDATE matter_node_identities SET ipk = X'000102030405060708090a0b0c0d0e0f', private_key = X''`, func() error {
-			_, err := s.GetIdentity(ctx, w.fabric)
-			return err
-		}},
 		{"epoch_key_1", `UPDATE matter_group_keys SET epoch_key_1 = X'0102'`, func() error {
 			_, err := s.GetGroupKeySet(ctx, w.fabric, 1)
 			return err
