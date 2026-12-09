@@ -417,6 +417,10 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W1-D4a | `client.ValueOf` | entfernen / behalten | behalten | go-fabric-server nutzt es; allgemeines Werkzeug | Bruch |
 | W1-D4b | Ort der typisierten Kommandos | `Session` / `Provider` | `Provider` | rohe Route hat kein `*Session`; eine Form | Bruch |
 | W1-D4c | Modellprüfung | je Feld handgeschrieben / TLV-Vertrag aus `wpdef.Definition` | TLV-Vertrag | neue Constraints wirken automatisch | intern |
+| W2-D5a | Reichweite #128 (Faktnotiz `fact-pr-d-w2-d5.md`) | (a) nur ProductName; (b) jeder Go-Default ohne matter.js-Gegenstück: ProductName, ProductLabel aus `DeviceAddress`, VendorName, VendorID, ProductID | (b) | matter.js belegt nur `uniqueId` und `reachable` (`…Server.ts:41-43`, `:131`); `validateBasicInfoAttributes` setzt nichts | Wire-Änderung, Fixture |
+| W2-D5b | UniqueID-Stabilität | (a) Golden-Test mit festem Salt, Ableitung unverändert, Salt-Umbau in D7; (b) jetzt persistieren wie matter.js (`FN`) | (a) | Salt gehört D7 (A-K4); ein Bruch der Ableitung statt zwei | gering |
+| W2-D6a | Wiederholter CSRRequest im selben Fail-Safe | (a) dasselbe Paar wie matter.js (`FailsafeContext.ts:185`) und heute; (b) neues Paar wie chip (`OperationalKeystore.h:65`) | (a), Port-`New` einmal je Fail-Safe | Rangfolge: matter.js modelliert es; Default byte-gleich zu heute | gering |
+| W2-D6b | Feldname im Plan | `store.FabricRecord.PrivateKey` existiert nicht | Ziel sind `store.IdentityRecord.PrivateKey` (`store/identity.go:30`) und `store.FabricCredentials.PrivateKey` (`store/fabric.go:86`) | Plan-Korrektur (Fable) | — |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
