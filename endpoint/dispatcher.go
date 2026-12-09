@@ -1530,7 +1530,10 @@ func writeOne(ctx context.Context, srv contract.ClusterServer, path im.ConcreteA
 // cluster-specific code carries it into StatusIB.ClusterStatus as well
 // (Matter §10.6.2.2), an [im.StatusCodeError] its IM status, and any other error
 // is FAILURE — a server names its status by type, never by the wording of
-// its message (ADR 0026 principle 8). A status error naming Success
+// its message (ADR 0026 principle 8). A [spec.StatusError] is an
+// [im.MatterClusterStatusError] and is found at that step, so the
+// outermost one of the chain decides, with or without a cluster status.
+// A status error naming Success
 // answers FAILURE. Mirrors matter.js's answer to a StatusResponseError a
 // behaviour throws, its code and clusterCode
 // (packages/types/src/common/StatusResponseError.ts:18-25 at db91886c).
