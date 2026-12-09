@@ -23,6 +23,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
+	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -435,5 +436,111 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 				t.Fatalf("SignVIDVerificationRequest signature of %d bytes", len(sig))
 			}
 		})
+	}
+}
+
+// refusingKeystore is a host keystore whose Commit fails while refuse is
+// set.
+type refusingKeystore struct {
+	*opaqueKeystore
+	refuse bool
+}
+
+var errKeystoreDown = errors.New("keystore: the secure element is gone")
+
+func (k *refusingKeystore) Commit(ctx context.Context, fabric datatype.FabricIndex) error {
+	if k.refuse {
+		return errKeystoreDown
+	}
+	return k.opaqueKeystore.Commit(ctx, fabric)
+}
+
+// TestOpcredsKeystore_CommitRefusedDeletesTheFabric is W2-D6d: a keystore
+// that refuses to commit the key after the store committed the row leaves
+// no fabric — not after AddNOC, not after UpdateNOC — and the commit fails,
+// as connectedhomeip deletes the fabric when the commit of its pending data
+// fails, on an update as well (FabricTable.cpp:2064-2071 at 6170af84). A
+// restart finds no fabric either.
+func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
+	t.Parallel()
+	for name, open := range restartStores {
+		for _, update := range []bool{false, true} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				ctx := context.Background()
+				st := open(t)
+				ks := &refusingKeystore{opaqueKeystore: &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}}
+				oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+				if err != nil {
+					t.Fatal(err)
+				}
+				removed := 0
+				oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { removed++ })
+				_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
+				if update {
+					commitForTest(t, oc)
+					fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+					nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
+					if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+						t.Fatalf("UpdateNOC = %+v, %v", resp, err)
+					}
+				}
+				ks.refuse = true
+				var commitErr error
+				oc.CommitFailSafe(ctx, func(commit func(context.Context) error) { commitErr = commit(ctx) })
+				if commitErr == nil {
+					t.Fatal("the commit answered success although the keystore refused the key")
+				}
+				if _, err := st.GetFabric(ctx, idx); !errors.Is(err, mstore.ErrFabricNotFound) {
+					t.Fatalf("the fabric whose key was refused survived (err=%v)", err)
+				}
+				if ks.Has(ctx, idx) || ks.HasPending() {
+					t.Fatal("the keystore still holds a key of the deleted fabric")
+				}
+				if removed != 1 {
+					t.Fatalf("the removal fan-out ran %d times, want 1", removed)
+				}
+				restartOpcreds(t, st)
+				if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
+					t.Fatalf("%d fabric(s) after the restart, want none", len(fabrics))
+				}
+			})
+		}
+	}
+}
+
+// TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow is W2-D6e: a
+// committed row whose stored key is empty (a host keystore's), short or
+// zero loads no key into the default keystore — the start goes on — and
+// its signer never signs: no panic, no zero key.
+func TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow(t *testing.T) {
+	t.Parallel()
+	for name, open := range restartStores {
+		for kind, key := range map[string][]byte{"empty": {}, "nil": nil, "short": bytes.Repeat([]byte{7}, 31), "zero": make([]byte, 32)} {
+			t.Run(name+"/"+kind, func(t *testing.T) {
+				t.Parallel()
+				ctx := context.Background()
+				st := open(t)
+				idx, err := st.AddFabric(ctx, mstore.FabricRecord{FabricID: 0xFAB, NodeID: 0x1234, RootPublicKey: bytes.Repeat([]byte{4}, 65)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := st.UpsertIdentity(ctx, mstore.IdentityRecord{FabricIndex: idx, NOC: []byte{1}, PrivateKey: key, IPK: make([]byte, 16)}); err != nil {
+					t.Fatal(err)
+				}
+				oc := restartOpcreds(t, st)
+				ks := oc.Keystore()
+				if ks.Has(ctx, idx) {
+					t.Fatal("the default keystore has a key for a row without a usable one")
+				}
+				s := ks.Signer(idx)
+				if s.Public() != nil {
+					t.Fatalf("the signer's public key = %v, want none", s.Public())
+				}
+				if _, err := s.Sign(rand.Reader, make([]byte, 32), crypto.SHA256); !errors.Is(err, contract.ErrKeystoreFabric) {
+					t.Fatalf("the signer of a keyless row = %v, want ErrKeystoreFabric", err)
+				}
+			})
+		}
 	}
 }
