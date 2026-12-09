@@ -421,6 +421,9 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W2-D5b | UniqueID-Stabilität | (a) Golden-Test mit festem Salt, Ableitung unverändert, Salt-Umbau in D7; (b) jetzt persistieren wie matter.js (`FN`) | (a) | Salt gehört D7 (A-K4); ein Bruch der Ableitung statt zwei | gering |
 | W2-D6a | Wiederholter CSRRequest im selben Fail-Safe | (a) dasselbe Paar wie matter.js (`FailsafeContext.ts:185`) und heute; (b) neues Paar wie chip (`OperationalKeystore.h:65`) | (a), Port-`New` einmal je Fail-Safe | Rangfolge: matter.js modelliert es; Default byte-gleich zu heute | gering |
 | W2-D6b | Feldname im Plan | `store.FabricRecord.PrivateKey` existiert nicht | Ziel sind `store.IdentityRecord.PrivateKey` (`store/identity.go:30`) und `store.FabricCredentials.PrivateKey` (`store/fabric.go:86`) | Plan-Korrektur (Fable) | — |
+| W2-D5c | VendorID-Prüfung am Bridged-Server, nachdem die Defaults entfallen (`fact-pr-d-w2-adr0037.md` §8) | (a) wie matter.js werfen (`basic-information-validators.ts:32-36`); (b) weiter nur warnen (`cluster/core/bridged_device_basic_information.go:344-350`) | (a) in D5 | gewöhnliche Parity-Lücke, der Fall prüft sie (`binfo_attributes_verification.py:145-147`); kein ADR-0037-Fall | gering |
+| W2-D6c | Was „einmal je Fail-Safe" heißt (W2-D6a) | (a) je Fail-Safe-Kontext: nach `ArmFailSafe(0)` oder Ablauf erzeugt der nächste CSRRequest ein neues Paar; (b) je Fabric | (a), Akzeptanzkriterium + Port-Test | sonst scheitert `TC_OPCREDS_3_1.py:542-546` (`InvalidPublicKey`) | gering |
+| W2-ADR0037 | Prüfung der Welle-2-Entscheidungen gegen ADR 0037 | — | keine greift; Register bleibt leer (`fact-pr-d-w2-adr0037.md`) | kein Pflichtattribut/-verhalten mit prüfendem Fall verletzt | — |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
