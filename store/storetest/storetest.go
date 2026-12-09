@@ -1376,17 +1376,16 @@ func constraintsCase(ctx context.Context, t *testing.T, p store.Port) {
 }
 
 // keyLengthsCase: both backends refuse on write a key a read would refuse —
-// an IPK that is not 16 bytes, an empty private key, an epoch key that is
-// not 16 bytes, a resumption secret that is not 32 bytes — and store an
-// empty EpochKey1 / EpochKey2 as absent (nil, its start 0).
+// an IPK that is not 16 bytes, an epoch key that is not 16 bytes, a
+// resumption secret that is not 32 bytes — and store an empty EpochKey1 /
+// EpochKey2 as absent (nil, its start 0). An empty private key is stored
+// and read back empty: a host's operational keystore keeps the key.
 func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	f := addFabric(ctx, t, p, 1)
 	ipk, key := bytes.Repeat([]byte{4}, 16), bytes.Repeat([]byte{3}, 32)
 	for name, rec := range map[string]store.IdentityRecord{
-		"a 15-byte IPK":  {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: ipk[:15]},
-		"a 17-byte IPK":  {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: append(bytes.Clone(ipk), 0)},
-		"an empty key":   {FabricIndex: f, NOC: []byte{1}, PrivateKey: []byte{}, IPK: ipk},
-		"no private key": {FabricIndex: f, NOC: []byte{1}, IPK: ipk},
+		"a 15-byte IPK": {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: ipk[:15]},
+		"a 17-byte IPK": {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: append(bytes.Clone(ipk), 0)},
 	} {
 		if err := p.UpsertIdentity(ctx, rec); err == nil {
 			t.Errorf("UpsertIdentity with %s succeeded", name)
@@ -1395,6 +1394,16 @@ func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if _, err := p.GetIdentity(ctx, f); !errors.Is(err, store.ErrIdentityNotFound) {
 		t.Errorf("a refused identity was stored: %v", err)
 	}
+	for name, k := range map[string][]byte{"an empty key": {}, "no private key": nil} {
+		if err := p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{1}, PrivateKey: k, IPK: ipk}); err != nil {
+			t.Fatalf("UpsertIdentity with %s: %v", name, err)
+		}
+		if got, err := p.GetIdentity(ctx, f); err != nil || len(got.PrivateKey) != 0 {
+			t.Errorf("GetIdentity after %s = %x, %v; want an empty key", name, got.PrivateKey, err)
+		}
+	}
+	must(t, p.RemoveFabric(ctx, f))
+	f = addFabric(ctx, t, p, 1)
 	good := keySet(f, 1)
 	for name, ks := range map[string]store.GroupKeySet{
 		"a 15-byte EpochKey0": func() store.GroupKeySet { k := good; k.EpochKey0 = k.EpochKey0[:15]; return k }(),
