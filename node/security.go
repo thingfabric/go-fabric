@@ -562,14 +562,19 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 var errSignerNotNOCKey = errors.New("node: the keystore's key is not the key the NOC certifies")
 
 // signerMatchesNOC reports whether signer's public key is the NOC's.
+// A host keystore's nil signer, or one without a public key, matches no
+// NOC (review W2 H2).
 func signerMatchesNOC(signer crypto.Signer, noc []byte) error {
-	cert, err := mattercert.Decode(noc)
-	if err != nil {
-		return fmt.Errorf("decode the NOC: %w", err)
+	if signer == nil {
+		return errSignerNotNOCKey
 	}
 	pub, ok := signer.Public().(*ecdsa.PublicKey)
 	if !ok || pub == nil {
 		return errSignerNotNOCKey
+	}
+	cert, err := mattercert.Decode(noc)
+	if err != nil {
+		return fmt.Errorf("decode the NOC: %w", err)
 	}
 	raw, err := pub.Bytes()
 	if err != nil || !bytes.Equal(raw, cert.PublicKey) {

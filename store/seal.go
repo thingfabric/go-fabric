@@ -269,6 +269,14 @@ func (s *Store) openColumn(stored []byte, sealed bool, table, column string, key
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s.%s: %w", ErrUnseal, table, column, err)
 	}
+	if plain == nil {
+		// A stored value opens as a value, never as NULL: a sealer may open
+		// a sealed empty value — the empty operational key of a host's
+		// keystore — as nil, and a caller that seals it again (Reseal, an
+		// update's prior key, its rollback) would write NULL into a NOT NULL
+		// column (review W2 B1, N1).
+		plain = []byte{}
+	}
 	return plain, nil
 }
 
