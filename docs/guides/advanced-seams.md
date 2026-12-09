@@ -173,7 +173,8 @@ version 5, `v0.8.3`, the Thermostat presets) and `matter_doorlock_users`,
 clients), and version 8 added columns: to `matter_fabrics` the row's commit
 state (`pending`), its VID verification statement and VVSC and the values a
 pending UpdateNOC replaced, to `matter_node_identities` the NOC, ICAC and
-private key a pending UpdateNOC replaced, and to
+private key a pending UpdateNOC replaced (a private key that is empty
+when a host's `contract.OperationalKeystore` keeps it), and to
 `matter_server_subscriptions` the save order (`save_seq`). Version 9
 added `matter_resumption`'s session parameters and the table
 `matter_owed_fabric_events`, version 10 the seal mark of every table that

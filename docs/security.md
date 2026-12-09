@@ -67,12 +67,12 @@ no encryption of its own; one from `store.NewSealed` seals every one of them
 
 | Secret | Where |
 | --- | --- |
-| each fabric's operational private key and its IPK | `matter_node_identities` |
+| each fabric's operational private key — unless a host's operational keystore (`node.Config.OperationalKeystore`, `contract.OperationalKeystore`) keeps it, which leaves the column empty — and its IPK | `matter_node_identities` |
 | the group key sets, up to three epoch keys each | `matter_group_keys` |
 | on a JointFabricDatastore server given a store: the joint fabric's group key sets | `matter_settings`, keys `jointfabric.datastore:<key>`, as JSON |
 | the CASE resumption records: one shared secret per fabric and peer, which lets a returning peer skip the full CASE handshake | `matter_resumption`, column `shared_secret` |
 | on a Wi-Fi node (`node.Network.WiFi`): the committed networks, each SSID with its credentials — a secret of the home network, not only of this node | `matter_settings`, key `netcomm.wifi.networks`, as JSON |
-| while an UpdateNOC waits for CommissioningComplete: the operational private key it replaced, so a restart inside the fail-safe window can restore it | `matter_node_identities`, column `prior_private_key` (since v8); cleared when CommissioningComplete commits the update or the fail-safe's end or a start rolls it back. A database a release before v8 left in the middle of an UpdateNOC holds it, with the IPK, in `matter_settings`, key `operational_credentials.pending_noc_update`, until the first start clears it |
+| while an UpdateNOC waits for CommissioningComplete: the operational private key it replaced (empty under a host's operational keystore), so a restart inside the fail-safe window can restore it | `matter_node_identities`, column `prior_private_key` (since v8); cleared when CommissioningComplete commits the update or the fail-safe's end or a start rolls it back. A database a release before v8 left in the middle of an UpdateNOC holds it, with the IPK, in `matter_settings`, key `operational_credentials.pending_noc_update`, until the first start clears it |
 
 Whoever can read the database file, or a copy of it — a backup, a support
 bundle — reads all of them, as does the host process. `store.OpenSQLite`
@@ -155,8 +155,10 @@ can write the file can delete its row, and the database then counts as
 never sealed. Every store of the database needs the sealer; a concurrent
 writer without it on the same database is not supported. A secret of the
 wrong length is refused on write and on read, in both stores, with or without
-a sealer (the resumption secret 32 bytes, the IPK 16, the epoch keys 16, a
-non-empty private key; an empty optional epoch key is stored as absent); a
+a sealer (the resumption secret 32 bytes, the IPK 16, the epoch keys 16; an
+empty optional epoch key is stored as absent, and an empty private key — a
+host's operational keystore keeps that key — is stored and read back
+empty); a
 key set row of the wrong length left by an earlier release is left out of
 `ListGroupKeySets`, so the fabric's other key sets stay usable. Migration v10's `Down` refuses a database
 that holds a sealed row.

@@ -97,6 +97,11 @@ cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
   data stay as the row holds them when it lands — and, on a committed row,
   first keeps those values and the vendor id and VID data as the prior and
   marks the row; a second update before the commit keeps the first prior.
+  The private key is empty when a host's operational keystore
+  (`node.Config.OperationalKeystore`, `contract.OperationalKeystore`)
+  keeps it: the store takes and returns an empty key, and the node's
+  default keystore, which reads the key from this row, signs nothing for
+  a row without one.
   `CommitFabric` commits and erases the prior values;
   `RollbackFabric` deletes a pending add with everything it owns, or moves
   a pending update's prior values back and deletes the fabric's resumption
@@ -190,7 +195,7 @@ idempotent.
 | Table | Since | Holds |
 | --- | --- | --- |
 | `matter_fabrics` | v1 (v0.1.0), columns added in v8 | each fabric: index, fabric id, node id, root certificate and key, vendor, label, compressed fabric id; since v8 its commit state (`pending`: 0 committed, 1 an uncommitted AddNOC, 2 an uncommitted UpdateNOC), its VID verification statement and VVSC, and while it is 2 the node id, vendor id and VID data the UpdateNOC replaced |
-| `matter_node_identities` | v1, columns added in v8 and v10 | per fabric: NOC, ICAC, the private key, the IPK as the commissioner sent it; since v8, while the fabric is a pending update, the NOC, ICAC and private key the UpdateNOC replaced (the prior key stored as the key is); since v10 the row's seal mark (`sealed`). The keys are in clear unless the store is `store.NewSealed`'s ([sealing at rest](../security.md#sealing-at-rest)) |
+| `matter_node_identities` | v1, columns added in v8 and v10 | per fabric: NOC, ICAC, the operational private key (empty when a host's `contract.OperationalKeystore` keeps it), the IPK as the commissioner sent it; since v8, while the fabric is a pending update, the NOC, ICAC and private key the UpdateNOC replaced (the prior key stored as the key is); since v10 the row's seal mark (`sealed`). The keys are in clear unless the store is `store.NewSealed`'s ([sealing at rest](../security.md#sealing-at-rest)) |
 | `matter_group_keys` | v1, a column added in v10 | group key sets per fabric, up to three epoch keys; since v10 the row's seal mark |
 | `matter_group_key_map` | v1, rebuilt in v3, a column added in v11 | GroupKeyMap: group id to key set; since v3 without a foreign key, so an entry may name a key set not yet written; since v11 the entry's place in the order the map was written (`position`), the order it reads back in |
 | `matter_acl_entries` | v1 | the AccessControl list per fabric, in order |
@@ -413,8 +418,10 @@ The schemas are independent and can be applied in either order.
 
 The module ships no backup tool. What a backup has to respect:
 
-- **The file holds private keys.** The node's operational keys and the
-  controller's CA key are stored unencrypted, unless the store seals
+- **The file holds private keys.** The node's operational keys — unless
+  a host's operational keystore (`node.Config.OperationalKeystore`) keeps
+  them, in which case they are not in the file — and the controller's CA
+  key are stored unencrypted, unless the store seals
   them (`store.NewSealed`; for a controller `controller.Config.Sealer`,
   [sealing at rest](../security.md#sealing-at-rest)). The store's documentation leaves file-system protection to the
   operator. Protect the database and every copy of it like the keys — and,
