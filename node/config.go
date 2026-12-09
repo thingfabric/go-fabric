@@ -245,6 +245,9 @@ type Config struct {
 	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db021da0).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
+	// TestEventTriggers arms the root GeneralDiagnostics' TestEventTrigger
+	// command ([TestEventTriggers]); the zero value arms none.
+	TestEventTriggers TestEventTriggers
 	// Sessions are the MRP intervals the node reports in its session
 	// parameters and its operational DNS-SD record ([SessionIntervals]);
 	// nil is the Matter defaults, 500 ms idle, 300 ms active and a 4000 ms

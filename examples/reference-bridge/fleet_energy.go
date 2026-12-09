@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/energy"
+
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
@@ -51,14 +53,14 @@ const (
 // same mask the SmokeCoAlarm triggers use here (control.go
 // smokeTriggerMask).
 const (
-	triggerWaterHeaterInstallation      uint64 = 0x0094_0000_0000_0000
-	triggerWaterHeaterInstallationClear uint64 = 0x0094_0000_0000_0001
-	triggerWaterTemperature20C          uint64 = 0x0094_0000_0000_0002
-	triggerWaterTemperature61C          uint64 = 0x0094_0000_0000_0003
-	triggerWaterTemperature66C          uint64 = 0x0094_0000_0000_0004
-	triggerWaterHeaterManual            uint64 = 0x0094_0000_0000_0005
-	triggerWaterHeaterOff               uint64 = 0x0094_0000_0000_0006
-	triggerDrawOffHotWater              uint64 = 0x0094_0000_0000_0007
+	triggerWaterHeaterInstallation      = energy.TriggerWaterHeaterBasicInstallation
+	triggerWaterHeaterInstallationClear = energy.TriggerWaterHeaterBasicInstallationClear
+	triggerWaterTemperature20C          = energy.TriggerWaterHeaterWaterTemperature20C
+	triggerWaterTemperature61C          = energy.TriggerWaterHeaterWaterTemperature61C
+	triggerWaterTemperature66C          = energy.TriggerWaterHeaterWaterTemperature66C
+	triggerWaterHeaterManual            = energy.TriggerWaterHeaterManualMode
+	triggerWaterHeaterOff               = energy.TriggerWaterHeaterOffMode
+	triggerDrawOffHotWater              = energy.TriggerWaterHeaterDrawOffHotWater
 )
 
 // demoWaterHeater is a hot-water tank with two immersion elements. Its
@@ -413,8 +415,8 @@ func identification(st mtrid.State) mtrid.Patch {
 // the endpoint bits first (:64, clearEndpointInEventTrigger), the same
 // mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
 const (
-	triggerMeterAttributesValueUpdate      uint64 = 0x0b06_0000_0000_0000
-	triggerMeterAttributesValueUpdateClear uint64 = 0x0b06_0000_0000_0001
+	triggerMeterAttributesValueUpdate      = energy.TriggerMeterIdentificationAttributesValueUpdate
+	triggerMeterAttributesValueUpdateClear = energy.TriggerMeterIdentificationAttributesValueUpdateClear
 )
 
 // meterPresets are the energy-gateway app's TestsDataPresets

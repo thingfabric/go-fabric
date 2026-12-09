@@ -491,6 +491,26 @@ func (s *ColorControlServer) initializeColorTemperature() {
 	s.st.mireds = uint16(target) //nolint:gosec // cropped to the physical range, at most 0xFEFF
 }
 
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart, set as [ColorControlServer.SetAttributes] sets
+// them, and then StartUpColorTemperatureMireds applied again where New
+// applies it ([ColorControlServer.initializeColorTemperature]), so the
+// server starts as New would have started it with the kept values. The
+// server is not served yet: nothing more is reported.
+func (s *ColorControlServer) RestoreAttributes(patch specserver.Patch) error {
+	if err := s.SetAttributes(patch); err != nil {
+		return err
+	}
+	if s.has(ccdef.FeatureColorTemperature) {
+		s.commit.Lock()
+		s.mu.Lock()
+		s.initializeColorTemperature()
+		s.mu.Unlock()
+		s.commit.Unlock()
+	}
+	return nil
+}
+
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
 // BootReasonEnum.SoftwareUpdateCompleted.
 const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)

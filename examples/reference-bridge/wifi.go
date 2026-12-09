@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sync"
 
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
+
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
@@ -35,9 +37,9 @@ import (
 // (WiFiDiagnosticsTestEventTriggerHandler.h :44-56); the handler clears the
 // endpoint bits first (:69, clearEndpointInEventTrigger).
 const (
-	triggerWiFiDisconnection      uint64 = 0x0036_0000_0000_0000
-	triggerWiFiAssociationFailure uint64 = 0x0036_0000_0000_0001
-	triggerWiFiConnectionStatus   uint64 = 0x0036_0000_0000_0002
+	triggerWiFiDisconnection      = mattercore.TriggerWiFiDisconnection
+	triggerWiFiAssociationFailure = mattercore.TriggerWiFiAssociationFailure
+	triggerWiFiConnectionStatus   = mattercore.TriggerWiFiConnectionStatus
 )
 
 // The event values CHIP's all-clusters app raises (wifi-diagnostics-stub.cpp):

@@ -38,6 +38,16 @@ type (
 	AttributeSetter interface {
 		SetAttributes(patch Patch) error
 	}
+	// Restorer is a server that takes back the values a store kept of
+	// its nonvolatile attributes across a restart, once, after its
+	// construction and before it is served: the node's persister prefers
+	// it to [AttributeSetter]. A server implements it where a kept value
+	// is its own state the host may not set — the camera's allocated
+	// streams — or where its construction applied a start-up rule to
+	// values the restore replaces (OnOff's StartUpOnOff). All or nothing.
+	Restorer interface {
+		RestoreAttributes(patch Patch) error
+	}
 	// CommandRegistrar is a server that takes command handlers. The
 	// host's handler is the whole command method: once registered, the
 	// server runs nothing of its own for the command — no gate, no scene

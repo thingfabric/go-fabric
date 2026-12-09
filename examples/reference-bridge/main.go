@@ -248,17 +248,6 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 		}
 	}()
 
-	// TestEventTrigger, armed by the test enable key (control.go).
-	if f.enableKey != "" {
-		key, err := enableKeyBytes(f.enableKey)
-		if err != nil {
-			return err
-		}
-		if err := n.Root().GeneralDiagnostics.EnableTestEventTriggers(key, devices.testEventTrigger); err != nil {
-			return fmt.Errorf("--enable-key: %w", err)
-		}
-	}
-
 	if err := serveMetrics(ctx, f.metricsExpvar, f.metricsAnyAddress, logger); err != nil {
 		return fmt.Errorf("--metrics-expvar: %w", err)
 	}
@@ -440,11 +429,29 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		}
 		cfg.AggregatorServers = append(cfg.AggregatorServers, ut)
 	}
+	// TestEventTrigger, armed by the test enable key (control.go).
+	if cfg.TestEventTriggers, err = testEventTriggers(f, devices); err != nil {
+		return nil, nil, err
+	}
 	n, err := assemble(ctx, devices, cfg, applier)
 	if err != nil {
 		return nil, nil, err
 	}
 	return n, devices, nil
+}
+
+// testEventTriggers is the --enable-key arming: the key and the fleet as
+// the host handler of the triggers its simulated devices carry out; the
+// zero value without the flag.
+func testEventTriggers(f flags, devices *fleet) (node.TestEventTriggers, error) {
+	if f.enableKey == "" {
+		return node.TestEventTriggers{}, nil
+	}
+	key, err := enableKeyBytes(f.enableKey)
+	if err != nil {
+		return node.TestEventTriggers{}, err
+	}
+	return node.TestEventTriggers{EnableKey: key, Handlers: []contract.TestEventTriggerHandler{devices}}, nil
 }
 
 // assemble builds the node for the fleet, unstarted: node.New, the OTA
@@ -483,7 +490,7 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 		devices.tlsKeys.attach(ctx, n.Store())
 	}
 	if devices.camera != nil {
-		devices.camera.attach(ctx, n.Store())
+		devices.camera.attach(ctx)
 	}
 	if devices.jointFabric != nil {
 		devices.jointFabric.attach(n.Store())

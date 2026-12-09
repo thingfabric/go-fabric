@@ -10,7 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -91,6 +94,44 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 		}
 		if got := strings.Join(texts(v.(spec.Node)), ","); got != "ab,é,abc" {
 			t.Fatalf("restored %s, want ab,é,abc", got)
+		}
+	})
+
+	t.Run("a list without write access, through its generated decoder", func(t *testing.T) {
+		t.Parallel()
+		// PushAvStreamTransport's CurrentConnections, nonvolatile and
+		// read-only: a URL longer than its "13 to 2000" is cut to 2000.
+		a := padef.Definition.Attribute(padef.AttrCurrentConnections)
+		long := "https://camera.example/" + strings.Repeat("p", 2000)
+		raw, err := bridge.AttributeValueTLV(spec.List[padef.TransportConfigurationStruct]{{
+			ConnectionId: 1, TransportStatus: padef.TransportStatusInactive, FabricIndex: 1,
+			TransportOptions: &padef.TransportOptionsStruct{StreamUsage: padef.StreamUsageRecording, Url: long, IngestMethod: padef.IngestMethodsCmafIngest},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, cut, err := decodeNonVolatile(a, hex.EncodeToString(raw))
+		if err != nil || cut != 1 {
+			t.Fatalf("%d cut, %v; want 1", cut, err)
+		}
+		conns, ok := v.(spec.List[padef.TransportConfigurationStruct])
+		if !ok || len(conns) != 1 || conns[0].TransportOptions == nil || conns[0].TransportOptions.Url != long[:2000] {
+			t.Fatalf("restored %#v; want the URL cut to 2000 bytes", v)
+		}
+	})
+
+	t.Run("a list of enums, read by its type", func(t *testing.T) {
+		t.Parallel()
+		// CameraAvStreamManagement's StreamUsagePriorities has no
+		// generated decoder.
+		a := csdef.Definition.Attribute(csdef.AttrStreamUsagePriorities)
+		raw, err := bridge.AttributeValueTLV([]csdef.StreamUsageEnum{csdef.StreamUsageRecording, csdef.StreamUsageLiveView})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, _, err := decodeNonVolatile(a, hex.EncodeToString(raw))
+		if got, ok := v.([]any); err != nil || !ok || len(got) != 2 || got[0] != uint64(csdef.StreamUsageRecording) {
+			t.Fatalf("restored %#v, %v", v, err)
 		}
 	})
 

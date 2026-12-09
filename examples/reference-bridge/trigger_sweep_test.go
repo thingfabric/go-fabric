@@ -26,8 +26,6 @@ var sweptTriggers = []struct {
 	name string
 	v    uint64
 }{
-	{"triggerBoolCfgSensorTrigger", triggerBoolCfgSensorTrigger},
-	{"triggerBoolCfgSensorUntrigger", triggerBoolCfgSensorUntrigger},
 	{"triggerClearBatteryLevelLow", triggerClearBatteryLevelLow},
 	{"triggerClearCO", triggerClearCO},
 	{"triggerClearCOInterconnect", triggerClearCOInterconnect},

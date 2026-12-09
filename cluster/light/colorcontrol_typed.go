@@ -20,6 +20,7 @@ import (
 // [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]).
 var (
 	_ specserver.AttributeSetter   = (*ColorControlServer)(nil)
+	_ specserver.Restorer          = (*ColorControlServer)(nil)
 	_ specserver.CommandRegistrar  = (*ColorControlServer)(nil)
 	_ specserver.EventEmitting     = (*ColorControlServer)(nil)
 	_ specserver.BeforeWriteSetter = (*ColorControlServer)(nil)

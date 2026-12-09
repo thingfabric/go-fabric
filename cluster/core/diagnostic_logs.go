@@ -38,15 +38,17 @@ import (
 // DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
 // the whole log over as one byte slice.
 type DiagnosticLogs struct {
-	// mu guards the fields below.
-	mu        sync.RWMutex
+	// collector, exchanges, bootEpoch, clock, utcClock and logger are
+	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
+	// stamps clock's time.
 	collector LogCollector
 	exchanges BDXExchangeOpener
 	bootEpoch time.Time
 	clock     clock.Clock
-	// utcClock is the node's UTC (SetUTCClock); nil stamps clock's time.
-	utcClock func() (time.Time, bool)
-	logger   *slog.Logger
+	utcClock  func() (time.Time, bool)
+	logger    *slog.Logger
+	// mu guards the fields below.
+	mu sync.RWMutex
 	// busy is set while a BDX transfer runs: chip has one
 	// BDXDiagnosticLogsProvider (DLC:62-64, :146-150).
 	busy bool
@@ -237,67 +239,58 @@ type DiagnosticLogsConfig struct {
 	// BootEpoch is the instant a [LogProvider]'s TimeSinceBoot counts
 	// from; the zero time is the construction's, on Clock.
 	BootEpoch time.Time
+
+	// Provider is a byte-slice log source; one that is also a
+	// [LogCollector] is used as one. Collector is chip's delegate form of
+	// the source. At most one of the two is set; with neither the server
+	// answers NoLogs, as chip without a delegate (DLC:86, :127-131).
+	Provider  LogProvider
+	Collector LogCollector
+	// Exchanges opens the exchanges a BDX transfer runs on. nil supports no
+	// BDX: a BDX request is answered in the response, Exhausted, as chip
+	// does without BDX log transfer (DLC:141-144, :158-160).
+	Exchanges BDXExchangeOpener
+	// UTCClock couples the logs' UTCTimeStamp to the node's
+	// TimeSynchronization: it returns its UTC time, false while it is
+	// null, and a collected log then carries no UTCTimeStamp —
+	// TimeSinceBoot alone, which the specification allows. nil, a server
+	// outside a node, stamps Clock's time. It takes the UTC as a time, not
+	// the participants' clock.MatterTime: UTCTimeStamp is epoch-us, which
+	// Matter epoch seconds cannot carry. Pass [TimeSynchronization.UTC]
+	// when both are mounted, as the node does, so after SetUTCTime the
+	// stamp follows the node's UTCTime as connectedhomeip's single system
+	// clock does (TimeSynchronizationCluster.cpp:856-872 at 6170af84;
+	// issue 445).
+	UTCClock func() (time.Time, bool)
 }
+
+// ErrDiagnosticLogsConfig reports a [DiagnosticLogsConfig] that sets both
+// a Provider and a Collector.
+var ErrDiagnosticLogsConfig = errors.New("core: DiagnosticLogs takes a Provider or a Collector, not both")
 
 // NewDiagnosticLogs returns a DiagnosticLogs server with cfg.
 func NewDiagnosticLogs(cfg DiagnosticLogsConfig) (*DiagnosticLogs, error) {
-	d := &DiagnosticLogs{clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch}
+	if cfg.Provider != nil && cfg.Collector != nil {
+		return nil, ErrDiagnosticLogsConfig
+	}
+	d := &DiagnosticLogs{
+		clock: clock.Or(cfg.Clock), logger: cfg.Logger, bootEpoch: cfg.BootEpoch,
+		collector: cfg.Collector, exchanges: cfg.Exchanges, utcClock: cfg.UTCClock,
+	}
 	if d.logger == nil {
 		d.logger = slog.Default()
 	}
 	if d.bootEpoch.IsZero() {
 		d.bootEpoch = d.clock.Now()
 	}
-	return d, nil
-}
-
-// AttachProvider wires a byte-slice log source; a provider that is also a
-// [LogCollector] is used as one. Pass nil to revert to the NoLogs default
-// (chip without a delegate, DLC:86, :127-131).
-func (d *DiagnosticLogs) AttachProvider(p LogProvider) {
-	var c LogCollector
-	switch v := p.(type) {
+	switch v := cfg.Provider.(type) {
 	case nil:
 	case LogCollector:
-		c = v
+		d.collector = v
 	default:
-		c = &sliceCollector{p: p, d: d}
+		d.collector = &sliceCollector{p: v, d: d}
 	}
-	d.AttachCollector(c)
-}
-
-// AttachCollector wires chip's delegate form of the log source; nil
-// reverts to NoLogs.
-func (d *DiagnosticLogs) AttachCollector(c LogCollector) {
-	d.mu.Lock()
-	d.collector = c
-	d.mu.Unlock()
-}
-
-// AttachExchangeOpener wires the exchanges a BDX transfer runs on. Without
-// one the node does not support BDX and answers a BDX request in the
-// response, Exhausted, as chip does without BDX log transfer (DLC:141-144,
-// :158-160).
-func (d *DiagnosticLogs) AttachExchangeOpener(o BDXExchangeOpener) {
-	d.mu.Lock()
-	d.exchanges = o
-	d.mu.Unlock()
-}
-
-// SetUTCClock couples the logs' UTCTimeStamp to the node's
-// TimeSynchronization: utc returns its UTC time, false while it is null,
-// and a collected log then carries no UTCTimeStamp — TimeSinceBoot
-// alone, which the specification allows. A server outside a node stamps
-// its clock's time. It takes the UTC as a time, not the participants'
-// clock.MatterTime: UTCTimeStamp is epoch-us, which Matter epoch seconds
-// cannot carry. Pass [TimeSynchronization.UTC] when both are mounted, as
-// the node does, so after SetUTCTime the stamp follows the
-// node's UTCTime as connectedhomeip's single system clock does
-// (TimeSynchronizationCluster.cpp:856-872 at 6170af84; issue 445).
-func (d *DiagnosticLogs) SetUTCClock(utc func() (time.Time, bool)) {
-	d.mu.Lock()
-	d.utcClock = utc
-	d.mu.Unlock()
+	return d, nil
 }
 
 // sliceCollector serves a [LogProvider] as a [LogCollector]: the slice is

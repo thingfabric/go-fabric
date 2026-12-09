@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -133,6 +134,7 @@ var (
 	_ contract.AttributeChangeNotifier = (*PushTransport)(nil)
 	_ contract.EventReceiver           = (*PushTransport)(nil)
 	_ specserver.CommandRegistrar      = (*PushTransport)(nil)
+	_ specserver.Restorer              = (*PushTransport)(nil)
 	_ padef.Host                       = (*PushTransport)(nil)
 )
 
@@ -177,6 +179,37 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return p, nil
+}
+
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart — CurrentConnections taken as
+// [PushTransportConfig] takes Connections (chip's LoadCurrentConnections,
+// :2067-2131), the server's table with it; any other value set as the
+// host's ([specserver.SelfHeld.SetAttributes]). All or nothing.
+func (p *PushTransport) RestoreAttributes(patch specserver.Patch) error {
+	values := maps.Clone(patch.AttributeValues())
+	v, ok := values[padef.AttrCurrentConnections]
+	if !ok {
+		return p.SetAttributes(patch)
+	}
+	checked, err := p.CheckSet(padef.AttrCurrentConnections, v, nil)
+	if err != nil {
+		return err
+	}
+	var conns []padef.TransportConfigurationStruct
+	if !spec.Assign(&conns, checked) {
+		return fmt.Errorf("%w: camera: CurrentConnections %T", specserver.ErrInvalidValue, checked)
+	}
+	values[padef.AttrCurrentConnections] = spec.List[padef.TransportConfigurationStruct](nonNil(conns))
+	p.pub.Lock()
+	defer p.pub.Unlock()
+	if err := p.srv.SetAttributes(specbase.Values(values)); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.conns = conns
+	p.mu.Unlock()
+	return nil
 }
 
 // Connections returns CurrentConnections: a deep copy, which the caller

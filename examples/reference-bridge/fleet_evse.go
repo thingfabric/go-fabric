@@ -74,48 +74,48 @@ const (
 // EnergyEvseTestEventTriggerHandler.h:44-82); the handler clears the
 // endpoint bits first (:95), the mask the SmokeCoAlarm triggers use here.
 const (
-	triggerEvseBasicFunctionality      uint64 = 0x0099_0000_0000_0000
-	triggerEvseBasicFunctionalityClear uint64 = 0x0099_0000_0000_0001
-	triggerEvsePluggedIn               uint64 = 0x0099_0000_0000_0002
-	triggerEvsePluggedInClear          uint64 = 0x0099_0000_0000_0003
-	triggerEvseChargeDemand            uint64 = 0x0099_0000_0000_0004
-	triggerEvseChargeDemandClear       uint64 = 0x0099_0000_0000_0005
-	triggerEvseTimeOfUseMode           uint64 = 0x0099_0000_0000_0006
-	triggerEvseGroundFault             uint64 = 0x0099_0000_0000_0010
-	triggerEvseOverTemperatureFault    uint64 = 0x0099_0000_0000_0011
-	triggerEvseFaultClear              uint64 = 0x0099_0000_0000_0012
-	triggerEvseDiagnosticsComplete     uint64 = 0x0099_0000_0000_0020
-	triggerEvseTimeOfUseModeClear      uint64 = 0x0099_0000_0000_0021
-	triggerEvseSetSoCLow               uint64 = 0x0099_0000_0000_0030
-	triggerEvseSetSoCHigh              uint64 = 0x0099_0000_0000_0031
-	triggerEvseSetSoCClear             uint64 = 0x0099_0000_0000_0032
-	triggerEvseSetVehicleID            uint64 = 0x0099_0000_0000_0040
-	triggerEvseTriggerRFID             uint64 = 0x0099_0000_0000_0050
+	triggerEvseBasicFunctionality      = energy.TriggerEvseBasicFunctionality
+	triggerEvseBasicFunctionalityClear = energy.TriggerEvseBasicFunctionalityClear
+	triggerEvsePluggedIn               = energy.TriggerEvseEVPluggedIn
+	triggerEvsePluggedInClear          = energy.TriggerEvseEVPluggedInClear
+	triggerEvseChargeDemand            = energy.TriggerEvseEVChargeDemand
+	triggerEvseChargeDemandClear       = energy.TriggerEvseEVChargeDemandClear
+	triggerEvseTimeOfUseMode           = energy.TriggerEvseEVTimeOfUseMode
+	triggerEvseGroundFault             = energy.TriggerEvseGroundFault
+	triggerEvseOverTemperatureFault    = energy.TriggerEvseOverTemperatureFault
+	triggerEvseFaultClear              = energy.TriggerEvseFaultClear
+	triggerEvseDiagnosticsComplete     = energy.TriggerEvseDiagnosticsComplete
+	triggerEvseTimeOfUseModeClear      = energy.TriggerEvseEVTimeOfUseModeClear
+	triggerEvseSetSoCLow               = energy.TriggerEvseSetSoCLow
+	triggerEvseSetSoCHigh              = energy.TriggerEvseSetSoCHigh
+	triggerEvseSetSoCClear             = energy.TriggerEvseSetSoCClear
+	triggerEvseSetVehicleID            = energy.TriggerEvseSetVehicleID
+	triggerEvseTriggerRFID             = energy.TriggerEvseTriggerRFID
 )
 
 // The DeviceEnergyManagement test event triggers (src/app/clusters/
 // device-energy-management-server/
 // DeviceEnergyManagementTestEventTriggerHandler.h:43-83).
 const (
-	triggerDemPowerAdjustment                uint64 = 0x0098_0000_0000_0000
-	triggerDemPowerAdjustmentClear           uint64 = 0x0098_0000_0000_0001
-	triggerDemUserOptOutLocalOptimization    uint64 = 0x0098_0000_0000_0002
-	triggerDemUserOptOutGridOptimization     uint64 = 0x0098_0000_0000_0003
-	triggerDemUserOptOutClearAll             uint64 = 0x0098_0000_0000_0004
-	triggerDemStartTimeAdjustment            uint64 = 0x0098_0000_0000_0005
-	triggerDemStartTimeAdjustmentClear       uint64 = 0x0098_0000_0000_0006
-	triggerDemPausable                       uint64 = 0x0098_0000_0000_0007
-	triggerDemPausableNextSlot               uint64 = 0x0098_0000_0000_0008
-	triggerDemPausableClear                  uint64 = 0x0098_0000_0000_0009
-	triggerDemForecastAdjustment             uint64 = 0x0098_0000_0000_000A
-	triggerDemForecastAdjustmentNextSlot     uint64 = 0x0098_0000_0000_000B
-	triggerDemForecastAdjustmentClear        uint64 = 0x0098_0000_0000_000C
-	triggerDemConstraintBasedAdjustment      uint64 = 0x0098_0000_0000_000D
-	triggerDemConstraintBasedAdjustmentClear uint64 = 0x0098_0000_0000_000E
-	triggerDemForecast                       uint64 = 0x0098_0000_0000_000F
-	triggerDemForecastClear                  uint64 = 0x0098_0000_0000_0010
-	triggerDemPowerRangeAdjustment           uint64 = 0x0098_0000_0000_0011
-	triggerDemPowerRangeAdjustmentClear      uint64 = 0x0098_0000_0000_0012
+	triggerDemPowerAdjustment                = energy.TriggerDemPowerAdjustment
+	triggerDemPowerAdjustmentClear           = energy.TriggerDemPowerAdjustmentClear
+	triggerDemUserOptOutLocalOptimization    = energy.TriggerDemUserOptOutLocalOptimization
+	triggerDemUserOptOutGridOptimization     = energy.TriggerDemUserOptOutGridOptimization
+	triggerDemUserOptOutClearAll             = energy.TriggerDemUserOptOutClearAll
+	triggerDemStartTimeAdjustment            = energy.TriggerDemStartTimeAdjustment
+	triggerDemStartTimeAdjustmentClear       = energy.TriggerDemStartTimeAdjustmentClear
+	triggerDemPausable                       = energy.TriggerDemPausable
+	triggerDemPausableNextSlot               = energy.TriggerDemPausableNextSlot
+	triggerDemPausableClear                  = energy.TriggerDemPausableClear
+	triggerDemForecastAdjustment             = energy.TriggerDemForecastAdjustment
+	triggerDemForecastAdjustmentNextSlot     = energy.TriggerDemForecastAdjustmentNextSlot
+	triggerDemForecastAdjustmentClear        = energy.TriggerDemForecastAdjustmentClear
+	triggerDemConstraintBasedAdjustment      = energy.TriggerDemConstraintBasedAdjustment
+	triggerDemConstraintBasedAdjustmentClear = energy.TriggerDemConstraintBasedAdjustmentClear
+	triggerDemForecast                       = energy.TriggerDemForecast
+	triggerDemForecastClear                  = energy.TriggerDemForecastClear
+	triggerDemPowerRangeAdjustment           = energy.TriggerDemPowerRangeAdjustment
+	triggerDemPowerRangeAdjustmentClear      = energy.TriggerDemPowerRangeAdjustmentClear
 )
 
 // kMaxRequiredEnergy_mWh (EVSEManufacturerImpl.cpp:49): 1000 MWh.

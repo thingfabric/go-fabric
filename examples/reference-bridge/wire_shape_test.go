@@ -11,6 +11,7 @@ import (
 	"sort"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	"thingfabric.dev/go-fabric/contract"
 
 	matterbridge "thingfabric.dev/go-fabric/bridge"
@@ -131,11 +132,15 @@ func TestFleetWireShapes(t *testing.T) {
 		triggerDemForecast, triggerDemPowerAdjustment, triggerDemUserOptOutLocalOptimization,
 		triggerEvseBasicFunctionality, triggerEvseChargeDemand, triggerEvseSetSoCHigh, triggerEvseSetVehicleID,
 		triggerWaterHeaterManual, triggerDrawOffHotWater,
-		triggerForceSmokeWarning, triggerBoolCfgSensorTrigger,
+		triggerForceSmokeWarning,
 	} {
 		if err := f.testEventTrigger(context.Background(), trigger); err != nil {
 			t.Fatalf("trigger 0x%016X: %v", trigger, err)
 		}
+	}
+	// BooleanStateConfiguration's are its server's own.
+	if err := f.contact.config.Underlying().(contract.TestEventTriggerHandler).HandleTestEventTrigger(context.Background(), boolcfg.TriggerSensorTrigger); err != nil {
+		t.Fatalf("SensorTrigger: %v", err)
 	}
 	check("after the triggers")
 }

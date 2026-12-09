@@ -42,9 +42,7 @@ func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 		dlCollector: &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1)},
 		entered:     make(chan struct{}), release: make(chan struct{}), startErr: make(chan error, 1),
 	}
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachCollector(c)
-	d.AttachExchangeOpener(newDLOpener())
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: newDLOpener()}))
 
 	ctx, after := invokeCtx()
 	answered := make(chan core.RetrieveLogsResponse, 1)
