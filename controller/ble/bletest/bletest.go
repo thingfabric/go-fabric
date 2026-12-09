@@ -28,6 +28,7 @@ package bletest
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 
@@ -457,7 +458,7 @@ func (c *connection) startSession() {
 			}
 			return nil
 		},
-	}, btp.Options{})
+	}, btp.Options{Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		go c.drop()
 		return

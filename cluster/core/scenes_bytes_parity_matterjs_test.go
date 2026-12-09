@@ -34,7 +34,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st, err := core.LoadScenesState(data, nil)
+		st, err := core.LoadScenesState(data, core.ScenesStateConfig{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := core.LoadScenesState(data, nil)
+	st, err := core.LoadScenesState(data, core.ScenesStateConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

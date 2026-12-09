@@ -265,6 +265,19 @@ ci`) and by the vet job of `ci.yml`; `make race` runs them too.
   into; the list may only shrink. The servers that carried no logger
   (alarm, fan, lock, pump, valve, the thermostat UI configuration,
   `ScenesState`) take one. The attribute keys stay `script/slogkeys`'.
+- **Principle 9, the passing half — `script/loggercheck`** (follow-up
+  W4-g, 2026-12-09). A component that holds a logger hands it to what it
+  builds: on the type-checked tree, a composite literal of a struct with a
+  `Logger *slog.Logger` field keys it, or the function that binds it to a
+  variable assigns `v.Logger`; the result of a call of a function that
+  itself builds one without a logger (a default such as
+  `thermo.DefaultThermostatConfig`) is held to the same. The servers of
+  the line above took a logger and `device.New` built them without one;
+  it passes the device's now, as the endpoint, the controller and the
+  test kits pass theirs. Seven literals are exceptions with their
+  reasons (two defaults, a constructor shortcut, two translations, a
+  value built only to validate, the zero value after `tb.Fatal`); the
+  list may only shrink.
 - **Principle 5 — `script/quiescecheck` and `script/closecheck`.**
   quiescecheck holds every server with a timer to `MatterClose`
   (amendment of 2026-12-07). closecheck holds what a syntax tree sees of

@@ -123,7 +123,7 @@ func newPumpServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := pump.Config{
 		Source: d.StateSource, Features: pumpdef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
-		Events: slices.Clone(b.opts.Events),
+		Events: slices.Clone(b.opts.Events), Logger: b.logger,
 	}
 	// A limit the declaration's Initial sets is in the selection whether
 	// its own feature mandates it or AUTO offers it ("SPD, [AUTO]"); the
@@ -147,6 +147,7 @@ func newValveServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := valve.Config{
 		Source: d.StateSource, Events: slices.Clone(b.opts.Events),
 		Features: valvedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
+		Logger: b.logger,
 	}
 	configFrom(&cfg, b.def, b.initial)
 	hostState(b.initial)
@@ -322,6 +323,7 @@ func newSmokeCoAlarmServer(b defaultBuild) (contract.ClusterServer, error) {
 	hostState(b.initial)
 	return alarm.New(alarm.Config{
 		Source: d.StateSource, Features: smokedef.Feature(b.opts.Features), Attributes: slices.Clone(b.opts.Attributes),
+		Logger: b.logger,
 	})
 }
 

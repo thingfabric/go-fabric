@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11390,
-  "initializers": 391,
+  "entry_points": 11393,
+  "initializers": 392,
   "entry_packages": [
     ".",
     "bdx",
@@ -273,6 +273,7 @@
     "script/fabricscopecheck",
     "script/levelgen",
     "script/levelgen/leveltable",
+    "script/loggercheck",
     "script/mutate",
     "script/profilegen",
     "script/quiescecheck",

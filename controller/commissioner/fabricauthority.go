@@ -191,7 +191,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(ctx context.Context, f *Fabric,
 	}
 	bcfg := FabricConfig{
 		FabricID: f.FabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
-		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: cfg.OperationalSigner,
+		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: cfg.OperationalSigner, Logger: a.log,
 	}
 	reissued, err := buildFabric(a.ca, bcfg, f.IPK, f.key, newNOC)
 	if err != nil {
@@ -253,7 +253,7 @@ func (a *FabricAuthority) rotate(ctx context.Context, f *Fabric, cfg FabricConfi
 	}
 	bcfg := FabricConfig{
 		FabricID: subject.MatterFabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
-		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex,
+		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, Logger: a.log,
 	}
 	rotated, err := buildFabric(a.ca, bcfg, f.IPK, key, newNOC)
 	if err != nil {

@@ -165,7 +165,7 @@ func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListe
 	for attempt := 1; ; attempt++ {
 		udpListener = given
 		if udpListener == nil {
-			if udpListener, err = udp.New(udp.Config{LocalAddr: listen}); err != nil {
+			if udpListener, err = udp.New(udp.Config{LocalAddr: listen, Logger: c.log}); err != nil {
 				return nil, nil, err
 			}
 		}

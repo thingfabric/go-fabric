@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"log/slog"
 	"slices"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
@@ -493,8 +494,9 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 // friendlyName, its written labels stored through save: the attributes the
 // host stated and nothing the module derives, and the UniqueID of key
 // under salt.
-func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error) mattercore.BridgedConfig {
+func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
 	cfg := mattercore.BridgedConfig{
+		Logger:          logger,
 		VendorName:      vendorName,
 		NodeLabel:       truncateLabel(friendlyName),
 		NodeLabelStated: stated.NodeLabel != nil,

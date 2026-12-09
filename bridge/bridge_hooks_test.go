@@ -156,7 +156,7 @@ func TestBridge_AttachCommissioningWindow_IsOnce(t *testing.T) {
 	}
 }
 
-// ─── AttachRootClusters / AttachRootPartsListProvider ────────────────────────
+// ─── AttachRootClusters / the live PartsLists ────────────────────────────────
 
 // fakeMatterClusterServer is a minimal implementation for Attach* tests.
 type fakeMatterClusterServer struct {

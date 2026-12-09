@@ -4,8 +4,12 @@
 package core_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -351,7 +355,7 @@ func TestScenesCommandGates(t *testing.T) {
 	if _, err := core.NewScenesManagement(core.ScenesConfig{}); err == nil {
 		t.Error("a server without state was built")
 	}
-	if _, err := core.LoadScenesState([]byte("not json"), nil); err == nil {
+	if _, err := core.LoadScenesState([]byte("not json"), core.ScenesStateConfig{}); err == nil {
 		t.Error("a corrupt table was loaded")
 	}
 }
@@ -444,5 +448,33 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	}
 	if r, err := s.MatterInvoke(group, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 5}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Errorf("StoreScene on a known group in a group message: %+v, %v", r, err)
+	}
+}
+
+// TestLoadScenesStateTakesItsConfig: LoadScenesState keeps a restored
+// table as its configuration says — what the restore holds to the rules
+// is logged through cfg.Logger, not the process logger (follow-up W4-g,
+// ADR 0026 principle 9) — and refuses a configuration with Load or Save,
+// since data is the table.
+func TestLoadScenesStateTakesItsConfig(t *testing.T) {
+	t.Parallel()
+	load := func(context.Context) ([]byte, error) { return nil, nil }
+	save := func(context.Context, []byte) error { return nil }
+	for name, cfg := range map[string]core.ScenesStateConfig{"Load": {Load: load}, "Save": {Save: save}} {
+		if _, err := core.LoadScenesState(nil, cfg); err == nil {
+			t.Errorf("a configuration with %s was taken", name)
+		}
+	}
+	data, err := json.Marshal([]core.SceneEntry{{FabricIndex: 1, SceneID: 1}, {FabricIndex: 1, SceneID: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	st, err := core.LoadScenesState(data, core.ScenesStateConfig{Logger: slog.New(slog.NewTextHandler(&buf, nil))})
+	if err != nil || st == nil {
+		t.Fatalf("LoadScenesState: %v", err)
+	}
+	if !strings.Contains(buf.String(), "stored scene table held to the rules") {
+		t.Errorf("the duplicate the restore dropped was not logged through cfg.Logger; got %q", buf.String())
 	}
 }

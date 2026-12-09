@@ -500,7 +500,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1)}
+	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1), Logger: log}
 	if _, found, err := keep.LoadFabric(ctx); err != nil {
 		return nil, err
 	} else if found {
@@ -768,7 +768,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	log := c.log
 	if l == nil {
 		var err error
-		if l, err = udp.New(udp.Config{LocalAddr: listen}); err != nil {
+		if l, err = udp.New(udp.Config{LocalAddr: listen, Logger: log}); err != nil {
 			return err
 		}
 	}

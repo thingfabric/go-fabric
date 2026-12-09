@@ -69,7 +69,7 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	}
 	cfg := fan.Config{
 		Source: d.StateSource, Stepper: d.Stepper,
-		Features: fandef.Feature(b.opts.Features), DeviceType: b.deviceType,
+		Features: fandef.Feature(b.opts.Features), DeviceType: b.deviceType, Logger: b.logger,
 	}
 	if v, ok := consume8(b.initial, fandef.AttrFanModeSequence); ok {
 		cfg.Sequence = fandef.FanModeSequenceEnum(v)
