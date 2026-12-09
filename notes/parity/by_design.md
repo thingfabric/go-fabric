@@ -194,7 +194,7 @@ unit removes the line with the row.
 | BD-Matter-BTP-SendQueueBounded | `packages/protocol/src/ble/BtpSessionHandler.ts:390` at `db91886c`: `sendMatterMessage` pushes every message onto `queuedOutgoingMatterMessages` (presence), an array declared without a limit (`:42`); nothing at `:379-391` counts it | `packages/protocol/src/ble/BtpSessionHandler.ts` | `"        this.queuedOutgoingMatterMessages.push(dataReader);"` | this module's own rule (review II, phase 3 rework): a session's send queue holds at most 255 messages — `MaximumWindowSize`, a number chosen without a source — and the message past them is refused. connectedhomeip at `6170af84` chains each message onto its send queue with no count (`src/ble/BLEEndPoint.cpp:591-602`) | no |
 | BD-Matter-OwedFabricEvents | `FabricManager.ts:71-108` at `db91886c`: the construction loads `"fabrics"` and `"nextFabricIndex"` and adds each fabric, reading no pending or commit marker (`:85-91`; `:93-102` only writes shortened labels back); the fail-safe's only storage access is `persistFabrics()` (`FailsafeContext.ts:146`) (absence: the load the construction runs, which a start-up revert would have to change) | `packages/protocol/src/fabric/FabricManager.ts` | `"                const stored = await this.#storage.get<Fabric.Config[]>(\"fabrics\", []);\n                const fabrics = stored.map(shortenStoredLabel);\n                for (const fabricConfig of fabrics) {\n                    this.#addNewFabric(await Fabric.create(crypto, fabricConfig));\n                }\n\n                this.#nextFabricIndex = await this.#storage.get(\"nextFabricIndex\", this.#nextFabricIndex);"` | this module's own durable record (owner decision 109); connectedhomeip at `6170af84` keeps one commit marker and delivers an aborted commit's removal after its next start (`src/credentials/FabricTable.cpp:1129-1148`, `:1952`, `:2079`; `src/app/server/Server.cpp:662-695`) | no |
 | BD-Matter-OTA-AttestedIdentityKept | `SoftwareUpdateManager.ts:615-629` at `db91886c`: `#matchingBasicInformation` checks a QueryImage's softwareVersion, vendorId and productId against the peer's cached BasicInformation only (`:621-628`, presence: the comparison itself), used by `updateExistsFor`; no attested pair is kept anywhere (`git grep -i attested` over `packages/protocol/src` and `packages/node/src`: no hit) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts` | `"        const basicInfo = this.#basicInformationOf(peerAddress);\n        if (\n            basicInfo?.softwareVersion === softwareVersion &&\n            basicInfo?.vendorId === vendorId &&\n            basicInfo?.productId === productId\n        ) {\n            return basicInfo;\n        }"` | this module's own rule (owner decision 105); connectedhomeip marks both ids unused (`src/app/clusters/ota-provider/OTAProviderCluster.cpp:189-190` at `6170af84`), so there is no behaviour to follow | no |
-| BD-Matter-SealedAtRest | `DoorLockServer.ts:1570-1574` at `db021da0`: the AES key of the lock's credential data, matter.js's one encryption at rest, is a nonvolatile field of the same State, persisted next to the ciphertext (presence) | `packages/node/src/behaviors/door-lock/DoorLockServer.ts` | `"        @field(octstr, nonvolatile)\n        credentialKey?: Bytes;"` | this module's own construction (owner decision 108); connectedhomeip stores the operational key through plain storage by default (`src/app/server/Server.h:295-300`, `src/crypto/PersistentStorageOperationalKeystore.cpp:83` at `6170af84`) and offers `Crypto::OperationalKeystore` as the hook for a protected keystore (`src/crypto/OperationalKeystore.h:28-31`), the reference for the key part only | no |
+| BD-Matter-SealedAtRest | `DoorLockServer.ts:1574-1578` at `db91886c`: the AES key of the lock's credential data, matter.js's one encryption at rest, is a nonvolatile field of the same State, persisted next to the ciphertext (presence) | `packages/node/src/behaviors/door-lock/DoorLockServer.ts` | `"        @field(octstr, nonvolatile)\n        credentialKey?: Bytes;"` | this module's own construction (owner decision 108); connectedhomeip stores the operational key through plain storage by default (`src/app/server/Server.h:295-300`, `src/crypto/PersistentStorageOperationalKeystore.cpp:83` at `6170af84`) and offers `Crypto::OperationalKeystore` as the hook for a protected keystore (`src/crypto/OperationalKeystore.h:28-31`), the reference for the key part only | no |
 | BD-chip-DoorLock-RecordSource | `LockAuth.ts:67-71` and `:97-101` at `db91886c`: a user's and a credential's creator and last-modified fabric are non-nullable fields, with no creation source beside them (presence) | `packages/node/src/behaviors/door-lock/LockAuth.ts` | `"        @field(fabricIdx)\n        creatorFabricIndex!: FabricIndex;\n\n        @field(fabricIdx)\n        lastModifiedFabricIndex!: FabricIndex;"` | connectedhomeip at `6170af84`: `src/app/clusters/door-lock-server/CodegenIntegration.cpp:570-578`, `:967-974` | no |
 | BD-chip-SessionEvictionFabricFirst | `SessionManager.ts:610-618` at `db91886c`: `findOldestInactiveSession` takes `#leastRecentlyUsedSession(this.#registeredSessions, () => true)` (`:613`; the helper `:600-608`) and filters by no fabric (presence) | `packages/protocol/src/session/SessionManager.ts` | `"        const oldest = this.#leastRecentlyUsedSession(this.#registeredSessions, () => true);"` | connectedhomeip at `6170af84`: `DefaultEvictionPolicy` (`src/transport/SecureSessionTable.cpp:228-337`), its Key1 (`:239-244`) and Key6 (`:333-335`) only; the trigger is this module's session id space (owner decision 134) | no |
 | BD-Matter-GroupReceptionBoundedPerKey | `MessagingState.ts:80-90` at `db91886c`: `receptionStateFor` stores a reception state for every new operational key and source node, with no size test and no eviction (presence) | `packages/protocol/src/groups/MessagingState.ts` | `"            keyMap.set(sourceNodeId, receptionState);"` | this module's own bound (owner decisions 22 and 133): 256 senders per operational key, a further sender refused, nobody evicted; connectedhomeip's per-fabric sender cache (`src/lib/core/CHIPConfig.h:832-844`, `src/transport/GroupPeerMessageCounter.cpp:59-98` at `6170af84`) evicts and is not the source of the number | no |
@@ -1072,24 +1072,9 @@ beside a served primary fails; the kit numbers the primaries without a gap
 for the same reason. Pinned by `cluster/light:TestParityMatterJS_ColorControlPrimaries`
 and `TestColorControlPrimaries`.
 
-### BD-Matter-BridgedVendorNameFallback — a bridged endpoint without a vendor serves the node's
+### BD-Matter-BridgedVendorNameFallback — withdrawn: a bridged endpoint without a vendor serves none
 
-matter.js treats BridgedDeviceBasicInformation `vendorName` as optional on a
-bridged device (`basic-information-validators.ts`) and its bridge example
-(`examples/device-bridge-onoff/src/BridgedDevicesNode.ts`) sets none, so an
-unset vendor is simply absent. The module serves the host's
-`endpoint.Spec.VendorName`, and when the host leaves it empty it falls back
-to the node's own BasicInformation VendorName (`endpoint.Config.VendorName`)
-instead of leaving the attribute out: Apple Home projects a bridged
-accessory only when VendorName, ProductName, VendorID and ProductID are all
-non-empty (`endpoint/materialize.go`). With neither value set the attribute
-is not served, as in matter.js. Pinned by
-`TestParityMatterJS_BridgedVendorNameComesFromTheHost`.
-
-Review II, phase 4 (2026-11-14): matter.js's
-`examples/device-bridge-onoff/src/BridgedDevicesNode.ts` is outside the
-exports the review read and was not re-read; what this entry says of it is
-unverified.
+**Withdrawn 2026-12-09 (review E17, finding 128, PR D W2-D5a): no divergence any more.** The entry recorded that a bridged endpoint whose host left `endpoint.Spec.VendorName` empty served the node's own BasicInformation VendorName (`endpoint.Config.VendorName`). That fallback and the field are gone: the attribute is served only when the host states it (`endpoint/materialize.go`), as matter.js's bridged server backfills `uniqueId` alone (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43` at `db91886c`), `validateBasicInfoAttributes` sets nothing (`packages/node/src/behaviors/basic-information/basic-information-validators.ts:29-57`), and an optional attribute without a state value is not listed (`isImplemented = state[name] !== undefined`, `packages/node/src/behavior/cluster/ValidatedElements.ts:252`, skipped when not mandatory, `:269-274`). Pinned by `endpoint:TestParityMatterJS_BridgedVendorNameComesFromTheHost` ("and nothing else"). The entry's Apple Home sentence (a bridged accessory projected only when VendorName, ProductName, VendorID and ProductID are all set) stands in no reference source and is unverified.
 
 ### BD-Matter-ControllerProgressAndUpdateEvents — two Go-named commissioning steps and the Go-only update events
 
@@ -1448,8 +1433,9 @@ leaves the event out — and OccupancySensorType and its bitmap follow the
 detectors as matter.js's initialize sets them
 (`OccupancySensingServer.ts:27-65` at `862ad75f`). HoldTime and the
 delay attributes it gates (PIROccupiedToUnoccupiedDelay 0x0010 among them)
-are not served there: the projected server is rebuilt on every dispatch
-and holds no timer; the device kit's server (`cluster/sensing.Occupancy`,
+are not served there: the projected server is materialised anew for each
+request (a subscription: each run) and does not outlive it, so it holds no
+timer; the device kit's server (`cluster/sensing.Occupancy`,
 BD-chip-OccupancySensing-HoldTimer) serves them. The entry formerly
 claimed PIROccupiedToUnoccupiedDelay served as a constant 0; the code had
 not served it since the generated definition replaced the hand list.
@@ -5224,7 +5210,7 @@ and cannot rewrite in flight. The host's seams are the explicit ports of
 
 matter.js encrypts stored credential data with AES-128-CCM under a
 16-byte random key it generates once and keeps as nonvolatile state
-(`DoorLockServer.ts:153-164`, `:245-250`, `:1569-1573`;
+(`DoorLockServer.ts:153-164`, `:245-250`, `:1574-1578`;
 `LockAuth.ts:129-278`). The Go server encrypts with AES-128-GCM
 (`cluster/lock/auth.go` `gcmCipher`: a random 12-byte nonce ahead of the
 sealed data) under the same kind of key, generated once per node and kept
@@ -5257,21 +5243,9 @@ the lock's position.
 same default, with a host override for a lock whose zone is not the
 process's.
 
-### BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed — a bridged endpoint always serves ConfigurationVersion
+### BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed — withdrawn: a bridged endpoint serves ConfigurationVersion only when it is enabled
 
-matter.js serves BridgedDeviceBasicInformation.ConfigurationVersion only
-when the application seeds a value, and `increaseConfigurationVersion`
-throws "ConfigurationVersion is not enabled on this bridged device"
-otherwise (`BridgedDeviceBasicInformationServer.ts:61-70`,
-`ConfigurationVersionTest.ts:110-125`). The Go server serves it on every
-bridged endpoint, starting at 1 (`cluster/core/bridged_device_basic_information.go`
-`instanceOptions`, `configVersion: max(cfg.ConfigurationVersion, 1)`), so
-`Bridge.IncreaseConfigurationVersion` never refuses: Apple iOS 18.4+ reads
-the attribute on every bridged endpoint and logs "Outdated configuration"
-when it is absent (the comment at the attribute's constant). The
-matter.js case "throws when increasing a bridged node's ConfigurationVersion
-that is not enabled" therefore has no Go counterpart and stays `missing`
-in the register with this entry as its reason.
+**Withdrawn 2026-12-09 (review E17, PR D W2-D5): no divergence any more.** The entry recorded that the Go server served ConfigurationVersion on every bridged endpoint, starting at 1, so that the increase never refused. matter.js serves it only when the application enables it by providing an initial value (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:22-23`, `:58-59` at `db91886c`), and `increaseConfigurationVersion` throws when `state.configurationVersion === undefined` (`:65-70`; the entry cited `:61-70`; `ConfigurationVersionTest.ts:110-125`). The Go server now does the same: it serves the attribute only when enabled (`cluster/core/bridged_device_basic_information.go`), and `IncreaseConfigurationVersion` refuses with `core.ErrConfigurationVersionNotEnabled`. The matter.js case "throws when increasing a bridged node's ConfigurationVersion that is not enabled" is ported as `cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange`. What stays is the host's step, which matter.js leaves to the host (`:22-23`): the node facade enables every bridged device's version, at least 1 (`node/aggregator.go`) — no divergence of the server. The Apple reason the entry gave (iOS 18.4+ logging "Outdated configuration" without the attribute) stands only in a Go comment, in no reference source, and is unverified.
 
 ### BD-Matter-AccessControl-AuxiliaryEntriesTyped — an auxiliary ACL entry always carries its type
 
@@ -7759,35 +7733,38 @@ unverified.
 
 Review II, run 4 (R4-err-4351, owner decision 625), within departure (1): an `AddNetwork` that ends without wpa_supplicant's answer — the join's timeout or context, the bus daemon's NoReply — is settled by diffing the interface's `Networks` before the call against a later read: right after the call, or, when wpa_supplicant does not answer that read, before the next join or at Close; every new path is removed. Until that later read every network that appears in `Networks` and was not handed to the driver is removed — another client's included, and after a wpa_supplicant restart whatever comes back under a path not in the earlier list — so the window is bounded by the next join or Close, not by the one call; a Close whose read fails leaves the network behind. A join whose `Networks` read before `AddNetwork` stalls or fails — a timeout, the bus daemon's NoReply, a closed bus, any error name other than `org.freedesktop.DBus.Error.UnknownProperty` — ends there: no credential is sent that the driver could not settle (decision 625, fail-closed). A wpa_supplicant that answers that read with `org.freedesktop.DBus.Error.UnknownProperty` serves no such property — connectedhomeip's test mock does (`matter/testing/linux/wifi.py:665-695` at `6170af84` declares no `Networks`; the name measured over `dbus-send` in the CHIP harness image, sdbus 0.14.3) — and is joined without the list, as chip's join is; there an unanswered `AddNetwork` cannot be settled and the network it may have added stays (decision 637). chip's join (`_ConnectWiFiNetworkAsync`, `ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:850-905` at `6170af84`) reads no `Networks` before `AddNetwork` (`:881-882`) and has no settlement of an unanswered call: a failed `AddNetwork` is logged and fails the join, nothing removed (`:880-888`); so where the `Networks` read stalls or fails chip's join proceeds and this one fails. That wpa_supplicant carries out an `AddNetwork` whose caller stopped waiting, and that a later read on the same connection is answered after it, is unverified (hostap and dbus-daemon not pinned). Unverified as well (review II, run 5, R5-err-5403; not performable, hostap not pinned and not read): that an `AddNetwork` answered with an error reply other than the bus daemon's NoReply added nothing — the premise on which such a join settles nothing and looks for no network afterwards (`refused`, `wifi/wpasupplicant/driver.go`). Settling after such an answer too would remove another client's network in the case `TestAnAddNetworkNobodyAnsweredIsRemoved` ("an answered refusal owes nothing") holds, so the premise stays and is labelled. Reason: the credential lives in the node's store only, as in (1). Pinned by `TestAnAddNetworkNobodyAnsweredIsRemoved`, `TestAJoinWithTheNetworksUnreadableSendsNoCredential`, `TestAJoinWithoutANetworksPropertyAddsTheNetwork` and `TestUnknownProperty` (`wifi/wpasupplicant/driver_test.go`).
 
-### BD-Matter-CertValidityNotEnforced — a NOC or ICAC outside its validity period verifies; the verifier's clock is not read
+### BD-Matter-CertValidityNotEnforced — a NOC or ICAC outside its validity period verifies; the verifier has no clock
 
 matter.js checks neither bound of an operational certificate's validity
 period against the clock: its verification ends with "notBefore date
-should be already reached, notAfter is not checked right now", logs a
-warning for a notBefore in the future and has the throw commented out
-(`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106` at
-`db91886c`). `mattercert.Verifier.checkValidity`
-(`secure/mattercert/verify.go:602-612`) does the same without the warning:
-it refuses a NotBefore or NotAfter that names no representable time and
-compares neither with a clock; the `TimeSource` a verifier is built with
-(`verify.go:48`, `:197`) is stored and never read. Mirrored: a node
-without a trusted clock cannot judge expiry, and matter.js leaves the
-check to its Last-Known-Good-Time TODO (`:100`). connectedhomeip's
-validity policy was not read for this entry (unverified). Pinned by
-`secure/mattercert:TestCertValidityNotEnforced` (`cb2377a9`): a NOC and
-an ICAC, expired and not yet valid, verify through
-`Verifier.VerifyAndExtractPubKey`, and a `TimeSource` that counts its
-reads is read zero times. Three older tests already held that a
-certificate outside its period verifies, one case each —
-`TestVerify_Expired`,
-`TestVerify_ICAC_Expired` and
-`TestCheckValidity_NotYetValid`; until 2026-11-13 this entry said no
-test did, and what none held was that the clock is not read. The
+should be already reached, notAfter is not checked right now" (`:99`),
+leaves the check to a TODO on the "Last known Good UTC time" (`:100`),
+logs a warning for a notBefore in the future (`:101-102`) and has the
+throw commented out (`:103-105`;
+`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106` at
+`db91886c`); notAfter is compared with nothing. Its own certificate
+authority sets the notBefore of every certificate it issues a year back
+(`jsToMatterDate(now, -1)`, `packages/protocol/src/certificate/CertificateAuthority.ts:233`
+RCAC, `:263` ICAC, `:304` NOC;
+`packages/protocol/src/certificate/kinds/definitions/asn.ts:18-22`);
+matter.js names no reason for it. `mattercert.Verifier.checkValidity`
+(`secure/mattercert/verify.go:632-642`) does the same without the
+warning: it refuses a NotBefore or NotAfter that names no representable
+time and compares neither with a clock. The behaviour mirrors matter.js,
+no comparison; the structure is Go's: a verifier carries no clock at all,
+no time source is passed to it (`verify.go:35-40`; review K1, PR D).
+connectedhomeip's validity policy was not read for this entry
+(unverified). Pinned by `secure/mattercert:TestCertValidityNotEnforced`:
+a NOC and an ICAC, expired and not yet valid, verify through
+`Verifier.Verify`, all four against one reference instant. Three older
+tests hold three of the cases one by one — `TestVerify_Expired`,
+`TestVerify_ICAC_Expired` and `TestCheckValidity_NotYetValid`. The
 representable-time half is pinned by
 `TestCheckValidityRejectsAWrappingNotBefore`,
 `TestCheckValidityRejectsAWrappingNotAfter` and
-`TestCheckValidityAcceptsOrdinaryBounds` (review II, W1-sec-04). Retire
-when matter.js enforces the period.
+`TestCheckValidityAcceptsOrdinaryBounds` (review II, W1-sec-04). Reason:
+a node without a trusted clock cannot judge expiry, and matter.js does
+not judge it either. Retire when matter.js enforces the period.
 
 ### BD-Matter-BTP-ATTMTUFieldIsSegmentSize — the BLE central writes the BTP segment size into the handshake request's ATT_MTU field
 
@@ -9711,7 +9688,7 @@ matter.js writes the provider's Operate/CASE entry into the ACL of `fabricAuthor
 
 ### BD-chip-ElectricalEnergy-CumulativeEventOnChange — the projected ElectricalEnergyMeasurement emits CumulativeEnergyMeasured when the cumulative energy changes, not with every measurement
 
-matter.js emits CumulativeEnergyMeasured with every `setMeasurement` call that carries a cumulative value, an unchanged one included (`packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-62` at `db91886c`). connectedhomeip emits it for a value whose set reports a change (`CumulativeEnergySnapshot`, `src/app/clusters/electrical-energy-measurement-server/ElectricalEnergyMeasurementCluster.cpp:442-469` at `6170af84`). The measurement projection has no `setMeasurement` call — the host notifies a change, and the projected server is rebuilt on every dispatch — so the bridge observes the notification and emits the event when CumulativeEnergyImported changes to a value (`electricalEnergyEvents`, `bridge/subscribe.go:2775-2786`). By design (review II, R2-P4-nv-05a): "on change" is the one point the projection has, and it is connectedhomeip's. Who sees it: a subscriber to the event gets one per change here, one per measurement call in matter.js. Pinned by `bridge:TestCumulativeEnergyMeasuredEvent`.
+matter.js emits CumulativeEnergyMeasured with every `setMeasurement` call that carries a cumulative value, an unchanged one included (`packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-62` at `db91886c`). connectedhomeip emits it for a value whose set reports a change (`CumulativeEnergySnapshot`, `src/app/clusters/electrical-energy-measurement-server/ElectricalEnergyMeasurementCluster.cpp:442-469` at `6170af84`). The measurement projection has no `setMeasurement` call — the host notifies a change, and the projected server is materialised anew for each request and keeps no reading — so the bridge observes the notification and emits the event when CumulativeEnergyImported changes to a value (`electricalEnergyEvents`, `bridge/subscribe.go:3477-3502`). By design (review II, R2-P4-nv-05a): "on change" is the one point the projection has, and it is connectedhomeip's. Who sees it: a subscriber to the event gets one per change here, one per measurement call in matter.js. Pinned by `bridge:TestCumulativeEnergyMeasuredEvent`.
 
 ### BD-Matter-AttributeOrder-ModelOrder — a cluster's attributes are reported in the model's member order; a server's own reordering and the order of endpoints and clusters are not mirrored
 
@@ -10368,7 +10345,7 @@ matter.js seeds BasicCommissioningInfo's `failSafeExpiryLengthSeconds` (60) and 
 
 ### BD-Matter-Attestation-TrustIsNamed — the commissioner refuses a missing trust store; no chain check is reachable only by name
 
-matter.js takes the DCL certificate service as optional: `ControllerCommissioner.ts` hands `undefined` when the environment has none (`packages/protocol/src/peer/ControllerCommissioner.ts:720-722` at `db91886c`; `packages/protocol/src/certificate/DeviceAttestationValidator.ts:225-230`, `packages/protocol/src/peer/ControllerCommissioningFlow.ts:126-127`), and the validator then runs without a chain check and with the warning finding `DclServiceUnavailable` (`DeviceAttestationValidator.ts:359-366`); an unset test-certificate choice is production trust (`acceptsTestCertificates = acceptTestCertificates ?? fetchTestCertificates ?? false`, `packages/protocol/src/dcl/DclCertificateService.ts:433-435`). This module follows connectedhomeip, whose `DeviceCommissioner::Init` refuses a missing verifier with `CHIP_ERROR_INVALID_ARGUMENT` (`src/controller/CHIPDeviceController.cpp:502-512` at `6170af84`): `commissioner.New` refuses a `Context` without `Attestation`, `attestation.Validate` refuses one without `Store` (`attestation.ErrNoTrustStore`), and an unset or unknown `attestation.TrustMode` is an error, not production trust. No chain check stays reachable, but only by name — `attestation.Unchecked()` (`attestation.Trust(attestation.None)`), which carries matter.js's `DclServiceUnavailable` warning. Reason: a store left out by mistake must not commission without a chain check; the divergence only tightens (A-K10, review findings 5 and 145). Owner-Entscheidung 2026-12-08. Pinned by `TestContextWiring` (`controller/commissioner/wiring_test.go`), `TestNoStore` (`controller/attestation/validate_test.go`) and `TestTrustRefusesAnUnsetOrUnknownMode` (`controller/attestation/trust_test.go`).
+matter.js takes the DCL certificate service as optional: `ControllerCommissioner.ts` hands `undefined` when the environment has none (`packages/protocol/src/peer/ControllerCommissioner.ts:720-722` at `db91886c`; `packages/protocol/src/certificate/DeviceAttestationValidator.ts:225-230`, `packages/protocol/src/peer/ControllerCommissioningFlow.ts:126-127`), and the validator then runs without a chain check and with the warning finding `DclServiceUnavailable` (`DeviceAttestationValidator.ts:359-366`); an unset test-certificate choice is production trust (`acceptsTestCertificates = acceptTestCertificates ?? fetchTestCertificates ?? false`, `packages/protocol/src/dcl/DclCertificateService.ts:433-435`). This module follows connectedhomeip, which has no path without a verifier: `DeviceCommissioner::Init` requires one (`src/controller/CHIPDeviceController.cpp:502-512` at `6170af84`) — `params.deviceAttestationVerifier`, else the global one (`:502-505`) — and the global default is a placeholder that confirms nothing, `UnimplementedDACVerifier` (`src/credentials/attestation_verifier/DeviceAttestationVerifier.cpp:30-86`; a `nullptr` handed to `SetDeviceAttestationVerifier` is ignored, `:210-217`), so the `CHIP_ERROR_INVALID_ARGUMENT` branch (`CHIPDeviceController.cpp:506-511`) is not reached when the default is set up. Here: `commissioner.New` refuses a `Context` without `Attestation`, `attestation.Validate` refuses one without `Store` (`attestation.ErrNoTrustStore`), and an unset or unknown `attestation.TrustMode` is an error, not production trust. No chain check stays reachable, but only by name — `attestation.Unchecked()` (`attestation.Trust(attestation.None)`), which carries matter.js's `DclServiceUnavailable` warning. Reason: a store left out by mistake must not commission without a chain check; the divergence only tightens (A-K10, review findings 5 and 145). Owner-Entscheidung 2026-12-08. Pinned by `TestContextWiring` (`controller/commissioner/wiring_test.go`), `TestNoStore` (`controller/attestation/validate_test.go`) and `TestTrustRefusesAnUnsetOrUnknownMode` (`controller/attestation/trust_test.go`).
 
 ### BD-chip-TestEventTriggers-PerServer — the cluster servers take their own test event triggers, after connectedhomeip's handler list; the choice by endpoint bits is this module's own
 

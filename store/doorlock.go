@@ -16,7 +16,7 @@ import (
 // the random 16-byte key, hex-encoded, the DoorLock server encrypts every
 // stored credential with. The server generates it once, on first use, and
 // reads it back on every start — matter.js keeps the same key as
-// nonvolatile state (DoorLockServer.ts:153-164 initialize, :1569-1573
+// nonvolatile state (DoorLockServer.ts:153-164 initialize, :1574-1578
 // State.credentialKey). One key serves every lock endpoint of the node.
 const SettingDoorLockCredentialKey SecretSetting = "door_lock.credential_key" //nolint:gosec // the name of a settings key, not a credential
 
