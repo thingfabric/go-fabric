@@ -248,6 +248,22 @@ unit removes the line with the row.
 | BD-Matter-Datatype-TransportIDsTyped | `MessageCodec.ts:39`, `:44`, `:58`, `:63`, `Session.ts:269-270`, `MessageExchange.ts:294` at `db91886c`: the session id, the message counter, the exchange id and the acknowledged counter of the header are plain numbers, and so are a session's id and peer session id and an exchange's id (presence) | `packages/protocol/src/codec/MessageCodec.ts`<br>`packages/protocol/src/session/Session.ts`<br>`packages/protocol/src/protocol/MessageExchange.ts` | `"sessionId: number"`<br>`"abstract peerSessionId: number"`<br>`"readonly #exchangeId: number"` | this module's own rule (owner decisions A7, O1, O2, 2026-12-06; ADR 0034); connectedhomeip was not read for it (unverified) | no |
 | BD-chip-GeneralCommissioning-FailSafeLimitsConsistent | `GeneralCommissioningServer.ts:37-48` at `db91886c` seeds `failSafeExpiryLengthSeconds` and `maxCumulativeFailsafeSeconds` only where undefined and compares them nowhere (absence: no comparison of the two values; the marker quotes `initialize` from `const bci` through the breadcrumb, :38-50) | `packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts` | `"const bci = this.state.basicCommissioningInfo;\n\n        if (bci.failSafeExpiryLengthSeconds === undefined) {\n            // One minute\n            bci.failSafeExpiryLengthSeconds = 60;\n        }\n\n        if (bci.maxCumulativeFailsafeSeconds === undefined) {\n            // 5 minutes, recommended by spec\n            bci.maxCumulativeFailsafeSeconds = 900;\n        }\n\n        this.state.breadcrumb = 0;"` | connectedhomeip `src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:186-187` at `6170af84` | no |
 
+## Spec over matter.js — register
+
+Behaviour where this module follows the specification instead of matter.js
+([ADR 0037](../../docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md)):
+matter.js violates a mandatory requirement that a certification case in
+connectedhomeip at the harness commit checks. Each row names the matter.js
+marker (the line at the pin that shows the violation), the certification case
+(`file:line`) and the specification section, and points at its entry, whose
+verdict is a Fable fact note with the lines of all three. Every pin lift
+re-reads the rows; a marker that no longer holds closes the row and the code
+is reconciled onto matter.js. A conflict on a security path is never a row
+here without the owner's wizard decision. The register is empty.
+
+| Entry | matter.js marker | Certification case | Specification section |
+| --- | --- | --- | --- |
+
 ---
 
 ### BD-Matter-SmokeCoAlarmRulesInServer — ExpressedState, the self-test gate and the events are derived by the server
