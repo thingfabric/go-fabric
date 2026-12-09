@@ -71,7 +71,7 @@ hold gets the guard (principle 11).
 1. **Layers and direction.** The module is layered, bottom up:
    foundation (`clock`, `tlv`, `schema`, `parity`); transport
    (`transport/*`, `mdns`); security and storage (`secure/*`,
-   `commissioning`, `store`, `bdx/*`, `diagevent`, `bootid`); model and
+   `commissioning`, `store`, `bdx/*`, `diagevent`); model and
    protocol (`im/*`, `groups`, `cluster/spec/*`, `cluster/wire`,
    `contract`, `eligibility`, and the client machinery both roles share,
    `client/*` — exchanges, the CASE/PASE initiators, the client

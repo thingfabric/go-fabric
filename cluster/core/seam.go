@@ -3,12 +3,16 @@
 
 package core
 
-import "thingfabric.dev/go-fabric/internal/coreseam"
+import (
+	"thingfabric.dev/go-fabric/datatype"
+
+	"thingfabric.dev/go-fabric/internal/coreseam"
+)
 
 // The one-way seams that set the SpecificationVersion a BasicInformation
-// server reports and hook an ICDManagement server's registration
-// commands; see the coreseam package doc for why they are not fields of
-// Config.
+// server reports, hook an ICDManagement server's registration commands and
+// install the bridge's live PartsList on a Descriptor; see the coreseam
+// package doc for why they are not fields of Config or public methods.
 func init() {
 	coreseam.SetSpecificationVersion = func(b *BasicInformation, version uint32) {
 		if b == nil || version == 0 {
@@ -22,5 +26,8 @@ func init() {
 		m.mu.Lock()
 		m.registrationHook = hook
 		m.mu.Unlock()
+	}
+	coreseam.SetPartsListProvider = func(d *Descriptor, p func() []datatype.EndpointNumber) {
+		d.setPartsListProvider(p)
 	}
 }

@@ -198,7 +198,7 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 // Aggregator's Descriptor serve the bridge's live PartsList whether the
 // host attaches them before Start or after it — before, a Descriptor
 // attached after Start kept its static, empty list (review II,
-// R2-P6-api-0604) — and a provider the host attached stays.
+// R2-P6-api-0604).
 func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 	t.Parallel()
 	descriptor := func(t *testing.T, deviceType datatype.DeviceTypeID) *mattercore.Descriptor {
@@ -213,61 +213,47 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 		name       string
 		deviceType datatype.DeviceTypeID
 		attach     func(*Bridge, []contract.ClusterServer)
-		provide    func(*Bridge, func() []datatype.EndpointNumber) bool
 		want       []datatype.EndpointNumber
 	}
 	endpoints := []endpointCase{
-		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, (*Bridge).AttachRootPartsListProvider, []datatype.EndpointNumber{1, 2}},
-		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider, []datatype.EndpointNumber{2}},
+		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, []datatype.EndpointNumber{1, 2}},
+		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, []datatype.EndpointNumber{2}},
 	}
 	for _, ep := range endpoints {
 		for _, afterStart := range []bool{false, true} {
-			for _, hostProvider := range []bool{false, true} {
-				name := ep.name + "/attached before Start"
-				if afterStart {
-					name = ep.name + "/attached after Start"
-				}
-				if hostProvider {
-					name += "/with the host's provider"
-				}
-				t.Run(name, func(t *testing.T) {
-					t.Parallel()
-					inBubble(t, func(t *testing.T) {
-						b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-						if err != nil {
-							t.Fatalf("New: %v", err)
-						}
-						serveInMemory(t, b)
-						d := descriptor(t, ep.deviceType)
-						attach := func() {
-							ep.attach(b, []contract.ClusterServer{d})
-							if hostProvider && !ep.provide(b, func() []datatype.EndpointNumber { return []datatype.EndpointNumber{42} }) {
-								t.Fatal("the host's provider was not installed")
-							}
-						}
-						if !afterStart {
-							attach()
-						}
-						skipRequiredPortCheck(b)
-						if err := b.Start(context.Background()); err != nil {
-							t.Fatalf("Start: %v", err)
-						}
-						t.Cleanup(func() { _ = b.Stop(context.Background()) })
-						if afterStart {
-							attach()
-						}
-						want := ep.want
-						if hostProvider {
-							want = []datatype.EndpointNumber{42}
-						}
-						v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
-						got, _ := v.([]datatype.EndpointNumber)
-						if !ok || !slices.Equal(got, want) {
-							t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
-						}
-					})
-				})
+			name := ep.name + "/attached before Start"
+			if afterStart {
+				name = ep.name + "/attached after Start"
 			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				inBubble(t, func(t *testing.T) {
+					b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+					if err != nil {
+						t.Fatalf("New: %v", err)
+					}
+					serveInMemory(t, b)
+					d := descriptor(t, ep.deviceType)
+					attach := func() { ep.attach(b, []contract.ClusterServer{d}) }
+					if !afterStart {
+						attach()
+					}
+					skipRequiredPortCheck(b)
+					if err := b.Start(context.Background()); err != nil {
+						t.Fatalf("Start: %v", err)
+					}
+					t.Cleanup(func() { _ = b.Stop(context.Background()) })
+					if afterStart {
+						attach()
+					}
+					want := ep.want
+					v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
+					got, _ := v.([]datatype.EndpointNumber)
+					if !ok || !slices.Equal(got, want) {
+						t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
+					}
+				})
+			})
 		}
 	}
 }

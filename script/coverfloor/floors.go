@@ -52,7 +52,6 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/bdx", min: 84},
 	{pkg: "thingfabric.dev/go-fabric/binding", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/bdx/otaimage", min: 86},
-	{pkg: "thingfabric.dev/go-fabric/bootid", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/bridge", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/bridge/bridgetest", min: 92, why: "fix round of PR 2 (wave v0.36.0): 92.3 once TestAttachRequiredPortsUnenforcedACLResolvesItsSessions drives the helper's session-lookup closures (Get, fabric, subject and PASE resolvers) through Bridge.SessionSuperseded; before, they ran only for a datagram on a live session and the floor stood at 88 (A59). The rest is the Commissioner's error paths"},
 	{pkg: "thingfabric.dev/go-fabric/clock", min: 100},

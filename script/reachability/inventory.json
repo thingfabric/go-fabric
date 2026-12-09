@@ -1,13 +1,12 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11378,
-  "initializers": 388,
+  "entry_points": 11370,
+  "initializers": 387,
   "entry_packages": [
     ".",
     "bdx",
     "bdx/otaimage",
     "binding",
-    "bootid",
     "bridge",
     "bridge/bridgetest",
     "client/discovery",
@@ -311,9 +310,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27635,
-    "reachable": 21269,
-    "whitelisted": 6347,
+    "total_exported": 27626,
+    "reachable": 21263,
+    "whitelisted": 6344,
     "unreachable": 19
   },
   "by_package": [
@@ -397,7 +396,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3810,
+      "line": 3730,
       "kind": "method"
     },
     {
@@ -653,41 +652,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "binding/manager_test.go",
       "line": 212
-    },
-    {
-      "package": "bootid",
-      "identifier": "TestEnableRotation_Idempotent",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bootid/bootid_test.go",
-      "line": 100
-    },
-    {
-      "package": "bootid",
-      "identifier": "TestEnableRotation_SaltNonZero",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bootid/bootid_test.go",
-      "line": 47
-    },
-    {
-      "package": "bootid",
-      "identifier": "TestEnsure_DirectCryptoRandPath",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bootid/bootid_test.go",
-      "line": 124
-    },
-    {
-      "package": "bootid",
-      "identifier": "TestSalt_DefaultZero",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bootid/bootid_test.go",
-      "line": 14
-    },
-    {
-      "package": "bootid",
-      "identifier": "TestSetForTest_EnablesRotation",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bootid/bootid_test.go",
-      "line": 71
     },
     {
       "package": "bridge",
@@ -1184,14 +1148,14 @@
       "identifier": "TestAttachRootClustersAfterStartReconcilesTheReplacedServers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 547
+      "line": 533
     },
     {
       "package": "bridge",
       "identifier": "TestAttachRootClustersBeforeStartStartsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 584
+      "line": 570
     },
     {
       "package": "bridge",
@@ -4572,7 +4536,7 @@
       "identifier": "TestFailedStartTakesItsAssemblyBack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 343
+      "line": 329
     },
     {
       "package": "bridge",
@@ -6924,7 +6888,7 @@
       "identifier": "TestReassembleQueuedAcrossStopTakesNoSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 462
+      "line": 448
     },
     {
       "package": "bridge",
@@ -6956,10 +6920,10 @@
     },
     {
       "package": "bridge",
-      "identifier": "TestReattachedDescriptorKeepsTheHostsProvider",
+      "identifier": "TestReattachedDescriptorServesTheLivePartsList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/parts_provider_reattach_test.go",
-      "line": 25
+      "line": 24
     },
     {
       "package": "bridge",
@@ -8583,21 +8547,21 @@
       "identifier": "TestStopLeavesNoPASECloseTimer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 379
+      "line": 365
     },
     {
       "package": "bridge",
       "identifier": "TestStopOfAnUnstartedBridgeClosesWhatItHolds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 281
+      "line": 267
     },
     {
       "package": "bridge",
       "identifier": "TestStopReportsAServerCloseError",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 516
+      "line": 502
     },
     {
       "package": "bridge",
@@ -8695,7 +8659,7 @@
       "identifier": "TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/lifecycle_teardown_test.go",
-      "line": 431
+      "line": 417
     },
     {
       "package": "bridge",
@@ -12924,6 +12888,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
       "line": 347
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "Descriptor.SetPartsListProvider",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/export_test.go",
+      "line": 110
     },
     {
       "package": "cluster/core",
@@ -29475,6 +29446,13 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestAssemblerUniqueIDSalt",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/uniqueid_test.go",
+      "line": 123
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestAssemblyRefusesBridgedInfoBeyondItsConstraint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/bridged_info_check_test.go",
@@ -30836,35 +30814,35 @@
       "identifier": "TestUniqueIDFor_DistinctAcrossSourceKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 24
+      "line": 28
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_NilKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 108
+      "line": 112
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_PointerAndValueAgree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 69
+      "line": 73
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_StableAcrossInvocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 52
+      "line": 56
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_UsesTheWholeKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 86
+      "line": 90
     },
     {
       "package": "endpoint",
@@ -38102,7 +38080,7 @@
       "identifier": "TestCountBootAndOperationalTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 42
+      "line": 41
     },
     {
       "package": "node",
@@ -38284,7 +38262,7 @@
       "identifier": "TestPersistedKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 105
+      "line": 104
     },
     {
       "package": "node",
@@ -38361,21 +38339,21 @@
       "identifier": "TestRingLogs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 157
+      "line": 156
     },
     {
       "package": "node",
       "identifier": "TestRingLogsCarryNoPeerDetail",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 181
+      "line": 180
     },
     {
       "package": "node",
       "identifier": "TestRingLogsServeTheAccessingFabricsOwnSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 213
+      "line": 212
     },
     {
       "package": "node",
@@ -38522,7 +38500,7 @@
       "identifier": "TestUniqueIDRotationOnOffOn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/persist_internal_test.go",
-      "line": 260
+      "line": 259
     },
     {
       "package": "node",

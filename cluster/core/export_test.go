@@ -104,3 +104,9 @@ func SceneTable(st *ScenesState) []SceneEntry {
 	st.ensureLoaded(context.Background())
 	return slices.Clone(st.table)
 }
+
+// SetPartsListProvider exposes setPartsListProvider to the external tests;
+// the bridge reaches it through internal/coreseam.
+func (d *Descriptor) SetPartsListProvider(p func() []datatype.EndpointNumber) {
+	d.setPartsListProvider(p)
+}

@@ -7,7 +7,6 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -256,17 +255,15 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 // next boot with rotation off serves the value pinned before it, never a
 // salted one; a value flagged by the deprecated marker is migrated once — matter.js creates uniqueId once and persists it
 // (BasicInformationServer.ts:89-91 at db91886c); rotation is this
-// module's dev knob (bootid) beside that rule.
+// module's dev knob (Config.RotateUniqueIDs) beside that rule.
 func TestUniqueIDRotationOnOffOn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := testStore(t)
-	var salt [16]byte
-	p := persisted{st: st, logger: slog.New(slog.DiscardHandler), salt: func() [16]byte { return salt }}
-	derive := func() string { return "id-" + strconv.Itoa(int(salt[0])) }
+	derive := func() string { return "stable" }
 	boot := func(rotation byte) string {
 		t.Helper()
-		salt = [16]byte{rotation}
+		p := persisted{st: st, logger: slog.New(slog.DiscardHandler), salt: [16]byte{rotation}}
 		id, err := p.uniqueID(ctx, derive)
 		if err != nil {
 			t.Fatal(err)
@@ -282,7 +279,7 @@ func TestUniqueIDRotationOnOffOn(t *testing.T) {
 	}
 
 	// A fresh store booted with rotation on: a salted value, nothing pinned.
-	if got := boot(7); got != "id-7" {
+	if got := boot(7); got != rotatedUniqueID([16]byte{7}, "stable") {
 		t.Fatalf("rotated boot of a fresh store served %q", got)
 	}
 	if v, ok := stored(); ok {
@@ -290,7 +287,7 @@ func TestUniqueIDRotationOnOffOn(t *testing.T) {
 	}
 	// Off: derived without salt and pinned.
 	pinned := boot(0)
-	if pinned != "id-0" {
+	if pinned != "stable" {
 		t.Fatalf("first boot without rotation served %q", pinned)
 	}
 	// On / off / on / off: every rotated boot serves its salted value and
@@ -299,7 +296,7 @@ func TestUniqueIDRotationOnOffOn(t *testing.T) {
 		got := boot(rotation)
 		want := pinned
 		if rotation != 0 {
-			want = "id-" + strconv.Itoa(int(rotation))
+			want = rotatedUniqueID([16]byte{rotation}, "stable")
 		}
 		if got != want {
 			t.Errorf("boot %d (salt %d) served %q, want %q", i, rotation, got, want)

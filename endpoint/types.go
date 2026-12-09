@@ -279,6 +279,9 @@ type Endpoint struct {
 	// persistence is [Config.Persistence] (or the deprecated hooks it
 	// adapts); nil keeps the label and the scene table in memory.
 	persistence Persistence
+	// uniqueIDSalt is [Config.UniqueIDSalt], set by the assembler on the
+	// endpoints it builds; zero on a hand-built one.
+	uniqueIDSalt [16]byte
 	// log is the Assembler's logger for an endpoint it built; nil logs on
 	// the process default ([Endpoint.logger]).
 	log *slog.Logger
@@ -780,7 +783,7 @@ func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 // statement the server refuses.
 func (e *Endpoint) bridgedInfo() *mattercore.BridgedDeviceBasicInformation {
 	return e.endpointState().bridgedServer(func() mattercore.BridgedConfig {
-		cfg := bridgedDescription(e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore())
+		cfg := bridgedDescription(e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore())
 		cfg.Reachable = true
 		if e.Availability != nil {
 			cfg.Reachable = e.Availability()

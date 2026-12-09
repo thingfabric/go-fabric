@@ -5,6 +5,9 @@ package node
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -12,7 +15,6 @@ import (
 	"strconv"
 	"time"
 
-	"thingfabric.dev/go-fabric/bootid"
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -78,9 +80,10 @@ func keyedSettingKeys(endpointKeys []string) []string {
 type persisted struct {
 	st     Settings
 	logger *slog.Logger
-	// salt is the UniqueID rotation salt uniqueID consults; nil is
-	// bootid.Salt (a test pins its own).
-	salt func() [16]byte
+	// salt is the node's UniqueID rotation salt
+	// ([Config].RotateUniqueIDs, drawn by [uniqueIDRotationSalt]); all
+	// zero, the default, is no rotation.
+	salt [16]byte
 }
 
 // EndpointState is the endpoint-level stack state the facade keeps for its
@@ -309,17 +312,14 @@ func (p persisted) SaveScenes(ctx context.Context, key device.SourceKey, table [
 // uniqueId is created once when the state holds none and persisted
 // (quality N), so the attribute keeps its F quality across a config edit
 // to the label the derivation reads. The key is the daemon's
-// (store.SettingUniqueID). A boot with bootid rotation enabled derives a
-// per-boot value and neither reads nor writes the store, so the value a
-// boot without rotation pinned before is served again once rotation is
+// (store.SettingUniqueID). A boot with UniqueID rotation
+// ([Config].RotateUniqueIDs) serves the derived value under its salt
+// ([rotatedUniqueID]) and neither reads nor writes the store, so the value
+// a boot without rotation pinned before is served again once rotation is
 // off.
 func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, error) {
-	salt := p.salt
-	if salt == nil {
-		salt = bootid.Salt
-	}
-	if salt() != [16]byte{} {
-		return derive(), nil
+	if p.salt != ([16]byte{}) {
+		return rotatedUniqueID(p.salt, derive()), nil
 	}
 	stored, found, err := p.st.GetSetting(ctx, store.SettingUniqueID)
 	if err != nil {
@@ -333,6 +333,27 @@ func (p persisted) uniqueID(ctx context.Context, derive func() string) (string, 
 		return "", err
 	}
 	return id, nil
+}
+
+// uniqueIDRotationSalt is the UniqueID rotation salt of a node: 16 fresh
+// random bytes when rotate ([Config].RotateUniqueIDs), else all zero — no
+// rotation. Each node draws its own, so two nodes in one process rotate
+// independently.
+func uniqueIDRotationSalt(rotate bool) [16]byte {
+	var salt [16]byte
+	if rotate {
+		_, _ = rand.Read(salt[:]) // never fails: crypto/rand.Read crashes the program instead
+	}
+	return salt
+}
+
+// rotatedUniqueID is the UniqueID a boot under salt serves in place of the
+// stable derived one: the first 16 bytes of SHA-256(hex(salt) ‖ "|" ‖
+// derived), hex-encoded — 32 characters, the shape of
+// mattercore.DeriveUniqueID, and another value for every salt.
+func rotatedUniqueID(salt [16]byte, derived string) string {
+	h := sha256.Sum256([]byte(hex.EncodeToString(salt[:]) + "|" + derived))
+	return hex.EncodeToString(h[:16])
 }
 
 // countBoot returns this boot's RebootCount and persists it: 0 on the

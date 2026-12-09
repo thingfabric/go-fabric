@@ -13,7 +13,6 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
-	"thingfabric.dev/go-fabric/bootid"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -326,26 +325,23 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 	})
 }
 
-// uniqueIDFor derives a stable 32-character hex string from the
-// endpoint's source key. Matter §9.13.5.20 requires a persistent,
-// per-device identifier; Apple Home's HAP service mapper additionally
-// requires distinct UniqueID values across bridged endpoints — duplicate
-// fingerprints make the mapper collapse the topology into a single
-// HMAccessory entry and abort pair after Subscribe-Initial.
+// uniqueIDSalted derives a stable 32-character hex string from the
+// endpoint's source key under salt: the first 16 bytes of SHA-256(salt ‖
+// "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.20 requires a
+// persistent, per-device identifier; Apple Home's HAP service mapper
+// additionally requires distinct UniqueID values across bridged endpoints —
+// duplicate fingerprints make the mapper collapse the topology into a
+// single HMAccessory entry and abort pair after Subscribe-Initial.
+//
+// salt is [Config.UniqueIDSalt], all zero unless the host turned the
+// development rotation on: a non-zero salt gives every endpoint another
+// UniqueID, so a controller's cache sees new devices.
 //
 // The input is the owner's rendering of the key ([renderSourceKey]),
 // used verbatim. A key that renders empty — nil, or a [SourceKey] whose
 // String is "" — has nothing to keep it apart from another; the
 // [Assembler] therefore refuses such a key (R2-C2-err-0452), and an
 // endpoint built by hand with one hashes the empty rendering.
-func uniqueIDFor(key SourceKey) string {
-	// Mix the per-boot salt in so Apple's HAP cache sees a fresh
-	// fingerprint after every daemon restart; see package bootid.
-	return uniqueIDSalted(bootid.Salt(), key)
-}
-
-// uniqueIDSalted is [uniqueIDFor] under salt: the first 16 bytes of
-// SHA-256(salt ‖ "|" ‖ the key's rendering), hex-encoded.
 func uniqueIDSalted(salt [16]byte, key SourceKey) string {
 	s := renderSourceKey(key)
 	salted := append([]byte(nil), salt[:]...)
@@ -495,14 +491,15 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 // bridgedDescription is the BridgedDeviceBasicInformation description of
 // an endpoint with key, the host's vendorName, what the host stated and its
 // friendlyName, its written labels stored through save: the attributes the
-// host stated and nothing the module derives, and the UniqueID of key.
-func bridgedDescription(key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error) mattercore.BridgedConfig {
+// host stated and nothing the module derives, and the UniqueID of key
+// under salt.
+func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error) mattercore.BridgedConfig {
 	cfg := mattercore.BridgedConfig{
 		VendorName:      vendorName,
 		NodeLabel:       truncateLabel(friendlyName),
 		NodeLabelStated: stated.NodeLabel != nil,
 		SaveNodeLabel:   save,
-		UniqueID:        uniqueIDFor(key),
+		UniqueID:        uniqueIDSalted(salt, key),
 	}
 	applyStatedBridgedInfo(&cfg, stated)
 	return cfg
