@@ -202,8 +202,7 @@ func dlStatusOf(t *testing.T, err error) im.StatusCode {
 // intent or protocol outside its enum InvalidCommand (DLC:194-197).
 func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachCollector(&dlCollector{logs: bytes.Repeat([]byte{1}, 5000)})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: bytes.Repeat([]byte{1}, 5000)}}))
 	ctx, _ := invokeCtx()
 	req := bdxRequest("x")
 	req.TransferFileDesignator = nil
@@ -229,18 +228,17 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	t.Parallel()
 	ctx, _ := invokeCtx()
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachExchangeOpener(opener)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener}))
 	resp, err := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
 	if err != nil || resp.(core.RetrieveLogsResponse).Status != core.LogStatusNoLogs {
 		t.Fatalf("no collector: %+v %v", resp, err)
 	}
-	d.AttachCollector(&dlCollector{})
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener, Collector: &dlCollector{}}))
 	if resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt")); resp.(core.RetrieveLogsResponse).Status != core.LogStatusNoLogs {
 		t.Fatalf("no logs: %+v", resp)
 	}
 	small := bytes.Repeat([]byte("s"), 100)
-	d.AttachCollector(&dlCollector{logs: small, utc: ptr64(7)})
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener, Collector: &dlCollector{logs: small, utc: ptr64(7)}}))
 	r := mustResp(t, d, ctx, bdxRequest("logs.txt"))
 	if r.Status != core.LogStatusExhausted || !bytes.Equal(r.LogContent, small) || r.UTCTimeStamp != 7 {
 		t.Fatalf("100 bytes: %+v", r)
@@ -253,8 +251,7 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	}
 
 	big := append(bytes.Repeat([]byte("b"), 2000), []byte("end")...)
-	d2 := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d2.AttachCollector(&dlCollector{logs: big})
+	d2 := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: big}}))
 	r = mustResp(t, d2, ctx, bdxRequest("logs.txt"))
 	if r.Status != core.LogStatusExhausted || len(r.LogContent) != 1024 || !bytes.HasSuffix(r.LogContent, []byte("end")) {
 		t.Fatalf("no BDX support: status %d, %d bytes", r.Status, len(r.LogContent))
@@ -286,9 +283,7 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	gate := make(chan struct{})
 	c := &dlCollector{logs: logs, utc: ptr64(1234), boot: ptr64(99), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachCollector(c)
-	d.AttachExchangeOpener(opener)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: opener}))
 
 	ctx, after := invokeCtx()
 	type answer struct {
@@ -364,9 +359,7 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 
 	c := &dlCollector{logs: logs, ended: make(chan error, 1)}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachCollector(c)
-	d.AttachExchangeOpener(opener)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: opener}))
 	ctx, _ := invokeCtx()
 	answered := make(chan core.RetrieveLogsResponse, 1)
 	go func() {
@@ -385,18 +378,14 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 		"start fails": {logs: logs, startErr: errors.New("no log store")},
 		"size fails":  {logs: logs, sizeErr: errors.New("no log store")},
 	} {
-		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-		d.AttachCollector(coll)
-		d.AttachExchangeOpener(newDLOpener())
+		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: coll, Exchanges: newDLOpener()}))
 		if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != core.LogStatusDenied {
 			t.Errorf("%s: %+v", name, r)
 		}
 	}
 	noExchange := newDLOpener()
 	noExchange.err = errors.New("session gone")
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachCollector(&dlCollector{logs: logs})
-	d.AttachExchangeOpener(noExchange)
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: logs}, Exchanges: noExchange}))
 	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != core.LogStatusDenied {
 		t.Errorf("no exchange: %+v", r)
 	}

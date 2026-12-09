@@ -290,9 +290,10 @@ func TestGenDiag_DataModelTest(t *testing.T) {
 	if s, _ := status(req(4)); s != im.StatusConstraintError {
 		t.Errorf("triggers disabled: %v, want ConstraintError", s)
 	}
-	if err := g.EnableTestEventTriggers(key, func(context.Context, uint64) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
+	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: key,
+		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),
+	}))
 	s, resp := status(req(4))
 	if s != im.StatusSuccess {
 		t.Fatalf("enabled: %v", s)
@@ -405,11 +406,10 @@ func TestGenDiag_UpTimeSeconds(t *testing.T) {
 
 func TestGenDiag_SetPersistedCounters(t *testing.T) {
 	t.Parallel()
-	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
-	g.SetPersistedCounters(42, 1000)
+	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, RebootCount: 42}))
 	v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
 	if !ok {
-		t.Fatal("RebootCount: ok=false after SetPersistedCounters")
+		t.Fatal("RebootCount: ok=false with Config.RebootCount")
 	}
 	if v.(uint16) != 42 {
 		t.Fatalf("RebootCount = %v, want 42", v)
@@ -423,17 +423,6 @@ func TestGenDiag_MatterDataVersionNonZero(t *testing.T) {
 	// DataVersionFilter=0 doesn't produce false-positive cache hits.
 	if g.MatterDataVersion() == 0 {
 		t.Fatal("MatterDataVersion() = 0 — expected non-zero sentinel")
-	}
-}
-
-func TestGenDiag_SetPersistedCountersBumpsDataVersion(t *testing.T) {
-	t.Parallel()
-	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
-	v0 := g.MatterDataVersion()
-	g.SetPersistedCounters(5, 100)
-	v1 := g.MatterDataVersion()
-	if v1 <= v0 {
-		t.Fatalf("DataVersion did not increase after SetPersistedCounters: %d → %d", v0, v1)
 	}
 }
 
@@ -506,33 +495,26 @@ func TestGenDiag_NetworkInterfacesHardwareAddressConstraint(t *testing.T) {
 // TestGenDiag_TotalOperationalTimeKeepsPartHours pins matter.js
 // GeneralDiagnosticsServer.ts: the persisted counter is a duration and the
 // attribute is Hours.of(counter + elapsed), floored — so 30 minutes from
-// each of two runs make an hour. The whole-hour seed of SetPersistedCounters
-// stays, and saturates instead of overflowing.
+// each of two runs make an hour. A negative seed counts as zero.
 func TestGenDiag_TotalOperationalTimeKeepsPartHours(t *testing.T) {
 	t.Parallel()
-	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
-	g.SetPersistedOperationalTime(59*time.Minute + 59*time.Second)
+	seeded := func(d time.Duration) *core.GeneralDiagnostics {
+		return mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, OperationalTime: d}))
+	}
+	g := seeded(59*time.Minute + 59*time.Second)
 	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(0) {
 		t.Fatalf("TotalOperationalHours = %v at 59m59s; want 0", v)
 	}
 	if d := g.TotalOperationalTime(); d < 59*time.Minute+59*time.Second || d > time.Hour {
 		t.Fatalf("TotalOperationalTime = %v", d)
 	}
-	g.SetPersistedOperationalTime(2*time.Hour + 30*time.Minute)
+	g = seeded(2*time.Hour + 30*time.Minute)
 	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(2) {
 		t.Fatalf("TotalOperationalHours = %v at 2h30m; want 2", v)
 	}
-	g.SetPersistedOperationalTime(-time.Hour)
+	g = seeded(-time.Hour)
 	if d := g.TotalOperationalTime(); d < 0 || d > time.Minute {
 		t.Fatalf("a negative seed must count as zero; TotalOperationalTime = %v", d)
-	}
-	g.SetPersistedCounters(1, 7)
-	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(7) {
-		t.Fatalf("TotalOperationalHours = %v after SetPersistedCounters(_, 7)", v)
-	}
-	g.SetPersistedCounters(1, 0xFFFFFFFF)
-	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v.(uint32) < 2_562_000 {
-		t.Fatalf("a huge hour seed overflowed: %v", v)
 	}
 }
 
@@ -560,19 +542,19 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 	}
 	key := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
 	var got uint64
-	err := g.EnableTestEventTriggers(key, func(_ context.Context, trigger uint64) error {
-		switch trigger {
-		case 0x005c00000000009c:
-			got = trigger
-			return nil
-		case 0xdead:
-			return im.ErrUnsupportedCommand
-		}
-		return errors.New("unsupported trigger")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	g = mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: key,
+		TestEventTriggers: triggerFunc(func(_ context.Context, trigger uint64) error {
+			switch trigger {
+			case 0x005c00000000009c:
+				got = trigger
+				return nil
+			case 0xdead:
+				return im.ErrUnsupportedCommand
+			}
+			return errors.New("unsupported trigger")
+		}),
+	}))
 	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); v != true {
 		t.Fatalf("TestEventTriggersEnabled after arming = %v", v)
 	}
@@ -606,11 +588,22 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 		t.Errorf("handler status: %v, want the handler's UnsupportedCommand", s)
 	}
 	// An all-zero key is matter.js's "not enabled" (GeneralDiagnosticsServer.ts
-	// initialize, :143-157 at db021da0): it disables the test commands again.
-	if err := g.EnableTestEventTriggers(make([]byte, 16), func(context.Context, uint64) error { return nil }); err != nil {
-		t.Errorf("an all-zero key: %v", err)
+	// initialize, :144-154 at db91886c).
+	g, err := core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
+		BootReason: core.BootReasonPowerOnReboot, TestEnableKey: make([]byte, 16),
+		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),
+	})
+	if err != nil {
+		t.Fatalf("an all-zero key: %v", err)
 	}
 	if v, _ := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0008); v != false {
 		t.Errorf("TestEventTriggersEnabled after an all-zero key = %v", v)
 	}
+}
+
+// triggerFunc is a function as a [contract.TestEventTriggerHandler].
+type triggerFunc func(ctx context.Context, trigger uint64) error
+
+func (f triggerFunc) HandleTestEventTrigger(ctx context.Context, trigger uint64) error {
+	return f(ctx, trigger)
 }

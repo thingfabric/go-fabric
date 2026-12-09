@@ -124,9 +124,8 @@ func (f *fakeLogProvider) Logs(_ context.Context, _ uint8) ([]byte, error) {
 
 func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	// Attaching nil must not panic.
-	d.AttachProvider(nil)
+	// No provider must not panic.
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: nil}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke after nil provider: %v", err)
@@ -139,9 +138,8 @@ func TestDiagLogs_AttachProvider_NilProvider(t *testing.T) {
 
 func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	want := []byte("hello logs")
-	d.AttachProvider(&fakeLogProvider{payload: want})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: want}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -163,9 +161,8 @@ func TestDiagLogs_AttachProvider_SuccessSmallPayload(t *testing.T) {
 // server answered Exhausted with the first 1024 bytes.
 func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
 	big := append(bytes.Repeat([]byte("X"), core.MatterDiagnosticLogsInlineCap), []byte("newest")...)
-	d.AttachProvider(&fakeLogProvider{payload: big})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: big}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -184,8 +181,7 @@ func TestDiagLogs_AttachProvider_LargePayloadNewestBytes(t *testing.T) {
 // server answered Busy.
 func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachProvider(&fakeLogProvider{err: errors.New("transient I/O failure")})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{err: errors.New("transient I/O failure")}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke must not return IM error on provider failure: %v", err)
@@ -201,8 +197,7 @@ func TestDiagLogs_AttachProvider_ProviderError(t *testing.T) {
 
 func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachProvider(&fakeLogProvider{payload: []byte{}})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte{}}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -216,8 +211,7 @@ func TestDiagLogs_AttachProvider_EmptyPayloadIsNoLogs(t *testing.T) {
 func TestDiagLogs_ConfigBootEpoch(t *testing.T) {
 	t.Parallel()
 	past := time.Now().Add(-5 * time.Second)
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BootEpoch: past}))
-	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BootEpoch: past, Provider: &fakeLogProvider{payload: []byte("x")}}))
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {
 		t.Fatalf("MatterInvoke: %v", err)
@@ -237,8 +231,7 @@ func TestDiagLogs_ConfigBootEpoch(t *testing.T) {
 
 func TestDiagLogs_InvokeIntentDecoding_MapUint8(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
 	// intent field 0 → NetworkDiag=1 encoded as uint8.
 	fields := map[uint8]any{0: uint8(1)}
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
@@ -252,8 +245,7 @@ func TestDiagLogs_InvokeIntentDecoding_MapUint8(t *testing.T) {
 
 func TestDiagLogs_InvokeIntentDecoding_MapUint64(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
 	// intent field 0 → CrashLogs=2 encoded as uint64 (raw TLV decoded form).
 	fields := map[uint8]any{0: uint64(2)}
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
@@ -265,8 +257,7 @@ func TestDiagLogs_InvokeIntentDecoding_MapUint64(t *testing.T) {
 
 func TestDiagLogs_InvokeIntentDecoding_UnknownFieldsDefaultToEndUser(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
 	// A non-map type falls through to the default EndUserSupport branch.
 	fields := "unexpected-type"
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, fields)
@@ -330,8 +321,7 @@ func TestDiagLogs_MatterAttributesIsEmpty(t *testing.T) {
 // epoch and 1000x too large.
 func TestDiagLogs_UTCTimeStampIsMatterEpochMicros(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{}))
-	d.AttachProvider(&fakeLogProvider{payload: []byte("x")})
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Provider: &fakeLogProvider{payload: []byte("x")}}))
 	before := time.Now()
 	resp, err := d.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, nil)
 	if err != nil {

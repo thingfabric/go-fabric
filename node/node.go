@@ -301,9 +301,8 @@ type Node struct {
 // Nothing is left as a noop except what the configuration omits on
 // purpose: a nil Advertiser is the node's own (Zeroconf with the subtype
 // responder, or Noop under MDNSOff), a nil OTA
-// mounts no OTA requestor. The TestEventTrigger enable key is not armed
-// (Root().GeneralDiagnostics.EnableTestEventTriggers is the host's), and
-// SetOnReassembled stays the bridge's nil-safe hook for the host (a
+// mounts no OTA requestor. The TestEventTrigger enable key is armed only
+// by the host's [TestEventTriggers], and SetOnReassembled stays the bridge's nil-safe hook for the host (a
 // fabric's installation is Config.Observers.OnFabricAdded).
 //
 // New opens and migrates the store, loads the group state and reads the
@@ -466,14 +465,15 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		onFabricInstalled:       n.observedFabricInstalled,
 		onCommissioningComplete: n.commissioningCompleted,
 		onFailSafeExpired:       n.failSafeExpired,
+		advertised:              n.advertisedInterfaces(),
+		testEnableKey:           n.testEventTriggerConfig().EnableKey,
+		testEventTriggers:       n.testEventTriggers(),
+		logs:                    ringLogs{n.diagRing},
+		exchanges:               n.br,
 	}); err != nil {
 		return nil, err
 	}
 	n.bootReason = n.root.bootReason
-	n.setNetworkInterfaceRules()
-	// DiagnosticLogs hands logs over BDX on the requesting session
-	// (ADR 0021).
-	n.root.DiagnosticLogs.AttachExchangeOpener(n.br)
 	if err := n.br.AttachRootClusters(n.root.Servers()); err != nil { //nolint:contextcheck // before Start the attach reconciles nothing; on a running bridge it closes and starts servers on the run's context, which no request bounds
 		return nil, err
 	}
@@ -1537,7 +1537,6 @@ func (n *Node) startLocked(ctx context.Context) (incomplete []error, err error) 
 	}
 	n.startHealthProbe()
 
-	n.root.DiagnosticLogs.AttachProvider(ringLogs{n.diagRing})
 	// BasicInformation StartUp, then GeneralDiagnostics BootReason, the
 	// order matter.js emits them in (main.go:439-444 at b4ea1f96^).
 	n.root.BasicInformation.EmitStartUp()
@@ -1984,22 +1983,15 @@ func (n *Node) FabricInfos(ctx context.Context) ([]FabricInfo, error) {
 // process, this boot's value).
 func (n *Node) UniqueID() string { return n.cfg.BasicInformation.UniqueID }
 
-// setNetworkInterfaceRules states GeneralDiagnostics NetworkInterfaces'
-// rules: the root's network type for every entry — matter.js's fallback for
-// an interface the platform gives no type (GeneralDiagnosticsServer.ts:527,
-// :477-494 at db021da0), which every entry takes here because the module
-// has no platform mapping; matter.js's Node.js platform types every
-// interface Ethernet unless configured (cluster/core
-// enumerateNetworkInterfaces) — and the interfaces the node's own
-// advertiser is restricted to as the operational ones (:496-503). A host's
-// advertiser restricts nothing the node knows of.
-func (n *Node) setNetworkInterfaceRules() {
-	if n.cfg.Network.WiFi != nil {
-		n.root.GeneralDiagnostics.SetNetworkInterfaceType(mattercore.InterfaceTypeWiFi)
-	}
+// advertisedInterfaces are the interfaces the node's own advertiser is
+// restricted to, GeneralDiagnostics' operational interfaces; nil, every
+// interface, for a host's advertiser, which restricts nothing the node
+// knows of.
+func (n *Node) advertisedInterfaces() []string {
 	if m, ok := responderOf(n.cfg.Network.MDNS); n.ownsAdvertiser && ok {
-		n.root.GeneralDiagnostics.SetAdvertisedInterfaces(m.Interfaces)
+		return m.Interfaces
 	}
+	return nil
 }
 
 // BootReason returns the GeneralDiagnostics BootReason the node was built

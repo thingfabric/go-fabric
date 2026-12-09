@@ -104,7 +104,7 @@ const matterEpochOffsetSec int64 = 946684800
 // source set — and false while the UTCTime attribute is null: while the
 // node has no time (Granularity NoTimeGranularity, as connectedhomeip
 // answers it, TimeSynchronizationCluster.cpp:255-267 at 6170af84), or
-// before the Matter epoch. It is the clock [GeneralDiagnostics.SetUTCClock]
+// before the Matter epoch. It is the clock [GeneralDiagnosticsConfig].UTCClock
 // takes, so TimeSnapshot carries a PosixTimeMs exactly when UTCTime is not
 // null.
 func (t *TimeSynchronization) UTC() (time.Time, bool) {

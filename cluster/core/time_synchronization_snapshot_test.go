@@ -34,12 +34,12 @@ func TestTimeSnapshotPosixFollowsTimeSynchronization(t *testing.T) {
 	if r := snap(); r.PosixTimeMs != nil {
 		t.Errorf("without TimeSynchronization PosixTimeMs = %d, want null", *r.PosixTimeMs)
 	}
-	g.SetUTCClock(func() (time.Time, bool) { return time.Time{}, false })
+	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, UTCClock: func() (time.Time, bool) { return time.Time{}, false }}))
 	if r := snap(); r.PosixTimeMs != nil {
 		t.Error("with a null UTCTime PosixTimeMs is set")
 	}
 	ts := mustNew(NewTimeSynchronization(TimeSynchronizationConfig{}))
-	g.SetUTCClock(ts.UTC)
+	g = mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, UTCClock: ts.UTC}))
 	before := time.Now().UnixMilli()
 	r := snap()
 	if r.PosixTimeMs == nil || int64(*r.PosixTimeMs) < before || int64(*r.PosixTimeMs) > time.Now().UnixMilli() {

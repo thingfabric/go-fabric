@@ -249,14 +249,11 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 	}()
 
 	// TestEventTrigger, armed by the test enable key (control.go).
-	if f.enableKey != "" {
-		key, err := enableKeyBytes(f.enableKey)
-		if err != nil {
-			return err
-		}
-		if err := n.Root().GeneralDiagnostics.EnableTestEventTriggers(key, devices.testEventTrigger); err != nil {
-			return fmt.Errorf("--enable-key: %w", err)
-		}
+	// INTEGRATION (PR D wave 3): node.Config.TestEventTriggers (node/config.go,
+	// D7's file) takes triggers in compose, before node.New; until then the
+	// key is checked and the triggers stay disarmed.
+	if _, err := testEventTriggers(f, devices); err != nil {
+		return err
 	}
 
 	if err := serveMetrics(ctx, f.metricsExpvar, f.metricsAnyAddress, logger); err != nil {
@@ -445,6 +442,20 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 		return nil, nil, err
 	}
 	return n, devices, nil
+}
+
+// testEventTriggers is the --enable-key arming: the key and the fleet as
+// the host handler of the triggers its simulated devices carry out; the
+// zero value without the flag.
+func testEventTriggers(f flags, devices *fleet) (node.TestEventTriggers, error) {
+	if f.enableKey == "" {
+		return node.TestEventTriggers{}, nil
+	}
+	key, err := enableKeyBytes(f.enableKey)
+	if err != nil {
+		return node.TestEventTriggers{}, err
+	}
+	return node.TestEventTriggers{EnableKey: key, Handlers: []contract.TestEventTriggerHandler{devices}}, nil
 }
 
 // assemble builds the node for the fleet, unstarted: node.New, the OTA

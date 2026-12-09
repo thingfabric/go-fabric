@@ -148,13 +148,12 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 // and response payloads the bridge now decodes and encodes.
 func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
+	key := []byte("0123456789abcdef")
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{
+		BootReason: BootReasonPowerOnReboot, TestEnableKey: key, TestEventTriggers: acceptTriggers{},
+	}))
 	spectest.CheckServer(t, g, gendiagdef.Definition, uint32(gendiagdef.FeatureDataModelTest))
 
-	key := []byte("0123456789abcdef")
-	if err := g.EnableTestEventTriggers(key, func(context.Context, uint64) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
 	resp, err := g.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagdef.CmdPayloadTestRequest,
 		gendiagdef.PayloadTestRequestRequest{EnableKey: key, Value: 0xAB, Count: 3})
 	if err != nil {
@@ -306,3 +305,8 @@ func TestActionsMatchesTheGeneratedDefinition(t *testing.T) {
 		t.Error("NewActions accepted a SetupURL over 512")
 	}
 }
+
+// acceptTriggers takes every test event trigger.
+type acceptTriggers struct{}
+
+func (acceptTriggers) HandleTestEventTrigger(context.Context, uint64) error { return nil }

@@ -11,6 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/contract"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
@@ -44,23 +48,23 @@ const (
 // handler clears the endpoint bits first (clearEndpointInEventTrigger),
 // the mask control.go's smokeTriggerMask applies.
 const (
-	triggerPriceUpdate              uint64 = 0x0095_0000_0000_0000 // CommodityPriceTestEventTriggerHandler.h:48
-	triggerPriceForecastUpdate      uint64 = 0x0095_0000_0000_0001 // :53
-	triggerGridCurrentConditions    uint64 = 0x00A0_0000_0000_0000 // ElectricalGridConditionsTestEventTriggerHandler.h:49
-	triggerGridForecastConditions   uint64 = 0x00A0_0000_0000_0001 // :55
-	triggerTariffDataUpdated        uint64 = 0x0700_0000_0000_0000 // CommodityTariffTestEventTriggerHandler.h:46
-	triggerTariffDataClear          uint64 = 0x0700_0000_0000_0001 // :48
-	triggerTariffTimeShift24h       uint64 = 0x0700_0000_0000_0002 // :50
-	triggerTariffTimeShift4h        uint64 = 0x0700_0000_0000_0003 // :52
-	triggerTariffTimeShiftDisable   uint64 = 0x0700_0000_0000_0004 // :54
-	triggerMeteringAttributesUpdate uint64 = 0x0b07_0000_0000_0000 // CommodityMeteringTestEventTriggerHandler.h:48
-	triggerMeteringAttributesClear  uint64 = 0x0b07_0000_0000_0001 // :50
+	triggerPriceUpdate              = energy.TriggerCommodityPricePriceUpdate                   // CommodityPriceTestEventTriggerHandler.h:48
+	triggerPriceForecastUpdate      = energy.TriggerCommodityPriceForecastUpdate                // :53
+	triggerGridCurrentConditions    = energy.TriggerGridConditionsCurrentConditionsUpdate       // ElectricalGridConditionsTestEventTriggerHandler.h:49
+	triggerGridForecastConditions   = energy.TriggerGridConditionsForecastConditionsUpdate      // :55
+	triggerTariffDataUpdated        = energy.TriggerCommodityTariffTariffDataUpdated            // CommodityTariffTestEventTriggerHandler.h:46
+	triggerTariffDataClear          = energy.TriggerCommodityTariffTariffDataClear              // :48
+	triggerTariffTimeShift24h       = energy.TriggerCommodityTariffTimeShift24h                 // :50
+	triggerTariffTimeShift4h        = energy.TriggerCommodityTariffTimeShift4h                  // :52
+	triggerTariffTimeShiftDisable   = energy.TriggerCommodityTariffTimeShiftDisable             // :54
+	triggerMeteringAttributesUpdate = energy.TriggerCommodityMeteringAttributesValueUpdate      // CommodityMeteringTestEventTriggerHandler.h:48
+	triggerMeteringAttributesClear  = energy.TriggerCommodityMeteringAttributesValueUpdateClear // :50
 	// The EnergyReporting triggers (src/app/clusters/
 	// electrical-energy-measurement-server/EnergyReportingTestEventTriggerHandler.h
 	// at 6170af84), in the ElectricalEnergyMeasurement cluster id's space.
-	triggerFakeReadingsStop      uint64 = 0x0091_0000_0000_0000 // EnergyReportingTestEventTriggerHandler.h:47
-	triggerFakeReadingsLoadStart uint64 = 0x0091_0000_0000_0001 // :49, 1 kW load, 2 s updates
-	triggerFakeReadingsGenStart  uint64 = 0x0091_0000_0000_0002 // :51, 3 kW generator, 5 s updates
+	triggerFakeReadingsStop      = measurement.TriggerEnergyReportingFakeReadingsStop           // EnergyReportingTestEventTriggerHandler.h:47
+	triggerFakeReadingsLoadStart = measurement.TriggerEnergyReportingFakeReadingsLoadStart1kW2s // :49, 1 kW load, 2 s updates
+	triggerFakeReadingsGenStart  = measurement.TriggerEnergyReportingFakeReadingsGenStart3kW5s  // :51, 3 kW generator, 5 s updates
 )
 
 // --- the tariff's test clock ---------------------------------------------------
@@ -622,7 +626,7 @@ func (m *demoElectricalMeter) testEventTrigger(trigger uint64) bool {
 // the endpoint; endpoint bits of 0 address every endpoint.
 // Mirrors matter.js support/chip-testing/src/cluster/
 // FakeElectricalReadingsHandler.ts:13-14 at db91886c (TRIGGER_ENDPOINT_MASK).
-const fakeReadingsEndpointMask uint64 = 0x0000_ffff_0000_0000
+const fakeReadingsEndpointMask = contract.TestEventTriggerEndpointMask
 
 // The two fake loads of the start triggers: a 1 kW load read every 2 s and
 // a 3 kW generator read every 5 s. Mirrors matter.js
@@ -928,7 +932,7 @@ func electricalDeclarations() []device.Declaration {
 		entry(epmdef.MeasurementTypeActivePower),
 	}
 	types := uint8(len(power)) //nolint:gosec // G115: three entries
-	energy := eemdef.MeasurementAccuracyStruct{
+	energyAccuracy := eemdef.MeasurementAccuracyStruct{
 		MeasurementType: eemdef.MeasurementTypeElectricalEnergy, Measured: true,
 		MinMeasuredValue: accuracyMin, MaxMeasuredValue: accuracyMax,
 		AccuracyRanges: []eemdef.MeasurementAccuracyRangeStruct{{RangeMin: accuracyMin, RangeMax: accuracyMax, FixedMax: &fixed}},
@@ -943,7 +947,7 @@ func electricalDeclarations() []device.Declaration {
 		},
 		eemdef.Declare{
 			Features: eemdef.FeatureImportedEnergy | eemdef.FeatureCumulativeEnergy,
-			Initial:  eemdef.Patch{Accuracy: &energy, Null: []datatype.AttributeID{eemdef.AttrCumulativeEnergyImported}},
+			Initial:  eemdef.Patch{Accuracy: &energyAccuracy, Null: []datatype.AttributeID{eemdef.AttrCumulativeEnergyImported}},
 		},
 	}
 }

@@ -86,8 +86,7 @@ func TestOperationalHoursSurviveARestart(t *testing.T) {
 	if err != nil || d != 3*time.Hour {
 		t.Fatalf("legacy hours loaded as %v, %v; want 3h", d, err)
 	}
-	g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
-	g.SetPersistedOperationalTime(d + 59*time.Minute)
+	g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot, OperationalTime: d + 59*time.Minute}))
 	if err := storeOperationalTime(ctx, st, g); err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +99,7 @@ func TestOperationalHoursSurviveARestart(t *testing.T) {
 	if err != nil || d < 3*time.Hour+59*time.Minute || d > 4*time.Hour {
 		t.Fatalf("operational time after a store = %v, %v; want 3h59m", d, err)
 	}
-	g2 := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
-	g2.SetPersistedOperationalTime(d + time.Minute)
+	g2 := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot, OperationalTime: d + time.Minute}))
 	if v, _ := g2.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003); v != uint32(4) {
 		t.Fatalf("TotalOperationalHours = %v after 3h59m + 1m; want 4", v)
 	}

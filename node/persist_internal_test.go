@@ -72,8 +72,7 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		if _, err := loadOperationalTime(ctx, st); err == nil {
 			t.Error("a corrupt legacy count was accepted")
 		}
-		g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
-		g.SetPersistedOperationalTime(90 * time.Second)
+		g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot, OperationalTime: 90 * time.Second}))
 		if err := storeOperationalTime(ctx, st, g); err != nil {
 			t.Fatal(err)
 		}

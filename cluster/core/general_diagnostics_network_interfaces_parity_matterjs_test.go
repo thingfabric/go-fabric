@@ -47,8 +47,16 @@ func (f *fakeInterfaces) addIPv6(addr string) {
 
 func networkInterfacesDevice(t *testing.T) (*GeneralDiagnostics, *fakeInterfaces, *clocktest.Fake) {
 	t.Helper()
+	return networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{})
+}
+
+// networkInterfacesDeviceWith is networkInterfacesDevice with cfg, its
+// BootReason and Clock set.
+func networkInterfacesDeviceWith(t *testing.T, cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, *fakeInterfaces, *clocktest.Fake) {
+	t.Helper()
 	clk := clocktest.New(time.Unix(1_000_000, 0))
-	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot, Clock: clk}))
+	cfg.BootReason, cfg.Clock = BootReasonPowerOnReboot, clk
+	g := mustNew(NewGeneralDiagnostics(cfg))
 	ifaces := &fakeInterfaces{list: []NetworkInterfaceStruct{{
 		Name: "eth0", IsOperational: true, InterfaceType: InterfaceTypeEthernet,
 		HardwareAddress: []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01},
@@ -139,8 +147,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 
 	t.Run("the host disables the interface check", func(t *testing.T) {
 		t.Parallel()
-		g, ifaces, clk := networkInterfacesDevice(t)
-		g.SetInterfaceCheckInterval(0)
+		g, ifaces, clk := networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{InterfaceCheckInterval: -1})
 		fired := false
 		defer g.OnAttributeChange(func(contract.Change) { fired = true })()
 		ifaces.addIPv6("2001:db8::99")
@@ -284,14 +291,14 @@ func TestGeneralDiagnosticsNetworkInterfacesTypeAndOperational(t *testing.T) {
 
 	t.Run("a Wi-Fi node restricted to one interface", func(t *testing.T) {
 		t.Parallel()
-		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot}))
-		host := read(t, g)
+		host := read(t, mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: BootReasonPowerOnReboot})))
 		if len(host) == 0 {
 			t.Skip("the host has no interface NetworkInterfaces lists")
 		}
 		advertised := host[len(host)-1].Name
-		g.SetNetworkInterfaceType(InterfaceTypeWiFi)
-		g.SetAdvertisedInterfaces([]string{advertised})
+		g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{
+			BootReason: BootReasonPowerOnReboot, NetworkInterfaceType: InterfaceTypeWiFi, AdvertisedInterfaces: []string{advertised},
+		}))
 		list := read(t, g)
 		if len(list) == 0 || list[0].Name != advertised {
 			t.Errorf("first entry %v, want the advertised %q first", list, advertised)

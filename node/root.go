@@ -154,6 +154,20 @@ type rootDeps struct {
 	// onFailSafeExpired runs after the root's own fail-safe expiry:
 	// the topology's fail-safe participants revert (failsafe.go).
 	onFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	// advertised are the interfaces the node's own advertiser is
+	// restricted to (GeneralDiagnostics' operational interfaces); nil is
+	// every interface.
+	advertised []string
+	// testEnableKey and testEventTriggers are the test enable key and
+	// the node's collection of the test event trigger handlers
+	// ([TestEventTriggers]); nil arms none.
+	testEnableKey     []byte
+	testEventTriggers contract.TestEventTriggerHandler
+	// logs and exchanges are DiagnosticLogs' log source (the node's
+	// diagnostic ring) and BDX exchanges (the bridge); nil answers NoLogs
+	// and supports no BDX.
+	logs      mattercore.LogProvider
+	exchanges mattercore.BDXExchangeOpener
 }
 
 // buildRoot constructs endpoint 0's cluster surface and cross-wires the
@@ -191,7 +205,11 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	r.BasicInformation = basicInfo
 
 	r.bootReason = startBootReason(ctx, d, basicInfo)
-	if r.GeneralDiagnostics, err = d.generalDiagnostics(ctx, cfg, r.bootReason); err != nil {
+	// Before GeneralDiagnostics and DiagnosticLogs, which take its UTC.
+	if r.TimeSynchronization, err = d.timeSynchronization(cfg); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
+		return nil, err
+	}
+	if r.GeneralDiagnostics, err = d.generalDiagnostics(ctx, cfg, r.bootReason, r.TimeSynchronization); err != nil {
 		return nil, fmt.Errorf("general diagnostics: %w", err)
 	}
 
@@ -304,13 +322,17 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}); err != nil {
 		return nil, fmt.Errorf("administrator commissioning: %w", err)
 	}
-	if r.TimeSynchronization, err = d.timeSynchronization(cfg, r.GeneralDiagnostics); err != nil { //nolint:contextcheck // the constructor takes no context; it reads the store once
-		return nil, err
+	// DiagnosticLogs serves RetrieveLogsRequest from the node's diagnostic
+	// ring, hands logs over BDX on the requesting session (ADR 0021) and
+	// stamps UTCTimeStamp with the root TimeSynchronization's UTC when it
+	// is mounted (issue 445).
+	logsCfg := mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger, Provider: d.logs, Exchanges: d.exchanges}
+	if r.TimeSynchronization != nil {
+		logsCfg.UTCClock = r.TimeSynchronization.UTC
 	}
-	if r.DiagnosticLogs, err = mattercore.NewDiagnosticLogs(mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger}); err != nil {
+	if r.DiagnosticLogs, err = mattercore.NewDiagnosticLogs(logsCfg); err != nil {
 		return nil, fmt.Errorf("diagnostic logs: %w", err)
 	}
-	r.wireLogsUTC()
 	netComm, complete, err := d.networkCommissioning(ctx, cfg, r, role, complete)
 	if err != nil {
 		return nil, err
@@ -719,16 +741,16 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 
 // generalDiagnostics builds the root GeneralDiagnostics. RebootCount and
 // the operational time carry over from the previous boots
-// (wiring.go:118-128 at b4ea1f96^).
-func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8) (*GeneralDiagnosticsServer, error) {
-	gd, err := mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{
-		BootReason: bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
-	})
-	if err != nil {
-		return nil, err
-	}
-	gd.SetInterfaceCheckInterval(cfg.Network.interfaceCheck())
-	gd.SetFaultSource(cfg.Faults) // nil serves no fault list
+// (wiring.go:118-128 at b4ea1f96^). NetworkInterfaces types every entry
+// with the root's network — matter.js's fallback for an interface the
+// platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
+// db021da0), which every entry takes here because the module has no
+// platform mapping; matter.js's Node.js platform types every interface
+// Ethernet unless configured (cluster/core enumerateNetworkInterfaces) —
+// and calls the interfaces the node's own advertiser is restricted to the
+// operational ones (:496-503). TimeSnapshot's PosixTimeMs reads ts's UTC
+// when the root mounts one.
+func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReason uint8, ts *TimeSynchronizationServer) (*GeneralDiagnosticsServer, error) {
 	reboots, err := countBoot(ctx, d.st)
 	if err != nil {
 		return nil, err
@@ -737,16 +759,28 @@ func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReaso
 	if err != nil {
 		return nil, err
 	}
-	gd.SetPersistedCounters(reboots, 0)
-	gd.SetPersistedOperationalTime(opTime)
-	return gd, nil
+	gc := mattercore.GeneralDiagnosticsConfig{
+		BootReason: bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
+		RebootCount: reboots, OperationalTime: opTime,
+		AdvertisedInterfaces:   d.advertised,
+		InterfaceCheckInterval: cfg.Network.InterfaceCheck,
+		Faults:                 cfg.Faults, // nil serves no fault list
+		TestEnableKey:          d.testEnableKey,
+		TestEventTriggers:      d.testEventTriggers,
+	}
+	if cfg.Network.WiFi != nil {
+		gc.NetworkInterfaceType = mattercore.InterfaceTypeWiFi
+	}
+	if ts != nil {
+		gc.UTCClock = ts.UTC
+	}
+	return mattercore.NewGeneralDiagnostics(gc)
 }
 
 // timeSynchronization builds the root TimeSynchronization: without
 // features, or with [TimeSynchronizationFeatures]' on the node's store;
 // nil with [TimeSynchronizationOff].
-// GeneralDiagnostics takes its UTC clock.
-func (d rootDeps) timeSynchronization(cfg *Config, gd *GeneralDiagnosticsServer) (*TimeSynchronizationServer, error) {
+func (d rootDeps) timeSynchronization(cfg *Config) (*TimeSynchronizationServer, error) {
 	off, tc := timeSynchronizationOf(cfg.TimeSynchronization)
 	if off {
 		return nil, nil
@@ -761,16 +795,7 @@ func (d rootDeps) timeSynchronization(cfg *Config, gd *GeneralDiagnosticsServer)
 	if err != nil {
 		return nil, fmt.Errorf("time synchronization: %w", err)
 	}
-	gd.SetUTCClock(ts.UTC)
 	return ts, nil
-}
-
-// wireLogsUTC stamps DiagnosticLogs' UTCTimeStamp with the node's UTC,
-// the root TimeSynchronization's, when it is mounted (issue 445).
-func (r *RootClusters) wireLogsUTC() {
-	if r.TimeSynchronization != nil {
-		r.DiagnosticLogs.SetUTCClock(r.TimeSynchronization.UTC)
-	}
 }
 
 // buildWiFiDiagnostics is the root's WiFiNetworkDiagnostics server of
