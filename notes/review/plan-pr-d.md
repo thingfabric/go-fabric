@@ -424,6 +424,17 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W2-D5c | VendorID-Prüfung am Bridged-Server, nachdem die Defaults entfallen (`fact-pr-d-w2-adr0037.md` §8) | (a) wie matter.js werfen (`basic-information-validators.ts:32-36`); (b) weiter nur warnen (`cluster/core/bridged_device_basic_information.go:344-350`) | (a) in D5 | gewöhnliche Parity-Lücke, der Fall prüft sie (`binfo_attributes_verification.py:145-147`); kein ADR-0037-Fall | gering |
 | W2-D6c | Was „einmal je Fail-Safe" heißt (W2-D6a) | (a) je Fail-Safe-Kontext: nach `ArmFailSafe(0)` oder Ablauf erzeugt der nächste CSRRequest ein neues Paar; (b) je Fabric | (a), Akzeptanzkriterium + Port-Test | sonst scheitert `TC_OPCREDS_3_1.py:542-546` (`InvalidPublicKey`) | gering |
 | W2-ADR0037 | Prüfung der Welle-2-Entscheidungen gegen ADR 0037 | — | keine greift; Register bleibt leer (`fact-pr-d-w2-adr0037.md`) | kein Pflichtattribut/-verhalten mit prüfendem Fall verletzt | — |
+| W2-D5d | Form des Gruppierungsschlüssels (A-E17a) | `string` / Struct um `any` | Struct `endpoint.DeviceKey` mit `DeviceKeyOf[K comparable]`, Facade `device.Key`/`device.KeyOf` (revive: kein Stotterer); ohne Angabe der Schlüssel des `StableKey` | opak, nie gerendert, nicht serialisierbar | Bruch |
+| W2-D5e | ConfigurationVersion servieren | immer / nur aktiviert | nur aktiviert (`Spec.ConfigurationVersion != 0`), `node` aktiviert mit max(persistiert, 1); Draht von `node` unverändert | optional (`fact-pr-d-w2-adr0037.md` §4), wie `BDBI.ts:65-70` | gering |
+| W2-D5f | Ort des Gerätezustands | `endpointState` / `keyState` | `keyState` | wie Entscheidung 594; ein Server je Gerät | mittel |
+| W2-D5g | Hooks (#133) | alle drei entfernen / Persistenz behalten | `OnNodeLabelWrite`, `HoldNodeLabel` entfallen, `SaveNodeLabel` bleibt als Persistenz-Port | ein abgelehnter Store muss den Write ablehnen | gering |
+| W2-D6f | Fabric-Index bei `New` für AddNOC (D6 AD1) | `NoFabric`, `Activate` bindet / Index vorab reservieren | `NoFabric` | kein Eingriff in den Index-Zähler; Divergenz zu chip (`FT:1604-1608`), `by_design`-Kandidat D10 | gering |
+| W2-D6g | Wiederholter CSRRequest mit anderem Ziel (AD2) | neues Paar / altes Paar | neues Paar (RevertPending, New) | Bindung bleibt konsistent; Abweichung von `FailsafeContext.ts:185` nur in diesem Randfall, `by_design` D10 | gering |
+| W2-D6h | Wiederholter CSRRequest, CSR-Bytes (AD3) | neu signieren / gemerkte CSR | gemerkte CSR | `New` liefert Schlüssel und CSR in einem Aufruf (`OK.h:59-60`) | eine Port-Methode |
+| W2-D6i | Commit-Reihenfolge (AD4) + W2-D6d | Store, dann Keystore; Keystore-Fehler → Fabric löschen wie chip `FabricTable.cpp:2064-2071` | so | matter.js ohne Naht → chip | gering |
+| W2-D6j | `PrivateKey`-Felder (AD5, W2-D6e) | entfernen / leer erlauben | leer erlauben; Default-Keystore fail-closed bei leerer Zeile (Test) | kein DB-Formatbruch; Siegel unverändert (Fable-Read hält) | Bruch des `store.Port`-Vertrags |
+| W2-D6k | Frühe NOC-Schlüsselprüfung (AD6) | im Server / nur `Activate` | beides | Statusreihenfolge unverändert | gering |
+| W2-Fix | Befunde des Sicherheits-Reads `fact-pr-d-w2-security.md` | — | B1 (high) + B2–B6 in der Fix-Runde (`pr-d-w2-fix`); B7 → D10; B8 → §5.1 | Regel: lows in den Fix-PR | — |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
@@ -462,6 +473,25 @@ Signatur — D9 schreibt die Stellen so, dass #31 ein Typwechsel bleibt.
   `TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity/suppresses_no_startUp…`; `-count=20` grün.
 - **Offene Referenzfragen** (Fable, [U]): ob `extend` in `GeneralCommissioningServer.ts` klemmt; welche matter.js-Version
   matterjs-server `0bd06f2` auflöst (`listCheck`, Eintragsgrenze).
+
+### 5.2 Nachträge aus Welle 2 (2026-12-09)
+
+- **B8 / #138 Subscribe** (`fact-pr-d-w2-security.md`): `bridge/receive.go:832`, `bridge/subscribe.go:404-445` materialisieren
+  weiter je Aufruf — Folge-Issue vor dem Release (unverändert zu vorher, keine Sicherheitsfolge).
+- **D10:** Register *Ahead of matter.js* Keystore (Marker `Fabric.ts:75`, `:355-357`, `:172` @ db91886c; Quelle
+  `OperationalKeystore.h:28-249`, Parity `TestPersistentStorageOpKeyStore.cpp:139-306`) und der überholte Satz
+  `by_design.md:4638-4640` (B7); `by_design`-Kandidaten W2-D6f, W2-D6g, Pending-Persistenz des Default-Keystores ab
+  AddNOC/UpdateNOC (chip nur RAM, `PS.cpp:262`, `:297-303`); `BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed`
+  schließen/ersetzen; „rebuilt on every dispatch" `by_design.md:1432`, `BD-chip-ElectricalEnergy-CumulativeEventOnChange`
+  neu lesen; alte Pin-Zitate `FailsafeContext.ts:176-185 at db021da0` in `operational_credentials.go:320`,
+  `operational_credentials_test.go:390`, `operational_credentials_parity_test.go:814`,
+  `operational_credentials_expiry_race_test.go:152`; Docs zum Keystore-Port.
+- **Fixture-Lauf (K7 + D5):** `make surface` — jeder BDBI-Endpoint der Referenz-Bridge verliert 0x01–0x04, 0x0E;
+  `chiptool.yml update_fixtures` braucht Push → vor dem PR mit Owner-Freigabe; dazu chip-tool-Familien OPCREDS/CGEN (D6).
+- **Host-Issue:** go-fabric-server `bridgeapi/declare.go:57-58`, `:73-74`, `:201`, `:225`, `commands.go:508`,
+  `inprocess_test.go:386` (D5); Host-`store.Port` muss leeren `PrivateKey` annehmen (D6).
+- **Offene Referenzfragen** [U]: Schema-Default ConfigurationVersion = 1 am Bridged-Endpoint; Event bei Anfangswert
+  `reachable: false`.
 
 ## Pfadinventar PR D
 
