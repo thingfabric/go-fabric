@@ -22,11 +22,12 @@ type UpdateEventKind uint8
 // SoftwareUpdateManager.ts:2021-2050 at db91886c; #dequeue,
 // SoftwareUpdateManager.ts:529-537 at db91886c, from #completeUpdate,
 // #retarget, #failUpdate and removeConsent). ConsentChanged,
-// CheckFinished, Queued, TransferStarted, Status and TransferProgress are
-// this module's own: matter.js emits nothing when a consent is added,
+// CheckFinished, Queued, TransferStarted, Status, TransferProgress and
+// Withdrawn are this module's own: matter.js emits nothing when a consent is added,
 // removed or expires, when a check ends, when #queueUpdate queues an
 // entry or #retarget moves its target, or when an attempt first reports
-// Downloading. One update reports Queued, TransferStarted, TransferProgress
+// Downloading, and it never withdraws a found update: knownUpdates has no
+// getter and no event when an update no longer applies. One update reports Queued, TransferStarted, TransferProgress
 // while the image transfers, Applying, then Done or Failed.
 const (
 	// UpdateAvailable: a check found an update for a node the manager
@@ -92,11 +93,23 @@ const (
 	// may fall below the value last reported; no other mark tells the
 	// retry. Go-only.
 	UpdateTransferProgress
+	// UpdateWithdrawn: an update [Manager.AvailableUpdates] listed for the
+	// node is no longer available — the node's Basic Information reports
+	// the found version or a higher one (also while a check runs), or a
+	// check of the node's product succeeded without an update within the
+	// scope the update was found in ([AvailableUpdate].LedgerOnly); Info
+	// and Target carry the withdrawn
+	// update. Not reported when the update completes (UpdateDone reports
+	// that) or the node is deleted, nor for an update a check replaced
+	// with another (UpdateAvailable reports the new one) or one Start
+	// drops while it restores them. Go-only
+	// (BD-Matter-OTAManager-KnownUpdatesKept).
+	UpdateWithdrawn
 )
 
 // String is the kind's name: available, consent_changed, check_finished,
 // applying, done, failed, queued, transfer_started, status,
-// transfer_progress.
+// transfer_progress, withdrawn.
 func (k UpdateEventKind) String() string {
 	switch k {
 	case UpdateAvailable:
@@ -119,6 +132,8 @@ func (k UpdateEventKind) String() string {
 		return "status"
 	case UpdateTransferProgress:
 		return "transfer_progress"
+	case UpdateWithdrawn:
+		return "withdrawn"
 	}
 	return "unknown"
 }
@@ -142,10 +157,12 @@ type UpdateEvent struct {
 	Kind UpdateEventKind
 	// Peer is the node; zero for an [UpdateCheckFinished] of every node.
 	Peer exchange.PeerAddress
-	// Target is the update: the found version of UpdateAvailable, the
-	// consent's of UpdateConsentChanged, the queued entry's otherwise.
+	// Target is the update: the found version of UpdateAvailable and
+	// UpdateWithdrawn, the consent's of UpdateConsentChanged, the queued
+	// entry's otherwise.
 	Target Target
-	// Info is the found update of UpdateAvailable.
+	// Info is the found update of UpdateAvailable, the withdrawn one of
+	// UpdateWithdrawn.
 	Info SoftwareUpdateInfo
 	// Consented, for UpdateConsentChanged, is whether the manager holds
 	// the consent now.

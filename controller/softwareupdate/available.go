@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package softwareupdate
+
+import (
+	"context"
+	"time"
+
+	"thingfabric.dev/go-fabric/client/exchange"
+)
+
+// AvailableUpdate is an update a check found for a node, as
+// [Manager.AvailableUpdates] lists it and an [AvailableUpdateStore] keeps
+// it. matter.js keeps the same per peer (Internal.knownUpdates,
+// SoftwareUpdateManager.ts:2256 at db91886c) but in memory only and
+// without a getter (BD-Matter-OTAManager-KnownUpdatesKept).
+//
+// The manager keeps it until the node's queued update completes (also to a
+// lower version than the one found, as matter.js's #completeUpdate drops
+// knownUpdates, SoftwareUpdateManager.ts:1126-1127 at db91886c), the node's
+// Basic Information reports the found version or a higher one, a check of
+// the node's product succeeds without an update within the scope it was
+// found in (see LedgerOnly), a later check finds another one (which
+// replaces it), or the node is deleted. A check of the product that fails
+// keeps it and records the failure.
+type AvailableUpdate struct {
+	Peer exchange.PeerAddress
+	Info SoftwareUpdateInfo
+	// NodeSoftwareVersion is the version the node ran when a check last
+	// found Info.
+	NodeSoftwareVersion uint32
+	// CheckedAt is when a check last found Info.
+	CheckedAt time.Time
+	// CheckFailedAt and CheckError are the last check of the node's
+	// product that failed after CheckedAt — when, and the cause of its
+	// [ProductCheckError] — zero and empty while none did.
+	CheckFailedAt time.Time
+	CheckError    string
+	// LedgerOnly is set when the check that found it asked the ledgers
+	// only (QueryUpdates without includeStored). A later check of the
+	// ledgers only that finds nothing withdraws only such an update; a
+	// check with the stored images withdraws either. The zero value, as a
+	// store without the field restores it, counts as found with the stored
+	// images: only a check with them withdraws it.
+	LedgerOnly bool
+}
+
+// AvailableUpdateStore keeps the updates the manager found across a
+// restart ([Config].AvailableUpdates), as [ConsentStore] keeps the
+// consents. matter.js keeps them in memory only
+// (BD-Matter-OTAManager-KnownUpdatesKept).
+//
+// Load is called once, by [Manager.Start], before the first check. Save
+// is called with every update the manager keeps after each change of
+// them, never with the manager's lock held and one call at a time; it
+// replaces what was stored, and must return promptly: [Manager.Close]
+// waits for a Save under way without a bound.
+//
+// Start judges what Load returns by the rules that hold at run time: the
+// update of a peer no node has, whose node's vendor or product differ, or
+// whose node runs the found version or a higher one is dropped. A failed
+// Load leaves the manager with what it finds from then on and saves
+// nothing, so the stored updates are not overwritten. A failed Save is
+// logged and retried with the next change of the manager's state, as a
+// [ConsentStore]'s.
+type AvailableUpdateStore interface {
+	Load(ctx context.Context) ([]AvailableUpdate, error)
+	Save(ctx context.Context, updates []AvailableUpdate) error
+}

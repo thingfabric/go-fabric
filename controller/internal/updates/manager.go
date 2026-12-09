@@ -147,6 +147,14 @@ type Config struct {
 	// matter.js does (BD-Matter-OTAManager-ConsentsPersist). The controller
 	// sets it to its own database.
 	Consents softwareupdate.ConsentStore
+	// AvailableUpdates keeps the updates the checks found
+	// ([Manager.AvailableUpdates]) across a restart: [Manager.Start] loads
+	// them before the first check, and every change of them saves them all
+	// once the change released the manager's lock, as Consents. nil keeps
+	// them in memory only, as matter.js does
+	// (BD-Matter-OTAManager-KnownUpdatesKept). The controller sets it to
+	// its own database.
+	AvailableUpdates softwareupdate.AvailableUpdateStore
 
 	// Clock runs the timers; nil is the system clock.
 	Clock clock.Clock
@@ -369,19 +377,28 @@ type Manager struct {
 	// removed before Start restored the stored ones, by peer: the versions
 	// removed, 0 for all. Start does not restore them and drops the set.
 	removedBeforeStart map[exchange.PeerAddress][]uint32
-	// saveMu serialises the saves; savedSeq is the newest snapshot a save
-	// was attempted for, so an older one never overwrites it. saves are
+	// knownDirty, knownLoaded and knownSeq are consentsDirty,
+	// consentsLoaded and consentSeq for known ([Config].AvailableUpdates).
+	knownDirty, knownLoaded bool
+	knownSeq                uint64
+	// saveMu serialises the saves; savedSeq and savedKnownSeq are the
+	// newest snapshots of the consents and of known a save was attempted
+	// for, so an older one never overwrites it. saves are
 	// the saves under way, which Close waits for. saveMu is taken before
 	// m.mu, never with m.mu held.
-	saveMu   sync.Mutex
-	savedSeq uint64
-	saves    sync.WaitGroup
+	saveMu        sync.Mutex
+	savedSeq      uint64
+	savedKnownSeq uint64
+	saves         sync.WaitGroup
 	// saveCtx is the saves' context: life's values, not cancelled by
 	// Close, which waits for the saves instead, so a change that took
 	// effect before Close is saved.
 	saveCtx context.Context
 	queue   []*queueEntry
-	known   map[exchange.PeerAddress]softwareupdate.SoftwareUpdateInfo
+	// known is internal.knownUpdates (SoftwareUpdateManager.ts:2256 at
+	// db91886c): the update a check found per peer, readable here
+	// ([Manager.AvailableUpdates], available.go).
+	known map[exchange.PeerAddress]softwareupdate.AvailableUpdate
 	// startUpSuppress is internal.pendingStartUpSuppress
 	// (SoftwareUpdateManager.ts:2266 at db91886c).
 	startUpSuppress map[exchange.PeerAddress]datatype.SessionID
@@ -513,7 +530,7 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m := &Manager{
 		cfg: cfg, clock: clock.Or(cfg.Clock), rand: cfg.Rand, log: cfg.Logger,
-		suppress: true, known: map[exchange.PeerAddress]softwareupdate.SoftwareUpdateInfo{}, startUpSuppress: map[exchange.PeerAddress]datatype.SessionID{},
+		suppress: true, known: map[exchange.PeerAddress]softwareupdate.AvailableUpdate{}, startUpSuppress: map[exchange.PeerAddress]datatype.SessionID{},
 		observed: map[exchange.PeerAddress]uint32{}, consents: map[exchange.PeerAddress]*consent{}, running: map[*announcement]struct{}{},
 		touched:  map[exchange.PeerAddress]uint64{},
 		attempts: attempts,
@@ -540,9 +557,11 @@ func New(cfg Config) (*Manager, error) {
 // update check is scheduled 5 to 10 minutes later, then periodically, as
 // [Config].UpdateCheck says; under [CheckOnRequestOnly] no check is
 // scheduled. With [Config].Consents the stored consents are restored
-// first ([ConsentStore]).
+// first ([ConsentStore]), with [Config].AvailableUpdates the stored
+// updates found ([AvailableUpdateStore]).
 func (m *Manager) Start() {
 	restored, loaded := m.loadConsents()
+	available, availableLoaded := m.loadAvailable()
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
@@ -566,6 +585,9 @@ func (m *Manager) Start() {
 	}
 	if loaded {
 		m.restoreConsentsLocked(restored)
+	}
+	if availableLoaded {
+		m.restoreAvailableLocked(available)
 	}
 	m.removedBeforeStart = nil
 	m.unlock()
@@ -834,8 +856,18 @@ func (m *Manager) preparePeerForUpdate(n *client.Node) (prepared, bool) {
 // (SoftwareUpdateManager.ts:964-990 at db91886c). The controller feeds
 // them from its observers of every node (client.Registry.OnNode…).
 
-// NodeChanged takes a change of the node's image.
-func (m *Manager) NodeChanged(n *client.Node) { m.versionMaybeChanged(n) }
+// NodeChanged takes a change of the node's image. Beside
+// softwareVersion$Changed, a node that runs the version of its kept
+// update or a higher one has it withdrawn
+// (BD-Matter-OTAManager-KnownUpdatesKept).
+func (m *Manager) NodeChanged(n *client.Node) {
+	m.versionMaybeChanged(n)
+	if p, ok := n.PeerAddress(); ok {
+		if st, ok := basicInformation(n); ok {
+			m.versionReached(p, st.SoftwareVersion)
+		}
+	}
+}
 
 // NodeEvent takes an event the node reported.
 func (m *Manager) NodeEvent(n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any) {
@@ -1134,7 +1166,7 @@ func (m *Manager) expireFailedUpdates(gen uint64) {
 // (#completeUpdate).
 func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 	p := e.peer
-	delete(m.known, p)
+	m.forgetKnownLocked(p)
 	m.dequeueLocked(e, softwareupdate.UpdateDone, nil)
 	if c := m.consents[p]; c != nil && c.TargetSoftwareVersion <= completed {
 		delete(m.consents, p)
@@ -1327,10 +1359,13 @@ func (m *Manager) unlock() {
 	}
 	events = append(events, m.post...)
 	m.post = nil
-	save := m.takeConsentSaveLocked()
+	save, saveKnown := m.takeConsentSaveLocked(), m.takeAvailableSaveLocked()
 	m.mu.Unlock()
 	if save != nil {
 		save()
+	}
+	if saveKnown != nil {
+		saveKnown()
 	}
 	for _, fn := range events {
 		fn()
@@ -1846,12 +1881,13 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 		if err != nil {
 			m.log.Warn("ota.manager.check_failed", slog.Int("vendor_id", int(g.vid)), slog.Int("product_id", int(g.pid)), slog.Any("err", err))
 			failed = errors.Join(failed, productCheckFailed(g.vid, g.pid, g.version, g.targets, err))
+			m.productCheckFailedFor(g.vid, g.pid, g.targets, err)
 			continue
 		}
 		m.mu.Lock()
 		for _, p := range peers {
-			if info, ok := m.known[p]; ok {
-				out = append(out, softwareupdate.PeerUpdate{Peer: p, Info: info})
+			if u, ok := m.known[p]; ok {
+				out = append(out, softwareupdate.PeerUpdate{Peer: p, Info: u.Info})
 			}
 		}
 		m.mu.Unlock()
@@ -1878,7 +1914,11 @@ func (m *Manager) forgetGone() {
 			m.attempts.End(a)
 		}
 	}
-	maps.DeleteFunc(m.known, func(p exchange.PeerAddress, _ softwareupdate.SoftwareUpdateInfo) bool { return gone(p) })
+	for p := range m.known {
+		if gone(p) {
+			m.forgetKnownLocked(p)
+		}
+	}
 	maps.DeleteFunc(m.startUpSuppress, func(p exchange.PeerAddress, _ datatype.SessionID) bool { return gone(p) })
 	for p, c := range m.consents {
 		if gone(p) {
@@ -1913,7 +1953,15 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		opts.IsProduction = &yes
 	}
 	info, err := m.cfg.Images.CheckForUpdate(ctx, vid, pid, version, opts)
-	if errors.Is(err, dcl.ErrNotFound) || m.suppressed() {
+	if m.suppressed() {
+		return nil, nil
+	}
+	if errors.Is(err, dcl.ErrNotFound) {
+		// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:886-888 at db91886c
+		// (a check that finds nothing leaves knownUpdates as it is): the
+		// product's kept updates are withdrawn
+		// (BD-Matter-OTAManager-KnownUpdatesKept).
+		m.productHasNoUpdate(vid, pid, targets, includeStored)
 		return nil, nil
 	}
 	if err != nil {
@@ -1939,7 +1987,17 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		}
 		peers = append(peers, t.peer)
 		m.mu.Lock()
-		m.known[t.peer] = details
+		if seen, ok := m.observed[t.peer]; ok && seen >= details.SoftwareVersion {
+			// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:920 at db91886c
+			// (knownUpdates is set without comparing the node's version): the
+			// node reported the found version or a higher one while the check
+			// ran, so the update is not kept, and one kept before is withdrawn
+			// (BD-Matter-OTAManager-KnownUpdatesKept). The queueing and
+			// updateAvailable below are matter.js's (:921-935).
+			m.withdrawLocked(t.peer, "node runs the version")
+		} else {
+			m.foundLocked(t.peer, details, version, includeStored)
+		}
 		m.touchLocked(t.peer)
 		if m.suppress {
 			m.mu.Unlock()
@@ -2439,7 +2497,7 @@ func (m *Manager) NodeDeleted(p exchange.PeerAddress) {
 		m.postConsentChangedLocked(p, c.Target, false)
 	}
 	delete(m.startUpSuppress, p)
-	delete(m.known, p)
+	m.forgetKnownLocked(p)
 	delete(m.observed, p)
 	delete(m.touched, p)
 	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {

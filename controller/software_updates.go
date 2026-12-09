@@ -25,7 +25,8 @@ import (
 // return the controller's closed error ([ErrConfiguration]), where they
 // reported a success the closed manager no longer kept; that includes a
 // call from an [SoftwareUpdates.Observe] callback delivering an event
-// Close left queued. HasConsent and QueuedUpdates read what is left.
+// Close left queued. HasConsent, QueuedUpdates and AvailableUpdates read
+// what is left.
 type SoftwareUpdates struct{ m *updates.Manager }
 
 // closed answers the manager's [updates.ErrClosed] with the controller's
@@ -158,6 +159,30 @@ func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, i
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:388-430 at db91886c
 // (queuedUpdates).
 func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.QueuedUpdates() }
+
+// AvailableUpdates is a snapshot of the updates the checks found, one per
+// node, by fabric index and node id: the update's details, the version
+// the node ran when a check found it, when, and the last check of the
+// node's product that failed since. An update stays listed until the
+// node's queued update completes (also to a lower version than the one
+// found, as matter.js's #completeUpdate drops it,
+// SoftwareUpdateManager.ts:1126-1127 at db91886c), the node reports the
+// found version or a higher one ([softwareupdate.UpdateWithdrawn]), a check
+// of the product succeeds without an update within the scope the update
+// was found in — a check without the stored images withdraws only an
+// update such a check found ([softwareupdate.AvailableUpdate].LedgerOnly),
+// a check with them either ([softwareupdate.UpdateWithdrawn]) — a check
+// finds another one ([softwareupdate.UpdateAvailable] replaces it), or the
+// node is deleted; a check that fails keeps it. The controller keeps
+// them in [Config].DB across a restart and restores them, without events,
+// when it comes back, dropping those whose node is gone, changed its
+// product or runs the version by then.
+//
+// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2256 at db91886c
+// (knownUpdates, in memory only, without a getter; read only in
+// queryUpdates, :854; not cleared by a check that finds nothing,
+// :886-888): BD-Matter-OTAManager-KnownUpdatesKept.
+func (s *SoftwareUpdates) AvailableUpdates() []OTAAvailableUpdate { return s.m.AvailableUpdates() }
 
 // CheckForUpdates checks every node for updates, stored images included,
 // and purges the stored images no node needs — checkForUpdates

@@ -41,7 +41,10 @@ import (
 // "controller.ota.consents" and restored when the controller comes back
 // on it ([softwareupdate.ConsentStore], ahead of matter.js, which keeps
 // them in memory: BD-Matter-OTAManager-ConsentsPersist); [Controller.Erase]
-// removes them.
+// removes them. The updates its checks found
+// ([SoftwareUpdates.AvailableUpdates]) are kept the same way, under
+// "controller.ota.available" ([softwareupdate.AvailableUpdateStore],
+// BD-Matter-OTAManager-KnownUpdatesKept).
 type OTAConfig struct {
 	// Images is the image store and the ledger lookups; nil is an
 	// in-memory store without ledgers, which finds only the images the
@@ -103,6 +106,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 		DelegateConsentToRequestor: o.DelegateConsentToRequestor,
 		RequestConsent:             o.RequestConsent,
 		Consents:                   otaConsents{st: c.st},
+		AvailableUpdates:           otaAvailable{st: c.st},
 		Clock:                      c.clock, Logger: c.log,
 	})
 	if err != nil {
