@@ -528,6 +528,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		return nil, err
 	}
 
+	// Every CASE identity signs through the node's operational keystore.
+	n.caseIDs.keys = n.root.OperationalCredentials.Keystore()
+
 	// --- fabric hooks (main.go:362-414 at b4ea1f96^) ---------------------------------
 	// The host's observers run after each (observers.go).
 	n.root.OperationalCredentials.OnFabricLeaving(n.fabricLeaving)

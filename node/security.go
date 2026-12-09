@@ -12,6 +12,7 @@ package node
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -127,6 +128,11 @@ type caseIdentities struct {
 	// [caseIdentities.persistAdmitted] removes one again that an update
 	// overtook. Nil keeps every record (tests that build no node).
 	resumptions store.Resumption
+	// keys is the node's operational keystore
+	// ([mattercore.OperationalCredentials.Keystore]): each identity signs
+	// through its Signer, and a fabric without a key there does not load.
+	// Nil loads identities that cannot sign (tests that build no node).
+	keys contract.OperationalKeystore
 }
 
 func newCaseIdentities(logger *slog.Logger, g *groups.Manager) *caseIdentities {
@@ -478,7 +484,12 @@ type fabricIdentities interface {
 
 // load rebuilds the identity for one fabric from its persisted rows. Called
 // at boot for every already-installed fabric and again from
-// OperationalCredentials' OnFabricInstalled hook after each AddNOC.
+// OperationalCredentials' OnFabricInstalled hook after each AddNOC. The
+// operational key stays in the keystore: the identity signs through the
+// keystore's Signer, which signs with the key active for the fabric at
+// each handshake — the activated pending key of an AddNOC or UpdateNOC,
+// else the committed one — so a key the fail-safe's end discarded signs
+// no handshake, whether or not this load ran again since.
 func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) error {
 	fabric, err := st.GetFabric(ctx, fabricIndex)
 	if err != nil {
@@ -488,9 +499,12 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	if err != nil {
 		return fmt.Errorf("get identity %d: %w", fabricIndex, err)
 	}
-	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), identity.PrivateKey)
-	if err != nil {
-		return fmt.Errorf("parse operational key %d: %w", fabricIndex, err)
+	var signer crypto.Signer
+	if c.keys != nil {
+		if !c.keys.Has(ctx, fabricIndex) {
+			return fmt.Errorf("operational key %d: %w", fabricIndex, contract.ErrKeystoreFabric)
+		}
+		signer = c.keys.Signer(fabricIndex)
 	}
 	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey)
 	if err != nil {
@@ -509,7 +523,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		identity: &sigma.Identity{
 			NOC:                identity.NOC,
 			ICAC:               identity.ICAC,
-			Signer:             priv,
+			Signer:             signer,
 			NodeID:             fabric.NodeID,
 			FabricID:           fabric.FabricID,
 			CompressedFabricID: fabric.CompressedID,

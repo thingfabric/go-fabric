@@ -37,11 +37,12 @@ func (o *OperationalCredentials) OnRollbackWaitsForNOC(fn func()) {
 }
 
 // CSRKeyPending reports whether the fail-safe context holds a CSR's
-// operational key pair (pendingPrivKey).
+// operational key pair (pendingCSR, and the keystore's pending key).
 func (o *OperationalCredentials) CSRKeyPending() bool {
 	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.pendingPrivKey != nil
+	csr := o.pendingCSR != nil
+	o.mu.RUnlock()
+	return csr && o.keystore.HasPending()
 }
 
 // CheckGroupKeyMapping exposes checkGroupKeyMapping to the external parity
@@ -65,9 +66,9 @@ func (o *OperationalCredentials) NOCLockFree() bool {
 // FailCSRBuild makes every later CSR build fail with err (review II,
 // N4-coresec-2).
 func (o *OperationalCredentials) FailCSRBuild(err error) {
-	o.nocMu.Lock()
-	o.csrBuilder = func(*ecdsa.PrivateKey) ([]byte, error) { return nil, err }
-	o.nocMu.Unlock()
+	o.storeKeys.mu.Lock()
+	o.storeKeys.csrBuilder = func(*ecdsa.PrivateKey) ([]byte, error) { return nil, err }
+	o.storeKeys.mu.Unlock()
 }
 
 // BeginAuxiliaryBatch and EndAuxiliaryBatch expose the batch a Groupcast

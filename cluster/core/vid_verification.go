@@ -5,10 +5,6 @@ package core
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -18,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -168,24 +165,15 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 		// R3-err-3053).
 		return nil, spec.Errorf(im.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %v", req.FabricIndex, err)
 	}
-	id, err := o.store.GetIdentity(ctx, req.FabricIndex)
-	if err != nil {
-		return nil, fmt.Errorf("core: SignVIDVerificationRequest: identity: %w", err)
-	}
-	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), id.PrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("core: SignVIDVerificationRequest: operational key: %w", err)
-	}
 	tbs := vidVerificationTBS(req.ClientChallenge, challenge, req.FabricIndex, fabric.RootPublicKey, fabric.FabricID, fabric.VendorID,
 		fabric.VIDVerificationStatement)
-	digest := sha256.Sum256(tbs)
-	r, s, err := ecdsa.Sign(rand.Reader, priv, digest[:])
+	// The fabric's operational key signs in the keystore and never leaves
+	// it; attestation.Sign hashes with SHA-256 and checks the signature's
+	// shape before it is put on the wire.
+	sig, err := attestation.Sign(o.keystore.Signer(req.FabricIndex), tbs)
 	if err != nil {
 		return nil, fmt.Errorf("core: SignVIDVerificationRequest: sign: %w", err)
 	}
-	sig := make([]byte, 64)
-	r.FillBytes(sig[:32])
-	s.FillBytes(sig[32:])
 	return SignVidVerificationResponse{FabricIndex: req.FabricIndex, FabricBindingVersion: fabricBindingVersion, Signature: sig}, nil
 }
 

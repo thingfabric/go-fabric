@@ -77,6 +77,13 @@ type Config struct {
 	// attestation.BuildTestCertificationDeclaration) — pairable with every
 	// commissioner's test PAA, and not shippable.
 	Attestation Attestation
+	// OperationalKeystore holds the node's operational keys, one per
+	// fabric ([contract.OperationalKeystore]): a host that keeps them in a
+	// secure element, an HSM or a key service brings one, and the key never
+	// enters the node — CSRRequest draws it there, CASE and
+	// SignVIDVerificationRequest sign through it. nil keeps the keys in
+	// Store's identity rows, sealed when Store seals.
+	OperationalKeystore contract.OperationalKeystore
 	// OTA mounts the OTA Software Update Requestor on the root when set;
 	// nil leaves it out (and the OtaRequestor device type with it).
 	OTA *OTAConfig
