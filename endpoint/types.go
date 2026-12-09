@@ -783,7 +783,7 @@ func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 // statement the server refuses.
 func (e *Endpoint) bridgedInfo() *mattercore.BridgedDeviceBasicInformation {
 	return e.endpointState().bridgedServer(func() mattercore.BridgedConfig {
-		cfg := bridgedDescription(e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore())
+		cfg := bridgedDescription(e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore(), e.logger())
 		cfg.Reachable = true
 		if e.Availability != nil {
 			cfg.Reachable = e.Availability()

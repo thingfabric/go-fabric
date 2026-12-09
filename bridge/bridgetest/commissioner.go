@@ -219,7 +219,7 @@ func (c *Commissioner) start() error {
 	if c.device.IP.To4() != nil {
 		listen, preferIPv4 = "127.0.0.1:0", true
 	}
-	l, err := udp.New(udp.Config{LocalAddr: listen, PreferIPv4: preferIPv4})
+	l, err := udp.New(udp.Config{LocalAddr: listen, PreferIPv4: preferIPv4, Logger: discard})
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
@@ -246,7 +246,7 @@ func (c *Commissioner) start() error {
 	_, _ = c.rand.Read(ipk)
 	c.fabric, err = commissioner.NewFabric(context.Background(), c.ca, commissioner.FabricConfig{
 		FabricID: c.opts.FabricID, RootNodeID: c.opts.ControllerNodeID, VendorID: c.opts.AdminVendorID,
-		IPK: ipk, CATs: c.opts.CAT, Rand: c.rand,
+		IPK: ipk, CATs: c.opts.CAT, Rand: c.rand, Logger: discard,
 	})
 	if err != nil {
 		return fmt.Errorf("fabric: %w", err)
@@ -422,7 +422,7 @@ func (c *Commissioner) CASEAs(ctx context.Context, nodeID datatype.NodeID, cats 
 	id := c.controllerIdentity(ctx, nodeID, cats...)
 	s, _, err := handshake.CASE(ctx, c.mgr, route.FromUDPAddr(addr), handshake.Fabric{
 		Identity: &id, RootPublicKey: c.ca.RootPublicKey(), Verifier: c.ca.Verifier(),
-	}, c.opts.NodeID, handshake.CASEOptions{})
+	}, c.opts.NodeID, handshake.CASEOptions{Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrHandshake, err)
 	}
@@ -614,7 +614,7 @@ func (c *Commissioner) operationalAddr() (*net.UDPAddr, error) {
 		return c.device, nil
 	}
 	instance := mdns.BuildOperationalService(mdns.OperationalServiceConfig{
-		CompressedFabricID: c.cfid, NodeID: c.opts.NodeID,
+		CompressedFabricID: c.cfid, NodeID: c.opts.NodeID, Logger: slog.New(slog.DiscardHandler),
 	}).InstanceName
 	services := c.opts.Advertiser.Active()
 	for i := range services {

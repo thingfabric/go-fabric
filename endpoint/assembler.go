@@ -515,7 +515,7 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, pa
 	}
 	label, identifyType := spec.NodeLabel, spec.IdentifyType
 	bridged := servesBridgedInfo(spec, part)
-	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey))
+	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
 	description.ConfigurationVersion = spec.ConfigurationVersion
 	if reachable := spec.Availability; reachable != nil {
 		description.Reachable = reachable()

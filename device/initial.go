@@ -67,7 +67,7 @@ func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	s.logger = slog.New(slog.DiscardHandler)
 	s.clock = &deviceClock{}
 	s.skipInitialCheck = true
-	d, err := buildDevice(context.Background(), t.clone(), Options{StableKey: endpoint.StringKey(s.key)}, s)
+	d, err := buildDevice(context.Background(), t.clone(), Options{StableKey: endpoint.StringKey(s.key), Logger: s.logger}, s)
 	if err != nil {
 		return nil, fmt.Errorf("device: %s: the defaults do not build without declarations, nothing measured: %w", t.Name, err)
 	}

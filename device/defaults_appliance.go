@@ -200,7 +200,7 @@ func newLaundryWasherControlsServer(b defaultBuild) (contract.ClusterServer, err
 // Celsius, no lockout, ScheduleProgrammingVisibility where the selection
 // mandates it.
 func newThermostatUIServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := thermo.ThermostatUIConfig{}
+	cfg := thermo.ThermostatUIConfig{Logger: b.logger}
 	if d, ok := b.ports.(tuidef.Declare); ok && d.SettingStore != nil {
 		cfg.Settings = d.SettingStore
 		if b.key != "" {

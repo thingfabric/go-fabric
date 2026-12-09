@@ -302,7 +302,7 @@ func (c *Controller) build() (*stack, error) {
 	}
 	if st.fabric, err = commissioner.NewFabric(context.Background(), st.ca, commissioner.FabricConfig{
 		FabricID: c.opts.FabricID, RootNodeID: c.opts.NodeID, VendorID: c.opts.VendorID, Label: c.opts.Label, CATs: c.opts.CATs,
-		Store: c.caStore,
+		Store: c.caStore, Logger: log,
 	}); err != nil {
 		return st, fmt.Errorf("fabric: %w", err)
 	}

@@ -324,7 +324,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // StartUpColorTemperatureMireds (ColorControlServer.ts:378-381 at
 // db91886c, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true}
+	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true, Logger: b.logger}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		cfg.OnOff = onOffOf(srv)
 	}
@@ -443,7 +443,7 @@ func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]datatype.Attr
 // matter.js's WindowCoveringServer without a handleMovement of its own; a
 // declared Mover (windowcoveringdef.Declare) moves the device.
 func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := cover.Config{Features: wcdef.Feature(b.opts.Features), Clock: b.clock}
+	cfg := cover.Config{Features: wcdef.Feature(b.opts.Features), Clock: b.clock, Logger: b.logger}
 	if d, ok := b.ports.(wcdef.Declare); ok && d.Mover != nil {
 		cfg.Mover = d.Mover
 	}
@@ -493,7 +493,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// packages/model/src/standard/elements/thermostat-cluster.element.ts:
 	// 44-72) — thermo.DefaultThermostatConfig's.
 	cfg := thermo.DefaultThermostatConfig()
-	cfg.Features, cfg.Clock = thermostatdef.Feature(b.opts.Features), b.clock
+	cfg.Features, cfg.Clock, cfg.Logger = thermostatdef.Feature(b.opts.Features), b.clock, b.logger
 	if d, ok := b.ports.(thermostatdef.Declare); ok {
 		if d.Sink != nil {
 			cfg.Sink = d.Sink
@@ -542,7 +542,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 // matter.js's DoorLockServer, whose default handleLockOperation moves
 // nothing. An empty selection is none, as matter.js's.
 func newDoorLockServer(b defaultBuild) (contract.ClusterServer, error) {
-	cfg := lock.Config{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock}
+	cfg := lock.Config{Features: doorlockdef.Feature(b.opts.Features), Clock: b.clock, Logger: b.logger}
 	if d, ok := b.ports.(doorlockdef.Declare); ok {
 		if d.StateSource != nil {
 			cfg.Source = d.StateSource

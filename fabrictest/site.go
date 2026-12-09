@@ -280,7 +280,7 @@ func (s *Site) listen(index int, g *inflight.Group) (*udp.Listener, error) {
 	if s.net != nil {
 		return s.net.listen(hostAddr(index), g)
 	}
-	return udp.New(udp.Config{LocalAddr: loopbackListen})
+	return udp.New(udp.Config{LocalAddr: loopbackListen, Logger: s.log})
 }
 
 // loopbackListen is a loopback host's listen address: [::1], an

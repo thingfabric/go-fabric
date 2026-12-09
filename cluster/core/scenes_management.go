@@ -272,9 +272,15 @@ func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
 	return st, nil
 }
 
-// LoadScenesState restores a state from data a Persist callback received.
-func LoadScenesState(data []byte, persist func([]byte)) (*ScenesState, error) {
-	s, err := NewScenesState(ScenesStateConfig{Persist: persist})
+// LoadScenesState restores a state from data a Persist callback received,
+// kept as cfg says: cfg.Persist takes the later tables and cfg.Logger the
+// diagnostics, among them what the restore holds to the rules. data is the
+// table, so a cfg with Load or Save is refused.
+func LoadScenesState(data []byte, cfg ScenesStateConfig) (*ScenesState, error) {
+	if cfg.Load != nil || cfg.Save != nil {
+		return nil, errors.New("core: LoadScenesState: data is the table; Load and Save are NewScenesState's")
+	}
+	s, err := NewScenesState(cfg)
 	if err != nil {
 		return nil, err
 	}

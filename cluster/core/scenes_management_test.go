@@ -192,7 +192,7 @@ func TestScenesStateRoundTrip(t *testing.T) {
 	var saved []byte
 	s, _ := newScenes(t, &sceneOnOff{on: true}, func(b []byte) { saved = b })
 	invoke(t, s, 0x04, scenesdef.StoreSceneRequest{SceneId: 1})
-	restored, err := core.LoadScenesState(saved, nil)
+	restored, err := core.LoadScenesState(saved, core.ScenesStateConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
