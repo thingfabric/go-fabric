@@ -9226,11 +9226,16 @@ notification: on these paths the store cannot refuse the change. A store that
 refuses is logged (`nonvolatile.persist`), the value stays in effect, and the
 key is owed: it is written again at the attribute's next change, when the node
 stops and when the host forgets the device. The persister keeps the attributes
-whose generated definition carries the N quality and write access, not
-fabric-scoped, of a server the module holds (owner decision 38 of review II) —
-the root's own servers, not one the host mounts there (`Config.RootServers`),
-and on a bridged endpoint a server its device built — not every writable
-attribute, and none a host port carries. It leaves out every fabric-scoped
+whose generated definition carries the N quality, writable or not (PR D, #51,
+`node/nonvolatile.go` `nonVolatileKept`; until then the N quality and write
+access, owner decision 38 of review II), not fabric-scoped and not kept by a
+store of their own or stated by the configuration at every start
+(`BD-Matter-NonVolatile-ConfigurationOverStore`), of a server the module
+holds — the root's own servers, not one the host mounts there
+(`Config.RootServers`), and on a bridged endpoint a server its device built —
+no writable attribute without the N quality, which matter.js's
+`persistentKeys` takes (`RootSupervisor.ts:167-169`), and none a host port
+carries. It leaves out every fabric-scoped
 attribute, which matter.js's `persistentKeys` takes whatever its quality
 (`RootSupervisor.ts:168-169`): the state of a fabric is stored by the server
 that holds it — the store's fabric, ACL and group rows, the AccessControl
