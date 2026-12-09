@@ -503,6 +503,7 @@ func facadeRefs(r facadeRule, pkgs []*types.Package) []facadeRef {
 // principle 3 (wave v0.36.0, C7): a forwarding alias — an exported type
 // alias of another package's type — lives only in a role's facade package.
 func TestAliasesOnlyInFacadePackages(t *testing.T) {
+	skipTypeCheckUnderRace(t)
 	r := loadRules(t)
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -525,6 +526,7 @@ func TestAliasesOnlyInFacadePackages(t *testing.T) {
 // own types, its aliases among them, or a facade package's — under every
 // load configuration ([loadConfigs]).
 func TestFacadeSignaturesNameNoLowerType(t *testing.T) {
+	skipTypeCheckUnderRace(t)
 	r := loadRules(t)
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -695,5 +697,23 @@ func TestAliasesOfReadsTheTypes(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("aliasesOf = %+v, want %+v", got, want)
+	}
+}
+
+// skipTypeCheckUnderRace skips a test that type-checks the tree through
+// go/packages in a -race build. The loader type-checks packages on
+// concurrent goroutines, and go/types reads Named.fromRHS unlocked in
+// Checker.isComplete (go/types/cycles.go:122 at go1.27.4) while another
+// checker's Named.unpack writes it under the type's lock (named.go:244):
+// a data race in the standard library, golang/go#81122, that fails the
+// run although the guard shares nothing. The guard is a static analysis,
+// so the detector has nothing of its own to find here; `make
+// principles-check`, `make test` and `make cover-check` run it without
+// -race. Re-read at every Go toolchain lift: drop this skip once the fix
+// is released.
+func skipTypeCheckUnderRace(t *testing.T) {
+	t.Helper()
+	if raceEnabled {
+		t.Skip("the race detector reports go/types' own race between concurrent checkers (golang/go#81122); the guard has nothing of its own to find and runs without -race")
 	}
 }

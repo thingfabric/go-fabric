@@ -73,6 +73,7 @@ var exceptions = map[string]exception{
 // load type-checks the packages patterns name, from dir.
 func load(t *testing.T, dir string, patterns ...string) []*packages.Package {
 	t.Helper()
+	skipTypeCheckUnderRace(t)
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
 		Dir:  dir,
@@ -412,5 +413,23 @@ func TestTheGuardSeesADroppedLogger(t *testing.T) {
 		if found[k] != 1 {
 			t.Errorf("%s: %d literals, want 1", k, found[k])
 		}
+	}
+}
+
+// skipTypeCheckUnderRace skips a test that type-checks the tree through
+// go/packages in a -race build. The loader type-checks packages on
+// concurrent goroutines, and go/types reads Named.fromRHS unlocked in
+// Checker.isComplete (go/types/cycles.go:122 at go1.27.4) while another
+// checker's Named.unpack writes it under the type's lock (named.go:244):
+// a data race in the standard library, golang/go#81122, that fails the
+// run although the guard shares nothing. The guard is a static analysis,
+// so the detector has nothing of its own to find here; `make
+// principles-check`, `make test` and `make cover-check` run it without
+// -race. Re-read at every Go toolchain lift: drop this skip once the fix
+// is released.
+func skipTypeCheckUnderRace(t *testing.T) {
+	t.Helper()
+	if raceEnabled {
+		t.Skip("the race detector reports go/types' own race between concurrent checkers (golang/go#81122); the guard has nothing of its own to find and runs without -race")
 	}
 }
