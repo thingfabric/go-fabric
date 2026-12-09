@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package core_test
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"errors"
+	"io"
+	"sync"
+	"testing"
+
+	"thingfabric.dev/go-fabric/contract"
+
+	"thingfabric.dev/go-fabric/cluster/core"
+	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/mattercert"
+	"thingfabric.dev/go-fabric/store/memstore"
+)
+
+// signsWith reports whether s signs, and its signature verifies under the
+// uncompressed P-256 point pub.
+func signsWith(t *testing.T, s crypto.Signer, pub []byte) bool {
+	t.Helper()
+	digest := sha256.Sum256([]byte("operational keystore"))
+	sig, err := s.Sign(rand.Reader, digest[:], crypto.SHA256)
+	if err != nil {
+		return false
+	}
+	key, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ecdsa.VerifyASN1(key, digest[:], sig)
+}
+
+// publicOf is the signer's public key as the uncompressed point, nil
+// without one.
+func publicOf(t *testing.T, s crypto.Signer) []byte {
+	t.Helper()
+	pub, ok := s.Public().(*ecdsa.PublicKey)
+	if !ok || pub == nil {
+		return nil
+	}
+	raw, err := pub.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// nocPublicKey is the public key of the fabric's stored NOC.
+func nocPublicKey(ctx context.Context, t *testing.T, st core.StoreFacade, idx datatype.FabricIndex) []byte {
+	t.Helper()
+	id, err := st.GetIdentity(ctx, idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noc, err := mattercert.Decode(id.NOC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return noc.PublicKey
+}
+
+// TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey: the key an AddNOC
+// activated signs for the new fabric before CommissioningComplete
+// (OperationalKeystore.h:87-88), and the fail-safe's end discards it — no
+// signature with it afterwards, nothing pending.
+func TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := memstore.New()
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, oc)
+	ks := oc.Keystore()
+	pub := nocPublicKey(ctx, t, st, idx)
+	if !ks.Has(ctx, idx) || !signsWith(t, ks.Signer(idx), pub) {
+		t.Fatal("the key AddNOC activated does not sign for its fabric before CommissioningComplete")
+	}
+	oc.OnFailSafeExpiry(ctx, idx)
+	if ks.HasPending() || ks.Has(ctx, idx) {
+		t.Fatalf("after the fail-safe's end: pending=%v has=%v, want neither", ks.HasPending(), ks.Has(ctx, idx))
+	}
+	if _, err := ks.Signer(idx).Sign(rand.Reader, make([]byte, 32), crypto.SHA256); !errors.Is(err, contract.ErrKeystoreFabric) {
+		t.Fatalf("the discarded key's signer = %v, want ErrKeystoreFabric", err)
+	}
+}
+
+// TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey: after an UpdateNOC the
+// new key signs; the fail-safe's end before CommissioningComplete brings the
+// replaced key back (OperationalKeystore.h:179-180) — in the keystore and
+// in the store row it reads at the next start.
+func TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey(t *testing.T) {
+	t.Parallel()
+	for name, open := range restartStores {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := open(t)
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			ks := oc.Keystore()
+			oldPub := nocPublicKey(ctx, t, st, idx)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
+			resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw})
+			if err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
+			}
+			newPub := nocPublicKey(ctx, t, st, idx)
+			if bytes.Equal(newPub, oldPub) || !signsWith(t, ks.Signer(idx), newPub) {
+				t.Fatal("the updated key does not sign for the fabric")
+			}
+			oc.OnFailSafeExpiry(ctx, idx)
+			if !bytes.Equal(publicOf(t, ks.Signer(idx)), oldPub) || !signsWith(t, ks.Signer(idx), oldPub) {
+				t.Fatal("the fail-safe's end did not bring the replaced key back")
+			}
+			restarted := restartOpcreds(t, st)
+			if !signsWith(t, restarted.Keystore().Signer(idx), oldPub) {
+				t.Fatal("after a restart the fabric does not sign with the restored key")
+			}
+		})
+	}
+}
+
+// TestOpcredsKeystore_RestartWithAPendingKey: a node that goes down after
+// AddNOC or UpdateNOC and before CommissioningComplete comes back with no
+// key pending; an added fabric has no key, an updated one its committed
+// key (the start's rollback, rollbackPendingAtStart).
+func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
+	t.Parallel()
+	for name, open := range restartStores {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := open(t)
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, rootPriv, committed := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			oldPub := nocPublicKey(ctx, t, st, committed)
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: committed, FabricFiltered: true})
+			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
+			}
+			restarted := restartOpcreds(t, st)
+			ks := restarted.Keystore()
+			if ks.HasPending() {
+				t.Error("a key is pending after the restart")
+			}
+			if !signsWith(t, ks.Signer(committed), oldPub) {
+				t.Error("the updated fabric does not sign with its committed key after the restart")
+			}
+
+			// The added fabric of an interrupted AddNOC has no key.
+			restarted.ReplaceFailSafeForTest(armedFailSafe(0))
+			_, _, added := commissionTestFabric(ctx, t, restarted)
+			again := restartOpcreds(t, st)
+			if again.Keystore().Has(ctx, added) && added != committed {
+				t.Errorf("the rolled-back fabric %d has a key after the restart", added)
+			}
+		})
+	}
+}
+
+// TestOpcredsKeystore_DisarmDrawsANewPair is W2-D6c: the pair belongs to
+// one fail-safe context. A repeated CSRRequest in it answers over the same
+// pair (matter.js FailsafeContext.ts:185 at db91886c); after ArmFailSafe
+// with ExpiryLengthSeconds 0 — which runs OperationalCredentials' rollback
+// — and a new arm, the next CSRRequest draws another, and an AddNOC with a
+// NOC over the old key answers InvalidPublicKey (TC_OPCREDS_3_1.py
+// :542-546 at the harness commit). The old key never signs.
+func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
+	t.Parallel()
+	ctx := overPASE(context.Background())
+	st := memstore.New()
+	r := newFailSafeRig(t, st, st, nil, nil)
+	arm := func(seconds uint16) {
+		t.Helper()
+		resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: seconds})
+		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
+			t.Fatalf("ArmFailSafe(%d) = %+v, %v", seconds, resp, err)
+		}
+	}
+	root := func() *ecdsa.PrivateKey {
+		t.Helper()
+		priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: buildCoreSignedCert(t, priv, true, priv)}); err != nil {
+			t.Fatalf("AddTrustedRootCertificate: %v", err)
+		}
+		return priv
+	}
+	arm(60)
+	root()
+	first := issueCSRPendingPubKey(ctx, t, r.oc, false)
+	if again := issueCSRPendingPubKey(ctx, t, r.oc, false); !bytes.Equal(again, first) {
+		t.Fatal("a repeated CSRRequest in the same fail-safe drew another pair")
+	}
+	arm(0) // disarm: the fail-safe's rollback
+	if r.oc.Keystore().HasPending() {
+		t.Fatal("the disarm left the key pending")
+	}
+	arm(60)
+	rootPriv := root()
+	second := issueCSRPendingPubKey(ctx, t, r.oc, false)
+	if bytes.Equal(second, first) {
+		t.Fatal("the CSRRequest after the disarm answered over the old pair")
+	}
+	add := func(pub []byte) core.NOCResponse {
+		t.Helper()
+		resp, err := r.oc.MatterInvoke(ctx, 0x06, opcredsdef.AddNocRequest{
+			NocValue:         buildCoreSignedCertForPubKey(t, pub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
+			IpkValue:         make([]byte, 16),
+			CaseAdminSubject: 0xABCD,
+			AdminVendorId:    0x1234,
+		})
+		if err != nil {
+			t.Fatalf("AddNOC: %v", err)
+		}
+		return resp.(core.NOCResponse)
+	}
+	if got := add(first); got.StatusCode != core.NOCStatusInvalidPublicKey {
+		t.Fatalf("AddNOC over the old pair = %d (%s), want InvalidPublicKey", got.StatusCode, got.DebugText)
+	}
+	got := add(second)
+	if got.StatusCode != core.NOCStatusOK {
+		t.Fatalf("AddNOC over the new pair = %d (%s)", got.StatusCode, got.DebugText)
+	}
+	if s := r.oc.Keystore().Signer(got.FabricIndex); signsWith(t, s, first) || !signsWith(t, s, second) {
+		t.Fatal("the fabric does not sign with the new pair alone")
+	}
+}
+
+// opaqueKeystore is a host keystore whose keys cannot be exported: it
+// answers only through the port. It keeps the semantics of the port in
+// the smallest form.
+type opaqueKeystore struct {
+	mu        sync.Mutex
+	pending   *opaqueKey
+	committed map[datatype.FabricIndex]*ecdsa.PrivateKey
+}
+
+type opaqueKey struct {
+	fabric datatype.FabricIndex
+	key    *ecdsa.PrivateKey
+	active bool
+}
+
+func (k *opaqueKeystore) HasPending() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.pending != nil
+}
+
+func (k *opaqueKeystore) active(fabric datatype.FabricIndex) *ecdsa.PrivateKey {
+	if p := k.pending; p != nil && p.active && p.fabric == fabric {
+		return p.key
+	}
+	return k.committed[fabric]
+}
+
+func (k *opaqueKeystore) Has(_ context.Context, fabric datatype.FabricIndex) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.active(fabric) != nil
+}
+
+func (k *opaqueKeystore) New(_ context.Context, fabric datatype.FabricIndex) ([]byte, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.pending != nil && k.pending.fabric != fabric {
+		return nil, contract.ErrKeystoreFabric
+	}
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	csr, err := mattercert.CreateCSR(priv, rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	k.pending = &opaqueKey{fabric: fabric, key: priv}
+	return csr, nil
+}
+
+func (k *opaqueKeystore) Activate(_ context.Context, fabric datatype.FabricIndex, nocPublicKey []byte) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	p := k.pending
+	if p == nil || (p.fabric != fabric && p.fabric != datatype.NoFabric) {
+		return contract.ErrKeystoreFabric
+	}
+	if pub, _ := p.key.PublicKey.Bytes(); !bytes.Equal(pub, nocPublicKey) {
+		return contract.ErrKeystorePublicKey
+	}
+	p.fabric, p.active = fabric, true
+	return nil
+}
+
+func (k *opaqueKeystore) Commit(_ context.Context, fabric datatype.FabricIndex) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.pending == nil || k.pending.fabric != fabric {
+		return contract.ErrKeystoreFabric
+	}
+	if !k.pending.active {
+		return contract.ErrKeystoreState
+	}
+	k.committed[fabric], k.pending = k.pending.key, nil
+	return nil
+}
+
+func (k *opaqueKeystore) Remove(_ context.Context, fabric datatype.FabricIndex) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	_, had := k.committed[fabric]
+	delete(k.committed, fabric)
+	if k.pending != nil && k.pending.fabric == fabric {
+		k.pending, had = nil, true
+	}
+	if !had {
+		return contract.ErrKeystoreFabric
+	}
+	return nil
+}
+
+func (k *opaqueKeystore) RevertPending(context.Context) {
+	k.mu.Lock()
+	k.pending = nil
+	k.mu.Unlock()
+}
+
+func (k *opaqueKeystore) Signer(fabric datatype.FabricIndex) crypto.Signer {
+	return opaqueSigner{k: k, fabric: fabric}
+}
+
+type opaqueSigner struct {
+	k      *opaqueKeystore
+	fabric datatype.FabricIndex
+}
+
+func (s opaqueSigner) Public() crypto.PublicKey {
+	s.k.mu.Lock()
+	defer s.k.mu.Unlock()
+	if p := s.k.active(s.fabric); p != nil {
+		return &p.PublicKey
+	}
+	return nil
+}
+
+func (s opaqueSigner) Sign(rnd io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
+	s.k.mu.Lock()
+	p := s.k.active(s.fabric)
+	s.k.mu.Unlock()
+	if p == nil {
+		return nil, contract.ErrKeystoreFabric
+	}
+	return p.Sign(rnd, digest, opts)
+}
+
+// TestOpcredsKeystore_HostKeystoreKeepsTheKey: with a host keystore the key
+// never reaches the store — the identity row holds an empty key across
+// AddNOC, CommissioningComplete and UpdateNOC — and the fabric signs
+// through the keystore, the VID verification response among it.
+func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
+	t.Parallel()
+	for name, open := range restartStores {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := open(t)
+			ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if oc.Keystore() != contract.OperationalKeystore(ks) {
+				t.Fatal("the server does not use the host keystore")
+			}
+			_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			emptyKey := func(step string) {
+				t.Helper()
+				id, err := st.GetIdentity(ctx, idx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(id.PrivateKey) != 0 {
+					t.Fatalf("after %s the store holds an operational key (%d bytes)", step, len(id.PrivateKey))
+				}
+			}
+			emptyKey("CommissioningComplete")
+			if !signsWith(t, ks.Signer(idx), nocPublicKey(ctx, t, st, idx)) {
+				t.Fatal("the committed fabric does not sign through the host keystore")
+			}
+			fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+			nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
+			if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+				t.Fatalf("UpdateNOC = %+v, %v", resp, err)
+			}
+			emptyKey("UpdateNOC")
+			commitForTest(t, oc)
+			if !signsWith(t, ks.Signer(idx), nocPublicKey(ctx, t, st, idx)) {
+				t.Fatal("the updated fabric does not sign through the host keystore")
+			}
+			resp, err := oc.MatterInvoke(sessionChallengeCtx(fabCtx), 0x0D, opcredsdef.SignVidVerificationRequestRequest{
+				FabricIndex: idx, ClientChallenge: make([]byte, 32),
+			})
+			if err != nil {
+				t.Fatalf("SignVIDVerificationRequest: %v", err)
+			}
+			if sig := resp.(core.SignVidVerificationResponse).Signature; len(sig) != 64 {
+				t.Fatalf("SignVIDVerificationRequest signature of %d bytes", len(sig))
+			}
+		})
+	}
+}
