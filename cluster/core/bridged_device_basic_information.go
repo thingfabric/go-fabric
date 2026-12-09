@@ -28,11 +28,11 @@ import (
 // bridge-specific Reachable + ReachableChanged event surface.
 //
 // One server serves a bridged device for as long as it is part of the
-// topology, and it holds the device's state itself — Reachable, the
-// NodeLabel and the ConfigurationVersion — as matter.js's
-// BridgedDeviceBasicInformationServer is one behavior with its own state
-// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c, reachable
-// defaulting to true). A change of that state emits what matter.js emits —
+// topology, and it holds the device's state itself: Reachable, the
+// NodeLabel and the ConfigurationVersion. Mirrors matter.js, where
+// reachable is the state of the bridged server, default true
+// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). A change of
+// that state emits what matter.js emits —
 // ReachableChanged from the server itself (:37, :100-102) — and is
 // reported to the [contract.AttributeChangeNotifier] listeners, which the
 // bridge subscribes to advance the cluster's DataVersion and mark the
@@ -167,9 +167,9 @@ var errBridgedBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: B
 // UniqueID are mandatory; the rest, NodeLabel included, are optional —
 // matter.js: "All attributes are optional except for the "reachable"
 // attribute" (BridgedDeviceBasicInformationServer.ts:20 at db91886c, a
-// comment; UniqueId is "Rev >= v4, O", mandatory at the cluster's revision
-// 6, bridged-device-basic-information.element.ts:20, :43), NodeLabel
-// conformance "O" (:30). An empty NodeLabel is served as the empty string;
+// comment). The unique id is "Rev >= v4, O", mandatory at the cluster's
+// revision 6 (bridged-device-basic-information.element.ts:20, :43), the
+// node label's conformance "O" (:30). An empty NodeLabel is served as the empty string;
 // a controller may write its own.
 type BridgedConfig struct {
 	VendorName   string

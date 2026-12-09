@@ -2614,7 +2614,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 637,
+    "line": 712,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2624,7 +2624,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1197,
+    "line": 1272,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -2634,7 +2634,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 583,
+    "line": 582,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "identifier": "CanConsent",
@@ -3073,7 +3073,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1987,
+    "line": 1986,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3083,7 +3083,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 825,
+    "line": 823,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",

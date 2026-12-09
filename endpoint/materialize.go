@@ -148,10 +148,10 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// :39), and validateBasicInfoAttributes sets nothing
 	// (basic-information-validators.ts:29-57).
 	// One server serves the device for as long as its key is part of the
-	// topology and holds its state — Reachable, the NodeLabel, the
-	// ConfigurationVersion — as matter.js's bridged server is one behavior
-	// with its own state (BridgedDeviceBasicInformationServer.ts:129-132
-	// at db91886c; review E17, finding 133). Reachable follows the
+	// topology and holds its state: Reachable, the NodeLabel, the
+	// ConfigurationVersion (review E17, finding 133). Mirrors matter.js,
+	// where reachable is the bridged server's state, default true
+	// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). Reachable follows the
 	// source's availability probe, read on every materialisation: a
 	// change is set on the server, which emits ReachableChanged itself
 	// (:37, :100-102), so a source that dies stops advertising
