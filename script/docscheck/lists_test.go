@@ -250,10 +250,6 @@ var variableKeySites = map[string][]string{
 	},
 	// PersistWrite's key, a bridged_user_label one only
 	"node/nonvolatile.go:nonVolatile.storeLabel": {"bridged_user_label.<key>"},
-	// secretSealedMark(key), beside the host's own SecretSetting key, which
-	// is the host's to document
-	"store/secret_adopt.go:AdoptSecretSetting": {"store.secret_sealed:<name>"},
-	"store/secret_adopt.go:markSealedOnce":     {"store.secret_sealed:<name>"},
 	// bindingKeyRoot + key, or + "@" + the endpoint number
 	"node/persist.go:persisted.bindingConfig": {"binding.<key>", "binding.@<endpoint>"},
 	// SetSettings of configVersionValues: rootConfigVersionKey and

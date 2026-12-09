@@ -392,7 +392,7 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | A-KS | Keystore: eigener Brief in PR D | (a) in PR D (B-O5); (b) eigener PR | (a) | Owner-Entscheidung B-O5; `store.FabricRecord` bricht nur einmal, zusammen mit D3 | hoch (Port ist API) |
 | A-E15 | Schnitt des Umzugs | (a) Route + JSON-Abgleich gehen, Modellprüfung bleibt; (b) alles matterjs-server-Förmige | (a), (b) erst nach der Vermessung in D4 | ohne Messung kein Umfang | Folge-Issue |
 | A-E17a | Gruppierungsschlüssel | (a) opaker, vergleichbarer Wert (`SourceKey`-artig), nie gerendert; (b) String | (a) | kein Host-Vokabular im Typ; kann nicht versehentlich auf den Draht | Bruch von `endpoint.Spec` |
-| A-E17b | ProductName ohne Angabe des Hosts | (a) nicht servieren (`…Server.ts:20`); (b) Konstante „Bridged Device" | (a), unter Vorbehalt der Lektüre von `validateBasicInfoAttributes` [U] | matter.js: alles optional außer `reachable` | Wire-Änderung, Fixture |
+| A-E17b | ProductName ohne Angabe des Hosts | (a) nicht servieren (`…Server.ts:20`); (b) Konstante „Bridged Device" | (a); Vorbehalt aufgelöst: `validateBasicInfoAttributes` liest ProductName nicht und setzt nichts, chip-Datenmodell `<optionalConform/>`, TC-BRBINFO-2.1 liest es nur hinter `attribute_guard` (`fact-pr-d-followup.md` §1) | matter.js: alles optional außer `reachable` | Wire-Änderung, Fixture |
 | A-K9 | Prinzip 6 (Locks) | (a) als nicht maschinell prüfbar benennen, `make race` bleibt der Beleg; (b) heuristischer Guard | (a) | ein Guard, der die Regel nicht prüft, behauptet sie nur | gering |
 | A-Seq | #119 allein am Ende | (a) Sweep nach allen `cluster/core`-Briefs; (b) je Brief mitziehen | (a) | sechs Briefs teilen das Paket; ein Skript, ein Review | — |
 | A-E15 (Welle 1) | Umfang nach der Vermessung `read-e15-camera-json.md` | (a) Route + JSON-Abgleich; (b) dazu Owner-Modell, snake_case-Wertemengen, Fehlercodes, `wire_names.go` | (a); (b) als Folge-Kandidaten §5 | `Send` produktiv unbenutzt; (b) ist ein eigener Entwurf | Folge-PR |
@@ -463,6 +463,8 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W4-g-b | Folge-PR W4-g (2026-12-09): nur die sieben Server aus §5.3 mit Logger versorgen, oder die Klasse | (a) die sieben Stellen von Hand; (b) alle Stellen der Klasse plus Guard `script/loggercheck` (typgeprüft, Ausnahmen mit Grund, Liste schrumpft nur) | (b) | Messung (go/packages, alle Nicht-Test-Literale eines Structs mit `Logger *slog.Logger` ohne `Logger:`): 30 Literale, davon 21 echte Lücken über die sieben hinaus (ColorControl, WindowCovering, Thermostat über `DefaultThermostatConfig`, BDBI, UDP-Listener und FabricConfig im Controller, Test-Kits); ohne Guard kehrt die Lücke mit jedem neuen Server zurück. `LoadScenesState(data, persist)` → `(data, ScenesStateConfig)` als Bruch (0 Treffer in den vier Konsumenten) statt eines dritten Parameters: eine Form mit `NewScenesState` | gering: Guard löschen, Bruch zurück |
 | FU-race-a | Folge-PR statuscheck-Race (2026-12-09): wie die typprüfenden Guards mit dem `go/types`-Race (golang/go#81122) umgehen | (a) nur `t.Parallel` in statuscheck entfernen; (b) eigener serieller Lader (Syntax laden, `go/types` selbst in Topo-Reihenfolge); (c) unter `-race` überspringen, ohne `-race` laufen sie in `principles-check`/`archcheck`/`test`/`cover-check` | (c), für die ganze Klasse (statuscheck, loggercheck, zwei archcheck-Tests) | Messung: Race liegt innerhalb eines `packages.Load` (refine-Goroutinen), (a) beseitigt ihn nicht; (b) wäre ein zweiter Lader ohne Mehrwert, die Guards sind statische Analysen ohne eigene Nebenläufigkeit, die der Detektor prüfen könnte; `GOMAXPROCS` greift nicht, `cpuLimit` wird beim Paket-Init gesetzt (`go/packages/packages.go:1366`) | gering: Skip entfernen, sobald der Fix in der Toolchain ist |
 | FU-D6g-a | Test W2-D6g: Keystore des Tests | (a) Default-Keystore; (b) Host-Keystore `opaqueKeystore`, der `New` bei anhängigem Schlüssel für anderes Ziel ablehnt | (b) | der strenge Keystore macht das `RevertPending` vor `New` beobachtbar (ohne es scheitert der CSRRequest), wie chips Default-Keystore (`PS.cpp:205-209` laut `fact-pr-d-w5.md`) | gering |
+| FU-115-a | #115-Rest: öffentliches `ScenesState.ForgetFabric` ohne Rückgabe, `MatterDropFabric` gibt nil | (a) nur intern `forgetFabric` → `error`, öffentlich unverändert; (b) `ForgetFabric` gibt `error` (Bruch vor 1.0, ohne Alias) | (b) (Koordinator); dazu `ensureLoaded`/`store()` → `error`, Ursache in `MatterStart` an `errScenesNotLoaded` gewrappt, Dekodierfehler/abgelehnte Folgeänderung Warn, abgelehntes Kommando Error; Draht-Status unverändert | ein öffentlicher Weg, der Persistenz anstößt, meldet ihr Scheitern wie `contract.FabricScopedState` (`contract/fabric.go:35-37`); matter.js loggt Commit-Fehler, chip loggt die Fabric-Entfernung (`fact-pr-d-followup.md` §3) | gering: Signatur zurück, keine Konsumenten-Treffer |
+| FU-seal-a | Marker `store.secret_sealed:` über den Settings-Port schreib-/löschbar (Sicherheitspfad, Verschärfung) | (a) nur Doku; (b) Präfix reserviert, Marker geht nur mit seinem Wert, Übernahme als transaktionale `*Store`-Fähigkeit | (b): `checkSettingWrite` verweigert das Präfix (`errReservedSetting` „reserved for the store"), `DeleteSettings`/`DeleteSettingsWithPrefix` löschen den Marker mit dem Wert in derselben Transaktion und sparen ihn sonst aus, `store.SecretAdopter` / `Store.AdoptSecret` in einer Transaktion (schließt „not one transaction"); `AdoptSecretSetting` unreleased, CHANGELOG ergänzt | Empfehlung `fact-pr-d-followup.md` §2; drei Probe-Abläufe als Regressionstests, auf altem Code rot | gering: Präfix wieder freigeben; `AdoptSecret` intern machen |
 | W5-a | Code-Folgepunkte der Wellen (Store-Fehler-Stellen W4-i, closecheck-/assertcheck-Ausnahmen, Logger an 7 Server, #115-Rest, B8) | in D10 / Folge-PRs vor dem Release | Folge-PRs vor dem Release, Liste §5.3 | D10 hat nur Doku-Pfade (§2); die Store-Fehler-Stellen sind Sicherheitspfad und brauchen eigenen Fable-Read | gering |
 | W5-b | Wo der Keystore-Port architektonisch festgehalten wird | Amendment ADR 0029 (Plan) / neues ADR 0038 / nur by_design | neues ADR 0038 + Register-Zeile + `BD-chip-OperationalKeystore-Port`; 0029 bekommt nur das ICD-Schlüssel-Amendment | ADR 0029 ist der ICD-ADR (`fact-pr-d-w5.md` §8); ein neuer öffentlicher Port nach chip ist eine nicht-triviale Divergenz (CLAUDE.md Workflow 4) | ADR zurückziehen |
 | W5-c | CHANGELOG-Gliederung (D10a) | flach / `####` je Brief unter Changed, Entfernungen unter Removed | `####` je Brief | Stil von v0.36.0; apidiff wertet `####` nicht als Abschnitt | gering |
@@ -557,6 +559,9 @@ Zeilen am Branch `pr-d-d10a` (Basis e148bc3bc) nachgelesen; nur Liste, kein Code
   `cluster/core/scenes_management.go:277` (ScenesState; `endpoint/types.go:1030` reicht seinen Logger, dieser Pfad nicht).
 - **#115-Rest:** `cluster/core/scenes_management.go` — Lade-/Speicherfehler (ensureLoaded, store() nur bool),
   `MatterDropFabric` gibt nil (Zeilen laut `findings-status.md` #115, am Branch nicht einzeln nachgelesen **[U]**).
+  **Erledigt** (Branch `followup-statuscheck-d6g`, Entscheidung FU-115-a): `ensureLoaded`/`store()` geben `error`,
+  `MatterStart` wrappt die Ursache, `MatterDropFabric` und `ScenesState.ForgetFabric` geben sie zurück, Dekodierfehler
+  geloggt; Tests `scenes_management_errors_test.go` (`fact-pr-d-followup.md` §3).
 - **B8 / #138 Subscribe:** Priming und Reports materialisieren je Aufruf über `b.Dispatcher()`
   (`bridge/subscribe.go:404`, `:424`, `:445-446`); Read/Write/Invoke gehen über `requestDispatcher` →
   `TopologyDispatcher.ForRequest` (`bridge/receive.go:1080-1084`). `findings-status.md` #138 steht auf teilweise.
@@ -571,6 +576,9 @@ Zeilen am Branch `pr-d-d10a` (Basis e148bc3bc) nachgelesen; nur Liste, kein Code
   Settings-Port verweigert nur `store.seal_canary` (`store/settings.go:139`, `store/seal.go:817`), ein Host kann
   `store.Setting("store.secret_sealed:<name>")` schreiben oder löschen; dass das Löschen die einmalige Übernahme
   erneut öffnet, ist gefolgert, nicht getestet **[U]**.
+  **Erledigt** (Branch `followup-statuscheck-d6g`, Entscheidung FU-seal-a): per Probe bestätigt (`fact-pr-d-followup.md`
+  §2); Präfix reserviert, Marker geht nur mit seinem Wert, Übernahme transaktional (`Store.AdoptSecret`); Regressionstests
+  `store/secret_adopt_mark_test.go`, auf dem alten Code rot.
 - **Testüberschrift K6:** `bridge/bridge_hooks_test.go:159` nennt noch `AttachRootPartsListProvider` (Kommentar). **Erledigt** (Branch `followup-w4g-logger`): Überschrift „AttachRootClusters / the live PartsLists“.
 
 - **Flake-Kandidat** (D10b, einmal in `make ci`/race @327ae73d4): `script/statuscheck` `TestOneStatusType` — DATA RACE,
@@ -588,6 +596,10 @@ Zeilen am Branch `pr-d-d10a` (Basis e148bc3bc) nachgelesen; nur Liste, kein Code
   (UpdateNOC → AddNOC → AddNOC → UpdateNOC, dann UpdateNOC über das letzte Paar); Gegenprobe mit matter.js' „ein Paar je
   Kontext“ im Server rot. by_design-Zeile „no test of its own“ ersetzt.
 - **Zitat-Reste** (D10b ausgelassen): `general_commissioning.go:~775` ohne Pin-Etikett; `store/icd_cipher.go:26` `IcdManagementServer.ts:787-791` (Notiz `fact-pr-d-w5.md` §8: `:777-792`, icdKeys `:790-791`).
+  **Erledigt** (Branch `followup-statuscheck-d6g`): Texte nach `fact-pr-d-followup.md` §4 — Pins `at db91886c` /
+  `at 6170af84`, `FailSafeContext.cpp:112-120`, `:106-133` mit „ArmFailSafe starts … at :115"; der unbelegte Satz
+  „chip returns FAILSAFE_REQUIRED_ERROR via StatusCode" gestrichen, matter.js-Satz auf `MatterFlowError` →
+  BusyWithOtherAdmin (`GCS.ts:122-129`) beschränkt; `icd_cipher.go` `:788-792`.
 
 ## Pfadinventar PR D
 

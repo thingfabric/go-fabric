@@ -57,8 +57,8 @@ func TestScenesPendingRemovalsAreKeyed(t *testing.T) {
 		t.Errorf("pending after a group removal subsumed by a later fabric removal = %d, want 2", n)
 	}
 	fail.Store(false)
-	if !st.ready(context.Background()) {
-		t.Fatal("the table did not load")
+	if err := st.ready(context.Background()); err != nil {
+		t.Fatalf("the table did not load: %v", err)
 	}
 	var got []SceneEntry
 	if err := json.Unmarshal(saved, &got); err != nil {

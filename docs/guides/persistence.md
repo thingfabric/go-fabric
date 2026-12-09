@@ -237,9 +237,11 @@ host's own — and marks their rows (`sealed`, v10); the other values stay as
 they are ([sealing at rest](../security.md#sealing-at-rest)). The row is the
 truth on a read: a sealed row read or overwritten through a `store.Setting`
 is `store.ErrSettingKind`, and a `SecretSetting` whose row a sealed store
-finds in clear is `store.ErrUnseal`. `store.seal_canary` is reserved:
-the seal canary `NewSealed` writes; the Settings methods neither write nor
-delete it.
+finds in clear is `store.ErrUnseal`. `store.seal_canary` and every key
+that begins with `store.secret_sealed:` are reserved: the seal canary
+`NewSealed` writes and the marks of `store.AdoptSecretSetting`. The
+Settings methods neither write them nor delete them by name; a mark goes
+with its value, in the same transaction, when the value is deleted.
 
 | Key | Written by | Holds |
 | --- | --- | --- |
@@ -274,7 +276,7 @@ delete it.
 | `thermostat.suggestions.<key>`, `thermostat.overridden_suggestion.<key>` | `cluster/thermo` (`store.ThermostatSuggestionStore`) | a Thermostat endpoint's ThermostatSuggestions (the TLV of the list, hex) and the UniqueID of the entry a manual override holds (decimal, empty for none), written together, when the server is given `ThermostatConfig.SuggestionStore`; `<key>` is the endpoint key the host names, as for its `ThermostatPresetStore`. A start drops the stored entries that name no preset. Erased with the store |
 | `tls.certificates:<key>`, `tls.endpoints:<key>` | `cluster/tls` | the certificate tables of TlsCertificateManagement and the provisioned endpoints of TlsClientManagement, when the servers are given a `Store`; `<key>` is the server's `Key` |
 | `jointfabric.datastore:<key>` | `cluster/jointfabric` | the JointFabricDatastore server's record, when it is given a `Store`; `<key>` is the server's `Key`. It carries the joint fabric's group key sets; sealed under `store.NewSealed` |
-| `store.secret_sealed:<name>` | `store` | the mark `store.AdoptSecretSetting` keeps once the host secret `<name>` is sealed: from then on a clear row of `<name>` is refused, not adopted |
+| `store.secret_sealed:<name>` | `store` | the mark `store.AdoptSecretSetting` keeps once the host secret `<name>` is sealed: from then on a clear row of `<name>` is refused, not adopted. Reserved: no Settings write sets it, and it is deleted only with `<name>` |
 
 `<key>` is the endpoint's stable key in `String()` form, the same identity
 endpoint numbers are kept under. `Aggregator.Forget` deletes, in one
@@ -314,12 +316,16 @@ it in clear owes an upgrade step: a sealed store refuses the clear row
 through the `SecretSetting` (`store.ErrUnseal`). The owner reads the key
 through `store.AdoptSecretSetting`, which adopts the clear row once — it
 reads it through the `store.Setting` of the same name, writes it back
-sealed together with the mark `store.secret_sealed:<name>`, and logs the
-adoption — and marks a row it finds sealed. Once the mark stands, a clear
+sealed together with the mark `store.secret_sealed:<name>` in the same
+transaction, and logs the adoption — and marks a row it finds sealed. The
+adoption is the store's own (`store.SecretAdopter`, which `store.Store`
+has); over a store without it the key is read as it is. Once the mark stands, a clear
 row is `store.ErrUnseal` again and is not adopted: a value written into
 the file in clear later is refused, not taken. The mark bounds the
 adoption to once; it is no protection against a writer of the file, who
-can delete it as well as the seal canary. The reference daemon reads
+can delete it as well as the seal canary. Over the Settings port it goes
+only with its value: a factory reset that deletes `<name>` deletes the
+mark, and a delete of everything under `store.` leaves it. The reference daemon reads
 `tlssim.keys` and `jointfabricsim.key` this way
 (`examples/reference-bridge/tls.go`, `jointfabric.go`).
 

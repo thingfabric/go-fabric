@@ -118,8 +118,10 @@ func (s *Store) GetSetting(ctx context.Context, key SettingKey) (value string, o
 	return value, ok, nil
 }
 
-// errReservedSetting is a Settings write of the seal canary's key.
-var errReservedSetting = errors.New("store: the key is the store's seal canary (reserved)")
+// errReservedSetting is a Settings write of a key the store keeps for
+// itself: the seal canary's, or one with the sealed mark's prefix
+// (store.secret_sealed:, [AdoptSecretSetting]).
+var errReservedSetting = errors.New("store: the key is reserved for the store")
 
 // checkSettingKey refuses a nil key.
 func checkSettingKey(key SettingKey) error {
@@ -129,14 +131,15 @@ func checkSettingKey(key SettingKey) error {
 	return nil
 }
 
-// checkSettingWrite refuses a write of the seal canary's key, and a secret
+// checkSettingWrite refuses a write of a key reserved for the store — the
+// seal canary's and every sealed mark's (isReservedSetting) — and a secret
 // setting a Store without a sealer would write in clear into a sealed
 // database ([ErrNoSealer]).
 func (s *Store) checkSettingWrite(ctx context.Context, q sqlExecQuerier, key SettingKey) error {
 	if err := checkSettingKey(key); err != nil {
 		return err
 	}
-	if key.Name() == settingSealCanary {
+	if isReservedSetting(key.Name()) {
 		return errReservedSetting
 	}
 	if key.Secret() {
@@ -310,7 +313,10 @@ func (s *Store) createSetting(ctx context.Context, key SettingKey, value string)
 }
 
 // DeleteSettings implements [Settings]: every key is deleted in one
-// transaction, so a failure on any key keeps all of them.
+// transaction, so a failure on any key keeps all of them. A key's sealed
+// mark ([AdoptSecretSetting]) goes with it in the same transaction; a key
+// reserved for the store — the seal canary, a mark named directly — is
+// left as it is.
 func (s *Store) DeleteSettings(ctx context.Context, keys ...SettingKey) error {
 	if len(keys) == 0 {
 		return nil
@@ -326,7 +332,11 @@ func (s *Store) DeleteSettings(ctx context.Context, keys ...SettingKey) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, k := range keys {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key = ? AND key <> ?`, k.Name(), settingSealCanary); err != nil {
+		if isReservedSetting(k.Name()) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key IN (?, ?)`,
+			k.Name(), settingSecretSealedPrefix+k.Name()); err != nil {
 			return fmt.Errorf("store: delete settings: %q: %w", k.Name(), err)
 		}
 	}
@@ -336,20 +346,40 @@ func (s *Store) DeleteSettings(ctx context.Context, keys ...SettingKey) error {
 	return nil
 }
 
-// DeleteSettingsWithPrefix implements [Settings] in one statement: the
+// DeleteSettingsWithPrefix implements [Settings] in one transaction: the
 // keys from prefix up to, not including, prefix with its final "." raised
 // to "/" — exactly the keys that begin with prefix under the BINARY
-// collation the key column compares with.
+// collation the key column compares with — and the sealed marks of those
+// keys. The keys reserved for the store are left: the seal canary, and a
+// mark whose own name begins with prefix (one of "store.") unless its
+// value's does.
 func (s *Store) DeleteSettingsWithPrefix(ctx context.Context, prefix string) error {
 	if err := checkSettingsPrefix(prefix); err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM matter_settings WHERE key >= ? AND key < ? AND key <> ?`,
-		prefix, settingsPrefixEnd(prefix), settingSealCanary); err != nil {
+	end := settingsPrefixEnd(prefix)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: delete settings with prefix %q: begin tx: %w", prefix, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key >= ? AND key < ? AND key <> ? AND NOT (key >= ? AND key < ?)`,
+		prefix, end, settingSealCanary, settingSecretSealedPrefix, settingSecretSealedPrefixEnd); err != nil {
 		return fmt.Errorf("store: delete settings with prefix %q: %w", prefix, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM matter_settings WHERE key >= ? AND key < ?`,
+		settingSecretSealedPrefix+prefix, settingSecretSealedPrefix+end); err != nil {
+		return fmt.Errorf("store: delete settings with prefix %q: the sealed marks: %w", prefix, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: delete settings with prefix %q: commit: %w", prefix, err)
 	}
 	return nil
 }
+
+// settingSecretSealedPrefixEnd is the first key after every sealed mark:
+// the mark prefix with its final ":" raised to ";".
+const settingSecretSealedPrefixEnd = "store.secret_sealed;"
 
 // checkSettingsPrefix refuses a prefix [Settings.DeleteSettingsWithPrefix]
 // does not accept: one that does not end in ".", the empty one included.
