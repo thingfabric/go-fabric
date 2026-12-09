@@ -307,8 +307,10 @@ ci`) and by the vet job of `ci.yml`; `make race` runs them too.
   type-switch case on an anonymous interface finds a capability no named
   interface documents — the form a wrapper loses silently. Each is
   flagged per function, the error chain's `Unwrap` interfaces and
-  package-internal (unexported) methods excepted; today's ten probes are
-  exceptions that may only shrink. Whether the absence of a named
+  package-internal (unexported) methods excepted; the ten probes found
+  when the guard was built became a method of their port or a named
+  capability, and the exception list, which may only shrink, is empty.
+  Whether the absence of a named
   interface fails visibly is not syntax and stays with the gates.
 
 ## Amendment of 2026-12-09 — principle 7: the secret is a property of the value, and every nonvolatile attribute persists

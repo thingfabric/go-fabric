@@ -73,7 +73,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 		owed := []im.EventReport{{Path: im.ConcreteEventPath{
 			HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: switchCluster, Event: initialPress,
 		}, Number: 1}}
-		if left := b.authorizedEventReports(context.Background(), target, owed); len(left) != 0 {
+		if left := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, owed); len(left) != 0 {
 			t.Fatal("the event passes the subscriber's access check: the test filters nothing")
 		}
 		next = func(what string) im.ReportData {

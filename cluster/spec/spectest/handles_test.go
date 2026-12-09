@@ -16,6 +16,10 @@ type unhandled struct{ *fake }
 
 func (unhandled) Handles(datatype.CommandID) bool { return false }
 
+// UnimplementedMandatoryCommands completes
+// [specserver.CommandImplementationReporter]: no mandatory stub.
+func (unhandled) UnimplementedMandatoryCommands() []datatype.CommandID { return nil }
+
 // TestCheckServerReportsAnUnhandledCommand: an accepted command needs an
 // implementation (ValidatedElements.ts:341-343 at db91886c); CheckServer
 // says so where the server reports it.

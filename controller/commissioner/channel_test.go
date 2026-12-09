@@ -31,6 +31,7 @@ func (b *blackhole) Exchanges() *exchange.Manager    { return b.mgr }
 func (b *blackhole) Route() route.Route              { return route.BLE("test") }
 func (b *blackhole) Closed() <-chan struct{}         { return b.closed }
 func (b *blackhole) ClosedCause() error              { return errors.New("gone") }
+func (b *blackhole) PeripheralAddress() string       { return "" }
 func (b *blackhole) Close() error {
 	b.mu.Lock()
 	b.closes++

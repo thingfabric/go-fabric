@@ -117,6 +117,12 @@ type Channel interface {
 	ClosedCause() error
 	// Close closes the channel.
 	Close() error
+	// PeripheralAddress is the BLE address the peripheral was reached at
+	// (controller/ble.Channel), empty when the channel names none. The
+	// scanners forget a commissioned device by it
+	// (Commissioner.forgetCommissioned); a method of the channel, so a
+	// wrapper cannot drop it (review decision E21).
+	PeripheralAddress() string
 }
 
 // Options configures [Commissioner.Commission] — matter.js
@@ -807,8 +813,10 @@ func (c *Commissioner) forgetCommissioned(opts Options) {
 		return
 	}
 	var addresses []string
-	if ch, ok := opts.Channel.(interface{ PeripheralAddress() string }); ok {
-		addresses = append(addresses, ch.PeripheralAddress())
+	if opts.Channel != nil {
+		if a := opts.Channel.PeripheralAddress(); a != "" {
+			addresses = append(addresses, a)
+		}
 	}
 	var identity *discovery.CommissionedIdentity
 	if opts.DiscoveryData != nil {

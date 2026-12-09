@@ -55,13 +55,13 @@ func TestAuthorizedEventReports_FabricSensitiveDroppedCrossFabric(t *testing.T) 
 
 		// Owning fabric 1 (Administer) → kept.
 		owning := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111}}
-		if got := b.authorizedEventReports(context.Background(), owning, []im.EventReport{rec}); len(got) != 1 {
+		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), owning, []im.EventReport{rec}); len(got) != 1 {
 			t.Fatalf("owning fabric 1: want 1 event, got %d", len(got))
 		}
 
 		// Foreign fabric 2 (Administer, but not the owner) → dropped.
 		foreign := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, NodeID: 0x2222}}
-		if got := b.authorizedEventReports(context.Background(), foreign, []im.EventReport{rec}); len(got) != 0 {
+		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), foreign, []im.EventReport{rec}); len(got) != 0 {
 			t.Fatalf("foreign fabric 2 must not receive fabric 1's fabric-sensitive event: got %d", len(got))
 		}
 	})
@@ -80,7 +80,7 @@ func TestAuthorizedEventReports_NonAdministerDenied(t *testing.T) {
 		rec := acEntryChangedReport(1)
 
 		target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, NodeID: 0x1111}}
-		if got := b.authorizedEventReports(context.Background(), target, []im.EventReport{rec}); len(got) != 0 {
+		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, []im.EventReport{rec}); len(got) != 0 {
 			t.Fatalf("View-only subject must be denied AccessControl events: got %d", len(got))
 		}
 	})
@@ -100,15 +100,15 @@ func TestAuthorizedEventReports_PASEBypass(t *testing.T) {
 		rec := acEntryChangedReport(1)
 
 		target := subTarget{subject: contract.Subject{AuthMode: contract.AuthModeCASE}}
-		if got := b.authorizedEventReports(context.Background(), target, []im.EventReport{rec}); len(got) != 0 {
+		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, []im.EventReport{rec}); len(got) != 0 {
 			t.Fatalf("fabric 0 without PASE: want no event, got %d (review 2026-11 W2-sec-03)", len(got))
 		}
 		target.subject.AuthMode = contract.AuthModePASE
-		if got := b.authorizedEventReports(context.Background(), target, []im.EventReport{rec}); len(got) != 0 {
+		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, []im.EventReport{rec}); len(got) != 0 {
 			t.Fatalf("PASE before AddNOC: want no event of fabric 1, got %d", len(got))
 		}
 		target.subject.Fabric = 1
-		if got := b.authorizedEventReports(context.Background(), target, []im.EventReport{rec}); len(got) != 1 {
+		if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, []im.EventReport{rec}); len(got) != 1 {
 			t.Fatalf("PASE adopted onto fabric 1: want its own event, got %d", len(got))
 		}
 	})

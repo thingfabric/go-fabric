@@ -499,11 +499,8 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 	if r == nil || r.conn == nil {
 		return
 	}
-	if _, isTCP := r.conn.(*tcp.Conn); !isTCP {
-		return
-	}
-	c, ok := r.conn.(interface{ Close() error })
-	if !ok {
+	c, isTCP := r.conn.(*tcp.Conn)
+	if !isTCP {
 		return
 	}
 	b.logger.Info("matter.tcp.close_last_session", slog.String("conn", r.String()))

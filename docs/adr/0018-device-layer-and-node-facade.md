@@ -301,7 +301,9 @@ state change. matter.js references are at `db91886c`.
   is inferred from the state class
   (`BridgedDeviceBasicInformationServer.ts:129-132`), not a sentence of
   matter.js. The cluster servers of a request are materialised once per
-  request and do not outlive it (`endpoint.TopologyDispatcher.ForRequest`).
+  request and do not outlive it (`endpoint.TopologyDispatcher.ForRequest`);
+  a subscription's priming report and each of its later report passes
+  count as one request each.
 - **Only what the host states.** The server serves VendorName, VendorID,
   ProductName, ProductID, ProductLabel and SerialNumber only when the
   host states them. matter.js's bridged server backfills `uniqueId` alone

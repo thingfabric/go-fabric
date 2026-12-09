@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -289,7 +290,7 @@ func (s *assembledSubject) ServerClusterShape(clusterID datatype.ClusterID) (Clu
 	}
 	sh.FeatureMap = featureMapOf(srv)
 	sh.Events = srv.MatterDescribe().Events
-	if u, ok := srv.(interface{ UnimplementedMandatoryCommands() []datatype.CommandID }); ok {
+	if u, ok := srv.(specserver.CommandImplementationReporter); ok {
 		sh.UnimplementedCommands = u.UnimplementedMandatoryCommands()
 	}
 	return sh, true

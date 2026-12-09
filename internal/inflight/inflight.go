@@ -151,14 +151,22 @@ func (g *Group) Snapshot() map[string]int64 {
 	return maps.Clone(g.counts)
 }
 
+// Carrier is a clock that carries a group: the method [Of] reads, which a
+// component's own clock wrapper forwards to the clock it wraps
+// (device's deviceClock), or the work its components count is lost from
+// the group.
+type Carrier interface {
+	clock.Clock
+	InflightGroup() *Group
+}
+
 // carrier is a clock that carries a group.
 type carrier struct {
 	clock.Clock
 	g *Group
 }
 
-// InflightGroup is the group the clock carries: the method [Of] reads,
-// which a component's own clock wrapper forwards to the clock it wraps.
+// InflightGroup implements [Carrier]: the group the clock carries.
 func (c carrier) InflightGroup() *Group { return c.g }
 
 // WithGroup returns c carrying g: every component built with the returned
@@ -170,7 +178,7 @@ func WithGroup(c clock.Clock, g *Group) clock.Clock {
 
 // Of is the group c carries, nil when it carries none.
 func Of(c clock.Clock) *Group {
-	if cc, ok := c.(interface{ InflightGroup() *Group }); ok {
+	if cc, ok := c.(Carrier); ok {
 		return cc.InflightGroup()
 	}
 	return nil

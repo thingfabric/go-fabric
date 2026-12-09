@@ -400,8 +400,10 @@ func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.
 // §9.10.7.1) is dropped when its FabricIndex differs from the subscribing
 // fabric: path-ACL alone does not stop cross-fabric disclosure of such a
 // record. Closes the event half of the subscribe-path ACL bypass.
-func (b *Bridge) authorizedEventReports(ctx context.Context, target subTarget, events []im.EventReport) []im.EventReport {
-	auth := b.eventReadAuthorizer(b.Dispatcher(), target.subject)
+// dispatcher is the report pass's ([Bridge.requestDispatcher]), so the
+// events are judged at the same cluster servers as the pass's attributes.
+func (b *Bridge) authorizedEventReports(ctx context.Context, dispatcher im.Dispatcher, target subTarget, events []im.EventReport) []im.EventReport {
+	auth := b.eventReadAuthorizer(dispatcher, target.subject)
 	return im.AuthorizeEventReports(ctx, auth, events)
 }
 
@@ -421,7 +423,11 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	if !ok {
 		return
 	}
-	if dispatcher := b.Dispatcher(); dispatcher != nil && b.endIfSubjectReadsNothing(ctx, dispatcher, target, sub) {
+	// One report is one request: the subject check, the events' and the
+	// attributes' access verdicts and their data come from one
+	// materialisation per endpoint (review E17, finding 138).
+	dispatcher := b.requestDispatcher()
+	if dispatcher != nil && b.endIfSubjectReadsNothing(ctx, dispatcher, target, sub) {
 		return
 	}
 	// The attribute changes due in this report are this reporter's from
@@ -440,9 +446,9 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	report := im.ReportData{
 		HasSubscription: true,
 		SubscriptionID:  sub.ID,
-		EventReports:    b.authorizedEventReports(ctx, target, events),
+		EventReports:    b.authorizedEventReports(ctx, dispatcher, target, events),
 	}
-	if dispatcher := b.Dispatcher(); dispatcher != nil && len(paths) > 0 {
+	if dispatcher != nil && len(paths) > 0 {
 		report.Reports = b.subscriptionAttributeReports(ctx, dispatcher, target, sub, paths)
 	}
 	// A pass whose data is all filtered for this subscriber — the access
@@ -673,8 +679,12 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 
 // reportSubscription assembles + ships a ReportData for sub. Called
 // by the manager's engine tick.
+//
+// One report is one request: its subject check, access verdicts and data
+// come from one materialisation per endpoint ([Bridge.requestDispatcher],
+// review E17, finding 138).
 func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
-	dispatcher := b.Dispatcher()
+	dispatcher := b.requestDispatcher()
 	if dispatcher == nil || sub == nil {
 		return
 	}
@@ -1067,11 +1077,13 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		HasSubscription: true,
 		SubscriptionID:  sub.ID,
 	}
-	if dispatcher := b.Dispatcher(); dispatcher != nil && len(paths) > 0 {
+	// One flush report is one request (review E17, finding 138).
+	dispatcher := b.requestDispatcher()
+	if dispatcher != nil && len(paths) > 0 {
 		report.Reports = b.subscriptionAttributeReports(ctx, dispatcher, target, sub, paths)
 	}
 	if len(events) > 0 {
-		report.EventReports = b.authorizedEventReports(ctx, target, events)
+		report.EventReports = b.authorizedEventReports(ctx, dispatcher, target, events)
 	}
 	if len(report.Reports) == 0 && len(report.EventReports) == 0 {
 		return
@@ -2048,7 +2060,9 @@ func (b *Bridge) handleSubscribeRequest(
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
 ) error {
-	dispatcher := b.Dispatcher()
+	// The Subscribe request and its priming report are one request: one
+	// materialisation per endpoint (review E17, finding 138).
+	dispatcher := b.requestDispatcher()
 	if dispatcher == nil {
 		// Topology not assembled — drop with debug log; commissioner
 		// retries via MRP.

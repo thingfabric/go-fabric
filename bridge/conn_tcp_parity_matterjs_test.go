@@ -39,7 +39,10 @@ func (c *tcpSessionBindingChannel) Remote() net.Addr {
 	return &net.TCPAddr{IP: net.IPv6loopback, Port: 5540}
 }
 func (c *tcpSessionBindingChannel) Reliable() bool { return true }
-func (c *tcpSessionBindingChannel) String() string { return "tcp://" + c.name }
+
+// MaxMessageSize names no maximum: replies keep the UDP limits.
+func (*tcpSessionBindingChannel) MaxMessageSize() int { return 0 }
+func (c *tcpSessionBindingChannel) String() string    { return "tcp://" + c.name }
 func (c *tcpSessionBindingChannel) Close() error {
 	c.mu.Lock()
 	c.closed = true

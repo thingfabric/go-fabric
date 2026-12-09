@@ -84,8 +84,9 @@ func (p *paseAnswerer) Route() route.Route {
 	}
 	return route.FromUDPAddr(p.addr)
 }
-func (p *paseAnswerer) Closed() <-chan struct{} { return p.closed }
-func (p *paseAnswerer) ClosedCause() error      { return errors.New("gone") }
+func (p *paseAnswerer) Closed() <-chan struct{}   { return p.closed }
+func (p *paseAnswerer) ClosedCause() error        { return errors.New("gone") }
+func (p *paseAnswerer) PeripheralAddress() string { return "" }
 func (p *paseAnswerer) Close() error {
 	p.once.Do(func() { close(p.closed) })
 	return nil

@@ -37,3 +37,7 @@ func (c *Conn) Addr() *net.UDPAddr { return c.dst }
 
 // Reliable is false: a datagram may be lost, and MRP covers that.
 func (c *Conn) Reliable() bool { return false }
+
+// MaxMessageSize is [MaxDatagramSize], the largest datagram
+// [Listener.Send] accepts.
+func (c *Conn) MaxMessageSize() int { return MaxDatagramSize }

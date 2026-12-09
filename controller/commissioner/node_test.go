@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -473,4 +474,42 @@ func advertising(adv mdns.Advertiser) node.MDNS {
 		return nil
 	}
 	return node.MDNSAdvertiser{Advertiser: adv}
+}
+
+// addressedChannel is a channel that names the BLE address its peripheral
+// was reached at.
+type addressedChannel struct {
+	blackhole
+	address string
+}
+
+func (c *addressedChannel) PeripheralAddress() string { return c.address }
+
+// TestForgetCommissionedByPeripheralAddress (review decision E21): the
+// scanners forget a device reached over a channel by the address the
+// channel names — a method of [Channel], not a probe a wrapper loses — and
+// a channel that names none adds no address.
+func TestForgetCommissionedByPeripheralAddress(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		ch   Channel
+		want []string
+	}{
+		{"addressed", &addressedChannel{address: "AA:BB:CC:DD:EE:FF"}, []string{"AA:BB:CC:DD:EE:FF"}},
+		{"unaddressed", &blackhole{}, nil},
+		{"no channel", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rec := &forgetRecorder{}
+			c := &Commissioner{ctx: Context{Scanners: []CommissionedScanner{rec}}}
+			c.forgetCommissioned(Options{Channel: tc.ch})
+			rec.mu.Lock()
+			defer rec.mu.Unlock()
+			if len(rec.addrs) != 1 || !slices.Equal(rec.addrs[0], tc.want) {
+				t.Fatalf("forgot at %v, want one call at %v", rec.addrs, tc.want)
+			}
+		})
+	}
 }

@@ -65,6 +65,12 @@ func (f *fakeSetter) SetAttributes(patch specserver.Patch) error {
 	return nil
 }
 
+// MatterDescribe names no registered cluster: two reports of one set are
+// not measurable against a definition.
+func (f *fakeSetter) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{}
+}
+
 func (f *fakeSetter) OnAttributeChange(cb func(contract.Change)) func() {
 	f.mu.Lock()
 	defer f.mu.Unlock()

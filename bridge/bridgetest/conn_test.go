@@ -29,6 +29,9 @@ func (c *pipeConn) Send(b []byte) error {
 func (c *pipeConn) Remote() net.Addr { return &net.UnixAddr{Name: "test", Net: "unix"} }
 func (c *pipeConn) Reliable() bool   { return true }
 
+// MaxMessageSize names no maximum: replies keep the UDP limits.
+func (*pipeConn) MaxMessageSize() int { return 0 }
+
 func TestServeConn(t *testing.T) {
 	if _, err := bridgetest.ServeConn(nil, &pipeConn{}); !errors.Is(err, bridgetest.ErrNoBridge) {
 		t.Fatalf("nil bridge: %v", err)
