@@ -456,6 +456,7 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W4-f | Prinzip 5: Guard | ADR-0036-Regel „jedes `Close` nimmt ctx" / engere Regel | `script/closecheck`: wer Goroutinen startet, nimmt ctx in `Close`; 22 Ausnahmen „gemessen, nicht gelesen" als Ratsche | ADR-0036-Regel hält am Baum nicht (10 von 80) | Guard verschärfen |
 | W4-g | Prinzip 9 und E21 | Ratschen | `script/slogcheck` (6 begründete Ausnahmen; sieben Server bekommen `Logger`-Feld, additiv), `script/assertcheck` (anonyme Interfaces, 10 Ausnahmen „nicht gegen E21 gelesen") | ehrliche Marker statt geratener Gründe | — |
 | W4-h | Make-Target | je Guard / gemeinsam | `make principles-check` in `ci:` und im vet-Job von `ci.yml` | ein Schritt | gering |
+| W4-i | Fable-Read B1: `%w` lässt Host-`contract.StatusError` an fünf Sicherheitsstellen durch (ACL-Extension, UpdateNOC/UpdateFabricLabel, RemoveFabric, SignVIDVerificationRequest) | `%w` (Host-Status gewinnt) / FAILURE fest | FAILURE fest (`err.Error()` mit `%s`), Test; vier ältere durchlässige Stellen (`access_control.go:939`, `:1310`, `group_key_management.go:1429`, `:1470`) bleiben, Folgepunkt | frühere Entscheidung R2-P6-err-1027 (FAILURE bei Store-Fehler, wie chip) nicht still kippen | fünf Zeilen |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
