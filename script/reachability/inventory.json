@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11426,
-  "initializers": 392,
+  "entry_points": 11431,
+  "initializers": 393,
   "entry_packages": [
     ".",
     "bdx",
@@ -245,6 +245,7 @@
     "internal/netwatch",
     "internal/observe",
     "internal/paritytest",
+    "internal/portbind",
     "internal/reportchunk",
     "internal/serialqueue",
     "internal/serverlife",
@@ -315,9 +316,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27761,
-    "reachable": 21372,
-    "whitelisted": 6370,
+    "total_exported": 27767,
+    "reachable": 21373,
+    "whitelisted": 6375,
     "unreachable": 19
   },
   "by_package": [
@@ -5444,21 +5445,21 @@
       "identifier": "TestMRPRTTMeasuresFirstTryOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mrp_rtt_test.go",
-      "line": 22
+      "line": 24
     },
     {
       "package": "bridge",
       "identifier": "TestMRPRTTStatsEmptyWithoutPairing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mrp_rtt_test.go",
-      "line": 68
+      "line": 75
     },
     {
       "package": "bridge",
       "identifier": "TestMRPRTTWindowRollsAndSummarises",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mrp_rtt_test.go",
-      "line": 83
+      "line": 90
     },
     {
       "package": "bridge",
@@ -5697,6 +5698,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_report_routing_test.go",
       "line": 160
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestOpenTransportsGivesUpOnATakenPair",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tcp_listen_internal_test.go",
+      "line": 83
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestOpenTransportsKeepsAConfiguredPort",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tcp_listen_internal_test.go",
+      "line": 117
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestOpenTransportsRetriesATakenPair",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/tcp_listen_internal_test.go",
+      "line": 60
     },
     {
       "package": "bridge",
@@ -36364,6 +36386,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
       "line": 131
+    },
+    {
+      "package": "internal/portbind",
+      "identifier": "TestTakenOnARealBind",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/portbind/taken_unix_test.go",
+      "line": 40
+    },
+    {
+      "package": "internal/portbind",
+      "identifier": "TestTakenUnix",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/portbind/taken_unix_test.go",
+      "line": 19
     },
     {
       "package": "internal/reportchunk",

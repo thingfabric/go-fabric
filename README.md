@@ -127,7 +127,7 @@ programs and the module's own tests reach package internals (`bridgeseam`,
 `nodeseam`, `sealseam`, `sessionseam`, `surfaceseam`, `vocabseam`, `inflight`, `clockvar`; each in one of
 two forms, a resolver or a function variable its owner installs once,
 [ADR 0035](./docs/adr/0035-module-private-seams.md)); shared
-internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `specbase`, `serverlife`);
+internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `specbase`, `serverlife`, `portbind`);
 and test support (`paritytest`, `failsafetest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
 the controller's update manager and the seam to the value package it

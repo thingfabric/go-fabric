@@ -94,6 +94,34 @@ jobs:
       - name: go test (linux/386)
         run: make test-32bit
 
+  # The bridge's TCP listener, the port pair it binds and the fabrictest
+  # devices consumers start on Windows (#732): Go spells "address in use"
+  # differently there (internal/portbind), and Windows excludes TCP port
+  # ranges UDP does not share. go test directly, not a make target: the
+  # job needs no tool beyond Go, and the runner's default shell is
+  # PowerShell. The first step records the runner's excluded TCP ranges,
+  # so a bind refused with WSAEACCES can be read against them. Not yet a
+  # required check: it enters the branch protection after its first green
+  # run, as test (linux/386) did (script/requiredchecks, notRequired).
+  test-windows:
+    name: test (windows)
+    runs-on: windows-latest
+    steps:
+      - name: excluded TCP port ranges
+        continue-on-error: true
+        run: |
+          netsh int ipv6 show excludedportrange protocol=tcp
+          netsh int ipv4 show excludedportrange protocol=tcp
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go test (windows)
+        run: go test -count=1 ./transport/ ./internal/portbind/ ./transport/btp/... ./transport/message/... ./transport/mrp/... ./transport/route/... ./transport/tcp/... ./bridge/ ./fabrictest/...
+
   apidiff:
     name: apidiff
     runs-on: ubuntu-latest
