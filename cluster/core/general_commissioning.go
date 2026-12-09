@@ -772,26 +772,28 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	}
 	// ExpiryLengthSeconds is not bounded by FailSafeExpiryLengthSeconds: matter.js
 	// arms or extends with the value as sent
-	// (GeneralCommissioningServer.ts:90-95, :101-107) and chip arms it
-	// as given (GeneralCommissioningCluster.cpp:439-441 at 6170af84,
-	// FailSafeContext.cpp:112-119); both end the window at the cumulative
+	// (GeneralCommissioningServer.ts:90-95, :101-107 at db91886c) and chip
+	// arms it as given (GeneralCommissioningCluster.cpp:439-441 at
+	// 6170af84, FailSafeContext.cpp:112-120); both end the window at the cumulative
 	// limit's own timer, as the clamp below does. The ValueOutsideRange
 	// answer the server used to give is no reference's (review 2026-11
 	// W3-clusec-05).
 	// Cumulative-cap enforcement: once the total commissioning time across
 	// all re-arms exceeds MaxCumulativeFailsafeSeconds the bridge must
 	// refuse further arms. Mirrors chip src/app/FailSafeContext.cpp:106-133
-	// HandleMaxCumulativeFailSafeTimer — the cumulative timer starts on the
-	// first arm and runs independently; re-arms cannot reset it.
+	// at 6170af84 (ArmFailSafe starts HandleMaxCumulativeFailSafeTimer at
+	// :115 on the first arm only), so re-arms cannot reset it.
 	now := g.clock.Now()
 	if !g.failSafeCumulativeStarted {
 		g.failSafeCumulativeStarted = true
 		g.failSafeCumulativeDeadline = now.Add(time.Duration(g.cumulativeFailSafeMaxSec) * time.Second)
 	} else if now.After(g.failSafeCumulativeDeadline) {
 		// Cumulative cap exceeded: return BusyWithOtherAdmin per Matter §11.10.6.2.
-		// chip returns FAILSAFE_REQUIRED_ERROR via StatusCode; matter.js
-		// GeneralCommissioningServer.ts maps this to
-		// CommissioningErrorBusyWithOtherAdmin (4).
+		// matter.js has no path for an exceeded cumulative limit; it
+		// answers a MatterFlowError of the fail-safe with
+		// BusyWithOtherAdmin (GeneralCommissioningServer.ts:122-129 at
+		// db91886c; e.g. "FailSafe already expired.",
+		// packages/protocol/src/common/FailsafeTimer.ts:50).
 		return ArmFailSafeResponse{
 			ErrorCode: CommissioningErrorBusyWithOtherAdmin,
 			DebugText: fmt.Sprintf("cumulative fail-safe cap of %d s exceeded", g.cumulativeFailSafeMaxSec),

@@ -699,25 +699,33 @@ func (s *Site) pending() int {
 // (:603, withholdVirtualTime) — read in Go as "no datagram in the
 // network, no counted work on a host, no goroutine working" ([Site.Settle]).
 func (s *Site) Run(ctx context.Context, fn func(ctx context.Context) error) error {
+	_, err := s.run(ctx, fn)
+	return err
+}
+
+// run is [Site.Run], reporting as well whether fn finished: false when Run
+// gave up on it. runValue decides on that, not on what fn left behind — fn
+// sees its context end as Run returns and may finish right after.
+func (s *Site) run(ctx context.Context, fn func(ctx context.Context) error) (finished bool, err error) {
 	if s.fake == nil {
-		return fn(ctx)
+		return true, fn(ctx)
 	}
 	until := s.waitUntil(ctx)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	finished := make(chan struct{})
+	done := make(chan struct{})
 	var result error
 	go func() {
-		defer close(finished)
+		defer close(done)
 		result = fn(ctx)
 	}()
 	for {
-		if err := s.quiet(ctx, finished, until); err != nil {
-			return err
+		if err := s.quiet(ctx, done, until); err != nil {
+			return false, err
 		}
 		select {
-		case <-finished:
-			return result
+		case <-done:
+			return true, result
 		default:
 		}
 		if at, ok := s.fake.Next(); ok {
@@ -734,18 +742,17 @@ func (s *Site) Run(ctx context.Context, fn func(ctx context.Context) error) erro
 // finished, the result is T's zero value with Run's error.
 func runValue[T any](ctx context.Context, s *Site, fn func(ctx context.Context) (T, error)) (T, error) {
 	out := make(chan T, 1)
-	err := s.Run(ctx, func(ctx context.Context) error {
+	finished, err := s.run(ctx, func(ctx context.Context) error {
 		v, err := fn(ctx)
 		out <- v
 		return err
 	})
-	select {
-	case v := <-out:
-		return v, err
-	default:
+	if !finished {
+		// An abandoned fn may still send: out is buffered, nobody reads it.
 		var zero T
 		return zero, err
 	}
+	return <-out, err
 }
 
 // Eventually runs [Site.Run] until cond holds and returns an error naming

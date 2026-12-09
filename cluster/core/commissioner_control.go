@@ -246,13 +246,28 @@ func (c *CommissionerControl) SetEndpoint(endpoint datatype.EndpointNumber) {
 	c.Server.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 }
 
-// Close cancels a running approval or commissioning and waits for it.
-func (c *CommissionerControl) Close() {
+// Close cancels a running approval or commissioning and waits for it,
+// bounded by ctx. An approval ends at once: the [CommissioningApprover]
+// call is not waited for. A commissioning ends when the
+// [ReverseCommissioner]'s CommissionNode returns on its cancelled context;
+// when ctx ends first, Close returns ctx's error and the call still runs
+// (ADR 0026 principle 5). Idempotent: a later Close waits again.
+func (c *CommissionerControl) Close(ctx context.Context) error {
 	c.mu.Lock()
 	c.closed = true
 	c.mu.Unlock()
 	c.cancel()
-	c.wg.Wait()
+	idle := make(chan struct{})
+	go func() {
+		c.wg.Wait()
+		close(idle)
+	}()
+	select {
+	case <-idle:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("core: CommissionerControl: close: a commissioning still runs: %w", ctx.Err())
+	}
 }
 
 // caseSubject is CCC GetNodeId (:30-39): the CASE subject of the request,
@@ -333,20 +348,26 @@ func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
 		done <- decision{approved, err}
 	}()
 	status := commctrldef.StatusFailure
+	var d decision
 	select {
-	case d := <-done:
+	case d = <-done:
+	case <-ctx.Done():
+		status = commctrldef.StatusTimeout
+	}
+	// Close ends the approval without a result, whichever case the select
+	// took: an Approver that returns at once on the cancel makes both
+	// ready, and a decision that raced Close is not reported either.
+	if c.ctx.Err() != nil {
+		c.reset()
+		return
+	}
+	if status != commctrldef.StatusTimeout {
 		switch {
 		case d.err != nil:
 			c.log.Warn("matter.commissioner_control.approval_failed", slog.Uint64("request_id", request.RequestID), slog.Any("err", d.err))
 		case d.approved:
 			status = commctrldef.StatusSuccess
 		}
-	case <-ctx.Done():
-		if c.ctx.Err() != nil {
-			c.reset()
-			return
-		}
-		status = commctrldef.StatusTimeout
 	}
 	c.mu.Lock()
 	if status == commctrldef.StatusSuccess {

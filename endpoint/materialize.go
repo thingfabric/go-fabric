@@ -479,7 +479,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 		switch c := s.(type) {
 		case *mattercore.Groups:
 			c.SetScenes(state)
-		case interface{ SetScenes(onoff.Scenes) }:
+		case onoff.ScenesSetter:
 			// The OnOff server's scene paths (OnOffServer.ts:97-122,
 			// :159-184) reach the endpoint's ScenesManagement, as
 			// matter.js's agent.maybeGet(ScenesManagementServer) does.

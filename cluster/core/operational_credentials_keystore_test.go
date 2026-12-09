@@ -440,6 +440,71 @@ func TestOpcredsKeystore_HostKeystoreKeepsTheKey(t *testing.T) {
 	}
 }
 
+// pendingTarget is the target of the keystore's pending key, and whether
+// one is pending.
+func (k *opaqueKeystore) pendingTarget() (datatype.FabricIndex, bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.pending == nil {
+		return datatype.NoFabric, false
+	}
+	return k.pending.fabric, true
+}
+
+// TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair is W2-D6g: in one
+// fail-safe context a CSRRequest for the same target answers over the
+// pending pair, one for another target (UpdateNOC's accessing fabric,
+// AddNOC's NoFabric) reverts the pending key and draws a new pair bound to
+// the new target. The host keystore refuses New while a key for another
+// target is pending (connectedhomeip's default keystore does too,
+// PersistentStorageOperationalKeystore.cpp:205-209 at 6170af84), so the
+// requests succeed only because the server reverts first; the UpdateNOC
+// over the last pair activates it for the fabric. This module's own
+// behaviour, between matter.js's one pair per context and
+// connectedhomeip's Failure (by_design BD-chip-OperationalKeystore-Port).
+func TestOpcredsKeystore_CSRForAnotherTargetDrawsANewPair(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: memstore.New(), SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
+	commitForTest(t, oc)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	oc.ReplaceFailSafeForTest(armedFailSafe(idx))
+	oc.ClearPendingState()
+
+	csr := func(forUpdate bool, want datatype.FabricIndex) []byte {
+		t.Helper()
+		pub := issueCSRPendingPubKey(fabCtx, t, oc, forUpdate)
+		if got, ok := ks.pendingTarget(); !ok || got != want {
+			t.Fatalf("CSRRequest(IsForUpdateNOC=%v): pending key for %d (pending %v), want %d", forUpdate, got, ok, want)
+		}
+		return pub
+	}
+	update := csr(true, idx)
+	add := csr(false, datatype.NoFabric)
+	if bytes.Equal(add, update) {
+		t.Fatal("a CSRRequest for AddNOC answered over the pair drawn for UpdateNOC")
+	}
+	if again := csr(false, datatype.NoFabric); !bytes.Equal(again, add) {
+		t.Fatal("a repeated CSRRequest for the same target drew another pair")
+	}
+	back := csr(true, idx)
+	if bytes.Equal(back, add) || bytes.Equal(back, update) {
+		t.Fatal("a CSRRequest back to UpdateNOC answered over an earlier pair")
+	}
+	nocRaw := buildCoreSignedCertForPubKey(t, back, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+		t.Fatalf("UpdateNOC over the last pair = %+v, %v", resp, err)
+	}
+	if !signsWith(t, ks.Signer(idx), back) {
+		t.Fatal("the fabric does not sign with the pair of the last CSRRequest")
+	}
+}
+
 // refusingKeystore is a host keystore whose Commit fails while refuse is
 // set.
 type refusingKeystore struct {

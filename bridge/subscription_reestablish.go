@@ -244,7 +244,9 @@ func (e *chunkStatusError) Error() string {
 // records it again.
 func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscription.PeerSubscription, link peerLink) error {
 	m := b.subscriptionManagerLocked()
-	dispatcher := b.Dispatcher()
+	// The re-established subscription's priming report is one request
+	// (review E17, finding 138).
+	dispatcher := b.requestDispatcher()
 	if m == nil || dispatcher == nil {
 		return errors.New("bridge: no subscription manager or dispatcher")
 	}

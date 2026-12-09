@@ -41,35 +41,33 @@ const repoRoot = "../.."
 // skippedTop are the top-level directories the guard does not judge.
 var skippedTop = map[string]bool{"examples": true, "script": true, "notes": true, "docs": true}
 
-// unread is the reason of every entry the guard found when it was built:
-// the finding, not a judgment that the type is safe.
-const unread = "measured 2026-12-09 (PR D, D9): starts goroutines, Close takes no context; whether Close waits for them is not read here"
-
 // exceptions are the types, keyed "dir.Type", that start goroutines and
-// have a Close without a context, with the reason each may for now.
+// have a Close without a context, with the reason each may. Each reason
+// was read on 2026-12-09 (follow-up fu-closecheck) and names the
+// mechanism; one that says "not fixed" records a Close that does not wait
+// for every goroutine, kept until its fix is decided.
 var exceptions = map[string]string{
-	"binding.Manager":                      unread,
-	"ble/bluez.peripheral":                 unread,
-	"ble/esphome.Central":                  unread,
-	"ble/esphome/esphometest.Proxy":        unread,
-	"bridge/bridgetest.Commissioner":       unread,
-	"client/discovery.Service":             unread,
-	"client/exchange.Manager":              unread,
-	"client/interaction.Interaction":       unread,
-	"client/interaction.Subscription":      unread,
-	"cluster/core.CommissionerControl":     unread,
-	"cluster/core.Identify":                unread,
-	"controller/ble.Channel":               unread,
-	"controller/commissioner.Commissioner": unread,
-	"controller/dcl.CertificateStore":      unread,
-	"controller/internal/updates.Manager":  unread,
-	"controller/topology.Service":          unread,
-	"fabrictest.Controller":                unread,
-	"fabrictest.Site":                      unread,
-	"im/subscription.Manager":              unread,
-	"transport/tcp.Conn":                   unread,
-	"transport/tcp.Listener":               unread,
-	"transport/udp.Listener":               unread,
+	"binding.Manager":                      "waits for the worker, the Connect calls and the releases on wg (binding/manager.go:643); the Connects end on the life Close cancels (:635), the releases run p.Disconnect; a blocking OnEstablished/OnRemoved handler is the host's (documented: not to be called from a handler)",
+	"ble/bluez.peripheral":                 "waits for the dispatcher (<-p.dispatched, ble/bluez/peripheral_linux.go:328) and every readvertise/followAdapter (p.readvertising.Wait, :325); its bus calls run under peripheralTimeout; Close() error is the io.Closer a host asserts on the returned contract.GATTPeripheral",
+	"ble/esphome.Central":                  "cancels the life and waits for the discovery loop and every proxy run on wg (ble/esphome/central.go:278-279)",
+	"ble/esphome/esphometest.Proxy":        "test double: closes the listener and the clients and waits for accept, serve, advertise and the slot watchers on wg (ble/esphome/esphometest/esphometest.go:216)",
+	"bridge/bridgetest.Commissioner":       "test double: stops the serve and waits for it (<-c.served, bridge/bridgetest/commissioner.go:304); every inner close is bounded by closeTimeout (:285)",
+	"client/discovery.Service":             "waits for its resolution (client/discovery/service.go:289) and its AddressChanges streams, which end on the close (s.streams.Wait, :293); a Changes watcher and a connection attempt's settle (status.go:107, :240) belong to the caller's ctx and the cache's loop, which Names.Close ends",
+	"client/exchange.Manager":              "Close is Shutdown without a bound (client/exchange/manager.go:750-753); the bounded form is Shutdown(ctx) (:761); Close stays for the exchange.Channel port's Close() error (controller/ble/channel.go), which has no context",
+	"client/interaction.Interaction":       "waits for every exchange (c.inflight.Wait, client/interaction/interaction.go:245) but not for the sustained subscriptions' loops it closes (sustained.go:324), as matter.js, whose ClientInteraction.close awaits its interactions, not the sustained loops (ClientInteraction.ts:286-316, :297-299)",
+	"client/interaction.Subscription":      "Close signals and returns; a sustained subscription's end runs on a goroutine (client/interaction/subscriptions.go:490) that waits for its loop, then calls the request's Closed; Done (:393) is the wait. As matter.js, whose ClientSubscription.close returns without awaiting the end (ClientSubscription.ts:65-97, :81-87); waiting would deadlock a close from the loop's own goroutine (ActiveChanged, sustained.go:343-345) or from a Closed callback (subscriptions.go:483-486)",
+	"cluster/core.Identify":                "waits for the countdown's goroutine (endRun, cluster/core/identify.go:248); the stop it reports to the host runs on a goroutine it does not wait for, by design (:232-234) — MatterClose(ctx) (:293) is the lifecycle form",
+	"controller/ble.Channel":               "waits for its session's watcher (<-c.watched, controller/ble/channel.go:713), which ends with the channel's life, and a renegotiation in flight (:715), whose handshake runs under that life; Close() error is the exchange.Channel port",
+	"controller/commissioner.Commissioner": "starts no goroutine Close owns: establishOverChannel waits for its channel watcher (<-watched, controller/commissioner/commissioner.go:523), and the session watcher it leaves (:546-551) ends with the session it returned (s.Closing) or its channel",
+	"controller/dcl.CertificateStore":      "its only go statement is a fan-out joined within the call (controller/dcl/revocation.go:315); Close cancels the periodic update and awaits it (certstore.go:246-249)",
+	"controller/internal/updates.Manager":  "waits for the announcements, the timer work and the saves (controller/internal/updates/manager.go:648-649); the event delivery goroutine (observe.go:69) is not waited for by design — an observer may close the manager from its callback (:91-93)",
+	"controller/topology.Service":          "cancels the reads (life) and waits for every refresh, timer rebuild and read worker on work (controller/topology/service.go:664), the workers counted when they start (:516)",
+	"fabrictest.Controller":                "test harness: the close runs under Site.Run bounded by closeTimeout (fabrictest/controller.go:362, :370) and waits for the serve (<-st.served, :439)",
+	"fabrictest.Site":                      "test harness: runs every host's close in turn (fabrictest/site.go:272), each bounded by closeTimeout; Run's goroutine (:710) is Run's, which cancels fn's context when it gives up",
+	"im/subscription.Manager":              "Close(id) ends one subscription, not the manager (im/subscription/manager.go:536); the lifecycle is Start/Stop, and Stop waits for the run and the ticks on wg (:342)",
+	"transport/tcp.Conn":                   "Close only signals because a handler may close its own connection (transport/tcp/conn.go:284-287); the bounded wait is Wait(ctx) (:297), which the Listener runs for the connections it accepted; Close() error is the exchange.Channel port",
+	"transport/tcp.Listener":               "Close only signals because it runs on Serve's cancel and from handlers (transport/tcp/listener.go:405-410); the bounded wait is WaitIdle(ctx) (:411)",
+	"transport/udp.Listener":               "Close only shuts the socket (transport/udp/listener.go:415) and runs on Serve's cancel; the bounded wait for the dispatch goroutines is WaitIdle(ctx) (:359)",
 }
 
 // facts is what the walk finds about one named type.

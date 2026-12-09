@@ -295,6 +295,7 @@ var (
 	_ contract.EndpointReceiver        = (*Server)(nil)
 	_ contract.AttributeReportNotifier = (*Server)(nil)
 	_ contract.Lifecycle               = (*Server)(nil)
+	_ CommandImplementationReporter    = (*Server)(nil)
 )
 
 // New binds def to opts as [NewElements] does and returns a server holding
@@ -1196,6 +1197,22 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn CommandHandler) error {
 	s.handlers[cmdID] = fn
 	s.mu.Unlock()
 	return nil
+}
+
+// CommandImplementationReporter is the capability of a cluster server to
+// say which of its accepted commands it implements: [Server] has it, and
+// a server that wraps one forwards it. The device-type validator reads
+// UnimplementedMandatoryCommands (endpoint.ClusterShape's
+// UnimplementedCommands), spectest.CheckServer reads Handles. A server
+// without it is taken to implement every command it accepts — as a
+// hand-written server does — so a wrapper that drops it hides a mandatory
+// stub from the validator (review decision E21).
+type CommandImplementationReporter interface {
+	// Handles reports whether an accepted command has a handler.
+	Handles(cmdID datatype.CommandID) bool
+	// UnimplementedMandatoryCommands returns the mandatory request
+	// commands still without a handler.
+	UnimplementedMandatoryCommands() []datatype.CommandID
 }
 
 // Handles reports whether an accepted command has a handler.

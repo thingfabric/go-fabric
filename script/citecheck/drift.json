@@ -225,7 +225,7 @@
   },
   {
     "file": "bridge/conn.go",
-    "line": 748,
+    "line": 745,
     "citation": "NodeSession.ts:319-328",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -350,7 +350,7 @@
   },
   {
     "file": "bridge/subscribe.go",
-    "line": 2370,
+    "line": 2384,
     "citation": "packages/node/src/behavior/state/managed/Datasource.ts:776-796",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "onChange",
@@ -1353,7 +1353,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 718,
+    "line": 764,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",
@@ -2324,7 +2324,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 214,
+    "line": 220,
     "citation": "ControllerCommissioner.ts:740-746",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "CommissionResult",
@@ -2333,7 +2333,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 461,
+    "line": 467,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",

@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 11998 |
-| Go files citing | 1928 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3504 |
+| Citations | 12004 |
+| Go files citing | 1929 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3507 |
 | Resolved: unique suffix | 248 |
-| Resolved: unique basename | 8246 |
-| Checked at their own `at <sha>`, the pin | 2373 |
+| Resolved: unique basename | 8249 |
+| Checked at their own `at <sha>`, the pin | 2378 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3126 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 666 |
-| Drift-checked (the sentence names a name the file contains) | 5415 |
-| Hard-checked only | 6583 |
+| Drift-checked (the sentence names a name the file contains) | 5417 |
+| Hard-checked only | 6587 |
 | **Hard errors** | 0 |
 | **Drift** | 398 |
 
@@ -37,14 +37,14 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2763 |
+| A .ts file named without a line part | 2762 |
 | … whose sentence names another matter.js commit | 606 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 622 |
 | … checked at another matter.js commit | 313 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3214 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1891 |
-| … naming a commit that is no matter.js commit | 951 |
+| A bare line part after a .ts citation or after no file (not checked) | 3216 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1892 |
+| … naming a commit that is no matter.js commit | 953 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 5 |
 
 | chip commit | chip citations |

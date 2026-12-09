@@ -56,6 +56,16 @@ type Sink interface {
 	SetOnOff(ctx context.Context, on bool) error
 }
 
+// ScenesSetter is the capability of a server whose commands reach the
+// endpoint's ScenesManagement ([Scenes]): [Server], and the LevelControl
+// and ColorControl servers that share the port. The endpoint layer hands
+// it the endpoint's one when it mounts ScenesManagement; a wrapper of such
+// a server forwards it, or its commands silently leave the current scene
+// valid (review decision E21).
+type ScenesSetter interface {
+	SetScenes(sc Scenes)
+}
+
 // Scenes is the optional port to the endpoint's ScenesManagement: the
 // three operations matter.js's OnOffServer calls on
 // ScenesManagementServer, named after them. cluster/core's

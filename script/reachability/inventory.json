@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11393,
+  "entry_points": 11407,
   "initializers": 392,
   "entry_packages": [
     ".",
@@ -315,9 +315,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27726,
-    "reachable": 21359,
-    "whitelisted": 6348,
+    "total_exported": 27737,
+    "reachable": 21366,
+    "whitelisted": 6352,
     "unreachable": 19
   },
   "by_package": [
@@ -1510,7 +1510,7 @@
       "identifier": "TestBindSessionRouteNeverSwitchesTransport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 440
+      "line": 443
     },
     {
       "package": "bridge",
@@ -5024,7 +5024,7 @@
       "identifier": "TestHandshakeHoldNeedsAConnection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 602
+      "line": 605
     },
     {
       "package": "bridge",
@@ -6935,14 +6935,14 @@
       "identifier": "TestReboundSessionMovesItsConnectionCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 561
+      "line": 564
     },
     {
       "package": "bridge",
       "identifier": "TestReceiveOverReliableServesUnsecuredDropsGroup",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 413
+      "line": 416
     },
     {
       "package": "bridge",
@@ -7733,7 +7733,7 @@
       "identifier": "TestRouteHelpers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 514
+      "line": 517
     },
     {
       "package": "bridge",
@@ -8871,6 +8871,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestSubscriptionPassMaterialisesEachEndpointOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/subscribe_request_surface_test.go",
+      "line": 77
+    },
+    {
+      "package": "bridge",
       "identifier": "TestSubscriptionPeerOfAnUnsecuredFrameW2B2b",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_dispatch_w2b2b_test.go",
@@ -9105,28 +9112,28 @@
       "identifier": "TestTcpSessionBindingChannelTypeDetection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 250
+      "line": 253
     },
     {
       "package": "bridge",
       "identifier": "TestTcpSessionBindingConnectionDropEvictsSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 122
+      "line": 125
     },
     {
       "package": "bridge",
       "identifier": "TestTcpSessionBindingConnectionLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 212
+      "line": 215
     },
     {
       "package": "bridge",
       "identifier": "TestTcpSessionBindingManagerReaction",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 168
+      "line": 171
     },
     {
       "package": "bridge",
@@ -9434,7 +9441,7 @@
       "identifier": "TestUnsolicitedReportOverTCPHasNoMRP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 489
+      "line": 492
     },
     {
       "package": "bridge",
@@ -9770,7 +9777,7 @@
       "identifier": "TestDiffAddresses_RestartKeepsInterruptedRoundKnown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/service_test.go",
-      "line": 172
+      "line": 181
     },
     {
       "package": "client/discovery",
@@ -13393,6 +13400,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestCommissionerControlCloseBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/commissioner_control_test.go",
+      "line": 365
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestCommissionerControlDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
@@ -13417,7 +13431,7 @@
       "identifier": "TestCommissionerControlRandFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 361
+      "line": 399
     },
     {
       "package": "cluster/core",
@@ -13431,7 +13445,7 @@
       "identifier": "TestCommissioningApprovalRequestMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 377
+      "line": 415
     },
     {
       "package": "cluster/core",
@@ -25058,7 +25072,7 @@
       "identifier": "TestAcceptedFailedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 392
+      "line": 393
     },
     {
       "package": "controller/commissioner",
@@ -25170,7 +25184,7 @@
       "identifier": "TestCommissionForgetsTheDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 440
+      "line": 441
     },
     {
       "package": "controller/commissioner",
@@ -25191,21 +25205,21 @@
       "identifier": "TestCommissionOverChannelClosesItOnFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/channel_test.go",
-      "line": 44
+      "line": 45
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestCommissionTellsTheRaceItsDeviceAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/race_answer_test.go",
-      "line": 115
+      "line": 116
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestCommissionTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 227
+      "line": 228
     },
     {
       "package": "controller/commissioner",
@@ -25408,7 +25422,7 @@
       "identifier": "TestEstablishPASE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 361
+      "line": 362
     },
     {
       "package": "controller/commissioner",
@@ -25499,7 +25513,7 @@
       "identifier": "TestFinalizeCommissioning",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 303
+      "line": 304
     },
     {
       "package": "controller/commissioner",
@@ -25563,6 +25577,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
       "line": 287
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestForgetCommissionedByPeripheralAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/node_test.go",
+      "line": 492
     },
     {
       "package": "controller/commissioner",
@@ -25744,7 +25765,7 @@
       "identifier": "TestPaseBleChannelClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/pase_ble_channel_close_parity_matterjs_test.go",
-      "line": 176
+      "line": 178
     },
     {
       "package": "controller/commissioner",
@@ -25863,7 +25884,7 @@
       "identifier": "TestRejectedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 335
+      "line": 336
     },
     {
       "package": "controller/commissioner",
@@ -26780,7 +26801,7 @@
       "identifier": "TestManagerAdmissionFailsAnAppliedUpdateParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 206
+      "line": 231
     },
     {
       "package": "controller/internal/updates",
@@ -26822,7 +26843,7 @@
       "identifier": "TestManagerAttemptsUnderTheManagerLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 348
+      "line": 373
     },
     {
       "package": "controller/internal/updates",
@@ -26885,14 +26906,14 @@
       "identifier": "TestManagerConsentRemovalEndsTheApplyRightParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 163
+      "line": 188
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestManagerConsentRemovalKeepsAnApplyingUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 495
+      "line": 520
     },
     {
       "package": "controller/internal/updates",
@@ -26913,7 +26934,7 @@
       "identifier": "TestManagerDelegatesConsentOnlyWhenOnParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 516
+      "line": 541
     },
     {
       "package": "controller/internal/updates",
@@ -27032,7 +27053,7 @@
       "identifier": "TestManagerQueueRunWithAnUpdateInProgress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 390
+      "line": 415
     },
     {
       "package": "controller/internal/updates",
@@ -27046,7 +27067,7 @@
       "identifier": "TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 247
+      "line": 272
     },
     {
       "package": "controller/internal/updates",
@@ -27074,7 +27095,7 @@
       "identifier": "TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 437
+      "line": 462
     },
     {
       "package": "controller/internal/updates",
@@ -27095,7 +27116,7 @@
       "identifier": "TestManagerUpdateAppliedBranchesParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/provider_attempts_parity_matterjs_test.go",
-      "line": 291
+      "line": 316
     },
     {
       "package": "controller/internal/updates",
@@ -27613,14 +27634,21 @@
       "identifier": "TestServiceBorderRouters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 697
+      "line": 722
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 415
+      "line": 440
+    },
+    {
+      "package": "controller/topology",
+      "identifier": "TestServiceCloseWaitsForAReadPastTheDeadline",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/topology/service_internal_test.go",
+      "line": 358
     },
     {
       "package": "controller/topology",
@@ -27662,14 +27690,14 @@
       "identifier": "TestServiceObservers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 456
+      "line": 481
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceOverlappingRebuildsKeepTheNewerGraph",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 789
+      "line": 814
     },
     {
       "package": "controller/topology",
@@ -27683,14 +27711,14 @@
       "identifier": "TestServiceRefreshConcurrency",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 303
+      "line": 308
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshDeadline",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 331
+      "line": 336
     },
     {
       "package": "controller/topology",
@@ -27704,49 +27732,49 @@
       "identifier": "TestServiceRefreshShared",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 356
+      "line": 381
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSnapshotMovesTheGate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 741
+      "line": 766
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceChanged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 565
+      "line": 590
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 627
+      "line": 652
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceMerges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 544
+      "line": 569
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceNotRead",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 583
+      "line": 608
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceRemove",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 611
+      "line": 636
     },
     {
       "package": "controller/topology",
@@ -27760,7 +27788,7 @@
       "identifier": "TestWatchNodes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 481
+      "line": 506
     },
     {
       "package": "controller/topology",
@@ -41816,7 +41844,7 @@
       "identifier": "Eraser",
       "reason": "the method set store.Port embeds; node and controller call Erase through Port, so no call edge names the interface itself",
       "file": "store/port.go",
-      "line": 353
+      "line": 359
     },
     {
       "package": "store",

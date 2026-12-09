@@ -1706,9 +1706,10 @@ func (n *Node) stopLocked(ctx context.Context) error {
 	// client stack's close, which waits on its peers (see Start).
 	work := countWork(n.cfg.Clock, inflight.NodeStop)
 	defer work.pause()
+	var partsErr error
 	if !n.stopBegun {
 		n.stopBegun = true
-		n.stopParts(ctx, work)
+		partsErr = n.stopParts(ctx, work)
 	}
 	// A fail-safe rollback that began before the stop ends before the
 	// store goes (review II, R2-P2-stop-06); a ctx that ends first fails
@@ -1744,12 +1745,17 @@ func (n *Node) stopLocked(ctx context.Context) error {
 		return fmt.Errorf("node: bridge stop: %w", brErr)
 	}
 	n.closeOwnedDB()
+	if partsErr != nil {
+		return fmt.Errorf("node: %w: %w", ErrStopIncomplete, partsErr)
+	}
 	return nil
 }
 
 // stopParts is the part of Stop before the bridge's, run once; work is
-// stopLocked's count.
-func (n *Node) stopParts(ctx context.Context, work *countedWork) {
+// stopLocked's count. Its error is a wait ctx cut short: the
+// CommissionerControl server's commissioning still runs in the host's
+// ReverseCommissioner.
+func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// No keeper starts and no reopen opens the window from here on
 	// (keeperMu); a reopen in progress, which holds it, has its waits
 	// ended first (windowLife).
@@ -1806,13 +1812,15 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) {
 	if n.bdx != nil {
 		n.bdx.Close()
 	}
+	var incomplete error
 	if n.commissionerControl != nil {
-		n.commissionerControl.Close()
+		incomplete = n.commissionerControl.Close(ctx)
 	}
 	n.stopHealthProbe()
 	if srv := n.root.ICDManagement; srv != nil {
 		srv.Stop()
 	}
+	return incomplete
 }
 
 // countedWork is one unit of a node's work in hand on the in-flight group

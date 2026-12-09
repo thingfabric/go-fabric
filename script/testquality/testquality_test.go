@@ -121,6 +121,9 @@ var environmentSkips = map[string]int{
 	// tool-bound test outside its run.
 	"conformance/load_test.go:TestLoadSubscriptionFanout":                    1,
 	"endpoint/sqlitestore/allocation_test.go:TestFullTableIsExhausted":       1,
+	"script/archcheck/aliases_test.go:skipTypeCheckUnderRace":                1,
+	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":          1,
+	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":          1,
 	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles": 2,
 	"script/docscheck/notices_test.go:TestNoticesListEveryLinkedModule":      1,
 

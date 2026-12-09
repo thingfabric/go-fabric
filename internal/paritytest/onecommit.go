@@ -20,9 +20,12 @@ import (
 )
 
 // OneCommitSetter is a cluster server a host sets attributes of
-// (specserver.AttributeSetter) and that tells its change listeners of
-// them ([contract.AttributeChangeNotifier]).
+// (specserver.AttributeSetter), that tells its change listeners of them
+// ([contract.AttributeChangeNotifier]) and describes itself
+// ([contract.ClusterServer]'s MatterDescribe, which names the definition
+// the quieter attributes are read from).
 type OneCommitSetter interface {
+	MatterDescribe() contract.ClusterDescription
 	MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
 	SetAttributes(patch specserver.Patch) error
 	OnAttributeChange(cb func(change contract.Change)) (unsubscribe func())
@@ -66,7 +69,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 	for _, id := range ids {
 		before[id], _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	}
-	versioned, ownVersion := srv.(interface{ MatterDataVersion() datatype.DataVersion })
+	versioned, ownVersion := srv.(contract.ClusterDataVersion)
 	var v0 datatype.DataVersion
 	if ownVersion {
 		v0 = versioned.MatterDataVersion()
@@ -141,12 +144,7 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 	if len(reports) < 2 {
 		return
 	}
-	var def *spec.Cluster
-	if c, ok := srv.(interface {
-		MatterDescribe() contract.ClusterDescription
-	}); ok {
-		def = spec.Lookup(c.MatterDescribe().ID)
-	}
+	def := spec.Lookup(srv.MatterDescribe().ID)
 	if def == nil {
 		tb.Errorf("%s: %d reports for one SetAttributes (%v) and no registered definition to tell the quieter attributes: not measurable", name, len(reports), reports)
 		return

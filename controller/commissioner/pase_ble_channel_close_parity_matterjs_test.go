@@ -59,6 +59,7 @@ func (c *losingChannel) Exchanges() *exchange.Manager { return c.mgr }
 func (c *losingChannel) Route() route.Route           { return route.BLE("test") }
 func (c *losingChannel) Closed() <-chan struct{}      { return c.closed }
 func (c *losingChannel) ClosedCause() error           { return errBLEGone }
+func (c *losingChannel) PeripheralAddress() string    { return "" }
 func (c *losingChannel) Close() error {
 	c.closedAt.CompareAndSwap(0, time.Now().UnixNano())
 	c.closes.Add(1)
@@ -80,6 +81,7 @@ func (c *forwardingChannel) Exchanges() *exchange.Manager { return c.mgr }
 func (c *forwardingChannel) Route() route.Route           { return route.FromUDPAddr(c.peer) }
 func (c *forwardingChannel) Closed() <-chan struct{}      { return c.closed }
 func (c *forwardingChannel) ClosedCause() error           { return errBLEGone }
+func (c *forwardingChannel) PeripheralAddress() string    { return "" }
 func (c *forwardingChannel) loseLink()                    { c.closeOnce.Do(func() { close(c.closed) }) }
 
 func (c *forwardingChannel) Close() error {

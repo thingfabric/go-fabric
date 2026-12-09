@@ -526,11 +526,10 @@ func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) 
 	if !ok || r == nil || r.conn == nil || !r.conn.Reliable() {
 		return 0, false
 	}
-	m, ok := r.conn.(interface{ MaxMessageSize() int })
-	if !ok || m.MaxMessageSize() <= 0 {
+	channelMax := r.conn.MaxMessageSize()
+	if channelMax <= 0 {
 		return 0, false
 	}
-	channelMax := m.MaxMessageSize()
 	if connNetwork(r.conn) != "tcp" {
 		return channelMax, true
 	}

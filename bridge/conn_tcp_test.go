@@ -405,6 +405,9 @@ func (f *fakeConn) Send(msg []byte) error {
 func (f *fakeConn) Remote() net.Addr { return &net.TCPAddr{IP: net.IPv6loopback, Port: 40000} }
 func (f *fakeConn) Reliable() bool   { return true }
 
+// MaxMessageSize names no maximum: replies keep the UDP limits.
+func (*fakeConn) MaxMessageSize() int { return 0 }
+
 // TestReceiveOverReliableServesUnsecuredDropsGroup: an unsecured
 // (handshake) message over TCP reaches the dispatcher like one over UDP
 // (matter.js ExchangeManager.ts:242-265 creates the unsecured session from

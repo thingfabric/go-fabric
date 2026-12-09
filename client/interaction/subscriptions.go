@@ -393,12 +393,12 @@ func (s *Subscription) MaxInterval() time.Duration {
 func (s *Subscription) Done() <-chan struct{} { return s.done }
 
 // timeout is the liveness timeout: the maximum interval plus twice the
-// maximum peer response time (PeerSubscription.ts:38-40).
+// maximum peer response time (PeerSubscription.ts:43-45).
 func (s *Subscription) timeout() time.Duration {
 	return time.Duration(s.maxInterval)*time.Second + 2*s.maxPeerResponseTime
 }
 
-// timedOut closes a subscription past its deadline (PeerSubscription.ts:42-53).
+// timedOut closes a subscription past its deadline (PeerSubscription.ts:47-58).
 func (s *Subscription) timedOut() {
 	s.log.Info("matter.controller.interaction.subscription_timed_out",
 		slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
@@ -466,7 +466,7 @@ func (s *Subscription) isClosedNow() bool {
 // subscription's loop ended. The peer is told nothing
 // (ClientRequest.ts:60-61): it learns from the InvalidSubscription its
 // next report gets. Mirrors ClientSubscription.close
-// (ClientSubscription.ts:60-92). It is idempotent.
+// (ClientSubscription.ts:65-97). It is idempotent.
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.isClosed {
@@ -486,7 +486,7 @@ func (s *Subscription) Close() {
 		close(s.done)
 	}
 	if s.sustained != nil {
-		// A sustained subscription's worker ends first (:76-82).
+		// A sustained subscription's worker ends first (:81-87).
 		go func() {
 			<-s.sustained.finished
 			finish()

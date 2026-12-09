@@ -45,10 +45,6 @@ const repoRoot = "../.."
 // skippedTop are the top-level directories the guard does not judge.
 var skippedTop = map[string]bool{"examples": true, "script": true, "notes": true, "docs": true}
 
-// unread is the reason of every entry the guard found when it was built:
-// the finding, not a judgment that the probe fails visibly.
-const unread = "measured 2026-12-09 (PR D, D9): probes an anonymous interface; not read against E21 here"
-
 // exception is a function that probes anonymous interfaces: how often,
 // and why it may.
 type exception struct {
@@ -56,20 +52,12 @@ type exception struct {
 	reason string
 }
 
-// exceptions are today's probes outside the two idioms, keyed
-// "path: function". The list may only shrink.
-var exceptions = map[string]exception{
-	"bridge/conn.go: *Bridge.closeConnRoute":                                    {1, unread},
-	"bridge/reply.go: *Bridge.connMessageLimit":                                 {1, unread},
-	"bridge/session_descriptor.go: descriptorResolutionWired":                   {1, unread + " (finding #27)"},
-	"cluster/spec/spectest/spectest.go: checkServer":                            {1, unread},
-	"controller/commissioner/commissioner.go: *Commissioner.forgetCommissioned": {1, unread},
-	"endpoint/devicetype_validation.go: *assembledSubject.ServerClusterShape":   {1, unread},
-	"endpoint/materialize.go: mountScenes":                                      {1, unread},
-	"internal/inflight/inflight.go: Of":                                         {1, unread},
-	"internal/paritytest/onecommit.go: SetIsOneCommit":                          {1, unread},
-	"internal/paritytest/onecommit.go: checkReports":                            {1, unread},
-}
+// exceptions are the probes outside the two idioms that may stay, keyed
+// "path: function", with their count and the reason they may. The list
+// may only shrink. Empty since the follow-up to PR D §5.3: each of the ten
+// probes the guard found when it was built (2026-12-09, D9) became a named
+// capability or a method of its port.
+var exceptions = map[string]exception{}
 
 // sites are probes keyed "path: function", counted.
 type sites map[string]int
@@ -205,7 +193,9 @@ func TestNoHiddenCapability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if judged < 10 {
+	// The idiom probes (Unwrap, package-internal methods) the tree holds
+	// today are seven; fewer than five means the walk missed files.
+	if judged < 5 {
 		t.Fatalf("%d anonymous-interface probes judged: the walk broke", judged)
 	}
 	for _, v := range violations(found, exceptions) {

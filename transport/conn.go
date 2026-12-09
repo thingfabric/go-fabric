@@ -26,6 +26,15 @@ import "net"
 // acknowledgement sent. Mirrors matter.js
 // packages/protocol/src/session/Session.ts:355-356
 // (`usesMrp = supportsMRP && !channel?.isReliable`).
+//
+// MaxMessageSize is the largest Matter message — headers and MIC
+// included — one Send ships: matter.js's Channel.maxPayloadSize, a member
+// of every channel (packages/general/src/net/Channel.ts:25-26 at
+// db91886c), not a capability some carriers lack. The bridge bounds a
+// reply over a reliable connection by it, so a wrapper that dropped it
+// would silently fall back to the UDP chunk limits; as a method of the
+// interface a wrapper cannot (review decision E21). Zero or less names
+// no maximum of the carrier's own, and replies keep the UDP limits.
 type Conn interface {
 	// Send ships one complete Matter message (message header and
 	// payload). The transport adds whatever framing it needs.
@@ -34,4 +43,7 @@ type Conn interface {
 	Remote() net.Addr
 	// Reliable reports whether the carrier guarantees delivery.
 	Reliable() bool
+	// MaxMessageSize is the largest message Send accepts; zero or less
+	// names none.
+	MaxMessageSize() int
 }
