@@ -315,7 +315,10 @@ const citecheckDriftRatchet = 399
 // and GeneralCommissioning citations that still named db021da0 lifted to the pin
 // (fact-pr-d-w1, corrections a-h). 3144 after PR D wave 2: D5 and D6 lifted the
 // BridgedDeviceBasicInformation and FailsafeContext citations they touched to the pin.
-const citecheckOffPinRatchet = 3140
+// 3138 after the PR D wave 3 last fix round: GeneralDiagnosticsServer.ts in
+// cluster/core/general_diagnostics.go and Datasource.ts in node/nonvolatile.go lifted
+// to the pin (fact-pr-d-w3-read, Gegenlese Fix-Runde (a) and the margin notes).
+const citecheckOffPinRatchet = 3138
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

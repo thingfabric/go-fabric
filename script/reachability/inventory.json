@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11376,
+  "entry_points": 11378,
   "initializers": 387,
   "entry_packages": [
     ".",
@@ -310,9 +310,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27725,
+    "total_exported": 27726,
     "reachable": 21361,
-    "whitelisted": 6345,
+    "whitelisted": 6346,
     "unreachable": 19
   },
   "by_package": [
@@ -38179,6 +38179,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/heap_sample_internal_test.go",
       "line": 16
+    },
+    {
+      "package": "node",
+      "identifier": "TestKeptElsewhereNamesNonVolatileAttributes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/nonvolatile_keptelsewhere_internal_test.go",
+      "line": 22
     },
     {
       "package": "node",
