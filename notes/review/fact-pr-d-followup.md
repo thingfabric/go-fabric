@@ -233,3 +233,99 @@ gewöhnliche Divergenz, `BD-Matter-…`):
 
 Die Apple-Home-Begründung ist die Aussage des Code-Kommentars, hier nicht nachgemessen **[U]**; der Wert von
 `MATTER_MESSAGE_OVERHEAD` wurde nicht gelesen **[U]**.
+
+## Nachtrag 3 (Sicherheitsread Marker)
+
+Gelesen 2026-12-09 an go-fabric `e3c48f1a1` (`git diff 10eabfc91 e3c48f1a1 -- store/ docs/guides/persistence.md
+CHANGELOG.md script/docscheck/`), gegen die Empfehlung in §2. Ohne Codeänderung; die Probe lief in einem
+weggeworfenen Worktree am selben Commit (`go test ./store/`, WAL wie `store/testhelper_test.go:39`). „Gemessen" =
+gelesen oder ausgeführt, „gefolgert" = Einordnung.
+
+**Urteil: Freigabe für die Sicherheitseigenschaft (Reservierung, Löschen, eine Transaktion) — kein Befund hoch.
+Ein Befund mittel (Verfügbarkeit, fail-closed), vier niedrig.**
+
+### Zu den sechs Fragen
+
+1. **Reservierung — hält.** Gemessen: `SetSetting`, `SetSettings` und die Übernahme selbst gehen alle durch
+   `writeSetting` → `checkSettingWrite` → `isReservedSetting` (`store/settings.go:163-164`, `:138-144`,
+   `store/secret_adopt.go:25-27`), `CreateSetting` ruft `checkSettingWrite` direkt (`settings.go:284`); die Art des
+   Schlüssels spielt keine Rolle (ausgeführt: `SetSetting(SecretSetting("store.secret_sealed:zz"))` → „reserved").
+   `NewSealed` liefert denselben Typ `*Store` mit Sealer (`store/seal.go:167-176`), kein Wrapper, also dieselben
+   Pfade. Übrige Schreiber auf `matter_settings` (`grep`, ohne Tests): `doorlock.go:355`, `icd_cipher.go:57`,
+   `schema.go:267`, `seal.go:496` (Canary), `seal.go:1110` (nur `isLegacySecretSetting`), `resealTable` (nur
+   `sealed = 1`), `Erase` — keiner schreibt oder löscht eine Marke ohne ihren Wert, außer `Erase` (alles).
+   Die einzigen Marken-Schreiber sind `secret_adopt.go:125` und `:142`, beide in der Transaktion von `AdoptSecret`.
+2. **Löschen — hält.** Gemessen: `DeleteSettings` überspringt reservierte Namen und löscht Wert + Marke in einer
+   Anweisung derselben Transaktion (`settings.go:334-341`); `DeleteSettingsWithPrefix` ist eine Transaktion, spart
+   Canary und den ganzen Markenbereich aus und löscht dann genau die Marken der Namen unter dem Präfix
+   (`settings.go:366-372`). Ausgeführt: nach `DeleteSettingsWithPrefix("store.")` stehen Canary und die Marke von
+   `host.signing_key`; der Canary-Fall ist auch im Bestand gepinnt (`store/seal_canary_test.go:122-130`).
+3. **Eine Transaktion — ja; Verschränkung beschädigt nichts, schlägt aber fehl (Befund M1).** Lesen der Zeile,
+   Lesen der Marke, versiegeltes Schreiben und Marke liegen in einer `sql.Tx` (`secret_adopt.go:98-148`).
+   Fallback ohne Fähigkeit ist `GetSetting` (`secret_adopt.go:68-71`): ein fremder versiegelnder Store oder ein
+   Wrapper um `*Store` liefert für die Klarzeile weiter seinen Fehler (`ErrUnseal` bei `*Store`), übernimmt
+   nichts und setzt keine Marke — fail-closed, **kein Loch**, aber ein stiller Funktionsverlust (Befund N3).
+   memstore: unverändert, keine Marke (`store/secret_adopt_test.go:114-129`).
+4. **Vorbehalt „Werksreset" — akzeptabel, kein Downgrade-Pfad.** Ausgeführt: `DeleteSettings(hostSecret)` →
+   `SetSetting(Setting(name), "clear")` = nil → `AdoptSecretSetting` = `"clear", true, nil`. Gefolgert: wer den
+   Port mit Sealer hält, kann denselben Wert direkt versiegelt setzen (kein Rechtegewinn); der Dateischreiber
+   allein kann kein `DeleteSettings` auslösen und könnte die Marke ohnehin selbst löschen (dokumentiert,
+   `secret_adopt.go:62-65`). Nach dem Löschen des Werts ist der Zustand der einer frischen Datenbank, deren erste
+   Übernahme auch unauthentisiert ist — die Marke begrenzt auf „einmal je Lebenszeit des Werts", nicht mehr. Der
+   in §2 gemeldete Schaden (versehentliches Löschen *nur* der Marke bei stehendem Wert) ist geschlossen. Eine
+   Grabstein-Marke wäre strenger, bräche aber Reset → alte Version → neue Version; nicht empfohlen. Bedingung:
+   der Satz steht in der Doku (`docs/guides/persistence.md:326-328`, steht) und wird als Test gepinnt (Befund N2).
+5. **Tests — pinnen Probe 1 und 2 und die neue Löschsemantik;** zwei Lücken, Befund N2.
+6. **CHANGELOG / Doku — zutreffend** (`CHANGELOG.md:18`, `:89`; `persistence.md:240-244`, `:279`, `:317-328`;
+   `store/port.go:265-269`). Kleinigkeiten in Befund N3/N4. `AdoptSecretSetting` ist unreleased (kein Tag enthält
+   es; `CHANGELOG.md:18` unter `[Unreleased]`), und keiner der vier Konsumenten nennt `AdoptSecretSetting`,
+   `secret_sealed` oder `SecretAdopter` (`grep` über `*.go`: openccu-loom `62595cf9`, go-ha2fabric `67e3fc0`,
+   go-fabric-ui `316c50c`, go-fabric-server `0a18d37`, je 0 Treffer) — das **[U]** aus §2 ist damit erledigt.
+
+### Befunde
+
+- **M1 (mittel, Verfügbarkeit; fail-closed) — `AdoptSecret` liest vor dem Schreiben in einer deferred-Transaktion
+  und scheitert unter Gleichzeitigkeit mit `SQLITE_BUSY`.** `store/secret_adopt.go:98-142`: `BeginTx`, zwei
+  `SELECT` (`:105`, `:114`), dann erst der Schreiber (`:125` bzw. `:139`/`:142`). Genau das Muster, das
+  `createSetting` mit einem vorangestellten Schreiber vermeidet und begründet (`store/settings.go:276-283`).
+  Ausgeführt: 30 Runden, je 4 gleichzeitige `AdoptSecretSetting` auf eine Klarzeile + 4 `SetSetting` eines anderen
+  Schlüssels über einen `*Store` → 28 Fehlschläge, die drei protokollierten alle `store: adopt "host.signing_key":
+  database is locked (5) (SQLITE_BUSY)` bzw. `(517)`; in jeder Runde war die Zeile danach versiegelt und der Wert
+  korrekt — die Isolation hält, ein Verlierer bekommt aber sofort einen Fehler statt zu warten (`busy_timeout`
+  greift beim Lock-Upgrade nicht). Betroffen sind nur die schreibenden Pfade (erste Übernahme, erste Marke), also
+  der erste Start nach dem Upgrade; ein Host liest den Fehler als „Schlüssel nicht lesbar" (Referenz-Daemon:
+  `examples/reference-bridge/tls.go:79`, `jointfabric.go:139`). Ob der Referenz-Daemon dort tatsächlich
+  gleichzeitig schreibt, ist nicht gemessen **[U]**.
+  **Fix:** in `AdoptSecret` direkt nach `BeginTx` der No-op-Schreiber von `createSetting`
+  (`UPDATE matter_settings SET value = value WHERE key = ?`, `key.Name()`), mit Verweis auf dessen Kommentar; dazu
+  ein Test „N gleichzeitige `AdoptSecretSetting` + fremde Schreiber: kein Fehler, genau ein `adopted`".
+- **N1 (niedrig) — `AdoptSecret` nimmt reservierte Namen an.** `store/secret_adopt.go:95` prüft nur `nil`.
+  Ausgeführt: `AdoptSecret(SecretSetting("store.seal_canary"))` = Canary-Klartext (öffentliche Konstante,
+  `seal.go:458`), `true`, nil, und hinterlässt die Zeile `store.secret_sealed:store.seal_canary`;
+  `AdoptSecret(SecretSetting("store.secret_sealed:host.signing_key"))` wird erst in `writeSetting` verweigert
+  („reserved"). Kein Schaden gemessen (der Canary wird nicht umgeschrieben), aber der Store schreibt eine Zeile für
+  einen reservierten Namen. **Fix:** nach `checkSettingKey` `if isReservedSetting(key.Name()) { return …,
+  errReservedSetting }`; ein Testfall dazu.
+- **N2 (niedrig) — Testlücken in `store/secret_adopt_mark_test.go`.** (a) `:125-127`: der Kommentar sagt „stays
+  through both deletes", geprüft wird `db2`, das nur `DeleteSettingsWithPrefix("host.")` sah; das `store.`-Löschen
+  (`:102`) lief auf dem ersten Store, dessen `db` verworfen wird (`:101`). Fix: `db` behalten und den Canary nach
+  `:102` prüfen, oder den Kommentar auf `seal_canary_test.go:122-130` verweisen. (b) Der Vorbehalt aus Frage 4
+  (Wert löschen → Klar-Write → Übernahme gelingt, Marke steht wieder) ist nicht gepinnt; als gewollte Semantik
+  gehört er in `TestSealedMarkGoesOnlyWithItsValue`. (c) `:53-60` prüft nur `err != nil`; `SetSetting` mit
+  `SecretSetting`-Art der Marke fehlt (ausgeführt: verweigert). (d) „eine Transaktion" ist durch keinen Test
+  gehalten — der Test aus M1 deckt es.
+- **N3 (niedrig, Doku) — der Fallback ist enger als früher, und das steht nur indirekt da.** Vorher übernahm
+  `AdoptSecretSetting` über jeden `Settings`; jetzt nur über einen `SecretAdopter`. Ein Host, der `*Store` in einen
+  eigenen `Settings`-Wrapper steckt, verliert die Übernahme ohne Hinweis (Klarzeile bleibt `ErrUnseal`).
+  `CHANGELOG.md:18` und `persistence.md:321-322` nennen nur memstore. **Fix:** je ein Satz: „ein Wrapper um
+  `store.Store` reicht `AdoptSecret` durch, sonst wird nicht übernommen (die Klarzeile bleibt `ErrUnseal`)". Ob
+  einer der vier Konsumenten den Store wrappt, ist nicht geprüft **[U]** (keiner ruft die Funktion auf, s. o.).
+- **N4 (niedrig, Kommentar) — `store/secret_adopt.go:57-60`:** der Satz „A st without the capability — a store
+  that seals nothing (…) reads the value as it is and sets no mark, so … — is read with GetSetting" ist
+  grammatisch verschränkt und liest sich, als sei jeder Store ohne Fähigkeit einer, der nichts versiegelt. Fix:
+  zwei Sätze — „A st without the capability is read with GetSetting: nothing is adopted and no mark is set. A
+  store that seals nothing (store/memstore) has no clear row to refuse, so turning a sealer on later still finds
+  the one adoption." (`store.New` hat die Fähigkeit und gehört dort nicht in die Klammer; es markiert nichts,
+  `secret_adopt.go:92-93`.)
+
+chip/matter.js: kein Gegenstück gelesen; keines zu zitieren.
