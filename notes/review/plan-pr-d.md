@@ -464,6 +464,8 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W5-c | CHANGELOG-Gliederung (D10a) | flach / `####` je Brief unter Changed, Entfernungen unter Removed | `####` je Brief | Stil von v0.36.0; apidiff wertet `####` nicht als Abschnitt | gering |
 | W5-d | Fixture-Lauf vor dem Doku-Abschluss | danach / parallel | parallel — **Owner 2026-12-09 (Wizard)**: Branch gepusht, `chiptool.yml` `update_fixtures=true` Run 48283669954 @98b22dcfe | D10 bewegt die Fläche nicht | — |
 | W5-e | PR + Host-Issues | — | **Owner 2026-12-09 (Wizard)**: Entwurfs-PR und Host-Issues nach grünen Guards und Fable-Read | — | — |
+| W5-f | Status des matter.js-Testfalls `ConfigurationVersionTest.ts` im testparity-Register (D10b) | `partial` / `ported` | `ported` (`register.json:3598`, Ratsche 185/1003) | letzter fehlender Fall portiert; `partial` ohne missing lehnt das Register ab | gering |
+| W5-g | Ort der ADR-Amendments 2026-12-09 (D10a/D10b) | am Satz / am Dateiende | eigener Abschnitt am Dateiende; 0018 trägt zwei (K8, Entscheidung 4) | Form der Amendments vom 2026-12-07 | gering |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
@@ -558,6 +560,12 @@ Zeilen am Branch `pr-d-d10a` (Basis e148bc3bc) nachgelesen; nur Liste, kein Code
   `store.Setting("store.secret_sealed:<name>")` schreiben oder löschen; dass das Löschen die einmalige Übernahme
   erneut öffnet, ist gefolgert, nicht getestet **[U]**.
 - **Testüberschrift K6:** `bridge/bridge_hooks_test.go:159` nennt noch `AttachRootPartsListProvider` (Kommentar).
+
+- **Flake-Kandidat** (D10b, einmal in `make ci`/race @327ae73d4): `script/statuscheck` `TestOneStatusType` — DATA RACE,
+  beide Stacks in `go/types` bzw. im Package-Loader von `golang.org/x/tools` (errgroup); `-race -count=3` danach grün.
+  Ob der Guard Typinformation über Goroutinen teilt, ist nicht gelesen [U].
+- **Test-Lücke W2-D6g** (D10b): kein Test für „CSRRequest mit anderem Ziel zieht ein neues Paar"; `BD-chip-OperationalKeystore-Port` sagt das.
+- **Zitat-Reste** (D10b ausgelassen): `general_commissioning.go:~775` ohne Pin-Etikett; `store/icd_cipher.go:26` `IcdManagementServer.ts:787-791` (Notiz `fact-pr-d-w5.md` §8: `:777-792`, icdKeys `:790-791`).
 
 ## Pfadinventar PR D
 
