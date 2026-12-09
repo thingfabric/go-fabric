@@ -39,7 +39,8 @@ func configVersionDevice(t *testing.T, keys ...string) *fabrictest.Device {
 	eps := make([]node.Endpoint, 0, len(keys))
 	for _, k := range keys {
 		l, err := device.NewOnOffLight(context.Background(), device.Options{
-			StableKey: endpoint.StringKey(k), Name: k})
+			StableKey: endpoint.StringKey(k), Name: k,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
