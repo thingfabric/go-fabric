@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"slices"
 	"sync"
 
@@ -740,7 +741,7 @@ func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion() (uint32, 
 		return 0, ErrConfigurationVersionNotEnabled
 	}
 	next := b.configVersion + 1
-	if b.configVersion >= 0xFFFFFFFF {
+	if b.configVersion == math.MaxUint32 {
 		next = 1
 	}
 	b.configVersion = next

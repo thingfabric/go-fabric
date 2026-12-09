@@ -28138,17 +28138,17 @@
     },
     {
       "package": "device",
-      "identifier": "DeviceKey",
-      "reason": "auto-whitelist:pattern=type-alias",
-      "file": "device/options.go",
-      "line": 92
-    },
-    {
-      "package": "device",
       "identifier": "InitialFor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/export_test.go",
       "line": 8
+    },
+    {
+      "package": "device",
+      "identifier": "Key",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "device/options.go",
+      "line": 93
     },
     {
       "package": "device",
@@ -28169,7 +28169,7 @@
       "identifier": "StringKey",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "device/options.go",
-      "line": 100
+      "line": 101
     },
     {
       "package": "device",

@@ -784,13 +784,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		return err
 	}
 
-	dispatcher := b.Dispatcher()
-	// One request, one materialisation per endpoint: the ACL verdict, the
-	// privilege checks and the answer come from the same cluster servers,
-	// and none outlives the request (review E17, finding 138).
-	if td, ok := dispatcher.(*endpoint.TopologyDispatcher); ok {
-		dispatcher = td.ForRequest()
-	}
+	dispatcher := b.requestDispatcher()
 	if dispatcher == nil {
 		b.logger.Debug("matter.rx.im.no_dispatcher",
 			slog.String("src", srcString(src)),
@@ -1076,6 +1070,19 @@ func srcString(src net.Addr) string {
 type ConfigurationVersions struct {
 	Node    uint32
 	Bridged map[datatype.EndpointNumber]uint32
+}
+
+// requestDispatcher is the dispatcher of one request: one materialisation
+// per endpoint, so the ACL verdict, the privilege checks and the answer come
+// from the same cluster servers, and none outlives the request (review E17,
+// finding 138; endpoint.TopologyDispatcher.ForRequest). nil when the bridge
+// has no dispatcher.
+func (b *Bridge) requestDispatcher() im.Dispatcher {
+	dispatcher := b.Dispatcher()
+	if td, ok := dispatcher.(*endpoint.TopologyDispatcher); ok {
+		return td.ForRequest()
+	}
+	return dispatcher
 }
 
 // ErrUnknownDevice is the refusal of a ConfigurationVersion raise whose

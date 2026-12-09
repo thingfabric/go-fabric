@@ -327,7 +327,7 @@ promptly ([Host ports](../guides/ports.md), `IdentifyHandler`).
 - `Name` becomes the bridged device's NodeLabel. `Vendor` is its
   manufacturer.
 - `DeviceKey` groups the endpoints of one physical device
-  (`device.DeviceKeyOf(v)` from any comparable value of yours); it is
+  (`device.KeyOf(v)` from any comparable value of yours); it is
   compared, never rendered or served. Without one the device is a
   physical device of its own.
 - `Logger` receives the device kit's diagnostics; nil is `slog.Default()`.
