@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -1265,19 +1266,11 @@ const (
 	commissioningWindowMaxSecUncommissioned = uint32(172800) // 48 h per Matter §11.19.8.1
 )
 
-// commWindowDurationInvalidErr is the typed [im.StatusCodeError] backing
-// [ErrCommissioningWindowDurationInvalid]. The IM dispatcher type-asserts
-// against [im.StatusCodeError] first, so this causes InvalidCommand (0x85)
-// to be returned. Mirrors matter.js
+// An out-of-range window duration answers InvalidCommand (0x85),
+// [ErrCommissioningWindowDurationInvalid] a spec.Errorf the dispatcher
+// maps by type. Mirrors matter.js
 // AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
 // (lines 199-209) which throws StatusResponseError with Status.InvalidCommand.
-type commWindowDurationInvalidErr struct{}
-
-func (commWindowDurationInvalidErr) Error() string {
-	return "bridge: commissioning window duration out of range"
-}
-
-func (commWindowDurationInvalidErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // Errors surfaced by the commissioning-window APIs.
 var (
@@ -1298,7 +1291,7 @@ var (
 	// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
 	// (lines 199-209) which throws Status.InvalidCommand for out-of-range
 	// timeout values.
-	ErrCommissioningWindowDurationInvalid error = commWindowDurationInvalidErr{}
+	ErrCommissioningWindowDurationInvalid error = spec.Errorf(im.StatusInvalidCommand, "bridge: commissioning window duration out of range")
 )
 
 // EndCommissioning closes the window after a successful
