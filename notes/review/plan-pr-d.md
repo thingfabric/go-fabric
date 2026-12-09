@@ -523,6 +523,37 @@ Signatur — D9 schreibt die Stellen so, dass #31 ein Typwechsel bleibt.
   einverstanden; Nebenwirkung strenger: versiegelter leerer `epoch_key0` → `errMalformedKey` (`store/groupkeys.go:358-375`, [U]
   nicht gemessen).
 
+### 5.3 Folge-Issues vor dem Release (D10, 2026-12-09)
+
+Zeilen am Branch `pr-d-d10a` (Basis e148bc3bc) nachgelesen; nur Liste, kein Code.
+
+- **Durchlässige Store-Fehler auf Sicherheitspfaden (W4-i):** vier ältere Stellen reichen einen Host-`contract.StatusError`
+  aus dem Store weiter, wo FAILURE gelten soll (R2-P6-err-1027): `cluster/core/access_control.go:942`
+  (`spec.Errorf(FAILURE, "%w", …list fabrics…)`), `:1317` (`settleOwedClear`, Extension-Write), dazu `:1326`
+  (`persistExtension`, ohne `spec.Errorf`); `cluster/core/group_key_management.go:1428` (KeySetRead), `:1469` und
+  `:1472` (KeySetRemove). Entscheidung wie W4-i: FAILURE fest, `%s` statt `%w`, Test je Stelle.
+- **closecheck-Ausnahmen (22)** `script/closecheck/closecheck_test.go:51-72`, alle mit dem Marker `unread` (`:46`):
+  je Typ lesen, ob `Close` auf seine Goroutinen wartet; dann Grund eintragen oder `Close(ctx)` (ADR 0026 Prinzip 5).
+- **assertcheck-Ausnahmen (10)** `script/assertcheck/assertcheck_test.go:62-71`, Marker `unread` (`:50`): je Stelle
+  gegen E21 lesen; Grund eintragen oder benannte Fähigkeit.
+- **Logger nicht weitergereicht (W4-g):** die sieben Server mit neuem `Logger`-Feld werden ohne Logger gebaut —
+  `device/defaults_declared.go:124` (pump), `:147` (valve), `:323` (alarm), `device/defaults_appliance.go:203`
+  (ThermostatUI), `device/defaults.go:545` (lock), `device/defaults_ports.go:70` (fan),
+  `cluster/core/scenes_management.go:277` (ScenesState; `endpoint/types.go:1030` reicht seinen Logger, dieser Pfad nicht).
+- **#115-Rest:** `cluster/core/scenes_management.go` — Lade-/Speicherfehler (ensureLoaded, store() nur bool),
+  `MatterDropFabric` gibt nil (Zeilen laut `findings-status.md` #115, am Branch nicht einzeln nachgelesen **[U]**).
+- **B8 / #138 Subscribe:** Priming und Reports materialisieren je Aufruf über `b.Dispatcher()`
+  (`bridge/subscribe.go:404`, `:424`, `:445-446`); Read/Write/Invoke gehen über `requestDispatcher` →
+  `TopologyDispatcher.ForRequest` (`bridge/receive.go:1080-1084`). `findings-status.md` #138 steht auf teilweise.
+- **Flake-Kandidaten:** `controller/internal/updates/provider_attempts_parity_matterjs_test.go:247`
+  `TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity` (§5.1); `cluster/core/commissioner_control_test.go:351`
+  `TestCommissionerControlClose` „a result after Close" (§5.2).
+- **Marker `store.secret_sealed:` nicht reserviert:** `store/secret_adopt.go:16` (`settingSecretSealedPrefix`); der
+  Settings-Port verweigert nur `store.seal_canary` (`store/settings.go:139`, `store/seal.go:817`), ein Host kann
+  `store.Setting("store.secret_sealed:<name>")` schreiben oder löschen; dass das Löschen die einmalige Übernahme
+  erneut öffnet, ist gefolgert, nicht getestet **[U]**.
+- **Testüberschrift K6:** `bridge/bridge_hooks_test.go:159` nennt noch `AttachRootPartsListProvider` (Kommentar).
+
 ## Pfadinventar PR D
 
 Format wie PR C; Verzeichnis = ganzes Paket samt Tests; was nur einem geänderten Aufruf folgt, nennt der Compiler.
