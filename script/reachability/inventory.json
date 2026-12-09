@@ -5444,21 +5444,21 @@
       "identifier": "TestMRPRTTMeasuresFirstTryOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mrp_rtt_test.go",
-      "line": 22
+      "line": 24
     },
     {
       "package": "bridge",
       "identifier": "TestMRPRTTStatsEmptyWithoutPairing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mrp_rtt_test.go",
-      "line": 68
+      "line": 75
     },
     {
       "package": "bridge",
       "identifier": "TestMRPRTTWindowRollsAndSummarises",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mrp_rtt_test.go",
-      "line": 83
+      "line": 90
     },
     {
       "package": "bridge",
