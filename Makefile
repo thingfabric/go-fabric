@@ -126,8 +126,8 @@ archcheck: ## layers and dependency direction (ADR 0026)
 	$(GO) test -count=1 ./script/archcheck/...
 
 .PHONY: principles-check
-principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8)
-	$(GO) test -count=1 ./script/statuscheck/...
+principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8), injected loggers (9)
+	$(GO) test -count=1 ./script/statuscheck/... ./script/slogcheck/...
 
 .PHONY: apidiff
 apidiff: ## the incompatible API changes of the public packages against the last tag
