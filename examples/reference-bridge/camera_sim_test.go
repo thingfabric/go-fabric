@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"runtime"
 	"slices"
@@ -257,8 +256,9 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 	wantStatus(t, "a second SnapshotStreamDeallocate", camSnapshotPort{c}.SnapshotStreamDeallocate(ctx, 1), im.StatusNotFound)
 }
 
-// TestCameraSimRestoresItsAllocations: a kept allocation is the available
-// stream's again after a restart (camera.go build).
+// TestCameraSimRestoresItsAllocations: a kept allocation the node's
+// persister restores is the available stream's again (camera.go
+// adoptAllocations).
 func TestCameraSimRestoresItsAllocations(t *testing.T) {
 	t.Parallel()
 	off := false
@@ -271,11 +271,8 @@ func TestCameraSimRestoresItsAllocations(t *testing.T) {
 			WatermarkEnabled: &off, OsdEnabled: &off, // "WMARK", "OSD" (review II, R2-P6-par-1304)
 		}},
 	}
-	raw, err := json.Marshal(kept)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, _, _ := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.AvStream = raw })
+	c, _, _ := simCamera(t, cameraOptions{})
+	simRestore(t, c.camera.CameraAvStreamManagement().Underlying(), kept)
 	if !c.videos[1].allocated || c.videos[0].allocated || !c.audios[2].allocated || !c.snapshots[4] {
 		t.Fatalf("restored allocations: videos %v %v, audio 3 %v, snapshot 4 %v", c.videos[0].allocated, c.videos[1].allocated, c.audios[2].allocated, c.snapshots[4])
 	}
@@ -491,15 +488,30 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
+// simRestore gives srv the values a store kept, as the node's persister
+// does before it serves the camera.
+func simRestore(t *testing.T, srv contract.ClusterServer, kept specserver.Patch) {
+	t.Helper()
+	if err := srv.(specserver.Restorer).RestoreAttributes(kept); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// simRestorePush restores conns as the push transports the camera kept.
+func simRestorePush(t *testing.T, c *demoCamera, conns []padef.TransportConfigurationStruct) {
+	t.Helper()
+	simRestore(t, c.camera.PushAvStreamTransport().Underlying(), padef.Patch{CurrentConnections: &conns})
+}
+
 // simConnections are three kept push transports of fabric 1: 1 continuous,
 // 2 motion-triggered, 3 command-triggered, all CMAF and Inactive.
-func simConnections() json.RawMessage {
+func simConnections() []padef.TransportConfigurationStruct {
 	return simConnectionsWith(padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 4, AugmentationDuration: 4, MaxDuration: 7, BlindDuration: 3})
 }
 
 // simConnectionsWith is simConnections with the motion transport's time
 // control tc.
-func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) json.RawMessage {
+func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) []padef.TransportConfigurationStruct {
 	noPreRoll := uint16(0) // MaxPreRollLen is "TriggerType == Command | TriggerType == Motion" (R2-P6-par-1304)
 	conn := func(id uint16, trigger padef.TransportTriggerOptionsStruct) padef.TransportConfigurationStruct {
 		return padef.TransportConfigurationStruct{
@@ -517,12 +529,11 @@ func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) json.R
 		MotionTimeControl: &tc,
 		MaxPreRollLen:     &noPreRoll,
 	}
-	raw, _ := json.Marshal(padef.Patch{CurrentConnections: &[]padef.TransportConfigurationStruct{
+	return []padef.TransportConfigurationStruct{
 		conn(1, padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeContinuous}),
 		conn(2, motion),
 		conn(3, padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeCommand, MaxPreRollLen: &noPreRoll}),
-	}})
-	return raw
+	}
 }
 
 // wantPush asserts the next event is the push transport's begin (with its
@@ -552,7 +563,8 @@ func wantPush(t *testing.T, rec *simEvents, event datatype.EventID, id uint16, s
 // while a privacy mode is on.
 func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	t.Parallel()
-	c, fake, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, fake, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 
@@ -658,7 +670,8 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 // MaxDuration, then a blind period.
 func TestCameraSimMotionTransport(t *testing.T) {
 	t.Parallel()
-	c, fake, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, fake, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 	f := &fleet{camera: c}
@@ -722,7 +735,8 @@ func TestCameraSimMotionTransport(t *testing.T) {
 func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	t.Parallel()
 	tc := padef.TransportMotionTriggerTimeControlStruct{InitialDuration: 4, AugmentationDuration: 2, MaxDuration: 20, BlindDuration: 3}
-	c, fake, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnectionsWith(tc) })
+	c, fake, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnectionsWith(tc))
 	port := camPushPort{c}
 	if err := port.SetTransportStatus(context.Background(), []uint16{2}, padef.TransportStatusActive); err != nil {
 		t.Fatal(err)
@@ -1107,7 +1121,8 @@ func TestCameraSimAppPipeRefusals(t *testing.T) {
 // nothing; the re-armed end does.
 func TestCameraSimStaleRecordingEndLeavesTheNewRecording(t *testing.T) {
 	t.Parallel()
-	c, _, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, _, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 	if err := port.SetTransportStatus(ctx, []uint16{3}, padef.TransportStatusActive); err != nil {
@@ -1137,7 +1152,8 @@ func TestCameraSimStaleRecordingEndLeavesTheNewRecording(t *testing.T) {
 // what this asserts.)
 func TestCameraSimPushEventsKeepTheirOrder(t *testing.T) {
 	t.Parallel()
-	c, _, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) { c.restored.Push = simConnections() })
+	c, _, rec := simCamera(t, cameraOptions{})
+	simRestorePush(t, c, simConnections())
 	port := camPushPort{c}
 	ctx := context.Background()
 	const rounds = 24 // the recorder buffers 64 events

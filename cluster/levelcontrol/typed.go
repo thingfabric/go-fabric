@@ -22,6 +22,7 @@ import (
 // [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]).
 var (
 	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.Restorer          = (*Server)(nil)
 	_ specserver.CommandRegistrar  = (*Server)(nil)
 	_ specserver.EventEmitting     = (*Server)(nil)
 	_ specserver.BeforeWriteSetter = (*Server)(nil)

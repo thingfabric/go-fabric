@@ -494,7 +494,7 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 		devices.tlsKeys.attach(ctx, n.Store())
 	}
 	if devices.camera != nil {
-		devices.camera.attach(ctx, n.Store())
+		devices.camera.attach(ctx)
 	}
 	if devices.jointFabric != nil {
 		devices.jointFabric.attach(n.Store())

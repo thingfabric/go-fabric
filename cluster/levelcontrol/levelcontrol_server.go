@@ -303,6 +303,9 @@ type Server struct {
 	mu sync.Mutex
 	// startUp is StartUpCurrentLevel; nil is null.
 	startUp *uint8
+	// startUpRule: New applied StartUpCurrentLevel, so a restore applies
+	// it again ([Server.RestoreAttributes]).
+	startUpRule bool
 	// level / levelKnown is the CurrentLevel last seen, so a change is
 	// reported once, by the quieter rules.
 	level      uint8

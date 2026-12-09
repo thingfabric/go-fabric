@@ -62,8 +62,14 @@
 // 139-332), the allocated streams, the priorities and the settings of the
 // stream management (CameraAVStreamManagementCluster.cpp:1300-1850) and
 // the Sensitivity of the zone management (ZoneManagementCluster.cpp:
-// 139-168; its zones and triggers are the delegate's). The store port has
-// no record for such attributes, so here the host persists them: every
-// change is reported through the server's change notification (the typed
-// OnChanged), and the declaration's Initial restores them.
+// 139-168; its zones and triggers are the delegate's). Here the node
+// persists them: its persister keeps every nonvolatile attribute of a
+// server the module built, writable or not, and gives it back before the
+// endpoint is served — the allocated streams and the push transports
+// through the servers' RestoreAttributes (specserver.Restorer), the
+// streams' reference counts at 0. The zones and triggers are the
+// ZonePort's, as chip's are the delegate's. A host that builds these
+// servers without the node persists them itself and hands them back
+// through the declaration's Initial and the configurations' allocated
+// streams and connections.
 package camera
