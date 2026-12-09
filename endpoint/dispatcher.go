@@ -1526,9 +1526,9 @@ func writeOne(ctx context.Context, srv contract.ClusterServer, path im.ConcreteA
 
 // classifyError maps a cluster server's write or invoke error to the
 // status it answers: a host's [contract.StatusError] its Status (and
-// ClusterStatus), an [im.MatterClusterStatusError] carries the
-// cluster-specific code into StatusIB.ClusterStatus as well (Matter
-// §10.6.2.2), an [im.StatusCodeError] its IM status, and any other error
+// ClusterStatus), an [im.MatterClusterStatusError] that reports a
+// cluster-specific code carries it into StatusIB.ClusterStatus as well
+// (Matter §10.6.2.2), an [im.StatusCodeError] its IM status, and any other error
 // is FAILURE — a server names its status by type, never by the wording of
 // its message (ADR 0026 principle 8). A status error naming Success
 // answers FAILURE. Mirrors matter.js's answer to a StatusResponseError a
@@ -1549,7 +1549,8 @@ func classifyError(err error) (im.StatusCode, uint8, bool) {
 		return im.StatusCode(se.Status), 0, false
 	}
 	if cse, ok := errors.AsType[im.MatterClusterStatusError](err); ok {
-		return cse.MatterStatusCode(), cse.MatterClusterStatus(), true
+		cs, has := cse.MatterClusterStatus()
+		return cse.MatterStatusCode(), cs, has
 	}
 	if sce, ok := errors.AsType[im.StatusCodeError](err); ok {
 		return sce.MatterStatusCode(), 0, false

@@ -60,7 +60,7 @@ func clusterCode(err error) (uint8, bool) {
 	if !errors.As(err, &cs) {
 		return 0, false
 	}
-	return cs.MatterClusterStatus(), true
+	return cs.MatterClusterStatus()
 }
 
 // TestClientAttributesList (:317-327): the mandatory attributes only.

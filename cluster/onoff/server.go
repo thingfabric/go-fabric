@@ -389,7 +389,7 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return spec.Errorf(im.StatusFailure, "OnOff: change to %t refused: %v", on, err)
+		return spec.Errorf(im.StatusFailure, "OnOff: change to %t refused: %w", on, err)
 	}
 	if now := s.OnOff(); now != st.stored {
 		st.onOff, st.stored = now, now

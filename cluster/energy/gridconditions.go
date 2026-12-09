@@ -96,10 +96,10 @@ func (s *GridConditionsServer) setLocalGenerationAvailable(tx *specserver.Tx, av
 // (electrical-grid-conditions-server.cpp:119-136).
 func validGridConditions(c egc.ElectricalGridConditionsStruct) error {
 	if c.GridCarbonLevel > egc.ThreeLevelHigh || c.LocalCarbonLevel > egc.ThreeLevelHigh {
-		return statusError{im.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum"}
+		return spec.Errorf(im.StatusConstraintError, "energy: ElectricalGridConditions: carbon level outside the enum")
 	}
 	if !c.PeriodEnd.Null && c.PeriodStart > c.PeriodEnd.Value {
-		return statusError{im.StatusConstraintError, "energy: ElectricalGridConditions: PeriodEnd before PeriodStart"}
+		return spec.Errorf(im.StatusConstraintError, "energy: ElectricalGridConditions: PeriodEnd before PeriodStart")
 	}
 	return nil
 }

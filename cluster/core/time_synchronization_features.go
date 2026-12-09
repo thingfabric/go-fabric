@@ -892,9 +892,9 @@ var (
 // otherwise.
 func timeSyncStatusOf(what string, err error) error {
 	if errors.Is(err, errTimeSyncTooMany) {
-		return spec.Errorf(im.StatusResourceExhausted, "core: %s: %v", what, err)
+		return spec.Errorf(im.StatusResourceExhausted, "core: %s: %w", what, err)
 	}
-	return spec.Errorf(im.StatusConstraintError, "core: %s: %v", what, err)
+	return spec.Errorf(im.StatusConstraintError, "core: %s: %w", what, err)
 }
 
 // setTimeZoneLocked is chip's SetTimeZone (:619-730): at most two
@@ -1125,7 +1125,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	t.mu.Unlock()
 	t.flush(contract.OriginFrom(ctx), &p)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "core: SetDefaultNTP: %v", err)
+		return spec.Errorf(im.StatusFailure, "core: SetDefaultNTP: %w", err)
 	}
 	return nil
 }
@@ -1179,17 +1179,8 @@ func (t *TimeSynchronization) DefaultNTP() (string, bool) {
 	return *t.state.defaultNTP, true
 }
 
-// timeNotAccepted is SetUTCTime's cluster-specific failure TimeNotAccepted
-// (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
-type timeNotAccepted struct{ msg string }
-
-func (e timeNotAccepted) Error() string                 { return e.msg }
-func (timeNotAccepted) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (timeNotAccepted) MatterClusterStatus() uint8 {
-	return uint8(timesyncdef.StatusCodeTimeNotAccepted)
-}
-
-var _ im.MatterClusterStatusError = timeNotAccepted{}
+// SetUTCTime's cluster-specific failure TimeNotAccepted is FAILURE with
+// the cluster status (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
 
 // handleSetUTCTime is chip's HandleSetUTCTime
 // (TimeSynchronizationCluster.cpp:1110-1136 at 6170af84): a granularity
@@ -1214,13 +1205,13 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 	var p pending
 	t.mu.Lock()
 	current := t.quality().granularity
-	err := error(timeNotAccepted{fmt.Sprintf("core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)})
+	err := error(spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current))
 	if req.Granularity != timesyncdef.GranularityNoTimeGranularity &&
 		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // :1127-1129
 		if serr := t.setUTCLocked(ctx, req.UtcTime, req.Granularity, timesyncdef.TimeSourceAdmin, &p); serr == nil {
 			err = nil
 		} else {
-			err = timeNotAccepted{fmt.Sprintf("core: SetUTCTime %d: %v", req.UtcTime, serr)}
+			err = spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime %d: %w", req.UtcTime, serr)
 		}
 	}
 	t.mu.Unlock()

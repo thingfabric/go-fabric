@@ -930,7 +930,7 @@ var scenesInst = mustInstance(scenesdef.Definition, specserver.Selection{
 // MatterWrite implements [contract.ClusterServer]: nothing is writable.
 func (s *ScenesManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := scenesInst.ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("core: ScenesManagement attribute 0x%04X is read-only", attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("core: ScenesManagement attribute 0x%04X is read-only", attrID), err)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -1029,21 +1029,12 @@ type (
 	}
 )
 
-// scenesStatusError answers a command with a plain status.
-type scenesStatusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e scenesStatusError) Error() string                   { return "core: ScenesManagement: " + e.msg }
-func (e scenesStatusError) MatterStatusCode() im.StatusCode { return e.status }
-
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped.
 func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return nil, scenesStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
+		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: ScenesManagement: command requires an accessing fabric")
 	}
 	fields = scenesRequest(cmdID, fields)
 	if err := groupZeroInGroupMessage(ctx, fields); err != nil {
@@ -1055,10 +1046,10 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	// answer NOT_FOUND for a stored scene, and its change would be stored
 	// over the stored table.
 	if !s.cfg.State.ready(ctx) {
-		return nil, scenesStatusError{im.StatusFailure, "the scene table is not loaded from the store"}
+		return nil, spec.Errorf(im.StatusFailure, "core: ScenesManagement: the scene table is not loaded from the store")
 	}
 	bad := func() (any, error) {
-		return nil, scenesStatusError{im.StatusInvalidCommand, fmt.Sprintf("command 0x%02X: unexpected fields %T", cmdID, fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: ScenesManagement: command 0x%02X: unexpected fields %T", cmdID, fields)
 	}
 	switch cmdID {
 	case scenesCmdAddScene:
@@ -1144,7 +1135,7 @@ func groupZeroInGroupMessage(ctx context.Context, fields any) error {
 	}
 	for _, id := range groupIDs {
 		if id == 0 {
-			return scenesStatusError{im.StatusInvalidCommand, "GroupID cannot be 0 in a group message"}
+			return spec.Errorf(im.StatusInvalidCommand, "core: ScenesManagement: GroupID cannot be 0 in a group message")
 		}
 	}
 	return nil
@@ -1284,17 +1275,17 @@ func (s *ScenesManagement) storeScene(ctx context.Context, fabric datatype.Fabri
 
 func (s *ScenesManagement) recallScene(ctx context.Context, fabric datatype.FabricIndex, req recallSceneRequest) error {
 	if req.SceneID > scenesMaxSceneID || (req.TransitionTime != nil && *req.TransitionTime > scenesMaxTransition) {
-		return scenesStatusError{im.StatusConstraintError, "RecallScene out of range"}
+		return spec.Errorf(im.StatusConstraintError, "core: ScenesManagement: RecallScene out of range")
 	}
 	if !s.groupValid(ctx, fabric, req.GroupID) {
-		return scenesStatusError{im.StatusInvalidCommand, fmt.Sprintf("invalid group %d", req.GroupID)}
+		return spec.Errorf(im.StatusInvalidCommand, "core: ScenesManagement: invalid group %d", req.GroupID)
 	}
 	st := s.cfg.State
 	st.mu.Lock()
 	i := st.indexOf(fabric, req.GroupID, req.SceneID)
 	if i == -1 {
 		st.mu.Unlock()
-		return scenesStatusError{im.StatusNotFound, fmt.Sprintf("scene %d in group %d not found", req.SceneID, req.GroupID)}
+		return spec.Errorf(im.StatusNotFound, "core: ScenesManagement: scene %d in group %d not found", req.SceneID, req.GroupID)
 	}
 	e := st.table[i]
 	st.mu.Unlock()

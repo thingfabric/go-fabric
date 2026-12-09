@@ -52,17 +52,10 @@ const (
 	invalidFabricByte = 0
 )
 
-// clusterStatus is a FAILURE carrying a JointFabricAdministrator cluster
-// status (AddClusterSpecificFailure,
+// A JointFabricAdministrator cluster status is FAILURE carrying the code
+// (AddClusterSpecificFailure,
 // joint-fabric-administrator-server.cpp:223-226, :346-349).
-type clusterStatus struct {
-	code jfadef.ICACCSRResponseStatusCodeEnum
-	msg  string
-}
 
-func (e clusterStatus) Error() string                 { return "JointFabricAdministrator: " + e.msg }
-func (clusterStatus) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (e clusterStatus) MatterClusterStatus() uint8    { return uint8(e.code) }
 func statusErr(s im.StatusCode, format string, args ...any) error {
 	return spec.Errorf(s, "JointFabricAdministrator: "+format, args...)
 }
@@ -444,15 +437,15 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 	}
 	switch {
 	case err != nil: // :197
-		return nil, clusterStatus{jfadef.ICACCSRResponseStatusCodePakeParameterError, "the accessing fabric is not the node's"}
+		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError), "JointFabricAdministrator: the accessing fabric is not the node's")
 	case a.administratorFabricIndex() == 0: // :198-202
-		return nil, clusterStatus{jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex, "AdministratorFabricIndex is null"}
+		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
 	case armed: // :203
-		return nil, clusterStatus{jfadef.ICACCSRResponseStatusCodeBusy, "the fail-safe is armed"}
+		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: the fail-safe is armed")
 	case window == nil:
 		return nil, statusErr(im.StatusFailure, "no commissioning window")
 	case windowOpen(window): // :205
-		return nil, clusterStatus{jfadef.ICACCSRResponseStatusCodeBusy, "a commissioning window is open"}
+		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: a commissioning window is open")
 	case req.Iterations < minIterations || req.Iterations > maxIterations, // :206-207
 		len(req.Salt) < minSaltLength || len(req.Salt) > maxSaltLength,                             // :208-209
 		req.CommissioningTimeout > maxWindowSeconds || req.CommissioningTimeout < minWindowSeconds, // :211-212
@@ -544,9 +537,9 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 	case invoked: // :328
 		return nil, statusErr(im.StatusConstraintError, "AddICAC was invoked")
 	case !verified: // :330-331
-		return nil, clusterStatus{jfadef.ICACCSRResponseStatusCodeVidNotVerified, "the accessing fabric's VID is not verified"}
+		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeVidNotVerified), "JointFabricAdministrator: the accessing fabric's VID is not verified")
 	case a.administratorFabricIndex() == 0: // :333-337
-		return nil, clusterStatus{jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex, "AdministratorFabricIndex is null"}
+		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
 	case a.port == nil: // :339
 		return nil, statusErr(im.StatusFailure, "no AdministratorPort")
 	}

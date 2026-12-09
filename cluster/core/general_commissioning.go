@@ -216,13 +216,13 @@ var gencommInst = mustInstance(gencommdef.Definition, specserver.Selection{})
 
 // errGencommInvalidArg is returned for a payload of the wrong Go type,
 // which answers INVALID_COMMAND — the one status of that class on the
-// security-path servers, [errOpcredsInvalidArg]'s ([invalidArgErr]; review
+// security-path servers, [errOpcredsInvalidArg]'s (review
 // II, W6-test-17, R2-P6-err-3112).
-var errGencommInvalidArg error = invalidArgErr{msg: "core: GeneralCommissioning invalid argument"}
+var errGencommInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: GeneralCommissioning invalid argument")
 
 // errGencommInvalidValue is returned for an attribute write's value of the
-// wrong Go type: INVALID_DATA_TYPE ([invalidValueErr]; owner decision 234).
-var errGencommInvalidValue error = invalidValueErr{msg: "core: GeneralCommissioning invalid value"}
+// wrong Go type: INVALID_DATA_TYPE (owner decision 234).
+var errGencommInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: GeneralCommissioning invalid value")
 
 // GeneralCommissioningConfig drives [NewGeneralCommissioning].
 type GeneralCommissioningConfig struct {
@@ -503,7 +503,7 @@ func (g *GeneralCommissioning) writeChanged(ctx context.Context, attrID datatype
 		// UNSUPPORTED_WRITE for a served read-only attribute,
 		// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
 		_, err := g.inst.ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("core: GeneralCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return false, refusedWrite(fmt.Errorf("core: GeneralCommissioning attribute 0x%04X is read-only", attrID), err)
 	}
 	v, ok := value.(uint64)
 	if !ok {

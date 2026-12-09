@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/im"
+
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -248,7 +251,7 @@ func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 		absMin, absMax, scope = st.absMinHeat, st.absMaxHeat, "Heat"
 	}
 	if v < absMin || v > absMax {
-		return thermoConstraintErr{fmt.Sprintf("%sSetpointLimit (%d) must be within absolute limits [%d, %d]", scope, v, absMin, absMax)}
+		return spec.Errorf(im.StatusConstraintError, "%sSetpointLimit (%d) must be within absolute limits [%d, %d]", scope, v, absMin, absMax)
 	}
 	return nil
 }
@@ -266,10 +269,10 @@ func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int
 		kind = "Unoccupied"
 	}
 	if v < lo {
-		return thermoConstraintErr{fmt.Sprintf("%s%sSetpoint (%d) must be greater than or equal to min%sSetpointLimit (%d)", scope, kind, v, scope, lo)}
+		return spec.Errorf(im.StatusConstraintError, "%s%sSetpoint (%d) must be greater than or equal to min%sSetpointLimit (%d)", scope, kind, v, scope, lo)
 	}
 	if v > hi {
-		return thermoConstraintErr{fmt.Sprintf("%s%sSetpoint (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, kind, v, scope, hi)}
+		return spec.Errorf(im.StatusConstraintError, "%s%sSetpoint (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, kind, v, scope, hi)
 	}
 	return nil
 }
@@ -285,11 +288,11 @@ func (st *setpointState) assertUserSetpointLimits(heat bool) error {
 	minV, maxV := st.userLimits(heat)
 	switch {
 	case absMin > minV:
-		return thermoConstraintErr{fmt.Sprintf("absMin%sSetpointLimit (%d) must be less than or equal to min%sSetpointLimit (%d)", scope, absMin, scope, minV)}
+		return spec.Errorf(im.StatusConstraintError, "absMin%sSetpointLimit (%d) must be less than or equal to min%sSetpointLimit (%d)", scope, absMin, scope, minV)
 	case minV > maxV:
-		return thermoConstraintErr{fmt.Sprintf("min%sSetpointLimit (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, minV, scope, maxV)}
+		return spec.Errorf(im.StatusConstraintError, "min%sSetpointLimit (%d) must be less than or equal to max%sSetpointLimit (%d)", scope, minV, scope, maxV)
 	case maxV > absMax:
-		return thermoConstraintErr{fmt.Sprintf("max%sSetpointLimit (%d) must be less than or equal to absMax%sSetpointLimit (%d)", scope, maxV, scope, absMax)}
+		return spec.Errorf(im.StatusConstraintError, "max%sSetpointLimit (%d) must be less than or equal to absMax%sSetpointLimit (%d)", scope, maxV, scope, absMax)
 	}
 	return nil
 }
@@ -374,7 +377,7 @@ func (st *setpointState) reconcile(changed string) error {
 	}
 	st.fixSetpoints(changedKeys{changed})
 	if remaining := st.violation(); remaining != "" {
-		return thermoConstraintErr{fmt.Sprintf("thermo: setpoints could not be reconciled within the configured limits: %s; after adjusting, %s", violation, remaining)}
+		return spec.Errorf(im.StatusConstraintError, "thermo: setpoints could not be reconciled within the configured limits: %s; after adjusting, %s", violation, remaining)
 	}
 	return nil
 }

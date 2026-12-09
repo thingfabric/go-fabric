@@ -835,8 +835,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// The lock moved but its records were not saved: the physical
 		// outcome stands, so the relock follows the lock as after a
 		// success, and the command answers FAILURE (R2-P6-err-1504).
-		var unsaved notSavedError
-		if err != nil && !errors.As(err, &unsaved) {
+		if err != nil && !errors.Is(err, errRecordsNotSaved) {
 			return nil, err
 		}
 		s.mu.Lock()
@@ -850,7 +849,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 	}
 }
 
-// notSavedError is a lock operation the hardware carried out whose records
+// errRecordsNotSaved marks a lock operation the hardware carried out whose records
 // the AuthStore refused to save. The physical outcome stands: the records
 // keep what the operation did — a DisposableUser stays disabled, the lock
 // state is the hardware's — and the auto-relock follows the lock. The
@@ -860,11 +859,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 // commit after it (CommandInvokeResponse.ts:493) and answers a failed
 // commit FAILURE (:509-520) with the state rolled back
 // (Datasource.ts:1331-1341), where go-fabric keeps it (R2-P6-err-1504).
-type notSavedError struct{ err error }
-
-func (e notSavedError) Error() string                 { return "lock: save records: " + e.err.Error() }
-func (e notSavedError) Unwrap() error                 { return e.err }
-func (notSavedError) MatterStatusCode() im.StatusCode { return im.StatusFailure }
+var errRecordsNotSaved = errors.New("lock: save records")
 
 // lockRequest reads the PINCode and the UnlockWithTimeout timeout of a
 // lock command — its generated request by value or by pointer
@@ -943,7 +938,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return spec.Errorf(im.StatusFailure, "lock: lock hardware failed to %s: %v", actuation, err)
+		return spec.Errorf(im.StatusFailure, "lock: lock hardware failed to %s: %w", actuation, err)
 	}
 
 	if err := s.setActuated(locking); err != nil {
@@ -1420,7 +1415,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 				s.logger().Warn("matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 				return err
 			}
-			return spec.Errorf(im.StatusFailure, "lock: save records: %v", perr)
+			return spec.Errorf(im.StatusFailure, "lock: save records: %w", perr)
 		}
 	}
 	s.emit(events)
@@ -1434,7 +1429,7 @@ func (*DoorLockServer) logger() *slog.Logger { return slog.Default() }
 // commitMoved runs fn under mu after the hardware moved and saves the
 // records it changed. A failed save keeps them — the physical outcome
 // stands — and dirty, so the next commit saves them; it is logged and
-// answers [notSavedError] (R2-P6-err-1504). The events fn queued leave
+// answers [errRecordsNotSaved] (R2-P6-err-1504). The events fn queued leave
 // either way. The caller holds op.
 func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Lock()
@@ -1451,7 +1446,7 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	if dirty && s.auth != nil {
 		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
 			s.logger().Warn("matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
-			err = notSavedError{perr}
+			err = spec.Errorf(im.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
 			// The records stay dirty, so the next commit saves them: a
 			// restart before it would bring back what the store refused.
 			s.mu.Lock()

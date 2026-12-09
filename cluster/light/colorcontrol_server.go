@@ -71,7 +71,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // EnhancedColorModeEnum values (color-control.element.ts).
@@ -761,18 +760,6 @@ func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.At
 	}
 	return []datatype.AttributeID{attrID}, nil
 }
-
-// colorControlConstraintErr answers a command with CONSTRAINT_ERROR.
-type colorControlConstraintErr string
-
-func (e colorControlConstraintErr) Error() string                 { return string(e) }
-func (colorControlConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// colorControlInvalidCommandErr answers a command with INVALID_COMMAND.
-type colorControlInvalidCommandErr string
-
-func (e colorControlInvalidCommandErr) Error() string                 { return string(e) }
-func (colorControlInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // MatterDescribe implements [contract.ClusterServer].
 //

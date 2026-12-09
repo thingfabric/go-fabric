@@ -249,7 +249,7 @@ func (p *Provider) admitNew(ctx context.Context, fabric datatype.FabricIndex) (r
 func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) (removed bool, err error) {
 	removed, err = p.removeSessionReport(contract.OriginCommand, victim.Id)
 	if err != nil {
-		return false, spec.Errorf(im.StatusFailure, "%v", err)
+		return false, spec.Errorf(im.StatusFailure, "%w", err)
 	}
 	if !removed {
 		return false, nil

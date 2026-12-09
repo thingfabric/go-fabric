@@ -370,7 +370,7 @@ func (s *Server) writeDefaultOpenLevel(ctx context.Context, v any, veto func() e
 	n, _ := v.(uint64)
 	level := uint8(n) //nolint:gosec // percent, 1 to 100 per ValidateWrite
 	if !s.compliesWithLevelStep(level) {
-		return false, constraintError{fmt.Sprintf("valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)}
+		return false, spec.Errorf(im.StatusConstraintError, "valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)
 	}
 	if s.defaults.DefaultOpenLevel() == level {
 		return false, nil
@@ -459,7 +459,7 @@ func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
 	}
 	if req.TargetLevel != nil {
 		if !s.compliesWithLevelStep(*req.TargetLevel) {
-			return constraintError{fmt.Sprintf("valve: Open TargetLevel %d is not 100 or a multiple of LevelStep %d", *req.TargetLevel, s.levelStep)}
+			return spec.Errorf(im.StatusConstraintError, "valve: Open TargetLevel %d is not 100 or a multiple of LevelStep %d", *req.TargetLevel, s.levelStep)
 		}
 		return nil
 	}
@@ -597,9 +597,7 @@ func openRequestFromGenerated(r valvedef.OpenRequest) (valvedef.OpenRequest, err
 // without the Level feature: the field is conformance "[LVL]" (element
 // :62). Ignoring it would open the valve to a level the controller never
 // got told was impossible.
-var errTargetLevel = constraintError{
-	"valve: Open carries TargetLevel, which needs the Level feature this server does not advertise",
-}
+var errTargetLevel = spec.Errorf(im.StatusConstraintError, "valve: Open carries TargetLevel, which needs the Level feature this server does not advertise")
 
 // The description's Reportable lists the attributes that move while the valve runs:
 // the durations and states, and with the features AutoCloseTime and the
@@ -641,15 +639,6 @@ func (s *Server) FeatureMap() uint32 { return s.inst.FeatureMap() }
 func errNoSource(what string) error {
 	return fmt.Errorf("valve: %s has no host port", what)
 }
-
-// constraintError maps onto the Matter ConstraintError status.
-type constraintError struct{ msg string }
-
-func (e constraintError) Error() string                 { return e.msg }
-func (constraintError) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// Compile-time assertion for the typed status carrier.
-var _ im.StatusCodeError = constraintError{}
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // StateSource's: a change the host reports there moves the server's data

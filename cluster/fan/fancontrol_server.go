@@ -171,7 +171,7 @@ var (
 // ErrInvalidInState is what a host returns when the fan cannot take a
 // change in its current state; it reaches the controller as
 // INVALID_IN_STATE.
-var ErrInvalidInState error = statusError{im.StatusInvalidInState, "fan: not in a state where the change can be applied"}
+var ErrInvalidInState error = spec.Errorf(im.StatusInvalidInState, "fan: not in a state where the change can be applied")
 
 // Server implements [contract.ClusterServer] for FanControl.
 type Server struct {
@@ -480,7 +480,7 @@ func (s *Server) supports(m fandef.FanModeEnum) bool {
 func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
 	n, ok := cluster.AsUintMax(value, uint64(fandef.FanModeSmart))
 	if !ok {
-		return 0, statusError{im.StatusConstraintError, fmt.Sprintf("fan: FanMode %v is not a FanModeEnum value", value)}
+		return 0, spec.Errorf(im.StatusConstraintError, "fan: FanMode %v is not a FanModeEnum value", value)
 	}
 	m := fandef.FanModeEnum(n) //nolint:gosec // range-checked against FanModeSmart by AsUintMax above
 	switch m {
@@ -495,7 +495,7 @@ func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
 		// Current values pass through to the sequence check.
 	}
 	if !s.supports(m) {
-		return 0, statusError{im.StatusConstraintError, fmt.Sprintf("fan: FanMode %d is not offered by FanModeSequence %d", m, s.cfg.Sequence)}
+		return 0, spec.Errorf(im.StatusConstraintError, "fan: FanMode %d is not offered by FanModeSequence %d", m, s.cfg.Sequence)
 	}
 	return m, nil
 }
@@ -589,7 +589,7 @@ func (s *Server) writeFanMode(ctx context.Context, value any) (set settings, sto
 // (stored false).
 func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, veto func() error) (stored bool, err error) {
 	if rock&^s.cfg.RockSupport != 0 {
-		return false, statusError{im.StatusConstraintError, fmt.Sprintf("fan: RockSetting 0x%02X outside RockSupport 0x%02X", rock, s.cfg.RockSupport)}
+		return false, spec.Errorf(im.StatusConstraintError, "fan: RockSetting 0x%02X outside RockSupport 0x%02X", rock, s.cfg.RockSupport)
 	}
 	if s.src.FanState().RockSetting == rock {
 		return false, nil
@@ -607,7 +607,7 @@ func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, v
 // writeWindSetting is writeRockSetting for WindSetting (resource :186-188).
 func (s *Server) writeWindSetting(ctx context.Context, wind fandef.WindBitmap, veto func() error) (stored bool, err error) {
 	if wind&^s.cfg.WindSupport != 0 {
-		return false, statusError{im.StatusConstraintError, fmt.Sprintf("fan: WindSetting 0x%02X outside WindSupport 0x%02X", wind, s.cfg.WindSupport)}
+		return false, spec.Errorf(im.StatusConstraintError, "fan: WindSetting 0x%02X outside WindSupport 0x%02X", wind, s.cfg.WindSupport)
 	}
 	if s.src.FanState().WindSetting == wind {
 		return false, nil
@@ -781,7 +781,7 @@ type stepRequest struct {
 func stepRequestFrom(fields any) (stepRequest, error) {
 	v, ok := specserver.RequestOf[fandef.StepRequest](fields)
 	if !ok {
-		return stepRequest{}, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step payload %T", fields)}
+		return stepRequest{}, spec.Errorf(im.StatusInvalidCommand, "fan: Step payload %T", fields)
 	}
 	req := stepRequest{direction: v.Direction, lowestOff: true}
 	if v.Wrap != nil {
@@ -791,7 +791,7 @@ func stepRequestFrom(fields any) (stepRequest, error) {
 		req.lowestOff = *v.LowestOff
 	}
 	if req.direction > fandef.StepDirectionDecrease {
-		return req, statusError{im.StatusConstraintError, fmt.Sprintf("fan: Step Direction %d is not a StepDirectionEnum value", req.direction)}
+		return req, spec.Errorf(im.StatusConstraintError, "fan: Step Direction %d is not a StepDirectionEnum value", req.direction)
 	}
 	return req, nil
 }
@@ -842,17 +842,6 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // source's: a change the host reports there moves the server's data

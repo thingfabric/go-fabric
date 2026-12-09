@@ -135,7 +135,7 @@ func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID datatyp
 	p.keypad.mu <- struct{}{}
 	defer func() { <-p.keypad.mu }()
 	if err := p.keypad.save(ctx, value); err != nil {
-		return spec.Errorf(im.StatusFailure, "thermostatuserinterfaceconfiguration: save KeypadLockout: %v", err)
+		return spec.Errorf(im.StatusFailure, "thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
 	return nil
 }

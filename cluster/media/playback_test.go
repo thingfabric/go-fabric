@@ -14,6 +14,7 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -100,7 +101,7 @@ func (p *transport) ActivateAudioTrack(_ context.Context, st *mpdef.State, req m
 			return nil
 		}
 	}
-	return media.StatusError{Status: im.StatusInvalidCommand}
+	return contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
 }
 
 func (p *transport) ActivateTextTrack(_ context.Context, st *mpdef.State, req mpdef.ActivateTextTrackRequest) error {
@@ -285,7 +286,7 @@ func TestPlaybackPortError(t *testing.T) {
 	if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(mpdef.PlaybackStatePaused) {
 		t.Errorf("CurrentState %v after a failed Play", v)
 	}
-	port.err = media.StatusError{Status: im.StatusBusy}
+	port.err = contract.StatusError{Status: uint8(im.StatusBusy)}
 	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdPause, mpdef.PauseRequest{})
 	wantStatus(t, err, im.StatusBusy)
 }

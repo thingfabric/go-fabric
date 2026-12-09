@@ -495,10 +495,10 @@ func (s *Server) setState(tx *specserver.Tx, origin contract.Origin, state uint3
 func (s *Server) handleReset(ctx context.Context, fields any) (any, error) {
 	alarms, ok := s.v.resetOf(fields)
 	if !ok {
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("alarmbase: Reset fields %T", fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: Reset fields %T", fields)
 	}
 	if alarms&^s.supported != 0 {
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("alarmbase: Reset 0x%X outside Supported 0x%X", alarms, s.supported)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: Reset 0x%X outside Supported 0x%X", alarms, s.supported)
 	}
 	return nil, s.command(ctx, "Reset", func() error {
 		if s.delegate != nil {
@@ -517,10 +517,10 @@ func (s *Server) handleReset(ctx context.Context, fields any) (any, error) {
 func (s *Server) handleModifyEnabledAlarms(ctx context.Context, fields any) (any, error) {
 	mask, ok := s.v.maskOf(fields)
 	if !ok {
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("alarmbase: ModifyEnabledAlarms fields %T", fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: ModifyEnabledAlarms fields %T", fields)
 	}
 	if mask&^s.supported != 0 {
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("alarmbase: ModifyEnabledAlarms 0x%X outside Supported 0x%X", mask, s.supported)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "alarmbase: ModifyEnabledAlarms 0x%X outside Supported 0x%X", mask, s.supported)
 	}
 	return nil, s.command(ctx, "ModifyEnabledAlarms", func() error {
 		if s.delegate != nil {
@@ -597,12 +597,6 @@ func (s *Server) setThresholds(tx *specserver.Tx, thresholds map[datatype.Attrib
 	return nil
 }
 
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
 // delegateError is the answer to the delegate's refusal of cmd: the status
 // a host's contract.StatusError or an im.StatusCodeError names, FAILURE
 // for any other error (docs/guides/ports.md).
@@ -610,11 +604,8 @@ func delegateError(cmd string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return statusError{im.StatusFailure, fmt.Sprintf("alarmbase: %s refused: %v", cmd, err)}
+	return spec.Errorf(im.StatusFailure, "alarmbase: %s refused: %w", cmd, err)
 }
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
 
 // The host methods the typed server's Host returns (brief CK-2).
 var (

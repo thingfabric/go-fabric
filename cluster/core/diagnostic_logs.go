@@ -376,21 +376,12 @@ func (d *DiagnosticLogs) MatterRead(ctx context.Context, attrID datatype.Attribu
 // MatterWrite always rejects — DiagnosticLogs has no writable attributes.
 func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := diaglogsInst.ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), err)
 }
 
 // diaglogsInst is the definition bound to what the server serves: no
 // attribute but the globals, RetrieveLogsRequest and its response.
 var diaglogsInst = mustInstance(diaglogsdef.Definition, specserver.Selection{})
-
-// diagLogsError is an IM status answer to the command.
-type diagLogsError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e diagLogsError) Error() string                   { return "core: DiagnosticLogs: " + e.msg }
-func (e diagLogsError) MatterStatusCode() im.StatusCode { return e.code }
 
 // MatterInvoke implements RetrieveLogsRequest (DLC:181-210): an intent or
 // protocol outside its enum is InvalidCommand (:194-197), the response
@@ -402,7 +393,7 @@ func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID datatype.Comman
 	}
 	req := decodeRetrieveLogsRequest(fields)
 	if req.Intent > diaglogsdef.IntentCrashLogs || req.RequestedProtocol > diaglogsdef.TransferProtocolBdx {
-		return nil, diagLogsError{im.StatusInvalidCommand, "intent or protocol outside its enum"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: DiagnosticLogs: intent or protocol outside its enum")
 	}
 	intent := uint8(req.Intent)
 	if req.RequestedProtocol == diaglogsdef.TransferProtocolResponsePayload {
@@ -468,10 +459,10 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	// :121-125: no designator is InvalidCommand; one longer than 32 bytes
 	// ConstraintError (the generated decode already refuses it).
 	if designator == nil {
-		return nil, diagLogsError{im.StatusInvalidCommand, "BDX requested without a TransferFileDesignator"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: DiagnosticLogs: BDX requested without a TransferFileDesignator")
 	}
 	if len(*designator) > MaxLogFileDesignatorLength {
-		return nil, diagLogsError{im.StatusConstraintError, "TransferFileDesignator longer than 32"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: DiagnosticLogs: TransferFileDesignator longer than 32")
 	}
 	d.mu.RLock()
 	c, opener := d.collector, d.exchanges

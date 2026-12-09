@@ -10,6 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/im"
+
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -382,7 +385,7 @@ func (n *NativeSource) allowsExecution(options uint8) bool {
 func (n *NativeSource) currentLevel() (uint8, error) {
 	level, known := n.dev.Level()
 	if !known {
-		return 0, failureErr{"levelcontrol: the CurrentLevel value is null, so we cannot operate on it"}
+		return 0, spec.Errorf(im.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
 	}
 	return level, nil
 }

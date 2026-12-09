@@ -468,74 +468,43 @@ const (
 
 // Errors.
 
-// opcredsInvalidArgErr is the typed [im.StatusCodeError] backing
-// [errOpcredsInvalidArg]. A malformed command argument — a wrong-length
-// nonce, an unknown CertificateChainType, an undecodable root certificate,
-// or a mis-typed TLV payload — surfaces as IM Status::InvalidCommand (0x85),
-// NOT a generic Failure. Mirrors matter.js
-// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:98-100
-// (bad attestation-nonce length), :121-123 (bad CSR-nonce length),
-// :160-164 (unknown certificate type) and :456-469 (undecodable root
-// cert, :466) — each raises StatusResponseError(..., Status.InvalidCommand).
-type opcredsInvalidArgErr struct{}
-
-func (opcredsInvalidArgErr) Error() string {
-	return "core: OperationalCredentials invalid argument"
-}
-
-func (opcredsInvalidArgErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
-var errOpcredsInvalidArg error = opcredsInvalidArgErr{}
-
-// invalidArgErr is a security-path server's refusal of a request whose
-// payload is of the wrong Go type, a class only a host calling MatterWrite
-// or MatterInvoke directly reaches (the dispatcher hands the generated
-// type): one status for the class on every such server, INVALID_COMMAND,
-// as [errOpcredsInvalidArg] answers it (review II, W6-test-17,
-// R2-P6-err-3112).
-type invalidArgErr struct{ msg string }
-
-func (e invalidArgErr) Error() string { return e.msg }
-
-func (invalidArgErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
-// invalidValueErr is a security-path server's refusal of an attribute
-// write whose value is of the wrong Go type: INVALID_DATA_TYPE for the
-// path, the status matter.js's write validation answers a value of the
-// wrong datatype with (ValidateError, packages/protocol/src/action/errors.ts:55-57
-// at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
-// A command's payload of the wrong Go type stays [invalidArgErr].
-type invalidValueErr struct{ msg string }
-
-func (e invalidValueErr) Error() string { return e.msg }
-
-func (invalidValueErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidDataType }
-
-// storeFailureErr is a security-path server's refusal because its store
-// failed: FAILURE, carrying the store's error for errors.Is (review II,
-// W6-test-17, R2-P6-err-3112).
-type storeFailureErr struct{ err error }
-
-func (e storeFailureErr) Error() string { return e.err.Error() }
-
-func (e storeFailureErr) Unwrap() error { return e.err }
-
-func (storeFailureErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-
-// opcredsConstraintErr is the typed [im.StatusCodeError] returned when a
-// command is invoked in a state the failsafe context forbids — e.g. an
-// AddNOC that consumes a CSR issued for UpdateNOC (or vice versa). Surfaces
-// as IM Status::ConstraintError (0x87). Mirrors matter.js
+// A command invoked in a state the failsafe context forbids — e.g. an
+// AddNOC that consumes a CSR issued for UpdateNOC (or vice versa) —
+// surfaces as IM Status::ConstraintError (0x87). Mirrors matter.js
 // OperationalCredentialsServer.ts:247-252 (addNoc after CSRRequest for
 // UpdateNOC) and :329-332 (updateNoc after CSRRequest for AddNOC), both
 // StatusResponseError(..., Status.ConstraintError). Matter §11.18.6. It
 // also answers a request field outside its model constraint, as matter.js's
 // request validation does (UpdateFabricLabel's Label).
-type opcredsConstraintErr struct{ msg string }
 
-func (e opcredsConstraintErr) Error() string { return e.msg }
+// A malformed OperationalCredentials command argument — a wrong-length
+// nonce, an unknown CertificateChainType, an undecodable root certificate,
+// or a mis-typed TLV payload — surfaces as IM Status::InvalidCommand (0x85),
+// NOT a generic Failure ([errOpcredsInvalidArg]). Mirrors matter.js
+// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:98-100
+// (bad attestation-nonce length), :121-123 (bad CSR-nonce length),
+// :160-164 (unknown certificate type) and :456-469 (undecodable root
+// cert, :466) — each raises StatusResponseError(..., Status.InvalidCommand).
 
-func (opcredsConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
+// A security-path server refuses a request whose payload is of the wrong
+// Go type, a class only a host calling MatterWrite or MatterInvoke
+// directly reaches (the dispatcher hands the generated type), with one
+// status for the class on every such server, INVALID_COMMAND, as
+// [errOpcredsInvalidArg] answers it (review II, W6-test-17,
+// R2-P6-err-3112).
+
+// A security-path server refuses an attribute write whose value is of the
+// wrong Go type with INVALID_DATA_TYPE for the path, the status matter.js's
+// write validation answers a value of the wrong datatype with
+// (ValidateError, packages/protocol/src/action/errors.ts:55-57
+// at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
+// A command's payload of the wrong Go type stays INVALID_COMMAND.
+
+// A security-path server's refusal because its store failed is FAILURE,
+// wrapping the store's error for errors.Is (review II, W6-test-17,
+// R2-P6-err-3112).
+
+var errOpcredsInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: OperationalCredentials invalid argument")
 
 // OpcredsConfig drives [NewOperationalCredentials].
 type OpcredsConfig struct {
@@ -1299,20 +1268,7 @@ func (o *OperationalCredentials) notifyChanged() {
 	}
 }
 
-// opcredsFailsafeRequiredErr is the typed [im.StatusCodeError] returned
-// when AddNOC, UpdateNOC, or AddTrustedRootCertificate is invoked
-// without an armed FailSafe. The IM dispatcher unwraps the
-// [im.StatusCodeError] interface and returns Status::FailsafeRequired
-// (0xCA) per Matter §11.18.6.4/.8/.9.
-type opcredsFailsafeRequiredErr struct{}
-
-func (opcredsFailsafeRequiredErr) Error() string {
-	return "core: OperationalCredentials: FailSafe must be armed before fabric mutation"
-}
-
-func (opcredsFailsafeRequiredErr) MatterStatusCode() im.StatusCode { return im.StatusFailsafeRequired }
-
-var errOpcredsFailsafeRequired error = opcredsFailsafeRequiredErr{}
+var errOpcredsFailsafeRequired error = spec.Errorf(im.StatusFailsafeRequired, "core: OperationalCredentials: FailSafe must be armed before fabric mutation")
 
 // Compile-time assertions.
 var (
@@ -2159,7 +2115,7 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// !== undefined) throw ConstraintError`). Matter §11.18.6.5.
 	if nocInvoked {
 		o.nocMu.Unlock()
-		return nil, opcredsConstraintErr{msg: "core: CSRRequest illegal after AddNOC/UpdateNOC in same FailSafe context"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: CSRRequest illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	if attestationErr != nil {
 		o.nocMu.Unlock()
@@ -2328,13 +2284,13 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// INVALID_COMMAND (OperationalCredentialsCluster.cpp:469 at 6170af84);
 	// matter.js wins (review 2026-11 W3-clusec-07).
 	if len(req.IPKValue) != 16 {
-		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC IPKValue of %d bytes, want 16", len(req.IPKValue))
 	}
 	if len(req.NOCValue) > 400 {
-		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: AddNOC NOCValue of %d bytes, over 400", len(req.NOCValue))}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC NOCValue of %d bytes, over 400", len(req.NOCValue))
 	}
 	if len(req.ICACValue) > 400 {
-		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: AddNOC ICACValue of %d bytes, over 400", len(req.ICACValue))}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC ICACValue of %d bytes, over 400", len(req.ICACValue))
 	}
 	// A reserved AdminVendorId is an IM-level InvalidCommand, checked
 	// before the fail-safe and every other guard of the handler. Mirrors matter.js
@@ -2346,7 +2302,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// IsVendorIdValidOperationally(adminVendorId), errorStatus =
 	// Status::InvalidCommand)`).
 	if !isOperationalAdminVendorID(req.AdminVendorID) {
-		return nil, opcredsInvalidCommandErr{msg: fmt.Sprintf("core: AdminVendorId 0x%04X is reserved", req.AdminVendorID)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: AdminVendorId 0x%04X is reserved", req.AdminVendorID)
 	}
 	// From the fail-safe check to the last write, one with the commit and
 	// the rollback (nocMu). The rollbacks the command settles at its entry
@@ -2375,7 +2331,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// undefined` → StatusResponseError(ConstraintError)); TC-OPCREDS-3.1
 	// step 25.
 	if nocInvoked {
-		return nil, opcredsConstraintErr{msg: "core: AddNOC illegal after AddNOC/UpdateNOC in same FailSafe context"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	// A row still pending is no command's of this fail-safe (none
 	// succeeded in it): an earlier rollback could not land. It goes first,
@@ -2442,7 +2398,7 @@ func (o *OperationalCredentials) handleAddNOC(ctx context.Context, fields any) (
 	// StatusResponseError("AddNoc is illegal after CsrRequest for UpdateNOC
 	// in same failsafe context", Status.ConstraintError)).
 	if pendingForUpdate {
-		return nil, opcredsConstraintErr{msg: "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: AddNOC illegal after CSRRequest for UpdateNOC in same FailSafe context")
 	}
 	// TableFull-Guard before persisting (matter.js
 	// OperationalCredentialsServer.ts:254-260), and before the fabric is
@@ -2871,7 +2827,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// matter.js updateNoc: `timedOp.fabricIndex !== undefined` →
 	// ConstraintError, ahead of every other check.
 	if nocInvoked {
-		return nil, opcredsConstraintErr{msg: "core: UpdateNOC illegal after AddNOC/UpdateNOC in same FailSafe context"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: UpdateNOC illegal after AddNOC/UpdateNOC in same FailSafe context")
 	}
 	// As AddNOC: a row an earlier rollback could not land goes first, so
 	// the fabric this update reads is the restored one (review II,
@@ -2890,7 +2846,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// StatusResponseError("UpdateNoc is illegal after CsrRequest for AddNOC in
 	// same failsafe context", Status.ConstraintError)).
 	if !pendingForUpdate {
-		return nil, opcredsConstraintErr{msg: "core: UpdateNOC illegal after CSRRequest for AddNOC in same FailSafe context"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: UpdateNOC illegal after CSRRequest for AddNOC in same FailSafe context")
 	}
 	// A root added in this fail-safe (AddTrustedRootCertificate) belongs
 	// to an AddNOC: in-band MissingCsr, matter.js's certification
@@ -2907,7 +2863,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// timedOp.associatedFabric?.fabricIndex`).
 	sessionFabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if armedFabric, _ := failSafe.FailSafeFabric(); armedFabric != sessionFabric {
-		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: UpdateNOC: session fabric %d does not match the FailSafe context's fabric %d", sessionFabric, armedFabric)
 	}
 	// UpdateNOC is fabric-scoped (Matter §11.18.6.9 — the NOC update
 	// SHALL target the fabric of the invoking session). Read the
@@ -2922,7 +2878,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// direct call.
 	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if idx == 0 {
-		return nil, opcredsUnsupportedAccessErr{"core: UpdateNOC needs an accessing fabric"}
+		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: UpdateNOC needs an accessing fabric")
 	}
 	// Validate the new NOC before persisting anything. UpdateNOC has no
 	// AddTrustedRootCertificate step — the trust anchor is the fabric's
@@ -3020,7 +2976,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 		// packages/types/src/common/ValidationError.ts:16-22).
 		// connectedhomeip 6170af84 answers InvalidCommand here under a TODO
 		// that names ConstraintError (OperationalCredentialsCluster.cpp:711-717).
-		return nil, opcredsConstraintErr{"UpdateFabricLabel: label exceeds 32 UTF-8 bytes"}
+		return nil, spec.Errorf(im.StatusConstraintError, "UpdateFabricLabel: label exceeds 32 UTF-8 bytes")
 	}
 	// Fabric-scoped command (Matter §11.18.6.10): SHALL target the
 	// fabric of the session that issued the Invoke, NOT a globally
@@ -3045,7 +3001,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 		slog.Int("fabric_index", int(idx)),
 		slog.String("label", req.Label))
 	if idx == 0 {
-		return nil, opcredsUnsupportedAccessErr{"core: UpdateFabricLabel needs an accessing fabric"}
+		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: UpdateFabricLabel needs an accessing fabric")
 	}
 	resp, relabelled, err := o.relabel(ctx, idx, req.Label)
 	// The fabric changed: matter.js Fabric.setLabel persists it and the
@@ -3080,7 +3036,7 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 	// R2-C2-err-1003).
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
-		return nil, false, spec.Errorf(im.StatusFailure, "core: UpdateFabricLabel: the fabric list: %v", err)
+		return nil, false, spec.Errorf(im.StatusFailure, "core: UpdateFabricLabel: the fabric list: %w", err)
 	}
 	for i := range fabrics {
 		f := &fabrics[i]
@@ -3111,7 +3067,7 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 // (review II, R2-P6-err-1027, R2-C2-err-1003).
 func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFound error) (any, error) {
 	if !errors.Is(err, notFound) {
-		return nil, spec.Errorf(im.StatusFailure, "core: %s on fabric %d: %v", cmd, idx, err)
+		return nil, spec.Errorf(im.StatusFailure, "core: %s on fabric %d: %w", cmd, idx, err)
 	}
 	return NOCResponse{StatusCode: NOCStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 }
@@ -3128,7 +3084,7 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 		// FAILURE: the fabric exists, and the controller may retry (review
 		// II, R2-P6-err-1027).
 		if !errors.Is(err, store.ErrFabricNotFound) {
-			return nil, spec.Errorf(im.StatusFailure, "core: RemoveFabric %d: %v", req.FabricIndex, err)
+			return nil, spec.Errorf(im.StatusFailure, "core: RemoveFabric %d: %w", req.FabricIndex, err)
 		}
 		return NOCResponse{StatusCode: NOCStatusInvalidFabricIndex, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
 	}
@@ -3442,14 +3398,6 @@ func nocVerificationFailure(err error) NOCResponse {
 	}
 	return NOCResponse{StatusCode: NOCStatusInvalidNOC, DebugText: "NOC chain verification failed: " + err.Error()}
 }
-
-// opcredsInvalidCommandErr is returned by VID-Verification commands when
-// the bridge does not support VID-Verification mode. The IM layer maps
-// this to StatusInvalidCommand (0x85) per Matter §8.9.
-type opcredsInvalidCommandErr struct{ msg string }
-
-func (e opcredsInvalidCommandErr) Error() string                   { return e.msg }
-func (e opcredsInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // isOperationalAdminVendorID reports whether v is a Vendor-ID a
 // commissioner may legitimately bind into a fabric's admin subject.

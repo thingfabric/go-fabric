@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -143,7 +145,7 @@ func (s *CommodityMeteringServer) SetTariffUnit(unit *commtr.TariffUnitEnum) err
 		return s.Server.Set(commtr.AttrTariffUnit, nil)
 	}
 	if *unit > commtr.TariffUnitKVAh {
-		return statusError{im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum"}
+		return spec.Errorf(im.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")
 	}
 	return s.Server.Set(commtr.AttrTariffUnit, *unit)
 }

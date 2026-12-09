@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -350,7 +352,7 @@ func fieldsAs[T any](fields any) (T, error) {
 		return f, nil
 	}
 	var zero T
-	return zero, otaStatusError{im.StatusInvalidCommand, fmt.Sprintf("command fields %T", fields)}
+	return zero, spec.Errorf(im.StatusInvalidCommand, "core: OtaSoftwareUpdateRequestor: command fields %T", fields)
 }
 
 // otaImageStorage is the provider's "ota" scope over the image source
@@ -368,7 +370,7 @@ func (s *otaImageStorage) Open(ctx context.Context, name string) (bdx.Blob, erro
 // rule every CASE-only server of the module shares.
 func remotePeer(ctx context.Context) (OTAPeer, datatype.SessionID, error) {
 	if !caseauth.IsCASE(ctx) {
-		return OTAPeer{}, 0, otaStatusError{im.StatusUnsupportedAccess, "OTA provider commands need a CASE session"}
+		return OTAPeer{}, 0, spec.Errorf(im.StatusUnsupportedAccess, "core: OtaSoftwareUpdateRequestor: OTA provider commands need a CASE session")
 	}
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	node := contract.SubjectOf(ctx).NodeID

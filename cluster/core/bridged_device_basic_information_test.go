@@ -197,7 +197,7 @@ func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
 		// errBridgedBasicInfoUnknown is unexported; verify a wrapped error is present.
-		if unwrapped := errors.Unwrap(err); unwrapped == nil {
+		if se, ok := errors.AsType[*spec.StatusError](err); !ok || len(se.Unwrap()) == 0 {
 			t.Errorf("MatterWrite(0x%04X): expected wrapped sentinel, Unwrap returned nil", attrID)
 		}
 	}

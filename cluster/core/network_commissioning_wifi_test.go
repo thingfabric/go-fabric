@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -131,7 +132,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	}
 	// A refusal the definition does not judge is still the server's
 	// "read-only" (G2-10): UNSUPPORTED_WRITE, never FAILURE.
-	if got := (refusedWrite{sentinel: errors.New("core: read-only")}).MatterStatusCode(); got != im.StatusUnsupportedWrite {
+	if got := specserver.StatusOf(refusedWrite(errors.New("core: read-only"), nil)); got != im.StatusUnsupportedWrite {
 		t.Fatalf("an unjudged refusal answers %v, want UNSUPPORTED_WRITE", got)
 	}
 	if max(contract.PrivilegeView, w.MatterDescribe().ReadPrivilege[netcommAttrNetworks]) != 5 || max(contract.PrivilegeOperate, w.MatterDescribe().WritePrivilege[netcommAttrInterfaceEnabled]) != 5 {

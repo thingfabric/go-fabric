@@ -634,117 +634,69 @@ func openBasicWindowTimeout(fields any) (uint16, bool) {
 	return 0, false
 }
 
-// Typed error values that implement [im.StatusCodeError]: the dispatcher
-// maps them to their status by type.
-// Mirrors matter.js AdministratorCommissioningServer.ts
-// StatusResponseError usage.
-
-// admCommBusyErr is the typed backing value for [ErrAdmCommBusy].
-type admCommBusyErr struct{}
-
-func (admCommBusyErr) Error() string {
-	return "core: AdministratorCommissioning busy (no controller wired)"
-}
-
-// MatterStatusCode / MatterClusterStatus: FAILURE with the cluster-specific
-// Busy (0x02), as matter.js throws AdministratorCommissioning.BusyError in
-// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
-// at b25ed960: :218 with a fail-safe armed, :222 with an administrator
-// window open) — not the IM-level BUSY.
-// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
-func (admCommBusyErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (admCommBusyErr) MatterClusterStatus() uint8      { return 0x02 } // Busy
-
-// admCommPakeErr is the typed backing value for [ErrAdmCommPakeParameter].
-// Matter §11.19.7.3 mandates a cluster-specific status code for
-// PAKEParameterError returned via StatusIB.ClusterStatus alongside
-// the generic IM Status code. matter.js packages/model/src/standard/elements/
-// administrator-commissioning.element.ts:61 defines PakeParameterError with
-// id 0x3. The wire result is Status=Failure(0x01), ClusterStatus=0x03.
-type admCommPakeErr struct{}
-
-func (admCommPakeErr) Error() string {
-	return "core: AdministratorCommissioning PAKE parameter out of range"
-}
-func (admCommPakeErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (admCommPakeErr) MatterClusterStatus() uint8      { return 0x03 } // PAKEParameterError
-
-// admCommWindowNotOpenErr is the typed backing value for
-// [ErrAdmCommWindowNotOpen]. Matter §11.19.8.3 Step 2 mandates returning
-// a cluster-specific failure when RevokeCommissioning is called while no
-// window is open. Both matter.js
-// AdministratorCommissioningServer.ts:157-160 at db91886c (throws
-// WindowNotOpenError)
-// and chip AdministratorCommissioningLogic.cpp:115-119
-// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.
-type admCommWindowNotOpenErr struct{}
-
-func (admCommWindowNotOpenErr) Error() string {
-	return "core: AdministratorCommissioning window not open"
-}
-func (admCommWindowNotOpenErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (admCommWindowNotOpenErr) MatterClusterStatus() uint8      { return 0x04 } // WindowNotOpen
-
-// admCommInvalidFieldsErr is the typed backing value for
-// [ErrAdmCommInvalidFields]. A malformed command field is
-// InvalidCommand (0x85) per Matter §10.6.7.4 — matter.js
-// AdministratorCommissioningServer.ts validates the same fields and
-// raises StatusResponseError(InvalidCommand). Typed rather than plain so
-// the dispatcher maps it by type instead of by matching prose.
-type admCommInvalidFieldsErr struct{}
-
-func (admCommInvalidFieldsErr) Error() string {
-	return "core: AdministratorCommissioning fields malformed"
-}
-func (admCommInvalidFieldsErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
-// Compile-time assertions: typed errors satisfy [im.StatusCodeError]
-// and (for the cluster-specific paths) [im.MatterClusterStatusError].
-var (
-	_ im.StatusCodeError          = admCommInvalidFieldsErr{}
-	_ im.StatusCodeError          = admCommBusyErr{}
-	_ im.MatterClusterStatusError = admCommBusyErr{}
-	_ im.StatusCodeError          = admCommPakeErr{}
-	_ im.MatterClusterStatusError = admCommPakeErr{}
-	_ im.StatusCodeError          = admCommWindowNotOpenErr{}
-	_ im.MatterClusterStatusError = admCommWindowNotOpenErr{}
-)
-
-// Cluster-side errors. The bridge invoke dispatcher maps these to
-// Matter wire status codes:
+// Cluster-side errors, each a spec.Errorf / spec.ClusterErrorf the
+// dispatcher maps to its wire status by type. Mirrors matter.js
+// AdministratorCommissioningServer.ts StatusResponseError usage.
 //
 //   - [ErrAdmCommBusy]                → FAILURE, cluster status Busy (0x02)
 //   - [ErrAdmCommUnsupportedCommand]  → §10.6.7.4 UnsupportedCommand (0x81)
 //   - [ErrAdmCommInvalidFields]       → §10.6.7.4 InvalidCommand   (0x85)
 //   - [ErrAdmCommWindowNotOpen]       → §11.19.8.3 WindowNotOpen cluster-specific failure
 var (
-	errAdmCommBusy               = admCommBusyErr{}
+	// errAdmCommBusy is FAILURE with the cluster-specific Busy (0x02), as
+	// matter.js throws AdministratorCommissioning.BusyError in
+	// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
+	// at b25ed960: :218 with a fail-safe armed, :222 with an administrator
+	// window open) — not the IM-level BUSY.
+	// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
+	errAdmCommBusy               = spec.ClusterErrorf(im.StatusFailure, 0x02, "core: AdministratorCommissioning busy (no controller wired)")
 	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("core: AdministratorCommissioning command unsupported")
-	errAdmCommInvalidFields      = admCommInvalidFieldsErr{}
+	// errAdmCommInvalidFields: a malformed command field is
+	// InvalidCommand (0x85) per Matter §10.6.7.4 — matter.js
+	// AdministratorCommissioningServer.ts validates the same fields and
+	// raises StatusResponseError(InvalidCommand).
+	errAdmCommInvalidFields = spec.Errorf(im.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
 	// errAdmCommPakeParameter mirrors Matter §11.19.7.3
 	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow
 	// receives Iterations / Salt / PAKEPasscodeVerifier values outside
-	// the spec-mandated ranges.
-	errAdmCommPakeParameter = admCommPakeErr{}
+	// the spec-mandated ranges. Matter §11.19.7.3 mandates a
+	// cluster-specific status code for PAKEParameterError returned via
+	// StatusIB.ClusterStatus alongside the generic IM Status code. matter.js
+	// packages/model/src/standard/elements/
+	// administrator-commissioning.element.ts:61 defines PakeParameterError
+	// with id 0x3. The wire result is Status=Failure(0x01), ClusterStatus=0x03.
+	errAdmCommPakeParameter = spec.ClusterErrorf(im.StatusFailure, 0x03, "core: AdministratorCommissioning PAKE parameter out of range")
 	// errAdmCommWindowNotOpen mirrors Matter §11.19.8.3 Step 2 WindowNotOpen
-	// cluster-specific failure.
-	errAdmCommWindowNotOpen = admCommWindowNotOpenErr{}
+	// cluster-specific failure, returned when RevokeCommissioning is
+	// called while no window is open. Both matter.js
+	// AdministratorCommissioningServer.ts:157-160 at db91886c (throws
+	// WindowNotOpenError)
+	// and chip AdministratorCommissioningLogic.cpp:115-119
+	// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.
+	errAdmCommWindowNotOpen = spec.ClusterErrorf(im.StatusFailure, 0x04, "core: AdministratorCommissioning window not open")
 )
 
 // ErrAdmCommBusy is exported so a caller can answer the cluster's Busy:
 // the dispatcher puts FAILURE with the cluster status Busy (0x02) on the
 // wire, not the IM-level BUSY.
-var ErrAdmCommBusy im.StatusCodeError = errAdmCommBusy
+var ErrAdmCommBusy = statusCodeError(errAdmCommBusy)
 
 // ErrAdmCommPakeParameter is exported so the bridge dispatcher can
 // translate it into the §11.19.7.3 PakeParameterError (0x03) wire
 // status when OpenCommissioningWindow receives invalid PAKE params.
-var ErrAdmCommPakeParameter im.StatusCodeError = errAdmCommPakeParameter
+var ErrAdmCommPakeParameter = statusCodeError(errAdmCommPakeParameter)
 
 // ErrAdmCommWindowNotOpen is exported so the bridge commissioning
 // window can return a spec-conformant error when RevokeCommissioning
 // is invoked while no window is open. Matter §11.19.8.3 Step 2.
-var ErrAdmCommWindowNotOpen im.StatusCodeError = errAdmCommWindowNotOpen
+var ErrAdmCommWindowNotOpen = statusCodeError(errAdmCommWindowNotOpen)
+
+// statusCodeError is err, a spec.Errorf, as the [im.StatusCodeError] the
+// exported sentinels are declared as.
+func statusCodeError(err error) im.StatusCodeError {
+	sce, _ := errors.AsType[im.StatusCodeError](err)
+	return sce
+}
 
 // Matter §11.19.8.1 OpenCommissioningWindow argument ranges. Values
 // outside these bounds MUST be rejected with PakeParameterError per

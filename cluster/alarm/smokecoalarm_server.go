@@ -619,7 +619,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 func (s *Server) invoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	tester, _ := s.src.(sdef.SelfTester) // MatterInvoke admitted only a SelfTester's
 	if slices.Contains(selfTestBusy, s.expressedOf(s.state())) {
-		return nil, statusError{im.StatusBusy, "alarm: SelfTestRequest while alarming or testing"}
+		return nil, spec.Errorf(im.StatusBusy, "alarm: SelfTestRequest while alarming or testing")
 	}
 	if err := tester.SelfTest(ctx); err != nil {
 		return nil, fmt.Errorf("alarm: SelfTestRequest: %w", err)
@@ -751,17 +751,6 @@ func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr sdef.Expresse
 	fieldless(sdef.EventAllClear, prevExpr != sdef.ExpressedStateNormal && curExpr == sdef.ExpressedStateNormal)
 	return out
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ sdef.Host = (*Server)(nil)

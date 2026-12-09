@@ -309,7 +309,7 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 			if errors.Is(err, ErrTemperatureRefused) {
 				// INVALID_IN_STATE, as chip answers a change the device
 				// cannot accept (TemperatureControlCluster.cpp:191, :215).
-				return 0, false, tcStatusError{im.StatusInvalidInState, fmt.Sprintf("thermo: SetTemperature: %v", err)}
+				return 0, false, spec.Errorf(im.StatusInvalidInState, "thermo: SetTemperature: %w", err)
 			}
 			return 0, false, fmt.Errorf("thermo: SetTemperature: %w", err)
 		}
@@ -387,14 +387,5 @@ func swap[T comparable](p *T, v T) bool {
 	return true
 }
 
-// tcStatusError carries an exact IM status to the dispatcher.
-type tcStatusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e tcStatusError) Error() string                   { return e.msg }
-func (e tcStatusError) MatterStatusCode() im.StatusCode { return e.status }
-
-func constraintError(msg string) error { return tcStatusError{im.StatusConstraintError, msg} }
-func invalidCommand(msg string) error  { return tcStatusError{im.StatusInvalidCommand, msg} }
+func constraintError(msg string) error { return spec.Errorf(im.StatusConstraintError, "%s", msg) }
+func invalidCommand(msg string) error  { return spec.Errorf(im.StatusInvalidCommand, "%s", msg) }

@@ -260,7 +260,7 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 	if err := save(ctx, c.store, c.key, c.rec); err != nil {
 		c.rec = prev
 		c.roots.next, c.clients.next = prev.NextRoot, prev.NextClient
-		return spec.Errorf(im.StatusFailure, "TlsCertificateManagement: %v", err)
+		return spec.Errorf(im.StatusFailure, "TlsCertificateManagement: %w", err)
 	}
 	return nil
 }
@@ -943,7 +943,7 @@ func portError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "tls: %s refused: %v", what, err)
+	return spec.Errorf(im.StatusFailure, "tls: %s refused: %w", what, err)
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

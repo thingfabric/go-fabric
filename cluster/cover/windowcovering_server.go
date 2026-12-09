@@ -537,17 +537,12 @@ func (s *WindowCoveringServer) configStatusLocked() uint8 {
 	return st
 }
 
-// windowCoveringConstraintErr is a typed [im.StatusCodeError] for
-// writes that violate the "max 10000" constraint on percent100ths attributes.
+// A write that violates the "max 10000" constraint on percent100ths
+// attributes answers CONSTRAINT_ERROR.
 // Mirrors matter.js window-covering-cluster.element.ts:72,76 constraint.
-type windowCoveringConstraintErr struct{ msg string }
-
-func (e windowCoveringConstraintErr) Error() string                 { return e.msg }
-func (windowCoveringConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
 
 // Compile-time assertion.
 var (
-	_ im.StatusCodeError = windowCoveringConstraintErr{}
 	_ contract.Lifecycle = (*WindowCoveringServer)(nil)
 )
 
@@ -575,7 +570,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		if attrID == wcdef.AttrMode {
-			return nil, windowCoveringConstraintErr{fmt.Sprintf("cover: Mode %v exceeds constraint max 15: %v", value, err)}
+			return nil, spec.Errorf(im.StatusConstraintError, "cover: Mode %v exceeds constraint max 15: %w", value, err)
 		}
 		return nil, err
 	}
@@ -586,7 +581,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 		mode &^= calibration
 	}
 	if mode&calibration != 0 {
-		return nil, windowCoveringConstraintErr{"cover: Mode CalibrationMode: calibration not supported"}
+		return nil, spec.Errorf(im.StatusConstraintError, "cover: Mode CalibrationMode: calibration not supported")
 	}
 	// A write of the Mode in effect changes nothing and reaches no veto;
 	// the host's veto ([specserver.WriteVeto.Check]) hears a change only.
@@ -621,12 +616,6 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	s.changes.NotifyFrom(contract.OriginControllerWrite, changed...)
 	return changed, nil
 }
-
-// maintenanceErr answers a movement command in MaintenanceMode.
-type maintenanceErr struct{}
-
-func (maintenanceErr) Error() string                   { return "cover: device is in maintenance mode" }
-func (maintenanceErr) MatterStatusCode() im.StatusCode { return im.StatusBusy }
 
 // command is a validated movement command: the target of each served
 // axis it moves (nil = axis untouched), or a stop. For an axis that is not
@@ -711,7 +700,7 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	inMaintenance := s.wcMode&uint8(wcdef.ModeMaintenanceMode) != 0
 	s.mu.RUnlock()
 	if inMaintenance {
-		return nil, maintenanceErr{}
+		return nil, spec.Errorf(im.StatusBusy, "cover: device is in maintenance mode")
 	}
 	if s.mover != nil {
 		return nil, s.invokeMover(ctx, cmdID, c)
@@ -808,7 +797,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "cover: command 0x%02X refused: %v", cmdID, err)
+	return spec.Errorf(im.StatusFailure, "cover: command 0x%02X refused: %w", cmdID, err)
 }
 
 // SetCurrentPosition records the positions the device reports: lift is
@@ -1073,7 +1062,7 @@ func tiltPercent100ths(fields any) (uint16, error) {
 func checkPercent100ths(pct uint16, cmd string) (uint16, error) {
 	// Constraint max 10000 per matter.js window-covering-cluster.element.ts:72, :76.
 	if pct > 10000 {
-		return 0, windowCoveringConstraintErr{fmt.Sprintf("cover: %s value %d exceeds constraint max 10000", cmd, pct)}
+		return 0, spec.Errorf(im.StatusConstraintError, "cover: %s value %d exceeds constraint max 10000", cmd, pct)
 	}
 	return pct, nil
 }

@@ -297,7 +297,7 @@ func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) (
 
 // commitError answers a command whose change the store refused.
 func commitError(err error) error {
-	return spec.Errorf(im.StatusFailure, "%v", err)
+	return spec.Errorf(im.StatusFailure, "%w", err)
 }
 
 // indexLocked returns the index of the fabric's connection of the id (chip's
@@ -309,21 +309,11 @@ func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyF
 	})
 }
 
-// pushStatus is a PushAvStreamTransport cluster status: FAILURE with the
-// code (chip's AddClusterSpecificFailure).
-type pushStatus struct {
-	code padef.StatusCodeEnum
-	msg  string
-}
-
-func (e pushStatus) Error() string                 { return e.msg }
-func (pushStatus) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (e pushStatus) MatterClusterStatus() uint8    { return uint8(e.code) }
-
-var _ im.MatterClusterStatusError = pushStatus{}
+// A PushAvStreamTransport cluster status is FAILURE with the code
+// (chip's AddClusterSpecificFailure): spec.ClusterErrorf.
 
 func pushErr(code padef.StatusCodeEnum, format string, args ...any) error {
-	return pushStatus{code, fmt.Sprintf("PushAvStreamTransport: "+format, args...)}
+	return spec.ClusterErrorf(im.StatusFailure, uint8(code), "%s", fmt.Sprintf("PushAvStreamTransport: "+format, args...))
 }
 
 func pushf(status im.StatusCode, format string, args ...any) error {

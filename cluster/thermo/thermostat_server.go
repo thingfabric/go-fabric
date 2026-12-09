@@ -923,7 +923,7 @@ func sinkError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %v", what, err)
+	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %w", what, err)
 }
 
 // readPlain is MatterRead's read with no request behind it. An attribute the
@@ -1555,11 +1555,11 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	switch mode {
 	case tdef.SetpointRaiseLowerModeHeat:
 		if s.features&tdef.FeatureHeating == 0 {
-			return thermoInvalidCommandErr{"thermo: SetpointRaiseLower mode=Heat requires HEAT feature"}
+			return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Heat requires HEAT feature")
 		}
 	case tdef.SetpointRaiseLowerModeCool:
 		if s.features&tdef.FeatureCooling == 0 {
-			return thermoInvalidCommandErr{"thermo: SetpointRaiseLower mode=Cool requires COOL feature"}
+			return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower mode=Cool requires COOL feature")
 		}
 	case tdef.SetpointRaiseLowerModeBoth:
 		// Both needs neither feature here; the dispatch below moves what
@@ -1654,7 +1654,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupHeat) + deadband
 			if companion < int(minCool) || companion > int(maxCool) {
-				return thermoInvalidCommandErr{"thermo: SetpointRaiseLower could not adjust the cooling setpoint to maintain the deadband"}
+				return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the cooling setpoint to maintain the deadband")
 			}
 			occupCool = int16(companion) //nolint:gosec // within [minCool, maxCool], checked above
 		}
@@ -1665,12 +1665,12 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 		if auto && int(occupCool)-int(occupHeat) < deadband {
 			companion := int(occupCool) - deadband
 			if companion < int(minHeat) || companion > int(maxHeat) {
-				return thermoInvalidCommandErr{"thermo: SetpointRaiseLower could not adjust the heating setpoint to maintain the deadband"}
+				return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower could not adjust the heating setpoint to maintain the deadband")
 			}
 			occupHeat = int16(companion) //nolint:gosec // within [minHeat, maxHeat], checked above
 		}
 	default:
-		return thermoInvalidCommandErr{fmt.Sprintf("thermo: SetpointRaiseLower unsupported mode %d", mode)}
+		return spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower unsupported mode %d", mode)
 	}
 	return s.applyRaiseLower(ctx, unoccupied, prevHeat, prevCool, occupHeat, occupCool)
 }
@@ -1896,9 +1896,7 @@ func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, erro
 	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil
 	}
-	return tdef.SetpointRaiseLowerRequest{}, thermoInvalidCommandErr{
-		fmt.Sprintf("thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest, got %T", fields),
-	}
+	return tdef.SetpointRaiseLowerRequest{}, spec.Errorf(im.StatusInvalidCommand, "thermo: SetpointRaiseLower expected thermostat.SetpointRaiseLowerRequest, got %T", fields)
 }
 
 // controlSequenceOfOperation derives the ControlSequenceOfOperationEnum
@@ -1966,30 +1964,18 @@ func (s *ThermostatServer) MatterClose(ctx context.Context) error {
 // the work MatterClose ends starts with the command or report that needs it.
 func (*ThermostatServer) MatterStart(context.Context) error { return nil }
 
-// thermoConstraintErr is a typed [im.StatusCodeError] returned when a
-// setpoint or SystemMode write violates limit constraints.
-// Mirrors matter.js ThermostatServer.ts:#assertSetpointWithinLimits and
+// A setpoint or SystemMode write that violates limit constraints answers
+// CONSTRAINT_ERROR. Mirrors matter.js
+// ThermostatServer.ts:#assertSetpointWithinLimits and
 // #assertSystemModeChanging which both throw ConstraintErrorError.
-type thermoConstraintErr struct{ msg string }
-
-func (e thermoConstraintErr) Error() string                 { return e.msg }
-func (thermoConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// thermoInvalidCommandErr is a typed [im.StatusCodeError] returned when a
-// SetpointRaiseLower request is invalid.
+// An invalid SetpointRaiseLower request answers INVALID_COMMAND.
 // Mirrors matter.js ThermostatServer.ts:setpointRaiseLower which throws
 // InvalidCommandError for unsupported modes.
-type thermoInvalidCommandErr struct{ msg string }
-
-func (e thermoInvalidCommandErr) Error() string                 { return e.msg }
-func (thermoInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer     = (*ThermostatServer)(nil)
 	_ contract.FabricScopedState = (*ThermostatServer)(nil) // found by type assertion (node/fabric_state.go)
-	_ im.StatusCodeError         = thermoConstraintErr{}
-	_ im.StatusCodeError         = thermoInvalidCommandErr{}
 )
 
 // logger is the ThermostatServer's logger; a value built without its constructor

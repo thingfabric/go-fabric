@@ -391,9 +391,8 @@ func TestBasicInfo_WriteReadOnlyAttrSentinelViaIs(t *testing.T) {
 	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Fatalf("read-only ProductID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
-	// errBasicInfoUnknown is unexported, but we can check it is wrapped via errors.Unwrap.
-	unwrapped := errors.Unwrap(err)
-	if unwrapped == nil {
+	// errBasicInfoUnknown is unexported, but we can check it is wrapped.
+	if se, ok := errors.AsType[*spec.StatusError](err); !ok || len(se.Unwrap()) == 0 {
 		t.Fatal("expected wrapped sentinel error, Unwrap returned nil")
 	}
 }

@@ -193,7 +193,7 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 	if err := save(ctx, m.store, m.key, m.rec); err != nil {
 		m.rec = prev
 		m.ids.next = prev.Next
-		return spec.Errorf(im.StatusFailure, "TlsClientManagement: %v", err)
+		return spec.Errorf(im.StatusFailure, "TlsClientManagement: %w", err)
 	}
 	return nil
 }
@@ -270,18 +270,8 @@ func (m *ClientManagement) ClientCertificateInUse(fabricIndex datatype.FabricInd
 	})
 }
 
-// clusterStatus is a TlsClientManagement cluster status: FAILURE with
-// the code (chip's ClusterStatusCode::ClusterSpecificFailure).
-type clusterStatus struct {
-	code tcldef.StatusCodeEnum
-	msg  string
-}
-
-func (e clusterStatus) Error() string                 { return e.msg }
-func (clusterStatus) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (e clusterStatus) MatterClusterStatus() uint8    { return uint8(e.code) }
-
-var _ im.MatterClusterStatusError = clusterStatus{}
+// A TlsClientManagement cluster status is FAILURE with the code (chip's
+// ClusterStatusCode::ClusterSpecificFailure).
 
 // provision carries out ProvisionEndpoint. Mirrors chip
 // HandleProvisionEndpoint (TLSClientManagementCluster.cpp:177-216) and the
@@ -328,10 +318,10 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 // holds mu.
 func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.FabricIndex, req tcldef.ProvisionEndpointRequest) (uint16, error) {
 	if !m.hasRoot(fabric, req.Caid) { // :193-196
-		return 0, clusterStatus{tcldef.StatusCodeRootCertificateNotFound, fmt.Sprintf("TlsClientManagement: root certificate %d not found", req.Caid)}
+		return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeRootCertificateNotFound), "TlsClientManagement: root certificate %d not found", req.Caid)
 	}
 	if !req.Ccdid.Null && !m.hasClient(fabric, req.Ccdid.Value) { // :197-200
-		return 0, clusterStatus{tcldef.StatusCodeClientCertificateNotFound, fmt.Sprintf("TlsClientManagement: client certificate %d not found", req.Ccdid.Value)}
+		return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeClientCertificateNotFound), "TlsClientManagement: client certificate %d not found", req.Ccdid.Value)
 	}
 	inFabric := 0
 	for _, e := range m.rec.Endpoints {
@@ -340,7 +330,7 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 		}
 		inFabric++
 		if bytes.Equal(e.Hostname, req.Hostname) && e.Port == req.Port && (req.EndpointId.Null || req.EndpointId.Value != e.EndpointID) { // :280-288
-			return 0, clusterStatus{tcldef.StatusCodeEndpointAlreadyInstalled, "TlsClientManagement: the hostname and port are provisioned"}
+			return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeEndpointAlreadyInstalled), "TlsClientManagement: the hostname and port are provisioned")
 		}
 	}
 	prev := cloneEndpoints(m.rec)
@@ -431,7 +421,7 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 			err = spec.Errorf(im.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId)
 			return
 		case m.rec.Endpoints[i].ReferenceCount != 0: // :352
-			err = clusterStatus{tcldef.StatusCodeEndpointInUse, fmt.Sprintf("TlsClientManagement: endpoint %d is in use", req.EndpointId)}
+			err = spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeEndpointInUse), "TlsClientManagement: endpoint %d is in use", req.EndpointId)
 			return
 		}
 		prev := cloneEndpoints(m.rec)

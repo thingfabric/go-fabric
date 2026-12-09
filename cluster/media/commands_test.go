@@ -140,7 +140,7 @@ func (l *login) GetSetupPIN(_ context.Context, _ logindef.GetSetupPinRequest) (l
 func (l *login) Login(_ context.Context, req logindef.LoginRequest) error {
 	l.logins = append(l.logins, req)
 	if req.SetupPin != l.pin {
-		return media.StatusError{Status: im.StatusUnsupportedAccess}
+		return contract.StatusError{Status: uint8(im.StatusUnsupportedAccess)}
 	}
 	return nil
 }
@@ -196,17 +196,5 @@ func TestAccountLogin(t *testing.T) {
 	}
 	if _, err := media.NewAccountLogin(media.AccountLoginConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
-	}
-}
-
-// TestStatusError: the error type's text, cause and status.
-func TestStatusError(t *testing.T) {
-	t.Parallel()
-	e := media.StatusError{Status: im.StatusBusy, Err: errPort}
-	if !errors.Is(e, errPort) || e.MatterStatusCode() != im.StatusBusy || e.Error() == "" {
-		t.Errorf("%v", e)
-	}
-	if (media.StatusError{Status: im.StatusBusy}).Error() == "" {
-		t.Error("empty text")
 	}
 }
