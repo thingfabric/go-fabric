@@ -435,6 +435,17 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W2-D6j | `PrivateKey`-Felder (AD5, W2-D6e) | entfernen / leer erlauben | leer erlauben; Default-Keystore fail-closed bei leerer Zeile (Test) | kein DB-Formatbruch; Siegel unverändert (Fable-Read hält) | Bruch des `store.Port`-Vertrags |
 | W2-D6k | Frühe NOC-Schlüsselprüfung (AD6) | im Server / nur `Activate` | beides | Statusreihenfolge unverändert | gering |
 | W2-Fix | Befunde des Sicherheits-Reads `fact-pr-d-w2-security.md` | — | B1 (high) + B2–B6 in der Fix-Runde (`pr-d-w2-fix`); B7 → D10; B8 → §5.1 | Regel: lows in den Fix-PR | — |
+| W3-D7a | Wo die Root-UniqueID rotiert | (a) Salt an `DeriveUniqueID`/`BasicInformationConfig`; (b) der Knoten rotiert den abgeleiteten Wert und pinnt nicht | (b), `rotatedUniqueID` in `node/persist.go` | `cluster/core` braucht keine Rotation, kein Bruch an `DeriveUniqueID`; Abweichung vom Plan-Satz „an BasicInformation übergeben" | Signaturbruch `DeriveUniqueID` |
+| W3-D7b | Form der Option (A-K4) | bool / Salt-Wert / Quelle | `node.Config.RotateUniqueIDs bool`; Baustein `endpoint.Config.UniqueIDSalt [16]byte` | Fassade nennt die Absicht, der Baustein bleibt deterministisch testbar ohne Test-Hook | gering |
+| W3-D7c | Seam für den PartsList-Provider (K6) | Setter öffentlich + Typ-Assertion / `internal/coreseam` / neuer Seam | `internal/coreseam.SetPartsListProvider`, Setter unexportiert; Bridge erkennt `*core.Descriptor` am Typ | ein Besitzer der PartsList; Descriptor fremder Typen bekommt keine Liste mehr (CHANGELOG) | Setter wieder exportieren |
+| W3-D8a | Restore nicht schreibbarer N-Attribute (#51) | AttributeSetter / neues Interface / Initial neu bauen | `specserver.Restorer` (OnOff, Level, Color, AvStream, PushTransport) | Serverregeln (StartUp, ReferenceCount 0) brauchen einen Ort | Interface + 5 Impl. entfernen |
+| W3-D8b | `ErrNotHeld` beim Restore | Fehler / Debug | Debug-Log, Wert gehört dem Port | Host-Port hält den Wert | Filter im Persister |
+| W3-D8c | Konfigurations-/Topologie-Attribute vom Persister ausnehmen | persistieren / `keptElsewhere`(+`Clusters`) | ausnehmen (Liste im Report D8) | gespeicherter Wert würde Host-Konfiguration überschreiben; Fable prüft gegen matter.js (`fact-pr-d-w3-read.md`) | Einträge löschen |
+| W3-D8d | StartUp-Regel nach Restore | nicht / erneut wie in `New` | erneut, wo `New` sie anwendet (nicht Bridged) | Reihenfolge wie Kaltstart; Fable prüft | gering |
+| W3-D8e | Trigger, die beim Host bleiben | in Server / Host | generischer Code 3, ClosureControl beim Host; ICD-Codes exportiert, Host behandelt | chip hält sie in Beispiel-Apps, nicht im Cluster-Server (`fact-pr-d-w3-d8.md` §3) | gering |
+| W3-D8f | Doppelte Codes | Fehler beim Aufbau / Listen-Semantik | Listen-Semantik: Server in Endpoint-Reihenfolge, dann Host; erstes nil gewinnt, sonst letzter Fehler | wie chip `TestEventTriggerDelegate.h:75-95` | gering |
+| W3-D8g | #18 und #52 | zwei Commits / einer | ein Commit (geteilte `general_diagnostics.go`); `SetDeviceLoadProvider`, `SetMatterEventEmitter`, `SetEndpoint` bleiben (binden Späteres) | — | — |
+| W3-Int | `node.Config.TestEventTriggers` | — | bei der Integration eingehängt (D7 hielt `node/config.go`), Referenz-Bridge setzt es im Compose vor `node.New` | — | — |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
