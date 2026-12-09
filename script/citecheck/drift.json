@@ -216,7 +216,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1243,
+    "line": 1244,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -1214,7 +1214,7 @@
   },
   {
     "file": "cluster/core/basic_information_test.go",
-    "line": 688,
+    "line": 687,
     "citation": "packages/model/src/standard/elements/basic-information.element.ts:165-169",
     "resolved": "packages/model/src/standard/elements/basic-information.element.ts",
     "identifier": "CapabilityMinima",
@@ -1250,7 +1250,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1073,
+    "line": 1041,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1289,7 +1289,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 199,
+    "line": 188,
     "citation": "GroupcastServer.ts:933",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "maxMcastAddrCount",
@@ -1298,7 +1298,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 588,
+    "line": 577,
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
@@ -1307,7 +1307,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 711,
+    "line": 700,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -1334,7 +1334,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 529,
+    "line": 474,
     "citation": "OperationalCredentialsServer.ts:247-252",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "identifier": "addNoc",
@@ -1353,7 +1353,7 @@
   },
   {
     "file": "cluster/core/ota_provider.go",
-    "line": 77,
+    "line": 79,
     "citation": "SoftwareUpdateManager.ts:95-102",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "identifier": "OtaUpdateAvailableDetails",
@@ -1362,7 +1362,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 702,
+    "line": 712,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",
@@ -1427,7 +1427,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 895,
+    "line": 884,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1446,7 +1446,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 266,
+    "line": 269,
     "citation": "LevelControlServer.ts:186-195",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",

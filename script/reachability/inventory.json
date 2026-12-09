@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11378,
-  "initializers": 387,
+  "entry_points": 11387,
+  "initializers": 391,
   "entry_packages": [
     ".",
     "bdx",
@@ -262,7 +262,9 @@
     "script/aheadcheck",
     "script/apidiff",
     "script/archcheck",
+    "script/assertcheck",
     "script/citecheck",
+    "script/closecheck",
     "script/clustergen",
     "script/coverfloor",
     "script/devicegen",
@@ -277,8 +279,10 @@
     "script/reachability",
     "script/refusalcheck",
     "script/requiredchecks",
+    "script/slogcheck",
     "script/slogkeys",
     "script/sqlitedsn",
+    "script/statuscheck",
     "script/surfacecheck",
     "script/testparity",
     "script/testquality",
@@ -310,9 +314,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27726,
-    "reachable": 21361,
-    "whitelisted": 6346,
+    "total_exported": 27725,
+    "reachable": 21359,
+    "whitelisted": 6347,
     "unreachable": 19
   },
   "by_package": [
@@ -410,7 +414,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 793,
+      "line": 762,
       "kind": "method"
     },
     {
@@ -14854,21 +14858,21 @@
       "identifier": "TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 149
+      "line": 150
     },
     {
       "package": "cluster/core",
       "identifier": "TestWiFiInterfaceEnabledSwitchesTheInterface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 253
+      "line": 254
     },
     {
       "package": "cluster/core",
       "identifier": "TestWiFiInterfaceEnabledWithoutASwitch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 220
+      "line": 221
     },
     {
       "package": "cluster/core",
@@ -14889,7 +14893,7 @@
       "identifier": "TestWiFiNetworkCommissioningAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 82
+      "line": 83
     },
     {
       "package": "cluster/core",
@@ -14903,7 +14907,7 @@
       "identifier": "TestWiFiNetworkCommissioningCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 304
+      "line": 305
     },
     {
       "package": "cluster/core",
@@ -14917,7 +14921,7 @@
       "identifier": "TestWiFiNetworkCommissioningFailSafeOfAnotherFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 483
+      "line": 484
     },
     {
       "package": "cluster/core",
@@ -14938,7 +14942,7 @@
       "identifier": "TestWiFiNetworkCommissioningScan",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 427
+      "line": 428
     },
     {
       "package": "cluster/core",
@@ -32544,6 +32548,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/resume_replay_internal_test.go",
       "line": 37
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestRunValueOfAnAbandonedFn",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/run_value_internal_test.go",
+      "line": 18
     },
     {
       "package": "fabrictest",
