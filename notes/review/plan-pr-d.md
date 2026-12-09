@@ -563,6 +563,10 @@ Zeilen am Branch `pr-d-d10a` (Basis e148bc3bc) nachgelesen; nur Liste, kein Code
 - **Flake-Kandidaten:** `controller/internal/updates/provider_attempts_parity_matterjs_test.go:247`
   `TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity` (§5.1); `cluster/core/commissioner_control_test.go:351`
   `TestCommissionerControlClose` „a result after Close" (§5.2).
+  Dazu `fabrictest` `TestRunValueOfAnAbandonedFn`: rot auf ci.yml @92045e806 (Run 48357456583, linux/race: „runValue = [1 2 3],
+  … ErrWaited"), lokal 0/300. Ursache gelesen: `Run`s `defer cancel()` weckt das aufgegebene fn, das vor `runValue`s `select`
+  in `out` schreiben kann. **Erledigt** (Branch `followup-statuscheck-d6g`): `Site.run` meldet `finished`, `runValue`
+  entscheidet darauf statt auf den Kanal.
 - **Marker `store.secret_sealed:` nicht reserviert:** `store/secret_adopt.go:16` (`settingSecretSealedPrefix`); der
   Settings-Port verweigert nur `store.seal_canary` (`store/settings.go:139`, `store/seal.go:817`), ein Host kann
   `store.Setting("store.secret_sealed:<name>")` schreiben oder löschen; dass das Löschen die einmalige Übernahme
