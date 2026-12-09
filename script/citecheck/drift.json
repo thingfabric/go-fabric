@@ -1325,7 +1325,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 368,
+    "line": 371,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -1334,7 +1334,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 526,
+    "line": 529,
     "citation": "OperationalCredentialsServer.ts:247-252",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "identifier": "addNoc",
@@ -1371,7 +1371,7 @@
   },
   {
     "file": "cluster/core/vid_verification.go",
-    "line": 159,
+    "line": 156,
     "citation": "OperationalCredentialsServer.ts:485-488",
     "resolved": "packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts",
     "at": "db91886c",
@@ -3043,7 +3043,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 92,
+    "line": 99,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:255-280",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "db91886c",
@@ -3053,7 +3053,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 287,
+    "line": 294,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3073,7 +3073,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1987,
+    "line": 1990,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3120,7 +3120,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 140,
+    "line": 146,
     "citation": "FabricManager.ts:325-331",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "findFabricFromDestinationId",
@@ -3129,7 +3129,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1242,
+    "line": 1256,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
