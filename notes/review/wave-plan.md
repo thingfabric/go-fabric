@@ -645,3 +645,41 @@ vor dem nächsten Release; Klasse c: später). **Owner (Wizard):** O1 — PR D w
 spiegelt matter.js (0 → 60 s, kein Floor, nur kumulativ < Einzelwert abgelehnt). 15 angenommene Entscheidungen in
 `plan-pr-d.md` §4.2; A-E14a/b (Versiegelung an der Schlüssel-Deklaration statt Store-Liste) folgt E14 und ist im
 Fable-Read vor dem Merge (§3) zu bestätigen.
+
+## Welle U-OTA-1: gefundene Updates bleiben (Owner-Test 2026-12-09)
+
+Owner-Rückmeldung zur Updates-Seite (go-fabric-ui v0.20.0, Server 0.13.1): Prüfen, Warteschlange, Fortschritt, Update über den Neustart und die Version nach Abschluss funktionieren. Gefundene Updates verschwinden aber beim Verlassen der Seite, weil `lastCheck` nur im Browser liegt (`go-fabric-ui/ui/src/lib/controller-store.svelte.ts:69`). Owner-Entscheidung (Wizard, 2026-12-09): serverseitig je Knoten, persistiert, und die automatische Prüfung bleibt an.
+
+Fable-Faktennotiz (matter.js `db91886c`, `SUM` = `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts`):
+- Periodische Prüfung: erste nach 5 min + 0–299 s (SUM:284-293), dann alle 24 h (SUM:359-372, :2146-2147). go-fabric spiegelt das bereits (`controller/internal/updates/manager.go:560-611`). Der Server schaltet nur mit `--disable-auto-subscription` auf `CheckOnRequestOnly` (`go-fabric-server/internal/daemon/ota.go:87-89`).
+- `knownUpdates` (SUM:2256) liegt nur im Speicher und hat keinen Getter. Gelesen wird es nur in `queryUpdates` (SUM:854). Bei einem leeren Ergebnis wird es nicht geleert (SUM:886-888), beim Fehlschlag eines Produkts bleibt es stehen (SUM:851-865). go-fabrics `known` (`manager.go:384`) hat denselben Lebenslauf.
+- connectedhomeip ist hier keine Autorität (kein Cache für verfügbare Updates).
+
+### Angenommene Entscheidungen U-OTA-1
+
+| Frage | Optionen | Wahl | Grund | Kosten der Umkehr |
+| --- | --- | --- | --- | --- |
+| Wo liegt der Zustand? | Manager / Host / UI | Manager (`controller/internal/updates`) | besitzt `known` und dessen Lebenslauf bereits; ein Stand für alle Hosts | gering vor v1.0.0 |
+| Form | Getter + Events / nur Events | `SoftwareUpdates.AvailableUpdates()` als Snapshot (Form wie `QueuedUpdates`), je Peer: Info, Stand der Knotenversion, `CheckedAt`, letzter Prüffehler | Hosts lesen nach einem Neustart ohne erneute Prüfung | Break des neuen Getters |
+| Persistenz | Pflicht / optionaler Port | optionaler Port neben `ConsentStore` | ohne Port bleibt es beim matter.js-Verhalten; Muster von ConsentsPersist | gering |
+| Invalidierung | wie matter.js / ehrlicher Cache | verwerfen, sobald die Knotenversion die gefundene Version erreicht (NodeChanged und beim Wiederherstellen), und bei einer erfolgreichen leeren Prüfung des Produkts; behalten, wenn die Prüfung fehlschlägt; Abschluss und Löschen wie bisher | ein lesbarer Cache darf keine veralteten Updates zeigen; Fehlschläge behalten den alten Stand wie matter.js | gering |
+| Ereignis | neue Art / nur Snapshot | neue Art pro Peer: Update zurückgezogen | Hosts pushen ohne Polling, symmetrisch zu `UpdateAvailable` | additiv |
+| Intervall | neu / unverändert | unverändert (24 h, `CheckEvery`, `CheckOnRequestOnly`) | bereits matter.js-Parität | — |
+| by_design | — | neue Zeile *Ahead of matter.js* `BD-Matter-OTAManager-KnownUpdatesKept`, Marker SUM:2256, :854, :886-888 | Getter, Persistenz und Invalidierung gehen über matter.js hinaus | — |
+
+Folgen: go-fabric-ui, `GET /controller/updates` liefert die verfügbaren Updates und `checked_at` (Contract-Bump), das browserlokale `lastCheck` entfällt. go-fabric-server verdrahtet einen dateibasierten Store, hebt beide Abhängigkeiten an und macht ein Release.
+
+Issue: go-fabric#733.
+
+Ergänzte Entscheidungen U-OTA-1 (Koordinator, nach dem Bericht der Umsetzung):
+
+| Frage | Optionen | Wahl | Grund | Kosten der Umkehr |
+| --- | --- | --- | --- | --- |
+| Wer verdrahtet den Store? | Host (Server, Datei) / Modul (Controller-Datenbank) | Modul: Settings-Schlüssel `controller.ota.available`, wie die Consents; `Controller.Erase` entfernt ihn | Jeder Host bekommt das Verhalten ohne eigenen Code, und Updates und Consents leben am selben Ort. Damit entfällt der Store im Server, dort bleibt nur der Versionssprung. | gering |
+| Events beim Wiederherstellen? | `UpdateAvailable` für jedes wiederhergestellte Update / keine | keine | Hosts lesen nach dem Start den Getter. Ein Event würde einen Fund melden, den es nicht gab. | additiv |
+| Bereinigung von #737 vor dem Release (Owner 2026-12-09: „mit in das Release, Rebase auf #738, bereinigen“) | Commits wie sie sind / zwei Commits (Notizen, Funktion) | zwei Commits auf `followup-statuscheck-d6g`; Patch Datei für Datei gegen den alten Branch verglichen (15 Dateien, 1391 Zeilen, gleich); citecheck-/reachability-Artefakte neu erzeugt statt übernommen; der ci.yml-Schritt „upload the regenerated snapshot“ (56c1ec002) entfällt | der Schritt war ein Ausweg für einen lokalen OOM und gehört nicht zu #733; `make reachability` läuft lokal | gering: Commit 56c1ec002 neu anwenden |
+| Knoten bei der Prüfung schon auf der gefundenen Version oder höher (Review M1, Fable-Verdikt und Opus-Review 2026-12-09) | `updateAvailable` wie matter.js melden / unterdrücken; Einreihen behalten / unterdrücken | `UpdateAvailable` unterdrückt, Einreihen bleibt | matter.js meldet `updateAvailable` (SUM:931-932, über :1257-1258) ohne Versionsvergleich; hier bleibt `UpdateAvailable` die Kante des Eintritts in `AvailableUpdates()`. `#queueUpdate` (SUM:1266-1292) liest nur den Consent (`#targetOf` :518-523, `#retarget` :487-507), nie die Knotenversion; das Einreihen (:927-930) ist unverändert gespiegelt | gering: eine Bedingung |
+| Produktwechsel zur Laufzeit (Review M2, Fable-Verdikt und Opus-Review 2026-12-09) | nur Version vergleichen / ein Prädikat für Wiederherstellen und Laufzeit | ein Prädikat `stillApplies(update, basicInfo)`: zuerst vid/pid, dann Version; `loadAvailable` verwirft still, `NodeChanged` zieht mit Grund zurück | eine Version eines anderen Produkts sagt über dieses nichts; Wiederherstellen und Laufzeit urteilen gleich. `Registry.OnNodeChanged` feuert bei jedem angewandten Read/Report (`controller/client/structure.go:355-356`, `emitPendingStructureEvents` ohne Bedingung; `node.go:380-381`), also auch bei vid/pid — kein zusätzlicher Auslöser nötig | gering |
+| Zusätzlicher Gürtel: leere Prüfung zieht Updates eines anderen Produkts zurück (Review M2, optional) | ja / nein | nein | `NodeChanged` sieht jeden Report, der Wechsel wird dort erkannt; `TestAvailableUpdatesOtherProductUntouched` hält bewusst fest, dass eine Prüfung ein fremdes Produkt nicht berührt | gering: eine Bedingung in `productHasNoUpdate` |
+| Unlesbarer gespeicherter Eintrag (Review L2) | wie I/O-Fehler (nie mehr speichern) / verwerfen und überschreiben | neuer Sentinel `softwareupdate.ErrAvailableUpdatesUnreadable`; der Store meldet ihn, der Manager warnt (`ota.manager.available_unreadable_dropped`), startet leer und überschreibt mit dem ersten Speichern | der Manager kennt das Format eines Host-Stores nicht, der Sentinel ist der Vertrag des Ports. Der Controller-Store meldet jeden `json.Unmarshal`-Fehler als unlesbar, nicht nur `*json.SyntaxError`/`*json.UnmarshalTypeError`: der Wert ist dann schon gelesen, auch ein unparsbares `checkedAt` (`*time.ParseError`) ist Inhalt; `GetSetting`-Fehler bleiben I/O | additiv (neuer Sentinel) |
+| Ereignisreihenfolge (Review L3) | Events nach dem Save / vor jeder Freigabe von `m.mu` in die Beobachter-Queue | vor jeder Freigabe: Events in `m.events` (statt Closures in `m.post`), `unlock` hängt sie unter `m.mu` an die Queue der Beobachter (eigenes Lock, blockiert nie, wie schon `transferProgress`); `m.post` trägt nur noch Arbeit wie `Disarm` | die Reihenfolge folgt der Lock-Reihenfolge, die Zusage von `Observe` (`controller/software_updates.go:44`) gilt auch mit einem synchronen Save; deterministischer Test `TestAvailableUpdatesEventsKeepTheLockOrder` | gering |

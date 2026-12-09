@@ -171,6 +171,9 @@ type (
 	// OTAPendingUpdate is one queued update
 	// ([softwareupdate.PendingUpdate]).
 	OTAPendingUpdate = softwareupdate.PendingUpdate
+	// OTAAvailableUpdate is an update a check found for a node, as the
+	// update manager keeps it ([softwareupdate.AvailableUpdate]).
+	OTAAvailableUpdate = softwareupdate.AvailableUpdate
 	// OTAUpdateEvent is one report of the update manager
 	// ([softwareupdate.UpdateEvent]).
 	OTAUpdateEvent = softwareupdate.UpdateEvent

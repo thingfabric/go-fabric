@@ -943,7 +943,8 @@ whose check fails is passed over; its failure joins the returned error
 as a `*softwareupdate.ProductCheckError` naming the product and its nodes,
 which `softwareupdate.ProductCheckErrors` lists; the error is nil only when
 every product's check succeeded, while the updates found for the others are
-still returned), `QueuedUpdates` shows the queue. Once the controller's
+still returned), `QueuedUpdates` shows the queue and `AvailableUpdates`
+the updates the checks found. Once the controller's
 `Close` has begun, the five that change or check return the controller's
 closed error (wrapping `controller.ErrConfiguration`) and change nothing.
 The provider is the controller itself: the
@@ -967,6 +968,35 @@ as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
 of the database. A node commissioned again is a new peer and gets no
 consent of the old one.
 
+`AvailableUpdates` lists, per node, the update a check found
+(`softwareupdate.AvailableUpdate`): its details, the version the node ran
+when it was found, `CheckedAt`, and the last failed check of the node's
+product since (`CheckFailedAt`, `CheckError`). A host reads it after a
+restart or when a page opens, without checking again. The list stays honest:
+an update is withdrawn when the node's Basic Information reports its version
+or a higher one (also while the check that found it runs, which then reports
+no `UpdateAvailable` either: that event is the edge of an update entering the
+list, though a consent for the product still queues the node, as in
+matter.js) or another vendor or product than the update's, and when a check
+of the node's product succeeds without an update within the scope the update
+was found in — a check without the stored images (`QueryUpdates` with
+`includeStored` false) withdraws only an update such a check found
+(`LedgerOnly`), a check with them either — both reported as
+`UpdateWithdrawn`. It leaves without that event when the node's queued
+update completes (`UpdateDone`, also when that update's version is below the
+one found, as matter.js drops it) or the node is deleted. A
+later check that finds another version replaces it (`UpdateAvailable`); a
+check of the product that fails keeps it and records the failure. The list
+is kept in the controller's database too (settings key
+`controller.ota.available`, unsealed) and restored at the next start
+without events, dropping by the same rule the update of a node the registry
+no longer holds, whose vendor or product changed, or that runs the version by
+then. A stored list that cannot be read is logged, dropped and overwritten
+by the next save; a database that cannot be read leaves it untouched.
+matter.js keeps the same per node in memory only and offers no getter.
+Neither list changes the periodic check: it still runs 5 to 10 minutes
+after the start and then every 24 hours, as `UpdateCheck` says.
+
 `SoftwareUpdates().Observe(fn)` reports the manager's state as it moves, as a
 `softwareupdate.UpdateEvent` with the peer, the target and, where it
 applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
@@ -976,8 +1006,9 @@ restored at the start, removed or expired, or dropped with its node), `UpdateChe
 found an update for), `UpdateQueued` (an update entered the queue),
 `UpdateTransferStarted` (the node began downloading it, once per update,
 not again for a retry), `UpdateStatus` (each status the provider
-reports, with the attempt's version) and `UpdateTransferProgress` (the
-download moved) are this module's own. `UpdateTransferProgress` carries
+reports, with the attempt's version), `UpdateTransferProgress` (the
+download moved) and `UpdateWithdrawn` (an update `AvailableUpdates` listed
+is no longer available) are this module's own. `UpdateTransferProgress` carries
 `Transferred` and `Length` (nil while unknown), the values `QueuedUpdates`
 reports as `BDXTransferred` and `BDXDataLength`, so a progress bar needs no
 polling. It is throttled to one event a second per update on the

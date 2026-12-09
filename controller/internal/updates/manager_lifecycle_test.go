@@ -131,7 +131,7 @@ func TestManagerForgetsNodesThatLeft(t *testing.T) {
 	r.m.mu.Lock()
 	for _, p := range []exchange.PeerAddress{gone, testPeer} {
 		r.m.observed[p] = 1
-		r.m.known[p] = softwareupdate.SoftwareUpdateInfo{}
+		r.m.known[p] = softwareupdate.AvailableUpdate{}
 		r.m.startUpSuppress[p] = 7
 	}
 	r.m.consents[gone] = &consent{Target: softwareupdate.Target{TargetSoftwareVersion: 2}, peer: gone}
@@ -264,7 +264,7 @@ func TestManagerNodeDeleted(t *testing.T) {
 	r.m.mu.Lock()
 	for _, p := range []exchange.PeerAddress{testPeer, other} {
 		r.m.observed[p] = 1
-		r.m.known[p] = softwareupdate.SoftwareUpdateInfo{}
+		r.m.known[p] = softwareupdate.AvailableUpdate{}
 		r.m.startUpSuppress[p] = 7
 	}
 	r.m.consents[other] = &consent{Target: softwareupdate.Target{TargetSoftwareVersion: 3}, peer: other}
