@@ -90,8 +90,9 @@ installation is `node.Observers.OnFabricAdded`).
 facade does not configure. The served topology and a device's reachability
 have facade routes (`Node.Topology`, `Device.SetReachable`; see the table
 above); the bridge's `Topology` stays for the whole endpoint tree with its
-cluster servers, `NotifyDeviceReachable` for a host that assembles its own
-endpoints behind `Config.Snapshotter`. The facade's own ports are listed in
+cluster servers; a host that assembles its own endpoints behind
+`Config.Snapshotter` sets a device's reachability with
+`endpoint.Endpoint.SetReachable` on each endpoint of `Topology.Device(key)`. The facade's own ports are listed in
 [Host ports](ports.md); the bridge's package doc lists every port in call
 order, required or optional, with what a skip of an optional one costs
 ([`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go)).
@@ -117,7 +118,7 @@ itself instead of `node.New` takes over the whole order: `Bridge.Start`
 refuses to run until every required port is attached (the error names
 each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `endpoint/types.go` (`SetReachable`, `Device`).*
 
 ## `endpoint`
 

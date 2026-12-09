@@ -246,3 +246,22 @@ func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {
 		t.Errorf("reports = %+v, want three of ConfigurationVersion", reports)
 	}
 }
+
+// TestBridgedConfigurationVersionRestoreNeverLowers pins the restore of a
+// host-persisted version: it enables a version not enabled and never
+// lowers one.
+func TestBridgedConfigurationVersionRestoreNeverLowers(t *testing.T) {
+	t.Parallel()
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.RestoreConfigurationVersion(5)
+	b.RestoreConfigurationVersion(3)
+	if v := b.ConfigurationVersion(); v != 5 {
+		t.Errorf("ConfigurationVersion %d, want 5", v)
+	}
+	if !slices.Contains(b.MatterDescribe().Attributes, 0x0018) {
+		t.Error("a restored ConfigurationVersion is not listed")
+	}
+}

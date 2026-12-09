@@ -352,8 +352,8 @@ setters of a FanControl, PumpConfigurationAndControl and SmokeCoAlarm
 host's state reads (`FanState`, `PumpState`, `SmokeCOState`, `Options`,
 `OnLevel`); a generated server's `Sink` (`specserver.Sink`) only for a value that
 differs from the one the server holds; BridgedDeviceBasicInformation's
-`OnNodeLabelWrite` only for a label that differs from the held one, in the
-order the labels are stored. A write of the held value is answered SUCCESS:
+`SaveNodeLabel` only for a label that differs from the held one, in the
+order the labels are held. A write of the held value is answered SUCCESS:
 it calls nothing, the server stores nothing, no DataVersion advances and
 no subscriber is told (`contract.ClusterServer`, above). A write
 that reaches a setter counts as a change whether or not the host's state

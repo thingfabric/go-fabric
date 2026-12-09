@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11361,
+  "entry_points": 11362,
   "initializers": 388,
   "entry_packages": [
     ".",
@@ -312,9 +312,9 @@
   ],
   "summary": {
     "total_exported": 27627,
-    "reachable": 21263,
+    "reachable": 21264,
     "whitelisted": 6344,
-    "unreachable": 20
+    "unreachable": 19
   },
   "by_package": [
     {
@@ -342,12 +342,6 @@
       "unreachable_other": 0
     },
     {
-      "package": "cluster/core",
-      "unreachable_funcs": 2,
-      "unreachable_types": 0,
-      "unreachable_other": 0
-    },
-    {
       "package": "controller/client",
       "unreachable_funcs": 2,
       "unreachable_types": 0,
@@ -361,6 +355,12 @@
     },
     {
       "package": "client/exchange",
+      "unreachable_funcs": 1,
+      "unreachable_types": 0,
+      "unreachable_other": 0
+    },
+    {
+      "package": "cluster/core",
       "unreachable_funcs": 1,
       "unreachable_types": 0,
       "unreachable_other": 0
@@ -405,13 +405,6 @@
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
       "line": 258,
-      "kind": "method"
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "BridgedDeviceBasicInformation.RestoreConfigurationVersion",
-      "file": "cluster/core/bridged_device_basic_information.go",
-      "line": 714,
       "kind": "method"
     },
     {

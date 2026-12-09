@@ -1,16 +1,16 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11361 across 306 test packages, and 388 package initializers.
+Entry points: 11362 across 306 test packages, and 388 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
 | Total exported | 27627 |
-| Reached by a test | 21263 |
+| Reached by a test | 21264 |
 | Whitelisted | 6344 |
-| **Unreached** | **20** |
+| **Unreached** | **19** |
 
 ## Top-20 packages by unreached exported identifiers
 
@@ -20,10 +20,10 @@ Entry points: 11361 across 306 test packages, and 388 package initializers.
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
-| cluster/core | 2 | 0 | 0 |
 | controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
+| cluster/core | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |
 
@@ -35,7 +35,6 @@ Entry points: 11361 across 306 test packages, and 388 package initializers.
 | bdx | ServerSession.Scope | bdx/responder.go | 566 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 3810 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 258 |
-| cluster/core | BridgedDeviceBasicInformation.RestoreConfigurationVersion | cluster/core/bridged_device_basic_information.go | 714 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 762 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1055 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 654 |
@@ -60,9 +59,9 @@ Entry points: 11361 across 306 test packages, and 388 package initializers.
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
-| cluster/core | 2 | 0 | 0 |
 | controller/client | 2 | 0 | 0 |
 | bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
+| cluster/core | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
 | transport/tcp | 1 | 0 | 0 |

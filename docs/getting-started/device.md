@@ -326,8 +326,10 @@ promptly ([Host ports](../guides/ports.md), `IdentifyHandler`).
   restart. The quickstart's test checks this.
 - `Name` becomes the bridged device's NodeLabel. `Vendor` is its
   manufacturer.
-- `DeviceAddress` and `ChannelAddress` are your own addresses of the
-  physical device and of this function of it, carried through verbatim.
+- `DeviceKey` groups the endpoints of one physical device
+  (`device.DeviceKeyOf(v)` from any comparable value of yours); it is
+  compared, never rendered or served. Without one the device is a
+  physical device of its own.
 - `Logger` receives the device kit's diagnostics; nil is `slog.Default()`.
 - `Conditions` are the device-type conditions you state for the endpoint.
 - `DeviceTypes` lists further device types in the endpoint's Descriptor

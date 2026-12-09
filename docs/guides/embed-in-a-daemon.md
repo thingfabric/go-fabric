@@ -89,7 +89,7 @@ below) the declaration is:
 
 ```go
 dev, err := device.NewElectricalSensor(ctx, device.Options{
-	StableKey: device.StringKey("zendure:" + sn), Name: name, Vendor: "Zendure", DeviceAddress: sn,
+	StableKey: device.StringKey("zendure:" + sn), Name: name, Vendor: "Zendure", DeviceKey: device.DeviceKeyOf(sn),
 },
 	powertopologydef.Declare{Features: powertopologydef.FeatureNodeTopology},
 	electricalpowermeasurementdef.Declare{Features: electricalpowermeasurementdef.FeatureAlternatingCurrent,
