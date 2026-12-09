@@ -137,3 +137,99 @@ Kein neuer Status, sondern Fehler zurückgeben/loggen.**
   `IcdKeyEntry` `:777-786`. Für den Satz („keeps the ICD keys as nonvolatile behaviour state") ist der genaue
   Bereich **`:788-792`** (Feld `:790-791`). `:777-792` aus `fact-pr-d-w5.md` §8 schließt den Eintragstyp ein und
   widerspricht nicht. Empfehlung: `IcdManagementServer.ts:788-792 at db91886c`.
+
+## Nachtrag 2 (Folge-PR, Schlussread)
+
+Gelesen 2026-12-09 an go-fabric `6b06625fc`, matter.js `db91886cbe` (`git show`), ohne Codeänderung. Pfade ohne
+Präfix: `packages/protocol/src/action/client/` (matter.js) bzw. `client/interaction/` (Go).
+
+### 1. FU-close-e — `Close` in `client/interaction`
+
+**matter.js am Pin:**
+
+- `ClientSubscription.close()` ist synchron (`subscription/ClientSubscription.ts:65-97`, Rückgabe void): `#isClosed`
+  `:72`, `#abort()` `:74`, `#closed()` `:75`; hat das Abo einen Worker (`done`, `:28`), läuft `request.closed` erst in
+  `done.finally(...)` (`:81-87`) — angehängt, **nicht awaited**; ohne Worker sofort (`:89-95`).
+- Der Worker des Sustained-Abos ist `done = this.#run()` (`subscription/SustainedSubscription.ts:88`); sein Ende ist
+  das `finally` `:320-336` (inneres Abo `await subscription.close()` `:326`, `#setLive(false)` `:331`).
+- `ClientInteraction.close` (`ClientInteraction.ts:286-316`): ruft `subscription.close()` für `#established` ohne
+  await (`:297-299`), bricht ab (`:312`), wartet auf die Batch-Mutexe (`:313`) und auf `#interactions.empty` (`:315`)
+  — sonst auf nichts. Ein laufender Subscribe-Versuch der Sustained-Schleife ist ein `#interactions`-Eintrag
+  (`subscribe` → `#begin` `:1071`; Eintrag `:1291-1292`, entfernt in `dispose` `:1306`) und wird also abgewartet; der
+  Rest der Schleife (Retry-Schlaf, Probe, `finally`) nicht.
+- `ClientSubscriptions.close` wartet auf `#active.empty` (`subscription/ClientSubscriptions.ts:213-218`); der
+  `closed`-Callback des Abos löscht es aber synchron in `close()` aus `#active` (`ClientInteraction.ts:1168-1171` →
+  `ClientSubscriptions.ts:183`), also wartet auch das nicht auf `done`.
+- `git grep -nE "[sS]ubscription\??\.done\b"` über `packages/*/src` am Pin: kein Treffer — niemand awaited `done`.
+  Andere Schreibweisen (z. B. über eine Variable anderen Namens) nicht gesucht **[U]**.
+
+**Verdikt:** matter.js wartet beim Schließen **nicht** auf das Ende der Sustained-Schleife — weder im Abo noch in der
+Interaktion noch im Register. Go entspricht dem bereits: `Subscription.Close` (`subscriptions.go:470-497`, Goroutine
+`:490-493`) und `Interaction.Close` (`interaction.go:229-246`, `inflight.Wait` `:245`; der Versuch der Schleife zählt
+über `begin` `:433` mit). Go ist an einer Stelle strenger: `Subscriptions.Close` wartet auf `Done()` je Abo
+(`subscriptions.go:258-262`). FU-close-e ist damit kein Paritätsbefund; „not fixed" in
+`script/closecheck/closecheck_test.go:57-58` ist als Wortlaut falsch — es ist das Verhalten der Referenz.
+
+**Deadlock-Stellen in Go, falls `Subscription.Close` warten würde** (alle gelesen):
+
+- `register` schließt ein Abo einer schon geschlossenen Interaktion (`interaction.go:290-291`), bei `sustain`
+  **bevor** die Schleife gestartet ist (`sustained.go:323` vor `:324`) — `finished` käme nie: sicherer Deadlock.
+- Aufrufe von der Schleifen-Goroutine selbst: `ActiveChanged` läuft in ihr (`setActive` `sustained.go:343-345`), auch
+  im `defer` vor `close(st.finished)` (`:388` vor `:389`); ein Host, der dort `Close` ruft, wartete auf sich selbst.
+  Dasselbe für `Updated` während Bootstrap-Read/Priming in der Schleife (Aufrufort von `delivering` `:264` nicht
+  zeilengenau verfolgt **[U]**).
+- `Closed` schließt erneut: heute harmlos (idempotenter Rücksprung `subscriptions.go:472-475`); ein wartender
+  Wiedereintritt wartete auf `done`, das erst nach der Rückkehr von `Closed` schließt (`:483-486`).
+- Registry-Pfade: `ResetTimer` → `timedOut` → `Close` (`subscriptions.go:315-316`, `:406`), `AddPeer` verdrängt
+  (`:178`), `CloseForPeer` (`:204-205`) — alle nach Freigabe von `r.mu`, und sie treffen Peer-Abos (nicht sustained,
+  `finish` synchron `:496`); kein Lock-Deadlock gefunden. `Subscribe` mit `ReplaceSubscriptions` schließt aber
+  `Active()` einschließlich Sustained-Abos (`subscribe.go:217-223`) auf der Goroutine des Aufrufers — aus einem
+  Callback der Schleife heraus wäre das wieder der Selbst-Deadlock.
+
+**Empfehlung:**
+
+1. `Subscription.Close` bleibt nicht-wartend; `Done()` bleibt das Warten. Ausnahmetext in closecheck auf „as
+   matter.js: close does not await the worker (ClientSubscription.ts:81-87, ClientInteraction.ts:297-299, :315)"
+   umstellen statt „not fixed".
+2. Optional, über matter.js hinaus und ohne Referenz (Urteil, kein Fakt): `Interaction.Close` wartet nach
+   `inflight.Wait()` auf `st.finished` (nicht `Done()`, damit ein `Closed`-Callback nicht hineinspielt) der in
+   `closeEstablished` (`interaction.go:299-309`) eingesammelten Sustained-Abos. Präzedenz: `Subscriptions.Close`
+   `:258-262`. Preis: `Interaction.Close` aus `ActiveChanged`/`Updated` blockiert dann; das muss im Doc-Kommentar
+   stehen, und `Interaction.Close` hat kein ctx (unbegrenztes Warten, wenn ein Host-Callback hängt). Ohne diesen
+   Schritt ist der Stand referenzgleich und vertretbar.
+3. Zitat-Reste am Pin (Repo-Konvention: unetikettiert = Pin): `subscriptions.go:469` `ClientSubscription.ts:60-92`
+   ist der Stand `db021da0`; am Pin `:65-97`. `:489` „(:76-82)" → `:81-87`. `:396` `PeerSubscription.ts:38-40` → am Pin
+   `:43-45`; `:401` `:42-53` → `:47-58`. `interaction.go:227-228` `ClientInteraction.ts:285-315 at b25ed960` stimmt an
+   `b25ed960` (`close` `:285`, `#interactions.empty` `:314`); am Pin `:286-316`.
+
+### 2. Zitat `transport/conn.go:30-37` und CHANGELOG `:28`
+
+Bestätigt. `packages/general/src/net/Channel.ts:24-44` ist `interface Channel<T>`; `:25` der Kommentar „Maximum Payload
+size for this channel", `:26` `maxPayloadSize: number;` — nicht optional, also Mitglied jedes Kanals. Dass es die ganze
+Nachricht samt Header und MIC misst, trägt `packages/protocol/src/protocol/MessageChannel.ts:104-106` (das kodierte
+Paket wird gegen `maxPayloadSize` geprüft) und `MessageExchange.ts:478-481` (Kanalwert minus
+`MATTER_MESSAGE_OVERHEAD`). „Zero or less names no maximum" ist Gos eigene Regel und im Satz nicht matter.js
+zugeschrieben — in Ordnung. Kein korrigierter Text nötig, weder in `conn.go` noch im CHANGELOG-Eintrag. Einzige
+Einschränkung: für UDP ist der Go-Wert nicht matter.js' Wert, siehe 3.
+
+### 3. `udp.Conn.MaxMessageSize` = 2048 gegen `MAX_UDP_MESSAGE_SIZE` = 1232
+
+matter.js: `MAX_UDP_MESSAGE_SIZE = 1280 - 48` (`packages/general/src/net/udp/UdpSocket.ts:12`),
+`maxPayloadSize = MAX_UDP_MESSAGE_SIZE` (`packages/nodejs/src/net/NodeJsUdpSocket.ts:171`). Der Wert ist dort die
+Bemessungsgröße (`MessageExchange.ts:478-481`), keine Sendegrenze: eine größere Nachricht über UDP wird mit Warnung
+gesendet (`MessageChannel.ts:106-116`, nur TCP wirft `:107-111`), eine größere eingehende nur geloggt
+(`ExchangeManager.ts:664-668`). Go: `udp.Conn.MaxMessageSize` gibt `MaxDatagramSize` zurück
+(`transport/udp/conn.go:41-43`, `listener.go:39`), die harte Grenze von `Send` (`listener.go:398-399`); die
+UDP-Chunkgrößen sind eigene Konstanten (`bridge/reply.go:457`, `:468`, `:481`), und die Bridge liest
+`MaxMessageSize` nur für zuverlässige Verbindungen (`bridge/reply.go:524-531`).
+
+In `notes/parity/by_design.md` **nicht als eigener Eintrag** erfasst: 2048 kommt nur beiläufig vor (`:1653-1658`
+L3-D11 mit Verweis auf eine Memory-Notiz, `:4767` BTP-Grenze, `:6667` TLS-Zertifikate). Eintragstext (Klasse:
+gewöhnliche Divergenz, `BD-Matter-…`):
+
+> ### BD-Matter-UdpMaxMessageSizeIsTheSendCap — a UDP connection states the datagram cap, not matter.js's 1232
+>
+> matter.js's UDP channel states `maxPayloadSize = MAX_UDP_MESSAGE_SIZE`, 1232 (`packages/nodejs/src/net/NodeJsUdpSocket.ts:171`; `packages/general/src/net/udp/UdpSocket.ts:12`), the value an exchange sizes its chunks by (`packages/protocol/src/protocol/MessageExchange.ts:478-481`); it is no send limit there — a larger message over UDP is sent with a warning (`packages/protocol/src/protocol/MessageChannel.ts:106-116`). Here `udp.Conn.MaxMessageSize` answers `udp.MaxDatagramSize`, 2048 (`transport/udp/conn.go:41-43`, `transport/udp/listener.go:39`), the size above which `Listener.Send` refuses (`listener.go:398-399`), and the UDP chunk sizes are the bridge's own constants — a budget of 1100 and a ceiling of 1848 for an entry alone in its chunk (`bridge/reply.go:457`, `:468`) — which the bridge does not derive from the connection (`connMessageLimit` reads it for a reliable connection only, `bridge/reply.go:524-531`). Who sees it: code that sizes a UDP message by `transport.Conn.MaxMessageSize` gets 2048 where matter.js's channel says 1232; nothing in the module does. Reason: a single attribute that does not fit the 1280-byte budget cannot be sub-split by the chunker, and a hard 1280 cap dropped that chunk of the Subscribe priming report, on which Apple Home pairing failed (the constant's comment, `transport/udp/listener.go:26-38`; not re-measured for this entry).
+
+Die Apple-Home-Begründung ist die Aussage des Code-Kommentars, hier nicht nachgemessen **[U]**; der Wert von
+`MATTER_MESSAGE_OVERHEAD` wurde nicht gelesen **[U]**.
