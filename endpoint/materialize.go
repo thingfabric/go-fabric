@@ -7,9 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"slices"
-	"strings"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
@@ -444,23 +442,12 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 // fingerprints make the mapper collapse the topology into a single
 // HMAccessory entry and abort pair after Subscribe-Initial.
 //
-// Source order:
-//
-//  1. A [SourceKey] — the owner's own rendering, used verbatim.
-//  2. Any other type that implements `Stringer` — use its String() form.
-//  3. A reflective fallback that walks any exported fields via
-//     fmt.Sprintf("%+v", key) so non-EndpointKey shapes still produce
-//     a deterministic, key-distinguishing string.
-//
-// A key that renders empty — nil, or a [SourceKey] whose String is "" —
-// has nothing to keep it apart from another, and no fallback can: the
-// former "go-fabric-bridged-%p" printed one constant for a nil key, the
-// collapse it was meant to prevent (duplicates fail Apple Home pair:
-// verified against the in-tree decoder, all five bridged endpoints had
-// collapsed onto one SHA-256 of a single constant string). The
-// [Assembler] therefore refuses such a key (R2-C2-err-0452); an endpoint
-// built by hand with one hashes the empty rendering.
-func uniqueIDFor(key any) string {
+// The input is the owner's rendering of the key ([renderSourceKey]),
+// used verbatim. A key that renders empty — nil, or a [SourceKey] whose
+// String is "" — has nothing to keep it apart from another; the
+// [Assembler] therefore refuses such a key (R2-C2-err-0452), and an
+// endpoint built by hand with one hashes the empty rendering.
+func uniqueIDFor(key SourceKey) string {
 	// Mix the per-boot salt in so Apple's HAP cache sees a fresh
 	// fingerprint after every daemon restart; see package bootid.
 	return uniqueIDSalted(bootid.Salt(), key)
@@ -468,7 +455,7 @@ func uniqueIDFor(key any) string {
 
 // uniqueIDSalted is [uniqueIDFor] under salt: the first 16 bytes of
 // SHA-256(salt ‖ "|" ‖ the key's rendering), hex-encoded.
-func uniqueIDSalted(salt [16]byte, key any) string {
+func uniqueIDSalted(salt [16]byte, key SourceKey) string {
 	s := renderSourceKey(key)
 	salted := append([]byte(nil), salt[:]...)
 	salted = append(salted, '|')
@@ -477,36 +464,19 @@ func uniqueIDSalted(salt [16]byte, key any) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// renderSourceKey produces a deterministic, key-distinguishing string
-// representation. A [SourceKey] is used verbatim: the owner already
-// rendered every coordinate of the source into it, and re-deriving
-// anything here would change the fingerprint of an endpoint a controller
-// has already cached.
-func renderSourceKey(key any) string {
-	switch k := key.(type) {
-	case nil:
-		return ""
-	// SourceKey is declared as nothing but fmt.Stringer, so this case
-	// also catches every plain Stringer — a separate one for that
-	// interface below would be unreachable. Reordering the cases would
-	// change which rendering a key with several shapes gets, and the
-	// rendered key is the persisted endpoint identity.
-	case SourceKey:
-		return k.String()
-	case interface {
-		Central() string
-		Address() string
-	}:
-		return k.Central() + ":" + k.Address()
-	}
-	// Reflective fallback for shapes the type switch does not cover —
-	// fmt's %+v walks every exported field, which is exactly what the
-	// hash needs.
-	s := strings.TrimSpace(fmt.Sprintf("%+v", key))
-	if s == "" || s == "{}" || s == "<nil>" {
+// renderSourceKey is the persisted rendering of an endpoint identity: the
+// owner's own String form, verbatim — the owner already rendered every
+// coordinate of the source into it, and re-deriving anything here would
+// change the fingerprint of an endpoint a controller has already cached.
+// A nil key renders as "", the empty identity (review E17 #49: the
+// Central()/Address() branch and the reflective fallback this had for
+// keys of any type are gone with the any parameter; a [SourceKey] always
+// took the String branch first, so no rendering changed).
+func renderSourceKey(key SourceKey) string {
+	if key == nil {
 		return ""
 	}
-	return s
+	return key.String()
 }
 
 // mountGroups places the stack's Groups server on a bridged endpoint that

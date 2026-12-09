@@ -106,13 +106,15 @@ func TestServerListNamesEachClusterOnce(t *testing.T) {
 	}
 }
 
-// TestRenderSourceKeyEmptyShapes: a key whose reflective rendering carries
-// nothing renders as "", the empty identity.
+// TestRenderSourceKeyEmptyShapes: a key that renders nothing — a nil key,
+// or a [SourceKey] whose String is "" — renders as "", the empty identity.
 func TestRenderSourceKeyEmptyShapes(t *testing.T) {
 	t.Parallel()
-	type empty struct{}
-	if got := renderSourceKey(empty{}); got != "" {
-		t.Errorf("renderSourceKey(struct{}{}) = %q, want \"\"", got)
+	if got := renderSourceKey(StringKey("")); got != "" {
+		t.Errorf("renderSourceKey(StringKey(\"\")) = %q, want \"\"", got)
+	}
+	if got := renderSourceKey(nil); got != "" {
+		t.Errorf("renderSourceKey(nil) = %q, want \"\"", got)
 	}
 }
 

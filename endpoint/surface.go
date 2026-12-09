@@ -139,7 +139,7 @@ func SurfaceEndpoint(key string, servers []contract.ClusterServer) surface.Endpo
 // RenderSourceKey renders an endpoint's StableKey as the endpoint
 // identity: the rendering the assembler derives an endpoint's UniqueID
 // from (renderSourceKey).
-func RenderSourceKey(key any) string { return renderSourceKey(key) }
+func RenderSourceKey(key SourceKey) string { return renderSourceKey(key) }
 
 // sortedIDs is an ascending copy of ids; [] for none.
 func sortedIDs(ids []uint32) []uint32 {
