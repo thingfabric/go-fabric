@@ -3129,7 +3129,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1285,
+    "line": 1290,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
