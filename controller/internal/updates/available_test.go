@@ -542,10 +542,10 @@ func TestAvailableUpdatesEmptyCheckRespectsScope(t *testing.T) {
 
 // TestAvailableUpdatesNodeAtTheVersionDuringTheCheck (go-fabric#733): a
 // node seen at the found version while the check runs gets no kept update,
-// a stale one is withdrawn, and UpdateAvailable is withheld — matter.js
-// emits updateAvailable there without comparing the node's version
-// (SoftwareUpdateManager.ts:931-932 at db91886c, emitted at :1257-1258);
-// here UpdateAvailable stays the edge of entering AvailableUpdates
+// a stale one is withdrawn, and UpdateAvailable is withheld — matter.js's
+// check calls requestConsentForUpdate without comparing the node's version
+// (SoftwareUpdateManager.ts:931-932 at db91886c), which emits the event
+// (:1257-1258); here UpdateAvailable stays the edge of entering AvailableUpdates
 // (BD-Matter-OTAManager-KnownUpdatesKept). A consent for the product still
 // queues the node, as matter.js's #queueUpdate (:927-930, :1266-1292) reads
 // only the consent. In the other order, the version reported after the
