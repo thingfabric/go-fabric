@@ -4,11 +4,15 @@
 package endpoint
 
 import (
+	"context"
 	"testing"
+
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestUniqueIDFor_DistinctAcrossSourceKeys is the regression guard for
-// the Apple Home pair-abort root cause — `uniqueIDFor` once fell back to
+// the Apple Home pair-abort root cause — `uniqueIDSalted` once fell back to
 // one constant literal string for the concrete key type the assembler
 // actually carried, because the type switch only matched `Stringer` /
 // `Central()/Address()` interfaces and that type satisfied neither. The
@@ -32,12 +36,12 @@ func TestUniqueIDFor_DistinctAcrossSourceKeys(t *testing.T) {
 	}
 	seen := make(map[string]StringKey, len(keys))
 	for _, k := range keys {
-		uid := uniqueIDFor(k)
+		uid := uniqueIDSalted([16]byte{}, k)
 		if len(uid) != 32 {
-			t.Errorf("uniqueIDFor(%q) returned %d hex chars, want 32: %q", k, len(uid), uid)
+			t.Errorf("uniqueIDSalted([16]byte{}, %q) returned %d hex chars, want 32: %q", k, len(uid), uid)
 		}
 		if prev, dup := seen[uid]; dup {
-			t.Errorf("collision: uniqueIDFor(%q) and uniqueIDFor(%q) both = %q", k, prev, uid)
+			t.Errorf("collision: uniqueIDSalted([16]byte{}, %q) and uniqueIDSalted([16]byte{}, %q) both = %q", k, prev, uid)
 		}
 		seen[uid] = k
 	}
@@ -52,11 +56,11 @@ func TestUniqueIDFor_DistinctAcrossSourceKeys(t *testing.T) {
 func TestUniqueIDFor_StableAcrossInvocations(t *testing.T) {
 	t.Parallel()
 	const key = StringKey("GoOtto|000C9709AC8CAF|7|generic|")
-	first := uniqueIDFor(key)
+	first := uniqueIDSalted([16]byte{}, key)
 	for i := range 16 {
-		got := uniqueIDFor(key)
+		got := uniqueIDSalted([16]byte{}, key)
 		if got != first {
-			t.Fatalf("uniqueIDFor returned different values for the same key: first=%q got=%q (iteration %d)", first, got, i)
+			t.Fatalf("uniqueIDSalted returned different values for the same key: first=%q got=%q (iteration %d)", first, got, i)
 		}
 	}
 }
@@ -69,8 +73,8 @@ func TestUniqueIDFor_StableAcrossInvocations(t *testing.T) {
 func TestUniqueIDFor_PointerAndValueAgree(t *testing.T) {
 	t.Parallel()
 	k := StringKey("GoOtto|000C9709AC8CAF|1|generic|")
-	if uniqueIDFor(k) != uniqueIDFor(&k) {
-		t.Fatalf("uniqueIDFor(value) != uniqueIDFor(pointer): %q vs %q", uniqueIDFor(k), uniqueIDFor(&k))
+	if uniqueIDSalted([16]byte{}, k) != uniqueIDSalted([16]byte{}, &k) {
+		t.Fatalf("uniqueIDSalted([16]byte{}, value) != uniqueIDSalted([16]byte{}, pointer): %q vs %q", uniqueIDSalted([16]byte{}, k), uniqueIDSalted([16]byte{}, &k))
 	}
 }
 
@@ -86,7 +90,7 @@ func TestUniqueIDFor_PointerAndValueAgree(t *testing.T) {
 func TestUniqueIDFor_UsesTheWholeKey(t *testing.T) {
 	t.Parallel()
 	const base = StringKey("GoOtto|000C9709AC8CAF|1|generic|STATE")
-	baseHash := uniqueIDFor(base)
+	baseHash := uniqueIDSalted([16]byte{}, base)
 	for _, variant := range []StringKey{
 		"OtherCcu|000C9709AC8CAF|1|generic|STATE",
 		"GoOtto|000C9709AC8CB1|1|generic|STATE",
@@ -94,7 +98,7 @@ func TestUniqueIDFor_UsesTheWholeKey(t *testing.T) {
 		"GoOtto|000C9709AC8CAF|1|measurement|STATE",
 		"GoOtto|000C9709AC8CAF|1|generic|DIFFERENT",
 	} {
-		if uniqueIDFor(variant) == baseHash {
+		if uniqueIDSalted([16]byte{}, variant) == baseHash {
 			t.Errorf("%q hashes the same as %q — part of the key is not reaching the hash", variant, base)
 		}
 	}
@@ -107,7 +111,50 @@ func TestUniqueIDFor_UsesTheWholeKey(t *testing.T) {
 // hex string.
 func TestUniqueIDFor_NilKey(t *testing.T) {
 	t.Parallel()
-	if got := uniqueIDFor(nil); len(got) != 32 {
-		t.Fatalf("uniqueIDFor(nil) = %q; want 32-char hex string", got)
+	if got := uniqueIDSalted([16]byte{}, nil); len(got) != 32 {
+		t.Fatalf("uniqueIDSalted([16]byte{}, nil) = %q; want 32-char hex string", got)
+	}
+}
+
+// TestAssemblerUniqueIDSalt: the assembler publishes each bridged
+// endpoint's UniqueID under its own [Config.UniqueIDSalt] — the zero salt
+// the stable value, a non-zero one another — so two assemblers in one
+// process with different salts are independent (review #25, K4).
+func TestAssemblerUniqueIDSalt(t *testing.T) {
+	t.Parallel()
+	key := StringKey("flow-1")
+	uniqueID := func(salt [16]byte) string {
+		t.Helper()
+		a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, UniqueIDSalt: salt}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		topo, err := a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: []Spec{{
+			StableKey: key, DeviceType: 0x0306, FriendlyName: "flow", Measurement: flowReading{},
+		}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bridged := topo.Bridged()
+		if len(bridged) != 1 {
+			t.Fatalf("%d bridged endpoints, want 1", len(bridged))
+		}
+		v, ok := bridged[0].bridgedInfo().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), bdbidef.AttrUniqueId)
+		s, _ := v.(string)
+		if !ok || s == "" {
+			t.Fatalf("UniqueID not served: %v (%v)", v, ok)
+		}
+		return s
+	}
+	one, two := [16]byte{1}, [16]byte{2}
+	if got, want := uniqueID([16]byte{}), uniqueIDSalted([16]byte{}, key); got != want {
+		t.Errorf("zero salt: UniqueID %s, want the stable %s", got, want)
+	}
+	gotOne, gotTwo := uniqueID(one), uniqueID(two)
+	if gotOne != uniqueIDSalted(one, key) || gotTwo != uniqueIDSalted(two, key) {
+		t.Errorf("salted UniqueIDs %s, %s, want %s, %s", gotOne, gotTwo, uniqueIDSalted(one, key), uniqueIDSalted(two, key))
+	}
+	if gotOne == gotTwo || gotOne == uniqueIDSalted([16]byte{}, key) {
+		t.Errorf("salts 1 and 2 served %s and %s: not independent of each other and of the stable value", gotOne, gotTwo)
 	}
 }

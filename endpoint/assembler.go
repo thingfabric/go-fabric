@@ -63,6 +63,15 @@ type Config struct {
 	// countdown (cluster/core.IdentifyConfig.Clock); nil is [clock.System].
 	// A node passes its own (node.Config.Clock).
 	Clock clock.Clock
+	// UniqueIDSalt is mixed into the UniqueID of every bridged endpoint
+	// (BridgedDeviceBasicInformation). The zero value — the default and
+	// the only production setting — keeps each endpoint's UniqueID a
+	// stable function of its [Spec.StableKey]. A non-zero salt is a
+	// development aid: a fresh one per start makes a controller see new
+	// devices every time. Never set it in production: Apple Home and
+	// Google Home recognise accessories by their UniqueIDs across
+	// restarts. A node sets it from node.Config.RotateUniqueIDs.
+	UniqueIDSalt [16]byte
 }
 
 // Persistence keeps a bridged endpoint's controller-written state across
@@ -461,6 +470,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		OptIn:               append([]datatype.ClusterID(nil), spec.OptIn...),
 		groups:              a.cfg.Groups,
 		persistence:         a.cfg.persistence(),
+		uniqueIDSalt:        a.cfg.UniqueIDSalt,
 		log:                 a.logger,
 	}, nil
 }
@@ -505,7 +515,7 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, pa
 	}
 	label, identifyType := spec.NodeLabel, spec.IdentifyType
 	bridged := servesBridgedInfo(spec, part)
-	description := bridgedDescription(spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey))
+	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey))
 	description.ConfigurationVersion = spec.ConfigurationVersion
 	if reachable := spec.Availability; reachable != nil {
 		description.Reachable = reachable()

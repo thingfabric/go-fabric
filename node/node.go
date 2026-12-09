@@ -356,7 +356,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		return nil, err
 	}
 	n.store.Credentials = n.st
-	n.persisted = persisted{st: n.st, logger: n.logger}
+	n.persisted = persisted{st: n.st, logger: n.logger, salt: uniqueIDRotationSalt(cfg.RotateUniqueIDs)}
 	n.nonVolatile = &nonVolatile{n: n}
 	n.endpoints = cfg.endpointState(n.persisted)
 	// The host's group manager when it supplies one (its assembler mounts
@@ -389,6 +389,9 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 			// The bridged endpoints' Identify servers count down on the
 			// node's clock.
 			Clock: n.cfg.Clock,
+			// The bridged endpoints' UniqueIDs rotate with the root's
+			// (Config.RotateUniqueIDs).
+			UniqueIDSalt: n.persisted.salt,
 		}, n.logger)
 		if err != nil {
 			return nil, fmt.Errorf("node: endpoint assembler: %w", err)
@@ -1980,8 +1983,8 @@ func (n *Node) FabricInfos(ctx context.Context) ([]FabricInfo, error) {
 
 // UniqueID returns the BasicInformation UniqueID the node serves: the
 // host's [BasicInformation].UniqueID, else the value the node pinned in
-// its store at the first boot (or, once bootid.EnableRotation ran in the
-// process, this boot's value).
+// its store at the first boot (or, with [Config].RotateUniqueIDs, this
+// boot's value).
 func (n *Node) UniqueID() string { return n.cfg.BasicInformation.UniqueID }
 
 // setNetworkInterfaceRules states GeneralDiagnostics NetworkInterfaces'

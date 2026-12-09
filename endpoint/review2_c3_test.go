@@ -142,10 +142,10 @@ func TestAssembleRefusesASharedOrMissingKey(t *testing.T) {
 // verb.
 func TestUniqueIDOfAnUnrenderableKeyNamesNoAddress(t *testing.T) {
 	t.Parallel()
-	if uniqueIDFor(nil) != uniqueIDFor(SourceKey(nil)) || uniqueIDFor(nil) != uniqueIDFor(StringKey("")) {
+	if uniqueIDSalted([16]byte{}, nil) != uniqueIDSalted([16]byte{}, SourceKey(nil)) || uniqueIDSalted([16]byte{}, nil) != uniqueIDSalted([16]byte{}, StringKey("")) {
 		t.Error("an unrenderable key's UniqueID depends on how the nothing is typed")
 	}
-	if uniqueIDFor(nil) == uniqueIDFor(StringKey("go-fabric-bridged-%!p(<nil>)")) {
+	if uniqueIDSalted([16]byte{}, nil) == uniqueIDSalted([16]byte{}, StringKey("go-fabric-bridged-%!p(<nil>)")) {
 		t.Error("an unrenderable key hashes the fmt error string of a pointer verb")
 	}
 }

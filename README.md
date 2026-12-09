@@ -134,7 +134,7 @@ the controller's update manager and the seam to the value package it
 serves, which only the controller's packages can import. Nothing else is private by convention, so nothing
 else may be changed as if it were.
 
-Depend freely on `bdx/`, `binding/`, `bootid/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
+Depend freely on `bdx/`, `binding/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
 `contract/`, `controller/…`, `datatype/`, `dcl/`, `device/`, `diag/`, `diagevent/`,
 `eligibility/`, `endpoint/` (including `endpoint/sqlitestore`), `groups/`,
 `icd/`, `im/`, `im/subscription`, `logring/`, `mdns/`, `node/`,
