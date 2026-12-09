@@ -706,3 +706,53 @@ func TestOpcredsKeystore_NoCommitWithoutAKey(t *testing.T) {
 		t.Fatalf("the row after the refused commit = %+v, %v; want it still pending", f, err)
 	}
 }
+
+// activateFailingKeystore is a host keystore whose Activate fails with err.
+type activateFailingKeystore struct {
+	*opaqueKeystore
+	err error
+}
+
+func (k *activateFailingKeystore) Activate(context.Context, datatype.FabricIndex, []byte) error {
+	return k.err
+}
+
+// TestOpcredsKeystore_ActivateErrorsMapAsChip is review W2 B3: a keystore's
+// Activate error answers AddNOC with the NOCResponse status
+// connectedhomeip's ConvertToNOCResponseStatus gives it
+// (OperationalCredentialsCluster.cpp:133-177 at 6170af84), and the row the
+// command wrote goes.
+func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		err  error
+		want uint8
+	}{
+		{contract.ErrKeystorePublicKey, core.NOCStatusInvalidPublicKey},
+		{contract.ErrKeystoreState, core.NOCStatusMissingCsr},
+		{contract.ErrKeystoreFabric, core.NOCStatusInvalidFabricIndex},
+		{errKeystoreDown, core.NOCStatusInvalidNOC},
+	} {
+		t.Run(tc.err.Error(), func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := memstore.New()
+			ks := &activateFailingKeystore{opaqueKeystore: &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}, err: tc.err}
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pctx := overPASE(ctx)
+			resp, err := oc.MatterInvoke(pctx, 0x06, prepareAddNOC(pctx, t, oc))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := resp.(core.NOCResponse).StatusCode; got != tc.want {
+				t.Fatalf("AddNOC with Activate failing %v = %d, want %d", tc.err, got, tc.want)
+			}
+			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
+				t.Fatalf("%d fabric row(s) after the refused activation, want none", len(fabrics))
+			}
+		})
+	}
+}

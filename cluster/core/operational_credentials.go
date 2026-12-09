@@ -2749,9 +2749,13 @@ func (o *OperationalCredentials) storedKey() []byte {
 
 // activateKey activates the fail-safe's pending key for fabricIndex with
 // the NOC's public key ([contract.OperationalKeystore].Activate); failed
-// reports a refusal and the NOCResponse it answers: InvalidPublicKey for a
-// key that is not the pending one, InvalidNOC — the answer of the store
-// failures beside it — for any other.
+// reports a refusal and the NOCResponse it answers, mapped as
+// connectedhomeip's ConvertToNOCResponseStatus maps the keystore's errors
+// (OperationalCredentialsCluster.cpp:133-177 at 6170af84):
+// InvalidPublicKey for a key that is not the pending one (:139-142),
+// MissingCsr for an incorrect state (:155-158), InvalidFabricIndex for a
+// fabric without a fitting key (:167-170), InvalidNOC for any other
+// (:176).
 func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex datatype.FabricIndex, nocPublicKey []byte) (resp NOCResponse, failed bool) {
 	err := o.keystore.Activate(ctx, fabricIndex, nocPublicKey)
 	switch {
@@ -2759,6 +2763,10 @@ func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex da
 		return NOCResponse{}, false
 	case errors.Is(err, contract.ErrKeystorePublicKey):
 		return NOCResponse{StatusCode: NOCStatusInvalidPublicKey, DebugText: err.Error()}, true
+	case errors.Is(err, contract.ErrKeystoreState):
+		return NOCResponse{StatusCode: NOCStatusMissingCsr, DebugText: "operational keystore: " + err.Error()}, true
+	case errors.Is(err, contract.ErrKeystoreFabric):
+		return NOCResponse{StatusCode: NOCStatusInvalidFabricIndex, DebugText: "operational keystore: " + err.Error()}, true
 	default:
 		return NOCResponse{StatusCode: NOCStatusInvalidNOC, DebugText: "operational keystore: " + err.Error()}, true
 	}
