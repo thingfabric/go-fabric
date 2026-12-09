@@ -104,8 +104,7 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &transitioningServer{}
 		ep := &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("lamp"), Scope: "s", DeviceAddress: "d",
-			Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("lamp"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
@@ -147,12 +146,10 @@ func TestQuiescedOnRemovalAndStop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		removed, kept := &transitioningServer{}, &transitioningServer{}
 		keptEP := &endpointpkg.Endpoint{
-			ID: 8, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("kept"), Scope: "s", DeviceAddress: "k",
-			Source: &serverSource{servers: []contract.ClusterServer{kept}},
+			ID: 8, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("kept"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{kept}},
 		}
 		ep := &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("gone"), Scope: "s", DeviceAddress: "g",
-			Source: &serverSource{servers: []contract.ClusterServer{removed}},
+			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("gone"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{removed}},
 		}
 		b := newReachabilityBridge(t, ep)
 		b.mu.Lock()

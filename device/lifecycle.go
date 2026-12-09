@@ -320,25 +320,21 @@ func (d *Device) Rename(ctx context.Context, name string) error {
 //   - Name: the name the device's NodeLabel serves as long as no label is
 //     written. A controller's write of NodeLabel, and [Device.Rename],
 //     persist a label that wins over it, across restarts.
-//   - DeviceAddress, ChannelAddress: the host's addresses of the physical
-//     device and of this function of it.
 //
 // Reachability is not a statement: [Device.SetReachable] is its one input.
 //
-// StableKey, Vendor and Conditions are the device's identity and type and
+// StableKey, DeviceKey, Vendor and Conditions are the device's identity and type and
 // do not change while it is bound; a host that changes them replaces the
 // device (node.Aggregator.Replace).
 type HostStatement struct {
-	Name                          string
-	DeviceAddress, ChannelAddress string
+	Name string
 }
 
 // Update applies a change of the host's statements: fn gets the current
 // ones and changes what changed. The new Name (capped at the NodeLabel
 // maximum, [ComposeNodeLabel]) is served at once to a subscribed
 // controller unless a written label wins, and persisted nowhere, so the
-// next restart starts from the host's statement again. The addresses
-// reach the endpoint at the node's next reassembly. The device stays bound: [Device.EndpointNumber] and
+// next restart starts from the host's statement again. The device stays bound: [Device.EndpointNumber] and
 // [Device.SetReachable] keep working. Before the device is added only the
 // statements change.
 //
@@ -363,10 +359,7 @@ func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 		return fmt.Errorf("%w: Update of %s", ErrNotBridged, d.opts.StableKey)
 	}
 	d.mu.Lock()
-	was := HostStatement{
-		Name: d.opts.Name, DeviceAddress: d.opts.DeviceAddress,
-		ChannelAddress: d.opts.ChannelAddress,
-	}
+	was := HostStatement{Name: d.opts.Name}
 	d.mu.Unlock()
 	st := was
 	fn(&st)
@@ -375,12 +368,6 @@ func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 	d.mu.Lock()
 	if renamed {
 		d.opts.Name = st.Name
-	}
-	if st.DeviceAddress != was.DeviceAddress {
-		d.opts.DeviceAddress = st.DeviceAddress
-	}
-	if st.ChannelAddress != was.ChannelAddress {
-		d.opts.ChannelAddress = st.ChannelAddress
 	}
 	h := d.host
 	d.mu.Unlock()

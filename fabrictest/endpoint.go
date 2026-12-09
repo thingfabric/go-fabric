@@ -34,7 +34,7 @@ type bridgedEndpoint struct {
 
 func (e *bridgedEndpoint) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(e.key), DeviceAddress: e.key, ChannelAddress: e.key + ":0",
+		StableKey:  endpoint.StringKey(e.key),
 		DeviceType: e.deviceType, FriendlyName: e.key, Source: e,
 	}
 }

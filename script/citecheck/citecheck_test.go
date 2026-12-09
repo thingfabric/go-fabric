@@ -314,7 +314,7 @@ const citecheckDriftRatchet = 399
 // 3150 after PR D fix 1: the AdministratorCommissioning, DeviceAttestationValidator
 // and GeneralCommissioning citations that still named db021da0 lifted to the pin
 // (fact-pr-d-w1, corrections a-h).
-const citecheckOffPinRatchet = 3150
+const citecheckOffPinRatchet = 3146
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

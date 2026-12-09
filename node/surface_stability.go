@@ -217,17 +217,28 @@ func (n *Node) announceSurface(ctx context.Context) {
 	if len(drifts) == 0 {
 		return
 	}
-	var raise []datatype.EndpointNumber
+	// The device of each changed bridged endpoint is raised — every
+	// endpoint the host grouped under its DeviceKey, the endpoint alone
+	// without one (review E17, finding 60: one entry, addressed by the key).
+	var raise []endpoint.DeviceKey
 	for i := range drifts {
-		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok && !slices.Contains(raise, id) {
-			raise = append(raise, id)
+		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok {
+			if ep := topo.FindByID(id); ep != nil && !ep.DeviceKey.IsZero() && !slices.Contains(raise, ep.DeviceKey) {
+				raise = append(raise, ep.DeviceKey)
+			}
 		}
 	}
-	versions := n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) {
-		for _, id := range raise {
-			c.IncreaseEndpointConfigurationVersion(id)
+	versions, err := n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+		for _, d := range raise {
+			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
+				n.logger.Warn("surface.configuration_version", slog.Any("err", err))
+			}
 		}
+		return nil
 	})
+	if err != nil {
+		n.logger.Warn("surface.configuration_version", slog.Any("err", err))
+	}
 	// The raised versions and the new surfaces are one write: a surface
 	// stored without its raised version would keep the next start from
 	// finding the change again, and the version served now would go back

@@ -49,8 +49,7 @@ func newTypedDevice(t *testing.T, key string, deviceType datatype.DeviceTypeID) 
 
 func (d *typedDevice) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(d.key), DeviceAddress: d.key, ChannelAddress: d.key + ":0",
-		DeviceType: d.deviceType, FriendlyName: d.key, Source: d,
+		StableKey: endpoint.StringKey(d.key), DeviceType: d.deviceType, FriendlyName: d.key, Source: d,
 	}
 }
 

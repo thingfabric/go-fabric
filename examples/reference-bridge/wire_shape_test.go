@@ -122,8 +122,8 @@ func TestFleetWireShapes(t *testing.T) {
 	// A list or struct attribute that starts null or empty takes its
 	// richer shape from a test event trigger: fire the ones that fill
 	// them (the CHIP apps' triggers the daemon answers) and read again.
-	tariff := mountedEndpoint(t, br, "demo-tariff-1")
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
+	tariff := mountedEndpoint(t, br, "demo:tariff:1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	for _, trigger := range []uint64{
 		triggerTariffDataUpdated | uint64(tariff.ID)<<32, triggerPriceUpdate, triggerPriceForecastUpdate,
 		triggerGridCurrentConditions, triggerGridForecastConditions,

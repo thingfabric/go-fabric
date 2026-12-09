@@ -1154,13 +1154,11 @@ func newFleet() *fleet {
 // bridged are the Options of a top-level bridged device: its StableKey —
 // the load-bearing field, which decides the endpoint number the device gets
 // back after a restart and so must render byte-for-byte identically across
-// releases — and the addresses this host derives from the same key.
+// releases.
 func bridged(key, name string) device.Options {
 	return device.Options{
-		StableKey:      device.StringKey("demo:" + key + ":1"),
-		DeviceAddress:  "demo-" + key + "-1",
-		ChannelAddress: "demo-" + key + "-1:0",
-		Name:           name,
+		StableKey: device.StringKey("demo:" + key + ":1"),
+		Name:      name,
 	}
 }
 

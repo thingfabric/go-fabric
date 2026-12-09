@@ -378,7 +378,6 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen,gocyc
 		n.assembler, err = endpoint.New(n.store.Endpoints, endpoint.Config{
 			VendorID:    pd.VendorID,
 			ProductID:   pd.ProductID,
-			VendorName:  bi.VendorName,
 			Groups:      n.groups,
 			Persistence: n.endpoints,
 			// The node's fabric list: every Binding server checks a

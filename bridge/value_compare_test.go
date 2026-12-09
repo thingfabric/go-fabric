@@ -92,7 +92,7 @@ func (d freshStructDispatcher) Invoke(ctx context.Context, subject contract.Subj
 func TestInvokeChangesCompareByValue(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s", DeviceAddress: "d"}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)

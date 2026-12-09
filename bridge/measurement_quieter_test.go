@@ -49,8 +49,8 @@ func newQuietMeterRig(t *testing.T, attr datatype.AttributeID) *quietMeterRig {
 	}
 	r.snap = func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-			FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: r.src,
+			StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+			FriendlyName: "Meter", Measurement: r.src,
 		}}}})
 	}
 	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
@@ -386,8 +386,8 @@ func TestProjectedChangeAdvancesItsVersionOnce(t *testing.T) {
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("bat"), DeviceAddress: "B", DeviceType: 0x0011,
-				FriendlyName: "Battery", ChannelAddress: "B:1", Measurement: src,
+				StableKey: endpoint.StringKey("bat"), DeviceType: 0x0011,
+				FriendlyName: "Battery", Measurement: src,
 			}}}})
 		}
 		b := startOn(t, newTestNet(), snap, nil, Config{Listen: "127.0.0.1:0"}, nil)

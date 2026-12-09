@@ -65,8 +65,8 @@ func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 		servers = append(servers, p10Singleton{})
 	}
 	return &p10Plug{spec: endpoint.Spec{
-		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
-		FriendlyName: key, ChannelAddress: key + ":1", Source: &p10Source{servers: servers},
+		StableKey: endpoint.StringKey(key), DeviceType: device.OnOffPlugInUnitID,
+		FriendlyName: key, Source: &p10Source{servers: servers},
 	}}
 }
 

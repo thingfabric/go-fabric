@@ -107,7 +107,7 @@ type Device struct {
 	owner atomic.Pointer[Device]
 
 	// mu guards parts, host and the host statements of opts (Name,
-	// DeviceAddress, ChannelAddress: Rename, Update); parts change only
+	// Rename, Update); parts change only
 	// under composeMu too.
 	mu    sync.Mutex
 	parts []*Device
@@ -1042,7 +1042,7 @@ func (d *Device) Parts() []*Device {
 // [endpoint.Spec.Parts].
 func (d *Device) Spec() endpoint.Spec {
 	d.mu.Lock()
-	name, deviceAddress, channelAddress := d.opts.Name, d.opts.DeviceAddress, d.opts.ChannelAddress
+	name := d.opts.Name
 	d.mu.Unlock()
 	// A declared NodeLabel is the name while no Rename gave another
 	// (Options.Name is refused beside it, R2-P5-apidev-02).
@@ -1053,11 +1053,10 @@ func (d *Device) Spec() endpoint.Spec {
 		BridgedBasicInformation: copyPatch(d.bridgedInfo),
 		IdentifyType:            d.identifyType,
 		StableKey:               d.opts.StableKey,
-		DeviceAddress:           deviceAddress,
+		DeviceKey:               d.opts.DeviceKey,
 		DeviceType:              d.typ.ID,
 		VendorName:              d.opts.Vendor,
 		FriendlyName:            name,
-		ChannelAddress:          channelAddress,
 		Availability:            d.available,
 		Source:                  d.source,
 		DeviceConditions:        slices.Clone(d.opts.Conditions),

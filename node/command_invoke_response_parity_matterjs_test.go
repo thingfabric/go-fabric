@@ -425,8 +425,7 @@ type customEndpoint struct {
 
 func (c *customEndpoint) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(c.key), DeviceAddress: c.key, ChannelAddress: c.key + ":0",
-		DeviceType: c.deviceType, FriendlyName: c.key, Source: c,
+		StableKey: endpoint.StringKey(c.key), DeviceType: c.deviceType, FriendlyName: c.key, Source: c,
 	}
 }
 func (c *customEndpoint) MatterDeviceType() datatype.DeviceTypeID        { return c.deviceType }

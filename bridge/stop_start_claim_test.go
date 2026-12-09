@@ -68,8 +68,8 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 		}
 		b, nw := newStartedBridgeWithSnapshotterNet(t, func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+				StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
+				FriendlyName: "Contact", Measurement: src,
 			}}}})
 		})
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))

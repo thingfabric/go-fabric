@@ -21,7 +21,7 @@ import (
 // reads a tag list on a bridged endpoint.
 func TestGarageServesTagList(t *testing.T) {
 	_, br := startFleetBridge(t)
-	garage := mountedEndpoint(t, br, "demo-garage-1")
+	garage := mountedEndpoint(t, br, "demo:garage:1")
 	if fm := readMounted(t, garage, descdef.ClusterID, spec.AttrFeatureMap); fm != uint32(descdef.FeatureTagList) {
 		t.Errorf("Descriptor FeatureMap = %v, want TAGLIST", fm)
 	}
@@ -37,7 +37,7 @@ func TestGarageServesTagList(t *testing.T) {
 // grade.
 func TestAirQualitySensorServesEveryConcentrationFeature(t *testing.T) {
 	_, br := startFleetBridge(t)
-	ep := mountedEndpoint(t, br, "demo-airquality-1")
+	ep := mountedEndpoint(t, br, "demo:airquality:1")
 	if fm := readMounted(t, ep, co2def.ClusterID, spec.AttrFeatureMap); fm != uint32(0x3F) {
 		t.Errorf("CO2 FeatureMap = %v, want MEA|LEV|MED|CRI|PEA|AVG", fm)
 	}
@@ -59,7 +59,7 @@ func TestAirQualitySensorServesEveryConcentrationFeature(t *testing.T) {
 // checks.
 func TestColorLightServesTwoPrimaries(t *testing.T) {
 	_, br := startFleetBridge(t)
-	ep := mountedEndpoint(t, br, "demo-colorlight-1")
+	ep := mountedEndpoint(t, br, "demo:colorlight:1")
 	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2), ccdef.AttrPrimary1X: primaryRedX, ccdef.AttrPrimary1Intensity: primaryRedIntensity,
 		ccdef.AttrPrimary2Y: primaryGreenY, ccdef.AttrPrimary2Intensity: nil,

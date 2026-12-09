@@ -115,3 +115,42 @@ type Store interface {
 	// factory reset's erase (node.Node.FactoryReset), never a removal.
 	EraseEndpoints(ctx context.Context) error
 }
+
+// DeviceKey names the physical device a bridged endpoint belongs to: the
+// endpoints whose [Spec.DeviceKey] is equal are one device's, and a
+// device-level operation — raising its ConfigurationVersion
+// (bridge.Bridge.IncreaseConfigurationVersion), its reachability
+// ([Topology.Device]) — reaches all of them at once.
+//
+// It is opaque and never rendered: two keys are compared with ==, and
+// nothing of a key reaches the wire, a log line or the store — the host's
+// device vocabulary stays the host's (review E17, findings 128 and 60).
+// matter.js has no counterpart: it addresses a bridged device by its
+// endpoint. The zero DeviceKey names no device; the [Assembler] gives an
+// endpoint without one a key of its own, its [Spec.StableKey], so it is a
+// device by itself. Build one with [DeviceKeyOf].
+type DeviceKey struct{ k any }
+
+// DeviceKeyOf is the DeviceKey of the host's comparable value k — a
+// string, a struct of scalars, the host's own key type. Two keys are equal
+// when their values are of one dynamic type and equal, so
+// DeviceKeyOf(StringKey("a")) equals the key the assembler gives an
+// endpoint whose StableKey is StringKey("a"). A value of an interface type
+// whose dynamic value cannot be compared panics on the first comparison,
+// as a map key does.
+func DeviceKeyOf[K comparable](k K) DeviceKey { return DeviceKey{k: k} }
+
+// IsZero reports whether d names no device.
+func (d DeviceKey) IsZero() bool { return d.k == nil }
+
+// deviceKeyFor is the key of an endpoint built from spec: its own, else
+// one of its StableKey.
+func deviceKeyFor(spec *Spec) DeviceKey {
+	if !spec.DeviceKey.IsZero() {
+		return spec.DeviceKey
+	}
+	if spec.StableKey == nil {
+		return DeviceKey{}
+	}
+	return DeviceKeyOf(spec.StableKey)
+}

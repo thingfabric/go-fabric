@@ -103,7 +103,7 @@ func (h nodeHost) EndpointNumber(key device.SourceKey) (datatype.EndpointNumber,
 // NotifyReachable implements [deviceseam.Host].
 func (h nodeHost) NotifyReachable(_ context.Context, key device.SourceKey, reachable bool) {
 	if ep := h.n.assembled(key); ep != nil {
-		h.n.br.NotifyEndpointReachable(ep.ID, reachable)
+		ep.SetReachable(reachable)
 	}
 }
 

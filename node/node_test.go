@@ -93,12 +93,10 @@ func newPlug(t *testing.T, key string) *plug {
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey:      endpoint.StringKey(p.key),
-		DeviceAddress:  p.key,
-		ChannelAddress: p.key + ":0",
-		DeviceType:     device.OnOffPlugInUnitID,
-		FriendlyName:   p.key,
-		Source:         p,
+		StableKey:    endpoint.StringKey(p.key),
+		DeviceType:   device.OnOffPlugInUnitID,
+		FriendlyName: p.key,
+		Source:       p,
 	}
 }
 

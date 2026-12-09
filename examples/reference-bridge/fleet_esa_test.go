@@ -24,7 +24,7 @@ import (
 // harness resolves it there (internal/chiptool dtStateForecastEsa).
 func TestStateForecastEsa(t *testing.T) {
 	_, br := startFleetBridge(t)
-	esa := mountedEndpoint(t, br, "demo-esa-1")
+	esa := mountedEndpoint(t, br, "demo:esa:1")
 	if esa.DeviceType != datatype.DeviceTypeID(deviceTypeDeviceEnergyManagement) || !slices.Equal(esa.DeviceConditions, []string{conditionControllableEsa}) {
 		t.Fatalf("esa endpoint %+v", esa)
 	}
@@ -37,8 +37,8 @@ func TestStateForecastEsa(t *testing.T) {
 			t.Errorf("device type violation: %s", v)
 		}
 	}
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
-	charger := mountedEndpoint(t, br, "demo-evse-1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
+	charger := mountedEndpoint(t, br, "demo:evse:1")
 	if esa.ID <= meter.ID || esa.ID <= charger.ID {
 		t.Errorf("esa endpoint %d, meter %d, charger %d: the ESA must come after both", esa.ID, meter.ID, charger.ID)
 	}

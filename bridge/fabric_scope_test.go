@@ -80,7 +80,7 @@ var (
 
 // scopeDispatcher is a topology of one endpoint serving servers.
 func scopeDispatcher(servers ...contract.ClusterServer) im.Dispatcher {
-	ep := &endpointpkg.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", DeviceAddress: "d", Source: scopeSource{servers}}
+	ep := &endpointpkg.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", Source: scopeSource{servers}}
 	return endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{ep}})
 }
 

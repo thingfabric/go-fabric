@@ -41,7 +41,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
-	oven := mountedEndpoint(t, br, "demo-oven-1")
+	oven := mountedEndpoint(t, br, "demo:oven:1")
 	if oven.DeviceType != datatype.DeviceTypeID(deviceTypeOven) || len(oven.PartIDs) != 1 {
 		t.Fatalf("oven %+v: want an Oven with one part", oven)
 	}
@@ -55,7 +55,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 			t.Errorf("device type violation: %s", v)
 		}
 	}
-	readMounted(t, oven, 0x0039, 0x0001) // BridgedDeviceBasicInformation VendorName
+	readMounted(t, oven, 0x0039, 0x0012) // BridgedDeviceBasicInformation UniqueID
 	if fm := readMounted(t, cavity, tcdef.ClusterID, spec.AttrFeatureMap); fm != uint32(tcdef.FeatureTemperatureNumber) {
 		t.Errorf("cavity TemperatureControl FeatureMap = %v, want TN", fm)
 	}
@@ -78,7 +78,7 @@ func TestOvenHasItsHeatingCavityPart(t *testing.T) {
 func TestMicrowaveCooks(t *testing.T) {
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
-	mw := mountedEndpoint(t, br, "demo-microwave-1")
+	mw := mountedEndpoint(t, br, "demo:microwave:1")
 	for _, v := range endpoint.ValidateDeviceTypes(topo) {
 		if v.Endpoint == mw.ID {
 			t.Errorf("device type violation: %s", v)
@@ -119,15 +119,15 @@ func TestMicrowaveCooks(t *testing.T) {
 func TestKitchenAlarmsAndControls(t *testing.T) {
 	f, br := startFleetBridge(t)
 	topo := br.Topology()
-	dish := mountedEndpoint(t, br, "demo-dishwasher-1")
+	dish := mountedEndpoint(t, br, "demo:dishwasher:1")
 	if v := readMounted(t, dish, dishwasheralarm.ClusterID, dishwasheralarm.AttrSupported); v != uint32(dishwasherAlarms) {
 		t.Errorf("DishwasherAlarm Supported %v", v)
 	}
-	washer := mountedEndpoint(t, br, "demo-washer-1")
+	washer := mountedEndpoint(t, br, "demo:washer:1")
 	readMounted(t, washer, laundrywashercontrols.ClusterID, 0x0000) // SpinSpeeds
-	dryer := mountedEndpoint(t, br, "demo-dryer-1")
+	dryer := mountedEndpoint(t, br, "demo:dryer:1")
 	readMounted(t, dryer, laundrydryercontrols.ClusterID, 0x0001) // SelectedDrynessLevel
-	fridge := mountedEndpoint(t, br, "demo-fridge-1")
+	fridge := mountedEndpoint(t, br, "demo:fridge:1")
 	for _, ep := range []*endpoint.Endpoint{dish, washer, dryer, fridge} {
 		for _, v := range endpoint.ValidateDeviceTypes(topo) {
 			if v.Endpoint == ep.ID {

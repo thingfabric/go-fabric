@@ -75,11 +75,10 @@ const (
 // device identifier and the derived UniqueID.
 const serialNumber = "GOFABRIC-REF-0001"
 
-// exampleVendorName is the node's BasicInformation VendorName. The
-// assembler serves it as the BridgedDeviceBasicInformation VendorName of
-// every bridged device (endpoint.Config.VendorName): the demo devices have
-// no manufacturer of their own, which a host with real devices would set
-// per device through device.Options.Vendor.
+// exampleVendorName is the node's BasicInformation VendorName. A bridged
+// device serves a VendorName only when the host states one
+// (device.Options.Vendor): the demo devices have no manufacturer of their
+// own, so theirs is not served.
 const exampleVendorName = "go-fabric example"
 
 func main() {

@@ -357,25 +357,26 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 	}
 }
 
-// TestBridgedNodeLabelHookHearsTheStoredChangesInOrder pins that
-// OnNodeLabelWrite hears a controller's NodeLabel write only when the label
+// TestBridgedNodeLabelStoreHearsTheStoredChangesInOrder pins that
+// SaveNodeLabel hears a controller's NodeLabel write only when the label
 // differs from the one held (matter.js observes no equal field,
 // Datasource.ts:1406-1407 and :1479 at db021da0), and hears the labels in
-// the order the server stores them: a write that stores after another
-// reaches the hook after it, so the host keeps the label the server holds.
-func TestBridgedNodeLabelHookHearsTheStoredChangesInOrder(t *testing.T) {
+// the order the server holds them: a write that stores after another
+// reaches the store after it, so the host keeps the label the server holds.
+func TestBridgedNodeLabelStoreHearsTheStoredChangesInOrder(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var mu sync.Mutex
 	var heard []string
 	gate := newStoreGate()
-	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp", OnNodeLabelWrite: func(label string) {
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp", SaveNodeLabel: func(_ context.Context, label string) error {
 		if label == "desk" {
 			gate.hold(context.WithValue(ctx, gateKey{}, true))
 		}
 		mu.Lock()
 		heard = append(heard, label)
 		mu.Unlock()
+		return nil
 	}})
 	if err != nil {
 		t.Fatal(err)

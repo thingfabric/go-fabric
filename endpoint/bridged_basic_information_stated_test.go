@@ -18,7 +18,8 @@ import (
 // TestBridgedBasicInformationServesWhatTheHostStated (review II,
 // R2-P5-apidev-02, F-db021da0-28, decision 143): the device's address is
 // never served as its SerialNumber; what the host states in
-// Spec.BridgedBasicInformation is served ahead of the fallbacks, an empty
+// Spec.BridgedBasicInformation is served, and nothing the module derives
+// (W2-D5a); an empty
 // NodeLabel it states included.
 func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 	t.Parallel()
@@ -29,7 +30,7 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 		want   map[datatype.AttributeID]any // nil value: not served
 	}{
 		"nothing stated": {bdbidef.Patch{}, map[datatype.AttributeID]any{
-			bdbidef.AttrSerialNumber: nil, bdbidef.AttrNodeLabel: nil, bdbidef.AttrProductName: "ADDR-1",
+			bdbidef.AttrSerialNumber: nil, bdbidef.AttrNodeLabel: nil, bdbidef.AttrProductName: nil, bdbidef.AttrProductLabel: nil, bdbidef.AttrVendorId: nil, bdbidef.AttrProductId: nil,
 		}},
 		"stated": {bdbidef.Patch{SerialNumber: str("SN-7"), NodeLabel: str(""), ProductName: str("Lamp"), VendorId: &vid, PartNumber: str("P-1")}, map[datatype.AttributeID]any{
 			bdbidef.AttrSerialNumber: "SN-7", bdbidef.AttrNodeLabel: "", bdbidef.AttrProductName: "Lamp",
@@ -41,7 +42,7 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 			t.Fatal(err)
 		}
 		spec := endpoint.Spec{
-			StableKey: endpoint.StringKey("dev"), DeviceAddress: "ADDR-1", BridgedBasicInformation: tc.stated,
+			StableKey: endpoint.StringKey("dev"), BridgedBasicInformation: tc.stated,
 			DeviceType: contract.MeasurementClassDeviceType(contract.MeasurementFlow), Measurement: labelFlow{},
 		}
 		topo, err := a.Assemble(context.Background(), []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{spec}}})
