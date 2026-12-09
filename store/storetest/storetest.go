@@ -69,6 +69,7 @@ var cases = []testCase{
 	{"fabrics/commit", fabricsCommit},
 	{"fabrics/rollback-pending-add", fabricsRollbackPendingAdd},
 	{"fabrics/update-rollback", fabricsUpdateRollback},
+	{"fabrics/update-rollback-empty-key", fabricsUpdateRollbackEmptyKey},
 	{"fabrics/update-commit", fabricsUpdateCommit},
 	{"fabrics/update-writes-what-it-changes", fabricsUpdateWritesWhatItChanges},
 	{"fabrics/update-twice", fabricsUpdateTwice},

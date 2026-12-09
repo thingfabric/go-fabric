@@ -505,6 +505,14 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 			return fmt.Errorf("operational key %d: %w", fabricIndex, contract.ErrKeystoreFabric)
 		}
 		signer = c.keys.Signer(fabricIndex)
+		// The key that signs must be the one the NOC certifies: a keystore
+		// whose active key is another — a crash between the store's commit
+		// and the keystore's, or a host keystore out of step — loads no
+		// identity, rather than one whose every Sigma2 the peer refuses
+		// (review W2 B5).
+		if err := signerMatchesNOC(signer, identity.NOC); err != nil {
+			return fmt.Errorf("operational key %d: %w", fabricIndex, err)
+		}
 	}
 	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey)
 	if err != nil {
@@ -546,6 +554,27 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		slog.Int("fabric_index", int(fabricIndex)),
 		slog.Uint64("fabric_id", uint64(fabric.FabricID)),
 		slog.Uint64("node_id", uint64(fabric.NodeID)))
+	return nil
+}
+
+// errSignerNotNOCKey is a keystore whose active key for a fabric is not
+// the key the fabric's NOC certifies.
+var errSignerNotNOCKey = errors.New("node: the keystore's key is not the key the NOC certifies")
+
+// signerMatchesNOC reports whether signer's public key is the NOC's.
+func signerMatchesNOC(signer crypto.Signer, noc []byte) error {
+	cert, err := mattercert.Decode(noc)
+	if err != nil {
+		return fmt.Errorf("decode the NOC: %w", err)
+	}
+	pub, ok := signer.Public().(*ecdsa.PublicKey)
+	if !ok || pub == nil {
+		return errSignerNotNOCKey
+	}
+	raw, err := pub.Bytes()
+	if err != nil || !bytes.Equal(raw, cert.PublicKey) {
+		return errSignerNotNOCKey
+	}
 	return nil
 }
 

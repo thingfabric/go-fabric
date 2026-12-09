@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -476,6 +477,14 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				}
 				removed := 0
 				oc.OnFabricRemoved(func(context.Context, datatype.FabricIndex) { removed++ })
+				// The fabric leaves before its row goes, as RemoveFabric's
+				// does (review W2 B4): the hook still finds the row.
+				left, rowWhileLeaving := 0, false
+				oc.OnFabricLeaving(func(ctx context.Context, f datatype.FabricIndex) {
+					left++
+					_, err := st.GetFabric(ctx, f)
+					rowWhileLeaving = err == nil
+				})
 				_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 				if update {
 					commitForTest(t, oc)
@@ -499,6 +508,9 @@ func TestOpcredsKeystore_CommitRefusedDeletesTheFabric(t *testing.T) {
 				}
 				if removed != 1 {
 					t.Fatalf("the removal fan-out ran %d times, want 1", removed)
+				}
+				if left != 1 || !rowWhileLeaving {
+					t.Fatalf("the leaving hook ran %d times (row present: %v), want once before the row went", left, rowWhileLeaving)
 				}
 				restartOpcreds(t, st)
 				if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
@@ -542,5 +554,216 @@ func TestOpcredsKeystore_DefaultKeystoreFailsClosedOnAKeylessRow(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// sealedSQLite is a SQLite store under a sealer, as a host opens it with
+// store.NewSealed.
+func sealedSQLite(t *testing.T) restartStore {
+	t.Helper()
+	db, err := mstore.OpenSQLite(filepath.Join(t.TempDir(), "matter.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := mstore.Apply(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := mstore.NewAESGCMSealer(bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := mstore.NewSealed(context.Background(), db, sealer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore is review W2
+// B1 on the server: with a host keystore the identity's key is empty, and
+// under a sealer the fail-safe's end after an UpdateNOC rolls the row back
+// — it does not stay pending — and the node starts again afterwards.
+func TestOpcredsKeystore_HostKeystoreUpdateRollbackOnASealedStore(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := sealedSQLite(t)
+	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+	cfg := core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks}
+	oc, err := core.NewOperationalCredentials(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
+	commitForTest(t, oc)
+	oldNOC := nocPublicKey(ctx, t, st, idx)
+	fabCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: idx, FabricFiltered: true})
+	nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, testDefaultNodeID)
+	if resp, err := oc.MatterInvoke(fabCtx, 0x07, opcredsdef.UpdateNocRequest{NocValue: nocRaw}); err != nil || resp.(core.NOCResponse).StatusCode != core.NOCStatusOK {
+		t.Fatalf("UpdateNOC = %+v, %v", resp, err)
+	}
+	oc.OnFailSafeExpiry(ctx, idx)
+	f, err := st.GetFabric(ctx, idx)
+	if err != nil || f.Pending != mstore.FabricCommitted {
+		t.Fatalf("after the fail-safe's end the row is %+v, %v; want it committed again", f, err)
+	}
+	if !bytes.Equal(nocPublicKey(ctx, t, st, idx), oldNOC) || !signsWith(t, ks.Signer(idx), oldNOC) {
+		t.Fatal("the rollback did not bring the replaced NOC and key back")
+	}
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: core.FixedFailSafe(0, false), Keystore: ks}); err != nil {
+		t.Fatalf("the node does not start after the rollback: %v", err)
+	}
+}
+
+// stuckStore is a store whose CommitFabric and RollbackFabric fail for
+// one fabric: a row an earlier fail-safe's end could not roll back.
+type stuckStore struct {
+	restartStore
+	stuck datatype.FabricIndex
+}
+
+func (s *stuckStore) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	if fabricIndex == s.stuck {
+		return errCrashed
+	}
+	return s.restartStore.CommitFabric(ctx, fabricIndex)
+}
+
+func (s *stuckStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
+	if fabricIndex == s.stuck {
+		return mstore.FabricCommitted, errCrashed
+	}
+	return s.restartStore.RollbackFabric(ctx, fabricIndex)
+}
+
+// TestOpcredsKeystore_KeyCommittedWithItsRow is review W2 B2: when
+// CommissioningComplete commits the fail-safe's row and then fails on a
+// second row (the accessing fabric's, left pending by an earlier end), the
+// first row's key is committed with it — it does not stay pending, and the
+// fail-safe's end that follows does not take it away.
+func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
+	t.Parallel()
+	for name, keys := range map[string]func() contract.OperationalKeystore{
+		"default": func() contract.OperationalKeystore { return nil },
+		"host": func() contract.OperationalKeystore {
+			return &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := &stuckStore{restartStore: memstore.New()}
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: keys()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, first := commissionTestFabric(ctx, t, oc)
+			commitForTest(t, oc)
+			// The first fabric's row is left pending and cannot move.
+			id, err := st.GetIdentity(ctx, first)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := st.UpdateFabricCredentials(ctx, first, mstore.FabricCredentials{NOC: id.NOC, PrivateKey: id.PrivateKey, NodeID: testDefaultNodeID}); err != nil {
+				t.Fatal(err)
+			}
+			st.stuck = first
+
+			oc.ReplaceFailSafeForTest(armedFailSafe(first))
+			_, _, second := commissionTestFabric(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true}), t, oc)
+			ks := oc.Keystore()
+			pub := nocPublicKey(ctx, t, st, second)
+			var commitErr error
+			accessing := contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: first, FabricFiltered: true})
+			oc.CommitFailSafe(accessing, func(commit func(context.Context) error) { commitErr = commit(accessing) })
+			if commitErr == nil {
+				t.Fatal("the commit answered success although the second row did not commit")
+			}
+			if f, _ := st.GetFabric(ctx, second); f.Pending != mstore.FabricCommitted {
+				t.Fatalf("the fail-safe's row is %v, want committed", f.Pending)
+			}
+			if ks.HasPending() {
+				t.Fatal("the committed row's key is still pending")
+			}
+			oc.OnFailSafeExpiry(ctx, second)
+			if !signsWith(t, ks.Signer(second), pub) {
+				t.Fatal("the fail-safe's end took the committed row's key away")
+			}
+		})
+	}
+}
+
+// TestOpcredsKeystore_NoCommitWithoutAKey is review W2 B5 (i): a keystore
+// that holds no key for the fail-safe's fabric fails CommissioningComplete
+// before the store commits the row (FabricTable.cpp:1905-1912 at
+// 6170af84): the row stays pending for the fail-safe's end.
+func TestOpcredsKeystore_NoCommitWithoutAKey(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := memstore.New()
+	ks := &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, idx := commissionTestFabric(ctx, t, oc)
+	ks.RevertPending(ctx) // the keystore lost the key
+	var commitErr error
+	oc.CommitFailSafe(ctx, func(commit func(context.Context) error) { commitErr = commit(ctx) })
+	if !errors.Is(commitErr, contract.ErrKeystoreFabric) {
+		t.Fatalf("the commit without a key = %v, want ErrKeystoreFabric", commitErr)
+	}
+	if f, err := st.GetFabric(ctx, idx); err != nil || f.Pending != mstore.FabricPendingAdd {
+		t.Fatalf("the row after the refused commit = %+v, %v; want it still pending", f, err)
+	}
+}
+
+// activateFailingKeystore is a host keystore whose Activate fails with err.
+type activateFailingKeystore struct {
+	*opaqueKeystore
+	err error
+}
+
+func (k *activateFailingKeystore) Activate(context.Context, datatype.FabricIndex, []byte) error {
+	return k.err
+}
+
+// TestOpcredsKeystore_ActivateErrorsMapAsChip is review W2 B3: a keystore's
+// Activate error answers AddNOC with the NOCResponse status
+// connectedhomeip's ConvertToNOCResponseStatus gives it
+// (OperationalCredentialsCluster.cpp:133-177 at 6170af84), and the row the
+// command wrote goes.
+func TestOpcredsKeystore_ActivateErrorsMapAsChip(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		err  error
+		want uint8
+	}{
+		{contract.ErrKeystorePublicKey, core.NOCStatusInvalidPublicKey},
+		{contract.ErrKeystoreState, core.NOCStatusMissingCsr},
+		{contract.ErrKeystoreFabric, core.NOCStatusInvalidFabricIndex},
+		{errKeystoreDown, core.NOCStatusInvalidNOC},
+	} {
+		t.Run(tc.err.Error(), func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			st := memstore.New()
+			ks := &activateFailingKeystore{opaqueKeystore: &opaqueKeystore{committed: make(map[datatype.FabricIndex]*ecdsa.PrivateKey)}, err: tc.err}
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: armedFailSafe(0), Keystore: ks})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pctx := overPASE(ctx)
+			resp, err := oc.MatterInvoke(pctx, 0x06, prepareAddNOC(pctx, t, oc))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := resp.(core.NOCResponse).StatusCode; got != tc.want {
+				t.Fatalf("AddNOC with Activate failing %v = %d, want %d", tc.err, got, tc.want)
+			}
+			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
+				t.Fatalf("%d fabric row(s) after the refused activation, want none", len(fabrics))
+			}
+		})
 	}
 }

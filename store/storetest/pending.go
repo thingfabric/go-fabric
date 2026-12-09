@@ -169,6 +169,34 @@ func fabricsUpdateRollback(ctx context.Context, t *testing.T, p store.Port) {
 	wantEqual(t, "the plain fabric after the rollback", stateOf(ctx, t, p, plain), before)
 }
 
+// fabricsUpdateRollbackEmptyKey: the empty key of a host's operational
+// keystore goes through an update and its rollback, sealed or clear, in
+// every direction — empty to empty, empty to a key, a key to empty — and
+// comes back as it was (review W2 B1: under a sealer the opened empty key
+// was nil and its write back failed private_key NOT NULL).
+func fabricsUpdateRollbackEmptyKey(ctx context.Context, t *testing.T, p store.Port) {
+	for n, step := range []struct{ before, after []byte }{
+		{before: []byte{}, after: []byte{}},
+		{before: []byte{}, after: bytes.Repeat([]byte{6}, 32)},
+		{before: bytes.Repeat([]byte{5}, 32), after: nil},
+	} {
+		idx, err := p.AddFabric(ctx, fabric(byte(n+1)))
+		must(t, err)
+		must(t, p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: idx, NOC: []byte{1}, PrivateKey: step.before, IPK: bytes.Repeat([]byte{3}, 16)}))
+		before := stateOf(ctx, t, p, idx)
+		must(t, p.UpdateFabricCredentials(ctx, idx, store.FabricCredentials{NOC: []byte{4}, PrivateKey: step.after, NodeID: 7}))
+		if got, err := p.GetIdentity(ctx, idx); err != nil || !bytes.Equal(got.PrivateKey, step.after) {
+			t.Fatalf("step %d: the key after the update = %x, %v; want %x", n, got.PrivateKey, err, step.after)
+		}
+		state, err := p.RollbackFabric(ctx, idx)
+		wantState(t, "RollbackFabric of an update with an empty key", state, store.FabricPendingUpdate, err)
+		wantEqual(t, "the fabric after the rollback", stateOf(ctx, t, p, idx), before)
+		if got, err := p.GetIdentity(ctx, idx); err != nil || !bytes.Equal(got.PrivateKey, step.before) {
+			t.Fatalf("step %d: the key after the rollback = %x, %v; want %x", n, got.PrivateKey, err, step.before)
+		}
+	}
+}
+
 // fabricsUpdateCommit: a committed update keeps the new values and erases
 // the prior ones, so a later rollback changes nothing.
 func fabricsUpdateCommit(ctx context.Context, t *testing.T, p store.Port) {
