@@ -6242,8 +6242,11 @@ ratio rule of `SetViewport` (:1137-1171), the privacy modes and the image
 size bound on capture. The host supplies the encoders through
 `VideoStreamPort`, `AudioStreamPort`, `SnapshotStreamPort` and
 `SnapshotCapturePort`; the ports are called outside the server's lock.
-Pinned by `avstream_chip_test.go` (chip's 57 cluster cases; the seven
-storage-migration cases :1790-1929 are left out because the host persists)
+Pinned by `avstream_chip_test.go` (chip's 57 cluster cases; the seven cases of
+TestCodegenCameraAVStreamManagementMigration, :1790-1929, are left out:
+they test connectedhomeip's move of a stored scalar from its earlier
+persistence provider to the current one, and this module has one store
+and no earlier one to move from)
 and `avstream_rules_test.go`. SetStreamPriorities' StreamPriorities entries
 are relaxed in the definition (`script/clustergen/relaxed.go`, kind
 `relaxRequestListEntry`; coordinator decision C-12 of pin-lift wave P1), so
@@ -6259,7 +6262,7 @@ precedent (decision 69) extended to a list entry.
 
 Review II, run 3 (R3-wire-3601, decision 537): `narrowVideoStream` intersects a reused stream's ranges without an emptiness check and answers with the reused id, as chip's `UpdateVideoStreamRangeParams` (`std::max` of the minima, `std::min` of the maxima, `CHIP_NO_ERROR`) and `HandleVideoStreamAllocate` (return ignored, `VideoStreamAllocateResponse` with the reused id) do: `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:330-368` (the intersection `:345-352`, `:367`), `:2141-2176` (`:2166`) at `6170af84`. Whether a chip delegate returns a held id for a disjoint request: unverified.
 
-PR D, #51: the node persists the allocated streams, nonvolatile attributes without write access (`node/nonvolatile.go`), and `camera.AvStream.RestoreAttributes` takes them back with their reference counts at 0, as connectedhomeip's load sets them (`CameraAVStreamManagementCluster.cpp:1834-1838` at `6170af84`, `referenceCount = 0` at `:1838`), where matter.js, whose server is the empty subclass (`CameraAvStreamManagementServer.ts:18` at `db91886c`), would load the stored count unchanged. Reason: matter.js has no logic here, so connectedhomeip's load is the behaviour followed. Pinned by `camera:TestAvStreamRestoresTheAllocatedStreams`.
+PR D, #51: the node persists the allocated streams, nonvolatile attributes without write access (`node/nonvolatile.go`), and `camera.AvStream.RestoreAttributes` takes them back with their reference counts at 0, as connectedhomeip's load sets them (`CameraAVStreamManagementCluster.cpp:1834-1838` at `6170af84`, `referenceCount = 0` at `:1838`), where matter.js, whose server is the empty subclass (`CameraAvStreamManagementServer.ts:18` at `db91886c`), would load the stored count unchanged. Reason: matter.js has no logic here, so connectedhomeip's load is the behaviour followed. connectedhomeip's own case is TestReferenceCountResetOnBoot (tests/TestCameraAVStreamManagementCluster.cpp:1748-1784), ported in avstream_chip_test.go. Pinned by `camera:TestAvStreamRestoresTheAllocatedStreams`.
 
 ### BD-chip-CameraAvStream-DefaultsWhereTheModelHasNone — attributes without a model default start at chip's values
 
