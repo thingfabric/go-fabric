@@ -317,9 +317,9 @@ type invokeSessionKeyCtxKey struct{}
 //
 // The CSR of a fail-safe is bound to it (OperationalCredentials): matter.js
 // binds the CSR to the requesting session whoever opened it
-// (OperationalCredentialsServer.ts:143-146 → FailsafeContext.ts:176-185 at
-// db021da0, compared at OperationalCredentialsServer.ts:240-245), its ids
-// drawn from one SessionManager for every session (SessionManager.ts:581-606).
+// (OperationalCredentialsServer.ts:144-147 → FailsafeContext.ts:180-189,
+// compared at OperationalCredentialsServer.ts:241-246), its ids drawn from
+// one SessionManager for every session (SessionManager.ts:627-652).
 //
 // A key that is neither nil nor a pointer is a stack's wiring mistake: it
 // stamps nothing as before, and is logged, since a request bound by no id

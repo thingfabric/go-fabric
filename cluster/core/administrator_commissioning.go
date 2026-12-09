@@ -67,7 +67,7 @@ const (
 	matterCmdAdmCommOpenWindow = admdef.CmdOpenCommissioningWindow
 	// maxDiscriminator is the 12-bit discriminator's upper bound; above
 	// it OpenCommissioningWindow is INVALID_COMMAND (matter.js
-	// AdministratorCommissioningServer.ts:46, :92-97 at db021da0).
+	// AdministratorCommissioningServer.ts:46, :92-97).
 	maxDiscriminator                = 0xFFF
 	matterCmdAdmCommOpenBasicWindow = admdef.CmdOpenBasicCommissioningWindow
 	matterCmdAdmCommRevoke          = admdef.CmdRevokeCommissioning
@@ -78,7 +78,7 @@ const (
 // accepted and OpenBasicCommissioningWindow is not. admCommInstBasic is the
 // same definition with BC (FeatureMap bit 0), which admits
 // OpenBasicCommissioningWindow and the BasicWindowOpen status
-// (administrator-commissioning.element.ts:23, :43, :55 at db021da0).
+// (administrator-commissioning.element.ts:23, :43, :55).
 var (
 	admCommInst      = mustAdmCommInstance(0)
 	admCommInstBasic = mustAdmCommInstance(uint32(admdef.FeatureBasic))
@@ -222,9 +222,10 @@ type AdministratorCommissioningConfig struct {
 	// BasicCommissioning serves the Basic feature (BC, FeatureMap bit 0):
 	// an administrator's OpenBasicCommissioningWindow opens a window
 	// against the node's configured passcode, status BasicWindowOpen.
-	// matter.js serves it only through AdministratorCommissioningServer
-	// .with("Basic") (AdministratorCommissioningServer.ts:59-61, :115-127
-	// at db021da0); off by default here too.
+	// matter.js's server implements it for every feature set and expects
+	// .with to select the features (AdministratorCommissioningServer.ts:58-59,
+	// :115-127); the command's conformance is BC
+	// (administrator-commissioning.element.ts:43). Off by default here.
 	BasicCommissioning bool
 	// FailSafeArmed reports whether the fail-safe is armed
 	// (GeneralCommissioning.FailSafeArmed): both open commands answer Busy

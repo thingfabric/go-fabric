@@ -810,11 +810,11 @@ func TestParityOpcreds_UpdateFabricLabelConflictsOnTheEmptyLabel(t *testing.T) {
 // in one context signs a CSR over the same public key, and a fresh context
 // draws a new one.
 //
-// Mirrors matter.js db021da0 packages/protocol/src/common/FailsafeContext.ts:61
-// (FabricBuilder.create once, as the context is constructed), :176-185
+// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:61
+// (FabricBuilder.create once, as the context is constructed), :180-189
 // (createCertificateSigningRequest signs with the builder's key pair) and
-// packages/protocol/src/fabric/Fabric.ts:537-539 (create draws the pair),
-// :549-551 (the CSR over that pair).
+// packages/protocol/src/fabric/Fabric.ts:546-548 (create draws the pair),
+// :558-560 (the CSR over that pair).
 func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

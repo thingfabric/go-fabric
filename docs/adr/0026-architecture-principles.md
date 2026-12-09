@@ -297,3 +297,44 @@ ci`) and by the vet job of `ci.yml`; `make race` runs them too.
   package-internal (unexported) methods excepted; today's ten probes are
   exceptions that may only shrink. Whether the absence of a named
   interface fails visibly is not syntax and stays with the gates.
+
+## Amendment of 2026-12-09 — principle 7: the secret is a property of the value, and every nonvolatile attribute persists
+
+PR D, review E14 (D3 and D8; issues 50 and 51). Principle 7's one seam
+stays; two things it left to lists move onto the values themselves.
+
+- **A secret is declared at its key.** A setting's key has one of two
+  kinds, `store.Setting` and `store.SecretSetting`, declared where the key
+  is declared — a cluster server, the node, the controller's CA, a host.
+  A store made by `store.NewSealed` seals every `SecretSetting`, a host's
+  as much as the module's, and keeps no list of its consumers' secrets;
+  `store.AdoptSecretSetting` is a host's upgrade step for a key it
+  declares secret after keeping it in clear. The node's operational key
+  is the one secret outside the settings: it sits behind
+  `contract.OperationalKeystore` ([ADR 0038](./0038-operational-keystore-port.md)),
+  in the store's identity rows by default. matter.js writes the
+  operational key pair with the fabric's configuration
+  (`packages/protocol/src/fabric/Fabric.ts:158-163`, `:172` at
+  `db91886c`; `FabricManager.ts:216-228`); its one key at rest is the
+  DoorLock's, a nonvolatile field of the same State as the data it
+  encrypts (`DoorLockServer.ts:153-164`, `:1574-1578`), and it keeps the
+  ICD keys as a nonvolatile state field in clear
+  (`IcdManagementServer.ts:777-792`, `icdKeys` `:790-791`). That matter.js
+  protects none of these is inferred from these lines — no encryption is
+  to be seen there — not quoted.
+- **Every nonvolatile attribute persists.** The node persists every
+  nonvolatile attribute of a server it built, not only the writable ones,
+  and hands each back through the server's `specserver.Restorer` (or its
+  setter) before the attribute is served; the attributes a store of their
+  own keeps or the configuration states at every start are left out
+  (`node/nonvolatile.go`, `keptElsewhere`). matter.js starts a Datasource
+  from `{...defaults, ...storedValues}`
+  (`packages/node/src/behavior/state/managed/Datasource.ts:746-749`; its
+  options "override default properties in the state class but not values
+  persisted in the store", `:337-339`) and stores a field once it changes
+  in a transaction and is one of `storeFields` (`:1662-1667`). The
+  divergences — the configuration over the store for some attributes, a
+  restored value judged by the server — are
+  `notes/parity/by_design.md` BD-Matter-NonVolatile-ConfigurationOverStore
+  and BD-Matter-NonVolatile-RestoreChecked, with the unverified parts
+  marked there.
