@@ -7,7 +7,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/store"
@@ -57,6 +59,14 @@ func TestSealedMarkIsReservedForTheStore(t *testing.T) {
 	if _, _, err := s.CreateSetting(ctx, store.Setting("store.secret_sealed:other"), "1"); err == nil {
 		t.Error("CreateSetting of a mark succeeded")
 	}
+	if err := s.SetSetting(ctx, store.SecretSetting(secretMark.Name()), "x"); err == nil {
+		t.Error("SetSetting of the mark as a SecretSetting succeeded")
+	}
+	for _, reserved := range []string{secretMark.Name(), store.SettingSealCanary} {
+		if _, _, err := store.AdoptSecretSetting(ctx, s, store.SecretSetting(reserved), slog.New(slog.DiscardHandler)); err == nil {
+			t.Errorf("AdoptSecretSetting of the reserved %q succeeded", reserved)
+		}
+	}
 	if err := s.DeleteSettings(ctx, secretMark); err != nil {
 		t.Fatal(err)
 	}
@@ -98,13 +108,16 @@ func TestSealedMarkSurvivesAPortDeleteBesideAFileWriter(t *testing.T) {
 func TestSealedMarkGoesOnlyWithItsValue(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	s, _ := adoptedSealed(t)
+	s, db := adoptedSealed(t)
 	if err := s.DeleteSettingsWithPrefix(ctx, "store."); err != nil {
 		t.Fatal(err)
 	}
 	if !markStands(ctx, t, s) {
 		t.Fatal("DeleteSettingsWithPrefix(store.) removed the mark of a value that stays")
 	}
+	// The seal canary stays through the delete under "store." (settingRow
+	// fails on a missing row).
+	settingRow(t, db, store.SettingSealCanary)
 	if err := s.DeleteSettings(ctx, hostSecret); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +125,7 @@ func TestSealedMarkGoesOnlyWithItsValue(t *testing.T) {
 		t.Fatal("DeleteSettings of the value left its mark")
 	}
 
-	s2, db2 := adoptedSealed(t)
+	s2, _ := adoptedSealed(t)
 	if err := s2.DeleteSettingsWithPrefix(ctx, "host."); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +135,67 @@ func TestSealedMarkGoesOnlyWithItsValue(t *testing.T) {
 	if markStands(ctx, t, s2) {
 		t.Fatal("DeleteSettingsWithPrefix over the value's name left its mark")
 	}
-	// The seal canary stays through both deletes (settingRow fails on a
-	// missing row).
-	settingRow(t, db2, store.SettingSealCanary)
+}
+
+// TestSealedMarkResetAdoptsAgain pins the factory reset (fact note PR D
+// follow-up, Nachtrag 3, question 4): DeleteSettings of the value takes
+// its mark, so a clear value written afterwards is a fresh database's and
+// is adopted once more — the state the port holder could reach by writing
+// the value sealed; a writer of the file alone cannot delete it.
+func TestSealedMarkResetAdoptsAgain(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	s, db := adoptedSealed(t)
+	if err := s.DeleteSettings(ctx, hostSecret); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.New(db).SetSetting(ctx, store.Setting(hostSecret.Name()), "clear"); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok, err := store.AdoptSecretSetting(ctx, s, hostSecret, slog.New(slog.DiscardHandler)); err != nil || !ok || v != "clear" {
+		t.Fatalf("the adoption after the reset = %q, %v, %v; want clear, true, nil", v, ok, err)
+	}
+	if _, sealed := settingRow(t, db, hostSecret.Name()); !sealed || !markStands(ctx, t, s) {
+		t.Fatal("the value adopted after the reset is not sealed and marked")
+	}
+}
+
+// TestAdoptSecretConcurrentAdoptionsWait (Nachtrag 3, M1): adoptions of
+// one clear value over one database at once, beside unrelated writes, all
+// succeed — the transaction takes the write lock before it reads, so none
+// fails with SQLITE_BUSY — and the row ends sealed and marked, adopted
+// once.
+func TestAdoptSecretConcurrentAdoptionsWait(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	for round := range 10 {
+		db := openTestDB(t)
+		if err := store.New(db).SetSetting(ctx, store.Setting(hostSecret.Name()), "clear"); err != nil {
+			t.Fatal(err)
+		}
+		const n = 4
+		errs := make(chan error, 2*n)
+		var wg sync.WaitGroup
+		for i := range n {
+			s := sealedOver(t, db)
+			wg.Go(func() {
+				v, ok, err := store.AdoptSecretSetting(ctx, s, hostSecret, slog.New(slog.DiscardHandler))
+				if err == nil && (!ok || v != "clear") {
+					err = fmt.Errorf("adoption = %q, %v", v, ok)
+				}
+				errs <- err
+			})
+			wg.Go(func() { errs <- s.SetSetting(ctx, store.Setting(fmt.Sprintf("host.other.%d", i)), "v") })
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatalf("round %d: %v", round, err)
+			}
+		}
+		if _, sealed := settingRow(t, db, hostSecret.Name()); !sealed {
+			t.Fatalf("round %d: the row is not sealed", round)
+		}
+	}
 }

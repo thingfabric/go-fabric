@@ -54,10 +54,11 @@ type SecretAdopter interface {
 // The adoption is st's [SecretAdopter] capability, which [Store] has: the
 // read, the sealed write and the mark are one transaction, and the mark is
 // the store's own row, which no [Settings] write sets and no delete
-// removes apart from its value. A st without the capability — a store
-// that seals nothing (store.New, store/memstore) reads the value as it
-// is and sets no mark, so turning a sealer on later still finds the one
-// adoption — is read with GetSetting.
+// removes apart from its value. A st without the capability is read with
+// GetSetting: nothing is adopted and no mark is set. A store that seals
+// nothing (store/memstore) has no clear row to refuse, so turning a sealer
+// on later still finds the one adoption; a wrapper around a [Store] must
+// forward [SecretAdopter], or a clear row stays [ErrUnseal].
 //
 // The mark lives in the same settings table as the value: it bounds the
 // adoption to once, it is no integrity protection against a writer of the
@@ -95,11 +96,21 @@ func (s *Store) AdoptSecret(ctx context.Context, key SecretSetting) (value strin
 	if err := checkSettingKey(key); err != nil {
 		return "", false, false, err
 	}
+	if isReservedSetting(key.Name()) {
+		return "", false, false, fmt.Errorf("store: adopt %q: %w", key.Name(), errReservedSetting)
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", false, false, fmt.Errorf("store: adopt %q: begin tx: %w", key.Name(), err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	// A write first, so the transaction holds the write lock before it
+	// reads, as createSetting (settings.go): adoptions over one database
+	// at once would otherwise each take a read lock and fail the upgrade
+	// with SQLITE_BUSY instead of waiting out the busy timeout.
+	if _, err := tx.ExecContext(ctx, `UPDATE matter_settings SET value = value WHERE key = ?`, key.Name()); err != nil {
+		return "", false, false, fmt.Errorf("store: adopt %q: %w", key.Name(), err)
+	}
 	var stored string
 	var sealed bool
 	switch err := tx.QueryRowContext(ctx, `SELECT value, sealed FROM matter_settings WHERE key = ?`, key.Name()).Scan(&stored, &sealed); {

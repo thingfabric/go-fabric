@@ -319,7 +319,9 @@ reads it through the `store.Setting` of the same name, writes it back
 sealed together with the mark `store.secret_sealed:<name>` in the same
 transaction, and logs the adoption — and marks a row it finds sealed. The
 adoption is the store's own (`store.SecretAdopter`, which `store.Store`
-has); over a store without it the key is read as it is. Once the mark stands, a clear
+has); over a store without it the key is read as it is, adopting nothing — a
+wrapper around `store.Store` must forward `AdoptSecret`, or the clear row stays
+`store.ErrUnseal`. Once the mark stands, a clear
 row is `store.ErrUnseal` again and is not adopted: a value written into
 the file in clear later is refused, not taken. The mark bounds the
 adoption to once; it is no protection against a writer of the file, who
