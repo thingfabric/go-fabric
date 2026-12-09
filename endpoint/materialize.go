@@ -461,10 +461,15 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 // [Assembler] therefore refuses such a key (R2-C2-err-0452); an endpoint
 // built by hand with one hashes the empty rendering.
 func uniqueIDFor(key any) string {
-	s := renderSourceKey(key)
 	// Mix the per-boot salt in so Apple's HAP cache sees a fresh
 	// fingerprint after every daemon restart; see package bootid.
-	salt := bootid.Salt()
+	return uniqueIDSalted(bootid.Salt(), key)
+}
+
+// uniqueIDSalted is [uniqueIDFor] under salt: the first 16 bytes of
+// SHA-256(salt ‖ "|" ‖ the key's rendering), hex-encoded.
+func uniqueIDSalted(salt [16]byte, key any) string {
+	s := renderSourceKey(key)
 	salted := append([]byte(nil), salt[:]...)
 	salted = append(salted, '|')
 	salted = append(salted, []byte(s)...)
