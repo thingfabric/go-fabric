@@ -27,6 +27,7 @@ func TestSignerMatchesNOCFailsClosedOnANilSigner(t *testing.T) {
 	t.Parallel()
 	for name, signer := range map[string]crypto.Signer{
 		"nil signer":          nil,
+		"typed nil signer":    (*ecdsa.PrivateKey)(nil),
 		"nil public key":      publicLessSigner{},
 		"typed nil public":    publicLessSigner{public: (*ecdsa.PublicKey)(nil)},
 		"not an ECDSA public": publicLessSigner{public: "key"},

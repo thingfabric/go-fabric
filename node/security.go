@@ -563,9 +563,11 @@ var errSignerNotNOCKey = errors.New("node: the keystore's key is not the key the
 
 // signerMatchesNOC reports whether signer's public key is the NOC's.
 // A host keystore's nil signer, or one without a public key, matches no
-// NOC (review W2 H2).
+// NOC (review W2 H2). A nil *ecdsa.PrivateKey is a nil signer too: it is
+// not a nil interface, and its Public would dereference the nil key (as
+// secure/sigma's checkSigner; review W2 N2).
 func signerMatchesNOC(signer crypto.Signer, noc []byte) error {
-	if signer == nil {
+	if k, ok := signer.(*ecdsa.PrivateKey); signer == nil || (ok && k == nil) {
 		return errSignerNotNOCKey
 	}
 	pub, ok := signer.Public().(*ecdsa.PublicKey)
