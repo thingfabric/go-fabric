@@ -31,10 +31,13 @@ import (
 // has no such seam — its fabric signs with the key pair it holds in its
 // configuration — so the port is ahead of it.
 //
-// The node calls it from one goroutine at a time for the lifecycle
-// methods (New, Activate, Commit, Remove, RevertPending), but a [crypto.Signer]
-// from Signer signs from the CASE responder at any time, concurrently with
-// them: an implementation guards its state itself.
+// The node calls the lifecycle methods (New, Activate, Commit, Remove,
+// RevertPending) and HasPending from one goroutine at a time. Has and
+// Signer, and the Public and Sign of a [crypto.Signer] from Signer, it
+// calls at any time, concurrently with them and with each other: when it
+// loads a fabric's CASE identity after a fabric change, from the CASE
+// responder and from SignVIDVerificationRequest. An implementation guards
+// its state itself.
 type OperationalKeystore interface {
 	// HasPending reports whether a key from New is pending: neither
 	// committed nor reverted, activated or not.
