@@ -160,3 +160,119 @@ die D7-Sätze (§4, L5) vor dem Merge im selben PR nachzuziehen; L1–L4 sind Te
    bestehende Kamera-Zeile im Register das trägt **[U]**.
 5. Restore prüft jeden Wert über den Setter des Servers; matter.js validiert gespeicherte Werte bei unverändertem
    Features-Schlüssel nicht (Faktnotiz §1) — Go strenger, ein Satz genügt.
+
+## Gegenlese Fix-Runde
+
+Fable, 2026-12-09. go-fabric `eee86c51d`, Diff `0104ec8f9..eee86c51d` (ohne `script/citecheck/*`); Pins wie oben, neu
+per `git rev-parse` geprüft. Gelesen: jede unten genannte Zeile; **[U]** = nicht gelesen. Kein Test ausgeführt.
+
+**Urteil: die Texte halten.** Kein Befund high oder medium; M1–M3, L1–L5 und die D7-Sätze sind umgesetzt. Vier
+Textbefunde low, drei Randnotizen.
+
+### Gelesen und hält
+
+- **`BD-chip-TestEventTriggers-PerServer`, Register-Zeile und Eintrag:** `GeneralDiagnosticsServer.ts:213-222`, `:228`,
+  `:231-233` und der Markertext (`Unsupported test event trigger ${eventTrigger}`, `:232`) ✓;
+  `TestGeneralDiagnosticsServer.ts:16-36` ✓; `TestEventTriggerDelegate.h:29-48`, `:75-95`, `:77-87` ✓;
+  `GeneralDiagnosticsCluster.cpp:119-130`, `:128-129` ✓; `boolcfg-stub.cpp:27-49`, `:35`, `:40` ✓;
+  `BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32`, `:26` ✓; `ICDManager.cpp:987` ✓;
+  `ClosureControlEndpoint.cpp:103` ✓; `matter_testing.py:3165-3192` ✓ (Legacy-Modus: Endpoint 0, `:3177-3183`). „Today
+  BooleanStateConfiguration is the only server that takes triggers" ✓ (grep `HandleTestEventTrigger` über `cluster/`:
+  nur `cluster/boolcfg/test_event_triggers.go:36`). Die drei Tests existieren.
+- **`BD-Matter-NonVolatile-ConfigurationOverStore`:** `Datasource.ts:746-749`, `:338-339`, `BehaviorBacking.ts:275`,
+  `Behaviors.ts:601-615`, `FixedLabelServer.ts:14`, `PowerSourceConfigurationServer.ts:14`,
+  `PowerTopologyServer.ts:35-36`, `BasicInformationServer.ts:75`, `:134-135` ✓ (ConfigurationVersion ist `quality: "N"`,
+  `basic-information.element.ts:104-105`); die sieben Attribute = zweite Gruppe von `keptElsewhere`
+  (`node/nonvolatile.go:109-115`) ✓; die beiden „unverified" stehen dort, wo die Notiz **[U]** hatte ✓.
+- **`BD-Matter-NonVolatile-RestoreChecked`:** `Datasource.ts:746-756`, `:657`, `:664-675` (Bedingung `:668`) ✓;
+  `setRestored` (`node/nonvolatile.go:670`), `decodeNonVolatile` (`:924`), Log `nonvolatile.restore` ✓; beide Tests
+  existieren. Siehe G2.
+- **`BD-Matter-NonVolatileWrite-StoredBeforeApplied`:** deckt sich mit `nonVolatileKept` (`node/nonvolatile.go:287-298`:
+  N, nicht `Access.Fabric == "F"`, nicht `keptElsewhere`/`keptElsewhereClusters`); `RootSupervisor.ts:167-169`,
+  `:168-169` ✓.
+- **`BD-Matter-UniqueID-Stable`, `BD-Matter-EndpointID-Persistent`, Mechanismus-Liste (`by_design.md:1555-1559`):** =
+  §4 dieser Notiz; `node/persist.go:320-323`, `:342-349` (16 Zufallsbytes), `node/node.go:358`, `:393`,
+  `node/config.go:67-80`, `core.DeriveUniqueID` (`cluster/core/basic_information.go:709-714`, Null-Salt, Vendor,
+  Produkt, Label, Seriennummer), `endpoint/materialize.go:345`, `store/settings.go:92` ✓.
+- **Kamera-Absatz Referenzzähler 0:** `CameraAVStreamManagementCluster.cpp:1834-1838`, `:1838` ✓;
+  `CameraAvStreamManagementServer.ts:18` ✓; „would load the stored count unchanged" ist als Folgerung formuliert ✓.
+- **Kommentare und CHANGELOG:** `node/test_event_triggers.go` (Reihenfolge/Abbruch chip, Auswahl eigen), BoolCfg-Kommentar
+  („endpoint 1 at :35 and :40"), `node/nonvolatile.go` keptElsewhere-Verweis, CHANGELOG #51 („the node takes the
+  nonvolatile part of that set") und #52 ✓.
+
+### Befunde (alle low)
+
+- **G1 — Codes nicht nur in `…TestEventTriggerHandler.h`.** Register-Zeile („the codes of each cluster server's
+  `…TestEventTriggerHandler.h`") und Eintrag („each cluster server's `…TestEventTriggerHandler.h` carries its codes")
+  behaupten mehr als belegt: die ICD-Codes, die Go als `core.TriggerICD…` exportiert, stehen in
+  `src/app/icd/server/ICDManager.cpp:34-42` (so zitiert es `cluster/core/test_event_triggers.go:18` selbst). Fix: in
+  beiden Sätzen „…, the ICD codes in `src/app/icd/server/ICDManager.cpp:34-42`" anhängen.
+- **G2 — „without validating them" ohne Vorbehalt.** `BD-Matter-NonVolatile-RestoreChecked` sagt, matter.js lege
+  gespeicherte Werte unvalidiert über die Defaults; belegt ist das nur für die gelesenen Zeilen. matter.js' eigener
+  Kommentar `Datasource.ts:128` nennt eine Validierung nach der Initialisierung („the value fails validation after
+  initialization and the behavior does not start"); wo sie läuft, ist **[U]** (Faktnotiz D8 §1). Fix: nach
+  „(`:746-756`)" einfügen „at the lines read; a validation after initialization, which the comment at `:128` names,
+  was not read (unverified)".
+- **G3 — nackter Bereich nach fremder Datei.** `BD-Matter-NonVolatile-ConfigurationOverStore`: „(`BehaviorBacking.ts:275`,
+  `Behaviors.ts:601-615`), and it stores a field once it changes in a transaction (`:1662-1667`)" — der Bereich gehört
+  zu `Datasource.ts`, liest sich aber als `Behaviors.ts`. Fix: `Datasource.ts:1662-1667` ausschreiben.
+- **G4 — (a), (b) unten:** Bereich `:296-411` und der Satz „because the host persists" (zwei Stellen).
+
+Randnotizen, kein Fix nötig: `Test_TC_DGGEN_2_3.yaml:65-77` beginnt eine Zeile nach `- label:` (`:64`), Inhalt ✓;
+`cluster/camera/avstream_chip_test.go:918` zitiert `TestReferenceCountResetOnBoot` als `:1748-1778`, der Fall reicht
+bis `:1784` (die Prüfung `referenceCount == 0` steht in `:1783`); `node/nonvolatile.go:975` nennt für
+`shortenStoredStrings` noch den Pin `b25ed960` (am Pin `db91886c`: Aufruf `Datasource.ts:657`, Funktion `:134`).
+
+### (a) `cluster/core/general_diagnostics.go:368`
+
+Die Datei unterscheidet sich zwischen `db021da0` und `db91886c` nur in `:520` und `:650`
+(`git diff -U0 db021da0 db91886cbe -- …/GeneralDiagnosticsServer.ts`); alles davor ist zeilengleich, der Inhalt trägt
+also am neuen Pin dasselbe. Der Bereich war aber an beiden Pins ungenau: `:296-299` ist das Ende von
+`payloadTestRequest`, und `:411` endet eine Zeile vor der schließenden Klammer. Gelesen am Pin `db91886c`:
+`registerHardwareFault`/`clearHardwareFault` `:307-323`, Emit mit `current`, `previous` `:325-336`; Radio `:345-361`,
+`:363-374`; Network `:383-399`, `:401-412`; Reaktoren `:173-177` ✓.
+
+Korrekt: `(GeneralDiagnosticsServer.ts:300-412 at db91886c) through the lists' $Changed reactors (:173-177)`.
+
+### (b) Kamera: „the seven storage-migration cases :1790-1929 are left out because the host persists"
+
+Der **Grund** ist seit #51 falsch (der Knoten persistiert, `node/nonvolatile.go`), die **Auslassung** bleibt richtig,
+und die Fälle sind **keine** Parity-Kandidaten. Sie prüfen `MigrationCameraAVStreamManagementCluster`: die Übernahme
+eines Skalars aus chips altem `SafeAttributePersistenceProvider` in den `AttributePersistenceProvider` beim Start
+(Fixture `tests/TestCameraAVStreamManagementCluster.cpp:1790-1841`; `MigratesBoolScalar` `:1843`,
+`NoDataStartsWithDefaults` `:1887`, `OldDataDeletedAfterMigration` `:1897`, `ExistingNewValueNotOverwritten` `:1910`
+gelesen; `MigratesUint8Scalar` `:1854` nur der Anfang, `MigratesUint16Scalar` `:1865`, `MigratesEnumAsUint8` `:1876`
+nur der Name **[U]**). Das ist ein Wechsel zwischen zwei Speichern von chip; dieses Modul hat einen (`nonvolatile.`-
+Schlüssel) und übernimmt den früheren Host-Zustand ausdrücklich nicht (CHANGELOG #51: `camerasim.state` wird nicht
+mehr gelesen). Der Parity-Fall für das Laden selbst ist `TestReferenceCountResetOnBoot` (`:1748-1784`), schon portiert
+(`cluster/camera/avstream_chip_test.go:918`) — er gehört als Beleg in den neuen #51-Absatz.
+
+Korrekt, in `by_design.md:6245-6246` und sinngleich in `cluster/camera/avstream_chip_test.go:12-14`:
+`(chip's 57 cluster cases; the seven cases of TestCodegenCameraAVStreamManagementMigration, :1790-1929, are left out:
+they test connectedhomeip's move of a stored scalar from its earlier persistence provider to the current one, and
+this module has one store and no earlier one to move from)`. Im #51-Absatz ergänzen: `connectedhomeip's own case is
+TestReferenceCountResetOnBoot (tests/TestCameraAVStreamManagementCluster.cpp:1748-1784), ported in
+avstream_chip_test.go.`
+
+### (c) DiagnosticLogs und das Register
+
+#18 selbst braucht **keine** Zeile: es verlegt, was der Server serviert, von späten Settern in die Konstruktion
+(CHANGELOG `:28`) — Go-Oberfläche, kein Verhalten jenseits von matter.js. Aber `BD-chip-DiagLogs-BDX`
+(`by_design.md:2274`) **deckt es nicht im Sinn des Registers ab**: der Eintrag beschreibt ein Ahead-Verhalten
+(matter.js' Server ist die leere Klasse, `DiagnosticLogsServer.ts:14` am Pin `db91886c` ✓ gelesen; chips Server liegt
+unter `src/app/clusters/diagnostic-logs-server/`, `BDXDiagnosticLogsProvider.cpp:194`, `:282` ✓), hat aber **keine
+Register-Zeile** (keine der 150 Zeilen der Tabelle nennt DiagLogs/DiagnosticLogs), sein Marker wird also von
+`script/aheadcheck` an keinem Pin-Lift gelesen. Das ist eine ältere Lücke, nicht von dieser Welle verursacht; low,
+im selben PR nachziehbar. Der Eintragskopf nennt außerdem noch `DiagnosticLogsServer.ts:9-14 at 0ceb202d`.
+
+Zeile (Form der Kamera-Zeile `by_design.md:116`; Spalte `surface` **nicht bestimmt** — sie ist ein Messwert von
+`script/aheadcheck`s Surface-Test und wird dort gemessen, nicht angenommen):
+
+`| BD-chip-DiagLogs-BDX | `DiagnosticLogsServer.ts:14` at `db91886c` is the empty subclass (absence: the class body) |
+`packages/node/src/behaviors/diagnostic-logs/DiagnosticLogsServer.ts` | `class DiagnosticLogsServer` | connectedhomeip
+`src/app/clusters/diagnostic-logs-server/` at `6170af84` (`BDXDiagnosticLogsProvider.cpp`, EndLogCollection `:194`,
+`:282`) | <gemessen> |`
+
+### Freigabe
+
+Bleibt **Ja**. G1–G3, (a) und (b) sind Textkorrekturen ohne Verhaltensfolge; (c) ist eine Register-Zeile.
