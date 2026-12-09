@@ -19,6 +19,8 @@ package core_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -97,12 +99,15 @@ func TestConfigurationVersionRunsTheChangeThenIncrements(t *testing.T) {
 	before := configVersion(t, d)
 
 	ran := false
-	d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(*bridge.ConfigurationChange) {
+	if _, err := d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(*bridge.ConfigurationChange) error {
 		ran = true
 		if got := configVersion(t, d); got != before {
 			t.Errorf("version inside the change = %d, want %d (raised afterwards)", got, before)
 		}
-	})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	if !ran {
 		t.Error("the change callback did not run")
@@ -145,10 +150,16 @@ func TestConfigurationVersionGroupsBridgedChanges(t *testing.T) {
 	d := configVersionDevice(t, "lightA", "lightB")
 	before := configVersion(t, d)
 
-	d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) {
-		c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey("lightA")))
-		c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey("lightB")))
-	})
+	if _, err := d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+		for _, k := range []string{"lightA", "lightB"} {
+			if _, err := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey(k))); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	if got := configVersion(t, d); got != before+1 {
 		t.Errorf("bridge ConfigurationVersion = %d, want %d (one increment)", got, before+1)
@@ -157,5 +168,81 @@ func TestConfigurationVersionGroupsBridgedChanges(t *testing.T) {
 		if got := bridgedConfigVersion(t, d, k); got != 2 {
 			t.Errorf("%s ConfigurationVersion = %d, want 2", k, got)
 		}
+	}
+}
+
+// TestConfigurationVersionStandaloneRaisesTheBridge pins
+// BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
+// standalone: the device first, one increment, and the bridge's version
+// with it (BridgedDeviceBasicInformationServer.ts:72-76, :79-88 at
+// db91886c).
+func TestConfigurationVersionStandaloneRaisesTheBridge(t *testing.T) {
+	t.Parallel()
+	d := configVersionDevice(t, "lightA", "lightB")
+	before := configVersion(t, d)
+	got, err := d.Node().Bridge().IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey("lightA")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Node != before+1 || configVersion(t, d) != before+1 {
+		t.Errorf("bridge ConfigurationVersion = %d, want %d", configVersion(t, d), before+1)
+	}
+	if v := bridgedConfigVersion(t, d, "lightA"); v != 2 {
+		t.Errorf("lightA = %d, want 2", v)
+	}
+	if v := bridgedConfigVersion(t, d, "lightB"); v != 1 {
+		t.Errorf("lightB = %d, want 1 (not raised)", v)
+	}
+}
+
+// TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange pins
+// BridgedDeviceBasicInformationServer.ts:65-70 at db91886c: a bridged
+// device whose ConfigurationVersion is not enabled refuses the increase
+// with an error and raises nothing; the attribute is not served. A
+// ConfigurationVersion is enabled by an initial value (:22-23).
+func TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange(t *testing.T) {
+	t.Parallel()
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reported := 0
+	b.OnAttributeChange(func(contract.Change) { reported++ })
+	if _, err := b.IncreaseConfigurationVersion(); !errors.Is(err, core.ErrConfigurationVersionNotEnabled) {
+		t.Fatalf("err = %v, want ErrConfigurationVersionNotEnabled", err)
+	}
+	if b.ConfigurationVersion() != 0 || reported != 0 {
+		t.Errorf("version %d, %d reports; want 0, 0", b.ConfigurationVersion(), reported)
+	}
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, ok := b.MatterRead(ctx, 0x0018); ok {
+		t.Error("a ConfigurationVersion not enabled is served")
+	}
+	if slices.Contains(b.MatterDescribe().Attributes, 0x0018) {
+		t.Error("a ConfigurationVersion not enabled is listed")
+	}
+}
+
+// TestBridgedConfigurationVersionOverflowsToOne pins
+// BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146
+// at db91886c), which the bridged server's increase calls
+// (BridgedDeviceBasicInformationServer.ts:74-76): past 0xffffffff the
+// version goes to 1, never 0, and every raise is reported once.
+func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {
+	t.Parallel()
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true, ConfigurationVersion: 0xFFFFFFFE})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reports []contract.Change
+	b.OnAttributeChange(func(c contract.Change) { reports = append(reports, c) })
+	for _, want := range []uint32{0xFFFFFFFF, 1, 2} {
+		got, err := b.IncreaseConfigurationVersion()
+		if err != nil || got != want {
+			t.Fatalf("increase = %d, %v; want %d", got, err, want)
+		}
+	}
+	if len(reports) != 3 || reports[0].Attributes[0] != 0x0018 {
+		t.Errorf("reports = %+v, want three of ConfigurationVersion", reports)
 	}
 }

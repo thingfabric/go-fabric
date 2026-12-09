@@ -78,7 +78,9 @@ func manyTempSensorsSnapshotter(n int) (Snapshotter, []*fakeTempSource) {
 			DeviceType:   contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
 			DeviceKey:    endpoint.DeviceKeyOf("MANYTMP"),
 			FriendlyName: fmt.Sprintf("Many-Temp %d", i+1),
-			Measurement:  src,
+			// Enabled, as the node facade enables it.
+			ConfigurationVersion: 1,
+			Measurement:          src,
 		})
 	}
 	asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)

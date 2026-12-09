@@ -3,9 +3,9 @@
 
 // White-box tests for two dormant-capability wirings:
 //
-//   - Bridge.NotifyDeviceReachable: CCU device-availability flips fire the
-//     §9.13.6 BridgedDeviceBasicInformation ReachableChanged event for the
-//     matching bridged endpoint(s).
+//   - endpoint.Endpoint.SetReachable: a device-availability flip fires the
+//     §9.13.6 BridgedDeviceBasicInformation ReachableChanged event from the
+//     endpoint's long-lived server and marks the Reachable attribute.
 //   - Bridge.ForgetSigma1Replied wired through PerExchangeCaseProvider's
 //     evict hook: the TTL reaper cleans up aborted CASE handshakes so the
 //     sigma1Replied dedupe map cannot leak.
@@ -23,13 +23,16 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
 // newReachabilityBridge builds a started bridge whose topology carries one
-// bridged endpoint keyed to (central, address).
+// hand-built bridged endpoint.
 func newReachabilityBridge(t *testing.T, ep *endpointpkg.Endpoint) *Bridge {
 	t.Helper()
 	b := startOn(t, newTestNet(), wbEmptySnapshotter, nil, Config{Listen: "127.0.0.1:0"}, nil)
@@ -45,36 +48,73 @@ func newReachabilityBridge(t *testing.T, ep *endpointpkg.Endpoint) *Bridge {
 	return b
 }
 
-// TestNotifyDeviceReachable_FiresReachableChanged verifies that a CCU
-// device going unreachable fires the §9.13.6 ReachableChanged event on the
-// matching bridged endpoint with ReachableNewValue=false.
-func TestNotifyDeviceReachable_FiresReachableChanged(t *testing.T) {
+// newAssembledDeviceBridge starts a bridge over an assembled topology of one
+// bridged temperature sensor of device "00021BE9957782" and returns it with
+// the sensor's endpoint, so the BridgedDeviceBasicInformation server is the
+// one the assembly wired (event emitter, endpoint, change notifier).
+func newAssembledDeviceBridge(t *testing.T) (*Bridge, *endpointpkg.Endpoint) {
+	t.Helper()
+	snap := func(ctx context.Context) (*endpointpkg.Topology, error) {
+		asm, err := endpointpkg.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			return nil, err
+		}
+		return asm.Assemble(ctx, []endpointpkg.Snapshot{{Scope: "ccu-1", Endpoints: []endpointpkg.Spec{{
+			StableKey:    endpointpkg.StringKey("ccu-1|00021BE9957782|1|measurement|ACTUAL_TEMPERATURE"),
+			DeviceType:   contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
+			DeviceKey:    endpointpkg.DeviceKeyOf("00021BE9957782"),
+			FriendlyName: "Sensor",
+			Measurement:  &fakeTempSource{value: 20},
+		}}}})
+	}
+	b := newStartedBridgeWithSnapshotter(t, snap)
+	eps := b.Topology().Device(endpointpkg.DeviceKeyOf("00021BE9957782"))
+	if len(eps) != 1 {
+		t.Fatalf("device endpoints = %d, want 1", len(eps))
+	}
+	return b, eps[0]
+}
+
+// TestSetReachable_FiresReachableChanged verifies that a device going
+// unreachable fires the §9.13.6 ReachableChanged event from the bridged
+// endpoint's BridgedDeviceBasicInformation server with
+// ReachableNewValue=false at priority info, and that setting the value it
+// already holds fires nothing. Mirrors matter.js
+// BridgedDeviceBasicInformationServer.ts:37, :100-102 at db91886c (the
+// event from the change of the server's own reachable state, payload
+// { reachableNewValue }) and bridged-device-basic-information.element.ts:55
+// (priority info); reachable defaults to true (:129-132).
+func TestSetReachable_FiresReachableChanged(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{
-			ID:         7,
-			DeviceType: 0x010A,
-			SourceKey:  endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
-			Scope:      "ccu-1",
-			DeviceKey:  endpointpkg.DeviceKeyOf("00021BE9957782"),
-		}
-		b := newReachabilityBridge(t, ep)
+		b, ep := newAssembledDeviceBridge(t)
 
-		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("00021BE9957782"), false)
+		if ep.SetReachable(true) {
+			t.Error("SetReachable(true) on a default-reachable device reported a change")
+		}
+		if !ep.SetReachable(false) {
+			t.Fatal("SetReachable(false) reported no change")
+		}
+		if ep.SetReachable(false) {
+			t.Error("a second SetReachable(false) reported a change")
+		}
 
 		records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
-		if len(records) != 1 {
-			t.Fatalf("EventLog: got %d records, want 1", len(records))
+		var reach []im.EventRecord
+		for _, r := range records {
+			if r.Cluster == 0x0039 && r.EventID == 0x0003 {
+				reach = append(reach, r)
+			}
 		}
-		r := records[0]
-		if r.Endpoint != 7 {
-			t.Errorf("Endpoint=%d, want 7", r.Endpoint)
+		if len(reach) != 1 {
+			t.Fatalf("ReachableChanged records = %d, want 1", len(reach))
 		}
-		if r.Cluster != 0x0039 {
-			t.Errorf("Cluster=0x%04X, want 0x0039 (BridgedDeviceBasicInformation)", r.Cluster)
+		r := reach[0]
+		if r.Endpoint != ep.ID {
+			t.Errorf("Endpoint=%d, want %d", r.Endpoint, ep.ID)
 		}
-		if r.EventID != 0x0003 {
-			t.Errorf("EventID=0x%02X, want 0x0003 (ReachableChanged)", r.EventID)
+		if r.Priority != im.EventPriorityInfo {
+			t.Errorf("Priority=%v, want info", r.Priority)
 		}
 		evt, ok := r.Payload.(bdbidef.ReachableChangedEvent)
 		if !ok {
@@ -82,31 +122,6 @@ func TestNotifyDeviceReachable_FiresReachableChanged(t *testing.T) {
 		}
 		if evt.ReachableNewValue {
 			t.Error("ReachableNewValue=true, want false")
-		}
-	})
-}
-
-// TestNotifyDeviceReachable_IgnoresNonMatchingDevice verifies that a flip on
-// a device that does not back any bridged endpoint fires no event.
-func TestNotifyDeviceReachable_IgnoresNonMatchingDevice(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{
-			ID:         7,
-			DeviceType: 0x010A,
-			SourceKey:  endpointpkg.StringKey("ccu-1|AAAA|1|custom|STATE"),
-			Scope:      "ccu-1",
-			DeviceKey:  endpointpkg.DeviceKeyOf("AAAA"),
-		}
-		b := newReachabilityBridge(t, ep)
-
-		// Different address: no matching endpoint.
-		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("BBBB"), false)
-		// Different central: no matching endpoint.
-		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("AAAA-other"), false)
-
-		if records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0); len(records) != 0 {
-			t.Fatalf("EventLog: got %d records, want 0", len(records))
 		}
 	})
 }
@@ -126,7 +141,7 @@ func (s *reachAttrReporterSpy) report(_ context.Context, _ *subscription.Subscri
 	s.calls = append(s.calls, paths)
 }
 
-// TestNotifyDeviceReachable_DirtiesReachableAttribute verifies that, in
+// TestSetReachable_DirtiesReachableAttribute verifies that, in
 // addition to firing the ReachableChanged event, a reachability flip
 // marks the BridgedDeviceBasicInformation.Reachable ATTRIBUTE (cluster
 // 0x0039, attribute 0x0011) dirty on every subscription covering it —
@@ -136,17 +151,10 @@ func (s *reachAttrReporterSpy) report(_ context.Context, _ *subscription.Subscri
 // reactive `reachable` state, where a plain assignment on the
 // BridgedDeviceBasicInformationServer dirties the attribute the same way
 // an explicit write would.
-func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
+func TestSetReachable_DirtiesReachableAttribute(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{
-			ID:         7,
-			DeviceType: 0x010A,
-			SourceKey:  endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
-			Scope:      "ccu-1",
-			DeviceKey:  endpointpkg.DeviceKeyOf("00021BE9957782"),
-		}
-		b := newReachabilityBridge(t, ep)
+		b, ep := newAssembledDeviceBridge(t)
 
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -161,7 +169,7 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 					HasEndpoint:  true,
 					HasCluster:   true,
 					HasAttribute: true,
-					Endpoint:     7,
+					Endpoint:     ep.ID,
 					Cluster:      core.BridgedDeviceBasicInformationClusterID,
 					Attribute:    0x0011,
 				},
@@ -172,7 +180,7 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("00021BE9957782"), false)
+		ep.SetReachable(false)
 
 		// Drive the engine synchronously with a wall-clock offset rather than
 		// waiting in real time: Manager.Subscribe stamps lastReport=now at
@@ -191,8 +199,8 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 			t.Fatalf("dirty paths = %d, want 1: %+v", len(got), got)
 		}
 		p := got[0]
-		if p.Endpoint != 7 || p.Cluster != core.BridgedDeviceBasicInformationClusterID || p.Attribute != 0x0011 {
-			t.Errorf("dirty path = %+v, want {Endpoint:7 Cluster:0x0039 Attribute:0x0011}", p)
+		if p.Endpoint != ep.ID || p.Cluster != core.BridgedDeviceBasicInformationClusterID || p.Attribute != 0x0011 {
+			t.Errorf("dirty path = %+v, want {Endpoint:%d Cluster:0x0039 Attribute:0x0011}", p, ep.ID)
 		}
 	})
 }

@@ -147,46 +147,22 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// and ProductLabel are optional ("O", bridged-device-basic-information.element.ts:28,
 	// :39), and validateBasicInfoAttributes sets nothing
 	// (basic-information-validators.ts:29-57).
-	stated := ep.BridgedBasicInformation
-	// Reachable is read LIVE from the source's availability probe on
-	// every materialisation, so each Read self-heals to the current
-	// availability: a permanently-dead source must not advertise
-	// Reachable=true forever.
-	reachable := true
-	if ep.Availability != nil {
-		reachable = ep.Availability()
-	}
-	cfg := mattercore.BridgedConfig{
-		VendorName: ep.VendorName,
-		// A label a controller writes is stored first
-		// (Config.Persistence), then outlives this per-dispatch server in
-		// the endpoint's state (Endpoint.NodeLabel).
-		NodeLabel:            ep.NodeLabel(),
-		NodeLabelStated:      stated.NodeLabel != nil,
-		SaveNodeLabel:        ep.nodeLabelSaver(),
-		OnNodeLabelWrite:     ep.nodeLabelWriter(),
-		HoldNodeLabel:        ep.holdNodeLabel,
-		ConfigurationVersion: ep.ConfigurationVersion(),
-		UniqueID:             uniqueIDFor(ep.SourceKey),
-		Reachable:            reachable,
-	}
-	applyStatedBridgedInfo(&cfg, stated)
-	bridged, err := mattercore.NewBridgedDeviceBasicInformation(cfg)
-	if err != nil {
-		// Only an empty UniqueID is refused, and uniqueIDFor never
-		// returns one; should it ever fail, the endpoint keeps its
-		// Descriptor — every endpoint serves one — and leaves out
-		// BridgedDeviceBasicInformation alone. Returning the inner
-		// clusters only (as before 2026-10-30) served an endpoint with
-		// no Descriptor, which a controller cannot place in the topology.
-		bridged = nil
-	} else {
-		// Stamp the endpoint id so SetReachable can address the §9.13.6
-		// ReachableChanged event to the right (endpoint, cluster, event)
-		// triple. Without this the event would fire at endpoint 0 and the
-		// commissioner's subscription path mismatch would silently swallow
-		// it (subscription paths are scoped per endpoint per matter.js
-		// SubscriptionHandler.ts).
+	// One server serves the device for as long as its key is part of the
+	// topology and holds its state — Reachable, the NodeLabel, the
+	// ConfigurationVersion — as matter.js's bridged server is one behavior
+	// with its own state (BridgedDeviceBasicInformationServer.ts:129-132
+	// at db91886c; review E17, finding 133). Reachable follows the
+	// source's availability probe, read on every materialisation: a
+	// change is set on the server, which emits ReachableChanged itself
+	// (:37, :100-102), so a source that dies stops advertising
+	// Reachable=true.
+	bridged := ep.bridgedInfo()
+	if bridged != nil {
+		if ep.Availability != nil {
+			bridged.SetReachable(ep.Availability())
+		}
+		// The endpoint id addresses the ReachableChanged event to the
+		// right (endpoint, cluster, event) triple.
 		bridged.SetEndpoint(ep.ID)
 	}
 
@@ -514,6 +490,22 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 		}
 	}
 	return append(kept, srv)
+}
+
+// bridgedDescription is the BridgedDeviceBasicInformation description of
+// an endpoint with key, the host's vendorName, what the host stated and its
+// friendlyName, its written labels stored through save: the attributes the
+// host stated and nothing the module derives, and the UniqueID of key.
+func bridgedDescription(key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error) mattercore.BridgedConfig {
+	cfg := mattercore.BridgedConfig{
+		VendorName:      vendorName,
+		NodeLabel:       truncateLabel(friendlyName),
+		NodeLabelStated: stated.NodeLabel != nil,
+		SaveNodeLabel:   save,
+		UniqueID:        uniqueIDFor(key),
+	}
+	applyStatedBridgedInfo(&cfg, stated)
+	return cfg
 }
 
 // applyStatedBridgedInfo copies the attributes the host stated onto cfg

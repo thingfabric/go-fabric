@@ -376,7 +376,7 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if spec.Instance != nil {
 		instance = spec.Instance
 	}
-	ep, err := a.buildEndpoint(ctx, run, scope, spec, instance)
+	ep, err := a.buildEndpoint(ctx, run, scope, spec, instance, part)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +416,7 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 // it resolves the persisted endpoint id for the spec's stable key and
 // binds the per-identity state that has to survive a reassembly — a new
 // one's trackers for a new instance ([Spec.Instance]).
-func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope string, spec *Spec, instance any) (*Endpoint, error) {
+func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope string, spec *Spec, instance any, part bool) (*Endpoint, error) {
 	id, err := a.assignOrReuseID(ctx, scope, spec.StableKey, spec.DeviceType)
 	if err != nil {
 		return nil, err
@@ -447,7 +447,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		// Reuse the state bound to this stable source key so the
 		// endpoint's per-cluster version and Identify server survive
 		// reassembly.
-		state: a.restoredState(run, spec, instance), //nolint:contextcheck // the restore may close a replaced Identify (setIdentifyType); Identify.Close bounds itself and takes no ctx by contract, as at the commit
+		state: a.restoredState(run, spec, instance, part), //nolint:contextcheck // the restore may close a replaced Identify (setIdentifyType); Identify.Close bounds itself and takes no ctx by contract, as at the commit
 		// Bridged endpoints are children of the Aggregator (EP 1).
 		// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
 		// AddDeviceEndpoint(..., parentEndpointId=1) and matter.js
@@ -498,24 +498,31 @@ func (r *assemblyRun) claimKey(key SourceKey) error {
 // state is private until its install, which stays in the commit, so it is
 // restored here: the topology a bridge serves before it commits it
 // already carries the restored values (P10S-fsm-7101).
-func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any) *endpointState {
+func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, part bool) *endpointState {
 	st, install, first := a.states.stateFor(spec.StableKey, instance)
 	if install != nil {
 		run.restores = append(run.restores, install)
 	}
-	label, version, identifyType := spec.NodeLabel, spec.ConfigurationVersion, spec.IdentifyType
+	label, identifyType := spec.NodeLabel, spec.IdentifyType
+	bridged := servesBridgedInfo(spec, part)
+	description := bridgedDescription(spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey))
+	description.ConfigurationVersion = spec.ConfigurationVersion
+	if reachable := spec.Availability; reachable != nil {
+		description.Reachable = reachable()
+	} else {
+		description.Reachable = true
+	}
 	restore := func() {
 		// The IdentifyType the Spec states, from the commit on: a new
 		// instance stating another type gets an Identify server of it.
 		st.setIdentifyType(identifyType)
-		// The host's name is the Spec's again: a name set live
-		// (Endpoint.SetHostName) is what the Spec carries by now, and a
-		// stale one must not outlive the device that set it.
-		st.clearHostName()
-		if label != "" {
-			st.restoreLabel(truncateLabel(label))
+		// The device's description is the Spec's from the commit on; its
+		// state stays the server's. The host's name is the Spec's again:
+		// a name set live (Endpoint.SetHostName) is what the Spec carries
+		// by now, and a stale one must not outlive the device that set it.
+		if bridged {
+			st.describeBridged(description, truncateLabel(label))
 		}
-		st.restoreConfigurationVersion(version)
 	}
 	if first {
 		restore()

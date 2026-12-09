@@ -26,13 +26,10 @@ func TestKeyStateFieldsAreClassified(t *testing.T) {
 		"identify":        uint32(identifyClusterID),
 		"identifyType":    uint32(identifyClusterID),
 		"clock":           none,
-		"nodeLabel":       uint32(mattercore.BridgedDeviceBasicInformationClusterID),
-		"hostName":        uint32(mattercore.BridgedDeviceBasicInformationClusterID),
-		"configVersion":   uint32(mattercore.BridgedDeviceBasicInformationClusterID),
+		"bridged":         uint32(mattercore.BridgedDeviceBasicInformationClusterID),
 		"scenes":          uint32(scenesdef.ClusterID),
 		"binding":         uint32(bindingClusterID),
 		"nilServerLogged": none,
-		"labelMu":         none,
 		"served":          none,
 	}
 	typ := reflect.TypeFor[keyState]()

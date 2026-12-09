@@ -46,7 +46,7 @@ func TestFirstStateServesItsRestoreBeforeCommit(t *testing.T) {
 	if l, v := ep.NodeLabel(), ep.ConfigurationVersion(); l != "Stored" || v != 7 {
 		t.Fatalf("before Commit: NodeLabel=%q ConfigurationVersion=%d, want \"Stored\" / 7", l, v)
 	}
-	if got := ep.IncreaseConfigurationVersion(); got != 8 {
+	if got, err := ep.IncreaseConfigurationVersion(); err != nil || got != 8 {
 		t.Fatalf("a raise before Commit returned %d, want 8", got)
 	}
 	topo.Commit()
