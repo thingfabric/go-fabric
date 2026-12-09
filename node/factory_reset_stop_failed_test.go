@@ -31,7 +31,7 @@ func TestFactoryResetThatDidNotStopTheBridgeErasesNothing(t *testing.T) {
 	n := newNode(t, cfg)
 	ctx, cancelCtx := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelCtx()
-	if err := n.Store().SetSetting(ctx, "bs.secret", "kept"); err != nil {
+	if err := n.Store().SetSetting(ctx, store.Setting("bs.secret"), "kept"); err != nil {
 		t.Fatal(err)
 	}
 	g := &gatedPlug{plug: newPlug(t, "gated"), armed: make(chan struct{}), entered: make(chan struct{}), release: make(chan struct{})}
@@ -54,7 +54,7 @@ func TestFactoryResetThatDidNotStopTheBridgeErasesNothing(t *testing.T) {
 		<-bridgeStarted
 		t.Fatal("FactoryReset with a done context returned nil while a bridge Start held the lifecycle")
 	}
-	if v, ok, err := n.Store().GetSetting(ctx, "bs.secret"); err != nil || !ok || v != "kept" {
+	if v, ok, err := n.Store().GetSetting(ctx, store.Setting("bs.secret")); err != nil || !ok || v != "kept" {
 		t.Errorf("the store after a FactoryReset whose stop did not complete: %q %v %v, want the setting kept in an open store", v, ok, err)
 	}
 	close(g.release)
@@ -67,7 +67,7 @@ func TestFactoryResetThatDidNotStopTheBridgeErasesNothing(t *testing.T) {
 	if got := n.LocalAddr(); got != "" {
 		t.Fatalf("the bridge still bound to %s after the second FactoryReset", got)
 	}
-	if v, ok, err := store.New(openDB(t, path)).GetSetting(ctx, "bs.secret"); err != nil || ok {
+	if v, ok, err := store.New(openDB(t, path)).GetSetting(ctx, store.Setting("bs.secret")); err != nil || ok {
 		t.Errorf("the store after the second FactoryReset: %q %v %v, want the setting erased", v, ok, err)
 	}
 }

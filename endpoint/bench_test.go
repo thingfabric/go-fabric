@@ -64,12 +64,10 @@ func benchSpecs(n int) []endpoint.Spec {
 	specs := make([]endpoint.Spec, 0, n)
 	for i := range n {
 		specs = append(specs, endpoint.Spec{
-			StableKey:      endpoint.StringKey(fmt.Sprintf("bench|DEV%04d|1|measurement|ACTUAL_TEMPERATURE", i)),
-			DeviceAddress:  fmt.Sprintf("DEV%04d", i),
-			DeviceType:     contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
-			FriendlyName:   fmt.Sprintf("Bench Sensor %d", i),
-			ChannelAddress: fmt.Sprintf("DEV%04d:1", i),
-			Measurement:    benchTempSource{value: float64(20 + i%5)},
+			StableKey:    endpoint.StringKey(fmt.Sprintf("bench|DEV%04d|1|measurement|ACTUAL_TEMPERATURE", i)),
+			DeviceType:   contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
+			FriendlyName: fmt.Sprintf("Bench Sensor %d", i),
+			Measurement:  benchTempSource{value: float64(20 + i%5)},
 		})
 	}
 	return specs

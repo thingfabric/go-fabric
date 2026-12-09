@@ -23,7 +23,7 @@ import (
 func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	t.Parallel()
 	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
-	w := NewCommissioningWindow(CommissioningWindowConfig{})
+	w := NewDisarmedWindowForTest()
 	b := &Bridge{}
 	b.attemptWindow.Store(w)
 	if err := gc.AttachCommissioningSessions(commissioningSessions{b}); err != nil {

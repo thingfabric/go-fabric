@@ -10,48 +10,36 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// StatusCodeError is the optional interface cluster-server errors
-// implement when they carry a well-typed Matter IM status code.
-// The dispatcher (endpoint/dispatcher.go classifyError) maps an error
-// that implements it to its status; any other error answers FAILURE —
-// the dispatcher reads no status out of an error's text.
+// StatusCodeError is the interface the dispatcher reads an IM status
+// through: an error that implements it answers its status
+// (endpoint/dispatcher.go classifyError); any other error answers
+// FAILURE — the dispatcher reads no status out of an error's text.
 //
-// Pattern: define a package-private sentinel type that wraps an
-// error string and returns its status code, then export an
-// errors.New-style variable that implements this interface. The
-// dispatcher then needs no import of the cluster package:
-//
-//	type busyError struct{}
-//	func (busyError) Error() string          { return "busy" }
-//	func (busyError) MatterStatusCode() StatusCode { return StatusBusy }
-//	var ErrBusy StatusCodeError = busyError{}
-//
-// This replaces fragile string-contains heuristics with exact typed
-// dispatch.
+// A cluster server does not declare a type of its own for it: it spells
+// its status with cluster/spec's Errorf or ClusterErrorf (one typed
+// status error, ADR 0026 principle 8) or with [UnsupportedCommandf]. The
+// interface stays so that the dispatcher needs no import of the type
+// that carries the status.
 type StatusCodeError interface {
 	MatterStatusCode() StatusCode
 	Error() string
 }
 
-// MatterClusterStatusError extends [StatusCodeError] for cluster-side
-// command handlers that need to return a cluster-specific status code
-// alongside the generic IM status code (Matter §10.6.2.2 Table 53).
-// When the dispatcher finds this interface via errors.As, it encodes
-// StatusIB with both Status=IMStatus and ClusterStatus=clusterCode.
+// MatterClusterStatusError extends [StatusCodeError] with the
+// cluster-specific status (Matter §10.6.2.2 Table 53) an error carries
+// beside its IM status. When the dispatcher finds it via errors.As and
+// MatterClusterStatus reports one, it encodes StatusIB with both
+// Status and ClusterStatus; without one, the IM status alone.
 //
-// Use case: AdministratorCommissioning §11.19.7.3 PAKEParameterError
-// (cluster-specific code 0x02) alongside Status=Failure (0x01; review II,
-// R2-P6-doc-0563). Implement both MatterStatusCode() and MatterClusterStatus():
-//
-//	type pakeErr struct{}
-//	func (pakeErr) Error() string            { return "PAKE parameter error" }
-//	func (pakeErr) MatterStatusCode() StatusCode { return StatusFailure }
-//	func (pakeErr) MatterClusterStatus() uint8   { return 0x02 }
+// Use case: AdministratorCommissioning §11.19.7.3 PAKEParameterError,
+// FAILURE with the cluster status 0x03 — a server spells it with
+// cluster/spec's ClusterErrorf.
 type MatterClusterStatusError interface {
 	StatusCodeError
 	// MatterClusterStatus returns the cluster-specific status code to
-	// embed in StatusIB.ClusterStatus per Matter Core Spec §10.6.2.2.
-	MatterClusterStatus() uint8
+	// embed in StatusIB.ClusterStatus per Matter Core Spec §10.6.2.2,
+	// and whether the error carries one.
+	MatterClusterStatus() (uint8, bool)
 }
 
 // StatusCode is a Matter Interaction Model status code per Core Spec

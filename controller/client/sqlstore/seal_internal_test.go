@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -47,10 +46,19 @@ func sealedRegistry(t *testing.T) (db *sql.DB, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CODE")}, nil); err != nil {
+	if err := s.SaveEntries(context.Background(), "n", codeFields("MT:CODE")); err != nil {
 		t.Fatal(err)
 	}
 	return db, path
+}
+
+// codeEntry is the client's secret entry of a kept onboarding code
+// (controller/client entries.go, entryOnboardingCode).
+const codeEntry store.SecretSetting = "onboarding.code"
+
+// codeFields is a code as its entry's one field.
+func codeFields(code string) map[store.SettingKey]map[uint32][]byte {
+	return map[store.SettingKey]map[uint32][]byte{codeEntry: {0: []byte(code)}}
 }
 
 func exec(t *testing.T, db *sql.DB, q string, args ...any) {
@@ -95,6 +103,13 @@ func TestDropEmptySealMark(t *testing.T) {
 		t.Error("the mark was dropped while a version row remained")
 	}
 	exec(t, db, `DELETE FROM matter_client_versions`)
+	if err := sealseam.RegistryDropEmptySealMark(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if _, present, _ := readCanary(ctx, db); !present {
+		t.Error("the mark was dropped while an entry remained")
+	}
+	exec(t, db, `DELETE FROM matter_client_entries`)
 	if err := sealseam.RegistryDropEmptySealMark(ctx, db); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +178,7 @@ func TestRefuseClearSecretWriteReadError(t *testing.T) {
 	t.Parallel()
 	db, _ := internalDB(t)
 	exec(t, db, `DROP TABLE matter_client_metadata`)
-	if err := New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err == nil {
+	if err := New(db).SaveEntries(context.Background(), "n", codeFields("MT:X")); err == nil {
 		t.Error("a clear code whose canary check cannot read: want an error")
 	}
 }
@@ -181,7 +196,7 @@ func TestSealWritesTheDatabaseRefuses(t *testing.T) {
 		trigger string
 	}{
 		{"the write lock", []string{owedRow}, `CREATE TRIGGER refuse BEFORE UPDATE ON matter_client_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END`},
-		{"a resealed value", nil, `CREATE TRIGGER refuse BEFORE UPDATE ON matter_client_values BEGIN SELECT RAISE(ABORT, 'refused'); END`},
+		{"a resealed value", nil, `CREATE TRIGGER refuse BEFORE UPDATE ON matter_client_entries BEGIN SELECT RAISE(ABORT, 'refused'); END`},
 		{"the new canary", nil, `CREATE TRIGGER refuse BEFORE INSERT ON matter_client_metadata WHEN NEW.key = 'sqlstore.seal_canary' BEGIN SELECT RAISE(ABORT, 'refused'); END`},
 		{"the owed mark", nil, `CREATE TRIGGER refuse BEFORE INSERT ON matter_client_metadata WHEN NEW.key = 'sqlstore.seal_scrub_owed' BEGIN SELECT RAISE(ABORT, 'refused'); END`},
 	} {
@@ -195,14 +210,14 @@ func TestSealWritesTheDatabaseRefuses(t *testing.T) {
 			if err := Reseal(ctx, db, internalSealer(t, 1), internalSealer(t, 2)); err == nil {
 				t.Fatal("Reseal succeeded")
 			}
-			if _, err := (&Store{db: db, sealer: internalSealer(t, 1)}).Load("n"); err != nil {
+			if _, err := (&Store{db: db, sealer: internalSealer(t, 1)}).LoadEntry(context.Background(), "n", codeEntry); err != nil {
 				t.Errorf("the registry under the old key after the refusal: %v", err)
 			}
 		})
 		t.Run("NewSealed: "+c.name, func(t *testing.T) {
 			t.Parallel()
 			db, _ := internalDB(t)
-			if err := New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); err != nil {
+			if err := New(db).SaveEntries(context.Background(), "n", codeFields("MT:CLEAR")); err != nil {
 				t.Fatal(err)
 			}
 			for _, q := range c.setup {

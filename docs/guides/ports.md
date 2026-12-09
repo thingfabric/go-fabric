@@ -83,6 +83,7 @@ in the module.
 | `Store` | one of three variants: `node.StorePath` (a SQLite file the node opens and closes), `node.StoreDB` (a database the host opened and keeps), `node.StorePorts` (the host's own credential and endpoint-number stores, both required); a `Sealer` excludes a `Credentials` override | `Config.Validate` refuses the configuration, as it refuses a variant without its required field |
 | `Network.MDNS` | how the node publishes over DNS-SD, one of three variants: `node.MDNSResponder` (the module's responder, with `HostName` and `Interfaces`), `node.MDNSOff{}`, or `node.MDNSAdvertiser{Advertiser: …}` with the host's advertiser. An advertiser's its contract carries `Enabled`, the broadcast events matter.js drives — `ServiceConnected` (a CASE session ends the operational broadcast), `ServiceDisconnected` and `ServiceRetransmission` (a session teardown, a terminated subscription and an MRP retransmission resume it, for the session's fabric's operational service only) — `TriggerReannounce(ctx)` (`Node.TriggerReannounce`) and `Err`, the failure that stopped its network path (`Node.DiagnoseMDNS` reports it as `advertiser_failed`) | nil is the node's own `mdns.Responder` with its defaults; `node.MDNSOff{}` is `mdns.NewNoop()`, which implements the events empty: nothing is discoverable, and the bridge logs `matter.mdns.commissioning_not_advertised` |
 | `Attestation` | DAC, PAI and Certification Declaration, one of three variants: `node.AttestationFromFiles` (a chain on disk `New` loads), `node.AttestationMaterial` (a chain whose DAC signer is a `crypto.Signer`, and a CD, in memory), `node.AttestationProvider` (asked on a commissioner's first request) | the CSA test chain and test CD: pairable everywhere, not shippable |
+| `OperationalKeystore` | the node's operational key of each fabric (`contract.OperationalKeystore`): a host that keeps it in a secure element, an HSM or a key service brings one, and the key never enters the node — CSRRequest draws it there, CASE and SignVIDVerificationRequest sign through it ([ADR 0038](../adr/0038-operational-keystore-port.md)) | the keys stay in the store's identity rows, sealed when the store seals |
 | `Health` | the listener probe on the node's clock; `Node.Health` returns the last verdict | no probe |
 | `OTA` (`OTAConfig`) | mounts the OTA Software Update Requestor; `Applier`, mandatory, carries out an update and asks the user's consent; `CanConsent` declares that the node can ask; `TransferProtocols` adds the HTTPS download, whose GET goes through `HTTPClient` | no requestor. A nil `Applier` fails `node.New` (`node.ErrOTAApplierRequired`); the reference daemon's (`examples/reference-bridge/ota.go`) validates the image and keeps it under `Dir/applied`. `CanConsent` false ignores an update that needs consent. Empty `TransferProtocols` announces BDX alone, and a list without `OTADownloadBDXSynchronous` fails the build; a nil `HTTPClient` is the module's client, which follows a redirect only to an `https://` target; a host's client keeps its own redirect policy |
 | `OTAProvider` | serves OTA images over BDX from an OtaProvider endpoint; `Manager` owns the requestors' update attempts and decides their queries and applies | no provider (also with a nil `ImageSource`). A nil `Consent` declines an image that needs consent; a nil `Manager` is the default manager the node builds (`core.NewOTAStandaloneManager` with the peers' session activity), which queues no update, applies after `ApplyDelay` (zero: at once) and delegates no consent unless `DelegateConsentToRequestor` is set |
@@ -102,12 +103,13 @@ in the module.
 | `Observers` | the host's callbacks on fabric, commissioning and window events; `Node.Observe` (inline) and `Node.ObserveAsync` (queued) register more on a running node, each after these, in registration order, until its unsubscribe | nothing observes. An observer's panic is logged, never returned |
 | `Metrics` | the node's named counters and gauges ([Observability](observability.md)); `node/metrics/expvar` publishes them on expvar | nothing recorded |
 | `Diagnostics` | the capacity of the diagnostic trace (`Node.DiagnosticEvents`) | 256 events |
+| `TestEventTriggers` | the GeneralDiagnostics TestEventTrigger enable key (`EnableKey`) and the host's own handlers (`Handlers`, `contract.TestEventTriggerHandler`): a trigger that passed the key check goes to every server of the topology that handles triggers, then to these | TestEventTrigger disabled |
+| `RotateUniqueIDs` | the development rotation of the UniqueIDs, per node: a salt drawn at `node.New` mixes into the root's and the bridged endpoints' UniqueIDs, and the pinned UniqueID is neither read nor written | stable UniqueIDs |
 | `Logger` | the node's logger; the attribute keys and event names are in [Observability](observability.md) | `slog.Default()` |
 
 Ports the facade leaves to the host are reached through `Node.Root()` and
 `Node.Bridge()`:
 
-- the GeneralDiagnostics TestEventTrigger enable key;
 - the PowerSource endpoints of PowerSourceConfiguration;
 - the bridge's `SetOnReassembled` hook.
 
@@ -178,7 +180,6 @@ the next `Reassemble`.
 | Port | Failure mode | What a skip costs |
 | --- | --- | --- |
 | `AttachRootClusters`, then `AttachAggregatorClusters` | silent for wildcards; `AttachRootClusters` fails closed | a wildcard read skips the empty endpoint, so the bridge looks present and empty. `AttachRootClusters` returns an error and attaches nothing when a GeneralCommissioning server lacks `contract.GeneralCommissioningServer` or already holds another bridge's `contract.CommissioningSessions` port (`contract.ErrCommissioningSessionsAttached`), or when OperationalCredentials and AccessControl are both served and either lacks `contract.AdminEntrySource` / `contract.AdminEntryReporter`. A GeneralCommissioning server on the root must come through it: `Start` and `Reassemble` refuse a root that serves one the snapshot published (`ErrRootGeneralCommissioningUnattached`; a refused Reassemble keeps the served topology). On a running bridge the attach closes the root servers it replaces and starts the ones it attaches |
-| `AttachRootPartsListProvider`, `AttachAggregatorPartsListProvider` | silent | must follow their cluster call. They return false when no Descriptor is mounted, and PartsList stays frozen |
 | `AttachCommissioningWindow` | silent; fails open on ArmFailSafe | read live by the `contract.CommissioningSessions` port the bridge attaches to the root's GeneralCommissioning, whichever of it and `AttachRootClusters` comes second. Without it the window stays open after a commissioning completes, until its timeout; ArmFailSafe over CASE is not answered BusyWithOtherAdmin while a window is open; a revoke closes the PASE sessions only through a host-wired `PaseSessionCloser`; WindowStatus, AdminFabricIndex and AdminVendorId changes reach no subscriber. Attached once: the same window again is a no-op, another one or nil is refused, and from `Start` on the call returns `ErrRequiredPortFixed` |
 
 ### Group communication
@@ -352,8 +353,8 @@ setters of a FanControl, PumpConfigurationAndControl and SmokeCoAlarm
 host's state reads (`FanState`, `PumpState`, `SmokeCOState`, `Options`,
 `OnLevel`); a generated server's `Sink` (`specserver.Sink`) only for a value that
 differs from the one the server holds; BridgedDeviceBasicInformation's
-`OnNodeLabelWrite` only for a label that differs from the held one, in the
-order the labels are stored. A write of the held value is answered SUCCESS:
+`SaveNodeLabel` only for a label that differs from the held one, in the
+order the labels are held. A write of the held value is answered SUCCESS:
 it calls nothing, the server stores nothing, no DataVersion advances and
 no subscriber is told (`contract.ClusterServer`, above). A write
 that reaches a setter counts as a change whether or not the host's state

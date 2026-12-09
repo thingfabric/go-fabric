@@ -387,8 +387,8 @@ func TestOpcreds_AddNOC_CSRSessionBindsEvenWhenAddNOCNamesNoSession(t *testing.T
 // its own identity), not from a request that names none — the binding used
 // to fall back to fabric-wide for a CSR without an id (review II, Fable
 // R2-1; matter.js binds the CSR to the requesting session whoever opened
-// it, OperationalCredentialsServer.ts:143-146 → FailsafeContext.ts:176-185,
-// compared at :240-245 at db021da0). A bridge session that carries both
+// it, OperationalCredentialsServer.ts:144-147 → FailsafeContext.ts:180-189,
+// compared at :241-246). A bridge session that carries both
 // stamps binds to its identity.
 func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 	t.Parallel()

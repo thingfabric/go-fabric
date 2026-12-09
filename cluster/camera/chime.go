@@ -284,7 +284,7 @@ func portError(what string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "camera: %s refused: %v", what, err)
+	return spec.Errorf(im.StatusFailure, "camera: %s refused: %w", what, err)
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

@@ -52,8 +52,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/bdx", min: 84},
 	{pkg: "thingfabric.dev/go-fabric/binding", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/bdx/otaimage", min: 86},
-	{pkg: "thingfabric.dev/go-fabric/bootid", min: 89},
-	{pkg: "thingfabric.dev/go-fabric/bridge", min: 89},
+	{pkg: "thingfabric.dev/go-fabric/bridge", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/bridge/bridgetest", min: 92, why: "fix round of PR 2 (wave v0.36.0): 92.3 once TestAttachRequiredPortsUnenforcedACLResolvesItsSessions drives the helper's session-lookup closures (Get, fabric, subject and PASE resolvers) through Bridge.SessionSuperseded; before, they ran only for a datagram on a live session and the floor stood at 88 (A59). The rest is the Commissioner's error paths"},
 	{pkg: "thingfabric.dev/go-fabric/clock", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/clock/clocktest", min: 99, why: "phase 32: 99.3 with the wall-step and monotonic cases; what is left is Resolve's first select"},
@@ -90,7 +89,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/camera", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/cluster/sensing", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 85}, // pin lift b25ed960 P1-B: the model gate refuses an undefined security policy before validSecurityPolicy
+	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 88}, // pin lift b25ed960 P1-B: the model gate refuses an undefined security policy before validSecurityPolicy
 	{
 		pkg: "thingfabric.dev/go-fabric/cluster/transition",
 		min: 93,
@@ -330,6 +329,10 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/script/slogkeys", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/refusalcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/quiescecheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/assertcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/closecheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/slogcheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
+	{pkg: "thingfabric.dev/go-fabric/script/statuscheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/testquality", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/requiredchecks", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/sqlitedsn", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},

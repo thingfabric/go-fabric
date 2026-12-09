@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 
@@ -151,11 +152,16 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 type Server struct {
 	*specserver.Elements
 
-	srv        *specserver.Server
-	host       specserver.HostHandlers
-	sink       Sink
-	clock      timerClock
-	lighting   bool
+	srv      *specserver.Server
+	host     specserver.HostHandlers
+	sink     Sink
+	clock    timerClock
+	lighting bool
+	// startUp: New applied StartUpOnOff, so a restore applies it again
+	// ([Server.RestoreAttributes]); base is OnOff before it was last
+	// applied, under mu after New.
+	startUp    bool
+	base       bool
 	timedOn    ticker
 	delayedOff ticker
 
@@ -196,6 +202,7 @@ var (
 	_ contract.Lifecycle               = (*Server)(nil)
 	_ contract.EventReceiver           = (*Server)(nil)
 	_ specserver.AttributeSetter       = (*Server)(nil)
+	_ specserver.Restorer              = (*Server)(nil)
 	_ specserver.CommandRegistrar      = (*Server)(nil)
 	_ specserver.EventEmitting         = (*Server)(nil)
 	_ specserver.BeforeWriteSetter     = (*Server)(nil)
@@ -235,9 +242,34 @@ func New(cfg Config) (*Server, error) {
 	// OnOffServer.ts:34-38: lighting, not after a software update, not
 	// under an Aggregator.
 	if s.lighting && !cfg.Bridged && (cfg.BootReason == nil || cfg.BootReason() != bootReasonSoftwareUpdateCompleted) {
+		s.startUp, s.base = true, s.OnOff()
 		s.applyStartUp()
 	}
 	return s, nil
+}
+
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart, set as [Server.SetAttributes] sets them, and then
+// StartUpOnOff applied again where New applied it — to the restored OnOff,
+// or, when the patch carries none, to the OnOff New applied it to — so the
+// server starts as New would have started it with the kept values as its
+// Initial (OnOffServer.ts:34-50).
+func (s *Server) RestoreAttributes(patch specserver.Patch) error {
+	if !s.startUp {
+		return s.SetAttributes(patch)
+	}
+	values := maps.Clone(patch.AttributeValues())
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := values[onoffdef.AttrOnOff]; !ok {
+		values[onoffdef.AttrOnOff] = s.base
+	}
+	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
+		return err
+	}
+	s.base = s.OnOff()
+	s.applyStartUp()
+	return nil
 }
 
 // applyStartUp is OnOffServer.ts:39-49: a non-null StartUpOnOff sets
@@ -357,7 +389,7 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return spec.Errorf(im.StatusFailure, "OnOff: change to %t refused: %v", on, err)
+		return spec.Errorf(im.StatusFailure, "OnOff: change to %t refused: %w", on, err)
 	}
 	if now := s.OnOff(); now != st.stored {
 		st.onOff, st.stored = now, now

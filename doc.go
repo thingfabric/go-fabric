@@ -30,7 +30,7 @@
 //   - store/         SQLite persistence: fabrics, NOCs, settings, migrations
 //   - tlv/           TLV codec (Matter Core Spec §A.7)
 //   - schema/, parity/  the embedded matter.js schema and its typed lookups
-//   - bootid/, diagevent/, eligibility/  UniqueID salt, pairing trace, host allowlist helpers
+//   - diagevent/, eligibility/  pairing trace, host allowlist helpers
 //   - conformance/   golden-vector regression, load and chip-tool smoke tests
 //
 // Architecture: rich model, dumb bridge — this module owns the Matter

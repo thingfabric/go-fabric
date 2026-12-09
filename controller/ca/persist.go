@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // FabricRecord is what a controller keeps of the one fabric it owns, beside
@@ -50,13 +51,13 @@ type FabricRecord struct {
 // FabricStore keeps a [FabricRecord].
 type FabricStore interface {
 	// LoadFabric returns what is stored; ok is false when nothing is.
-	LoadFabric() (r FabricRecord, ok bool, err error)
+	LoadFabric(ctx context.Context) (r FabricRecord, ok bool, err error)
 	// SaveFabric replaces what is stored.
-	SaveFabric(r FabricRecord) error
+	SaveFabric(ctx context.Context, r FabricRecord) error
 }
 
 // LoadFabric implements [FabricStore].
-func (m *MemoryStore) LoadFabric() (FabricRecord, bool, error) {
+func (m *MemoryStore) LoadFabric(context.Context) (FabricRecord, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.fabric == nil {
@@ -66,7 +67,7 @@ func (m *MemoryStore) LoadFabric() (FabricRecord, bool, error) {
 }
 
 // SaveFabric implements [FabricStore].
-func (m *MemoryStore) SaveFabric(r FabricRecord) error {
+func (m *MemoryStore) SaveFabric(_ context.Context, r FabricRecord) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c := r.clone()
@@ -86,10 +87,12 @@ func (r FabricRecord) clone() FabricRecord {
 }
 
 // Settings is a string key-value store — store.Settings' GetSetting and
-// SetSetting, the table the node keeps its own settings in.
+// SetSetting, the table the node keeps its own settings in. Both of
+// SettingStore's keys are [store.SecretSetting]s: the CA record holds the
+// root (and ICAC) key, the fabric record the IPK and the operational key.
 type Settings interface {
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // SettingStore is a [Store] and a [FabricStore] under keys of a [Settings]
@@ -99,22 +102,30 @@ type Settings interface {
 // strings in base64.
 type SettingStore struct {
 	Settings Settings
-	// Key is the settings key of the CA; "" is "controller.ca".
+	// Key is the settings key of the CA; "" is "controller.ca". Both
+	// records are secrets ([store.SecretSetting]). A release before kept
+	// the records of a Key of its own in clear under a sealer; a sealed
+	// store reads those rows as [store.ErrUnseal], and the host that chose
+	// the Key reads both keys once through [store.AdoptSecretSetting]
+	// before [New] — the module's upgrade step knows only the default
+	// names.
 	Key string
 }
 
 // DefaultSettingKey is the key a [SettingStore] with no Key uses.
-const DefaultSettingKey = "controller.ca"
+const DefaultSettingKey store.SecretSetting = "controller.ca"
 
-func (s SettingStore) key() string {
+// key is the settings key the CA record is kept under: Key, or
+// [DefaultSettingKey].
+func (s SettingStore) key() store.SecretSetting {
 	if s.Key == "" {
 		return DefaultSettingKey
 	}
-	return s.Key
+	return store.SecretSetting(s.Key)
 }
 
 // FabricKey is the settings key the fabric record is kept under.
-func (s SettingStore) FabricKey() string { return s.key() + ".fabric" }
+func (s SettingStore) FabricKey() store.SecretSetting { return s.key() + ".fabric" }
 
 // storedJSON is [Stored] with matter.js's field names
 // (CertificateAuthority.ts:448-474).
@@ -157,11 +168,11 @@ func (k *KeyPair) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (s SettingStore) load(key string, into any) (bool, error) {
+func (s SettingStore) load(ctx context.Context, key store.SecretSetting, into any) (bool, error) {
 	if s.Settings == nil {
 		return false, errors.New("ca: SettingStore without Settings")
 	}
-	v, ok, err := s.Settings.GetSetting(context.Background(), key)
+	v, ok, err := s.Settings.GetSetting(ctx, key)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -173,7 +184,7 @@ func (s SettingStore) load(key string, into any) (bool, error) {
 	return true, nil
 }
 
-func (s SettingStore) save(key string, v any) error {
+func (s SettingStore) save(ctx context.Context, key store.SecretSetting, v any) error {
 	if s.Settings == nil {
 		return errors.New("ca: SettingStore without Settings")
 	}
@@ -181,13 +192,13 @@ func (s SettingStore) save(key string, v any) error {
 	if err != nil {
 		return err
 	}
-	return s.Settings.SetSetting(context.Background(), key, string(b))
+	return s.Settings.SetSetting(ctx, key, string(b))
 }
 
 // Load implements [Store].
-func (s SettingStore) Load() (Stored, bool, error) {
+func (s SettingStore) Load(ctx context.Context) (Stored, bool, error) {
 	var j storedJSON
-	ok, err := s.load(s.key(), &j)
+	ok, err := s.load(ctx, s.key(), &j)
 	if err != nil || !ok {
 		return Stored{}, false, err
 	}
@@ -213,7 +224,7 @@ func (s SettingStore) Load() (Stored, bool, error) {
 }
 
 // Save implements [Store].
-func (s SettingStore) Save(st Stored) error {
+func (s SettingStore) Save(ctx context.Context, st Stored) error {
 	j := storedJSON{
 		RootCertID:        st.RootCertID,
 		RootKeyIdentifier: st.RootKeyIdentifier,
@@ -228,13 +239,13 @@ func (s SettingStore) Save(st Stored) error {
 		j.ICACCertID, j.ICACKeyPair, j.ICACKeyIdentifier, j.ICACCertBytes = &id, &kp, st.ICAC.KeyIdentifier, st.ICAC.CertBytes
 		j.ICACKeyRef = st.ICAC.KeyRef
 	}
-	return s.save(s.key(), j)
+	return s.save(ctx, s.key(), j)
 }
 
 // LoadFabric implements [FabricStore].
-func (s SettingStore) LoadFabric() (FabricRecord, bool, error) {
+func (s SettingStore) LoadFabric(ctx context.Context) (FabricRecord, bool, error) {
 	var r FabricRecord
-	ok, err := s.load(s.FabricKey(), &r)
+	ok, err := s.load(ctx, s.FabricKey(), &r)
 	if err != nil || !ok {
 		return FabricRecord{}, false, err
 	}
@@ -242,4 +253,6 @@ func (s SettingStore) LoadFabric() (FabricRecord, bool, error) {
 }
 
 // SaveFabric implements [FabricStore].
-func (s SettingStore) SaveFabric(r FabricRecord) error { return s.save(s.FabricKey(), r) }
+func (s SettingStore) SaveFabric(ctx context.Context, r FabricRecord) error {
+	return s.save(ctx, s.FabricKey(), r)
+}

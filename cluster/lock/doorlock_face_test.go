@@ -33,7 +33,7 @@ func TestFaceLockMatchesTheDefinition(t *testing.T) {
 		NumberOfTotalUsersSupported:         10,
 		NumberOfCredentialsSupportedPerUser: 5,
 	}
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

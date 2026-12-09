@@ -13,7 +13,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -32,7 +31,7 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw, clock.System{})
+	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("NewVerifierFromRCAC: %v", err)
 	}
@@ -57,7 +56,7 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 	if _, err := fromRCAC.Verify(noc, nil); !errors.Is(err, mattercert.ErrChainBroken) {
 		t.Fatalf("root-signed NOC with a foreign AKID = %v, want ErrChainBroken", err)
 	}
-	fromKey, err := mattercert.NewVerifier(root.PublicKey, clock.System{})
+	fromKey, err := mattercert.NewVerifier(root.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -72,7 +71,7 @@ func TestVerifierFromRCACRefusesARootSignedNOCWithAForeignAKID(t *testing.T) {
 func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 	t.Parallel()
 	chain := buildChainWithICA(t)
-	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw, clock.System{})
+	fromRCAC, err := mattercert.NewVerifierFromRCAC(chain.rootRaw)
 	if err != nil {
 		t.Fatalf("NewVerifierFromRCAC: %v", err)
 	}
@@ -98,10 +97,10 @@ func TestVerifierFromRCACRefusesAnICACWithAForeignAKID(t *testing.T) {
 func TestNewVerifierFromRCACRefusesANonRoot(t *testing.T) {
 	t.Parallel()
 	chain := buildChainNoICA(t)
-	if _, err := mattercert.NewVerifierFromRCAC(chain.nocRaw, nil); !errors.Is(err, mattercert.ErrMalformed) {
+	if _, err := mattercert.NewVerifierFromRCAC(chain.nocRaw); !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("NewVerifierFromRCAC(NOC) = %v, want ErrMalformed", err)
 	}
-	if _, err := mattercert.NewVerifierFromRCAC([]byte{0x15}, nil); err == nil {
+	if _, err := mattercert.NewVerifierFromRCAC([]byte{0x15}); err == nil {
 		t.Fatal("NewVerifierFromRCAC accepted a truncated certificate")
 	}
 }

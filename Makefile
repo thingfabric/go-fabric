@@ -125,6 +125,10 @@ test-32bit: ## run the wire-parsing packages' tests on linux/386, where an int i
 archcheck: ## layers and dependency direction (ADR 0026)
 	$(GO) test -count=1 ./script/archcheck/...
 
+.PHONY: principles-check
+principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8), injected loggers (9), Close takes a context (5), no anonymous capability probe (E21)
+	$(GO) test -count=1 ./script/statuscheck/... ./script/slogcheck/... ./script/closecheck/... ./script/assertcheck/...
+
 .PHONY: apidiff
 apidiff: ## the incompatible API changes of the public packages against the last tag
 	$(GO) run ./script/apidiff
@@ -787,7 +791,7 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 # records (TestMakeCIRunsWhatCIRuns): test-32bit needs a Linux host,
 # workflow-lint needs zizmor, which is no Go tool.
 .PHONY: ci
-ci: build build-32bit vet archcheck apidiff-check race lint cover-check bench-smoke reachability-check surface-check testparity-check bluez-check esphome-check wpasupplicant-check ble-wifi-light-check ## everything the pipeline runs offline (ci-net: the guards that read a pinned clone)
+ci: build build-32bit vet archcheck principles-check apidiff-check race lint cover-check bench-smoke reachability-check surface-check testparity-check bluez-check esphome-check wpasupplicant-check ble-wifi-light-check ## everything the pipeline runs offline (ci-net: the guards that read a pinned clone)
 
 .PHONY: ci-net
 ci-net: cite-check testparity-snapshot-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)

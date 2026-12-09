@@ -124,7 +124,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		})
 		b.AttachACLLister(endpoint.UnenforcedACL{})
 		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
+			LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 600,
 		})
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 		reg := newSessionListingRegistry(

@@ -52,8 +52,7 @@ type plug struct {
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(p.key), DeviceAddress: p.key, ChannelAddress: p.key + ":0",
-		DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
+		StableKey: endpoint.StringKey(p.key), DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
 	}
 }
 func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
@@ -426,7 +425,7 @@ func TestReferenceController(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer db.Close()
-		v, ok, err := store.New(db).GetSetting(context.Background(), groupKey(257))
+		v, ok, err := store.New(db).GetSetting(context.Background(), store.Setting(groupKey(257)))
 		if err != nil || !ok {
 			t.Fatalf("group record: ok=%v err=%v", ok, err)
 		}
@@ -443,7 +442,7 @@ func TestReferenceController(t *testing.T) {
 		}
 		defer db.Close()
 		legacy := strings.Replace(groupRecordOf(), "{", `{"epochKey":"`+epochHex+`",`, 1)
-		if err := store.New(db).SetSetting(context.Background(), groupKey(257), legacy); err != nil {
+		if err := store.New(db).SetSetting(context.Background(), store.Setting(groupKey(257)), legacy); err != nil {
 			t.Fatal(err)
 		}
 	}()

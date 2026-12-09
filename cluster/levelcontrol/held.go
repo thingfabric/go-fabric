@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -94,6 +95,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 		// at db91886c (initializeLighting): not after a software update,
 		// not under an Aggregator (W3-clua2-02).
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
+			s.startUpRule = true
 			s.applyStartUpLevel()
 		}
 	}
@@ -115,15 +117,32 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 // BootReasonEnum.SoftwareUpdateCompleted.
 const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)
 
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart, set as [Server.SetAttributes] sets them, and then
+// StartUpCurrentLevel applied again where New applied it, so the server
+// starts as New would have started it with the kept values.
+func (s *Server) RestoreAttributes(patch specserver.Patch) error {
+	if err := s.SetAttributes(patch); err != nil {
+		return err
+	}
+	if s.startUpRule {
+		s.applyStartUpLevel()
+	}
+	return nil
+}
+
 // applyStartUpLevel is the switch of LevelControlServer.ts:229-244: a
 // StartUpCurrentLevel of 0 sets CurrentLevel to MinLevel, null keeps it,
 // any other value sets it. The held level is not reported: the server is
-// being built.
+// being built, or restored before it is served.
 func (s *Server) applyStartUpLevel() {
-	if s.startUp == nil {
+	s.mu.Lock()
+	startUp := clonePtr(s.startUp)
+	s.mu.Unlock()
+	if startUp == nil {
 		return
 	}
-	target := *s.startUp
+	target := *startUp
 	if target == 0 {
 		target = s.minLevel()
 	}

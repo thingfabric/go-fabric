@@ -269,6 +269,14 @@ func (s *Store) openColumn(stored []byte, sealed bool, table, column string, key
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s.%s: %w", ErrUnseal, table, column, err)
 	}
+	if plain == nil {
+		// A stored value opens as a value, never as NULL: a sealer may open
+		// a sealed empty value — the empty operational key of a host's
+		// keystore — as nil, and a caller that seals it again (Reseal, an
+		// update's prior key, its rollback) would write NULL into a NOT NULL
+		// column (review W2 B1, N1).
+		plain = []byte{}
+	}
 	return plain, nil
 }
 
@@ -278,24 +286,23 @@ func clearRowUnderSealer(table string) error {
 	return fmt.Errorf("%w: a %s row is not sealed under a sealer", ErrUnseal, table)
 }
 
-// sealedSettings are the matter_settings keys a sealer seals: the values
-// that are secrets. The cluster/core and cluster/jointfabric keys are
-// their packages' unexported constants (cluster/core
-// network_commissioning_wifi.go wifiNetworksKey,
-// operational_credentials_pending.go pendingNOCSettingKey and
-// pendingNOCUpdateSettingKey; cluster/jointfabric datastore.go
-// settingPrefix); the controller's CA keys are controller/ca's
-// SettingStore defaults (persist.go DefaultSettingKey, and FabricKey's
-// ".fabric") — the CA with its root (and ICAC) key, and the controller's
-// fabric with its IPK and operational key; the node's Rotating Device
-// Identifier unique id is node's settingRotatingIDUniqueID (node.go) — not
-// a key, but whoever reads it computes every RI the node advertises.
-// TestSealedSettingsNameTheirSources holds the copies to them. A secret
-// added here ships with an upgrade step
-// (TestSecretsAddedAfterV11ShipAnUpgradeStep, decision 157).
-var sealedSettings = map[string]bool{
-	SettingDoorLockCredentialKey:                 true,
-	SettingICDKey:                                true,
+// legacySecretSettings are the setting keys a release before the secret
+// kind moved onto the key ([SecretSetting]) sealed by name, and the
+// prefixes it sealed every key under. They are the upgrade step of those
+// rows, and nothing else: the first [NewSealed] seals a clear row of one
+// of them (sealClearSettings), and a database the seal canary marks refuses
+// one in clear (clearSecretTable), as it did when the list was the store's
+// rule. Every other secret's kind is its key's. Each of them is declared a
+// SecretSetting by its owner — cluster/core (network_commissioning_wifi.go,
+// operational_credentials_pending.go), cluster/jointfabric (datastore.go),
+// controller/ca (persist.go), node (node.go) and this package (doorlock.go,
+// icd_cipher.go) — which TestModuleSecretSettingsAreDeclared holds.
+// The list does not grow: a key that becomes a secret later ships with an
+// upgrade step of its own (TestSecretsAddedAfterV11ShipAnUpgradeStep,
+// decision 157).
+var legacySecretSettings = map[string]bool{
+	SettingDoorLockCredentialKey.Name():          true,
+	SettingICDKey.Name():                         true,
 	"netcomm.wifi.networks":                      true,
 	"operational_credentials.pending_noc":        true,
 	"operational_credentials.pending_noc_update": true,
@@ -304,16 +311,17 @@ var sealedSettings = map[string]bool{
 	"commissioning.rotating_device_id.unique_id": true,
 }
 
-// sealedSettingPrefixes seal every key that starts with one of them; the
-// aad keeps the whole key.
-var sealedSettingPrefixes = []string{"jointfabric.datastore:"}
+// legacySecretSettingPrefixes are the key prefixes of legacySecretSettings'
+// upgrade step; the aad keeps the whole key.
+var legacySecretSettingPrefixes = []string{"jointfabric.datastore:"}
 
-// isSealedSetting reports whether key holds a secret.
-func isSealedSetting(key string) bool {
-	if sealedSettings[key] {
+// isLegacySecretSetting reports whether the upgrade step of
+// legacySecretSettings covers key.
+func isLegacySecretSetting(key string) bool {
+	if legacySecretSettings[key] {
 		return true
 	}
-	for _, p := range sealedSettingPrefixes {
+	for _, p := range legacySecretSettingPrefixes {
 		if strings.HasPrefix(key, p) {
 			return true
 		}
@@ -321,36 +329,51 @@ func isSealedSetting(key string) bool {
 	return false
 }
 
-// sealSetting is the stored form of a setting: a secret's sealed bytes in
-// base64 under a sealer (the column is TEXT), every other value as it is.
-func (s *Store) sealSetting(key, value string) (stored string, sealed bool, err error) {
-	if s.sealer == nil || !isSealedSetting(key) {
+// sealSetting is the stored form of a setting: a [SecretSetting]'s sealed
+// bytes in base64 under a sealer (the column is TEXT), every other value as
+// it is.
+func (s *Store) sealSetting(key SettingKey, value string) (stored string, sealed bool, err error) {
+	if s.sealer == nil || !key.Secret() {
 		return value, false, nil
 	}
-	out, err := s.sealColumn([]byte(value), "matter_settings", "value", key)
+	return s.sealSettingValue(key.Name(), value)
+}
+
+// sealSettingValue seals value under the aad of the setting name.
+func (s *Store) sealSettingValue(name, value string) (stored string, sealed bool, err error) {
+	out, err := s.sealColumn([]byte(value), "matter_settings", "value", name)
 	if err != nil {
 		return "", false, err
 	}
 	return base64.StdEncoding.EncodeToString(out), true, nil
 }
 
-// openSetting is the value of a stored setting; under a sealer a secret
-// setting that is not sealed is [ErrUnseal].
-func (s *Store) openSetting(key, stored string, sealed bool) (string, error) {
-	if !sealed {
-		if s.sealer != nil && isSealedSetting(key) {
-			return "", fmt.Errorf("%w: matter_settings %q is not sealed under a sealer", ErrUnseal, key)
-		}
-		return stored, nil
+// openSetting is the value of a stored setting, the row the truth: a
+// sealed row read through a [Setting] is [ErrSettingKind], and under a
+// sealer a [SecretSetting] whose row is not sealed is [ErrUnseal].
+func (s *Store) openSetting(key SettingKey, stored string, sealed bool) (string, error) {
+	switch {
+	case sealed && !key.Secret():
+		return "", fmt.Errorf("%w: matter_settings %q", ErrSettingKind, key.Name())
+	case sealed:
+		return s.openSealedSetting(key.Name(), stored)
+	case key.Secret() && s.sealer != nil:
+		return "", fmt.Errorf("%w: matter_settings %q is not sealed under a sealer", ErrUnseal, key.Name())
 	}
+	return stored, nil
+}
+
+// openSealedSetting opens the sealed row of the setting name: [ErrNoSealer]
+// without a sealer.
+func (s *Store) openSealedSetting(name, stored string) (string, error) {
 	if s.sealer == nil {
-		return "", fmt.Errorf("%w: matter_settings %q", ErrNoSealer, key)
+		return "", fmt.Errorf("%w: matter_settings %q", ErrNoSealer, name)
 	}
 	raw, err := base64.StdEncoding.DecodeString(stored)
 	if err != nil {
-		return "", fmt.Errorf("%w: matter_settings %q: %w", ErrUnseal, key, err)
+		return "", fmt.Errorf("%w: matter_settings %q: %w", ErrUnseal, name, err)
 	}
-	plain, err := s.openColumn(raw, true, "matter_settings", "value", key)
+	plain, err := s.openColumn(raw, true, "matter_settings", "value", name)
 	if err != nil {
 		return "", err
 	}
@@ -359,9 +382,9 @@ func (s *Store) openSetting(key, stored string, sealed bool) (string, error) {
 
 // readSetting reads one setting on q — the database or a transaction —
 // opened.
-func (s *Store) readSetting(ctx context.Context, q sqlExecQuerier, key string) (value string, ok bool, err error) {
+func (s *Store) readSetting(ctx context.Context, q sqlExecQuerier, key SettingKey) (value string, ok bool, err error) {
 	var sealed bool
-	err = q.QueryRowContext(ctx, `SELECT value, sealed FROM matter_settings WHERE key = ?`, key).Scan(&value, &sealed)
+	err = q.QueryRowContext(ctx, `SELECT value, sealed FROM matter_settings WHERE key = ?`, key.Name()).Scan(&value, &sealed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -385,7 +408,9 @@ const (
 	// [SettingICDKey] (icdAEAD), or 16 clear bytes from before v0.12.1.
 	sealICD
 	// sealSettingText: matter_settings' TEXT value, the sealed bytes in
-	// base64; only the keys [isSealedSetting] names are secrets.
+	// base64; the keys of [SecretSetting]s are secrets, and a clear row
+	// of the keys [isLegacySecretSetting] covers is sealed by NewSealed's
+	// upgrade and refused in a marked database.
 	sealSettingText
 )
 
@@ -452,7 +477,7 @@ func (s *Store) openCanary(stored string, sealed bool) error {
 	if !sealed {
 		return fmt.Errorf("%w: the seal canary is not sealed", ErrUnseal)
 	}
-	plain, err := s.openSetting(settingSealCanary, stored, true)
+	plain, err := s.openSealedSetting(settingSealCanary, stored)
 	if err != nil {
 		return err
 	}
@@ -494,7 +519,7 @@ func (s *Store) refuseClearSecretWrite(ctx context.Context, q sqlExecQuerier) er
 
 // clearSecretTable names the first table of secretTables that holds a
 // secret row without the seal mark — a matter_settings row only for a key
-// [isSealedSetting] names — or "" when none does.
+// [isLegacySecretSetting] covers, and the canary — or "" when none does.
 func clearSecretTable(ctx context.Context, q interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -523,7 +548,7 @@ func clearSecretTable(ctx context.Context, q interface {
 				_ = rows.Close()
 				return "", err
 			}
-			if isSealedSetting(k) || k == settingSealCanary {
+			if isLegacySecretSetting(k) || k == settingSealCanary {
 				found = fmt.Sprintf("matter_settings %q", k)
 				break
 			}
@@ -923,7 +948,7 @@ func (s *Store) openOneSealed(ctx context.Context, q sqlExecQuerier) error {
 	if err != nil {
 		return fmt.Errorf("store: NewSealed: read a sealed setting: %w", err)
 	}
-	if _, err := s.openSetting(key, val, true); err != nil {
+	if _, err := s.openSealedSetting(key, val); err != nil {
 		return fmt.Errorf("store: NewSealed: the sealer does not open the database's sealed values: %w", err)
 	}
 	return nil
@@ -1052,7 +1077,11 @@ WHERE sealed = 0`)
 	return len(plain), nil
 }
 
-// sealClearSettings seals the clear values of the secret settings.
+// sealClearSettings seals the clear values of the settings the upgrade
+// step of legacySecretSettings covers. A [SecretSetting] of another key
+// that a store without a sealer wrote stays in clear, and a sealed store
+// refuses to read it ([ErrUnseal]): its owner's upgrade step reads it as a
+// [Setting] and writes it back as the SecretSetting it is.
 func (s *Store) sealClearSettings(ctx context.Context, tx *sql.Tx) (int, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT key, value FROM matter_settings WHERE sealed = 0`)
 	if err != nil {
@@ -1065,7 +1094,7 @@ func (s *Store) sealClearSettings(ctx context.Context, tx *sql.Tx) (int, error) 
 			_ = rows.Close()
 			return 0, err
 		}
-		if isSealedSetting(k) {
+		if isLegacySecretSetting(k) {
 			due[k] = v
 		}
 	}
@@ -1074,7 +1103,7 @@ func (s *Store) sealClearSettings(ctx context.Context, tx *sql.Tx) (int, error) 
 	}
 	n := 0
 	for key, v := range due {
-		stored, _, err := s.sealSetting(key, v)
+		stored, _, err := s.sealSettingValue(key, v)
 		if err != nil {
 			return 0, err
 		}

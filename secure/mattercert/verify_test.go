@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
@@ -453,7 +452,7 @@ func buildChainWithICA(t *testing.T) certChain {
 func TestNewVerifier_InvalidRootKeyLength(t *testing.T) {
 	t.Parallel()
 	// Wrong length (not 65 bytes).
-	_, err := mattercert.NewVerifier(make([]byte, 33), clock.System{})
+	_, err := mattercert.NewVerifier(make([]byte, 33))
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("expected ErrMalformed for short root key, got %v", err)
 	}
@@ -464,7 +463,7 @@ func TestNewVerifier_InvalidRootKeyPrefix(t *testing.T) {
 	// Right length, wrong prefix (0x03 instead of 0x04).
 	key := make([]byte, 65)
 	key[0] = 0x03
-	_, err := mattercert.NewVerifier(key, clock.System{})
+	_, err := mattercert.NewVerifier(key)
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("expected ErrMalformed for wrong prefix, got %v", err)
 	}
@@ -478,7 +477,7 @@ func TestNewVerifier_OffCurveRootKey(t *testing.T) {
 	for i := 1; i < 65; i++ {
 		key[i] = 0xFF
 	}
-	_, err := mattercert.NewVerifier(key, clock.System{})
+	_, err := mattercert.NewVerifier(key)
 	if !errors.Is(err, mattercert.ErrMalformed) {
 		t.Fatalf("expected ErrMalformed for off-curve root key, got %v", err)
 	}
@@ -491,7 +490,7 @@ func TestVerify_NOCDirectFromRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -523,7 +522,7 @@ func TestVerify_NOCViaICAC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -551,7 +550,7 @@ func TestVerify_FakeSignature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -603,12 +602,9 @@ func TestVerify_Expired(t *testing.T) {
 	}
 	nocRaw := buildSignedCert(t, nocOpts, rootPriv)
 
-	// Use a FixedTime set to well after NotAfter=2 (Matter-epoch
-	// seconds). NotAfter=2 maps to 2000-01-01T00:00:02Z (Unix
-	// 946684802); pick year 2033 so the comparison fails on the
-	// upper bound.
-	fixed := mattercert.FixedTime{T: time.Unix(2000000000, 0)}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, fixed)
+	// NotAfter=2 (Matter-epoch seconds) is 2000-01-01T00:00:02Z, long past
+	// at any clock; the verifier has none and judges no validity period.
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -665,7 +661,7 @@ func TestVerify_ChainBroken(t *testing.T) {
 	}
 	nocRaw := buildSignedCert(t, nocOpts, icacPriv)
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -1225,7 +1221,7 @@ func TestVerify_NonNOCRejectsWithError(t *testing.T) {
 		t.Fatalf("Decode root: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -1251,7 +1247,7 @@ func TestVerify_ICAC_NotIsICA(t *testing.T) {
 		t.Fatalf("Decode root: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -1277,7 +1273,7 @@ func TestVerify_ICAC_BadSignature(t *testing.T) {
 		t.Fatalf("Decode root: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -1488,7 +1484,7 @@ func TestCheckValidity_NotYetValid(t *testing.T) {
 	nocRaw := buildSignedCert(t, nocOpts, rootPriv)
 
 	// Use the system clock — the current time is now, which is before futureNotBefore.
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -1662,15 +1658,25 @@ func TestDecode_ExtensionsUnknownContainer(t *testing.T) {
 	}
 }
 
-// TestNewVerifier_NilClockUsesSystemTime verifies that passing a nil clock
-// to NewVerifier defaults to the system clock (no panic, no error).
-func TestNewVerifier_NilClockUsesSystemTime(t *testing.T) {
+// TestNewVerifier_AcceptsAnUncompressedP256Key verifies that a 65-byte
+// uncompressed P-256 key builds a verifier.
+func TestNewVerifier_AcceptsAnUncompressedP256Key(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	pub := marshalPub(priv)
-	_, err := mattercert.NewVerifier(pub, nil)
-	if err != nil {
-		t.Fatalf("NewVerifier with nil clock: %v", err)
+	if _, err := mattercert.NewVerifier(marshalPub(priv)); err != nil {
+		t.Fatalf("NewVerifier: %v", err)
+	}
+}
+
+// TestNewVerifier_NilOrEmptyRootKey holds review finding #3: a nil or empty
+// root key is ErrMalformed, not an index out of range while the error is
+// built.
+func TestNewVerifier_NilOrEmptyRootKey(t *testing.T) {
+	t.Parallel()
+	for _, key := range [][]byte{nil, {}} {
+		if _, err := mattercert.NewVerifier(key); !errors.Is(err, mattercert.ErrMalformed) {
+			t.Fatalf("NewVerifier(%#v) = %v, want ErrMalformed", key, err)
+		}
 	}
 }
 
@@ -1741,7 +1747,7 @@ func TestVerify_OffCurvePubKeyInNOC(t *testing.T) {
 		t.Fatalf("Bytes: %v", err)
 	}
 
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -2139,7 +2145,7 @@ func TestVerify_ICAC_DecodeError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode root: %v", err)
 	}
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -2198,7 +2204,7 @@ func TestVerify_ICAC_Expired(t *testing.T) {
 	nocRaw := buildSignedCert(t, nocOpts, icacPriv)
 
 	// Use the system clock — the real clock is well past Matter epoch 2000-01-01T00:00:02Z.
-	v, err := mattercert.NewVerifier(rootCert.PublicKey, clock.System{})
+	v, err := mattercert.NewVerifier(rootCert.PublicKey)
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}

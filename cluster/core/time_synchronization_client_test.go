@@ -372,8 +372,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	t.Parallel()
 	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{PlatformTime: noPlatformTime}, "")
-	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot}))
-	gd.SetUTCClock(srv.UTC)
+	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: core.BootReasonPowerOnReboot, UTCClock: srv.UTC}))
 	set := func(at time.Time, gran tsdef.GranularityEnum) error {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 			tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: gran}) //nolint:gosec // after the epoch
@@ -402,8 +401,8 @@ func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 		tsdef.SetUtcTimeRequest{UtcTime: (1 << 32) * 1_000_000, Granularity: tsdef.GranularityMicrosecondsGranularity})
-	var cs interface{ MatterClusterStatus() uint8 }
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(tsdef.StatusCodeTimeNotAccepted) {
+	var cs im.MatterClusterStatusError
+	if !errors.As(err, &cs) || !clusterStatusIs(cs, uint8(tsdef.StatusCodeTimeNotAccepted)) {
 		t.Errorf("a time past epoch-s: %v, want TimeNotAccepted", err)
 	}
 	if utc, _ := srv.UTC(); !utc.Equal(day) {
@@ -484,4 +483,11 @@ func TestTimeSyncBoundsEachCallOfAnAttempt(t *testing.T) {
 			t.Errorf("events %v, want TimeFailure", ev)
 		}
 	})
+}
+
+// clusterStatusIs reports whether cs carries the cluster-specific status
+// want.
+func clusterStatusIs(cs im.MatterClusterStatusError, want uint8) bool {
+	got, ok := cs.MatterClusterStatus()
+	return ok && got == want
 }

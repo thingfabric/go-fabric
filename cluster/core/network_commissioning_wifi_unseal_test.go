@@ -23,15 +23,15 @@ type unsealedSettings struct {
 	writes atomic.Int32
 }
 
-func (u *unsealedSettings) GetSetting(ctx context.Context, key string) (value string, ok bool, err error) {
-	if key == wifiNetworksKey {
+func (u *unsealedSettings) GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	if key.Name() == wifiNetworksKey.Name() {
 		return "", false, store.ErrUnseal
 	}
 	return u.Store.GetSetting(ctx, key)
 }
 
-func (u *unsealedSettings) SetSetting(ctx context.Context, key, value string) error {
-	if key == wifiNetworksKey {
+func (u *unsealedSettings) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if key.Name() == wifiNetworksKey.Name() {
 		u.writes.Add(1)
 	}
 	return u.Store.SetSetting(ctx, key, value)

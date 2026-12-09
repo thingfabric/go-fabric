@@ -4,6 +4,7 @@
 package ca_test
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -62,7 +63,7 @@ func TestSignerSignatureIsVerified(t *testing.T) {
 		s := newSigner(t)
 		s.wrong.Store(true)
 		st := &ca.MemoryStore{}
-		if _, err := ca.New(ca.Config{Store: st, RootSigner: s}); !signatureRefused(err) {
+		if _, err := ca.New(context.Background(), ca.Config{Store: st, RootSigner: s}); !signatureRefused(err) {
 			t.Fatalf("New = %v, want the signature refused", err)
 		}
 		if st.Saves() != 0 {
@@ -73,20 +74,20 @@ func TestSignerSignatureIsVerified(t *testing.T) {
 		t.Parallel()
 		s := newSigner(t)
 		st := &ca.MemoryStore{}
-		c, err := ca.New(ca.Config{Store: st, RootSigner: s})
+		c, err := ca.New(context.Background(), ca.Config{Store: st, RootSigner: s})
 		if err != nil {
 			t.Fatal(err)
 		}
 		saves := st.Saves()
 		s.wrong.Store(true)
-		if _, err := c.GenerateNOC(subject(t), 1, 2, nil); !signatureRefused(err) {
+		if _, err := c.GenerateNOC(context.Background(), subject(t), 1, 2, nil); !signatureRefused(err) {
 			t.Fatalf("GenerateNOC = %v, want the signature refused", err)
 		}
 		if st.Saves() != saves {
 			t.Fatal("the counter was saved")
 		}
 		s.wrong.Store(false)
-		if _, err := c.GenerateNOC(subject(t), 1, 2, nil); err != nil {
+		if _, err := c.GenerateNOC(context.Background(), subject(t), 1, 2, nil); err != nil {
 			t.Fatalf("control: %v", err)
 		}
 	})

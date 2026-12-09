@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"thingfabric.dev/go-fabric/store"
 )
 
 // Store keeps the trust store between runs — the "certificates" storage
@@ -92,8 +94,8 @@ func (f FileStore) Save(_ context.Context, data []byte) error {
 // Settings is a string key-value store — store.Settings' GetSetting and
 // SetSetting, which [SettingStore] keeps the trust store under.
 type Settings interface {
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // SettingStore is a [Store] under one key of a [Settings] store.
@@ -105,7 +107,7 @@ type SettingStore struct {
 
 // Load implements [Store].
 func (s SettingStore) Load(ctx context.Context) ([]byte, error) {
-	v, ok, err := s.Settings.GetSetting(ctx, s.Key)
+	v, ok, err := s.Settings.GetSetting(ctx, store.Setting(s.Key))
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -114,5 +116,5 @@ func (s SettingStore) Load(ctx context.Context) ([]byte, error) {
 
 // Save implements [Store].
 func (s SettingStore) Save(ctx context.Context, data []byte) error {
-	return s.Settings.SetSetting(ctx, s.Key, string(data))
+	return s.Settings.SetSetting(ctx, store.Setting(s.Key), string(data))
 }

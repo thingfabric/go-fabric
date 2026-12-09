@@ -29,7 +29,7 @@ func TestRetiredOwnNodeLeavesNoClearBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	const record = `{"nodeId":0,"passcode":"OWNPASS-20202021","salt":"OWNSALT-5F3A9C"}`
-	if err := store.New(db).SetSetting(ctx, ownNodeKey, record); err != nil {
+	if err := store.New(db).SetSetting(ctx, store.Setting(ownNodeKey), record); err != nil {
 		t.Fatal(err)
 	}
 	c, err := New(ctx, sealerConfig(db, aesSealer(t, 7)))
@@ -39,7 +39,7 @@ func TestRetiredOwnNodeLeavesNoClearBytes(t *testing.T) {
 	if err := c.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := store.New(db).GetSetting(ctx, ownNodeKey); err != nil || ok {
+	if _, ok, err := store.New(db).GetSetting(ctx, store.Setting(ownNodeKey)); err != nil || ok {
 		t.Fatalf("the own node's record after the start: ok %v, %v; want retired", ok, err)
 	}
 	noClearSecret(t, path, "the retired own node", []byte("OWNPASS-20202021"), []byte("OWNSALT-5F3A9C"))

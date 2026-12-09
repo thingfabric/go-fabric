@@ -123,7 +123,7 @@ func (c *cache) forgetVersion() error {
 	}
 	c.hasVersion, c.versionDirty = false, false
 	c.forgets++
-	return c.p.store.Save(c.p.nodeID, c.ep, c.cluster, map[datatype.AttributeID][]byte{}, nil)
+	return c.p.store.Save(ownStoreIO(), c.p.nodeID, c.ep, c.cluster, map[datatype.AttributeID][]byte{}, nil)
 }
 
 // invalidateVersion forgets the version, so the next wildcard read fetches
@@ -152,7 +152,7 @@ func (c *cache) discard() {
 // (DatasourceCache.ts:351-354 at db021da0).
 func (c *cache) erase() {
 	c.discard()
-	if err := c.p.store.EraseCluster(c.p.nodeID, c.ep, c.cluster); err != nil {
+	if err := c.p.store.EraseCluster(ownStoreIO(), c.p.nodeID, c.ep, c.cluster); err != nil {
 		c.p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
 	}
 }
@@ -283,7 +283,7 @@ func (p *persister) writeLocked(jobs []saveJob) {
 		if j.forgets != j.c.forgets {
 			ver = nil
 		}
-		if err := p.store.Save(p.nodeID, j.c.ep, j.c.cluster, j.values, ver); err != nil {
+		if err := p.store.Save(ownStoreIO(), p.nodeID, j.c.ep, j.c.cluster, j.values, ver); err != nil {
 			p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 		}
 	}
@@ -379,7 +379,7 @@ func (p *persister) flush() {
 
 	var failed []flushJob
 	for _, j := range jobs {
-		if err := p.store.Save(p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver); err != nil {
+		if err := p.store.Save(ownStoreIO(), p.nodeID, j.c.ep, j.c.cluster, j.values, j.ver); err != nil {
 			p.log.Warn("matter.controller.client.store_flush_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 			failed = append(failed, j)
 		}
@@ -403,7 +403,7 @@ func (p *persister) flush() {
 		if !j.c.erased {
 			continue
 		}
-		if err := p.store.EraseCluster(p.nodeID, j.c.ep, j.c.cluster); err != nil {
+		if err := p.store.EraseCluster(ownStoreIO(), p.nodeID, j.c.ep, j.c.cluster); err != nil {
 			p.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(j.c.ep)), slog.Uint64("cluster", uint64(j.c.cluster)), slog.Any("err", err))
 		}
 	}

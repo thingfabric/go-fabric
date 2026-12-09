@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
+
 	"thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -28,12 +30,12 @@ import (
 // ICD test event triggers (IcdTestEventServer.ts:15-20): cluster 0x46 in
 // the high 16 bits.
 const (
-	triggerICDAddActiveMode             uint64 = 0x0046000000000001
-	triggerICDRemoveActiveMode          uint64 = 0x0046000000000002
-	triggerICDInvalidateHalfCounterVals uint64 = 0x0046000000000003
-	triggerICDInvalidateAllCounterVals  uint64 = 0x0046000000000004
-	triggerICDDSLSForceSIT              uint64 = 0x0046000000000006
-	triggerICDDSLSWithdrawSIT           uint64 = 0x0046000000000007
+	triggerICDAddActiveMode             = mattercore.TriggerICDAddActiveModeReq
+	triggerICDRemoveActiveMode          = mattercore.TriggerICDRemoveActiveModeReq
+	triggerICDInvalidateHalfCounterVals = mattercore.TriggerICDInvalidateHalfCounterValues
+	triggerICDInvalidateAllCounterVals  = mattercore.TriggerICDInvalidateAllCounterValues
+	triggerICDDSLSForceSIT              = mattercore.TriggerICDDSLSForceSitMode
+	triggerICDDSLSWithdrawSIT           = mattercore.TriggerICDDSLSWithdrawSitMode
 )
 
 // The app's defaults (IcdTestInstance.ts:107-108): idle 3600 s, active

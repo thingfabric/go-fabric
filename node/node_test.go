@@ -93,12 +93,10 @@ func newPlug(t *testing.T, key string) *plug {
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey:      endpoint.StringKey(p.key),
-		DeviceAddress:  p.key,
-		ChannelAddress: p.key + ":0",
-		DeviceType:     device.OnOffPlugInUnitID,
-		FriendlyName:   p.key,
-		Source:         p,
+		StableKey:    endpoint.StringKey(p.key),
+		DeviceType:   device.OnOffPlugInUnitID,
+		FriendlyName: p.key,
+		Source:       p,
 	}
 }
 
@@ -410,7 +408,7 @@ func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	ctx := context.Background()
 	n := newNode(t, minimalConfig(openDB(t, path)))
-	if err := n.Store().SetSetting(ctx, "bridged_node_label.plug:1", "Kitchen"); err != nil {
+	if err := n.Store().SetSetting(ctx, store.Setting("bridged_node_label.plug:1"), "Kitchen"); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {

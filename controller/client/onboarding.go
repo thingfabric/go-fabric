@@ -27,12 +27,10 @@ import (
 // diagnostics, and the code is a secret: with it and physical access to
 // the device (a factory reset) the device can be commissioned by anyone.
 const (
-	onboardingCluster datatype.ClusterID = 0xFFFF_FFFC
-
-	onbCode     datatype.AttributeID = 0 // the code, normalised
-	onbSource   datatype.AttributeID = 1 // OnboardingSource
-	onbStoredAt datatype.AttributeID = 2 // milliseconds since the Unix epoch
-	onbChecks   datatype.AttributeID = 3 // OnboardingChecks
+	onbCode     uint32 = 0 // the code, normalised; in the secret entryOnboardingCode
+	onbSource   uint32 = 1 // OnboardingSource
+	onbStoredAt uint32 = 2 // milliseconds since the Unix epoch
+	onbChecks   uint32 = 3 // OnboardingChecks
 )
 
 // The commissionable advertisement's commissioning mode — matter.js
@@ -338,7 +336,7 @@ func (n *Node) ClearOnboardingCode() error {
 	if n.erased {
 		return nil
 	}
-	if err := n.store.EraseCluster(n.cfg.ID, 0, onboardingCluster); err != nil {
+	if err := n.store.EraseEntries(ownStoreIO(), n.cfg.ID, entryOnboarding, entryOnboardingCode); err != nil {
 		return err
 	}
 	n.onboarding = nil
@@ -434,7 +432,7 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 	if n.erased {
 		return ErrClosed
 	}
-	if err := n.store.Save(n.cfg.ID, 0, onboardingCluster, values, nil); err != nil {
+	if err := n.store.SaveEntries(ownStoreIO(), n.cfg.ID, splitEntry(values, entryOnboarding, entryOnboardingCode, onbCode)); err != nil {
 		return err
 	}
 	n.onboarding = &c
@@ -442,14 +440,14 @@ func (n *Node) storeOnboarding(c OnboardingCode) error {
 }
 
 // encode is the code's stored form, one TLV element per field.
-func (c OnboardingCode) encode() (map[datatype.AttributeID][]byte, error) {
+func (c OnboardingCode) encode() (entryFields, error) {
 	anon := tlv.AnonymousTag()
-	out := make(map[datatype.AttributeID][]byte, 4)
+	out := make(entryFields, 4)
 	for id, f := range map[uint32]func(e *tlv.Encoder){
-		uint32(onbCode):     func(e *tlv.Encoder) { e.PutUTF8(anon, c.Code.Reveal()) },
-		uint32(onbSource):   func(e *tlv.Encoder) { e.PutUint(anon, uint64(c.Source)) },
-		uint32(onbStoredAt): func(e *tlv.Encoder) { e.PutUint(anon, uint64(max(c.StoredAt.UnixMilli(), 0))) }, //nolint:gosec // clamped
-		uint32(onbChecks):   func(e *tlv.Encoder) { e.PutUint(anon, uint64(c.Checks)) },
+		onbCode:     func(e *tlv.Encoder) { e.PutUTF8(anon, c.Code.Reveal()) },
+		onbSource:   func(e *tlv.Encoder) { e.PutUint(anon, uint64(c.Source)) },
+		onbStoredAt: func(e *tlv.Encoder) { e.PutUint(anon, uint64(max(c.StoredAt.UnixMilli(), 0))) }, //nolint:gosec // clamped
+		onbChecks:   func(e *tlv.Encoder) { e.PutUint(anon, uint64(c.Checks)) },
 	} {
 		e := tlv.NewEncoder()
 		f(e)
@@ -457,13 +455,13 @@ func (c OnboardingCode) encode() (map[datatype.AttributeID][]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("onboarding field %d: %w", id, err)
 		}
-		out[datatype.AttributeID(id)] = b
+		out[id] = b
 	}
 	return out, nil
 }
 
 // decodeOnboarding reads a stored code; nil when the store holds none.
-func decodeOnboarding(values map[datatype.AttributeID][]byte) (*OnboardingCode, error) {
+func decodeOnboarding(values entryFields) (*OnboardingCode, error) {
 	var c OnboardingCode
 	for id, b := range values {
 		if b == nil {

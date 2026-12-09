@@ -90,7 +90,7 @@ func TestOwnNodeRetiredAgainAfterAFailedForget(t *testing.T) {
 	}
 	lift := refuseErase(t, cfg.DB)
 	c2 := start()
-	if _, ok, err := st.GetSetting(ctx, "controller.ownnode"); err != nil || !ok {
+	if _, ok, err := st.GetSetting(ctx, store.Setting("controller.ownnode")); err != nil || !ok {
 		t.Fatalf("the own-node record after a failed Forget: ok=%v err=%v, want kept", ok, err)
 	}
 	if err := site.Run(ctx, c2.Close); err != nil {
@@ -102,7 +102,7 @@ func TestOwnNodeRetiredAgainAfterAFailedForget(t *testing.T) {
 	if got := c3.Registry().GetByAddress(addr); got != nil {
 		t.Fatalf("the former own node %s is still in the registry", got.ID())
 	}
-	if _, ok, err := st.GetSetting(ctx, "controller.ownnode"); err != nil || ok {
+	if _, ok, err := st.GetSetting(ctx, store.Setting("controller.ownnode")); err != nil || ok {
 		t.Fatalf("the own-node record after the retry: ok=%v err=%v, want gone", ok, err)
 	}
 }

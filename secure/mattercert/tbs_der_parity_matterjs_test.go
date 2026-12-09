@@ -145,7 +145,7 @@ func TestVerifier_MatterJSCommissionerChains(t *testing.T) {
 			if err != nil {
 				t.Fatalf("decode root: %v", err)
 			}
-			v, err := NewVerifier(root.PublicKey, FixedTime{T: f.at})
+			v, err := NewVerifier(root.PublicKey)
 			if err != nil {
 				t.Fatalf("NewVerifier: %v", err)
 			}

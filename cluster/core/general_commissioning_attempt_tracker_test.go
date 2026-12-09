@@ -39,7 +39,7 @@ func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 	t.Helper()
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 		FailSafeContext:    core.NewTestFailSafe(),
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900,
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900,
 	})
 	if err != nil {
 		t.Fatal(err)

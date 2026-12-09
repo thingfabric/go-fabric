@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // ThermostatUserInterfaceConfiguration (0x0204) is built on its generated
@@ -71,6 +72,9 @@ type ThermostatUIConfig struct {
 	// definition admits, before it is stored (the host persists the
 	// setting); an error refuses the write.
 	Sink specserver.Sink
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // DefaultKeypadLockoutSetting is the settings key KeypadLockout persists
@@ -87,6 +91,8 @@ const DefaultKeypadLockoutSetting = "thermostat_user_interface_configuration.key
 type ThermostatUIServer struct {
 	*specserver.Server
 	keypad *keypadSaves
+	// log is Config.Logger; nil logs to slog.Default() ([ThermostatUIServer.logger]).
+	log *slog.Logger
 }
 
 // keypadSaves serialises the saves of KeypadLockout: the host's save in
@@ -107,7 +113,7 @@ type keypadSaves struct {
 // save writes v to the Settings; the caller holds k.mu.
 func (k *keypadSaves) save(ctx context.Context, v any) error {
 	text := fmt.Sprintf("%d", v)
-	if err := k.settings.SetSetting(ctx, k.key, text); err != nil {
+	if err := k.settings.SetSetting(ctx, store.Setting(k.key), text); err != nil {
 		return err
 	}
 	k.saved = text
@@ -134,7 +140,7 @@ func (p persistingSink) MatterWriteAttribute(ctx context.Context, attrID datatyp
 	p.keypad.mu <- struct{}{}
 	defer func() { <-p.keypad.mu }()
 	if err := p.keypad.save(ctx, value); err != nil {
-		return spec.Errorf(im.StatusFailure, "thermostatuserinterfaceconfiguration: save KeypadLockout: %v", err)
+		return spec.Errorf(im.StatusFailure, "thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
 	return nil
 }
@@ -163,7 +169,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		keypad = *cfg.KeypadLockout
 	}
 	if cfg.Settings != nil {
-		v, ok, err := cfg.Settings.GetSetting(context.Background(), key)
+		v, ok, err := cfg.Settings.GetSetting(context.Background(), store.Setting(key))
 		if err != nil {
 			return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: load KeypadLockout: %w", err)
 		}
@@ -184,7 +190,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		opts.Attributes = []datatype.AttributeID{tsuic.AttrScheduleProgrammingVisibility}
 		initial[tsuic.AttrScheduleProgrammingVisibility] = *cfg.ScheduleProgrammingVisibility
 	}
-	t := &ThermostatUIServer{}
+	t := &ThermostatUIServer{log: cfg.Logger}
 	sc := specserver.Config{Sink: cfg.Sink, Initial: initial}
 	if cfg.Settings != nil {
 		t.keypad = &keypadSaves{mu: make(chan struct{}, 1), settings: cfg.Settings, key: key}
@@ -220,14 +226,14 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 // (R2-C2-store-1555). When the store refuses the call, the same step puts
 // the served KeypadLockout back into the Settings. A failed save after a
 // controller's write is logged; the next save of the setting corrects it.
-func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.StoreCall, save func(keep func(stored specserver.Siblings)) error) error {
 	given, ok := call.Values[tsuic.AttrKeypadLockout]
 	if !ok {
-		return store(nil)
+		return save(nil)
 	}
 	if call.Path == specserver.StoreWrite {
 		// persistingSink saved the write before its store.
-		if err := store(nil); err != nil {
+		if err := save(nil); err != nil {
 			return err
 		}
 		if serr := s.settleKeypad(ctx); serr != nil {
@@ -245,7 +251,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 	if err != nil {
 		return fmt.Errorf("thermostatuserinterfaceconfiguration: save KeypadLockout: %w", err)
 	}
-	if err := store(nil); err != nil {
+	if err := save(nil); err != nil {
 		if rerr := s.settleKeypad(ctx); rerr != nil {
 			return errors.Join(err, fmt.Errorf("thermostatuserinterfaceconfiguration: restore KeypadLockout: %w", rerr))
 		}
@@ -269,6 +275,11 @@ func (s *ThermostatUIServer) settleKeypad(ctx context.Context) error {
 	return s.keypad.save(ctx, cur)
 }
 
-// logger is the server's logger: the process default
-// (ThermostatUIConfig carries none).
-func (*ThermostatUIServer) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *ThermostatUIServer) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}

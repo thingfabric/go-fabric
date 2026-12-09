@@ -40,11 +40,13 @@ type Options struct {
 	// Vendor is the bridged device's manufacturer
 	// ([endpoint.Spec.VendorName]).
 	Vendor string
-	// DeviceAddress and ChannelAddress are the host's own addresses of the
-	// physical device and of this function of it, carried through
-	// verbatim.
-	DeviceAddress  string
-	ChannelAddress string
+	// DeviceKey names the physical device this device is a function of
+	// ([endpoint.Spec.DeviceKey], [KeyOf]): devices that share it are
+	// one physical device, raised together by
+	// node.Aggregator.IncreaseConfigurationVersions. It is opaque and
+	// never reaches the wire. The zero value makes the device a physical
+	// device of its own.
+	DeviceKey Key
 	// Logger receives the device kit's diagnostics — a default selection
 	// that keeps the generated server, the Thread servers' logs; nil is
 	// slog.Default() at the time of the call (ADR 0026 principle 9).
@@ -85,6 +87,14 @@ type SemanticTag = descdef.Semtag
 
 // SourceKey is the type of [Options].StableKey ([endpoint.SourceKey]).
 type SourceKey = endpoint.SourceKey
+
+// Key is [endpoint.DeviceKey]: the opaque key of a physical device, the
+// type of [Options].DeviceKey.
+type Key = endpoint.DeviceKey
+
+// KeyOf is [endpoint.DeviceKeyOf]: the [Key] of the host's comparable
+// value k.
+func KeyOf[K comparable](k K) Key { return endpoint.DeviceKeyOf(k) }
 
 // StringKey is the [SourceKey] of a host whose device identity is one
 // string ([endpoint.StringKey]).

@@ -42,7 +42,7 @@ func TestEvseHasItsParts(t *testing.T) {
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
-	charger := mountedEndpoint(t, br, "demo-evse-1")
+	charger := mountedEndpoint(t, br, "demo:evse:1")
 	if charger.DeviceType != datatype.DeviceTypeID(deviceTypeEnergyEvse) || len(charger.PartIDs) != 3 {
 		t.Fatalf("charger %+v: want an EnergyEvse with three parts", charger)
 	}

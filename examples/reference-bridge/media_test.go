@@ -48,7 +48,7 @@ func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br
 		t.Fatal(err)
 	}
 	br = n.Bridge()
-	return f, mountedEndpoint(t, br, "demo-player-1"), mountedEndpoint(t, br, "demo-contentapp-1"), br
+	return f, mountedEndpoint(t, br, "demo:player:1"), mountedEndpoint(t, br, "demo:contentapp:1"), br
 }
 
 // invokeMounted invokes a command on the server ep mounts for clusterID.
@@ -86,7 +86,7 @@ func TestMediaFlag(t *testing.T) {
 	if player.DeviceType != 0x0023 || app.DeviceType != 0x0024 {
 		t.Fatalf("device types 0x%04X, 0x%04X", player.DeviceType, app.DeviceType)
 	}
-	esa := mountedEndpoint(t, br, "demo-esa-1")
+	esa := mountedEndpoint(t, br, "demo:esa:1")
 	if player.ID <= esa.ID || app.ID <= player.ID {
 		t.Errorf("endpoints player %d, app %d after the ESA %d: the media pair must come last", player.ID, app.ID, esa.ID)
 	}

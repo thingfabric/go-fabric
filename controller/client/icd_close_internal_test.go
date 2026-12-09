@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"runtime"
@@ -13,11 +14,12 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/store"
 )
 
 func icdTestClient(t *testing.T, st Store, table *icd.PeerTable) *ICDClient {
 	t.Helper()
-	n, err := New(Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
+	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,13 +61,13 @@ type icdSaveBlocker struct {
 	release chan struct{}
 }
 
-func (s *icdSaveBlocker) Save(id string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
-	if cluster == icdCluster && s.saving != nil {
+func (s *icdSaveBlocker) SaveEntries(ctx context.Context, id string, entries map[store.SettingKey]map[uint32][]byte) error {
+	if _, ok := entries[entryICD]; ok && s.saving != nil {
 		close(s.saving)
 		s.saving = nil
 		<-s.release
 	}
-	return s.MemoryStore.Save(id, ep, cluster, values, version)
+	return s.MemoryStore.SaveEntries(ctx, id, entries)
 }
 
 // TestICDDecommissionDuringACommitRemovesThePeer (review II,

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"sync"
 	"sync/atomic"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -93,6 +94,59 @@ type TopologyDispatcher struct {
 	// snapshot at the pin carries the quality. A pointer keeps the
 	// dispatcher comparable.
 	timedWrite *timedWriteTable
+	// base is the dispatcher a request view was made from
+	// ([TopologyDispatcher.ForRequest]): its access-control sources and
+	// response writer are the ones the view reads and sets. nil on a
+	// dispatcher that is no view.
+	base *TopologyDispatcher
+	// surfaces holds the request's materialisations, one per endpoint;
+	// nil on a dispatcher that is no view, which materialises per call.
+	surfaces *surfaceCache
+}
+
+// surfaceCache is one request's cluster-server sets, by endpoint.
+type surfaceCache struct {
+	mu   sync.Mutex
+	byEp map[*Endpoint][]contract.ClusterServer
+}
+
+// ForRequest returns a view of d for one request: it dispatches as d
+// does — the same topology, the same access-control sources and response
+// writer, read live — and materialises each endpoint's cluster servers
+// once ([ClusterServers]), so the access-control verdict, the privilege
+// checks and the answer of the request come from the same instances, and
+// no materialisation outlives the request (review E17, finding 138). The
+// view is dropped with the request; it holds the surfaces it served until
+// then. A view of a view is a fresh view of the same dispatcher.
+func (d *TopologyDispatcher) ForRequest() *TopologyDispatcher {
+	if d == nil {
+		return nil
+	}
+	base := d
+	if d.base != nil {
+		base = d.base
+	}
+	return &TopologyDispatcher{topology: d.topology, timedWrite: d.timedWrite, base: base, surfaces: &surfaceCache{}}
+}
+
+// servers returns ep's cluster servers: on a request view the request's
+// one materialisation of them, otherwise a fresh [ClusterServers].
+func (d *TopologyDispatcher) servers(ep *Endpoint) []contract.ClusterServer {
+	if d == nil || d.surfaces == nil || ep == nil {
+		return ClusterServers(ep)
+	}
+	c := d.surfaces
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if srv, ok := c.byEp[ep]; ok {
+		return srv
+	}
+	if c.byEp == nil {
+		c.byEp = map[*Endpoint][]contract.ClusterServer{}
+	}
+	srv := slices.Clip(ClusterServers(ep))
+	c.byEp[ep] = srv
+	return srv
 }
 
 // timedWriteTable is a stand-in for the schema's timed-write table.
@@ -167,6 +221,10 @@ func (d *TopologyDispatcher) SetACLLister(l ACLLister) {
 	if d == nil {
 		return
 	}
+	if d.base != nil {
+		d.base.SetACLLister(l)
+		return
+	}
 	if l == nil {
 		d.acl.Store(nil)
 		return
@@ -179,6 +237,9 @@ func (d *TopologyDispatcher) aclLister() ACLLister {
 	if d == nil {
 		return nil
 	}
+	if d.base != nil {
+		return d.base.aclLister()
+	}
 	if p := d.acl.Load(); p != nil {
 		return *p
 	}
@@ -189,6 +250,9 @@ func (d *TopologyDispatcher) aclLister() ACLLister {
 func (d *TopologyDispatcher) auxLister() AuxiliaryACLLister {
 	if d == nil {
 		return nil
+	}
+	if d.base != nil {
+		return d.base.auxLister()
 	}
 	if p := d.aux.Load(); p != nil {
 		return *p
@@ -206,6 +270,10 @@ func (d *TopologyDispatcher) auxLister() AuxiliaryACLLister {
 // requests are being checked, as [TopologyDispatcher.SetACLLister].
 func (d *TopologyDispatcher) SetAuxiliaryACL(l AuxiliaryACLLister) {
 	if d == nil {
+		return
+	}
+	if d.base != nil {
+		d.base.SetAuxiliaryACL(l)
 		return
 	}
 	if l == nil {
@@ -229,6 +297,10 @@ func (d *TopologyDispatcher) SetResponseWriter(write im.CommandFieldsWriter) {
 	if d == nil {
 		return
 	}
+	if d.base != nil {
+		d.base.SetResponseWriter(write)
+		return
+	}
 	if write == nil {
 		d.respWriter.Store(nil)
 		return
@@ -240,6 +312,9 @@ func (d *TopologyDispatcher) SetResponseWriter(write im.CommandFieldsWriter) {
 func (d *TopologyDispatcher) responseWriter() im.CommandFieldsWriter {
 	if d == nil {
 		return nil
+	}
+	if d.base != nil {
+		return d.base.responseWriter()
 	}
 	if p := d.respWriter.Load(); p != nil {
 		return *p
@@ -787,7 +862,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 	if ep == nil {
 		return im.InvokeResult{Path: path, Status: im.StatusUnsupportedEndpoint}
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
@@ -817,7 +892,7 @@ func (d *TopologyDispatcher) CommandPathStatus(path im.ConcreteCommandPath) im.S
 	if ep == nil {
 		return im.StatusUnsupportedEndpoint
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
@@ -846,7 +921,7 @@ func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) im.Statu
 	if ep == nil {
 		return im.StatusUnsupportedEndpoint
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != path.Cluster {
 			continue
 		}
@@ -922,7 +997,7 @@ type commandTarget struct {
 func (d *TopologyDispatcher) commandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []commandTarget {
 	var out []commandTarget
 	for _, ep := range d.resolveEndpoints(im.ConcreteAttributePath{}) {
-		for _, srv := range ClusterServers(ep) {
+		for _, srv := range d.servers(ep) {
 			if srv.MatterDescribe().ID != path.Cluster {
 				continue
 			}
@@ -996,7 +1071,7 @@ func (d *TopologyDispatcher) resolveEndpoints(path im.ConcreteAttributePath) []*
 // servers; an empty slice on a concrete cluster means the endpoint
 // exists but the cluster is absent.
 func (d *TopologyDispatcher) serversFor(ep *Endpoint, path im.ConcreteAttributePath) []contract.ClusterServer {
-	all := ClusterServers(ep)
+	all := d.servers(ep)
 	if !path.HasCluster {
 		return all
 	}
@@ -1451,11 +1526,14 @@ func writeOne(ctx context.Context, srv contract.ClusterServer, path im.ConcreteA
 
 // classifyError maps a cluster server's write or invoke error to the
 // status it answers: a host's [contract.StatusError] its Status (and
-// ClusterStatus), an [im.MatterClusterStatusError] carries the
-// cluster-specific code into StatusIB.ClusterStatus as well (Matter
-// §10.6.2.2), an [im.StatusCodeError] its IM status, and any other error
+// ClusterStatus), an [im.MatterClusterStatusError] that reports a
+// cluster-specific code carries it into StatusIB.ClusterStatus as well
+// (Matter §10.6.2.2), an [im.StatusCodeError] its IM status, and any other error
 // is FAILURE — a server names its status by type, never by the wording of
-// its message (ADR 0026 principle 8). A status error naming Success
+// its message (ADR 0026 principle 8). A [spec.StatusError] is an
+// [im.MatterClusterStatusError] and is found at that step, so the
+// outermost one of the chain decides, with or without a cluster status.
+// A status error naming Success
 // answers FAILURE. Mirrors matter.js's answer to a StatusResponseError a
 // behaviour throws, its code and clusterCode
 // (packages/types/src/common/StatusResponseError.ts:18-25 at db91886c).
@@ -1474,7 +1552,8 @@ func classifyError(err error) (im.StatusCode, uint8, bool) {
 		return im.StatusCode(se.Status), 0, false
 	}
 	if cse, ok := errors.AsType[im.MatterClusterStatusError](err); ok {
-		return cse.MatterStatusCode(), cse.MatterClusterStatus(), true
+		cs, has := cse.MatterClusterStatus()
+		return cse.MatterStatusCode(), cs, has
 	}
 	if sce, ok := errors.AsType[im.StatusCodeError](err); ok {
 		return sce.MatterStatusCode(), 0, false
@@ -1521,7 +1600,7 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 	if ep == nil {
 		return privilegeView
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
@@ -1571,7 +1650,7 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 	if ep == nil {
 		return privilegeView
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
@@ -1609,7 +1688,7 @@ func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber
 	if ep == nil {
 		return min(want, privilegeOperate)
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}
@@ -1634,7 +1713,7 @@ func (d *TopologyDispatcher) IsTimedCommand(endpoint datatype.EndpointNumber, cl
 		return true
 	}
 	if ep := d.topology.FindByID(endpoint); ep != nil {
-		for _, srv := range ClusterServers(ep) {
+		for _, srv := range d.servers(ep) {
 			if srv.MatterDescribe().ID == clusterID {
 				return slices.Contains(srv.MatterDescribe().TimedCommands, cmdID)
 			}
@@ -1786,7 +1865,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 	if root == nil {
 		return false
 	}
-	for _, srv := range ClusterServers(root) {
+	for _, srv := range d.servers(root) {
 		if srv.MatterDescribe().ID != 0x001F {
 			continue
 		}
@@ -2068,7 +2147,7 @@ func (d *TopologyDispatcher) CurrentDataVersion(_ context.Context, endpoint data
 	if ep == nil {
 		return 0, false
 	}
-	for _, srv := range ClusterServers(ep) {
+	for _, srv := range d.servers(ep) {
 		if srv.MatterDescribe().ID != clusterID {
 			continue
 		}

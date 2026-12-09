@@ -26,7 +26,7 @@ import (
 func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		w := bridge.NewDisarmedWindowForTest()
 		var transitions atomic.Int32
 		w.OnTransition(func() { transitions.Add(1) })
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
@@ -61,7 +61,7 @@ func TestOwnWindow_OpenReadsNotOpenButIsOpen(t *testing.T) {
 func TestOwnWindow_DefaultTimeoutFollowsFabricCount(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		w := bridge.NewDisarmedWindowForTest()
 		w.SetFabricCounter(func(context.Context) (int, error) { return 1, nil })
 		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
 			t.Fatal(err)
@@ -75,7 +75,7 @@ func TestOwnWindow_DefaultTimeoutFollowsFabricCount(t *testing.T) {
 func TestOwnWindow_TimerClosesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		w := bridge.NewDisarmedWindowForTest()
 		closed := make(chan struct{}, 2)
 		w.OnTransition(func() {
 			if !w.IsOpen() {
@@ -99,7 +99,7 @@ func TestOwnWindow_TimerClosesIt(t *testing.T) {
 func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		w := bridge.NewDisarmedWindowForTest()
 		if err := w.OpenOwnWindow(context.Background(), 20*time.Millisecond); err != nil {
 			t.Fatal(err)
 		}
@@ -133,8 +133,8 @@ func TestOwnWindow_AdministratorReplacesIt(t *testing.T) {
 func TestOwnWindow_RevokeCommissioningClosesIt(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
-		ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
+		w := bridge.NewDisarmedWindowForTest()
+		ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: func() bool { return false }})
 		if err != nil {
 			t.Fatal(err)
 		}

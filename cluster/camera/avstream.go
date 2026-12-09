@@ -138,6 +138,7 @@ var (
 	_ contract.ClusterDataVersion      = (*AvStream)(nil)
 	_ contract.AttributeChangeNotifier = (*AvStream)(nil)
 	_ specserver.AttributeSetter       = (*AvStream)(nil)
+	_ specserver.Restorer              = (*AvStream)(nil)
 	_ specserver.CommandRegistrar      = (*AvStream)(nil)
 )
 
@@ -452,7 +453,7 @@ func (a *AvStream) change(origin contract.Origin, edit func() []datatype.Attribu
 // still holds it. The port's error, if any, joins the FAILURE's message.
 func undoAtPort(cause error, undo func() error) error {
 	if err := undo(); err != nil {
-		return spec.Errorf(im.StatusFailure, "%v (undoing it at the port: %v)", cause, err)
+		return spec.Errorf(im.StatusFailure, "%w (undoing it at the port: %s)", cause, err.Error())
 	}
 	return cause
 }
@@ -581,6 +582,85 @@ func (a *AvStream) SetAttributes(patch specserver.Patch) error {
 		a.mu.Unlock()
 	}
 	return nil
+}
+
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart. The allocated streams are taken as
+// [AvStreamConfig] takes them, their reference counts at 0 (chip
+// LoadAllocatedStreams, CameraAVStreamManagementCluster.cpp:1834-1838);
+// every other value is set as [AvStream.SetAttributes] sets it. A stream
+// list the definition refuses refuses the whole restore, before anything
+// is set.
+func (a *AvStream) RestoreAttributes(patch specserver.Patch) error {
+	values := patch.AttributeValues()
+	rest := make(map[datatype.AttributeID]any, len(values))
+	var (
+		videos    []csdef.VideoStreamStruct
+		audios    []csdef.AudioStreamStruct
+		snapshots []csdef.SnapshotStreamStruct
+		streams   []datatype.AttributeID
+	)
+	for _, id := range slices.Sorted(maps.Keys(values)) {
+		var ok bool
+		switch id {
+		case csdef.AttrAllocatedVideoStreams, csdef.AttrAllocatedAudioStreams, csdef.AttrAllocatedSnapshotStreams:
+			v, err := a.CheckSet(id, values[id], nil)
+			if err != nil {
+				return err
+			}
+			switch id {
+			case csdef.AttrAllocatedVideoStreams:
+				ok = spec.Assign(&videos, v)
+			case csdef.AttrAllocatedAudioStreams:
+				ok = spec.Assign(&audios, v)
+			default:
+				ok = spec.Assign(&snapshots, v)
+			}
+			if !ok {
+				return fmt.Errorf("%w: camera: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
+			}
+			streams = append(streams, id)
+		default:
+			rest[id] = values[id]
+		}
+	}
+	if len(rest) > 0 {
+		if err := a.SetAttributes(specbase.Values(rest)); err != nil {
+			return err
+		}
+	}
+	if len(streams) == 0 {
+		return nil
+	}
+	a.pub.Lock()
+	defer a.pub.Unlock()
+	a.mu.Lock()
+	for _, id := range streams {
+		switch id {
+		case csdef.AttrAllocatedVideoStreams:
+			a.videos = videos
+			for i := range a.videos {
+				a.videos[i].ReferenceCount = 0
+			}
+		case csdef.AttrAllocatedAudioStreams:
+			a.audios = audios
+			for i := range a.audios {
+				a.audios[i].ReferenceCount = 0
+			}
+		default:
+			a.snapshots = snapshots
+			for i := range a.snapshots {
+				a.snapshots[i].ReferenceCount = 0
+			}
+		}
+	}
+	held := a.held()
+	a.mu.Unlock()
+	set := make(map[datatype.AttributeID]any, len(streams))
+	for _, id := range streams {
+		set[id] = held[id]
+	}
+	return a.srv.SetAttributes(specbase.Values(a.served(set)))
 }
 
 // checkViewportWith is checkViewport against the sensor and the minimum

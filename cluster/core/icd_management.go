@@ -1021,7 +1021,7 @@ func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) b
 // read-only.
 func (s *ICDManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), err)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: RegisterClient,
@@ -1135,7 +1135,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	{
 		listed, err := fabricListed(ctx, st, fabric)
 		if err != nil {
-			return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusFailure, "core: ICD: list fabrics: %v", err)
+			return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusFailure, "core: ICD: list fabrics: %w", err)
 		}
 		if !listed {
 			return icddef.RegisterClientResponse{}, spec.Errorf(im.StatusUnsupportedAccess, "core: ICD registration for fabric %d, which no longer exists", fabric)
@@ -1178,7 +1178,7 @@ func (s *ICDManagement) callRegistrationHook(register bool) error {
 		return nil
 	}
 	if err := hook(register); err != nil {
-		return spec.Errorf(im.StatusFailure, "core: %v", err)
+		return spec.Errorf(im.StatusFailure, "core: %w", err)
 	}
 	return nil
 }
@@ -1246,7 +1246,7 @@ func (s *ICDManagement) persistFabric(ctx context.Context, fabric datatype.Fabri
 		}
 	}
 	if err := st.ReplaceICDRegistrations(ctx, fabric, regs); err != nil {
-		return spec.Errorf(im.StatusFailure, "core: persist ICD registrations: %v", err)
+		return spec.Errorf(im.StatusFailure, "core: persist ICD registrations: %w", err)
 	}
 	return nil
 }

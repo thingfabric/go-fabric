@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -68,7 +67,7 @@ func commissionedNode(t *testing.T, deviceCATs []uint32) (onSite, *net.UDPAddr, 
 	s.Close()
 	id := c.ControllerIdentity(bridgetest.DefaultControllerNodeID)
 	id.FabricIndex = 1
-	verifier, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
+	verifier, err := mattercert.NewVerifier(c.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +252,7 @@ func TestCASEPeerChainDoesNotVerify(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	other := bridgetest.Dial(t, addr.String(), bridgetest.Options{Passcode: testPasscode, FabricID: testFabricID, NodeID: testNodeID, Seed: 99})
-	wrongRoot, err := mattercert.NewVerifier(other.RootPublicKey(), clock.System{})
+	wrongRoot, err := mattercert.NewVerifier(other.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}

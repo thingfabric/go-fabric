@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -93,7 +94,7 @@ func assembledSurface(topo *endpoint.Topology) []assembledEndpoint {
 // counts as none). A store that fails the read returns its error: the
 // endpoint's surface is unknown, not absent.
 func (p persisted) loadSurface(ctx context.Context, storeKey string) (digest [32]byte, before *surface.Endpoint, ok bool, err error) {
-	v, found, err := p.st.GetSetting(ctx, storeKey)
+	v, found, err := p.st.GetSetting(ctx, store.Setting(storeKey))
 	if err != nil {
 		return digest, nil, false, err
 	}
@@ -132,7 +133,7 @@ func surfaceValue(ep surface.Endpoint) (string, error) {
 func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface.Endpoint) {
 	v, err := surfaceValue(ep)
 	if err == nil {
-		err = p.st.SetSetting(ctx, storeKey, v)
+		err = p.st.SetSetting(ctx, store.Setting(storeKey), v)
 	}
 	if err != nil {
 		p.logger.Warn("surface.persist", slog.String("key", storeKey), slog.Any("err", err))
@@ -145,10 +146,10 @@ func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface
 // written when none is persisted.
 func (p persisted) forgetSurface(ctx context.Context, key string) {
 	storeKey := endpointSurfaceKey + key
-	if v, found, err := p.st.GetSetting(ctx, storeKey); err != nil || !found || v == "" {
+	if v, found, err := p.st.GetSetting(ctx, store.Setting(storeKey)); err != nil || !found || v == "" {
 		return
 	}
-	if err := p.st.SetSetting(ctx, storeKey, ""); err != nil {
+	if err := p.st.SetSetting(ctx, store.Setting(storeKey), ""); err != nil {
 		p.logger.Warn("surface.persist", slog.String("key", storeKey), slog.Any("err", err))
 	}
 }
@@ -216,17 +217,28 @@ func (n *Node) announceSurface(ctx context.Context) {
 	if len(drifts) == 0 {
 		return
 	}
-	var raise []datatype.EndpointNumber
+	// The device of each changed bridged endpoint is raised — every
+	// endpoint the host grouped under its DeviceKey, the endpoint alone
+	// without one (review E17, finding 60: one entry, addressed by the key).
+	var raise []endpoint.DeviceKey
 	for i := range drifts {
-		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok && !slices.Contains(raise, id) {
-			raise = append(raise, id)
+		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok {
+			if ep := topo.FindByID(id); ep != nil && !ep.DeviceKey.IsZero() && !slices.Contains(raise, ep.DeviceKey) {
+				raise = append(raise, ep.DeviceKey)
+			}
 		}
 	}
-	versions := n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) {
-		for _, id := range raise {
-			c.IncreaseEndpointConfigurationVersion(id)
+	versions, err := n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+		for _, d := range raise {
+			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
+				n.logger.Warn("surface.configuration_version", slog.Any("err", err))
+			}
 		}
+		return nil
 	})
+	if err != nil {
+		n.logger.Warn("surface.configuration_version", slog.Any("err", err))
+	}
 	// The raised versions and the new surfaces are one write: a surface
 	// stored without its raised version would keep the next start from
 	// finding the change again, and the version served now would go back
@@ -239,7 +251,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 			n.logger.Warn("surface.persist", slog.String("key", drifts[i].storeKey), slog.Any("err", err))
 			continue
 		}
-		values[drifts[i].storeKey] = v
+		values[store.Setting(drifts[i].storeKey)] = v
 	}
 	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
 		n.logger.Warn("configuration_version.persist", slog.Any("err", err))

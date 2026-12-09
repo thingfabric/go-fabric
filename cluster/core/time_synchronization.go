@@ -5,7 +5,6 @@ package core
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sync"
 	"sync/atomic"
@@ -104,7 +103,7 @@ const matterEpochOffsetSec int64 = 946684800
 // source set — and false while the UTCTime attribute is null: while the
 // node has no time (Granularity NoTimeGranularity, as connectedhomeip
 // answers it, TimeSynchronizationCluster.cpp:255-267 at 6170af84), or
-// before the Matter epoch. It is the clock [GeneralDiagnostics.SetUTCClock]
+// before the Matter epoch. It is the clock [GeneralDiagnosticsConfig].UTCClock
 // takes, so TimeSnapshot carries a PosixTimeMs exactly when UTCTime is not
 // null.
 func (t *TimeSynchronization) UTC() (time.Time, bool) {
@@ -238,15 +237,8 @@ func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.Att
 		}
 		return nil, nil
 	}
-	return nil, timeSyncReadOnlyErr{fmt.Sprintf("core: TimeSynchronization attribute 0x%04X is read-only", attrID)}
+	return nil, spec.Errorf(im.StatusUnsupportedWrite, "core: TimeSynchronization attribute 0x%04X is read-only", attrID)
 }
-
-// timeSyncReadOnlyErr answers a write UNSUPPORTED_WRITE, as the comment
-// above promised; a plain error read as FAILURE.
-type timeSyncReadOnlyErr struct{ msg string }
-
-func (e timeSyncReadOnlyErr) Error() string                 { return e.msg }
-func (timeSyncReadOnlyErr) MatterStatusCode() im.StatusCode { return im.StatusUnsupportedWrite }
 
 // timeSyncCmdSetUTCTime is the SetUTCTime command ID (Matter §11.16.9.1).
 // Mirrors matter.js packages/model/src/standard/elements/time-synchronization.element.ts

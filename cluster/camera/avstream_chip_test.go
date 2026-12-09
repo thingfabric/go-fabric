@@ -10,8 +10,9 @@
 // (:291-314), the mock delegate MockCameraAVStreamManagementDelegate
 // (:127-282). The 57 cases of TestCameraAVStreamManagementCluster are
 // ported; the seven of TestCodegenCameraAVStreamManagementMigration
-// (:1790-1929) test chip's storage migration, which has no counterpart
-// here (the host persists), and are left out.
+// (:1790-1929) are left out: they test connectedhomeip's move of a stored
+// scalar from its earlier persistence provider to the current one, and
+// this module has one store and no earlier one to move from.
 package camera_test
 
 import (
@@ -915,7 +916,7 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			return readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams)[0].ReferenceCount
 		}, (*camera.AvStream).UpdateSnapshotStreamRefCount, false)
 	})
-	t.Run("TestReferenceCountResetOnBoot", func(t *testing.T) { // :1748-1778
+	t.Run("TestReferenceCountResetOnBoot", func(t *testing.T) { // :1748-1784
 		a, _ := newChipAvStream(t, func(cfg *camera.AvStreamConfig) {
 			cfg.AllocatedVideoStreams = []csdef.VideoStreamStruct{{
 				VideoStreamId: 1, StreamUsage: csdef.StreamUsageLiveView, VideoCodec: csdef.VideoCodecH264,

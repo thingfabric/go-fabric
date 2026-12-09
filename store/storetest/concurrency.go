@@ -35,7 +35,7 @@ func fabricsAddBesideWriter(ctx context.Context, t *testing.T, p store.Port) {
 				return
 			default:
 			}
-			if err := p.SetSetting(ctx, "writer", strconv.Itoa(i)); err == nil {
+			if err := p.SetSetting(ctx, store.Setting("writer"), strconv.Itoa(i)); err == nil {
 				writes.Add(1)
 			}
 			// A pause, so the writer does not starve the AddFabric calls

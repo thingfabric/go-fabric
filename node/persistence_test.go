@@ -111,7 +111,7 @@ func TestEndpointPersistenceForHostTopology(t *testing.T) {
 	}
 	// The keys stay the facade's (persist.go).
 	for k, want := range map[string]string{"bridged_node_label.plug:1": "Kitchen", "scenes.plug:1": "scene-table"} {
-		if v, ok, err := n2.Store().GetSetting(ctx, k); err != nil || !ok || v != want {
+		if v, ok, err := n2.Store().GetSetting(ctx, store.Setting(k)); err != nil || !ok || v != want {
 			t.Errorf("setting %s = %q (%v, %v), want %q", k, v, ok, err, want)
 		}
 	}
@@ -178,7 +178,7 @@ func TestEndpointStateOverrideRestoresAndSaves(t *testing.T) {
 	if got, _ := fake.LoadNodeLabel(ctx, endpoint.StringKey("plug:1")); got != "Office" {
 		t.Errorf("override saw label %q, want Office", got)
 	}
-	if _, ok, _ := n.Store().GetSetting(ctx, "bridged_node_label.plug:1"); ok {
+	if _, ok, _ := n.Store().GetSetting(ctx, store.Setting("bridged_node_label.plug:1")); ok {
 		t.Error("the facade's store was written beside the override")
 	}
 }

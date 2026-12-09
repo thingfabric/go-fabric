@@ -1081,5 +1081,5 @@ func commandError(err error) error {
 	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "JointFabricDatastore: %v", err)
+	return spec.Errorf(im.StatusFailure, "JointFabricDatastore: %w", err)
 }

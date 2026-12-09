@@ -47,39 +47,34 @@ type Spec struct {
 	// Two specs must never share one key. See [SourceKey] for the
 	// stability the rendering owes a paired controller.
 	StableKey SourceKey
-	// DeviceAddress names the physical device this endpoint belongs to,
-	// in the owner's own namespace. Carried through to
-	// [Endpoint.DeviceAddress], where it is what
-	// [Bridge.NotifyDeviceReachable] fans a device-level signal out
-	// over. Empty when the owner has no such notion.
-	DeviceAddress string
+	// DeviceKey names the physical device this endpoint belongs to
+	// ([DeviceKey]): the endpoints of one device share it, and a
+	// device-level operation reaches all of them. It never reaches the
+	// wire. The zero value makes the endpoint a device of its own.
+	DeviceKey DeviceKey
 	// DeviceType is the Matter Device Type ID the endpoint advertises
 	// as its primary type (e.g. 0x010A OnOffPlugInUnit).
 	DeviceType datatype.DeviceTypeID
 	// VendorName is the bridged device's manufacturer, served as its
 	// BridgedDeviceBasicInformation VendorName as stated; one beyond the
 	// attribute's constraint refuses the assembly (R2-P6-wire-2502). The
-	// vendor is the host's knowledge, never the module's.
-	// Empty serves the node's own VendorName ([Config.VendorName]).
+	// vendor is the host's knowledge, never the module's: empty serves no
+	// VendorName (W2-D5a).
 	VendorName string
 	// BridgedBasicInformation is what the host states of the bridged
 	// device's BridgedDeviceBasicInformation (the typed declaration's
 	// Initial, device.New): an attribute it sets is served with that
-	// value, ahead of the assembler's fallbacks. SerialNumber is served
-	// only when stated, and NodeLabel only when stated here or as
-	// FriendlyName or a host name (review II, R2-P5-apidev-02,
-	// F-db021da0-28, decision 143). Reachable, UniqueId and
-	// ConfigurationVersion stay the assembler's.
+	// value. VendorName, VendorID, ProductName, ProductID, ProductLabel
+	// and SerialNumber are served only when stated — the module derives
+	// none of them (review E17, finding 128, W2-D5a) — and NodeLabel only
+	// when stated here or as FriendlyName or a host name (review II,
+	// R2-P5-apidev-02, F-db021da0-28, decision 143). Reachable, UniqueId
+	// and ConfigurationVersion stay the assembler's.
 	BridgedBasicInformation bdbidef.Patch
 	// FriendlyName is the finished BridgedDeviceBasicInformation
 	// NodeLabel. The assembly caps it at the Matter 32-byte maximum but
 	// never derives it — naming is the owner's authority.
 	FriendlyName string
-	// ChannelAddress is the source's address in the owner's own
-	// namespace, carried through verbatim for diagnostics
-	// ([Endpoint.ChannelAddress]). Empty when the owner has no such
-	// notion.
-	ChannelAddress string
 	// Availability probes the source's live reachability. nil reads as
 	// permanently reachable.
 	Availability AvailabilityProbe

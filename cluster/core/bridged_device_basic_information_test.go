@@ -197,7 +197,7 @@ func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
 		// errBridgedBasicInfoUnknown is unexported; verify a wrapped error is present.
-		if unwrapped := errors.Unwrap(err); unwrapped == nil {
+		if se, ok := errors.AsType[*spec.StatusError](err); !ok || len(se.Unwrap()) == 0 {
 			t.Errorf("MatterWrite(0x%04X): expected wrapped sentinel, Unwrap returned nil", attrID)
 		}
 	}
@@ -509,10 +509,13 @@ func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 }
 
 // TestBridgedBasicInfo_MatterRead_ConfigurationVersion verifies that reading
-// attribute 0x0018 (ConfigurationVersion) returns uint32(1).
+// attribute 0x0018 (ConfigurationVersion) returns the enabling value 1.
 func TestBridgedBasicInfo_MatterRead_ConfigurationVersion(t *testing.T) {
 	t.Parallel()
-	b := newMinimalBridged(t)
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true, ConfigurationVersion: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
 	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018)
 	if !ok {
 		t.Fatal("MatterRead(0x0018 ConfigurationVersion): ok=false")

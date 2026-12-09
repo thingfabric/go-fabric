@@ -35,7 +35,7 @@ func TestHostName(t *testing.T) {
 	if got := f.NodeLabel(); len(got) != labelMaxBytes {
 		t.Errorf("host name not capped: %d bytes", len(got))
 	}
-	f.endpointState().clearHostName()
+	f.bridgedInfo().ClearHostName()
 	if f.NodeLabel() != "" {
 		t.Errorf("cleared host name still served: %q", f.NodeLabel())
 	}

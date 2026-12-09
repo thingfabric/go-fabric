@@ -290,7 +290,7 @@ type switchStore struct {
 	fail bool
 }
 
-func (f *switchStore) SetSetting(ctx context.Context, key, value string) error {
+func (f *switchStore) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	f.fmu.Lock()
 	fail := f.fail
 	f.fmu.Unlock()

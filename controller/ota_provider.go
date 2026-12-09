@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
 	"thingfabric.dev/go-fabric/datatype"
@@ -237,14 +238,8 @@ func fieldsAs[T any](fields any) (T, error) {
 		return f, nil
 	}
 	var zero T
-	return zero, invalidCommand(fmt.Sprintf("controller: command fields %T", fields))
+	return zero, spec.Errorf(im.StatusInvalidCommand, "controller: command fields %T", fields)
 }
-
-type invalidCommand string
-
-func (e invalidCommand) Error() string { return string(e) }
-
-func (invalidCommand) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // ownNodeKey is the settings key the own node of releases before phase 37
 // was kept under: its passcode, discriminator, salt and node id.
@@ -258,7 +253,7 @@ const ownNodeKey = "controller.ownnode"
 // (softwareupdate/announcements.go announceDefaultProvider, which writes
 // our record unless the node holds the same one).
 func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *slog.Logger) error {
-	v, ok, err := st.GetSetting(ctx, ownNodeKey)
+	v, ok, err := st.GetSetting(ctx, store.Setting(ownNodeKey))
 	if err != nil || !ok {
 		return err
 	}
@@ -279,7 +274,7 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 			}
 		}
 	}
-	if err := st.DeleteSettings(ctx, ownNodeKey); err != nil {
+	if err := st.DeleteSettings(ctx, store.Setting(ownNodeKey)); err != nil {
 		return err
 	}
 	// The record held the own node's passcode, discriminator and salt in

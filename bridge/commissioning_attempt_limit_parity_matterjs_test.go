@@ -57,13 +57,13 @@ type attemptRig struct {
 func newAttemptRig(t *testing.T, b *Bridge) *attemptRig {
 	t.Helper()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 900,
+		LocationCapability: core.RegulatoryIndoor, FailSafeExpiryLengthSeconds: 900,
 	})
-	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: gc.FailSafeArmed})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &attemptRig{b: b, gc: gc, fs: gcRole.Control(), w: NewCommissioningWindow(CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()}), ac: ac, m: &recordingMetrics{}}
+	r := &attemptRig{b: b, gc: gc, fs: gcRole.Control(), w: MustCommissioningWindowForTest(CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()}), ac: ac, m: &recordingMetrics{}}
 	b.AttachMetrics(r.m)
 	mustAttachRoot(t, b, []contract.ClusterServer{gc})
 	if err := b.AttachCommissioningWindow(r.w); err != nil {

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // Endpoint-number reservation per stable key (brief CK §2).
@@ -55,7 +56,7 @@ func reservationTree(spec EndpointSpec) []string {
 
 // reservedTree returns the tree a reservation of key holds, nil for none.
 func (p persisted) reservedTree(ctx context.Context, key string) ([]string, error) {
-	v, ok, err := p.st.GetSetting(ctx, endpointReservedKeyRoot+key)
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(endpointReservedKeyRoot+key))
 	if err != nil || !ok || v == "" {
 		return nil, err
 	}
@@ -77,7 +78,7 @@ func (p persisted) reserve(ctx context.Context, tree []string) error {
 	}
 	var errs []error
 	for _, k := range tree {
-		errs = append(errs, p.st.SetSetting(ctx, endpointReservedKeyRoot+k, string(v)))
+		errs = append(errs, p.st.SetSetting(ctx, store.Setting(endpointReservedKeyRoot+k), string(v)))
 	}
 	return errors.Join(errs...)
 }
@@ -88,7 +89,7 @@ func (p persisted) reserveUnder(ctx context.Context, key string, tree []string) 
 	if err != nil {
 		return err
 	}
-	return p.st.SetSetting(ctx, endpointReservedKeyRoot+key, string(v))
+	return p.st.SetSetting(ctx, store.Setting(endpointReservedKeyRoot+key), string(v))
 }
 
 // release drops the reservation key holds, under every key of its tree.
@@ -111,7 +112,7 @@ func (p persisted) release(ctx context.Context, key string) error {
 	// runs for a returning key (Batch's opRelease), where matter.js has no
 	// counterpart row: the row is this module's own construct
 	// (notes/parity/by_design.md BD-Matter-EndpointReservation-InSettings).
-	return p.st.DeleteSettings(ctx, keys...)
+	return p.st.DeleteSettings(ctx, settingKeys(keys)...)
 }
 
 // reservationOp is one change a [Batch] makes to the reservations, applied
@@ -348,7 +349,7 @@ func (f *pendingForget) UnmarshalJSON(b []byte) error {
 
 // pendingForgets returns the forgets in progress.
 func (p persisted) pendingForgets(ctx context.Context) ([]pendingForget, error) {
-	v, ok, err := p.st.GetSetting(ctx, forgetPendingKey)
+	v, ok, err := p.st.GetSetting(ctx, store.Setting(forgetPendingKey))
 	if err != nil {
 		return nil, fmt.Errorf("node: load %s: %w", forgetPendingKey, err)
 	}
@@ -401,7 +402,7 @@ func (a *Aggregator) storeForgets(ctx context.Context, pending []pendingForget) 
 		}
 		v = string(b)
 	}
-	return a.n.persisted.st.SetSetting(ctx, forgetPendingKey, v)
+	return a.n.persisted.st.SetSetting(ctx, store.Setting(forgetPendingKey), v)
 }
 
 // markForget records f as a forget in progress (on) or done (off), a
@@ -425,18 +426,18 @@ func (a *Aggregator) markForget(ctx context.Context, f pendingForget, on bool) e
 // removeRecords deletes the endpoint store's records of scope ("" is
 // every scope) whose key is one of keys.
 func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []string) error {
-	store := a.n.store.Endpoints
-	if store == nil {
+	eps := a.n.store.Endpoints
+	if eps == nil {
 		return nil
 	}
-	recs, err := store.ListEndpoints(ctx, scope)
+	recs, err := eps.ListEndpoints(ctx, scope)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, rec := range recs {
 		if rec.Key != nil && slices.Contains(keys, rec.Key.String()) {
-			errs = append(errs, store.RemoveEndpoint(ctx, rec.Key))
+			errs = append(errs, eps.RemoveEndpoint(ctx, rec.Key))
 		}
 	}
 	return errors.Join(errs...)
@@ -445,11 +446,11 @@ func (a *Aggregator) removeRecords(ctx context.Context, scope string, keys []str
 // eraseScope frees every number stored for a retired scope: the
 // reservations of its stored identities, then the identities themselves.
 func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
-	store := a.n.store.Endpoints
-	if store == nil {
+	eps := a.n.store.Endpoints
+	if eps == nil {
 		return nil
 	}
-	recs, err := store.ListEndpoints(ctx, scope)
+	recs, err := eps.ListEndpoints(ctx, scope)
 	if err != nil {
 		return fmt.Errorf("node: retire %s: %w", scope, err)
 	}
@@ -461,7 +462,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 		if err := a.n.persisted.release(ctx, rec.Key.String()); err != nil {
 			errs = append(errs, err)
 		}
-		errs = append(errs, store.RemoveEndpoint(ctx, rec.Key))
+		errs = append(errs, eps.RemoveEndpoint(ctx, rec.Key))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("node: retire %s: %w", scope, err)
@@ -551,11 +552,11 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 // a concurrent Forget erased in between may still be listed, and its
 // Forget is then a no-op.
 func (p *Partition) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
-	store := p.a.n.store.Endpoints
-	if store == nil {
+	eps := p.a.n.store.Endpoints
+	if eps == nil {
 		return nil, nil
 	}
-	recs, err := store.ListEndpoints(ctx, p.scope)
+	recs, err := eps.ListEndpoints(ctx, p.scope)
 	if err != nil {
 		return nil, fmt.Errorf("node: retained endpoints of %s: %w", p.scope, err)
 	}

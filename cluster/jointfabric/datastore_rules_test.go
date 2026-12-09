@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
@@ -405,20 +406,20 @@ type memStore struct {
 	m  map[string]string
 }
 
-func (m *memStore) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
+func (m *memStore) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	value, ok = m.m[key]
+	value, ok = m.m[key.Name()]
 	return value, ok, nil
 }
 
-func (m *memStore) SetSetting(_ context.Context, key, value string) error {
+func (m *memStore) SetSetting(_ context.Context, key store.SettingKey, value string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.m == nil {
 		m.m = map[string]string{}
 	}
-	m.m[key] = value
+	m.m[key.Name()] = value
 	return nil
 }
 
@@ -473,7 +474,7 @@ func TestDatastoreAttributes(t *testing.T) {
 // failingStore refuses every save.
 type failingStore struct{ memStore }
 
-func (*failingStore) SetSetting(context.Context, string, string) error {
+func (*failingStore) SetSetting(context.Context, store.SettingKey, string) error {
 	return errors.New("store: disk full")
 }
 

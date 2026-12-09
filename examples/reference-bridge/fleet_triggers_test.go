@@ -5,7 +5,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/boolcfg"
+	"thingfabric.dev/go-fabric/endpoint"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -15,20 +19,38 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestBoolCfgTestEventTriggers replays CHIP's all-clusters handler
-// (boolcfg-stub.cpp:27-49) through the daemon's dispatch: SensorTrigger
-// raises the enabled alarms, SensorUntrigger clears them, the endpoint
-// bits are ignored.
+// TestBoolCfgTestEventTriggers: the contact sensor's
+// BooleanStateConfiguration server carries out its own triggers (the
+// module's boolcfg.Server, a contract.TestEventTriggerHandler the node
+// collects): SensorTrigger raises the enabled alarms, SensorUntrigger
+// clears them, the endpoint bits are ignored; the fleet's host handler no
+// longer takes them.
 func TestBoolCfgTestEventTriggers(t *testing.T) {
-	f, _ := startFleetBridge(t)
+	f, b := startFleetBridge(t)
 	ctx := context.Background()
-	if err := f.testEventTrigger(ctx, triggerBoolCfgSensorTrigger|0x0000_0014_0000_0000); err != nil {
+	if err := f.testEventTrigger(ctx, boolcfg.TriggerSensorTrigger); !errors.Is(err, contract.ErrUnknownTestEventTrigger) {
+		t.Fatalf("the fleet took SensorTrigger: %v", err)
+	}
+	// The node finds the server where its dispatcher looks: among the
+	// topology's cluster servers, not behind a wrapper.
+	var srv contract.TestEventTriggerHandler
+	for _, ep := range b.Topology().Endpoints {
+		for _, s := range endpoint.ClusterServers(ep) {
+			if s == f.contact.config.Underlying() {
+				srv, _ = s.(contract.TestEventTriggerHandler)
+			}
+		}
+	}
+	if srv == nil {
+		t.Fatalf("the topology serves the contact sensor's %T as no test event trigger handler", f.contact.config.Underlying())
+	}
+	if err := srv.HandleTestEventTrigger(ctx, boolcfg.TriggerSensorTrigger|0x0000_0014_0000_0000); err != nil {
 		t.Fatalf("SensorTrigger: %v", err)
 	}
 	if got := f.contact.config.Get().AlarmsActive; got != booleanstateconfiguration.AlarmModeVisual {
 		t.Fatalf("AlarmsActive after SensorTrigger = %v, want visual", got)
 	}
-	if err := f.testEventTrigger(ctx, triggerBoolCfgSensorUntrigger); err != nil {
+	if err := srv.HandleTestEventTrigger(ctx, boolcfg.TriggerSensorUntrigger); err != nil {
 		t.Fatalf("SensorUntrigger: %v", err)
 	}
 	if got := f.contact.config.Get().AlarmsActive; got != 0 {

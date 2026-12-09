@@ -63,14 +63,14 @@ type failingSettings struct {
 
 var errSettingRefused = errors.New("setting refused")
 
-func (s *failingSettings) SetSetting(ctx context.Context, key, value string) error {
+func (s *failingSettings) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	if s.fail.Load() {
 		return errSettingRefused
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s *failingSettings) SetSettings(ctx context.Context, values map[string]string) error {
+func (s *failingSettings) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	if s.fail.Load() {
 		return errSettingRefused
 	}

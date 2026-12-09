@@ -11,6 +11,7 @@ package commissioner
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -27,7 +28,7 @@ import (
 // returns it.
 func storeLegacyNOC(t *testing.T, mem *ca.MemoryStore) []byte {
 	t.Helper()
-	st, ok, err := mem.Load()
+	st, ok, err := mem.Load(context.Background())
 	if err != nil || !ok || st.RootKeyPair == nil {
 		t.Fatalf("CA record: %v (%v)", err, ok)
 	}
@@ -35,7 +36,7 @@ func storeLegacyNOC(t *testing.T, mem *ca.MemoryStore) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, ok, err := mem.LoadFabric()
+	rec, ok, err := mem.LoadFabric(context.Background())
 	if err != nil || !ok {
 		t.Fatalf("fabric record: %v (%v)", err, ok)
 	}
@@ -60,7 +61,7 @@ func storeLegacyNOC(t *testing.T, mem *ca.MemoryStore) []byte {
 		t.Fatal(err)
 	}
 	rec.NOC = legacy
-	if err := mem.SaveFabric(rec); err != nil {
+	if err := mem.SaveFabric(context.Background(), rec); err != nil {
 		t.Fatal(err)
 	}
 	return legacy
@@ -86,7 +87,7 @@ func assertCanonicalNOC(t *testing.T, authority *ca.CA, mem *ca.MemoryStore, f *
 	if _, err := authority.Verifier().Verify(f.Identity.NOC, authority.ICACCert()); err != nil {
 		t.Fatalf("verify: %v", err)
 	}
-	if rec, _, _ := mem.LoadFabric(); !bytes.Equal(rec.NOC, f.Identity.NOC) {
+	if rec, _, _ := mem.LoadFabric(context.Background()); !bytes.Equal(rec.NOC, f.Identity.NOC) {
 		t.Fatal("the new NOC was not saved")
 	}
 }
@@ -96,7 +97,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 	setup := func(t *testing.T, signer *opSigner) (*ca.CA, *ca.MemoryStore, FabricConfig, []byte) {
 		t.Helper()
 		mem := &ca.MemoryStore{}
-		authority, err := ca.New(ca.Config{Store: mem})
+		authority, err := ca.New(context.Background(), ca.Config{Store: mem})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,7 +105,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 		if signer != nil {
 			cfg.OperationalSigner = signer
 		}
-		if _, err := NewFabric(authority, cfg); err != nil {
+		if _, err := NewFabric(context.Background(), authority, cfg); err != nil {
 			t.Fatal(err)
 		}
 		legacy := storeLegacyNOC(t, mem)
@@ -126,7 +127,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 	t.Run("rotated: the controller's own NOC", func(t *testing.T) {
 		t.Parallel()
 		authority, mem, cfg, legacy := setup(t, nil)
-		f, err := NewFabricAuthority(authority, nil).DefaultFabric(cfg, true)
+		f, err := NewFabricAuthority(authority, nil).DefaultFabric(context.Background(), cfg, true)
 		if err != nil {
 			t.Fatalf("DefaultFabric: %v", err)
 		}
@@ -135,7 +136,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 	t.Run("not rotated: re-issued for the same key", func(t *testing.T) {
 		t.Parallel()
 		authority, mem, cfg, legacy := setup(t, nil)
-		f, err := NewFabricAuthority(authority, nil).DefaultFabric(cfg, false)
+		f, err := NewFabricAuthority(authority, nil).DefaultFabric(context.Background(), cfg, false)
 		if err != nil {
 			t.Fatalf("DefaultFabric: %v", err)
 		}
@@ -148,7 +149,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 		t.Parallel()
 		s := newOpSigner(t)
 		authority, mem, cfg, legacy := setup(t, s)
-		f, err := NewFabricAuthority(authority, nil).DefaultFabric(cfg, true)
+		f, err := NewFabricAuthority(authority, nil).DefaultFabric(context.Background(), cfg, true)
 		if err != nil {
 			t.Fatalf("DefaultFabric: %v", err)
 		}
@@ -157,11 +158,11 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 		if f.Identity.Signer != s || f.key != nil {
 			t.Fatal("the identity is not the signer's")
 		}
-		if rec, _, _ := mem.LoadFabric(); rec.KeyRef != "kms:op" || len(rec.KeyPair.PrivateKey) != 0 {
+		if rec, _, _ := mem.LoadFabric(context.Background()); rec.KeyRef != "kms:op" || len(rec.KeyPair.PrivateKey) != 0 {
 			t.Fatalf("record %+v", rec)
 		}
 		// A canonical NOC is kept as it is.
-		again, err := NewFabricAuthority(authority, nil).DefaultFabric(cfg, true)
+		again, err := NewFabricAuthority(authority, nil).DefaultFabric(context.Background(), cfg, true)
 		if err != nil || !bytes.Equal(again.Identity.NOC, f.Identity.NOC) {
 			t.Fatalf("a canonical NOC was re-issued: %v", err)
 		}

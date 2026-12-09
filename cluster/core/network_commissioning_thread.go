@@ -327,7 +327,7 @@ var errThreadInterfaceEnabled = errors.New("core: the border router's Thread int
 func (n *ThreadNetworkCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := threadNetcommInst.ValidateWrite(attrID, value, nil)
-		return nil, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return nil, refusedWrite(fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), err)
 	}
 	v, ok := value.(bool)
 	if !ok {

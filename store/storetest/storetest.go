@@ -69,6 +69,7 @@ var cases = []testCase{
 	{"fabrics/commit", fabricsCommit},
 	{"fabrics/rollback-pending-add", fabricsRollbackPendingAdd},
 	{"fabrics/update-rollback", fabricsUpdateRollback},
+	{"fabrics/update-rollback-empty-key", fabricsUpdateRollbackEmptyKey},
 	{"fabrics/update-commit", fabricsUpdateCommit},
 	{"fabrics/update-writes-what-it-changes", fabricsUpdateWritesWhatItChanges},
 	{"fabrics/update-twice", fabricsUpdateTwice},
@@ -94,6 +95,8 @@ var cases = []testCase{
 	{"server-subscriptions/save-order", serverSubscriptionsSaveOrder},
 	{"settings", settingsCase},
 	{"settings/set-settings", setSettingsCase},
+	{"settings/create", settingsCreateCase},
+	{"settings/kinds", settingsKindsCase},
 	{"settings/delete", settingsDeleteCase},
 	{"settings/delete-prefix", settingsDeletePrefixCase},
 	{"ota", otaCase},
@@ -141,7 +144,7 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.SaveServerSubscription(ctx, 9, idx, 1, []byte{1}))
 	must(t, p.SaveThermostatPresets(ctx, "erase.t", []byte{0x15, 0x18}, []byte{0xAA}))
 	must(t, p.SaveDoorLockAuth(ctx, "erase.lock", store.DoorLockAuth{Users: []store.DoorLockUser{{UserIndex: 1, UserName: "a", UserStatus: 1}}}))
-	must(t, p.SetSetting(ctx, "erase.key", "v"))
+	must(t, p.SetSetting(ctx, store.Setting("erase.key"), "v"))
 	must(t, p.SetMetadataCounter(ctx, "erase.counter", 7))
 
 	must(t, p.Erase(ctx))
@@ -161,7 +164,7 @@ func wantNodeTablesErased(ctx context.Context, t *testing.T, p store.Port, resum
 	fabrics, err := p.ListFabrics(ctx)
 	must(t, err)
 	wantEqual(t, "fabrics after erase", len(fabrics), 0)
-	if _, ok, err := p.GetSetting(ctx, "erase.key"); err != nil || ok {
+	if _, ok, err := p.GetSetting(ctx, store.Setting("erase.key")); err != nil || ok {
 		t.Fatalf("setting after erase: ok=%v err=%v", ok, err)
 	}
 	if _, ok, err := p.GetMetadataCounter(ctx, "erase.counter"); err != nil || ok {
@@ -773,6 +776,73 @@ func settingsCase(ctx context.Context, t *testing.T, p store.Port) {
 	}
 }
 
+// settingsCreateCase is CreateSetting: a nil key is an error, not a
+// panic; the first create writes and says so, a later one returns the stored value and writes nothing, and of
+// creates that race on one key exactly one writes and every one returns
+// its value.
+func settingsCreateCase(ctx context.Context, t *testing.T, p store.Port) {
+	if _, _, err := p.CreateSetting(ctx, nil, "v"); err == nil {
+		t.Fatal("CreateSetting with a nil key: no error")
+	}
+	key := store.Setting("create.a")
+	if v, created, err := p.CreateSetting(ctx, key, "first"); err != nil || !created || v != "first" {
+		t.Fatalf("CreateSetting of an absent key = %q, %v, %v; want first, true", v, created, err)
+	}
+	if v, created, err := p.CreateSetting(ctx, key, "second"); err != nil || created || v != "first" {
+		t.Fatalf("CreateSetting of a held key = %q, %v, %v; want first, false", v, created, err)
+	}
+	if v, ok, err := p.GetSetting(ctx, key); err != nil || !ok || v != "first" {
+		t.Fatalf("GetSetting after two creates = %q, %v, %v; want first", v, ok, err)
+	}
+	race := store.Setting("create.race")
+	const n = 8
+	var (
+		wg      sync.WaitGroup
+		mu      sync.Mutex
+		created int
+		seen    = map[string]bool{}
+	)
+	for i := range n {
+		wg.Go(func() {
+			v, c, err := p.CreateSetting(ctx, race, strconv.Itoa(i))
+			if err != nil {
+				t.Errorf("CreateSetting %d: %v", i, err)
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if c {
+				created++
+			}
+			seen[v] = true
+		})
+	}
+	wg.Wait()
+	if created != 1 || len(seen) != 1 {
+		t.Fatalf("%d racing creates: %d wrote, %d values returned; want one and one", n, created, len(seen))
+	}
+}
+
+// settingsKindsCase: a key's kind is its declaration's — a store without
+// a sealer keeps a SecretSetting's value as it is, under its name, so a
+// Setting of the same name reads it — and one name given as both kinds in
+// one SetSettings is ErrSettingKind with nothing written.
+func settingsKindsCase(ctx context.Context, t *testing.T, p store.Port) {
+	must(t, p.SetSetting(ctx, store.SecretSetting("kind.secret"), "s"))
+	if v, ok, err := p.GetSetting(ctx, store.SecretSetting("kind.secret")); err != nil || !ok || v != "s" {
+		t.Fatalf("GetSetting of a SecretSetting = %q, %v, %v; want s", v, ok, err)
+	}
+	err := p.SetSettings(ctx, map[store.SettingKey]string{store.Setting("kind.both"): "a", store.SecretSetting("kind.both"): "b", store.Setting("kind.other"): "c"})
+	if !errors.Is(err, store.ErrSettingKind) {
+		t.Fatalf("SetSettings with one name as both kinds = %v; want ErrSettingKind", err)
+	}
+	for _, k := range []string{"kind.both", "kind.other"} {
+		if _, ok, err := p.GetSetting(ctx, store.Setting(k)); err != nil || ok {
+			t.Fatalf("%s after the refused SetSettings: ok=%v err=%v; want absent", k, ok, err)
+		}
+	}
+}
+
 // setSettingsCase is the atomic multi-key write: every key lands, an
 // existing key is overwritten, an empty value is a value, an empty or nil
 // map writes nothing, and the map stays the caller's. That a failing write
@@ -780,19 +850,19 @@ func settingsCase(ctx context.Context, t *testing.T, p store.Port) {
 // implementation's own test can arrange (store: TestSetSettingsAllOrNothing).
 func setSettingsCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.SetSettings(ctx, nil))
-	must(t, p.SetSettings(ctx, map[string]string{}))
+	must(t, p.SetSettings(ctx, map[store.SettingKey]string{}))
 	for _, k := range []string{"multi.a", "multi.b", "multi.c"} {
-		if _, ok, err := p.GetSetting(ctx, k); err != nil || ok {
+		if _, ok, err := p.GetSetting(ctx, store.Setting(k)); err != nil || ok {
 			t.Fatalf("an empty SetSettings wrote %q: ok=%v err=%v", k, ok, err)
 		}
 	}
-	must(t, p.SetSetting(ctx, "multi.a", "old"))
-	values := map[string]string{"multi.a": "1", "multi.b": "", "multi.c": "3"}
+	must(t, p.SetSetting(ctx, store.Setting("multi.a"), "old"))
+	values := map[store.SettingKey]string{store.Setting("multi.a"): "1", store.Setting("multi.b"): "", store.Setting("multi.c"): "3"}
 	must(t, p.SetSettings(ctx, values))
-	values["multi.a"] = "mutated"
-	delete(values, "multi.c")
+	values[store.Setting("multi.a")] = "mutated"
+	delete(values, store.Setting("multi.c"))
 	for k, want := range map[string]string{"multi.a": "1", "multi.b": "", "multi.c": "3"} {
-		if v, ok, err := p.GetSetting(ctx, k); err != nil || !ok || v != want {
+		if v, ok, err := p.GetSetting(ctx, store.Setting(k)); err != nil || !ok || v != want {
 			t.Errorf("GetSetting(%q) after SetSettings = %q, %v, %v; want %q", k, v, ok, err, want)
 		}
 	}
@@ -1054,7 +1124,7 @@ func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 	}
 	must(t, p.SaveThermostatPresets(ctx, "t", []byte{1}, nil))
 	must(t, p.SaveDoorLockAuth(ctx, "lock", store.DoorLockAuth{Users: []store.DoorLockUser{{UserIndex: 1, CreatorFabricIndex: one}}}))
-	must(t, p.SetSetting(ctx, "k", "v"))
+	must(t, p.SetSetting(ctx, store.Setting("k"), "v"))
 
 	must(t, p.RemoveFabric(ctx, one))
 
@@ -1075,7 +1145,7 @@ func fabricCascade(ctx context.Context, t *testing.T, p store.Port) {
 	if auth, saved, _ := p.LoadDoorLockAuth(ctx, "lock"); !saved || len(auth.Users) != 1 {
 		t.Error("RemoveFabric removed the door-lock records")
 	}
-	if _, ok, _ := p.GetSetting(ctx, "k"); !ok {
+	if _, ok, _ := p.GetSetting(ctx, store.Setting("k")); !ok {
 		t.Error("RemoveFabric removed a setting")
 	}
 }
@@ -1218,11 +1288,11 @@ func concurrentCase(ctx context.Context, t *testing.T, p store.Port) {
 			defer wg.Done()
 			for j := range 10 {
 				key := fmt.Sprintf("k%d", i)
-				if err := p.SetSetting(ctx, key, strconv.Itoa(j)); err != nil {
+				if err := p.SetSetting(ctx, store.Setting(key), strconv.Itoa(j)); err != nil {
 					errs <- err
 					return
 				}
-				if _, _, err := p.GetSetting(ctx, key); err != nil {
+				if _, _, err := p.GetSetting(ctx, store.Setting(key)); err != nil {
 					errs <- err
 					return
 				}
@@ -1307,17 +1377,16 @@ func constraintsCase(ctx context.Context, t *testing.T, p store.Port) {
 }
 
 // keyLengthsCase: both backends refuse on write a key a read would refuse —
-// an IPK that is not 16 bytes, an empty private key, an epoch key that is
-// not 16 bytes, a resumption secret that is not 32 bytes — and store an
-// empty EpochKey1 / EpochKey2 as absent (nil, its start 0).
+// an IPK that is not 16 bytes, an epoch key that is not 16 bytes, a
+// resumption secret that is not 32 bytes — and store an empty EpochKey1 /
+// EpochKey2 as absent (nil, its start 0). An empty private key is stored
+// and read back empty: a host's operational keystore keeps the key.
 func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	f := addFabric(ctx, t, p, 1)
 	ipk, key := bytes.Repeat([]byte{4}, 16), bytes.Repeat([]byte{3}, 32)
 	for name, rec := range map[string]store.IdentityRecord{
-		"a 15-byte IPK":  {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: ipk[:15]},
-		"a 17-byte IPK":  {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: append(bytes.Clone(ipk), 0)},
-		"an empty key":   {FabricIndex: f, NOC: []byte{1}, PrivateKey: []byte{}, IPK: ipk},
-		"no private key": {FabricIndex: f, NOC: []byte{1}, IPK: ipk},
+		"a 15-byte IPK": {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: ipk[:15]},
+		"a 17-byte IPK": {FabricIndex: f, NOC: []byte{1}, PrivateKey: key, IPK: append(bytes.Clone(ipk), 0)},
 	} {
 		if err := p.UpsertIdentity(ctx, rec); err == nil {
 			t.Errorf("UpsertIdentity with %s succeeded", name)
@@ -1326,6 +1395,16 @@ func keyLengthsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if _, err := p.GetIdentity(ctx, f); !errors.Is(err, store.ErrIdentityNotFound) {
 		t.Errorf("a refused identity was stored: %v", err)
 	}
+	for name, k := range map[string][]byte{"an empty key": {}, "no private key": nil} {
+		if err := p.UpsertIdentity(ctx, store.IdentityRecord{FabricIndex: f, NOC: []byte{1}, PrivateKey: k, IPK: ipk}); err != nil {
+			t.Fatalf("UpsertIdentity with %s: %v", name, err)
+		}
+		if got, err := p.GetIdentity(ctx, f); err != nil || len(got.PrivateKey) != 0 {
+			t.Errorf("GetIdentity after %s = %x, %v; want an empty key", name, got.PrivateKey, err)
+		}
+	}
+	must(t, p.RemoveFabric(ctx, f))
+	f = addFabric(ctx, t, p, 1)
 	good := keySet(f, 1)
 	for name, ks := range map[string]store.GroupKeySet{
 		"a 15-byte EpochKey0": func() store.GroupKeySet { k := good; k.EpochKey0 = k.EpochKey0[:15]; return k }(),

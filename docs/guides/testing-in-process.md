@@ -154,7 +154,11 @@ before its nodes load, on every start (`AddController` only:
 `controller.Config` carries the registry's node template alone, `Node`;
 a test on that configuration registers on `Controller.Registry()`);
 `ControllerOptions.Attestation` sets the commissioner's trust store and
-`NoAttestationStore` commissions without one. The registry itself is not
+`NoAttestationStore` commissions with `attestation.Unchecked()`, the
+store that checks no chain and gives every attestation the
+`DclServiceUnavailable` warning (nil `Attestation` is
+`attestation.TestStore()`: neither the commissioner nor `controller.New`
+takes a nil store). The registry itself is not
 started: a test that wants `AutoStart` calls `Registry().Start`.
 
 A client node's `PingAddress(ctx, addr)` sends one empty read to one

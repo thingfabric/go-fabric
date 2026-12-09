@@ -150,8 +150,8 @@ func newHealablePlug(t *testing.T, key string) *healablePlug {
 	}
 	p := &healablePlug{srv: []contract.ClusterServer{srv, healableSingleton{}}}
 	p.spec = endpoint.Spec{
-		StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
-		FriendlyName: key, ChannelAddress: key + ":1", Source: p,
+		StableKey: endpoint.StringKey(key), DeviceType: device.OnOffPlugInUnitID,
+		FriendlyName: key, Source: p,
 	}
 	return p
 }

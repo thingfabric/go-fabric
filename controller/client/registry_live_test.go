@@ -120,11 +120,11 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	}()
 	conn := &fakeMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, discardLog())
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lr.fabric, err = commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: liveFabricID, RootNodeID: liveController, VendorID: 0xFFF1, Label: "live"})
+	lr.fabric, err = commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: liveFabricID, RootNodeID: liveController, VendorID: 0xFFF1, Label: "live"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 
 func (lr *liveRegistry) registry(t *testing.T) *client.Registry {
 	t.Helper()
-	r, err := client.NewRegistry(client.RegistryConfig{
+	r, err := client.NewRegistry(context.Background(), client.RegistryConfig{
 		Store: lr.store, Commissioner: lr.com, Peers: lr.set, Exchanges: lr.mgr, Fabrics: []*commissioner.Fabric{lr.fabric},
 		Subscriptions: lr.subs, AutoStart: true, Logger: discardLog(), Clock: lr.clock,
 		Node: client.Config{Logger: discardLog(), Rand: func() float64 { return 0 }},
@@ -307,7 +307,7 @@ func TestLiveRegistry(t *testing.T) {
 	if !n.Seeded() || !slices.Equal(ids(r.Commissioned()), []string{"peer1"}) {
 		t.Fatal("not seeded, or not the commissioned node")
 	}
-	if got, _ := lr.store.NodeIDs(); !slices.Equal(got, []string{"peer1"}) {
+	if got, _ := lr.store.NodeIDs(context.Background()); !slices.Equal(got, []string{"peer1"}) {
 		t.Fatalf("stored %v", got)
 	}
 	t.Logf("record: fabric index on peer %d, addresses %v", rec.FabricIndexOnPeer, rec.Addresses)
@@ -397,7 +397,7 @@ func TestLiveRegistry(t *testing.T) {
 	if len(r2.Commissioned()) != 0 || r2.Size() != 0 || lr.set.Get(addr) != nil {
 		t.Fatal("the node or its peer outlived the decommission")
 	}
-	if got, _ := lr.store.NodeIDs(); len(got) != 0 {
+	if got, _ := lr.store.NodeIDs(context.Background()); len(got) != 0 {
 		t.Fatalf("stored %v", got)
 	}
 
@@ -443,8 +443,7 @@ type plug struct{ srv *onoff.Server }
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
+		StableKey: endpoint.StringKey("plug:1"), DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 

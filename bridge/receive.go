@@ -16,7 +16,6 @@ import (
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -785,7 +784,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		return err
 	}
 
-	dispatcher := b.Dispatcher()
+	dispatcher := b.requestDispatcher()
 	if dispatcher == nil {
 		b.logger.Debug("matter.rx.im.no_dispatcher",
 			slog.String("src", srcString(src)),
@@ -912,103 +911,34 @@ func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID dat
 	return isTime && !b.clk().Now().After(deadline)
 }
 
-// NotifyDeviceReachable fires the §9.13.6 BridgedDeviceBasicInformation
-// ReachableChanged event for every bridged endpoint backed by the given
-// physical device (scope + deviceAddress) when its availability flips.
-// Both coordinates are the owner's own — see [endpoint.Snapshot.Scope]
-// and [endpoint.Spec.DeviceAddress] — so one device's several endpoints
-// are addressed together without this package knowing what a device is.
-//
-// The attribute itself self-heals — cluster servers are reconstructed
-// per dispatch and read dev.Available() live (see endpoint/materialize.go)
-// — but a Read alone does not push the change to an active subscription.
-// This method supplies the event half: the daemon subscribes to the
-// central's device-availability lifecycle signal and calls in here so
-// subscribed commissioners (Apple Home, Google Home) learn about a CCU
-// device dropping offline without polling.
-//
-// Mirrors matter.js BridgedDeviceBasicInformationServer, where mutating
-// `reachable` triggers `events.reachableChanged.emit({ reachableNewValue })`.
-// We route the same event through the bridge's MatterEmitEvent pipeline,
-// addressed to each matching bridged endpoint.
-func (b *Bridge) NotifyDeviceReachable(scope, deviceAddress string, reachable bool) {
-	if b == nil {
-		return
-	}
-	topo := b.Topology()
-	if topo == nil {
-		return
-	}
-	for _, ep := range topo.Bridged() {
-		if ep == nil {
-			continue
-		}
-		if ep.Scope != scope || ep.DeviceAddress != deviceAddress {
-			continue
-		}
-		b.notifyReachable(ep, reachable)
-	}
-}
-
-// NotifyEndpointReachable is [Bridge.NotifyDeviceReachable] for the one
-// bridged endpoint with id endpointID: the ReachableChanged event, the
-// DataVersion bump and the Reachable attribute marked dirty — what
-// device.Device.SetReachable reaches through the node. It reports false
-// when no bridged endpoint has the id. Mirrors matter.js
-// BridgedDeviceBasicInformationServer, which reacts to a change of its
-// Reachable with the event (BridgedDeviceBasicInformationServer.ts:37
-// reactTo, #emitReachableChange at :100-102).
-func (b *Bridge) NotifyEndpointReachable(endpointID datatype.EndpointNumber, reachable bool) bool {
-	if b == nil {
-		return false
-	}
-	topo := b.Topology()
-	if topo == nil {
-		return false
-	}
-	for _, ep := range topo.Bridged() {
-		if ep != nil && ep.ID == endpointID {
-			b.notifyReachable(ep, reachable)
-			return true
-		}
-	}
-	return false
-}
-
 // NotifyEndpointNodeLabel sets the BridgedDeviceBasicInformation NodeLabel
 // of the bridged endpoint with id endpointID to label — the host's rename,
 // stored before it is served as a controller's write is
-// (endpoint.Endpoint.SetNodeLabel) — bumps the cluster's DataVersion and
-// marks the attribute dirty, so a subscribed controller reads the new
-// name. It reports false when no bridged endpoint has the id; a refused
-// store serves nothing, reports nothing and is returned
-// (R2-P5-apidev-16, decision 226).
+// (endpoint.Endpoint.SetNodeLabel). The cluster's server reports the change
+// (contract.AttributeChangeNotifier): the bridge advances its DataVersion
+// and marks the attribute for the subscriptions. It reports false when no
+// bridged endpoint has the id; a refused store serves nothing, reports
+// nothing and is returned (R2-P5-apidev-16, decision 226).
 func (b *Bridge) NotifyEndpointNodeLabel(endpointID datatype.EndpointNumber, label string) (bool, error) {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false, nil
 	}
-	if err := ep.SetNodeLabel(label); err != nil {
-		return true, err
-	}
-	b.nodeLabelChanged(ep)
-	return true, nil
+	return true, ep.SetNodeLabel(label)
 }
 
 // NotifyEndpointHostName gives the bridged endpoint with id endpointID the
 // host's current name (endpoint.Endpoint.SetHostName): a host statement,
 // persisted nowhere, served as the NodeLabel while no label is written.
-// When it is served, the cluster's DataVersion is bumped and the attribute
-// marked dirty, as for a rename; a written label keeps winning and nothing
-// is reported. It reports false when no bridged endpoint has the id.
+// When it is served, the cluster's server reports the change, as for a
+// rename; a written label keeps winning and nothing is reported. It
+// reports false when no bridged endpoint has the id.
 func (b *Bridge) NotifyEndpointHostName(endpointID datatype.EndpointNumber, name string) bool {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false
 	}
-	if ep.SetHostName(name) {
-		b.nodeLabelChanged(ep)
-	}
+	ep.SetHostName(name)
 	return true
 }
 
@@ -1028,60 +958,6 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 		}
 	}
 	return nil
-}
-
-// nodeLabelChanged bumps ep's BridgedDeviceBasicInformation DataVersion
-// and marks its NodeLabel dirty for the subscriptions.
-func (b *Bridge) nodeLabelChanged(ep *endpoint.Endpoint) {
-	ep.BumpClusterDataVersion(core.BridgedDeviceBasicInformationClusterID)
-	if mgr := b.subscriptionManagerLocked(); mgr != nil {
-		mgr.OnAttributeChanged(im.ConcreteAttributePath{
-			Endpoint:     ep.ID,
-			Cluster:      core.BridgedDeviceBasicInformationClusterID,
-			Attribute:    bdbidef.AttrNodeLabel,
-			HasEndpoint:  true,
-			HasCluster:   true,
-			HasAttribute: true,
-		})
-	}
-}
-
-// notifyReachable is the reachability flip of one bridged endpoint.
-func (b *Bridge) notifyReachable(ep *endpoint.Endpoint, reachable bool) {
-	mgr := b.subscriptionManagerLocked()
-	// Priority INFO, matching the cluster-side emitter and matter.js
-	// HEAD bridged-device-basic-information.element.ts:55.
-	b.MatterEmitEvent(ep.ID,
-		core.BridgedDeviceBasicInformationClusterID,
-		core.EventReachableChanged,
-		bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
-		contract.EventPriorityInfo)
-	// Advance the endpoint-hosted BDBI DataVersion — the reachability
-	// flip is a cluster state change, so DataVersionFilters must miss
-	// afterwards (matter.js Datasource.ts:1456-1457 at db021da0: a
-	// commit that changed a property advances the version).
-	ep.BumpClusterDataVersion(core.BridgedDeviceBasicInformationClusterID)
-	// Also dirty the Reachable ATTRIBUTE (BDBI 0x0039 / 0x0011), not
-	// just fire the event: a controller subscribed to the attribute
-	// (Google Home tracks it) otherwise shows stale reachability until
-	// it re-subscribes. matter.js's reactive state marks the attribute
-	// dirty on the same change. Mirrors the Descriptor.PartsList
-	// dirty-mark pattern in bridge.go.
-	if mgr != nil {
-		mgr.OnAttributeChanged(im.ConcreteAttributePath{
-			Endpoint:     ep.ID,
-			Cluster:      core.BridgedDeviceBasicInformationClusterID,
-			Attribute:    0x0011, // Reachable (§9.13.5)
-			HasEndpoint:  true,
-			HasCluster:   true,
-			HasAttribute: true,
-		})
-	}
-	b.logger.Debug("matter.bridge.reachable_changed",
-		slog.Int("endpoint", int(ep.ID)),
-		slog.String("scope", ep.Scope),
-		slog.String("address", ep.DeviceAddress),
-		slog.Bool("reachable", reachable))
 }
 
 // replyTimedStatus is the rejection path for a checkTimedGate hit. It
@@ -1196,22 +1072,43 @@ type ConfigurationVersions struct {
 	Bridged map[datatype.EndpointNumber]uint32
 }
 
-// IncreaseConfigurationVersion raises the BridgedDeviceBasicInformation
-// ConfigurationVersion of every bridged endpoint backed by the given
-// physical device (scope + deviceAddress, as for [Bridge.NotifyDeviceReachable])
-// and, once, the node's BasicInformation ConfigurationVersion — a bridged
-// node's configuration change is the bridge's too — and reports the changes
-// to subscribers. Call it when the device's functionality changes (a
-// thermostat rewired to support a new mode). Mirrors matter.js
-// BridgedDeviceBasicInformationServer.increaseConfigurationVersion, which
-// raises the root's BasicInformationServer version when called standalone
-// (TC-BRBINFO-3.2).
-func (b *Bridge) IncreaseConfigurationVersion(scope, deviceAddress string) ConfigurationVersions {
-	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
-	if b.increaseBridgedConfigurationVersion(scope, deviceAddress, out.Bridged) > 0 {
-		out.Node = b.IncreaseNodeConfigurationVersion()
+// requestDispatcher is the dispatcher of one request: one materialisation
+// per endpoint, so the ACL verdict, the privilege checks and the answer come
+// from the same cluster servers, and none outlives the request (review E17,
+// finding 138; endpoint.TopologyDispatcher.ForRequest). nil when the bridge
+// has no dispatcher.
+func (b *Bridge) requestDispatcher() im.Dispatcher {
+	dispatcher := b.Dispatcher()
+	if td, ok := dispatcher.(*endpoint.TopologyDispatcher); ok {
+		return td.ForRequest()
 	}
-	return out
+	return dispatcher
+}
+
+// ErrUnknownDevice is the refusal of a ConfigurationVersion raise whose
+// [endpoint.DeviceKey] no bridged endpoint of the running topology has.
+var ErrUnknownDevice = errors.New("bridge: no bridged endpoint has the device key")
+
+// IncreaseConfigurationVersion raises the BridgedDeviceBasicInformation
+// ConfigurationVersion of every bridged endpoint of the physical device
+// with key device and, once, the node's BasicInformation
+// ConfigurationVersion — a bridged node's configuration change is the
+// bridge's — and returns every version raised for the host to persist.
+// Call it when the device's functionality changes (a thermostat rewired to
+// support a new mode). A key no bridged endpoint has is [ErrUnknownDevice],
+// and an endpoint of the device whose ConfigurationVersion is not enabled
+// ([endpoint.Spec.ConfigurationVersion]) refuses with
+// core.ErrConfigurationVersionNotEnabled; either is checked before
+// anything is raised. Mirrors matter.js
+// BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
+// standalone: not enabled is an error before the change
+// (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c), and the
+// bridge's version is raised too (:79-88) — TC-BRBINFO-3.2.
+func (b *Bridge) IncreaseConfigurationVersion(device endpoint.DeviceKey) (ConfigurationVersions, error) {
+	return b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) error {
+		_, err := c.IncreaseConfigurationVersion(device)
+		return err
+	})
 }
 
 // ConfigurationChange is the shared change
@@ -1224,87 +1121,63 @@ type ConfigurationChange struct {
 }
 
 // IncreaseConfigurationVersion raises the BridgedDeviceBasicInformation
-// ConfigurationVersion of every bridged endpoint backed by the device, as
-// [Bridge.IncreaseConfigurationVersion] does, but not the node's, and
-// returns the endpoints it raised with their new versions.
-// Mirrors matter.js BridgedDeviceBasicInformationServer.ts:79 (no root
-// increment under a shared context).
-func (c *ConfigurationChange) IncreaseConfigurationVersion(scope, deviceAddress string) map[datatype.EndpointNumber]uint32 {
-	raised := map[datatype.EndpointNumber]uint32{}
-	c.b.increaseBridgedConfigurationVersion(scope, deviceAddress, raised)
-	for id, v := range raised {
-		c.bridged[id] = v
+// ConfigurationVersion of every bridged endpoint of the device with key
+// device, as [Bridge.IncreaseConfigurationVersion] does, but not the
+// node's, and returns the endpoints it raised with their new versions. It
+// refuses as [Bridge.IncreaseConfigurationVersion] does, before anything is
+// raised. Mirrors matter.js BridgedDeviceBasicInformationServer.ts:72-79
+// at db91886c (the change first, one increment; no root increment under a
+// shared context).
+func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.DeviceKey) (map[datatype.EndpointNumber]uint32, error) {
+	var eps []*endpoint.Endpoint
+	if topo := c.b.Topology(); topo != nil && !device.IsZero() {
+		eps = topo.Device(device)
 	}
-	return raised
-}
-
-// IncreaseEndpointConfigurationVersion raises the BridgedDeviceBasicInformation
-// ConfigurationVersion of the one bridged endpoint with number id — not the
-// other endpoints of its physical device, and not the node's, which the
-// enclosing call raises once — marks it dirty and returns its new version;
-// false when no bridged endpoint has that number (the root, the Aggregator
-// and a part carry no BridgedDeviceBasicInformation). The node raises it
-// for an endpoint whose served surface changed (node.Node, ADR 0030
-// decision 6).
-func (c *ConfigurationChange) IncreaseEndpointConfigurationVersion(id datatype.EndpointNumber) (uint32, bool) {
-	topo := c.b.Topology()
-	if topo == nil {
-		return 0, false
+	if len(eps) == 0 {
+		return nil, ErrUnknownDevice
 	}
-	for _, ep := range topo.Bridged() {
-		if ep == nil || ep.ID != id {
-			continue
+	for _, ep := range eps {
+		if ep.ConfigurationVersion() == 0 {
+			return nil, fmt.Errorf("bridge: endpoint %d: %w", ep.ID, core.ErrConfigurationVersionNotEnabled)
 		}
-		v := ep.IncreaseConfigurationVersion()
-		markConfigurationVersionDirty(c.b.subscriptionManagerLocked(), id, core.BridgedDeviceBasicInformationClusterID)
-		c.bridged[id] = v
-		return v, true
 	}
-	return 0, false
+	raised := make(map[datatype.EndpointNumber]uint32, len(eps))
+	for _, ep := range eps {
+		// The server reports the change: the bridge advances the
+		// cluster's DataVersion and marks the attribute
+		// (wireAttributeNotifiers).
+		v, err := ep.IncreaseConfigurationVersion()
+		if err != nil {
+			return raised, fmt.Errorf("bridge: endpoint %d: %w", ep.ID, err)
+		}
+		raised[ep.ID] = v
+		c.bridged[ep.ID] = v
+	}
+	return raised, nil
 }
 
 // IncreaseNodeConfigurationVersionWith runs change, then raises the node's
 // BasicInformation ConfigurationVersion once, however many bridged devices
 // change raised through its [ConfigurationChange] — one logical change of
 // the bridge, one increment — and returns every version raised for the
-// host to persist. A nil change raises the node's version alone. Mirrors
-// matter.js BasicInformationServer.increaseConfigurationVersion
-// (BasicInformationServer.ts:132-138: the callback first, the increment
-// afterwards) and BridgedDeviceBasicInformationServer.increaseConfigurationVersion
-// with the shared context (BridgedDeviceBasicInformationServer.ts:72-90).
-func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*ConfigurationChange)) ConfigurationVersions {
+// host to persist. A change that returns an error raises the node's
+// version not at all; the versions it raised before are returned with the
+// error. A nil change raises the node's version alone. Mirrors matter.js
+// BasicInformationServer.increaseConfigurationVersion
+// (BasicInformationServer.ts:132-138 at db91886c: the callback first, the
+// increment afterwards).
+func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*ConfigurationChange) error) (ConfigurationVersions, error) {
 	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
 	if b == nil {
-		return out
+		return out, nil
 	}
 	if change != nil {
-		change(&ConfigurationChange{b: b, bridged: out.Bridged})
+		if err := change(&ConfigurationChange{b: b, bridged: out.Bridged}); err != nil {
+			return out, err
+		}
 	}
 	out.Node = b.IncreaseNodeConfigurationVersion()
-	return out
-}
-
-// increaseBridgedConfigurationVersion raises the device's bridged
-// endpoints into raised, marks each dirty and returns how many it raised.
-func (b *Bridge) increaseBridgedConfigurationVersion(scope, deviceAddress string, raised map[datatype.EndpointNumber]uint32) int {
-	if b == nil {
-		return 0
-	}
-	topo := b.Topology()
-	if topo == nil {
-		return 0
-	}
-	mgr := b.subscriptionManagerLocked()
-	n := 0
-	for _, ep := range topo.Bridged() {
-		if ep == nil || ep.Scope != scope || ep.DeviceAddress != deviceAddress {
-			continue
-		}
-		raised[ep.ID] = ep.IncreaseConfigurationVersion()
-		markConfigurationVersionDirty(mgr, ep.ID, core.BridgedDeviceBasicInformationClusterID)
-		n++
-	}
-	return n
+	return out, nil
 }
 
 // IncreaseNodeConfigurationVersion raises the root BasicInformation

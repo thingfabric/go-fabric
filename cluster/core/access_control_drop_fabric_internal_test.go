@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // extensionSettingProbe is a store that, when the Extension's setting is
@@ -19,11 +20,11 @@ type extensionSettingProbe struct {
 	heldAtWrite bool
 }
 
-func (p *extensionSettingProbe) GetSetting(context.Context, string) (value string, ok bool, err error) {
+func (p *extensionSettingProbe) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
 	return "", false, nil
 }
 
-func (p *extensionSettingProbe) SetSetting(context.Context, string, string) error {
+func (p *extensionSettingProbe) SetSetting(context.Context, store.SettingKey, string) error {
 	p.calls++
 	if p.a.writeMu.TryLock() {
 		p.a.writeMu.Unlock()

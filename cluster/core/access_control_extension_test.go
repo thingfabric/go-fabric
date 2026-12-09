@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -358,13 +359,13 @@ type settingsACLStore struct {
 	settings map[string]string
 }
 
-func (s *settingsACLStore) GetSetting(_ context.Context, key string) (value string, ok bool, err error) {
-	v, ok := s.settings[key]
+func (s *settingsACLStore) GetSetting(_ context.Context, key store.SettingKey) (value string, ok bool, err error) {
+	v, ok := s.settings[key.Name()]
 	return v, ok, nil
 }
 
-func (s *settingsACLStore) SetSetting(_ context.Context, key, value string) error {
-	s.settings[key] = value
+func (s *settingsACLStore) SetSetting(_ context.Context, key store.SettingKey, value string) error {
+	s.settings[key.Name()] = value
 	return nil
 }
 

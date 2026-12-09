@@ -87,7 +87,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			src := &movingLock{hostNotifier: &hostNotifier{}}
-			srv := mustServer(lock.New(lock.Config{Source: src}))
+			srv := mustServer(lock.New(context.Background(), lock.Config{Source: src}))
 			h := newAppHarness(t, appDevice{deviceType: 0x000A, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x000A]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lockdef.ClusterID)

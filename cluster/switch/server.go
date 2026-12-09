@@ -46,6 +46,8 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	"thingfabric.dev/go-fabric/clock"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -232,16 +234,6 @@ func (t *timerSlot) stop() {
 	t.gen++
 }
 
-// statusError answers a Matter status.
-type statusError struct {
-	code im.StatusCode
-	err  error
-}
-
-func (e statusError) Error() string                   { return e.err.Error() }
-func (e statusError) Unwrap() error                   { return e.err }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.code }
-
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer      = (*Server)(nil)
@@ -386,7 +378,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // caller holds s.mu.
 func (s *Server) assertPositionInRange(position uint8) error {
 	if position >= s.numberOfPositions {
-		return statusError{im.StatusConstraintError, fmt.Errorf("%w: position %d invalid", ErrPositionOutOfRange, position)}
+		return spec.Errorf(im.StatusConstraintError, "%w", fmt.Errorf("%w: position %d invalid", ErrPositionOutOfRange, position))
 	}
 	return nil
 }

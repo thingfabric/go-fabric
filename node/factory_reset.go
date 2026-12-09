@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/bootid"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -152,11 +151,7 @@ func (n *Node) eraseStores(ctx context.Context) error {
 // UniqueID (testing/node-helpers.ts:164-165). With UniqueID rotation on the
 // pin is never read, and none is written.
 func (n *Node) pinFreshUniqueID(ctx context.Context, st Settings) error {
-	salt := n.persisted.salt
-	if salt == nil {
-		salt = bootid.Salt
-	}
-	if salt() != [16]byte{} {
+	if n.persisted.salt != ([16]byte{}) {
 		return nil
 	}
 	var b [16]byte

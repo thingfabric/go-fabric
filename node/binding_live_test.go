@@ -366,11 +366,11 @@ func TestLiveBinding(t *testing.T) {
 	}()
 	th1MDNS := &injectedMDNS{out: make(chan mdns.QueryResponse, 16)}
 	names := discovery.NewNames(th1MDNS, slog.New(slog.DiscardHandler))
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: bindFabricID, RootNodeID: bindController, VendorID: 0xFFF1, Label: "bind"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: bindFabricID, RootNodeID: bindController, VendorID: 0xFFF1, Label: "bind"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestLiveBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := client.NewRegistry(client.RegistryConfig{
+	reg, err := client.NewRegistry(context.Background(), client.RegistryConfig{
 		Commissioner: com, Peers: set, Exchanges: mgr, Fabrics: []*commissioner.Fabric{fabric}, Subscriptions: subs,
 		Logger: slog.New(slog.DiscardHandler), Node: client.Config{Logger: slog.New(slog.DiscardHandler)},
 	})

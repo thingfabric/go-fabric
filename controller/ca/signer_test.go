@@ -5,6 +5,7 @@ package ca_test
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -56,7 +57,7 @@ func TestRootSigner(t *testing.T) {
 	settings := &mapSettings{}
 	st := ca.SettingStore{Settings: settings}
 	root := newRefSigner(t, "pkcs11:token=ctl;object=root")
-	c, err := ca.New(ca.Config{Store: st, RootSigner: root, Clock: clocktest.New(issuedAt)})
+	c, err := ca.New(context.Background(), ca.Config{Store: st, RootSigner: root, Clock: clocktest.New(issuedAt)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,26 +65,26 @@ func TestRootSigner(t *testing.T) {
 	if !bytes.Equal(c.RootPublicKey(), pub) || root.signs.Load() != 1 {
 		t.Fatalf("root key %x, %d signatures", c.RootPublicKey(), root.signs.Load())
 	}
-	noc, err := c.GenerateNOC(newKey(t), 1, 2, nil)
+	noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Verifier().Verify(noc, nil); err != nil || root.signs.Load() != 2 {
 		t.Fatalf("NOC: %v, %d signatures", err, root.signs.Load())
 	}
-	js := settings.m[ca.DefaultSettingKey]
+	js := settings.m[ca.DefaultSettingKey.Name()]
 	if strings.Contains(js, "privateKey") || strings.Contains(js, "rootKeyPair") || !strings.Contains(js, `"rootKeyRef":"pkcs11:token=ctl;object=root"`) {
 		t.Fatalf("stored %s", js)
 	}
 
-	again, err := ca.New(ca.Config{Store: st, RootSigner: root, Clock: clocktest.New(issuedAt)})
+	again, err := ca.New(context.Background(), ca.Config{Store: st, RootSigner: root, Clock: clocktest.New(issuedAt)})
 	if err != nil || !bytes.Equal(again.RootCert(), c.RootCert()) {
 		t.Fatalf("reopen: %v", err)
 	}
-	if _, err := ca.New(ca.Config{Store: st, Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) || !strings.Contains(err.Error(), "pkcs11:") {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) || !strings.Contains(err.Error(), "pkcs11:") {
 		t.Fatalf("without the signer: %v", err)
 	}
-	if _, err := ca.New(ca.Config{Store: st, RootSigner: newRefSigner(t, "other"), Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, RootSigner: newRefSigner(t, "other"), Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) {
 		t.Fatalf("another key: %v", err)
 	}
 	if ca.KeyRefOf(bareSigner{root.key}) != ca.ExternalKeyRef {
@@ -96,13 +97,13 @@ func TestRootSigner(t *testing.T) {
 func TestRootSignerTakesOverStoredKey(t *testing.T) {
 	settings := &mapSettings{}
 	st := ca.SettingStore{Settings: settings}
-	if _, err := ca.New(ca.Config{Store: st, Clock: clocktest.New(issuedAt)}); err != nil {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, Clock: clocktest.New(issuedAt)}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(settings.m[ca.DefaultSettingKey], "privateKey") {
+	if !strings.Contains(settings.m[ca.DefaultSettingKey.Name()], "privateKey") {
 		t.Fatal("the SQLite path no longer stores the key")
 	}
-	stored, _, err := st.Load()
+	stored, _, err := st.Load(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +112,10 @@ func TestRootSignerTakesOverStoredKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	signer := &refSigner{key: k, ref: "file:/k"}
-	if _, err := ca.New(ca.Config{Store: st, RootSigner: signer, Clock: clocktest.New(issuedAt)}); err != nil {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, RootSigner: signer, Clock: clocktest.New(issuedAt)}); err != nil {
 		t.Fatal(err)
 	}
-	if js := settings.m[ca.DefaultSettingKey]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"rootKeyRef":"file:/k"`) {
+	if js := settings.m[ca.DefaultSettingKey.Name()]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"rootKeyRef":"file:/k"`) {
 		t.Fatalf("stored %s", js)
 	}
 }
@@ -126,11 +127,11 @@ func TestICACSigner(t *testing.T) {
 	st := ca.SettingStore{Settings: settings}
 	root, icac := newRefSigner(t, "root"), newRefSigner(t, "icac")
 	cfg := ca.Config{Store: st, IntermediateCA: true, RootSigner: root, ICACSigner: icac, Clock: clocktest.New(issuedAt)}
-	c, err := ca.New(cfg)
+	c, err := ca.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	noc, err := c.GenerateNOC(newKey(t), 1, 2, nil)
+	noc, err := c.GenerateNOC(context.Background(), newKey(t), 1, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,23 +141,23 @@ func TestICACSigner(t *testing.T) {
 	if root.signs.Load() != 2 || icac.signs.Load() != 1 {
 		t.Fatalf("root %d, icac %d signatures", root.signs.Load(), icac.signs.Load())
 	}
-	if js := settings.m[ca.DefaultSettingKey]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"icacKeyRef":"icac"`) {
+	if js := settings.m[ca.DefaultSettingKey.Name()]; strings.Contains(js, "privateKey") || !strings.Contains(js, `"icacKeyRef":"icac"`) {
 		t.Fatalf("stored %s", js)
 	}
-	if _, err := ca.New(cfg); err != nil {
+	if _, err := ca.New(context.Background(), cfg); err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
 	// The root may stay offline: the ICAC signer alone opens it.
-	if _, err := ca.New(ca.Config{Store: st, IntermediateCA: true, ICACSigner: icac, Clock: clocktest.New(issuedAt)}); err != nil {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: true, ICACSigner: icac, Clock: clocktest.New(issuedAt)}); err != nil {
 		t.Fatalf("offline root: %v", err)
 	}
-	if !strings.Contains(settings.m[ca.DefaultSettingKey], `"rootKeyRef":"root"`) {
+	if !strings.Contains(settings.m[ca.DefaultSettingKey.Name()], `"rootKeyRef":"root"`) {
 		t.Fatal("the offline root's KeyRef was dropped")
 	}
-	if _, err := ca.New(ca.Config{Store: st, IntermediateCA: true, Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) {
+	if _, err := ca.New(context.Background(), ca.Config{Store: st, IntermediateCA: true, Clock: clocktest.New(issuedAt)}); !errors.Is(err, ca.ErrConfig) {
 		t.Fatalf("without the ICAC signer: %v", err)
 	}
-	if _, err := ca.New(ca.Config{ICACSigner: icac}); !errors.Is(err, ca.ErrConfig) {
+	if _, err := ca.New(context.Background(), ca.Config{ICACSigner: icac}); !errors.Is(err, ca.ErrConfig) {
 		t.Fatalf("ICACSigner without IntermediateCA: %v", err)
 	}
 }

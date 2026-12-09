@@ -25,16 +25,16 @@ type refusingSettings struct {
 	vals map[string]string
 }
 
-func (s *refusingSettings) GetSetting(_ context.Context, k string) (value string, found bool, err error) {
-	value, found = s.vals[k]
+func (s *refusingSettings) GetSetting(_ context.Context, k store.SettingKey) (value string, found bool, err error) {
+	value, found = s.vals[k.Name()]
 	return value, found, nil
 }
 
-func (s *refusingSettings) SetSetting(_ context.Context, k, v string) error {
+func (s *refusingSettings) SetSetting(_ context.Context, k store.SettingKey, v string) error {
 	if s.fail {
 		return errors.New("store down")
 	}
-	s.vals[k] = v
+	s.vals[k.Name()] = v
 	return nil
 }
 

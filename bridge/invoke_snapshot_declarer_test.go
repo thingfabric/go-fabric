@@ -74,7 +74,7 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &fencedCounter{}
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", DeviceAddress: "d", Source: fencedSource{srv: srv}}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", Source: fencedSource{srv: srv}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)

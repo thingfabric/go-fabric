@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/dcl"
+	"thingfabric.dev/go-fabric/store"
 )
 
 func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
@@ -388,12 +389,15 @@ func TestStores(t *testing.T) {
 
 type mapSettings struct{ m map[string]string }
 
-func (s *mapSettings) GetSetting(_ context.Context, k string) (value string, ok bool, err error) {
-	value, ok = s.m[k]
+func (s *mapSettings) GetSetting(_ context.Context, k store.SettingKey) (value string, ok bool, err error) {
+	value, ok = s.m[k.Name()]
 	return value, ok, nil
 }
 
-func (s *mapSettings) SetSetting(_ context.Context, k, v string) error { s.m[k] = v; return nil }
+func (s *mapSettings) SetSetting(_ context.Context, k store.SettingKey, v string) error {
+	s.m[k.Name()] = v
+	return nil
+}
 
 // TestCertificateStoreCloseCancelsPeriodicUpdate (W4-ctlint-12): Close
 // during the periodic update cancels it, so the host's shutdown does not

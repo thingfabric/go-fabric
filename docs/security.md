@@ -67,12 +67,12 @@ no encryption of its own; one from `store.NewSealed` seals every one of them
 
 | Secret | Where |
 | --- | --- |
-| each fabric's operational private key and its IPK | `matter_node_identities` |
+| each fabric's operational private key — unless a host's operational keystore (`node.Config.OperationalKeystore`, `contract.OperationalKeystore`) keeps it, which leaves the column empty — and its IPK | `matter_node_identities` |
 | the group key sets, up to three epoch keys each | `matter_group_keys` |
 | on a JointFabricDatastore server given a store: the joint fabric's group key sets | `matter_settings`, keys `jointfabric.datastore:<key>`, as JSON |
 | the CASE resumption records: one shared secret per fabric and peer, which lets a returning peer skip the full CASE handshake | `matter_resumption`, column `shared_secret` |
 | on a Wi-Fi node (`node.Network.WiFi`): the committed networks, each SSID with its credentials — a secret of the home network, not only of this node | `matter_settings`, key `netcomm.wifi.networks`, as JSON |
-| while an UpdateNOC waits for CommissioningComplete: the operational private key it replaced, so a restart inside the fail-safe window can restore it | `matter_node_identities`, column `prior_private_key` (since v8); cleared when CommissioningComplete commits the update or the fail-safe's end or a start rolls it back. A database a release before v8 left in the middle of an UpdateNOC holds it, with the IPK, in `matter_settings`, key `operational_credentials.pending_noc_update`, until the first start clears it |
+| while an UpdateNOC waits for CommissioningComplete: the operational private key it replaced (empty under a host's operational keystore), so a restart inside the fail-safe window can restore it | `matter_node_identities`, column `prior_private_key` (since v8); cleared when CommissioningComplete commits the update or the fail-safe's end or a start rolls it back. A database a release before v8 left in the middle of an UpdateNOC holds it, with the IPK, in `matter_settings`, key `operational_credentials.pending_noc_update`, until the first start clears it |
 
 Whoever can read the database file, or a copy of it — a backup, a support
 bundle — reads all of them, as does the host process. `store.OpenSQLite`
@@ -111,7 +111,8 @@ that file is the host's (`store.Scrub`).
 of the table above, the ICD keys, DoorLock credential data (over the lock's
 own encryption), the two sealing keys, the pending-NOC settings of a
 release before v8 and the JointFabricDatastore record (settings under
-`jointfabric.datastore:`, which carry the joint fabric's group key sets),
+`jointfabric.datastore:`, which carry the joint fabric's group key sets) —
+every setting whose key is a `store.SecretSetting`, a host's own included —
 under a `store.Sealer` the host supplies; `store.NewAESGCMSealer(key)` is
 the standard-library one (AES-256-GCM, a random nonce per value, a 32-byte
 key). The key must live outside the database — a file of its own, the
@@ -154,8 +155,10 @@ can write the file can delete its row, and the database then counts as
 never sealed. Every store of the database needs the sealer; a concurrent
 writer without it on the same database is not supported. A secret of the
 wrong length is refused on write and on read, in both stores, with or without
-a sealer (the resumption secret 32 bytes, the IPK 16, the epoch keys 16, a
-non-empty private key; an empty optional epoch key is stored as absent); a
+a sealer (the resumption secret 32 bytes, the IPK 16, the epoch keys 16; an
+empty optional epoch key is stored as absent, and an empty private key — a
+host's operational keystore keeps that key — is stored and read back
+empty); a
 key set row of the wrong length left by an earlier release is left out of
 `ListGroupKeySets`, so the fabric's other key sets stay usable. Migration v10's `Down` refuses a database
 that holds a sealed row.
@@ -223,12 +226,13 @@ not:
 | the controller's fabric: IPK and operational private key with its NOC | `matter_settings`, key `controller.ca.fabric` |
 | the CASE resumption records: one shared secret per node | `matter_resumption`, column `shared_secret` |
 | the group key sets the controller writes to its nodes | `matter_group_keys` |
-| a node's kept onboarding code (its setup passcode) | `matter_client_values`, cluster `0xFFFFFFFC`, attribute 0 |
-| the controller's ICD Check-In key and pending key on a node | `matter_client_values`, cluster `0xFFFFFFFD`, attributes 0 and 1 |
+| a node's kept onboarding code (its setup passcode) | `matter_client_entries`, entry `onboarding.code`, field 0 |
+| the controller's ICD Check-In key and pending key on a node | `matter_client_entries`, entry `icd.keys`, fields 0 and 1 |
 
 | Not sealed | Where |
 | --- | --- |
-| the nodes' attribute values and versions, their commissioning records, the onboarding code's source, time and checks, an ICD registration's counters, subject and client type | `matter_client_values`, `matter_client_versions` |
+| the nodes' attribute values and versions | `matter_client_values`, `matter_client_versions` |
+| the nodes' settings and commissioning records, the onboarding code's source, time and checks, an ICD registration's counters, subject and client type | `matter_client_entries`, entries `settings`, `record`, `onboarding`, `icd` |
 | the DCL trust store a host keeps there (`controller.dcl.trust`) and every other setting | `matter_settings` |
 | a CA kept under another `ca.SettingStore.Key` than the default | `matter_settings` |
 

@@ -155,22 +155,11 @@ type GroupcastTestingEvent struct {
 	FabricIndex          datatype.FabricIndex
 }
 
-// groupcastStatusError carries the status a Groupcast command answers with
-// (a StatusResponseError in matter.js).
-type groupcastStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e groupcastStatusError) Error() string { return "core: Groupcast: " + e.msg }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e groupcastStatusError) MatterStatusCode() im.StatusCode { return e.code }
-
-var _ im.StatusCodeError = groupcastStatusError{}
+// A Groupcast command answers with a status (a StatusResponseError in
+// matter.js).
 
 func groupcastErr(code im.StatusCode, format string, args ...any) error {
-	return groupcastStatusError{code: code, msg: fmt.Sprintf(format, args...)}
+	return spec.Errorf(code, "core: Groupcast: %s", fmt.Sprintf(format, args...))
 }
 
 // GroupcastConfig drives [NewGroupcast].

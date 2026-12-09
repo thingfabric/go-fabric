@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // --tls-sim (TESTING ONLY): TlsCertificateManagement and TlsClientManagement
@@ -35,12 +36,11 @@ import (
 // settings (tlsKeysSetting), so a daemon restarted on the same --db still
 // holds the key of every certificate its tables (the node's store) list.
 
-// tlsKeysSetting is the settings key the client keys are kept under. It
-// is not one the sealed store seals (store/seal.go sealedSettings): with
-// --seal-key these test keys stay in clear. A product keeps its private
-// keys in a key store of its own, or under a setting key the seal covers
-// (R2-P6-store-2603).
-const tlsKeysSetting = "tlssim.keys"
+// tlsKeysSetting is the settings key the client keys are kept under: a
+// secret, so with --seal-key the sealed store seals them (R2-P6-store-2603,
+// #50). A release before declared it a plain setting;
+// store.AdoptSecretSetting is its upgrade step, once.
+const tlsKeysSetting store.SecretSetting = "tlssim.keys"
 
 // tlsKeys is the CertificatePort of --tls-sim.
 type tlsKeys struct {
@@ -72,11 +72,11 @@ func (k *tlsKeys) tlsConfig() *node.TLSConfig {
 // keys it did decode serve, and nothing is persisted over the setting
 // (keptUnread) — a later write of the in-memory set would drop the private
 // key of every certificate the node's TLS tables still list.
-func (k *tlsKeys) attach(ctx context.Context, st settings) {
+func (k *tlsKeys) attach(ctx context.Context, st store.Settings) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.st = st
-	v, ok, err := st.GetSetting(ctx, tlsKeysSetting)
+	v, ok, err := store.AdoptSecretSetting(ctx, st, tlsKeysSetting, k.logger)
 	if err != nil {
 		k.keepUnreadLocked(fmt.Errorf("read %s: %w", tlsKeysSetting, err))
 		return

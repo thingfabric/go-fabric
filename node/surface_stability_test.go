@@ -43,11 +43,11 @@ type countingStore struct {
 	writes []string
 }
 
-func (c *countingStore) SetSetting(ctx context.Context, key, value string) error {
+func (c *countingStore) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
 	for _, p := range announcementKeys {
-		if strings.HasPrefix(key, p) {
+		if strings.HasPrefix(key.Name(), p) {
 			c.mu.Lock()
-			c.writes = append(c.writes, key)
+			c.writes = append(c.writes, key.Name())
 			c.mu.Unlock()
 			break
 		}
@@ -55,12 +55,12 @@ func (c *countingStore) SetSetting(ctx context.Context, key, value string) error
 	return c.Port.SetSetting(ctx, key, value)
 }
 
-func (c *countingStore) SetSettings(ctx context.Context, values map[string]string) error {
+func (c *countingStore) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	for key := range values {
 		for _, p := range announcementKeys {
-			if strings.HasPrefix(key, p) {
+			if strings.HasPrefix(key.Name(), p) {
 				c.mu.Lock()
-				c.writes = append(c.writes, key)
+				c.writes = append(c.writes, key.Name())
 				c.mu.Unlock()
 				break
 			}

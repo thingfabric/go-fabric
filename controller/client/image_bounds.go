@@ -343,23 +343,13 @@ func (s *structure) chargeDescriptorLists(kept []AttributeData, newEndpoints map
 	}
 }
 
-// privateCluster is one of the node's own entries the store keeps on
-// endpoint 0 beside the image (settings, record, ICD, onboarding).
-func privateCluster(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
-	return ep == 0 && (cluster == settingsCluster || cluster == recordCluster || cluster == icdCluster || cluster == onboardingCluster)
-}
-
 // storedImageBytes is what the image stored is charged, as
-// [structure.imageBytes] charges the image it loads into, the node's own
-// entries aside.
+// [structure.imageBytes] charges the image it loads into.
 func storedImageBytes(stored []StoredEndpoint) int {
 	total := 0
 	for _, se := range stored {
 		endpoint := 0
 		for _, sc := range se.Clusters {
-			if privateCluster(se.Number, sc.ID) {
-				continue
-			}
 			endpoint = imageEndpointBytes
 			total += imageClusterBytes
 			for _, b := range sc.Values {
@@ -408,7 +398,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 		keep := StoredEndpoint{Number: se.Number}
 		var cut []datatype.ClusterID
 		for _, sc := range se.Clusters {
-			if privateCluster(se.Number, sc.ID) || names(se.Number, sc.ID) {
+			if names(se.Number, sc.ID) {
 				keep.Clusters = append(keep.Clusters, sc)
 			} else {
 				cut = append(cut, sc.ID)
@@ -416,9 +406,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 		}
 		dropped += len(cut)
 		// Only what is cut is erased. An endpoint whose every stored
-		// cluster is cut goes whole; endpoint 0, always named, never does:
-		// the store keeps the node's record, ICD and onboarding entries
-		// there, which New took out of stored before (node.go).
+		// cluster is cut goes whole; endpoint 0, always named, never does.
 		whole := len(keep.Clusters) == 0 && len(cut) > 0 && se.Number != 0
 		s.eraseStored(se.Number, cut, whole)
 		if whole {
@@ -441,13 +429,13 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 // the endpoint; a failure is logged.
 func (s *structure) eraseStored(ep datatype.EndpointNumber, clusters []datatype.ClusterID, whole bool) {
 	if whole {
-		if err := s.p.store.EraseEndpoint(s.p.nodeID, ep); err != nil {
+		if err := s.p.store.EraseEndpoint(ownStoreIO(), s.p.nodeID, ep); err != nil {
 			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)), slog.Any("err", err))
 		}
 		return
 	}
 	for _, id := range clusters {
-		if err := s.p.store.EraseCluster(s.p.nodeID, ep, id); err != nil {
+		if err := s.p.store.EraseCluster(ownStoreIO(), s.p.nodeID, ep, id); err != nil {
 			s.log.Warn("matter.controller.client.store_erase_failed", slog.Int("endpoint", int(ep)),
 				slog.Uint64("cluster", uint64(id)), slog.Any("err", err))
 		}

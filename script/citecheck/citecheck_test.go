@@ -197,7 +197,9 @@ import (
 // E8 (PR A part 2, B2) removes cluster/wire/modebase.go's
 // mode-base.element.ts:44-56 and cluster/thermo/thermostat_server.go's
 // thermostat-cluster.element.ts:322-323 drift rows: 402.
-const citecheckDriftRatchet = 399
+// The D9 fix round drops opcreds' free-standing ConstraintError paragraph,
+// and with it its OperationalCredentialsServer.ts:247-252 drift row: 398.
+const citecheckDriftRatchet = 398
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -311,7 +313,19 @@ const citecheckDriftRatchet = 399
 // 3171 after the Fable read of W10: contract/description.go's
 // CommandInvokeResponse.ts and node/observers.go's FabricManager.ts
 // citations lifted to db91886c (fact-w10 marke 6, P14).
-const citecheckOffPinRatchet = 3159
+// 3150 after PR D fix 1: the AdministratorCommissioning, DeviceAttestationValidator
+// and GeneralCommissioning citations that still named db021da0 lifted to the pin
+// (fact-pr-d-w1, corrections a-h). 3144 after PR D wave 2: D5 and D6 lifted the
+// BridgedDeviceBasicInformation and FailsafeContext citations they touched to the pin.
+// 3138 after the PR D wave 3 last fix round: GeneralDiagnosticsServer.ts in
+// cluster/core/general_diagnostics.go and Datasource.ts in node/nonvolatile.go lifted
+// to the pin (fact-pr-d-w3-read, Gegenlese Fix-Runde (a) and the margin notes).
+// 3126 after PR D wave 5 (D10b): the FailsafeContext.ts, OperationalCredentialsServer.ts,
+// SessionManager.ts, Fabric.ts, AdministratorCommissioningServer.ts and
+// administrator-commissioning.element.ts citations of cluster/core's
+// operational_credentials*.go and administrator_commissioning.go lifted to the pin
+// (fact-pr-d-w5 §9).
+const citecheckOffPinRatchet = 3126
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

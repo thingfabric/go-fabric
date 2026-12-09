@@ -19,6 +19,7 @@ import (
 	"net"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -84,11 +85,11 @@ func newLiveFabric(t *testing.T) *liveFabric {
 	}()
 	conn := &groupLiveMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, log)
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: otaLiveFabricID, RootNodeID: otaLiveController, VendorID: 0xFFF1, Label: "ota"})
+	fabric, err := commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: otaLiveFabricID, RootNodeID: otaLiveController, VendorID: 0xFFF1, Label: "ota"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,28 +331,24 @@ func (c ctlBDX) Receive(ctx context.Context) (bdx.Message, error) {
 func (c ctlBDX) MaxPayloadSize() int { return 1178 }
 func (c ctlBDX) Close() error        { c.x.Close(); return nil }
 
-// memLogs is a LogProvider holding one log.
-type memLogs []byte
-
-func (m memLogs) Logs(context.Context, uint8) ([]byte, error) { return m, nil }
-
 // TestLiveDiagnosticLogsBDX: RetrieveLogsRequest(BDX, "logs.txt") on a
-// node holding 5 KiB of logs is answered Success once the controller's BDX
-// receiver accepted the node's SendInit, which arrived on a new exchange
-// of the same CASE session (connectedhomeip BDXDiagnosticLogsProvider.cpp
-// :67-79, :167-174 at the harness pin); the receiver gets the whole log.
-// A 100-byte log is answered Exhausted with the content in the response
-// and no transfer (DiagnosticLogsCluster.cpp:137-140).
+// node holding more than 5 KiB of logs — its diagnostic ring, which the
+// root DiagnosticLogs serves — is answered Success once the controller's
+// BDX receiver accepted the node's SendInit, which arrived on a new
+// exchange of the same CASE session (connectedhomeip
+// BDXDiagnosticLogsProvider.cpp:67-79, :167-174 at the harness pin); the
+// receiver gets the whole log. The response path of a log that fits
+// (DiagnosticLogsCluster.cpp:137-140) is cluster/core's
+// TestDiagLogsBDX_WithoutTransfer.
 func TestLiveDiagnosticLogsBDX(t *testing.T) {
 	// Not parallel: the nodes and commissioner here starve the package's other live tests of their handshake budget.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	n := liveNode(t, "logs", nil)
-	logs := make([]byte, 5*1024)
-	for i := range logs {
-		logs[i] = "0123456789abcdef\n"[i%17]
+	marker := strings.Repeat("0123456789abcdef", 32) // 512 bytes
+	for range 10 {
+		node.RecordDiagnostic(n, node.DiagnosticEvent{Kind: "test", Message: marker})
 	}
-	n.Root().DiagnosticLogs.AttachProvider(memLogs(logs))
 
 	f := newLiveFabric(t)
 	type received struct {
@@ -394,29 +391,11 @@ func TestLiveDiagnosticLogsBDX(t *testing.T) {
 		if !r.init.TransferControl.SenderDrive || r.init.MaxBlockSize != 1024 || string(r.init.FileDesignator) != "logs.txt" {
 			t.Fatalf("SendInit %+v", r.init)
 		}
-		if !bytes.Equal(r.data, logs) {
-			t.Fatalf("received %d bytes, want %d", len(r.data), len(logs))
+		if len(r.data) < 5*1024 || strings.Count(string(r.data), marker) != 10 {
+			t.Fatalf("received %d bytes with %d of the 10 recorded events", len(r.data), strings.Count(string(r.data), marker))
 		}
 	case <-ctx.Done():
 		t.Fatal("no transfer")
-	}
-
-	small := bytes.Repeat([]byte("s"), 100)
-	n.Root().DiagnosticLogs.AttachProvider(memLogs(small))
-	res, err = ctl.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 0, Cluster: diaglogsdef.ClusterID, Command: diaglogsdef.CmdRetrieveLogsRequest},
-		diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator},
-		interaction.InvokeOptions{})
-	if err != nil {
-		t.Fatalf("RetrieveLogsRequest (100 bytes): %v", err)
-	}
-	resp, err = spec.DecodeStruct[diaglogsdef.RetrieveLogsResponse](res.Fields)
-	if err != nil || resp.Status != diaglogsdef.StatusExhausted || !bytes.Equal(resp.LogContent, small) {
-		t.Fatalf("RetrieveLogsResponse (100 bytes) %+v %v", resp, err)
-	}
-	select {
-	case r := <-got:
-		t.Fatalf("a transfer for logs that fit the response: %+v", r)
-	case <-time.After(200 * time.Millisecond):
 	}
 }
 

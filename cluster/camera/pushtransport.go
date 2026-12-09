@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -133,6 +134,7 @@ var (
 	_ contract.AttributeChangeNotifier = (*PushTransport)(nil)
 	_ contract.EventReceiver           = (*PushTransport)(nil)
 	_ specserver.CommandRegistrar      = (*PushTransport)(nil)
+	_ specserver.Restorer              = (*PushTransport)(nil)
 	_ padef.Host                       = (*PushTransport)(nil)
 )
 
@@ -177,6 +179,37 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return p, nil
+}
+
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart — CurrentConnections taken as
+// [PushTransportConfig] takes Connections (chip's LoadCurrentConnections,
+// :2067-2131), the server's table with it; any other value set as the
+// host's ([specserver.SelfHeld.SetAttributes]). All or nothing.
+func (p *PushTransport) RestoreAttributes(patch specserver.Patch) error {
+	values := maps.Clone(patch.AttributeValues())
+	v, ok := values[padef.AttrCurrentConnections]
+	if !ok {
+		return p.SetAttributes(patch)
+	}
+	checked, err := p.CheckSet(padef.AttrCurrentConnections, v, nil)
+	if err != nil {
+		return err
+	}
+	var conns []padef.TransportConfigurationStruct
+	if !spec.Assign(&conns, checked) {
+		return fmt.Errorf("%w: camera: CurrentConnections %T", specserver.ErrInvalidValue, checked)
+	}
+	values[padef.AttrCurrentConnections] = spec.List[padef.TransportConfigurationStruct](nonNil(conns))
+	p.pub.Lock()
+	defer p.pub.Unlock()
+	if err := p.srv.SetAttributes(specbase.Values(values)); err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.conns = conns
+	p.mu.Unlock()
+	return nil
 }
 
 // Connections returns CurrentConnections: a deep copy, which the caller
@@ -264,7 +297,7 @@ func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) (
 
 // commitError answers a command whose change the store refused.
 func commitError(err error) error {
-	return spec.Errorf(im.StatusFailure, "%v", err)
+	return spec.Errorf(im.StatusFailure, "%w", err)
 }
 
 // indexLocked returns the index of the fabric's connection of the id (chip's
@@ -276,21 +309,11 @@ func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyF
 	})
 }
 
-// pushStatus is a PushAvStreamTransport cluster status: FAILURE with the
-// code (chip's AddClusterSpecificFailure).
-type pushStatus struct {
-	code padef.StatusCodeEnum
-	msg  string
-}
-
-func (e pushStatus) Error() string                 { return e.msg }
-func (pushStatus) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (e pushStatus) MatterClusterStatus() uint8    { return uint8(e.code) }
-
-var _ im.MatterClusterStatusError = pushStatus{}
+// A PushAvStreamTransport cluster status is FAILURE with the code
+// (chip's AddClusterSpecificFailure): spec.ClusterErrorf.
 
 func pushErr(code padef.StatusCodeEnum, format string, args ...any) error {
-	return pushStatus{code, fmt.Sprintf("PushAvStreamTransport: "+format, args...)}
+	return spec.ClusterErrorf(im.StatusFailure, uint8(code), "%s", fmt.Sprintf("PushAvStreamTransport: "+format, args...))
 }
 
 func pushf(status im.StatusCode, format string, args ...any) error {

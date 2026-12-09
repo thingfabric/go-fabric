@@ -47,9 +47,7 @@ func (quiesceOpenerP10) OpenSessionExchange(context.Context, datatype.SessionID)
 // the quiesce stays parked while the request is served.
 func TestDiagLogsRequestWhileQuiescingIsBusy(t *testing.T) {
 	t.Parallel()
-	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{}))
-	d.AttachCollector(quiesceCollectorP10{})
-	d.AttachExchangeOpener(quiesceOpenerP10{})
+	d := mustNew(NewDiagnosticLogs(DiagnosticLogsConfig{Collector: quiesceCollectorP10{}, Exchanges: quiesceOpenerP10{}}))
 	d.mu.Lock()
 	d.busy = true // a transfer runs
 	d.mu.Unlock()

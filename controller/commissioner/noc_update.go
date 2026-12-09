@@ -812,7 +812,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 	if err != nil {
 		return nil, nil, err
 	}
-	noc, err = u.fabric.CA.GenerateNOC(operationalKey, u.fabric.FabricID, u.address.NodeID, cats)
+	noc, err = u.fabric.CA.GenerateNOC(ctx, operationalKey, u.fabric.FabricID, u.address.NodeID, cats)
 	if err != nil {
 		return nil, nil, err
 	}

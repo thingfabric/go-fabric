@@ -9,20 +9,22 @@ import (
 	"fmt"
 )
 
-// TrustMode is which roots a controller's attestation check trusts.
+// TrustMode is which roots a controller's attestation check trusts. Its
+// zero value names no mode: a mode left unset is refused ([Trust]), never
+// read as one of the three.
 type TrustMode int
 
 // The trust modes.
 const (
 	// Development trusts the DCL snapshot and the embedded CSA test PAAs
 	// ([TestStore]) — devices in development and production devices.
-	Development TrustMode = iota
+	Development TrustMode = iota + 1
 	// Production trusts the DCL snapshot only, with the online ledger on
 	// top when one is configured.
 	Production
-	// None checks no chain: the commissioner runs without a trust store
-	// (commissioner.Context.Attestation nil, a DclServiceUnavailable
-	// warning finding). Only on an explicit choice.
+	// None checks no chain: the trust store is [Unchecked], and every
+	// attestation carries the DclServiceUnavailable warning finding. Only
+	// on an explicit choice.
 	None
 )
 
@@ -51,10 +53,20 @@ func ParseTrustMode(s string) (TrustMode, error) {
 
 // Trust is the trust store of mode: in Development the snapshot, the
 // online store and the CSA test PAAs, in that order; in Production the
-// snapshot and the online store; nil in None. snapshot and online may be
-// nil (an empty snapshot, no ledger). Revocation is the online store's
-// alone: the snapshot holds trust anchors, never revocation data.
-func Trust(mode TrustMode, snapshot, online PAAStore) PAAStore {
+// snapshot and the online store; in None [Unchecked], whatever snapshot
+// and online are. snapshot and online may be nil (an empty snapshot, no
+// ledger). Revocation is the online store's alone: the snapshot holds
+// trust anchors, never revocation data.
+//
+// A mode that is none of the three — the zero value, a value out of range
+// — is an error and no store: an unset mode never becomes a store that
+// trusts the test roots, nor one that checks nothing. Leaving test roots
+// out unless asked for mirrors matter.js, whose acceptsTestCertificates is
+// false unless an option sets it
+// (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
+// db91886c); that an unknown mode is an error is this module's, as
+// matter.js has booleans there.
+func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 	var l Layered
 	for _, s := range []PAAStore{snapshot, online} {
 		if s != nil {
@@ -63,12 +75,42 @@ func Trust(mode TrustMode, snapshot, online PAAStore) PAAStore {
 	}
 	switch mode {
 	case Development:
-		return append(l, TestStore())
+		return append(l, TestStore()), nil
 	case Production:
-		return l
+		return l, nil
 	case None:
+		return Unchecked(), nil
 	}
-	return nil
+	return nil, fmt.Errorf("attestation: %v, want development, production or none", mode)
+}
+
+// Unchecked is the trust store that checks no chain, the explicit form of
+// matter.js's validator without a DclCertificateService: [Validate] skips
+// the PAA, chain and revocation checks and reports the warning finding
+// [DclServiceUnavailable]
+// (packages/protocol/src/certificate/DeviceAttestationValidator.ts:359-366
+// at db91886c). It is the store of [None]; a controller takes it where it
+// refuses a nil store, so checking nothing is always a named choice.
+// Inside a [Layered] it is a layer without roots.
+func Unchecked() PAAStore { return unchecked{} }
+
+// unchecked is [Unchecked]'s store: no root, no CD signer, no test
+// certificates, no revocation information.
+type unchecked struct{ NoRevocationCheck }
+
+// PAA implements [PAAStore]: none.
+func (unchecked) PAA(context.Context, []byte) (PAA, bool) { return PAA{}, false }
+
+// AcceptsTestCertificates implements [PAAStore]: false.
+func (unchecked) AcceptsTestCertificates() bool { return false }
+
+// CDSigner implements [PAAStore]: none.
+func (unchecked) CDSigner(context.Context, []byte) (*ecdsa.PublicKey, bool) { return nil, false }
+
+// isUnchecked reports whether s is [Unchecked]'s store.
+func isUnchecked(s PAAStore) bool {
+	_, ok := s.(unchecked)
+	return ok
 }
 
 // Layered is a [PAAStore] over several: a root or CD signer is the first

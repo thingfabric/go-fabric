@@ -82,7 +82,8 @@ type FabricCredentials struct {
 	// ICAC is the new intermediate certificate; nil means none.
 	ICAC []byte
 	// PrivateKey is the operational key matching the NOC, stored as
-	// [IdentityRecord.PrivateKey] is; it must not be empty.
+	// [IdentityRecord.PrivateKey] is: the default operational keystore's
+	// storage, empty when the host's keystore holds the key.
 	PrivateKey []byte
 	// NodeID is the node id of the new NOC.
 	NodeID datatype.NodeID
@@ -417,9 +418,10 @@ WHERE fabric_index = ?`,
 // CommitFabric and RollbackFabric open with their write for the same
 // reason.
 func (s *Store) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c FabricCredentials) error {
-	if len(c.NOC) == 0 || len(c.PrivateKey) == 0 {
-		return errors.New("store: update fabric credentials: a NOC and a private key are required")
+	if len(c.NOC) == 0 {
+		return errors.New("store: update fabric credentials: a NOC is required")
 	}
+	c.PrivateKey = nonNilKey(c.PrivateKey)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: update fabric credentials: begin tx: %w", err)
@@ -530,7 +532,9 @@ func (s *Store) updateSealedCredentials(ctx context.Context, tx *sql.Tx, fabricI
 		if err != nil {
 			return fmt.Errorf("store: update fabric credentials: %w", err)
 		}
-		if prior, err = s.sealColumn(live, identityTable, "prior_private_key", fabricIndex); err != nil {
+		// A host keystore's empty key opens as nil: it is kept as a sealed
+		// empty value, as it was stored, not as NULL.
+		if prior, err = s.sealColumn(nonNilKey(live), identityTable, "prior_private_key", fabricIndex); err != nil {
 			return fmt.Errorf("store: update fabric credentials: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
@@ -700,7 +704,10 @@ WHERE fabric_index = ? AND prior_noc IS NOT NULL`, fabricIndex)
 	if err != nil {
 		return err
 	}
-	key, err := s.sealColumn(live, identityTable, "private_key", fabricIndex)
+	// A host keystore's empty key opens as nil (or was kept as NULL by a
+	// release before this one): it goes back as a sealed empty value, since
+	// private_key is NOT NULL.
+	key, err := s.sealColumn(nonNilKey(live), identityTable, "private_key", fabricIndex)
 	if err != nil {
 		return err
 	}

@@ -45,21 +45,21 @@ type crashingCreds struct {
 	c *crashPoint
 }
 
-func (s crashingCreds) SetSetting(ctx context.Context, key, value string) error {
-	if land, err := s.c.write(key, value); !land {
+func (s crashingCreds) SetSetting(ctx context.Context, key store.SettingKey, value string) error {
+	if land, err := s.c.write(key.Name(), value); !land {
 		return err
 	}
 	return s.Port.SetSetting(ctx, key, value)
 }
 
-func (s crashingCreds) SetSettings(ctx context.Context, values map[string]string) error {
+func (s crashingCreds) SetSettings(ctx context.Context, values map[store.SettingKey]string) error {
 	if s.c.crashed.Load() {
 		return errCrashed
 	}
 	return s.Port.SetSettings(ctx, values)
 }
 
-func (s crashingCreds) DeleteSettings(ctx context.Context, keys ...string) error {
+func (s crashingCreds) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
 	if s.c.crashed.Load() {
 		return errCrashed
 	}
@@ -130,7 +130,7 @@ func TestForgetCrashKeepsTheHeldEndpointsNumber(t *testing.T) {
 	cfg2 := minimalConfig(nil)
 	cfg2.Store = node.StorePorts{Credentials: creds, Endpoints: eps}
 	again := newNode(t, cfg2)
-	if v, ok, err := creds.GetSetting(ctx, forgetPendingSetting); err != nil || ok && v != "" {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(forgetPendingSetting)); err != nil || ok && v != "" {
 		t.Errorf("forget record %q (found %v, %v) after the next New finished it, want none", v, ok, err)
 	}
 	if hasEndpointRecord(t, eps, "owner") {
@@ -171,7 +171,7 @@ func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 	if !hasEndpointRecord(t, eps, partKey) {
 		t.Fatalf("no record of %s after the first run", partKey)
 	}
-	if err := creds.SetSetting(ctx, forgetPendingSetting, `[["owner","owner/light"]]`); err != nil {
+	if err := creds.SetSetting(ctx, store.Setting(forgetPendingSetting), `[["owner","owner/light"]]`); err != nil {
 		t.Fatal(err)
 	}
 	cfg2 := minimalConfig(nil)
@@ -182,7 +182,7 @@ func TestForgetPendingRecordOfTheOldFormat(t *testing.T) {
 			t.Errorf("endpoint record of %s after the next New finished an old-format forget, want none", k)
 		}
 	}
-	if v, ok, err := creds.GetSetting(ctx, forgetPendingSetting); err != nil || ok && v != "" {
+	if v, ok, err := creds.GetSetting(ctx, store.Setting(forgetPendingSetting)); err != nil || ok && v != "" {
 		t.Errorf("forget record %q (found %v, %v) after it was finished, want none", v, ok, err)
 	}
 }

@@ -84,7 +84,7 @@ func TestCertificatesParseFromASN1ParityMatterJS(t *testing.T) {
 				icac = roundTrip("intermediate", set.icacTLV, set.icacASN1).Raw
 			}
 			noc := roundTrip("operational", set.nocTLV, set.nocASN1)
-			v, err := NewVerifierFromCertificate(certificatesDecode(t, set.rootTLV), certificatesNow)
+			v, err := NewVerifierFromCertificate(certificatesDecode(t, set.rootTLV))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +136,7 @@ func TestCertificatesExternalParityMatterJS(t *testing.T) {
 	if err := ValidateRCAC(rcac); err != nil {
 		t.Fatalf("RCAC: %v", err)
 	}
-	v, err := NewVerifierFromCertificate(rcac, certificatesNow)
+	v, err := NewVerifierFromCertificate(rcac)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -149,9 +149,10 @@ func EncodeJSON(f Field, raw json.RawMessage) (Encodable, error) {
 }
 
 // ValueOf is e as the [Value] tree the role hands out — e's TLV read back —
-// so a generated struct a call returns (camera.Provider.Send's result, a
-// response a host built) renders through [DecodeJSON] like a value off the
-// wire, without an encoder of the host's own. A nil e is [ErrNoValue].
+// so a generated struct a typed call returns (the response
+// camera.Provider.ProvideOffer returns, a response a host built) renders
+// through [DecodeJSON] like a value off the wire, without an encoder of
+// the host's own. A nil e is [ErrNoValue].
 func ValueOf(e Encodable) (Value, error) {
 	if e == nil {
 		return Value{}, ErrNoValue

@@ -73,7 +73,7 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 			if _, err := mem.AddFabric(ctx, store.FabricRecord{FabricID: 1, NodeID: 2, VendorID: 0xFFF1, RootPublicKey: make([]byte, 65)}); err != nil {
 				t.Fatal(err)
 			}
-			if err := mem.SetSetting(ctx, prefix+key, stored); err != nil {
+			if err := mem.SetSetting(ctx, store.Setting(prefix+key), stored); err != nil {
 				t.Fatal(err)
 			}
 			st := &refusingKeys{Port: mem, keys: []string{prefix + key}}
@@ -96,7 +96,7 @@ func TestBridgedRestoreReadFailureFailsTheAssembly(t *testing.T) {
 			if err := n.Start(ctx); err != nil && !errors.Is(err, node.ErrStartIncomplete) {
 				t.Fatalf("Start after the store recovered: %v", err)
 			}
-			if v, ok, err := mem.GetSetting(ctx, prefix+key); err != nil || !ok || v != stored {
+			if v, ok, err := mem.GetSetting(ctx, store.Setting(prefix+key)); err != nil || !ok || v != stored {
 				t.Errorf("stored %q (found %v, %v), want %q kept", v, ok, err, stored)
 			}
 		})

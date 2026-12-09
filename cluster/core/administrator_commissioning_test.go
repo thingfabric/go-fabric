@@ -60,8 +60,12 @@ func (f *fakeWindowController) RevokeWindow(_ context.Context) error {
 
 // ---- helper ----
 
+// neverArmed is the FailSafeArmed probe of a server whose fail-safe is
+// never armed.
+func neverArmed() bool { return false }
+
 func newAdmComm() *core.AdministratorCommissioning {
-	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 }
 
 // ---- Tests ----
@@ -497,14 +501,11 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from PAKE controller, got nil")
 	}
-	type clusterStatusErr interface {
-		MatterClusterStatus() uint8
-	}
-	cse, ok := err.(clusterStatusErr)
+	cse, ok := errors.AsType[im.MatterClusterStatusError](err)
 	if !ok {
 		t.Fatalf("error %T does not implement MatterClusterStatus(); want 0x03", err)
 	}
-	if got := cse.MatterClusterStatus(); got != 0x03 {
+	if got, _ := cse.MatterClusterStatus(); got != 0x03 {
 		t.Errorf("MatterClusterStatus() = 0x%02X, want 0x03 (PakeParameterError)", got)
 	}
 }
@@ -530,7 +531,7 @@ func TestAdmComm_FabricCounter_SetsIsUncommissioned(t *testing.T) {
 	t.Parallel()
 
 	ctrl := &fakeWindowController{}
-	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	ac.SetControllerForTest(ctrl)
 	// Wire a FabricCounter that returns 0 (no fabrics yet — uncommissioned).
 	ac.SetFabricCounterForTest(func(_ context.Context) (int, error) { return 0, nil })
@@ -559,7 +560,7 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 	t.Parallel()
 
 	ctrl := &fakeWindowController{}
-	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	ac := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	ac.SetControllerForTest(ctrl)
 	// Wire a FabricCounter that returns 1 (bridge already commissioned).
 	ac.SetFabricCounterForTest(func(_ context.Context) (int, error) { return 1, nil })
@@ -584,7 +585,7 @@ func TestAdmComm_FabricCounter_CommissionedBridgeUses900sLimit(t *testing.T) {
 func TestAdmComm_MatterAttributes_NonEmpty(t *testing.T) {
 	t.Parallel()
 	ctrl := &fakeWindowController{}
-	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	a.SetControllerForTest(ctrl)
 	attrs := a.MatterDescribe().Attributes
 	if len(attrs) == 0 {
@@ -594,7 +595,7 @@ func TestAdmComm_MatterAttributes_NonEmpty(t *testing.T) {
 
 func TestAdmComm_MatterAcceptedCommands_NonEmpty(t *testing.T) {
 	t.Parallel()
-	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	cmds := a.MatterDescribe().AcceptedCommands
 	if len(cmds) == 0 {
 		t.Error("description AcceptedCommands: want non-empty")
@@ -603,7 +604,7 @@ func TestAdmComm_MatterAcceptedCommands_NonEmpty(t *testing.T) {
 
 func TestAdmComm_MatterGeneratedCommands_IsNilOrEmpty(t *testing.T) {
 	t.Parallel()
-	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{})
+	a := core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	cmds := a.MatterDescribe().GeneratedCommands
 	// AdministratorCommissioning has no generated response commands.
 	if len(cmds) != 0 {

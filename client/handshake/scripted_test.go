@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -218,7 +217,7 @@ func commissionedFabricOffline(t *testing.T) (*bridgetest.Commissioner, handshak
 	t.Helper()
 	c := bridgetest.Dial(t, "127.0.0.1:9", bridgetest.Options{Passcode: testPasscode, FabricID: testFabricID, NodeID: testNodeID, Seed: 7})
 	id := c.ControllerIdentity(bridgetest.DefaultControllerNodeID)
-	verifier, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
+	verifier, err := mattercert.NewVerifier(c.RootPublicKey())
 	if err != nil {
 		t.Fatal(err)
 	}

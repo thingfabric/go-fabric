@@ -13,6 +13,7 @@ import (
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -76,7 +77,7 @@ func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contra
 	if err := n.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok, err := mem.GetSetting(t.Context(), "nonvolatile.@0.0202.0000"); err != nil || ok {
+	if v, ok, err := mem.GetSetting(t.Context(), store.Setting("nonvolatile.@0.0202.0000")); err != nil || ok {
 		t.Errorf("a key was stored for the host's root server: %q (found %v, %v)", v, ok, err)
 	}
 }

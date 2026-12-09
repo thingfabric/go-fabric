@@ -337,7 +337,7 @@ func cloneTags(tags []descdef.Semtag) []descdef.Semtag {
 // matches errDescriptorReadOnly.
 func (d *Descriptor) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := d.def().ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), err)
 }
 
 // MatterInvoke always rejects — Descriptor has no commands.
@@ -403,17 +403,19 @@ func (d *Descriptor) SetPartsList(partsList []datatype.EndpointNumber) {
 	d.partsList = append([]datatype.EndpointNumber(nil), partsList...)
 }
 
-// SetPartsListProvider installs a closure consulted on every
+// setPartsListProvider installs a closure consulted on every
 // PartsList read; it overrides the static list set by [NewDescriptor]
-// and [SetPartsList]. The Root endpoint's Descriptor uses this so
-// the bridge's dynamic endpoint registry (populated post-Reassemble)
-// surfaces directly through `0:0x001D:0x0003` reads. Apple Home reads
+// and [Descriptor.SetPartsList]. The bridge installs its live list on the
+// root's and the Aggregator's Descriptor through it
+// (internal/coreseam.SetPartsListProvider), so the bridge's dynamic
+// endpoint registry (populated post-Reassemble) surfaces directly through
+// `0:0x001D:0x0003` reads. Apple Home reads
 // PartsList right after the initial subscribe; an empty list makes
 // the bridge look "empty" and Apple's iCloud-Heim sync rejects the
 // commissioning with a generic add-failed error.
 //
 // Pass nil to revert to the static list.
-func (d *Descriptor) SetPartsListProvider(p func() []datatype.EndpointNumber) {
+func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.partsListProvider = p

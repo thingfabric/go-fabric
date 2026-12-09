@@ -7,9 +7,11 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,14 +20,30 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	applauncherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	contentlauncherdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
+	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
+	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	pscdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
+	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	tlscertdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
+	tlsclientdef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	wifimgmtdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -33,6 +51,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -41,31 +60,76 @@ import (
 // and its number, as bindingKey), the cluster and the attribute id in hex.
 const nonVolatileKeyRoot = "nonvolatile."
 
-// keptElsewhere are the nonvolatile writable attributes a store of their
-// own keeps already: the root's NodeLabel and Location (restoreRoot), a
-// bridged NodeLabel (EndpointState.SaveNodeLabel), Binding (bindingConfig),
-// UserLabel (buildLabels, persistUserLabels), GroupKeyMap and
-// DefaultOTAProviders (store), the Thermostat's Presets (a declared
-// PresetStore) and Schedules (written in an atomic write that a command
-// commits, not by the write itself), and the ThreadNetworkDirectory's
-// PreferredExtendedPanId (a declared store).
 // clusterAttribute names an attribute of a cluster.
 type clusterAttribute struct {
 	cluster   datatype.ClusterID
 	attribute datatype.AttributeID
 }
 
+// keptElsewhere are the nonvolatile attributes the persister leaves alone
+// because something else states them at every start:
+//
+//   - a store of their own: the root's NodeLabel and Location
+//     (restoreRoot) and ConfigurationVersion, a bridged NodeLabel
+//     (EndpointState.SaveNodeLabel) and ConfigurationVersion
+//     (RestoreConfigurationVersion), Binding (bindingConfig), UserLabel
+//     (buildLabels, persistUserLabels), GroupKeyMap and
+//     DefaultOTAProviders (store), the Thermostat's Presets (a declared
+//     PresetStore) and Schedules (written in an atomic write that a
+//     command commits, not by the write itself), the
+//     ThreadNetworkDirectory's PreferredExtendedPanId and ThreadNetworks
+//     (a declared store), RebootCount and TotalOperationalHours (the
+//     node's counters), the ICD counter, ZoneManagement's Zones and
+//     Triggers (the ZonePort, the zone and trigger store), and every
+//     attribute of the clusters in keptElsewhereClusters;
+//   - the node's configuration or topology, which a stored value of an
+//     earlier start would contradict: FixedLabel's LabelList, a
+//     PowerSource's Order, PowerSourceConfiguration's Sources,
+//     PowerTopology's ActiveEndpoints, and the launchers' declared
+//     AcceptHeader, SupportedStreamingProtocols and CatalogList (see
+//     notes/parity/by_design.md BD-Matter-NonVolatile-ConfigurationOverStore).
 var keptElsewhere = map[clusterAttribute]bool{
-	{basicdef.ClusterID, basicdef.AttrNodeLabel}:           true,
-	{basicdef.ClusterID, basicdef.AttrLocation}:            true,
-	{bdbidef.ClusterID, bdbidef.AttrNodeLabel}:             true,
-	{bindingdef.ClusterID, bindingdef.AttrBinding}:         true,
-	{userlabeldef.ClusterID, userlabeldef.AttrLabelList}:   true,
-	{gkmdef.ClusterID, gkmdef.AttrGroupKeyMap}:             true,
-	{otadef.ClusterID, otadef.AttrDefaultOtaProviders}:     true,
-	{thermostatdef.ClusterID, thermostatdef.AttrPresets}:   true,
-	{thermostatdef.ClusterID, thermostatdef.AttrSchedules}: true,
-	{tnddef.ClusterID, tnddef.AttrPreferredExtendedPanId}:  true,
+	{basicdef.ClusterID, basicdef.AttrNodeLabel}:                                       true,
+	{basicdef.ClusterID, basicdef.AttrLocation}:                                        true,
+	{basicdef.ClusterID, basicdef.AttrConfigurationVersion}:                            true,
+	{bdbidef.ClusterID, bdbidef.AttrNodeLabel}:                                         true,
+	{bdbidef.ClusterID, bdbidef.AttrConfigurationVersion}:                              true,
+	{bindingdef.ClusterID, bindingdef.AttrBinding}:                                     true,
+	{userlabeldef.ClusterID, userlabeldef.AttrLabelList}:                               true,
+	{gkmdef.ClusterID, gkmdef.AttrGroupKeyMap}:                                         true,
+	{otadef.ClusterID, otadef.AttrDefaultOtaProviders}:                                 true,
+	{thermostatdef.ClusterID, thermostatdef.AttrPresets}:                               true,
+	{thermostatdef.ClusterID, thermostatdef.AttrSchedules}:                             true,
+	{tnddef.ClusterID, tnddef.AttrPreferredExtendedPanId}:                              true,
+	{tnddef.ClusterID, tnddef.AttrThreadNetworks}:                                      true,
+	{gendiagdef.ClusterID, gendiagdef.AttrRebootCount}:                                 true,
+	{gendiagdef.ClusterID, gendiagdef.AttrTotalOperationalHours}:                       true,
+	{zmdef.ClusterID, zmdef.AttrZones}:                                                 true,
+	{zmdef.ClusterID, zmdef.AttrTriggers}:                                              true,
+	{icddef.ClusterID, icddef.AttrIcdCounter}:                                          true,
+	{fixedlabeldef.ClusterID, fixedlabeldef.AttrLabelList}:                             true,
+	{psdef.ClusterID, psdef.AttrOrder}:                                                 true,
+	{pscdef.ClusterID, pscdef.AttrSources}:                                             true,
+	{ptdef.ClusterID, ptdef.AttrActiveEndpoints}:                                       true,
+	{contentlauncherdef.ClusterID, contentlauncherdef.AttrAcceptHeader}:                true,
+	{contentlauncherdef.ClusterID, contentlauncherdef.AttrSupportedStreamingProtocols}: true,
+	{applauncherdef.ClusterID, applauncherdef.AttrCatalogList}:                         true,
+}
+
+// keptElsewhereClusters are the clusters every nonvolatile attribute of
+// which a store or a port of its own keeps: GeneralCommissioning (the
+// terms and conditions, the recovery identifier), OperationalCredentials
+// (the fabrics), the TLS clusters and the JointFabricDatastore (their
+// stores), WiFiNetworkManagement (the credentials) and
+// ThreadBorderRouterManagement (the border router).
+var keptElsewhereClusters = map[datatype.ClusterID]bool{
+	gcdef.ClusterID:        true,
+	opcredsdef.ClusterID:   true,
+	tlscertdef.ClusterID:   true,
+	tlsclientdef.ClusterID: true,
+	jfdsdef.ClusterID:      true,
+	wifimgmtdef.ClusterID:  true,
+	tbrmdef.ClusterID:      true,
 }
 
 // attributeHolder is the endpoint source that says which attributes its
@@ -75,11 +139,12 @@ type attributeHolder interface {
 }
 
 // nonVolatile is the node's one persister of the nonvolatile attributes
-// the module holds (owner decision 38): every attribute whose generated
-// definition carries the N quality and write access, not fabric-scoped
-// and not kept elsewhere (keptElsewhere), of a server the module built
-// and holds the state of — the root's own servers (not one the host
-// mounts there, Config.RootServers), and on a bridged endpoint
+// the module holds (owner decision 38, PR D #51): every attribute whose
+// generated definition carries the N quality, writable or not — the
+// camera's allocated streams as much as a StartUpOnOff —, not
+// fabric-scoped and not kept elsewhere (keptElsewhere), of a server the
+// module built and holds the state of — the root's own servers (not one
+// the host mounts there, Config.RootServers), and on a bridged endpoint
 // a server its device built itself and no host port takes the attribute's
 // writes of (device.Device.HoldsAttribute). Every change of such an
 // attribute is stored, whatever made it: a controller's write before the
@@ -87,11 +152,12 @@ type attributeHolder interface {
 // server moves or the host's Set after the server committed it, from the
 // server's own change notification (specserver.Changes), as the value the
 // server then holds. The stored value is restored before the bridge
-// serves the endpoint, over the declaration's Initial, once per server.
-// matter.js persists every nonvolatile attribute and every writable or
-// fabric-scoped one (RootSupervisor.ts:160-175 at db021da0,
-// persistentKeys), each change whoever made it (Datasource.ts:1442-1454,
-// handed to store.set at :1261).
+// serves the endpoint, over the declaration's Initial, once per server,
+// through the server's [specserver.Restorer] where it has one and its
+// setter otherwise. matter.js persists every member with the nonvolatile
+// quality and every writable or fabric-scoped attribute
+// (RootSupervisor.ts:166-169 at db91886c, persistentKeys), each changed
+// one whoever changed it (Datasource.ts:1662-1667, #computeStoredChanges).
 type nonVolatile struct {
 	n *Node
 	// mu guards the maps and stopped; it is never held across a store
@@ -169,11 +235,12 @@ var _ endpoint.WritePersister = (*nonVolatile)(nil)
 // the persister does not keep.
 func (v *nonVolatile) key(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) (string, bool) {
 	clusterID := srv.MatterDescribe().ID
-	if !nonVolatileWritable(clusterID, attrID) || !comparableServer(srv) {
+	if !nonVolatileKept(clusterID, attrID) || !comparableServer(srv) {
 		return "", false
 	}
-	// Nothing could restore a value the server takes no setter for.
-	if _, ok := srv.(specserver.AttributeSetter); !ok {
+	// Nothing could restore a value the server takes neither a restore
+	// nor a setter for.
+	if !restorable(srv) {
 		return "", false
 	}
 	switch {
@@ -204,19 +271,29 @@ func comparableServer(srv contract.ClusterServer) bool {
 	return comparableValue(srv)
 }
 
-// nonVolatileWritable reports an attribute of the generated definition
-// with the N quality and write access, not fabric-scoped and not kept by
-// a store of its own.
-func nonVolatileWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
+// restorable reports a server the persister can give its kept values
+// back to: a [specserver.Restorer] or a [specserver.AttributeSetter].
+func restorable(srv contract.ClusterServer) bool {
+	if _, ok := srv.(specserver.Restorer); ok {
+		return true
+	}
+	_, ok := srv.(specserver.AttributeSetter)
+	return ok
+}
+
+// nonVolatileKept reports an attribute of the generated definition with
+// the N quality, writable or not, not fabric-scoped and not kept by a
+// store of its own.
+func nonVolatileKept(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
 	def := spec.Lookup(clusterID)
 	if def == nil {
 		return false
 	}
 	a := def.Attribute(attrID)
-	if a == nil || !a.Quality.NonVolatile || !a.Writable() || a.Access.Fabric == "F" {
+	if a == nil || !a.Quality.NonVolatile || a.Access.Fabric == "F" {
 		return false
 	}
-	return !keptElsewhere[clusterAttribute{clusterID, attrID}]
+	return !keptElsewhere[clusterAttribute{clusterID, attrID}] && !keptElsewhereClusters[clusterID]
 }
 
 // nonVolatileKey is the settings key of clusterID's attrID on ep.
@@ -269,7 +346,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		k.write.Unlock()
 		return nil, nil
 	}
-	prev, had, err := st.GetSetting(ctx, key)
+	prev, had, err := st.GetSetting(ctx, store.Setting(key))
 	// A value the store holds already is not written again: the write
 	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
 	// server holds under a key never stored: a write of the held value
@@ -285,7 +362,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		}
 	}
 	if err == nil && wrote {
-		err = st.SetSetting(ctx, key, stored)
+		err = st.SetSetting(ctx, store.Setting(key), stored)
 	}
 	if err != nil {
 		k.store.Unlock()
@@ -325,7 +402,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		if !had {
 			prev = ""
 		}
-		if err := st.SetSetting(ctx, key, prev); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(key), prev); err != nil {
 			v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 			k.owed = true
 			if k.label {
@@ -375,7 +452,7 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey, key string) {
 	if k.known && !k.owed && held == k.stored {
 		return
 	}
-	if err := v.n.persisted.st.SetSetting(ctx, key, held); err != nil {
+	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(key), held); err != nil {
 		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
 		k.owed = true
 		return
@@ -417,7 +494,7 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 	}
 	b, err := json.Marshal(userlabeldef.Wrap(srv).Get().LabelList)
 	if err == nil {
-		err = v.n.persisted.st.SetSetting(ctx, key, string(b))
+		err = v.n.persisted.st.SetSetting(ctx, store.Setting(key), string(b))
 	}
 	if err != nil {
 		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
@@ -535,7 +612,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	restored := map[datatype.AttributeID]any{}
 	for _, id := range slices.Sorted(maps.Keys(keys)) {
 		a := keys[id]
-		raw, found, err := v.n.persisted.st.GetSetting(ctx, a.key)
+		raw, found, err := v.n.persisted.st.GetSetting(ctx, store.Setting(a.key))
 		a.k.store.Lock()
 		a.k.srv, a.k.attrID = srv, id
 		a.k.restoring = true
@@ -562,7 +639,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 			v.n.logger.Warn("nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
 			continue
 		}
-		restored[id] = val
+		restored[id] = typedLike(srv, id, val)
 	}
 	// Subscribed before the values are set, so a companion the restore
 	// moves is stored as well — once every value is set: a value set on
@@ -583,14 +660,36 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	v.setRestored(srv, keys, restored)
 }
 
-// setRestored sets each of restored on srv, in attribute id order.
+// setRestored gives restored back to srv. A [specserver.Restorer] takes
+// them in one call; when it refuses that, and for a server with only a
+// setter, each is set on its own, in attribute id order, so a value the
+// server refuses — a stored value of an earlier model, say — costs only
+// itself (logged). A value a host port holds ([specserver.ErrNotHeld]: a
+// state source, a sink) is the port's: the server serves what the port
+// says, and the refusal is logged at Debug only.
 func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[datatype.AttributeID]nvAttr, restored map[datatype.AttributeID]any) {
-	setter, ok := srv.(specserver.AttributeSetter)
-	if !ok {
+	if len(restored) == 0 {
+		return
+	}
+	var set func(specserver.Patch) error
+	switch s := srv.(type) {
+	case specserver.Restorer:
+		if s.RestoreAttributes(specbase.Values(restored)) == nil {
+			return
+		}
+		set = s.RestoreAttributes
+	case specserver.AttributeSetter:
+		set = s.SetAttributes
+	default:
 		return
 	}
 	for _, id := range slices.Sorted(maps.Keys(restored)) {
-		if err := setter.SetAttributes(specbase.Values{id: restored[id]}); err != nil {
+		err := set(specbase.Values{id: restored[id]})
+		switch {
+		case err == nil:
+		case errors.Is(err, specserver.ErrNotHeld):
+			v.n.logger.Debug("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
+		default:
 			v.n.logger.Warn("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
 		}
 	}
@@ -678,7 +777,7 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 		}
 	}()
 	keys := slices.Compact(slices.Sorted(slices.Values(slices.Concat(candidates, held))))
-	if err := v.n.persisted.st.DeleteSettings(ctx, keys...); err != nil {
+	if err := v.n.persisted.st.DeleteSettings(ctx, settingKeys(keys)...); err != nil {
 		v.n.logger.Warn("nonvolatile.forget", slog.Int("keys", len(keys)), slog.Any("err", err))
 		return err
 	}
@@ -702,7 +801,7 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 			continue
 		}
 		for i := range def.Attributes {
-			if !nonVolatileWritable(clusterID, def.Attributes[i].ID) {
+			if !nonVolatileKept(clusterID, def.Attributes[i].ID) {
 				continue
 			}
 			for _, at := range endpointKeys {
@@ -783,9 +882,41 @@ func (n *Node) persistNonVolatile(ctx context.Context, t *endpoint.Topology) {
 	}
 }
 
+// typedLike is val, a list [spec.DecodeValue] read by its type ([]any),
+// as a slice of the element type of the value srv holds for attrID — the
+// generated enum or integer type the server's own code stores — so the
+// server is set to the type it serves; val itself when srv holds no such
+// slice or an entry does not convert.
+//
+//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
+func typedLike(srv contract.ClusterServer, attrID datatype.AttributeID, val any) any {
+	entries, ok := val.([]any)
+	if !ok {
+		return val
+	}
+	held, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+	if !ok || held == nil {
+		return val
+	}
+	t := reflect.TypeOf(held)
+	if t.Kind() != reflect.Slice || t.Elem().Kind() == reflect.Interface {
+		return val
+	}
+	out := reflect.MakeSlice(t, len(entries), len(entries))
+	for i, e := range entries {
+		ev := reflect.ValueOf(e)
+		if !ev.IsValid() || !ev.CanConvert(t.Elem()) {
+			return val
+		}
+		out.Index(i).Set(ev.Convert(t.Elem()))
+	}
+	return out.Interface()
+}
+
 // decodeNonVolatile reads a stored value the way the bridge decodes a
 // controller's write of it: a container through the attribute's generated
-// decoder, a primitive as its wire type (bridge attributeValueReader).
+// decoder (by its type, [spec.DecodeValue], where it has none), a
+// primitive as its wire type (bridge attributeValueReader).
 // First every string in it longer than its numeric maximum in UTF-8 bytes
 // is cut to it ([shortenStored]); cut counts them. The cut value is what
 // the server is set to, and the store holds it once the restore or a later
@@ -806,7 +937,10 @@ func decodeNonVolatile(a *spec.Attribute, raw string) (val any, cut int, err err
 		return nil, cut, nil
 	case el.IsContainer:
 		if a.Decode == nil {
-			return nil, cut, fmt.Errorf("node: %s has no generated decoder", a.Name)
+			// A list of primitives — the camera's StreamUsagePriorities —
+			// has no generated decoder: it is read by its type.
+			val, err = spec.DecodeValue(a.Type, n)
+			return val, cut, err
 		}
 		val, err = a.Decode(n)
 		return val, cut, err
@@ -837,9 +971,9 @@ func decodeNonVolatile(a *spec.Attribute, raw string) (val any, cut int, err err
 // strings in lists and structs are cut too; a bound that is not a number
 // cuts nothing. A value stored while the bound counted UTF-16 code units
 // can be longer than it now is. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:124-220 at
-// b25ed960 (shortenStoredStrings, Bytes.truncateUtf8, #4995), applied to
-// stored values at load (:656-661).
+// packages/node/src/behavior/state/managed/Datasource.ts:134 at db91886c
+// (shortenStoredStrings, Bytes.truncateUtf8, #4995), applied to stored
+// values at load (:657).
 func shortenStored(t spec.Type, c spec.Constraint, listMax *spec.Bound, n spec.Node) (out spec.Node, cut int) {
 	switch t.Kind { //nolint:exhaustive // only strings are cut; lists and structs are walked for them
 	case spec.KindString:

@@ -151,9 +151,9 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-			FailSafeContext:    core.NewTestFailSafe(),
-			LocationCapability: core.RegulatoryIndoorOutdoor,
-			FailSafeMaxSeconds: 600,
+			FailSafeContext:             core.NewTestFailSafe(),
+			LocationCapability:          core.RegulatoryIndoorOutdoor,
+			FailSafeExpiryLengthSeconds: 600,
 		})
 		if err != nil {
 			t.Fatalf("NewGeneralCommissioning: %v", err)

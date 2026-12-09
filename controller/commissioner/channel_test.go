@@ -50,11 +50,11 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	}
 	defer mgr.Close()
 	b.mgr = mgr
-	authority, err := ca.New(ca.Config{})
+	authority, err := ca.New(context.Background(), ca.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fabric, err := NewFabric(authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
+	fabric, err := NewFabric(context.Background(), authority, FabricConfig{FabricID: 7, RootNodeID: 1, VendorID: 0xFFF1})
 	if err != nil {
 		t.Fatal(err)
 	}

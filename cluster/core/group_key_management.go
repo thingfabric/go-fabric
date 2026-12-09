@@ -156,43 +156,14 @@ const (
 
 // Errors.
 // errGroupKeyMgmtInvalidArg is returned for a payload of the wrong Go type
-// and answers INVALID_COMMAND ([invalidArgErr]; review II, W6-test-17,
+// and answers INVALID_COMMAND (review II, W6-test-17,
 // R2-P6-err-3112).
-var errGroupKeyMgmtInvalidArg error = invalidArgErr{msg: "core: GroupKeyManagement invalid argument"}
+var errGroupKeyMgmtInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: GroupKeyManagement invalid argument")
 
 // errGroupKeyMgmtInvalidValue is returned for an attribute write's value of
-// the wrong Go type: INVALID_DATA_TYPE ([invalidValueErr]; owner decision
+// the wrong Go type: INVALID_DATA_TYPE (owner decision
 // 234).
-var errGroupKeyMgmtInvalidValue error = invalidValueErr{msg: "core: GroupKeyManagement invalid value"}
-
-// groupKeyNotFoundErr is the typed [im.StatusCodeError] returned when a
-// KeySetRead / KeySetRemove targets a group key set that does not exist on
-// the fabric. Maps to IM NotFound (0x8b), matching matter.js
-// GroupKeyManagementServer.ts (Status.NotFound) rather than a generic
-// failure.
-type groupKeyNotFoundErr struct{ id uint16 }
-
-func (e groupKeyNotFoundErr) Error() string {
-	return fmt.Sprintf("core: GroupKeyManagement key set not found: id=%d", e.id)
-}
-
-func (groupKeyNotFoundErr) MatterStatusCode() im.StatusCode { return im.StatusNotFound }
-
-var _ im.StatusCodeError = groupKeyNotFoundErr{}
-
-// groupKeyExhaustedErr is the typed error a KeySetWrite raises when
-// adding a new key set would exceed the fabric's MaxGroupKeysPerFabric
-// budget. Maps to IM ResourceExhausted (0x89), matching matter.js
-// GroupKeyManagementServer.ts:386-394.
-type groupKeyExhaustedErr struct{ maxKeys uint16 }
-
-func (e groupKeyExhaustedErr) Error() string {
-	return fmt.Sprintf("core: GroupKeyManagement key sets exhausted: max=%d per fabric", e.maxKeys)
-}
-
-func (groupKeyExhaustedErr) MatterStatusCode() im.StatusCode { return im.StatusResourceExhausted }
-
-var _ im.StatusCodeError = groupKeyExhaustedErr{}
+var errGroupKeyMgmtInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
 
 // GroupKeyMgmtConfig drives [NewGroupKeyManagement]. Defaults mirror
 // matter.js GroupKeyManagementServer.ts:613-614 at db91886c
@@ -932,7 +903,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 	subject := contract.SubjectOf(ctx)
 	fabric, _ := subject.AccessingFabric()
 	if fabric == 0 {
-		return 0, gkmStatusError{im.StatusUnsupportedAccess, "GroupKeyMap is fabric-scoped; the write has no accessing fabric"}
+		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: GroupKeyManagement: GroupKeyMap is fabric-scoped; the write has no accessing fabric")
 	}
 	return fabric, nil
 }
@@ -1024,19 +995,8 @@ func sameGroupKeyMap(held []store.GroupKeyMapping, list []GroupKeyMapStruct) boo
 	return true
 }
 
-// gkmStatusError is a GroupKeyManagement rejection that carries the exact
-// IM status matter.js answers with (a StatusResponseError there).
-type gkmStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e gkmStatusError) Error() string { return "core: GroupKeyManagement: " + e.msg }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e gkmStatusError) MatterStatusCode() im.StatusCode { return e.code }
-
-var _ im.StatusCodeError = gkmStatusError{}
+// A GroupKeyManagement rejection carries the exact IM status matter.js
+// answers with (a StatusResponseError there).
 
 // isApplicationGroupID reports whether id lies in the Application Group ID
 // range 0x0001..0xFEFF (Matter §2.5.4 Table 2). Mirrors matter.js
@@ -1048,7 +1008,7 @@ func isApplicationGroupID(id datatype.GroupID) bool { return id >= 0x0001 && id 
 // mapped to a group.
 func checkMappedKeySet(id uint16) error {
 	if id == 0 {
-		return gkmStatusError{im.StatusConstraintError, "GroupKeyMap: GroupKeySetId 0 (the IPK) cannot be mapped to a group"}
+		return spec.Errorf(im.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: GroupKeySetId 0 (the IPK) cannot be mapped to a group")
 	}
 	return nil
 }
@@ -1081,10 +1041,10 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []GroupKeyMapStruct) error
 	seen := make(map[datatype.GroupID]struct{}, len(list))
 	for _, m := range list {
 		if !isApplicationGroupID(m.GroupID) {
-			return gkmStatusError{im.StatusInvalidAction, fmt.Sprintf("GroupKeyMap: GroupId 0x%04X is not an operational group id", m.GroupID)}
+			return spec.Errorf(im.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", m.GroupID)
 		}
 		if _, dup := seen[m.GroupID]; dup {
-			return gkmStatusError{im.StatusConstraintError, fmt.Sprintf("GroupKeyMap: duplicate GroupId 0x%04X", m.GroupID)}
+			return spec.Errorf(im.StatusConstraintError, "core: GroupKeyManagement: GroupKeyMap: duplicate GroupId 0x%04X", m.GroupID)
 		}
 		seen[m.GroupID] = struct{}{}
 	}
@@ -1092,7 +1052,7 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []GroupKeyMapStruct) error
 	maxGroups := g.maxGroupsPerFabric
 	g.mu.RUnlock()
 	if len(list) > int(maxGroups) {
-		return gkmStatusError{im.StatusResourceExhausted, fmt.Sprintf("GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)}
+		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
 	}
 	return nil
 }
@@ -1443,7 +1403,10 @@ func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric dat
 	limit := g.maxGroupKeysPerFabric
 	g.mu.RUnlock()
 	if written+1 >= int(limit) {
-		return groupKeyExhaustedErr{maxKeys: limit}
+		// A KeySetWrite that would exceed the fabric's
+		// MaxGroupKeysPerFabric budget answers IM ResourceExhausted
+		// (0x89), matching matter.js GroupKeyManagementServer.ts:386-394.
+		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
 	}
 	return nil
 }
@@ -1455,7 +1418,11 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 	}
 	rec, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId)
 	if errors.Is(err, store.ErrGroupKeySetNotFound) {
-		return nil, groupKeyNotFoundErr{req.GroupKeySetId}
+		// A KeySetRead / KeySetRemove that targets a group key set that
+		// does not exist on the fabric answers IM NotFound (0x8b), matching
+		// matter.js GroupKeyManagementServer.ts (Status.NotFound) rather
+		// than a generic failure.
+		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("core: KeySetRead: %w", err)
@@ -1497,7 +1464,7 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 	// (the bridge's store RemoveGroupKeySet is idempotent, so an existence
 	// check is needed to surface the correct status).
 	if _, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId); errors.Is(err, store.ErrGroupKeySetNotFound) {
-		return nil, groupKeyNotFoundErr{req.GroupKeySetId}
+		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	} else if err != nil {
 		return nil, fmt.Errorf("core: KeySetRemove: %w", err)
 	}
@@ -1592,7 +1559,7 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 		return err
 	}
 	if !isApplicationGroupID(groupID) {
-		return gkmStatusError{im.StatusInvalidAction, fmt.Sprintf("GroupKeyMap: GroupId 0x%04X is not an operational group id", groupID)}
+		return spec.Errorf(im.StatusInvalidAction, "core: GroupKeyManagement: GroupKeyMap: GroupId 0x%04X is not an operational group id", groupID)
 	}
 	existing, err := g.store.ListGroupKeyMappings(ctx, fabric)
 	if err != nil {
@@ -1606,7 +1573,7 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 	maxGroups := g.maxGroupsPerFabric
 	g.mu.RUnlock()
 	if n > int(maxGroups) {
-		return gkmStatusError{im.StatusResourceExhausted, fmt.Sprintf("GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)}
+		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement: GroupKeyMap: too many groups per fabric, maximum is %d", maxGroups)
 	}
 	return nil
 }

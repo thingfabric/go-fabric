@@ -15,7 +15,7 @@ import (
 // cluster.
 func storedOnOffVersion(t *testing.T, st Store, id string) (version *datatype.DataVersion, ok bool) {
 	t.Helper()
-	eps, err := st.Load(id)
+	eps, err := st.Load(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}

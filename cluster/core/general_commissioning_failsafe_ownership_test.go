@@ -168,8 +168,8 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	fired := make(chan uint8, 2)
 
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor,
-		FailSafeMaxSeconds: 600,
+		LocationCapability:          core.RegulatoryIndoor,
+		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
 			fired <- uint8(idx)
 		}),

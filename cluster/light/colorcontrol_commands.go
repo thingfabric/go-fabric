@@ -7,6 +7,8 @@ import (
 	"context"
 	"math"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
@@ -118,7 +120,7 @@ func (s *ColorControlServer) invoke(ctx context.Context, cmdID datatype.CommandI
 // assertRate is matter.js #assertRate.
 func assertRate(mode ccdef.MoveModeEnum, rate float64) error {
 	if (mode == ccdef.MoveModeUp || mode == ccdef.MoveModeDown) && rate == 0 {
-		return colorControlInvalidCommandErr("light: Rate must not be 0 when moving Up or Down")
+		return spec.Errorf(im.StatusInvalidCommand, "light: Rate must not be 0 when moving Up or Down")
 	}
 	return nil
 }
@@ -126,7 +128,7 @@ func assertRate(mode ccdef.MoveModeEnum, rate float64) error {
 // assertStepSize is matter.js #assertStepSize.
 func assertStepSize(step float64, what string) error {
 	if step == 0 {
-		return colorControlInvalidCommandErr("light: " + what + " step size must not be 0")
+		return spec.Errorf(im.StatusInvalidCommand, "%s", "light: "+what+" step size must not be 0")
 	}
 	return nil
 }
@@ -516,7 +518,7 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 		return err
 	}
 	if r.StepX == 0 && r.StepY == 0 {
-		return colorControlInvalidCommandErr("light: Color step sizes must not be 0")
+		return spec.Errorf(im.StatusInvalidCommand, "light: Color step sizes must not be 0")
 	}
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil

@@ -153,7 +153,7 @@ func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 	if cfg.Hardware == nil {
 		cfg.Hardware = hw
 	}
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("lock.New: %v", err)
 	}

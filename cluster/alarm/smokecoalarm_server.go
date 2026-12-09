@@ -193,6 +193,9 @@ type Config struct {
 	// ExpressedStatePriority overrides [DefaultExpressedStatePriority].
 	// Every entry must be a condition the server can evaluate.
 	ExpressedStatePriority []sdef.ExpressedStateEnum
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // Server implements [contract.ClusterServer] for SmokeCoAlarm.
@@ -232,6 +235,8 @@ type Server struct {
 	// reported, served in place of an undefined one (R2-C2-wire-1553);
 	// before any, the first value of the enum the instance admits.
 	admitted map[datatype.AttributeID]*atomic.Uint32
+	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
+	log *slog.Logger
 }
 
 // enumAttrs are the enum attributes [Server.MatterRead] holds to their
@@ -282,6 +287,7 @@ func New(cfg Config) (*Server, error) {
 		}
 	}
 	s := &Server{
+		log:      cfg.Logger,
 		refresh:  make(chan struct{}, 1),
 		src:      cfg.Source,
 		features: cfg.Features,
@@ -534,9 +540,14 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	}
 }
 
-// logger is the server's logger: the process default (Config carries
-// none).
-func (*Server) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // admit is the host's enum value v of attrID when the instance admits it,
 // remembered as the last admitted one; the last admitted one otherwise,
@@ -619,7 +630,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 func (s *Server) invoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	tester, _ := s.src.(sdef.SelfTester) // MatterInvoke admitted only a SelfTester's
 	if slices.Contains(selfTestBusy, s.expressedOf(s.state())) {
-		return nil, statusError{im.StatusBusy, "alarm: SelfTestRequest while alarming or testing"}
+		return nil, spec.Errorf(im.StatusBusy, "alarm: SelfTestRequest while alarming or testing")
 	}
 	if err := tester.SelfTest(ctx); err != nil {
 		return nil, fmt.Errorf("alarm: SelfTestRequest: %w", err)
@@ -751,17 +762,6 @@ func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr sdef.Expresse
 	fieldless(sdef.EventAllClear, prevExpr != sdef.ExpressedStateNormal && curExpr == sdef.ExpressedStateNormal)
 	return out
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ sdef.Host = (*Server)(nil)

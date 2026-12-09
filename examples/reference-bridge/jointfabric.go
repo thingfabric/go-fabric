@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -43,13 +44,11 @@ import (
 // the daemon serves no pigweed RPC, so docs/certifiability.md classifies
 // what that leaves out.
 
-// jfKeySetting is the settings key the administrator key is kept under.
-// It is not one the sealed store seals (store/seal.go sealedSettings; the
-// prefix it seals is the datastore's "jointfabric.datastore:"): with
-// --seal-key this test key stays in clear. A product keeps its private
-// key in a key store of its own, or under a setting key the seal covers
-// (R2-P6-store-2603).
-const jfKeySetting = "jointfabricsim.key"
+// jfKeySetting is the settings key the administrator key is kept under: a
+// secret, so with --seal-key the sealed store seals it (R2-P6-store-2603,
+// #50); store.AdoptSecretSetting adopts, once, one a release before kept
+// in clear.
+const jfKeySetting store.SecretSetting = "jointfabricsim.key"
 
 // demoJointFabric is the --jointfabric-sim endpoint and its simulations.
 type demoJointFabric struct {
@@ -57,7 +56,7 @@ type demoJointFabric struct {
 	surface surface.Policies
 
 	mu  sync.Mutex
-	st  settings
+	st  store.Settings
 	key *ecdsa.PrivateKey
 	dev *device.JointFabricAdministrator
 }
@@ -76,7 +75,7 @@ func applyJointFabric(cfg *node.Config) {
 
 // attach binds the simulation to the node's settings; call it before
 // devices.
-func (j *demoJointFabric) attach(st settings) {
+func (j *demoJointFabric) attach(st store.Settings) {
 	j.mu.Lock()
 	j.st = st
 	j.mu.Unlock()
@@ -137,7 +136,7 @@ func (j *demoJointFabric) loadKeyLocked(ctx context.Context) error {
 	if j.st == nil {
 		return nil
 	}
-	v, ok, err := j.st.GetSetting(ctx, jfKeySetting)
+	v, ok, err := store.AdoptSecretSetting(ctx, j.st, jfKeySetting, j.logger)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", jfKeySetting, err)
 	}

@@ -5,6 +5,7 @@ package camera
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -204,26 +205,37 @@ func (s *Session) Signals() <-chan controller.CameraSignal { return s.box.out }
 
 // ProvideAnswer sends the host's SDP answer to a camera's Offer
 // (ModeSolicitOffer); it travels over TCP (the command's Large Message
-// quality). After the service's Close it is [ErrClosed] (review II,
-// R2-P6-api-2207).
+// quality). The request is held to the cluster's model first, as
+// [Provider.ProvideAnswer] holds it. After the service's Close it is
+// [ErrClosed] (review II, R2-P6-api-2207).
 func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	if s.svc.isClosed() {
 		return ErrClosed
 	}
-	_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideAnswer, wpdef.ProvideAnswerRequest{WebRtcSessionId: s.ID, Sdp: sdp})
+	req := wpdef.ProvideAnswerRequest{WebRtcSessionId: s.ID, Sdp: sdp}
+	if _, err := checkRequest(cmdProvideAnswer, req, ""); err != nil {
+		return err
+	}
+	_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideAnswer, req)
 	return err
 }
 
 // ProvideICECandidates sends the host's candidates, in order, in as many
 // ProvideICECandidates as keep each within one Matter message over UDP;
-// every send is made, and the first failure is returned. After the
-// service's Close it is [ErrClosed] (review II, R2-P6-api-2207).
+// every send is made, and the first failure is returned. The candidates
+// are held to the cluster's model first (ICECandidateStruct: a non-null
+// sdpMid of at least one character), as [Provider.ProvideICECandidates]
+// holds them; a refusal matches [ErrInvalidArgument] and sends nothing.
+// After the service's Close it is [ErrClosed] (review II, R2-P6-api-2207).
 func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct) error {
 	if s.svc.isClosed() {
 		return ErrClosed
 	}
 	if len(candidates) == 0 {
 		return invalidArguments("ice_candidates names no candidate")
+	}
+	if _, err := checkRequest(cmdProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: candidates}, ""); err != nil {
+		return err
 	}
 	return provideCandidates(ctx, candidates, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
 		_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: send})
@@ -738,34 +750,45 @@ func (b *AudioBounds) hints() (*audioHints, error) {
 	return &audioHints{codecs: upperCodecs(b.Codecs), channelCount: channelCount, sampleRate: sampleRate, bitRate: bitRate}, nil
 }
 
-// validateICEServers holds typed ICE servers to the struct's ceilings,
-// counted in UTF-8 bytes as toBoundedString counts them (R3-err-3651), and
-// this controller's floor of one character. Mirrors matterjs-server
-// packages/ws-controller/src/camera/webRtcProviderArguments.ts:56-120 at
-// 0bd06f2.
+// validateICEServers holds typed ICE servers to the list's ceiling and
+// each to validateICEServer. Mirrors matterjs-server
+// packages/ws-controller/src/camera/webRtcProviderArguments.ts:76-108 at
+// 0bd06f2 (toIceServer :76-100, toIceServers :103-108).
 func validateICEServers(servers []wpdef.ICEServerStruct) error {
-	l := iceServerLimits
-	if len(servers) > l.maxServers {
-		return invalidArguments("ice_servers takes 0 to %d entries", l.maxServers)
+	if len(servers) > iceServerLimits.maxServers {
+		return invalidArguments("ice_servers takes 0 to %d entries", iceServerLimits.maxServers)
 	}
 	for i, s := range servers {
-		if len(s.Urls) == 0 || len(s.Urls) > l.maxUrls {
-			return invalidArguments("ice_servers[%d].urls takes 1 to %d URLs", i, l.maxUrls)
+		if err := validateICEServer(s, fmt.Sprintf("ice_servers[%d]", i)); err != nil {
+			return err
 		}
-		for _, u := range s.Urls {
-			if n := spec.StringLength(u); n == 0 || n > l.maxURLLength {
-				return invalidArguments("ice_servers[%d].urls takes URLs of 1 to %d characters", i, l.maxURLLength)
-			}
+	}
+	return nil
+}
+
+// validateICEServer holds one ICE server, named name in a refusal, to the
+// struct's ceilings, counted in UTF-8 bytes (spec.StringLength,
+// R3-err-3651), and this controller's floor of one character. Both routes
+// run it: a start's ICEServers and the ICE servers of a raw offer
+// (checkFor).
+func validateICEServer(s wpdef.ICEServerStruct, name string) error {
+	l := iceServerLimits
+	if len(s.Urls) == 0 || len(s.Urls) > l.maxUrls {
+		return invalidArguments("%s.urls takes 1 to %d URLs", name, l.maxUrls)
+	}
+	for _, u := range s.Urls {
+		if n := spec.StringLength(u); n == 0 || n > l.maxURLLength {
+			return invalidArguments("%s.urls takes URLs of 1 to %d characters", name, l.maxURLLength)
 		}
-		if s.Username != nil && (*s.Username == "" || spec.StringLength(*s.Username) > l.maxUsernameLength) {
-			return invalidArguments("ice_servers[%d].username must be 1 to %d characters", i, l.maxUsernameLength)
-		}
-		if s.Credential != nil && (*s.Credential == "" || spec.StringLength(*s.Credential) > l.maxCredentialLength) {
-			return invalidArguments("ice_servers[%d].credential must be 1 to %d characters", i, l.maxCredentialLength)
-		}
-		if s.Caid != nil && int64(*s.Caid) > l.caid.max {
-			return invalidArguments("ice_servers[%d].caid must be %s", i, rangeText(l.caid))
-		}
+	}
+	if s.Username != nil && (*s.Username == "" || spec.StringLength(*s.Username) > l.maxUsernameLength) {
+		return invalidArguments("%s.username must be 1 to %d characters", name, l.maxUsernameLength)
+	}
+	if s.Credential != nil && (*s.Credential == "" || spec.StringLength(*s.Credential) > l.maxCredentialLength) {
+		return invalidArguments("%s.credential must be 1 to %d characters", name, l.maxCredentialLength)
+	}
+	if s.Caid != nil && int64(*s.Caid) > l.caid.max {
+		return invalidArguments("%s.caid must be %s", name, rangeText(l.caid))
 	}
 	return nil
 }

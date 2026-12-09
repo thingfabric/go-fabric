@@ -136,3 +136,7 @@ func CallbacksDropped(n *Node) uint64 { return n.callbacks.Dropped() }
 func RollBackCredentials(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) {
 	n.root.failSafe.RollBackCredentials(ctx, fabricIndex)
 }
+
+// RecordDiagnostic records e in n's diagnostic ring, the log DiagnosticLogs
+// serves.
+func RecordDiagnostic(n *Node, e DiagnosticEvent) { n.diagRing.Record(e) }

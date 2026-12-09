@@ -632,7 +632,7 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 	case tdef.AttrSchedules:
 		staged, _ := v.([]tdef.ScheduleStruct) // writeSchedules stages a []Schedule
 		if _, err := s.inst.CheckValue(tdef.AttrSchedules, spec.List[tdef.ScheduleStruct](staged), s.readLocked); err != nil {
-			return spec.Errorf(im.StatusConstraintError, "thermo: staged Schedules: %v", err)
+			return spec.Errorf(im.StatusConstraintError, "thermo: staged Schedules: %w", err)
 		}
 		presets := s.presets
 		if pv, ok := unit.staged(tdef.AttrPresets); ok {

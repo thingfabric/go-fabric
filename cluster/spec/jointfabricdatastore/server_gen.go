@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // State is the typed state of the JointFabricDatastore cluster: one field per attribute
@@ -619,8 +620,8 @@ type DatastoreSync interface {
 // connectedhomeip keeps them (JointFabricDatastore.h:562, "TODO:
 // Persist these members").
 type DatastoreStore interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Declare is the declaration of the JointFabricDatastore cluster on a device:

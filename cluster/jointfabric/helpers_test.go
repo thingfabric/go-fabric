@@ -54,7 +54,7 @@ func newJFFabric(t *testing.T, index uint8, cats ...uint32) *jfFabric {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := ca.New(ca.Config{IntermediateCA: true, ICACSigner: icacKey})
+	c, err := ca.New(context.Background(), ca.Config{IntermediateCA: true, ICACSigner: icacKey})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func newJFFabric(t *testing.T, index uint8, cats ...uint32) *jfFabric {
 		t.Fatal(err)
 	}
 	f := &jfFabric{index: index, fabricID: 0x0B0B, nodeID: 0x1234, vendorID: 0xFFF1, rcac: c.RootCert(), icac: c.ICACCert(), key: key, icacKey: icacKey, rootPub: c.RootPublicKey()}
-	if f.noc, err = c.GenerateNOC(pub, f.fabricID, f.nodeID, cats); err != nil {
+	if f.noc, err = c.GenerateNOC(context.Background(), pub, f.fabricID, f.nodeID, cats); err != nil {
 		t.Fatal(err)
 	}
 	return f

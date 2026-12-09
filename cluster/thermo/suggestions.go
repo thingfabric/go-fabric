@@ -161,7 +161,7 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 		limit = defaultMaxSuggestions
 	}
 	if _, err := s.inst.CheckValue(tdef.AttrMaxThermostatSuggestions, limit, nil); err != nil {
-		return fmt.Errorf("%w: %w", ErrFeatures, spec.Errorf(im.StatusConstraintError, "thermo: MaxThermostatSuggestions %d: %v", limit, err))
+		return fmt.Errorf("%w: %w", ErrFeatures, spec.Errorf(im.StatusConstraintError, "thermo: MaxThermostatSuggestions %d: %w", limit, err))
 	}
 	s.suggest = suggestions{max: limit, store: cfg.SuggestionStore}
 	if s.suggest.store == nil {

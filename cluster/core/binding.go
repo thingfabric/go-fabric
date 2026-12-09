@@ -423,13 +423,13 @@ func defTargets(l []TargetStruct) []bindingdef.TargetStruct {
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)
-		return false, refusedWrite{sentinel: fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), status: err}
+		return false, refusedWrite(fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), err)
 	}
 	// The accessing fabric is a peer's only: a subject that is neither a
 	// peer nor the node itself has none (contract.Subject.FabricView).
 	fabric, _, request := contract.SubjectOf(ctx).FabricView()
 	if request && fabric == 0 {
-		return false, bindingStatusError{code: im.StatusUnsupportedAccess, msg: "core: Binding is fabric-scoped; the session has no fabric"}
+		return false, spec.Errorf(im.StatusUnsupportedAccess, "core: Binding is fabric-scoped; the session has no fabric")
 	}
 	list, err := bindingWriteList(value, fabric, request)
 	if err != nil {
@@ -485,10 +485,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 		// still shrinks. Before, the list took any number of entries
 		// (review II, R2-P3-admin-04).
 		if len(after) > bindingMaxEntries && len(after) > len(before) {
-			return nil, bindingStatusError{
-				code: im.StatusResourceExhausted,
-				msg:  fmt.Sprintf("core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries),
-			}
+			return nil, spec.Errorf(im.StatusResourceExhausted, "core: Binding: %d entries exceed the table's %d", len(after), bindingMaxEntries)
 		}
 		// A request's write is held to its fabric's share as well, when it
 		// grows that share (bindingMaxEntriesPerFabric).
@@ -500,10 +497,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 				}
 			}
 			if len(list) > held {
-				return nil, bindingStatusError{
-					code: im.StatusResourceExhausted,
-					msg:  fmt.Sprintf("core: Binding: %d entries exceed a fabric's %d", len(list), bindingMaxEntriesPerFabric),
-				}
+				return nil, spec.Errorf(im.StatusResourceExhausted, "core: Binding: %d entries exceed a fabric's %d", len(list), bindingMaxEntriesPerFabric)
 			}
 		}
 		return after, nil
@@ -745,7 +739,7 @@ func bindingWriteList(value any, fabric datatype.FabricIndex, request bool) ([]T
 			}
 		}
 		if _, err := bindingInst.ValidateWrite(bindingAttrBinding, v, nil); err != nil {
-			return nil, refusedWrite{sentinel: errBindingWriteRefused, status: err}
+			return nil, refusedWrite(errBindingWriteRefused, err)
 		}
 		out := make([]TargetStruct, 0, len(v))
 		for _, t := range v {
@@ -754,7 +748,7 @@ func bindingWriteList(value any, fabric datatype.FabricIndex, request bool) ([]T
 		return out, nil
 	default:
 		_, err := bindingInst.ValidateWrite(bindingAttrBinding, value, nil)
-		return nil, refusedWrite{sentinel: fmt.Errorf("core: Binding write expected []TargetStruct, got %T", value), status: err}
+		return nil, refusedWrite(fmt.Errorf("core: Binding write expected []TargetStruct, got %T", value), err)
 	}
 }
 
@@ -773,27 +767,19 @@ var errBindingWriteRefused = errors.New("core: Binding write refused")
 func (b *Binding) fabricGoneLocked(ctx context.Context, fabric datatype.FabricIndex) error {
 	src := b.fabricSource()
 	if src == nil {
-		return bindingStatusError{code: im.StatusUnsupportedAccess, msg: "core: Binding: no fabric source to check the write's fabric against"}
+		return spec.Errorf(im.StatusUnsupportedAccess, "core: Binding: no fabric source to check the write's fabric against")
 	}
 	listed, err := fabricListed(ctx, src, fabric)
 	if err != nil {
-		return bindingStatusError{code: im.StatusFailure, msg: fmt.Sprintf("core: Binding: list fabrics: %v", err)}
+		return spec.Errorf(im.StatusFailure, "core: Binding: list fabrics: %w", err)
 	}
 	if !listed {
-		return bindingStatusError{code: im.StatusUnsupportedAccess, msg: fmt.Sprintf("core: Binding write for fabric %d, which no longer exists", fabric)}
+		return spec.Errorf(im.StatusUnsupportedAccess, "core: Binding write for fabric %d, which no longer exists", fabric)
 	}
 	return nil
 }
 
-// bindingStatusError is a Binding refusal with the IM status matter.js
-// answers.
-type bindingStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e bindingStatusError) Error() string                   { return e.msg }
-func (e bindingStatusError) MatterStatusCode() im.StatusCode { return e.code }
+// A Binding refusal carries the IM status matter.js answers.
 
 // OnChange registers fn to learn, after each committed write, the entries
 // one fabric gained (added) and lost (removed) — called once per fabric

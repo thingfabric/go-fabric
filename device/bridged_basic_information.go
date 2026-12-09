@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
@@ -66,7 +67,22 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 // not serve within its constraint is refused here rather than served
 // over-long or cut (R2-P6-wire-2502, decision 201).
 func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
-	if err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil); err != nil {
+	err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil)
+	if err == nil {
+		// A VendorID or ProductID is a device identity, refused as
+		// matter.js refuses it (core.CheckBridgedVendorID, W2-D5c).
+		switch id {
+		case bdbidef.AttrVendorId:
+			if vid, ok := v.(datatype.VendorID); ok {
+				err = core.CheckBridgedVendorID(vid, true)
+			}
+		case bdbidef.AttrProductId:
+			if pid, ok := v.(uint16); ok {
+				err = core.CheckBridgedProductID(pid, true)
+			}
+		}
+	}
+	if err != nil {
 		name := bdbidef.Definition.Attribute(id).Name
 		return fmt.Errorf("%w: BridgedDeviceBasicInformation %s (0x%04X): %w", ErrConfiguration, name, id, err)
 	}

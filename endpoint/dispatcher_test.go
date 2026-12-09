@@ -1437,25 +1437,6 @@ func TestRenderSourceKey_NilPointer(t *testing.T) {
 	}
 }
 
-// centralAddressKey implements Central() + Address() for the interface branch.
-type centralAddressKey struct {
-	centralName, address string
-}
-
-func (c centralAddressKey) Central() string { return c.centralName }
-func (c centralAddressKey) Address() string { return c.address }
-
-// TestRenderSourceKey_CentralAddress verifies the Central()+Address() branch.
-func TestRenderSourceKey_CentralAddress(t *testing.T) {
-	t.Parallel()
-	k := centralAddressKey{centralName: "ccu1", address: "DEV001"}
-	got := renderSourceKey(k)
-	want := "ccu1:DEV001"
-	if got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
 // stringerKey implements fmt.Stringer.
 type stringerKey struct{ s string }
 
@@ -1467,18 +1448,6 @@ func TestRenderSourceKey_Stringer(t *testing.T) {
 	got := renderSourceKey(stringerKey{s: "key-string"})
 	if got != "key-string" {
 		t.Errorf("got %q, want %q", got, "key-string")
-	}
-}
-
-// TestRenderSourceKey_ReflectiveFallback verifies that a plain struct
-// not implementing any special interface uses the reflective fallback.
-func TestRenderSourceKey_ReflectiveFallback(t *testing.T) {
-	t.Parallel()
-	type myKey struct{ X, Y int }
-	got := renderSourceKey(myKey{X: 1, Y: 2})
-	// The fallback emits "{X:1 Y:2}" or similar — just verify it is non-empty.
-	if got == "" {
-		t.Error("reflective fallback returned empty string")
 	}
 }
 

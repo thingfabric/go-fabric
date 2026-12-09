@@ -65,13 +65,15 @@ import (
 //     endpoint; the Camera device type lists no Chime, so here it is a
 //     device of its own, where the CHIME family finds it by device type.
 //
-// The state the module does not persist (cluster/camera/doc.go: the
-// streams, priorities and settings of the stream management, the camera's
+// The camera's and the chime's state — the allocated streams, the
+// priorities and settings of the stream management, the camera's
 // position, presets and DPTZ streams, the push transports, the chime's
-// SelectedChime and Enabled) is kept here in the daemon's settings
-// (cameraStateSetting) and restored as the declarations' Initial, so a
-// daemon restarted on the same --db keeps it, as the camera-app keeps it
-// in its KVS.
+// SelectedChime and Enabled — is the module's: the node persists every
+// nonvolatile attribute of the servers it built and restores it before
+// it serves them (cluster/camera/doc.go), so a daemon restarted on the
+// same --db keeps it, as the camera-app keeps it in its KVS. The
+// simulation takes a restored allocation or transport back from the
+// servers' change (adoptAllocations, adoptTransports).
 //
 // The camera-app's switches the cases pass (their CI arguments):
 // --camera-deferred-offer answers SolicitOffer with DeferredOffer true;
@@ -119,9 +121,6 @@ const (
 	// camZoneTimerPeriod is the zone manager's trigger timer
 	// (zone-manager.cpp:27 kTimerPeriod, one second).
 	camZoneTimerPeriod = time.Second
-	// cameraStateSetting is the settings key the camera's state is kept
-	// under.
-	cameraStateSetting = "camerasim.state"
 )
 
 // cameraOptions are the camera-app switches the daemon mirrors.
@@ -144,15 +143,6 @@ type demoCamera struct {
 	chime  *device.Chime
 
 	mu deviceMutex
-	// st keeps the state (attach).
-	st settings
-	// restored is the state read from st, applied by devices.
-	restored cameraState
-	// keptUnread is why the kept state could not be read (attach) or
-	// decoded (build); while set, persist writes nothing, so the defaults
-	// the camera started from do not overwrite the state the operator still
-	// has in --db (R2-P6-store-2652).
-	keptUnread error
 	// videos and audios are the camera-app's available streams
 	// (camera-device.cpp InitializeVideoStreams, InitializeAudioStreams);
 	// snapshots every snapshot stream id it made (AddSnapshotStream).
@@ -238,31 +228,8 @@ type camTriggerContext struct {
 	count            int
 }
 
-// cameraState is what the daemon keeps of the camera across restarts.
-type cameraState struct {
-	AvStream   json.RawMessage `json:"avStream,omitempty"`
-	AvSettings json.RawMessage `json:"avSettings,omitempty"`
-	Push       json.RawMessage `json:"push,omitempty"`
-	Chime      json.RawMessage `json:"chime,omitempty"`
-}
-
-// The persisted attributes of each cluster (cluster/camera/doc.go
-// persistence note): the State field names.
-var (
-	camPersistAvStream = []string{
-		"AllocatedVideoStreams", "AllocatedAudioStreams", "AllocatedSnapshotStreams", "StreamUsagePriorities",
-		"HdrModeEnabled", "SoftRecordingPrivacyModeEnabled", "SoftLivestreamPrivacyModeEnabled", "NightVision",
-		"NightVisionIllum", "Viewport", "SpeakerMuted", "SpeakerVolumeLevel", "MicrophoneMuted", "MicrophoneVolumeLevel",
-		"MicrophoneAgcEnabled", "ImageRotation", "ImageFlipHorizontal", "ImageFlipVertical", "LocalVideoRecordingEnabled",
-		"LocalSnapshotRecordingEnabled", "StatusLightEnabled", "StatusLightBrightness",
-	}
-	camPersistAvSettings = []string{"MptzPosition", "MptzPresets", "DptzStreams"}
-	camPersistChime      = []string{"SelectedChime", "Enabled"}
-	camPersistPush       = []string{"CurrentConnections"}
-)
-
 // newDemoCamera returns the camera simulation; devices builds the
-// endpoints once attach has restored the state.
+// endpoints.
 func newDemoCamera(policies surface.Policies, opts cameraOptions, logger *slog.Logger) *demoCamera {
 	c := &demoCamera{
 		logger: logger, surface: policies, opts: opts, clk: clock.System{},
@@ -294,96 +261,55 @@ func camVideo(id, minFPS, maxFPS, minW, minH, maxW, maxH uint16) csdef.VideoStre
 	}
 }
 
-// attach reads the kept state from st; call it before devices. A state it
-// cannot read or decode is logged, and the camera keeps it: it starts
-// from its defaults and persists nothing over it (keptUnread).
-func (c *demoCamera) attach(ctx context.Context, st settings) {
+// attach hands the camera the daemon's life; call it before devices.
+func (c *demoCamera) attach(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.st = st
 	c.life = ctx
-	v, ok, err := st.GetSetting(ctx, cameraStateSetting)
-	if err != nil {
-		c.keepUnreadLocked(fmt.Errorf("read %s: %w", cameraStateSetting, err))
-		return
-	}
-	if !ok {
-		return
-	}
-	if err := json.Unmarshal([]byte(v), &c.restored); err != nil {
-		c.keepUnreadLocked(fmt.Errorf("decode %s: %w", cameraStateSetting, err))
-	}
 }
 
-// keepUnreadLocked records why the kept state was not taken and logs it
-// once. Caller holds c.mu.
-func (c *demoCamera) keepUnreadLocked(err error) {
-	if c.keptUnread != nil {
-		return
-	}
-	c.keptUnread = err
-	c.logger.Warn("camerasim.load", slog.Any("err", err),
-		slog.String("hint", "the camera starts from its defaults and keeps nothing until the setting is repaired or removed and the daemon restarted"))
-}
-
-// restore decodes a kept cluster state into its Patch; a field it cannot
-// decode keeps the whole kept state from being overwritten
-// (keepUnreadLocked).
-func restore[P any](c *demoCamera, raw json.RawMessage) P {
-	var p P
-	if len(raw) == 0 {
-		return p
-	}
-	if err := json.Unmarshal(raw, &p); err != nil {
-		c.mu.Lock()
-		c.keepUnreadLocked(fmt.Errorf("decode %s: %w", cameraStateSetting, err))
-		c.mu.Unlock()
-		return *new(P)
-	}
-	return p
-}
-
-// keep returns the named fields of a cluster's State as JSON.
-func keep(state any, fields []string) json.RawMessage {
-	data, err := json.Marshal(state)
-	if err != nil {
-		return nil
-	}
-	var all map[string]json.RawMessage
-	if err := json.Unmarshal(data, &all); err != nil {
-		return nil
-	}
-	out := make(map[string]json.RawMessage, len(fields))
-	for _, f := range fields {
-		if v, ok := all[f]; ok {
-			out[f] = v
+// adoptAllocations takes the allocated streams the stream management
+// holds back into the simulation: the ones the node's persister restored
+// (a host-set change) are the available streams' again, as the camera-app
+// marks a stream it loads as allocated.
+func (c *demoCamera) adoptAllocations(st csdef.State) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range st.AllocatedVideoStreams {
+		for i := range c.videos {
+			if c.videos[i].params.VideoStreamId == s.VideoStreamId {
+				c.videos[i].allocated = true
+			}
 		}
 	}
-	data, _ = json.Marshal(out)
-	return data
+	for _, s := range st.AllocatedAudioStreams {
+		for i := range c.audios {
+			if c.audios[i].params.AudioStreamId == s.AudioStreamId {
+				c.audios[i].allocated = true
+			}
+		}
+	}
+	for _, s := range st.AllocatedSnapshotStreams {
+		c.snapshots[s.SnapshotStreamId] = true
+	}
 }
 
-// persist writes the camera's state — nothing while a kept state it could
-// not read stands (keptUnread).
-func (c *demoCamera) persist() {
+// adoptTransports takes the push transports the server holds back into
+// the simulation: one the node's persister restored (a host-set change)
+// is the camera's again, as the camera-app loads its connections
+// (push-av-stream-manager.cpp LoadCurrentConnections, :630-671).
+func (c *demoCamera) adoptTransports(conns []padef.TransportConfigurationStruct) {
 	c.mu.Lock()
-	st, unread := c.st, c.keptUnread
-	c.mu.Unlock()
-	if st == nil || c.camera == nil || unread != nil {
-		return
-	}
-	state := cameraState{
-		AvStream:   keep(c.camera.CameraAvStreamManagement().Get(), camPersistAvStream),
-		AvSettings: keep(c.camera.CameraAvSettingsUserLevelManagement().Get(), camPersistAvSettings),
-		Chime:      keep(c.chime.Chime().Get(), camPersistChime),
-		Push:       keep(c.camera.PushAvStreamTransport().Get(), camPersistPush),
-	}
-	data, err := json.Marshal(state)
-	if err != nil {
-		return
-	}
-	if err := st.SetSetting(context.Background(), cameraStateSetting, string(data)); err != nil {
-		c.logger.Warn("camerasim.persist", slog.Any("err", err))
+	defer c.mu.Unlock()
+	for _, conn := range conns {
+		if _, ok := c.transports[conn.ConnectionId]; ok {
+			continue
+		}
+		t := &camTransport{status: conn.TransportStatus}
+		if conn.TransportOptions != nil {
+			t.trigger = conn.TransportOptions.TriggerOptions
+		}
+		c.transports[conn.ConnectionId] = t
 	}
 }
 
@@ -399,12 +325,8 @@ func (c *demoCamera) devices() ([]node.Endpoint, error) {
 
 //nolint:funlen // one declaration per cluster of the camera
 func (c *demoCamera) build() error {
-	c.mu.Lock()
-	restored := c.restored
-	c.mu.Unlock()
-
 	// The stream management (camera-app.cpp:185-283).
-	avs := restore[csdef.Patch](c, restored.AvStream)
+	var avs csdef.Patch
 	maxHDR := cam30fps
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: camMaxWidth, SensorHeight: camMaxHeight, MaxFps: camMaxVideoFrameRate, MaxHdrfps: &maxHDR}
 	minViewport := csdef.VideoResolutionStruct{Width: camMinWidth, Height: camMinHeight}
@@ -503,7 +425,7 @@ func (c *demoCamera) build() error {
 		csdef.FeatureHighDynamicRange | csdef.FeatureNightVision
 
 	// The camera's pan, tilt and zoom (camera-app.cpp:43-64).
-	avset := restore[avdef.Patch](c, restored.AvSettings)
+	var avset avdef.Patch
 	panMin, panMax, tiltMin, tiltMax, zoomMax, maxPresets := camPanMin, camPanMax, camTiltMin, camTiltMax, camZoomMax, camMaxPresets
 	avset.PanMin, avset.PanMax, avset.TiltMin, avset.TiltMax, avset.ZoomMax, avset.MaxPresets = &panMin, &panMax, &tiltMin, &tiltMax, &zoomMax, &maxPresets
 	avsetFeatures := avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt | avdef.FeatureMechanicalZoom | avdef.FeatureMechanicalPresets
@@ -519,19 +441,9 @@ func (c *demoCamera) build() error {
 	zm.Sensitivity = nil
 	zmFeatures := zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeaturePerZoneSensitivity | zmdef.FeatureUserDefined | zmdef.FeatureFocusZones
 
-	// The push transports, kept as the camera-app keeps them
-	// (push-av-stream-manager.cpp LoadCurrentConnections, :630-671).
-	push := restore[padef.Patch](c, restored.Push)
-	push.SupportedFormats = nil
-	if push.CurrentConnections != nil {
-		for _, conn := range *push.CurrentConnections {
-			t := &camTransport{status: conn.TransportStatus}
-			if conn.TransportOptions != nil {
-				t.trigger = conn.TransportOptions.TriggerOptions
-			}
-			c.transports[conn.ConnectionId] = t
-		}
-	}
+	// The push transports: the module restores the kept ones
+	// (adoptTransports).
+	var push padef.Patch
 
 	cam, err := device.NewCamera(context.Background(), c.options("camera", "Camera"),
 		csdef.Declare{
@@ -556,16 +468,24 @@ func (c *demoCamera) build() error {
 	c.camera = cam
 
 	// The chime (chime-manager.h:41-45; the chime server's defaults).
-	ch := restore[chimedef.Patch](c, restored.Chime)
-	ch.InstalledChimeSounds = nil // the ChimePort's
-	chime, err := device.NewChime(context.Background(), c.options("chime", "Chime"), chimedef.Declare{Initial: ch, ChimePort: camChimePort{c}})
+	chime, err := device.NewChime(context.Background(), c.options("chime", "Chime"), chimedef.Declare{ChimePort: camChimePort{c}})
 	if err != nil {
 		return fmt.Errorf("chime: %w", err)
 	}
 	c.chime = chime
 
-	persist := func() { c.persist() }
-	cam.CameraAvStreamManagement().OnChangedAsync(func(csdef.State, contract.Change) { persist() })
+	// A restore is the host-set change the node's persister makes before
+	// it serves the camera; a command's change the ports made already.
+	cam.CameraAvStreamManagement().OnChanged(func(st csdef.State, ch contract.Change) {
+		if ch.Origin == contract.OriginHostSet {
+			c.adoptAllocations(st)
+		}
+	})
+	cam.PushAvStreamTransport().OnChanged(func(st padef.State, ch contract.Change) {
+		if ch.Origin == contract.OriginHostSet {
+			c.adoptTransports(st.CurrentConnections)
+		}
+	})
 	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/
 	// camera-av-stream-manager.cpp:702-706 at 6170af84: a change of
 	// SoftLivestreamPrivacyModeEnabled reaches the WebRTC manager
@@ -577,10 +497,6 @@ func (c *demoCamera) build() error {
 			go c.livestreamPrivacyOn()
 		}
 	})
-	cam.CameraAvSettingsUserLevelManagement().OnChangedAsync(func(avdef.State, contract.Change) { persist() })
-	cam.ZoneManagement().OnChangedAsync(func(zmdef.State, contract.Change) { persist() })
-	cam.PushAvStreamTransport().OnChangedAsync(func(padef.State, contract.Change) { persist() })
-	chime.Chime().OnChangedAsync(func(chimedef.State, contract.Change) { persist() })
 	return nil
 }
 

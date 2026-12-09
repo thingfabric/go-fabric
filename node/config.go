@@ -64,6 +64,20 @@ type Config struct {
 	// BasicInformation mirrors matter.js `basicInformation`
 	// (examples/device-bridge-onoff/src/BridgedDevicesNode.ts:29-65).
 	BasicInformation BasicInformation
+	// RotateUniqueIDs is a development aid: the node draws a fresh random
+	// salt at every [New] and mixes it into every UniqueID it serves — its
+	// root BasicInformation UniqueID and every bridged endpoint's its own
+	// assembler builds — so a controller sees a new bridge on every start.
+	// The salt is this node's: another node in the process keeps its own
+	// setting. A boot with rotation neither reads nor writes the UniqueID
+	// the store pins ([BasicInformation].UniqueID), so the next boot
+	// without it serves the value pinned before. A host's own
+	// [BasicInformation].UniqueID is served as it is, rotation or not, and
+	// a host that assembles its endpoints itself ([Config].Snapshotter)
+	// sets endpoint.Config.UniqueIDSalt on its own assembler. Never set it
+	// in production: Apple Home and Google Home recognise a bridge's
+	// accessories by their UniqueIDs across restarts.
+	RotateUniqueIDs bool
 	// Store is where the node keeps its fabrics, credentials, ACL, groups,
 	// subscriptions, settings and endpoint numbers; required.
 	Store Store
@@ -77,6 +91,13 @@ type Config struct {
 	// attestation.BuildTestCertificationDeclaration) — pairable with every
 	// commissioner's test PAA, and not shippable.
 	Attestation Attestation
+	// OperationalKeystore holds the node's operational keys, one per
+	// fabric ([contract.OperationalKeystore]): a host that keeps them in a
+	// secure element, an HSM or a key service brings one, and the key never
+	// enters the node — CSRRequest draws it there, CASE and
+	// SignVIDVerificationRequest sign through it. nil keeps the keys in
+	// Store's identity rows, sealed when Store seals.
+	OperationalKeystore contract.OperationalKeystore
 	// OTA mounts the OTA Software Update Requestor on the root when set;
 	// nil leaves it out (and the OtaRequestor device type with it).
 	OTA *OTAConfig
@@ -224,6 +245,9 @@ type Config struct {
 	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db021da0).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
+	// TestEventTriggers arms the root GeneralDiagnostics' TestEventTrigger
+	// command ([TestEventTriggers]); the zero value arms none.
+	TestEventTriggers TestEventTriggers
 	// Sessions are the MRP intervals the node reports in its session
 	// parameters and its operational DNS-SD record ([SessionIntervals]);
 	// nil is the Matter defaults, 500 ms idle, 300 ms active and a 4000 ms
@@ -716,8 +740,8 @@ type BasicInformation struct {
 	// once when the state has none and persists it
 	// (BasicInformationServer.ts:89-91), so a later edit to NodeLabel does
 	// not re-identify the node under a controller's cache. A boot with
-	// bootid rotation enabled serves a per-boot value and pins nothing, so
-	// the next boot without rotation serves the value pinned before it.
+	// [Config].RotateUniqueIDs serves a per-boot value and pins nothing,
+	// so the next boot without rotation serves the value pinned before it.
 	// Leave the field empty unless the host owns the node's identity: a
 	// value here replaces the facade's pin, silently.
 	UniqueID              string

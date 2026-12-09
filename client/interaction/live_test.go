@@ -43,8 +43,7 @@ type plug struct{ srv *onoff.Server }
 
 func (p *plug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey("plug:1"), DeviceAddress: "plug:1", ChannelAddress: "plug:1:0",
-		DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
+		StableKey: endpoint.StringKey("plug:1"), DeviceType: device.OnOffPlugInUnitID, FriendlyName: "plug", Source: p,
 	}
 }
 

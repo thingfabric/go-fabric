@@ -37,7 +37,7 @@ func TestACLWriteOfARemovedFabricStoresNothing(t *testing.T) {
 	if _, err := ac.MatterWrite(gone, 0x0001, ext); statusOf(err) != im.StatusUnsupportedAccess {
 		t.Errorf("Extension write of a removed fabric: %v, want UnsupportedAccess", err)
 	}
-	if v, ok, _ := fs.GetSetting(ctx, "access_control.extension.2"); ok && v != "" {
+	if v, ok, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.2")); ok && v != "" {
 		t.Errorf("Extension of the removed fabric stored: %q", v)
 	}
 	acl := []core.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: []uint64{112233}, FabricIndex: 2}}
@@ -59,8 +59,8 @@ type extLoadFailStore struct {
 	fail atomic.Bool
 }
 
-func (s *extLoadFailStore) GetSetting(ctx context.Context, key string) (value string, ok bool, err error) {
-	if s.fail.Load() && strings.HasSuffix(key, ".extension.1") {
+func (s *extLoadFailStore) GetSetting(ctx context.Context, key mstore.SettingKey) (value string, ok bool, err error) {
+	if s.fail.Load() && strings.HasSuffix(key.Name(), ".extension.1") {
 		return "", false, errors.New("injected settings read failure")
 	}
 	return s.fakeStore.GetSetting(ctx, key)
@@ -80,7 +80,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := fs.SetSetting(ctx, "access_control.extension.1", "1718"); err != nil {
+	if err := fs.SetSetting(ctx, mstore.Setting("access_control.extension.1"), "1718"); err != nil {
 		t.Fatal(err)
 	}
 	st := &extLoadFailStore{fakeStore: fs}
@@ -95,7 +95,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 1, FabricFiltered: true}), 0x0001, ext(1)); statusOf(err) != im.StatusFailure {
 		t.Errorf("Extension write over an unread stored value: %v, want FAILURE", err)
 	}
-	if v, _, _ := fs.GetSetting(ctx, "access_control.extension.1"); v != "1718" {
+	if v, _, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.1")); v != "1718" {
 		t.Errorf("stored Extension of fabric 1 = %q, want the unread 1718 kept", v)
 	}
 	if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: contract.AuthModeCASE, Fabric: 2, FabricFiltered: true}), 0x0001, ext(2)); err != nil {
@@ -161,7 +161,7 @@ func TestACLWriteOfAPendingFabricIsStored(t *testing.T) {
 	if _, err := ac.MatterWrite(pending, 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: idx}}); err != nil {
 		t.Fatalf("Extension write of a pending fabric: %v", err)
 	}
-	if v, ok, _ := fs.GetSetting(ctx, "access_control.extension.1"); !ok || v == "" {
+	if v, ok, _ := fs.GetSetting(ctx, mstore.Setting("access_control.extension.1")); !ok || v == "" {
 		t.Error("Extension of the pending fabric not stored")
 	}
 }

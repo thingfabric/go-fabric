@@ -45,13 +45,8 @@ func TestFabricUpdateWithAFailedReloadStillEndsTheFabricsSessions(t *testing.T) 
 	if onFabric() == 0 {
 		t.Fatal("no session on the commissioned fabric to end")
 	}
-	// The stored identity no longer parses: the reload fails.
-	rec, err := n.Store().GetIdentity(ctx, fabric.FabricIndex)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rec.PrivateKey = []byte{0x01}
-	if err := n.Store().UpsertIdentity(ctx, rec); err != nil {
+	// The keystore holds no key for the fabric any more: the reload fails.
+	if err := n.Root().OperationalCredentials.Keystore().Remove(ctx, fabric.FabricIndex); err != nil {
 		t.Fatal(err)
 	}
 	node.FabricUpdated(ctx, n, fabric.FabricIndex)

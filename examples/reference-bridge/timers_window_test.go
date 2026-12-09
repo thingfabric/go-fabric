@@ -165,8 +165,8 @@ func TestCameraRecordingEndActsUnderTheLockThatTookIt(t *testing.T) {
 	var lock *fifoLock
 	c, _, rec := simCamera(t, cameraOptions{}, func(c *demoCamera) {
 		lock = installFifo(&c.mu)
-		c.restored.Push = simConnections()
 	})
+	simRestorePush(t, c, simConnections())
 	go func() {
 		for range rec.ch { //nolint:revive // drains the events this test does not read
 		}

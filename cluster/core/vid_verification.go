@@ -5,10 +5,6 @@ package core
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -18,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -50,10 +47,10 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	}
 	fabricIndex, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabricIndex == 0 {
-		return nil, opcredsUnsupportedAccessErr{"core: SetVIDVerificationStatement needs an accessing fabric"}
+		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: SetVIDVerificationStatement needs an accessing fabric")
 	}
 	if !req.HasVendorID && !req.HasVidVerificationStatement && !req.HasVvsc {
-		return nil, opcredsInvalidCommandErr{"core: SetVIDVerificationStatement: at least one of VendorID, VIDVerificationStatement or VVSC must be provided"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: SetVIDVerificationStatement: at least one of VendorID, VIDVerificationStatement or VVSC must be provided")
 	}
 	// The VendorID must be operational — valid and not the Matter Standard
 	// vendor ID 0x0000 — not merely valid. Mirrors matter.js b25ed960
@@ -64,7 +61,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 	// isValid(v)`, isValid being 0..0xFFF4 at :21-26), which is
 	// isOperationalAdminVendorID.
 	if req.HasVendorID && !isOperationalAdminVendorID(req.VendorID) {
-		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: SetVIDVerificationStatement: invalid VendorID 0x%04X", req.VendorID)}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: SetVIDVerificationStatement: invalid VendorID 0x%04X", req.VendorID)
 	}
 	if err := o.storeVIDData(ctx, fabricIndex, &req); err != nil {
 		return nil, err
@@ -96,7 +93,7 @@ func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex d
 			return fmt.Errorf("core: SetVIDVerificationStatement: identity: %w", err)
 		}
 		if len(id.ICAC) > 0 {
-			return opcredsInvalidCommandErr{"core: SetVIDVerificationStatement: a VVSC is only allowed without an ICAC"}
+			return spec.Errorf(im.StatusInvalidCommand, "core: SetVIDVerificationStatement: a VVSC is only allowed without an ICAC")
 		}
 	}
 	fab, err := o.store.GetFabric(ctx, fabricIndex)
@@ -111,7 +108,7 @@ func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex d
 		case vidVerificationStatementSize:
 			d.statement = append([]byte(nil), req.VidVerificationStatement...)
 		default:
-			return opcredsConstraintErr{msg: "core: SetVIDVerificationStatement: the statement must be 0 or 85 bytes long"}
+			return spec.Errorf(im.StatusConstraintError, "core: SetVIDVerificationStatement: the statement must be 0 or 85 bytes long")
 		}
 	}
 	if req.HasVvsc {
@@ -146,7 +143,7 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 		return nil, fmt.Errorf("%w: SignVidVerificationRequest expected, got %T", errOpcredsInvalidArg, fields)
 	}
 	if len(req.ClientChallenge) != vidClientChallengeSize {
-		return nil, opcredsConstraintErr{msg: "core: SignVIDVerificationRequest: ClientChallenge must be 32 bytes"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: SignVIDVerificationRequest: ClientChallenge must be 32 bytes")
 	}
 	challenge, err := invokeSessionChallenge(ctx, "SignVIDVerificationRequest")
 	if err != nil {
@@ -159,33 +156,26 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 		// OperationalCredentialsServer.ts:485-488 at db91886c
 		// (!fabrics.has(fabricIndex)); chip FabricTable.cpp:2228-2229 and
 		// OperationalCredentialsCluster.cpp:922-925 at 6170af84.
-		return nil, opcredsConstraintErr{msg: fmt.Sprintf("core: SignVIDVerificationRequest: fabric %d does not exist", req.FabricIndex)}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: SignVIDVerificationRequest: fabric %d does not exist", req.FabricIndex)
 	case err != nil:
 		// Any other store error — the read failed, the fabric may exist —
 		// is the command's FAILURE, as chip reports every other failure
 		// (OperationalCredentialsCluster.cpp:927-931 at 6170af84) and as
 		// UpdateNOC and UpdateFabricLabel answer it (opcredsFabricReadFailure;
-		// R3-err-3053).
-		return nil, spec.Errorf(im.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %v", req.FabricIndex, err)
-	}
-	id, err := o.store.GetIdentity(ctx, req.FabricIndex)
-	if err != nil {
-		return nil, fmt.Errorf("core: SignVIDVerificationRequest: identity: %w", err)
-	}
-	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), id.PrivateKey)
-	if err != nil {
-		return nil, fmt.Errorf("core: SignVIDVerificationRequest: operational key: %w", err)
+		// R3-err-3053). FAILURE whatever the store's error carries: its
+		// chain is formatted, not wrapped, so a host status in it does not
+		// reach the wire (review II, R2-P6-err-1027).
+		return nil, spec.Errorf(im.StatusFailure, "core: SignVIDVerificationRequest on fabric %d: %s", req.FabricIndex, err.Error())
 	}
 	tbs := vidVerificationTBS(req.ClientChallenge, challenge, req.FabricIndex, fabric.RootPublicKey, fabric.FabricID, fabric.VendorID,
 		fabric.VIDVerificationStatement)
-	digest := sha256.Sum256(tbs)
-	r, s, err := ecdsa.Sign(rand.Reader, priv, digest[:])
+	// The fabric's operational key signs in the keystore and never leaves
+	// it; attestation.Sign hashes with SHA-256 and checks the signature's
+	// shape before it is put on the wire.
+	sig, err := attestation.Sign(o.keystore.Signer(req.FabricIndex), tbs)
 	if err != nil {
 		return nil, fmt.Errorf("core: SignVIDVerificationRequest: sign: %w", err)
 	}
-	sig := make([]byte, 64)
-	r.FillBytes(sig[:32])
-	s.FillBytes(sig[32:])
 	return SignVidVerificationResponse{FabricIndex: req.FabricIndex, FabricBindingVersion: fabricBindingVersion, Signature: sig}, nil
 }
 
@@ -203,14 +193,6 @@ func vidVerificationTBS(clientChallenge, attChallenge []byte, fabricIndex dataty
 	out = binary.BigEndian.AppendUint64(out, uint64(fabricID))
 	out = binary.BigEndian.AppendUint16(out, uint16(vendorID))
 	return append(out, statement...)
-}
-
-type opcredsUnsupportedAccessErr struct{ msg string }
-
-func (e opcredsUnsupportedAccessErr) Error() string { return e.msg }
-
-func (opcredsUnsupportedAccessErr) MatterStatusCode() im.StatusCode {
-	return im.StatusUnsupportedAccess
 }
 
 // invokeAttestationChallengeKey carries the invoking session's

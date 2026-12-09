@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -93,11 +94,11 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	// The CA issues at a fixed instant: the scripted cases run in synctest
 	// bubbles, whose clock starts at 2000-01-01 UTC, and a certificate
 	// backdated from there falls before the Matter epoch.
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}, Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}, Clock: clocktest.New(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sr.fabric, err = commissioner.NewFabric(authority, commissioner.FabricConfig{FabricID: 0x0F0D, RootNodeID: 0x1111, VendorID: 0xFFF1, Label: "ours"})
+	sr.fabric, err = commissioner.NewFabric(context.Background(), authority, commissioner.FabricConfig{FabricID: 0x0F0D, RootNodeID: 0x1111, VendorID: 0xFFF1, Label: "ours"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	}
 	sr.peer = sr.set.Adopt(sr.session)
 	sr.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: sr.clock})
-	sr.com, err = commissioner.New(commissioner.Context{Exchanges: sr.mgr, Peers: sr.set, Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock})
+	sr.com, err = commissioner.New(commissioner.Context{Exchanges: sr.mgr, Peers: sr.set, Attestation: attestation.Unchecked(), Subscriptions: sr.subs, Logger: discardLog(), Clock: sr.clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func newScriptedRegistry(t *testing.T, seed func(st *client.MemoryStore), mutate
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	sr.reg, err = client.NewRegistry(cfg)
+	sr.reg, err = client.NewRegistry(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +335,7 @@ func TestRegistryDecommission(t *testing.T) {
 		if sr.reg.Size() != 0 || sr.set.Get(scriptedAddr) != nil {
 			t.Fatal("the node or its peer outlived the decommission")
 		}
-		if ids, _ := sr.store.NodeIDs(); len(ids) != 0 {
+		if ids, _ := sr.store.NodeIDs(context.Background()); len(ids) != 0 {
 			t.Fatalf("stored %v", ids)
 		}
 		sr.hooks.mu.Lock()
@@ -454,7 +455,7 @@ func TestRegistryCommissionGuards(t *testing.T) {
 		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{}); !errors.Is(err, client.ErrNotLocated) {
 			t.Fatalf("not located: %v", err)
 		}
-		other, _ := commissioner.NewFabric(sr.fabric.CA, commissioner.FabricConfig{FabricID: 9, RootNodeID: 5, FabricIndex: 2})
+		other, _ := commissioner.NewFabric(context.Background(), sr.fabric.CA, commissioner.FabricConfig{FabricID: 9, RootNodeID: 5, FabricIndex: 2})
 		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{Options: commissioner.Options{Fabric: other}}); !errors.Is(err, client.ErrForeignFabric) {
 			t.Fatalf("foreign fabric: %v", err)
 		}

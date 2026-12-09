@@ -265,3 +265,64 @@ either.
   guarantee instead.
 
 PR D of the wave amends decision 4 and the device layer separately (E17).
+
+## Amendment of 2026-12-09 — no deprecated alias before `v1.0.0`
+
+PR D, review K8. The first consequence's last sentence — "a device type
+renamed upstream becomes an alias with a deprecation, not a break" —
+describes the deprecation window, which is suspended until `v1.0.0`
+(`README.md` §The deprecation window, owner 2026-12-04). Until then a
+device type renamed upstream is renamed in the release whose snapshot
+carries the new name, without an alias: the old constructor is removed,
+the break is a `CHANGELOG.md` line under `### Changed` or `### Removed`
+with its migration (the apidiff guard holds that), and the four known
+consumers migrate in the same wave. From `v1.0.0` the sentence applies
+as written.
+
+## Amendment of 2026-12-09 — decision 4: a bridged device is one server under an opaque key
+
+PR D, review E17 (D5), announced in the amendment of 2026-12-07. Decision
+4's composition stays; what a bridged device carries and who holds its
+state change. matter.js references are at `db91886c`.
+
+- **The device key.** A bridged endpoint carries an opaque
+  `endpoint.DeviceKey` (`device.Options.DeviceKey`) instead of the host's
+  addresses; it groups one physical device's endpoints, is compared with
+  `==` and never reaches the wire. An endpoint without one is a device of
+  its own.
+- **One server per device holds its state.** One long-lived
+  `core.BridgedDeviceBasicInformation` per device keeps Reachable, the
+  NodeLabel and the ConfigurationVersion, emits ReachableChanged and
+  reports its changes itself. matter.js reacts to `reachable$Changed`
+  (`BridgedDeviceBasicInformationServer.ts:37`) and emits the event there
+  (`:100-102`); `$Changed` fires only on a real change
+  (`packages/node/src/behavior/state/managed/Datasource.ts:1692-1697`).
+  That its state lives in the endpoint's behavior, one server per device,
+  is inferred from the state class
+  (`BridgedDeviceBasicInformationServer.ts:129-132`), not a sentence of
+  matter.js. The cluster servers of a request are materialised once per
+  request and do not outlive it (`endpoint.TopologyDispatcher.ForRequest`).
+- **Only what the host states.** The server serves VendorName, VendorID,
+  ProductName, ProductID, ProductLabel and SerialNumber only when the
+  host states them. matter.js's bridged server backfills `uniqueId` alone
+  (`BridgedDeviceBasicInformationServer.ts:39-43`) and defaults `reachable`
+  to true (`BridgedDeviceBasicInformationServer.ts:129-132`);
+  `validateBasicInfoAttributes` sets nothing and throws for a VendorID of
+  0 or above 0xFFF4 and a ProductID of 0
+  (`basic-information-validators.ts:29-57`, `:32-36`, `:38-40`) — so the
+  assembler and `device.New` refuse such an identity.
+- **ConfigurationVersion is enabled, not always served.** matter.js
+  enables it by an initial value and otherwise throws on the increase
+  (`BridgedDeviceBasicInformationServer.ts:22-23`, `:65-70`); a
+  standalone increase raises the bridge's version too (`:79-88`), and an
+  overflow wraps to 1 (`BasicInformationServer.ts:144-146`). The server
+  does the same (`core.ErrConfigurationVersionNotEnabled`); the node
+  facade, as the host, enables every bridged device's version at 1 or
+  above.
+- **UniqueID.** 32 random characters (`BasicInformationServer.ts:161-169`)
+  with the quality `FN` (`:157-159`; for the bridged server
+  `BridgedDeviceBasicInformationServer.ts:93-95`), unchanged.
+
+`notes/parity/by_design.md` withdraws
+`BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed` and
+`BD-Matter-BridgedVendorNameFallback` with it.

@@ -32,8 +32,9 @@
 // is the state the next command is handed. A command's changes report
 // [contract.OriginCommand], the host's [contract.OriginHostSet].
 //
-// A command answers the port's error as its status: a [StatusError] with
-// its IM status, any other error FAILURE. A command the cluster's
+// A command answers the port's error as its status: a
+// [contract.StatusError] (or any error that carries an IM status,
+// [specserver.CarriesStatus]) with its status, any other error FAILURE. A command the cluster's
 // conformance makes optional is accepted only when the port implements it
 // — matter.js leaves an unimplemented command out of AcceptedCommandList
 // and answers it UNSUPPORTED_COMMAND (packages/node/src/node/integration/
@@ -75,43 +76,16 @@ var (
 	ErrNotImplemented = errors.New("media: the port does not implement a required command")
 )
 
-// StatusError is a port's answer to a command with an IM status other than
-// FAILURE: a command handler returns it, and the invoke answers Status. A
-// cluster-specific status a response command carries (its StatusEnum) is
-// the response's field, not this error.
-type StatusError struct {
-	// Status is the IM status the invoke answers.
-	Status im.StatusCode
-	// Err optionally says why; it is not sent.
-	Err error
-}
-
-// Error implements error.
-func (e StatusError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("media: command answered %s: %v", e.Status, e.Err)
-	}
-	return fmt.Sprintf("media: command answered %s", e.Status)
-}
-
-// Unwrap returns the cause.
-func (e StatusError) Unwrap() error { return e.Err }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e StatusError) MatterStatusCode() im.StatusCode { return e.Status }
-
-// commandStatus maps a port's error to the invoke's: a [StatusError] or any
-// other [im.StatusCodeError] keeps its status, every other error is
-// FAILURE.
+// commandStatus maps a port's error to the invoke's: an error that
+// carries a status — a host's [contract.StatusError], a cluster/spec
+// status error ([specserver.CarriesStatus]) — keeps it, every other error
+// is FAILURE. A cluster-specific status a response command carries (its
+// StatusEnum) is the response's field, not the error.
 func commandStatus(err error) error {
-	if err == nil {
-		return nil
-	}
-	var sce im.StatusCodeError
-	if errors.As(err, &sce) {
+	if err == nil || specserver.CarriesStatus(err) {
 		return err
 	}
-	return StatusError{Status: im.StatusFailure, Err: err}
+	return spec.Errorf(im.StatusFailure, "media: command answered %s: %w", im.StatusFailure, err)
 }
 
 // request converts a command's decoded fields to the generated request
@@ -133,7 +107,7 @@ func request[Req any](fields any) (Req, error) {
 			return zero, nil
 		}
 	}
-	return zero, StatusError{Status: im.StatusInvalidCommand, Err: fmt.Errorf("media: fields %T, want %T", fields, zero)}
+	return zero, spec.Errorf(im.StatusInvalidCommand, "media: command answered %s: media: fields %T, want %T", im.StatusInvalidCommand, fields, zero)
 }
 
 // emptyStruct reports whether t is a struct without fields.
@@ -413,7 +387,7 @@ func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.commitLocked(contract.OriginCommand, next); err != nil {
-		return nil, StatusError{Status: im.StatusFailure, Err: err}
+		return nil, spec.Errorf(im.StatusFailure, "media: command answered %s: %w", im.StatusFailure, err)
 	}
 	return resp, nil
 }

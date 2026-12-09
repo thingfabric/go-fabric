@@ -27,7 +27,7 @@ type erasingHook struct {
 	onDelete func()
 }
 
-func (s *erasingHook) DeleteSettings(ctx context.Context, keys ...string) error {
+func (s *erasingHook) DeleteSettings(ctx context.Context, keys ...store.SettingKey) error {
 	err := s.Port.DeleteSettings(ctx, keys...)
 	if f := s.onDelete; f != nil {
 		s.onDelete = nil
@@ -85,7 +85,7 @@ func TestForgetErasesAfterTheEndpointLeftTheWire(t *testing.T) {
 	if late == im.StatusSuccess {
 		t.Errorf("a NodeLabel write at the erasure answered SUCCESS: the forgotten endpoint was still served")
 	}
-	if v, ok, err := st.GetSetting(ctx, "bridged_node_label."+key); err != nil || ok && v != "" {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("bridged_node_label."+key)); err != nil || ok && v != "" {
 		t.Errorf("stored NodeLabel after Forget: %q (found %v, %v), want none", v, ok, err)
 	}
 	if err := n.Aggregator().Add(ctx, build()); err != nil {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 
 	"thingfabric.dev/go-fabric/node"
@@ -30,18 +31,18 @@ func TestStorePathOpensAndCloses(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.Store().SetSetting(ctx, "bs.path", "kept"); err != nil {
+	if err := n.Store().SetSetting(ctx, store.Setting("bs.path"), "kept"); err != nil {
 		t.Fatal(err)
 	}
 	if err := n.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := n.Store().GetSetting(ctx, "bs.path"); err == nil {
+	if _, _, err := n.Store().GetSetting(ctx, store.Setting("bs.path")); err == nil {
 		t.Fatal("the store answers after Stop: the node did not close its handle")
 	}
 
 	again := newNode(t, cfg)
-	v, found, err := again.Store().GetSetting(ctx, "bs.path")
+	v, found, err := again.Store().GetSetting(ctx, store.Setting("bs.path"))
 	if err != nil || !found || v != "kept" {
 		t.Fatalf("second node reads %q %v %v, want the first node's value", v, found, err)
 	}

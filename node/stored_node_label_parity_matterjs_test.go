@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -30,7 +31,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 		t.Parallel()
 		ctx := t.Context()
 		st := memstore.New()
-		if err := st.SetSetting(ctx, "basic_information.node_label", strings.Repeat("日", 11)); err != nil {
+		if err := st.SetSetting(ctx, store.Setting("basic_information.node_label"), strings.Repeat("日", 11)); err != nil {
 			t.Fatal(err)
 		}
 		cfg := minimalConfig(nil)
@@ -43,7 +44,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 		if _, err := bi.MatterWrite(contract.WithOrigin(context.WithoutCancel(ctx), contract.OriginHostSet), bidef.AttrLocation, "DE"); err != nil {
 			t.Fatalf("write Location: %v", err)
 		}
-		if v, _, err := st.GetSetting(ctx, "basic_information.node_label"); err != nil || v != strings.Repeat("日", 10) {
+		if v, _, err := st.GetSetting(ctx, store.Setting("basic_information.node_label")); err != nil || v != strings.Repeat("日", 10) {
 			t.Fatalf("stored NodeLabel %q (%v), want 10 × 日", v, err)
 		}
 	})
@@ -61,7 +62,7 @@ func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 	st := memstore.New()
 	stored := `[{"Label":"` + strings.Repeat("é", 9) + `","Value":"v"}]`
 	for _, k := range []string{"user_label.root", "user_label.aggregator"} {
-		if err := st.SetSetting(ctx, k, stored); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(k), stored); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -5,11 +5,14 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/endpoint/memstore"
 )
 
 // TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode pins matter.js
@@ -28,7 +31,10 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
-		got := b.IncreaseConfigurationVersion("ccu1", "MANYTMP")
+		got, err := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("MANYTMP"))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if len(got.Bridged) != 30 {
 			t.Fatalf("raised %d bridged endpoints, want the device's 30", len(got.Bridged))
 		}
@@ -46,8 +52,9 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(2) {
 			t.Errorf("BasicInformation.ConfigurationVersion = %v, want 2", v)
 		}
-		if none := b.IncreaseConfigurationVersion("ccu1", "NO-SUCH-DEVICE"); len(none.Bridged) != 0 || none.Node != 0 {
-			t.Errorf("an unknown device raised %+v", none)
+		none, err := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("NO-SUCH-DEVICE"))
+		if !errors.Is(err, ErrUnknownDevice) || len(none.Bridged) != 0 || none.Node != 0 {
+			t.Errorf("an unknown device: %+v, %v; want nothing raised and ErrUnknownDevice", none, err)
 		}
 	})
 }
@@ -67,62 +74,74 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
-		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
-			if raised := c.IncreaseConfigurationVersion("ccu1", "MANYTMP"); len(raised) != 30 {
-				t.Errorf("raised %d endpoints, want 30", len(raised))
+		got, err := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) error {
+			if raised, err := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("MANYTMP")); err != nil || len(raised) != 30 {
+				t.Errorf("raised %d endpoints (%v), want 30", len(raised), err)
 			}
-			if raised := c.IncreaseConfigurationVersion("ccu1", "NO-SUCH-DEVICE"); len(raised) != 0 {
-				t.Errorf("an unknown device raised %v", raised)
+			if raised, err := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("NO-SUCH-DEVICE")); !errors.Is(err, ErrUnknownDevice) || len(raised) != 0 {
+				t.Errorf("an unknown device raised %v (%v)", raised, err)
 			}
+			return nil
 		})
-		if got.Node != 2 || len(got.Bridged) != 30 {
-			t.Errorf("grouped change = node %d, %d bridged; want 2, 30", got.Node, len(got.Bridged))
+		if err != nil || got.Node != 2 || len(got.Bridged) != 30 {
+			t.Errorf("grouped change = node %d, %d bridged, %v; want 2, 30", got.Node, len(got.Bridged), err)
 		}
-		if alone := b.IncreaseNodeConfigurationVersionWith(nil); alone.Node != 3 || len(alone.Bridged) != 0 {
+		if alone, _ := b.IncreaseNodeConfigurationVersionWith(nil); alone.Node != 3 || len(alone.Bridged) != 0 {
 			t.Errorf("nil change = %+v, want node 3 alone", alone)
 		}
 		var nilBridge *Bridge
-		if none := nilBridge.IncreaseNodeConfigurationVersionWith(nil); none.Node != 0 {
+		if none, _ := nilBridge.IncreaseNodeConfigurationVersionWith(nil); none.Node != 0 {
 			t.Errorf("nil bridge raised %+v", none)
 		}
 	})
 }
 
-// TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint: inside the
-// grouped change one bridged endpoint is raised — not the other 29 of its
-// device — and the node once; the root, the Aggregator and an unknown
-// number raise nothing.
-func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
+// TestIncreaseConfigurationVersionRefusesNotEnabled pins matter.js
+// BridgedDeviceBasicInformationServer.increaseConfigurationVersion on a
+// device whose ConfigurationVersion is not enabled: an error, checked before
+// anything — the device or the node — is raised
+// (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c). A change that
+// fails raises the node not at all.
+func TestIncreaseConfigurationVersionRefusesNotEnabled(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			asm, err := endpoint.New(memstore.New(), endpointtest.AssemblerConfig(), nil)
+			if err != nil {
+				return nil, err
+			}
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "ccu1", Endpoints: []endpoint.Spec{{
+				StableKey:    endpoint.StringKey("ccu1|OFF|1"),
+				DeviceType:   contract.MeasurementClassDeviceType(contract.MeasurementTemperature),
+				DeviceKey:    endpoint.DeviceKeyOf("OFF"),
+				FriendlyName: "Off",
+				Measurement:  &fakeTempSource{value: 20},
+			}}}})
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap)
 		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
-		target := b.Topology().Bridged()[3]
-		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
-			if v, ok := c.IncreaseEndpointConfigurationVersion(target.ID); !ok || v != 2 {
-				t.Errorf("endpoint %d: %d, %v; want 2, true", target.ID, v, ok)
-			}
-			for _, id := range []uint16{0, 1, 0xFFFE} {
-				if _, ok := c.IncreaseEndpointConfigurationVersion(datatype.EndpointNumber(id)); ok {
-					t.Errorf("endpoint %d raised", id)
+		got, err := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("OFF"))
+		if !errors.Is(err, mattercore.ErrConfigurationVersionNotEnabled) {
+			t.Fatalf("err = %v, want ErrConfigurationVersionNotEnabled", err)
+		}
+		if got.Node != 0 || len(got.Bridged) != 0 {
+			t.Errorf("raised %+v; want nothing", got)
+		}
+		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+		if v, _ := bi.MatterRead(ctx, 0x0018); v != uint32(1) {
+			t.Errorf("node version %v, want 1 (not raised)", v)
+		}
+		ep := b.Topology().Device(endpoint.DeviceKeyOf("OFF"))[0]
+		for _, srv := range endpoint.ClusterServers(ep) {
+			if srv.MatterDescribe().ID == mattercore.BridgedDeviceBasicInformationClusterID {
+				if _, ok := srv.MatterRead(ctx, 0x0018); ok {
+					t.Error("a ConfigurationVersion not enabled is served")
 				}
 			}
-		})
-		if got.Node != 2 || len(got.Bridged) != 1 || got.Bridged[target.ID] != 2 {
-			t.Errorf("grouped change = %+v; want node 2 and endpoint %d at 2 alone", got, target.ID)
-		}
-		for _, ep := range b.Topology().Bridged() {
-			if ep.ID != target.ID && ep.ConfigurationVersion() != 1 {
-				t.Errorf("endpoint %d serves %d, want 1", ep.ID, ep.ConfigurationVersion())
-			}
-		}
-		empty := &ConfigurationChange{b: &Bridge{}, bridged: map[datatype.EndpointNumber]uint32{}}
-		if _, ok := empty.IncreaseEndpointConfigurationVersion(2); ok {
-			t.Error("a bridge without a topology raised an endpoint")
 		}
 	})
 }

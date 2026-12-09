@@ -432,7 +432,7 @@ func (s *DoorLockServer) matches(c store.DoorLockCredential, data []byte) bool {
 func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %v", err)
+		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %w", err)
 	}
 	s.data.Credentials = append(s.data.Credentials, store.DoorLockCredential{
 		Type: credType, Index: index, Data: enc, CreatorFabricIndex: fabricIndex, LastModifiedFabricIndex: fabricIndex,
@@ -446,7 +446,7 @@ func (s *DoorLockServer) addCredentialLocked(credType uint8, index uint16, data 
 func (s *DoorLockServer) updateCredentialDataLocked(credType uint8, index uint16, data []byte, fabricIndex datatype.FabricIndex) error {
 	enc, err := s.cipher.Encrypt(data)
 	if err != nil {
-		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %v", err)
+		return spec.Errorf(im.StatusFailure, "lock: encrypt the credential: %w", err)
 	}
 	if c := s.findCredential(credType, index); c != nil {
 		c.Data, c.LastModifiedFabricIndex, c.ModifiedThroughMatter = enc, fabricIndex, true

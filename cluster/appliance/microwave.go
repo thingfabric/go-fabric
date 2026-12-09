@@ -394,7 +394,7 @@ func hostError(cmd string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "appliance: %s: %v", cmd, err)
+	return spec.Errorf(im.StatusFailure, "appliance: %s: %w", cmd, err)
 }
 
 // uintList is a list of unsigned integers that encodes itself, each entry

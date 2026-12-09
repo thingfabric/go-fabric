@@ -25,7 +25,7 @@ func TestRefusedStartStoresNoCredentialKey(t *testing.T) {
 	newLock := func() (*lock.DoorLockServer, error) {
 		cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 		cfg.Auth, cfg.AuthKey = st, "lock:front"
-		return lock.New(cfg)
+		return lock.New(context.Background(), cfg)
 	}
 	srv, err := newLock()
 	if err != nil {
@@ -52,11 +52,11 @@ type keyWriteFailingStoreA4 struct{ lockdef.AuthStore }
 
 var errKeyWriteA4 = errors.New("key write refused")
 
-func (f keyWriteFailingStoreA4) SetSetting(ctx context.Context, key, value string) error {
-	if key == store.SettingDoorLockCredentialKey {
-		return errKeyWriteA4
+func (f keyWriteFailingStoreA4) CreateSetting(ctx context.Context, key store.SettingKey, value string) (stored string, created bool, err error) {
+	if key.Name() == store.SettingDoorLockCredentialKey.Name() {
+		return "", false, errKeyWriteA4
 	}
-	return f.AuthStore.SetSetting(ctx, key, value)
+	return f.AuthStore.CreateSetting(ctx, key, value)
 }
 
 // TestStartFailsClosedWhenTheKeyCannotBeStored (R4-store-4201): a
@@ -68,7 +68,7 @@ func TestStartFailsClosedWhenTheKeyCannotBeStored(t *testing.T) {
 	st, _ := openStore(t)
 	cfg := scheduledLockState(scheduledUser(lockdef.UserTypeUnrestrictedUser, nil))
 	cfg.Auth, cfg.AuthKey = keyWriteFailingStoreA4{AuthStore: st}, "lock:front"
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if !errors.Is(err, errKeyWriteA4) || srv != nil {
 		t.Fatalf("New with a store refusing the key: %v, %v; want the store's error and no server", srv, err)
 	}

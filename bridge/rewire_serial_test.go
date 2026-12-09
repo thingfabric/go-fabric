@@ -76,8 +76,8 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 		}
 		r.snap = func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-				FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: g,
+				StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+				FriendlyName: "Meter", Measurement: g,
 			}}}})
 		}
 		r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)

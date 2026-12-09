@@ -79,14 +79,14 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 		name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceType))
 		want, known := mandatory[deviceType]
 		if !known {
-			t.Errorf("%s (endpoint %d) advertises device type %#06x, which the schema snapshot does not know", ep.DeviceAddress, ep.ID, deviceType)
+			t.Errorf("%s (endpoint %d) advertises device type %#06x, which the schema snapshot does not know", ep.SourceKey, ep.ID, deviceType)
 			continue
 		}
 		for _, id := range want {
 			if !slices.Contains(mounted, id) {
 				clusterName, _ := schema.ClusterName(datatype.ClusterID(id))
 				t.Errorf("%s (endpoint %d, %s %#06x) does not mount %s (%#06x), which the device type marks mandatory",
-					ep.DeviceAddress, ep.ID, name, deviceType, clusterName, id)
+					ep.SourceKey, ep.ID, name, deviceType, clusterName, id)
 			}
 		}
 		if deviceType == uint32(device.OnOffLightID) || deviceType == uint32(device.OnOffPlugInUnitID) {
@@ -110,13 +110,13 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		fm, isU32 := raw.(uint32)
 		if !ok || !isU32 || fm&uint32(onoffdef.FeatureLighting) == 0 {
 			t.Errorf("%s (endpoint %d): OnOff FeatureMap = %v, want the LT bit (%#x) set — the device type mandates the LIGHTING feature",
-				ep.DeviceAddress, ep.ID, raw, uint32(onoffdef.FeatureLighting))
+				ep.SourceKey, ep.ID, raw, uint32(onoffdef.FeatureLighting))
 		}
 		{
 			lister := srv
 			for _, id := range onoff.LightingAttributes() {
 				if !slices.Contains(lister.MatterDescribe().Attributes, id) {
-					t.Errorf("%s (endpoint %d): OnOff attribute %#06x is missing from the attribute list (LT)", ep.DeviceAddress, ep.ID, id)
+					t.Errorf("%s (endpoint %d): OnOff attribute %#06x is missing from the attribute list (LT)", ep.SourceKey, ep.ID, id)
 				}
 			}
 		}
@@ -124,13 +124,13 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 			cmds := srv
 			for _, id := range onoff.LightingCommands() {
 				if !slices.Contains(cmds.MatterDescribe().AcceptedCommands, id) {
-					t.Errorf("%s (endpoint %d): OnOff command %#04x is missing from AcceptedCommandList (LT)", ep.DeviceAddress, ep.ID, id)
+					t.Errorf("%s (endpoint %d): OnOff command %#04x is missing from AcceptedCommandList (LT)", ep.SourceKey, ep.ID, id)
 				}
 			}
 		}
 		return
 	}
-	t.Errorf("%s (endpoint %d) mounts no OnOff server", ep.DeviceAddress, ep.ID)
+	t.Errorf("%s (endpoint %d) mounts no OnOff server", ep.SourceKey, ep.ID)
 }
 
 // mandatoryServerClusters decodes, per device type, the server clusters the
@@ -400,7 +400,7 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
-	fridge := mountedEndpoint(t, br, "demo-fridge-1")
+	fridge := mountedEndpoint(t, br, "demo:fridge:1")
 	if fridge.DeviceType != datatype.DeviceTypeID(deviceTypeRefrigerator) || len(fridge.PartIDs) != 1 {
 		t.Fatalf("fridge %+v: want a Refrigerator with one part", fridge)
 	}
@@ -450,9 +450,9 @@ func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
 		t.Errorf("device type 0x%04X is %q in the snapshot", deviceTypeWaterHeater, name)
 	}
 	_, br := startFleetBridge(t)
-	heater := mountedEndpoint(t, br, "demo-waterheater-1")
-	thermostat := mountedEndpoint(t, br, "demo-thermostat-1")
-	meter := mountedEndpoint(t, br, "demo-meter-1")
+	heater := mountedEndpoint(t, br, "demo:waterheater:1")
+	thermostat := mountedEndpoint(t, br, "demo:thermostat:1")
+	meter := mountedEndpoint(t, br, "demo:meter:1")
 	endpointtest.AssertDeviceTypeConformance(t, &endpoint.Topology{Endpoints: []*endpoint.Endpoint{heater, thermostat, meter}})
 	if v := readMounted(t, meter, mtriddef.ClusterID, mtriddef.AttrMeterSerialNumber); v != "DEMO-0001" {
 		t.Errorf("meter serial number %v", v)

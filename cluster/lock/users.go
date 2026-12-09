@@ -32,17 +32,6 @@ const (
 // corrections (DoorLockServer.ts:48-49).
 const maxExpiryDelay = 24 * time.Hour
 
-// occupiedError is DoorLock.OccupiedError: FAILURE with the cluster
-// status Occupied (matter.js ClusterType.ts:283-293 builds every cluster
-// status error on Status.Failure).
-type occupiedError struct{ msg string }
-
-func (e occupiedError) Error() string                 { return e.msg }
-func (occupiedError) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (occupiedError) MatterClusterStatus() uint8      { return uint8(lockdef.StatusCodeOccupied) }
-
-var _ im.MatterClusterStatusError = occupiedError{}
-
 // requestAs reads a command's decoded fields as T.
 func requestAs[T any](fields any) (T, error) {
 	switch v := fields.(type) {
@@ -93,7 +82,10 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 	switch req.OperationType {
 	case lockdef.DataOperationTypeAdd:
 		if existing != nil {
-			return occupiedError{fmt.Sprintf("lock: user slot %d is occupied", userIndex)}
+			// DoorLock.OccupiedError is FAILURE with the cluster status
+			// Occupied (matter.js ClusterType.ts:283-293 builds every
+			// cluster status error on Status.Failure).
+			return spec.ClusterErrorf(im.StatusFailure, uint8(lockdef.StatusCodeOccupied), "lock: user slot %d is occupied", userIndex)
 		}
 		user := store.DoorLockUser{
 			UserIndex:               userIndex,
@@ -341,7 +333,7 @@ func (s *DoorLockServer) armExpiryTimer(userIndex uint16, expiresAt int64) {
 	t := &serverTimer{}
 	// The action takes op: it runs in a goroutine of its own, as matter.js's
 	// callback waits for the lock (:166, `{ lock: true }`).
-	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func() { s.runExpireUser(userIndex, t) }) })
+	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) })
 	s.expiryTimers[userIndex] = t
 }
 
@@ -355,10 +347,10 @@ func (s *DoorLockServer) stopExpiryTimerLocked(userIndex uint16) {
 
 // runExpireUser mirrors matter.js DoorLockServer.ts:1246-1268 (#expireUser):
 // the deadline is checked again; one not reached yet re-arms the timer.
-func (s *DoorLockServer) runExpireUser(userIndex uint16, t *serverTimer) {
+func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t *serverTimer) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	_ = s.commit(s.base, func() error {
+	_ = s.commit(ctx, func() error { //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
 		if s.expiryTimers[userIndex] == t {
 			delete(s.expiryTimers, userIndex)
 		}

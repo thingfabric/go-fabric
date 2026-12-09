@@ -20,6 +20,7 @@ func assembleInstance(t *testing.T, a *Assembler, instance any, extra ...Spec) *
 	t.Helper()
 	s := flowSpec(StringKey("a"), "Flow")
 	s.Instance = instance
+	s.ConfigurationVersion = 1
 	topo, err := a.Assemble(context.Background(), []Snapshot{{Scope: "s", Endpoints: append([]Spec{s}, extra...)}})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +58,9 @@ func TestNewInstanceRenewsTheTrackers(t *testing.T) {
 			if err := old.SetNodeLabel("written"); err != nil {
 				t.Fatal(err)
 			}
-			old.IncreaseConfigurationVersion()
+			if _, err := old.IncreaseConfigurationVersion(); err != nil {
+				t.Fatal(err)
+			}
 			next := assembleInstance(t, a, tc.next)
 			if got := !next.SameInstance(old); got != tc.renewed {
 				t.Errorf("renewed %v, want %v", got, tc.renewed)

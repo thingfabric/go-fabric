@@ -4,6 +4,7 @@
 package ca_test
 
 import (
+	"context"
 	"crypto"
 	"io"
 	"testing"
@@ -33,14 +34,14 @@ func (s *readingSigner) Sign(r io.Reader, digest []byte, opts crypto.SignerOpts)
 func TestGenerateNOCSignsWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	root := &readingSigner{refSigner: newRefSigner(t, "pkcs11:token=ctl;object=root")}
-	c, err := ca.New(ca.Config{Store: ca.SettingStore{Settings: &mapSettings{}}, RootSigner: root, Clock: clocktest.New(issuedAt)})
+	c, err := ca.New(context.Background(), ca.Config{Store: ca.SettingStore{Settings: &mapSettings{}}, RootSigner: root, Clock: clocktest.New(issuedAt)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	root.ca = c
 	done := make(chan error, 1)
 	go func() {
-		_, err := c.GenerateNOC(newKey(t), 1, 2, nil)
+		_, err := c.GenerateNOC(context.Background(), newKey(t), 1, 2, nil)
 		done <- err
 	}()
 	select {

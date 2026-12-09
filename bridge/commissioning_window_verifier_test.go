@@ -61,7 +61,7 @@ func newTestSalt() []byte {
 // iteration count, and salt taken verbatim from OpenWindowParams.
 func TestCommissioningWindow_EnhancedWindow_InstallsVerifier(t *testing.T) {
 	t.Parallel()
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	installer := &fakePaseVerifierInstaller{}
 	w.SetPaseVerifierInstaller(installer)
 
@@ -100,7 +100,7 @@ func TestCommissioningWindow_EnhancedWindow_InstallsVerifier(t *testing.T) {
 // long-lived PASE acceptor.
 func TestCommissioningWindow_RevokeFiresVerifierRestore(t *testing.T) {
 	t.Parallel()
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	installer := &fakePaseVerifierInstaller{}
 	w.SetPaseVerifierInstaller(installer)
 
@@ -137,7 +137,7 @@ func TestCommissioningWindow_BasicWindow_DoesNotInstall(t *testing.T) {
 
 	t.Run("IsBasicWindow", func(t *testing.T) {
 		t.Parallel()
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		w := bridge.NewDisarmedWindowForTest()
 		installer := &fakePaseVerifierInstaller{}
 		w.SetPaseVerifierInstaller(installer)
 
@@ -157,7 +157,7 @@ func TestCommissioningWindow_BasicWindow_DoesNotInstall(t *testing.T) {
 
 	t.Run("EmptyVerifier", func(t *testing.T) {
 		t.Parallel()
-		w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+		w := bridge.NewDisarmedWindowForTest()
 		installer := &fakePaseVerifierInstaller{}
 		w.SetPaseVerifierInstaller(installer)
 
@@ -180,7 +180,7 @@ func TestCommissioningWindow_BasicWindow_DoesNotInstall(t *testing.T) {
 // service it.
 func TestCommissioningWindow_InstallError_RevokesAndReturnsError(t *testing.T) {
 	t.Parallel()
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+	w := bridge.NewDisarmedWindowForTest()
 	installErr := errors.New("malformed verifier")
 	installer := &fakePaseVerifierInstaller{err: installErr}
 	w.SetPaseVerifierInstaller(installer)
@@ -222,7 +222,7 @@ func TestEnhancedWindowIsNotJointFabricUnlessAsked(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
+			w := bridge.NewDisarmedWindowForTest()
 			w.SetPaseVerifierInstaller(&fakePaseVerifierInstaller{})
 			p := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: c.basic, JointFabric: c.joint}
 			if !c.basic {

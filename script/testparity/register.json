@@ -3586,7 +3586,7 @@
     },
     {
       "path": "packages/node/test/behaviors/basic-information/ConfigurationVersionTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "bridge:TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode",
         "cluster/core:TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne",
@@ -3594,12 +3594,10 @@
         "cluster/core:TestConfigurationVersionRefusesADecrease",
         "cluster/core:TestConfigurationVersionGroupsBridgedChanges",
         "bridge:TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce",
-        "node:TestAggregatorIncreaseConfigurationVersions"
+        "node:TestAggregatorIncreaseConfigurationVersions",
+        "cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange"
       ],
-      "missing": [
-        "throws when increasing a bridged node's ConfigurationVersion that is not enabled"
-      ],
-      "reason": "The change before the increment, the refused decrease (the Go server has no setter that lowers the version), the grouped bump through Bridge.IncreaseNodeConfigurationVersionWith and through the node facade's Aggregator.IncreaseConfigurationVersions (persisted once, kept across a restart), and the standalone bridged bump are ported on a fabrictest device. Missing, by_design BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed: a bridged endpoint always serves ConfigurationVersion (Apple iOS 18.4+ probes it), so there is no endpoint without it to refuse.",
+      "reason": "The change before the increment, the refused decrease (the Go server has no setter that lowers the version), the grouped bump through Bridge.IncreaseNodeConfigurationVersionWith and through the node facade's Aggregator.IncreaseConfigurationVersions (persisted once, kept across a restart), and the standalone bridged bump are ported on a fabrictest device. The bridged device whose ConfigurationVersion is not enabled refuses the increase with core.ErrConfigurationVersionNotEnabled and does not serve the attribute, as matter.js (PR D W2-D5; BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed withdrawn).",
       "snapshotSha": "b255a8bb62d2df742a723bc6c3c231b13ac323aa"
     },
     {

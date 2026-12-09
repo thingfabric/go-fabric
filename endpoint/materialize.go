@@ -7,15 +7,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"slices"
-	"strings"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
-	"thingfabric.dev/go-fabric/bootid"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -137,143 +134,34 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer { //nolint:funlen // 
 	// services of CHIP Accessory") and Apple aborts the pair after the
 	// topology rebuild step.
 	//
-	// matter.js's home-assistant-matter-bridge fills the cluster from
-	// the HA device registry (BasicInformationServer.update at
-	// packages/backend/src/matter/behaviors/basic-information-server.ts):
-	//
-	//   vendorId, vendorName, productName, productLabel,
-	//   hardwareVersion, softwareVersion, hardwareVersionString,
-	//   softwareVersionString, nodeLabel, reachable, serialNumber
-	//
-	// What the host stated of the device ([Endpoint.BridgedBasicInformation],
-	// the typed declaration's Initial) is served ahead of every fallback
-	// below. SerialNumber and NodeLabel are served only when the host
-	// stated them: no SerialNumber is derived from the device's address
-	// (review II, R2-P5-apidev-02, F-db021da0-28, decision 143).
-	stated := ep.BridgedBasicInformation
-	productName := ""
-	address := ep.DeviceAddress
-	if address != "" {
-		productName = address
-	}
-	if productName == "" {
-		productName = "Bridged Device"
-	}
-	// Minimal bridged-endpoint surface matching matter.js's
-	// `examples/device-bridge-onoff/src/BridgedDevicesNode.ts:91-99`:
-	// only `nodeLabel`, `productName`, `productLabel`, `serialNumber`,
-	// `reachable`, `uniqueId` are set. VendorName, VendorID, ProductID,
-	// HardwareVersion, HardwareVersionStr, SoftwareVersion,
-	// SoftwareVersionStr are optional and matter.js Sample's
-	// Apple-successful pair byte-dump confirms they are
-	// NOT on the wire. A previous P5-attempt (Run 7) dropped these and
-	// regressed `HMAccessory.Reachable` to NO — that run was missing
-	// the P10 StartUp/BootReason event emit; with both in place the
-	// minimal surface matches matter.js's behaviour byte-for-byte.
-	// VendorID / ProductID default to the CSA Test pair (0xFFF1 /
-	// 0x8001) so the dev workflow keeps producing Apple-pair-viable
-	// bridged endpoints out-of-the-box. An operator-supplied
-	// production pair propagates via [Endpoint.BridgeVendorID] /
-	// [Endpoint.BridgeProductID], which the assembler copies from
-	// [Topology.VendorID] / [Topology.ProductID] onto every bridged
-	// endpoint at build time.
-	vendorID := ep.BridgeVendorID
-	if vendorID == 0 {
-		vendorID = 0xFFF1
-	}
-	productID := ep.BridgeProductID
-	if productID == 0 {
-		productID = 0x8001
-	}
-	// Reachable is read LIVE from the underlying CCU device on every
-	// materialise call (cluster servers are reconstructed per dispatch,
-	// so each Read self-heals to the current availability). When the CCU
-	// device drops — interface circuit-breaker open, STICKY_UNREACH —
-	// [Endpoint.Availability] returns false and Apple/Google see the bridged
-	// device as unreachable. The bridge separately fires the §9.13.6
-	// ReachableChanged event on the flip (see Bridge.NotifyDeviceReachable)
-	// so subscribed commissioners learn about it without re-reading.
-	//
-	// At pair time a transient unreachability can still abort Apple's HAP
-	// rebuild (HAPErrorDomain Code=14); the assembler captures the
-	// availability snapshot at topology-build time into ep.Reachable, and
-	// a healthy boot reports true. We prefer the live value here because a
-	// permanently-dead device must NOT advertise Reachable=true forever —
-	// that was the dormant bug this wiring closes.
-	reachable := true
-	if ep.Availability != nil {
-		reachable = ep.Availability()
-	}
-	productLabel := productName
-	vendorName := bridgedVendorName(ep)
-	if stated.ProductName != nil {
-		productName = *stated.ProductName
-	}
-	if stated.ProductLabel != nil {
-		productLabel = *stated.ProductLabel
-	}
-	if stated.VendorName != nil {
-		// Served as stated, as every stated value is: device.New refuses
-		// one beyond the attribute's constraint rather than the assembler
-		// cutting it (R2-P6-wire-2502, decision 201).
-		vendorName = *stated.VendorName
-	}
-	if stated.VendorId != nil {
-		vendorID = *stated.VendorId
-	}
-	if stated.ProductId != nil {
-		productID = *stated.ProductId
-	}
-	cfg := mattercore.BridgedConfig{
-		// Apple's HMHome layer successfully projects HMCharacteristic values
-		// from the MTRDevice cache only when the bridged endpoint carries
-		// non-empty VendorName + ProductName + VendorID + ProductID.
-		// matter.js's Sample-Bridge sets these to Test-Vendor values and
-		// Apple's iPad shows sensors as Reachable+Controllable=YES. We set
-		// them analogously: the device's manufacturer as the host names it,
-		// else the node's own vendor (bridgedVendorName), plus the
-		// device-specific ProductName (= Address for unique per-endpoint
-		// identification). Without these fields Apple shows the sensors
-		// in the Home app as "not available".
-		VendorName:   vendorName,
-		VendorID:     vendorID,
-		ProductName:  productName,
-		ProductID:    productID,
-		ProductLabel: productLabel,
-		// A label a controller writes is stored first
-		// (Config.Persistence), then outlives this per-dispatch server in
-		// the endpoint's state (Endpoint.NodeLabel).
-		NodeLabel:            ep.NodeLabel(),
-		NodeLabelStated:      stated.NodeLabel != nil,
-		SaveNodeLabel:        ep.nodeLabelSaver(),
-		OnNodeLabelWrite:     ep.nodeLabelWriter(),
-		HoldNodeLabel:        ep.holdNodeLabel,
-		ConfigurationVersion: ep.ConfigurationVersion(),
-		UniqueID:             uniqueIDFor(ep.SourceKey),
-		// Reachable mirrors the underlying CCU device's live availability
-		// (see the `reachable` derivation above). When the device is dead
-		// the bridged endpoint now correctly advertises Reachable=false;
-		// the bridge fires the §9.13.6 ReachableChanged event on each flip
-		// via Bridge.NotifyDeviceReachable so commissioners are notified.
-		Reachable: reachable,
-	}
-	applyStatedBridgedInfo(&cfg, stated)
-	bridged, err := mattercore.NewBridgedDeviceBasicInformation(cfg)
-	if err != nil {
-		// Only an empty UniqueID is refused, and uniqueIDFor never
-		// returns one; should it ever fail, the endpoint keeps its
-		// Descriptor — every endpoint serves one — and leaves out
-		// BridgedDeviceBasicInformation alone. Returning the inner
-		// clusters only (as before 2026-10-30) served an endpoint with
-		// no Descriptor, which a controller cannot place in the topology.
-		bridged = nil
-	} else {
-		// Stamp the endpoint id so SetReachable can address the §9.13.6
-		// ReachableChanged event to the right (endpoint, cluster, event)
-		// triple. Without this the event would fire at endpoint 0 and the
-		// commissioner's subscription path mismatch would silently swallow
-		// it (subscription paths are scoped per endpoint per matter.js
-		// SubscriptionHandler.ts).
+	// The cluster serves what the host stated of the device
+	// ([Endpoint.BridgedBasicInformation], the typed declaration's
+	// Initial; [Endpoint.VendorName]) and nothing the module derives:
+	// VendorName, VendorID, ProductName, ProductID, ProductLabel and
+	// SerialNumber are served only when the host stated them, so no host
+	// identifier reaches the wire (review E17, finding 128, W2-D5a; review
+	// II, R2-P5-apidev-02, decision 143). Mirrors matter.js, whose
+	// bridged server backfills uniqueId alone
+	// (BridgedDeviceBasicInformationServer.ts:39-45 at db91886c), ProductName
+	// and ProductLabel are optional ("O", bridged-device-basic-information.element.ts:28,
+	// :39), and validateBasicInfoAttributes sets nothing
+	// (basic-information-validators.ts:29-57).
+	// One server serves the device for as long as its key is part of the
+	// topology and holds its state: Reachable, the NodeLabel, the
+	// ConfigurationVersion (review E17, finding 133). Mirrors matter.js,
+	// where reachable is the bridged server's state, default true
+	// (BridgedDeviceBasicInformationServer.ts:129-132 at db91886c). Reachable follows the
+	// source's availability probe, read on every materialisation: a
+	// change is set on the server, which emits ReachableChanged itself
+	// (:37, :100-102), so a source that dies stops advertising
+	// Reachable=true.
+	bridged := ep.bridgedInfo()
+	if bridged != nil {
+		if ep.Availability != nil {
+			bridged.SetReachable(ep.Availability())
+		}
+		// The endpoint id addresses the ReachableChanged event to the
+		// right (endpoint, cluster, event) triple.
 		bridged.SetEndpoint(ep.ID)
 	}
 
@@ -437,34 +325,25 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 	})
 }
 
-// uniqueIDFor derives a stable 32-character hex string from the
-// endpoint's source key. Matter §9.13.5.20 requires a persistent,
-// per-device identifier; Apple Home's HAP service mapper additionally
-// requires distinct UniqueID values across bridged endpoints — duplicate
-// fingerprints make the mapper collapse the topology into a single
-// HMAccessory entry and abort pair after Subscribe-Initial.
+// uniqueIDSalted derives a stable 32-character hex string from the
+// endpoint's source key under salt: the first 16 bytes of SHA-256(salt ‖
+// "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.20 requires a
+// persistent, per-device identifier; Apple Home's HAP service mapper
+// additionally requires distinct UniqueID values across bridged endpoints —
+// duplicate fingerprints make the mapper collapse the topology into a
+// single HMAccessory entry and abort pair after Subscribe-Initial.
 //
-// Source order:
+// salt is [Config.UniqueIDSalt], all zero unless the host turned the
+// development rotation on: a non-zero salt gives every endpoint another
+// UniqueID, so a controller's cache sees new devices.
 //
-//  1. A [SourceKey] — the owner's own rendering, used verbatim.
-//  2. Any other type that implements `Stringer` — use its String() form.
-//  3. A reflective fallback that walks any exported fields via
-//     fmt.Sprintf("%+v", key) so non-EndpointKey shapes still produce
-//     a deterministic, key-distinguishing string.
-//
-// A key that renders empty — nil, or a [SourceKey] whose String is "" —
-// has nothing to keep it apart from another, and no fallback can: the
-// former "go-fabric-bridged-%p" printed one constant for a nil key, the
-// collapse it was meant to prevent (duplicates fail Apple Home pair:
-// verified against the in-tree decoder, all five bridged endpoints had
-// collapsed onto one SHA-256 of a single constant string). The
-// [Assembler] therefore refuses such a key (R2-C2-err-0452); an endpoint
-// built by hand with one hashes the empty rendering.
-func uniqueIDFor(key any) string {
+// The input is the owner's rendering of the key ([renderSourceKey]),
+// used verbatim. A key that renders empty — nil, or a [SourceKey] whose
+// String is "" — has nothing to keep it apart from another; the
+// [Assembler] therefore refuses such a key (R2-C2-err-0452), and an
+// endpoint built by hand with one hashes the empty rendering.
+func uniqueIDSalted(salt [16]byte, key SourceKey) string {
 	s := renderSourceKey(key)
-	// Mix the per-boot salt in so Apple's HAP cache sees a fresh
-	// fingerprint after every daemon restart; see package bootid.
-	salt := bootid.Salt()
 	salted := append([]byte(nil), salt[:]...)
 	salted = append(salted, '|')
 	salted = append(salted, []byte(s)...)
@@ -472,36 +351,19 @@ func uniqueIDFor(key any) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// renderSourceKey produces a deterministic, key-distinguishing string
-// representation. A [SourceKey] is used verbatim: the owner already
-// rendered every coordinate of the source into it, and re-deriving
-// anything here would change the fingerprint of an endpoint a controller
-// has already cached.
-func renderSourceKey(key any) string {
-	switch k := key.(type) {
-	case nil:
-		return ""
-	// SourceKey is declared as nothing but fmt.Stringer, so this case
-	// also catches every plain Stringer — a separate one for that
-	// interface below would be unreachable. Reordering the cases would
-	// change which rendering a key with several shapes gets, and the
-	// rendered key is the persisted endpoint identity.
-	case SourceKey:
-		return k.String()
-	case interface {
-		Central() string
-		Address() string
-	}:
-		return k.Central() + ":" + k.Address()
-	}
-	// Reflective fallback for shapes the type switch does not cover —
-	// fmt's %+v walks every exported field, which is exactly what the
-	// hash needs.
-	s := strings.TrimSpace(fmt.Sprintf("%+v", key))
-	if s == "" || s == "{}" || s == "<nil>" {
+// renderSourceKey is the persisted rendering of an endpoint identity: the
+// owner's own String form, verbatim — the owner already rendered every
+// coordinate of the source into it, and re-deriving anything here would
+// change the fingerprint of an endpoint a controller has already cached.
+// A nil key renders as "", the empty identity (review E17 #49: the
+// Central()/Address() branch and the reflective fallback this had for
+// keys of any type are gone with the any parameter; a [SourceKey] always
+// took the String branch first, so no rendering changed).
+func renderSourceKey(key SourceKey) string {
+	if key == nil {
 		return ""
 	}
-	return s
+	return key.String()
 }
 
 // mountGroups places the stack's Groups server on a bridged endpoint that
@@ -626,9 +488,44 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	return append(kept, srv)
 }
 
-// applyStatedBridgedInfo copies the attributes the host stated that have
-// no fallback of their own onto cfg (R2-P5-apidev-02).
+// bridgedDescription is the BridgedDeviceBasicInformation description of
+// an endpoint with key, the host's vendorName, what the host stated and its
+// friendlyName, its written labels stored through save: the attributes the
+// host stated and nothing the module derives, and the UniqueID of key
+// under salt.
+func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error) mattercore.BridgedConfig {
+	cfg := mattercore.BridgedConfig{
+		VendorName:      vendorName,
+		NodeLabel:       truncateLabel(friendlyName),
+		NodeLabelStated: stated.NodeLabel != nil,
+		SaveNodeLabel:   save,
+		UniqueID:        uniqueIDSalted(salt, key),
+	}
+	applyStatedBridgedInfo(&cfg, stated)
+	return cfg
+}
+
+// applyStatedBridgedInfo copies the attributes the host stated onto cfg
+// (R2-P5-apidev-02, W2-D5a).
 func applyStatedBridgedInfo(cfg *mattercore.BridgedConfig, st bdbidef.Patch) {
+	if st.VendorName != nil {
+		// Served as stated, as every stated value is: device.New refuses
+		// one beyond the attribute's constraint rather than the assembler
+		// cutting it (R2-P6-wire-2502, decision 201).
+		cfg.VendorName = *st.VendorName
+	}
+	if st.VendorId != nil {
+		cfg.VendorID = *st.VendorId
+	}
+	if st.ProductName != nil {
+		cfg.ProductName = *st.ProductName
+	}
+	if st.ProductId != nil {
+		cfg.ProductID = *st.ProductId
+	}
+	if st.ProductLabel != nil {
+		cfg.ProductLabel = *st.ProductLabel
+	}
 	if st.SerialNumber != nil {
 		cfg.SerialNumber = *st.SerialNumber
 	}
@@ -656,17 +553,6 @@ func applyStatedBridgedInfo(cfg *mattercore.BridgedConfig, st bdbidef.Patch) {
 	if st.ProductAppearance != nil {
 		cfg.ProductAppearance = st.ProductAppearance
 	}
-}
-
-// bridgedVendorName is the VendorName a bridged endpoint serves: the
-// spec's, else the bridge's — as stated, never cut; the assembly refused
-// one beyond the attribute's constraint (checkBridgedInfo; R2-P6-wire-2502,
-// decision 201).
-func bridgedVendorName(ep *Endpoint) string {
-	if ep.VendorName != "" {
-		return ep.VendorName
-	}
-	return ep.BridgeVendorName
 }
 
 // identifyClusterID is the Identify cluster (identify.element.ts, 0x0003).

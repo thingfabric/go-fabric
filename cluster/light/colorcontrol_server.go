@@ -71,7 +71,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 )
 
 // EnhancedColorModeEnum values (color-control.element.ts).
@@ -491,6 +490,26 @@ func (s *ColorControlServer) initializeColorTemperature() {
 	s.st.mireds = uint16(target) //nolint:gosec // cropped to the physical range, at most 0xFEFF
 }
 
+// RestoreAttributes implements [specserver.Restorer]: the values a store
+// kept across a restart, set as [ColorControlServer.SetAttributes] sets
+// them, and then StartUpColorTemperatureMireds applied again where New
+// applies it ([ColorControlServer.initializeColorTemperature]), so the
+// server starts as New would have started it with the kept values. The
+// server is not served yet: nothing more is reported.
+func (s *ColorControlServer) RestoreAttributes(patch specserver.Patch) error {
+	if err := s.SetAttributes(patch); err != nil {
+		return err
+	}
+	if s.has(ccdef.FeatureColorTemperature) {
+		s.commit.Lock()
+		s.mu.Lock()
+		s.initializeColorTemperature()
+		s.mu.Unlock()
+		s.commit.Unlock()
+	}
+	return nil
+}
+
 // bootReasonSoftwareUpdateCompleted is GeneralDiagnostics
 // BootReasonEnum.SoftwareUpdateCompleted.
 const bootReasonSoftwareUpdateCompleted = uint8(gddef.BootReasonSoftwareUpdateCompleted)
@@ -741,18 +760,6 @@ func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.At
 	}
 	return []datatype.AttributeID{attrID}, nil
 }
-
-// colorControlConstraintErr answers a command with CONSTRAINT_ERROR.
-type colorControlConstraintErr string
-
-func (e colorControlConstraintErr) Error() string                 { return string(e) }
-func (colorControlConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// colorControlInvalidCommandErr answers a command with INVALID_COMMAND.
-type colorControlInvalidCommandErr string
-
-func (e colorControlInvalidCommandErr) Error() string                 { return string(e) }
-func (colorControlInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
 
 // MatterDescribe implements [contract.ClusterServer].
 //

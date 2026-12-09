@@ -335,25 +335,6 @@ func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.Attribu
 	return nil, nil
 }
 
-// closureInvalidCommandErr is a typed [im.StatusCodeError] for a MoveTo
-// payload the server cannot read or that carries none of its fields.
-type closureInvalidCommandErr struct{ msg string }
-
-func (e closureInvalidCommandErr) Error() string                 { return e.msg }
-func (closureInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
-// closureConstraintErr is a typed [im.StatusCodeError] for a MoveTo
-// carrying a position outside the advertised feature set.
-type closureConstraintErr struct{ msg string }
-
-func (e closureConstraintErr) Error() string                 { return e.msg }
-func (closureConstraintErr) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// Compile-time assertions.
-var (
-	_ im.StatusCodeError = closureConstraintErr{}
-)
-
 // MatterInvoke handles the ClosureControl commands: MoveTo (conformance
 // M), Stop (conformance "!IS") and Calibrate (conformance "CL").
 //
@@ -460,7 +441,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	}
 	// chip :592-597: a Speed outside ThreeLevelAutoEnum is CONSTRAINT_ERROR.
 	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
-		return closureConstraintErr{fmt.Sprintf("closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)}
+		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
 	// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:599-605
@@ -671,12 +652,10 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 // controller was never told about.
 func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) error {
 	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
-		return closureConstraintErr{fmt.Sprintf("closure: MoveTo position %d is not a TargetPositionEnum value", p)}
+		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo position %d is not a TargetPositionEnum value", p)
 	}
 	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef, uint64(p)) {
-		return closureConstraintErr{
-			fmt.Sprintf("closure: MoveTo position %d needs a feature this server does not advertise", p),
-		}
+		return spec.Errorf(im.StatusConstraintError, "closure: MoveTo position %d needs a feature this server does not advertise", p)
 	}
 	return nil
 }
@@ -692,10 +671,10 @@ func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) 
 func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
 	req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields)
 	if !ok {
-		return closuredef.MoveToRequest{}, closureInvalidCommandErr{fmt.Sprintf("closure: MoveTo expected closurecontrol.MoveToRequest, got %T", fields)}
+		return closuredef.MoveToRequest{}, spec.Errorf(im.StatusInvalidCommand, "closure: MoveTo expected closurecontrol.MoveToRequest, got %T", fields)
 	}
 	if req.Position == nil && req.Latch == nil && req.Speed == nil {
-		return closuredef.MoveToRequest{}, closureInvalidCommandErr{"closure: MoveTo carries none of Position, Latch and Speed"}
+		return closuredef.MoveToRequest{}, spec.Errorf(im.StatusInvalidCommand, "closure: MoveTo carries none of Position, Latch and Speed")
 	}
 	return req, nil
 }

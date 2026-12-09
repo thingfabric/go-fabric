@@ -19,7 +19,7 @@ import (
 // and the first stays.
 func TestAttachWindowControllerIsOnce(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 	if err := gc.AttachCommissioningSessions(valueSessions{f: func() {}}); !errors.Is(err, contract.ErrCommissioningSessionsAttached) {
 		t.Fatalf("second non-comparable sessions port: %v, want ErrCommissioningSessionsAttached", err)
 	}
-	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
 	if err != nil {
 		t.Fatal(err)
 	}

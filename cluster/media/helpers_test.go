@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -35,8 +36,7 @@ func invoke(t *testing.T, srv contract.ClusterServer, def *spec.Cluster, cmdID d
 // wantStatus wants err to carry the IM status code.
 func wantStatus(t *testing.T, err error, code im.StatusCode) {
 	t.Helper()
-	var sce im.StatusCodeError
-	if !errors.As(err, &sce) || sce.MatterStatusCode() != code {
+	if err == nil || specserver.StatusOf(err) != code {
 		t.Fatalf("error %v, want status %s", err, code)
 	}
 }

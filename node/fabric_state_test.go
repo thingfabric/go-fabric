@@ -82,8 +82,7 @@ func newScopedPlug(t *testing.T, key string, held ...datatype.FabricIndex) *scop
 
 func (p *scopedPlug) Spec() endpoint.Spec {
 	return endpoint.Spec{
-		StableKey: endpoint.StringKey(p.key), DeviceAddress: p.key, ChannelAddress: p.key + ":0",
-		DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
+		StableKey: endpoint.StringKey(p.key), DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p,
 	}
 }
 
@@ -207,7 +206,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "node.db")
 	const key = "access_control.extension.7"
 	seed := newNode(t, minimalConfig(openDB(t, path)))
-	if err := seed.Store().SetSetting(ctx, key, "1718"); err != nil {
+	if err := seed.Store().SetSetting(ctx, store.Setting(key), "1718"); err != nil {
 		t.Fatal(err)
 	}
 	if err := seed.Stop(ctx); err != nil {
@@ -224,7 +223,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	if held := n.Root().AccessControl.MatterHeldFabrics(); len(held) != 0 {
 		t.Errorf("Extension fabrics after start %v, want none", held)
 	}
-	if v, found, err := n.Store().GetSetting(ctx, key); err != nil || (found && v != "") {
+	if v, found, err := n.Store().GetSetting(ctx, store.Setting(key)); err != nil || (found && v != "") {
 		t.Errorf("setting %s after start = %q (found %v, err %v), want cleared", key, v, found, err)
 	}
 }

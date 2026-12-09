@@ -250,6 +250,10 @@ var variableKeySites = map[string][]string{
 	},
 	// PersistWrite's key, a bridged_user_label one only
 	"node/nonvolatile.go:nonVolatile.storeLabel": {"bridged_user_label.<key>"},
+	// secretSealedMark(key), beside the host's own SecretSetting key, which
+	// is the host's to document
+	"store/secret_adopt.go:AdoptSecretSetting": {"store.secret_sealed:<name>"},
+	"store/secret_adopt.go:markSealedOnce":     {"store.secret_sealed:<name>"},
 	// bindingKeyRoot + key, or + "@" + the endpoint number
 	"node/persist.go:persisted.bindingConfig": {"binding.<key>", "binding.@<endpoint>"},
 	// SetSettings of configVersionValues: rootConfigVersionKey and
@@ -618,8 +622,29 @@ func resolveKey(s settingCall, tree settingsTree) (key string, prefix, ok bool) 
 		left.key = e.X
 		v, _, ok := resolveKey(left, tree)
 		return v, true, ok
+	case *ast.CallExpr:
+		// A conversion to the key's kind, store.Setting(…) or
+		// store.SecretSetting(…), states the key it converts.
+		if isSettingKind(e.Fun) && len(e.Args) == 1 {
+			inner := s
+			inner.key = e.Args[0]
+			return resolveKey(inner, tree)
+		}
 	}
 	return "", false, false
+}
+
+// isSettingKind reports whether e names one of store's two setting key
+// kinds, Setting or SecretSetting, qualified or not.
+func isSettingKind(e ast.Expr) bool {
+	name := ""
+	switch f := e.(type) {
+	case *ast.Ident:
+		name = f.Name
+	case *ast.SelectorExpr:
+		name = f.Sel.Name
+	}
+	return name == "Setting" || name == "SecretSetting"
 }
 
 // rootIdent is the identifier an expression starts with: x, x.f, x + y.
@@ -631,6 +656,10 @@ func rootIdent(e ast.Expr) (string, bool) {
 		return rootIdent(e.X)
 	case *ast.BinaryExpr:
 		return rootIdent(e.X)
+	case *ast.CallExpr:
+		if isSettingKind(e.Fun) && len(e.Args) == 1 {
+			return rootIdent(e.Args[0])
+		}
 	}
 	return "", false
 }

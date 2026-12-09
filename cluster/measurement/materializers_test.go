@@ -84,7 +84,7 @@ func TestFromMeasurementClassRunsAHostRegisteredKind(t *testing.T) {
 	t.Parallel()
 
 	want := &recordingServer{}
-	class := contract.RegisterMeasurementKind(contract.MeasurementKind{
+	class, err := contract.RegisterMeasurementKind("dev.thingfabric.test.measurement.registry-dispatch", contract.MeasurementKind{
 		Name:       "Registry Dispatch",
 		DeviceType: 0x0306,
 		ClusterID:  0x0404,
@@ -93,6 +93,9 @@ func TestFromMeasurementClassRunsAHostRegisteredKind(t *testing.T) {
 			return []contract.ClusterServer{want}
 		},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	src := struct{}{}
 	got := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{})

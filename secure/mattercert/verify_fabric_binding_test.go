@@ -19,7 +19,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -60,7 +59,7 @@ func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype
 	if err != nil {
 		t.Fatalf("root GenerateKey: %v", err)
 	}
-	verifier, err := mattercert.NewVerifier(marshalPub(rootPriv), clock.System{})
+	verifier, err := mattercert.NewVerifier(marshalPub(rootPriv))
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}
@@ -128,7 +127,7 @@ func TestVerifier_Verify_ReturnsSubject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("root GenerateKey: %v", err)
 	}
-	v, err := mattercert.NewVerifier(marshalPub(rootPriv), clock.System{})
+	v, err := mattercert.NewVerifier(marshalPub(rootPriv))
 	if err != nil {
 		t.Fatalf("NewVerifier: %v", err)
 	}

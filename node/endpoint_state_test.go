@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
@@ -87,7 +88,7 @@ func TestRefusedSceneSaveAnswersFailureAndKeepsTheTable(t *testing.T) {
 	if s := sceneStatus(sceneInvoke(t, n, ep, scenesCmdStoreScene, scenesdef.StoreSceneRequest{SceneId: 1})); s != im.StatusSuccess {
 		t.Fatalf("StoreScene 1 with the store working: %v", s)
 	}
-	stored, _, _ := st.GetSetting(t.Context(), "scenes.lamp")
+	stored, _, _ := st.GetSetting(t.Context(), store.Setting("scenes.lamp"))
 	st.refuse.Store(true)
 	if s := sceneStatus(sceneInvoke(t, n, ep, scenesCmdStoreScene, scenesdef.StoreSceneRequest{SceneId: 2})); s != im.StatusFailure {
 		t.Fatalf("StoreScene 2 with the store refusing: %v, want FAILURE", s)
@@ -99,7 +100,7 @@ func TestRefusedSceneSaveAnswersFailureAndKeepsTheTable(t *testing.T) {
 	if s := sceneStatus(sceneInvoke(t, n, ep, scenesCmdViewScene, scenesdef.ViewSceneRequest{SceneId: 1})); s != im.StatusSuccess {
 		t.Errorf("ViewScene of the stored scene: %v, want SUCCESS", s)
 	}
-	if now, _, _ := st.GetSetting(t.Context(), "scenes.lamp"); now != stored {
+	if now, _, _ := st.GetSetting(t.Context(), store.Setting("scenes.lamp")); now != stored {
 		t.Errorf("stored table moved by the refused StoreScene: %q, want %q", now, stored)
 	}
 }
@@ -122,7 +123,7 @@ func TestRefusedBridgedNodeLabelSaveAnswersFailure(t *testing.T) {
 	if got := dispatchRead(t, n, path); got != "kept" {
 		t.Errorf("NodeLabel after the refused write = %s, want kept", got)
 	}
-	if v, _, _ := st.Port.GetSetting(t.Context(), "bridged_node_label.lamp"); v != "kept" {
+	if v, _, _ := st.Port.GetSetting(t.Context(), store.Setting("bridged_node_label.lamp")); v != "kept" {
 		t.Errorf("stored NodeLabel %q, want kept", v)
 	}
 }
@@ -143,14 +144,14 @@ func TestFailedSceneLoadDoesNotOverwriteTheStoredTable(t *testing.T) {
 	if err := n.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	stored, _, _ := st.Port.GetSetting(ctx, "scenes.lamp")
+	stored, _, _ := st.Port.GetSetting(ctx, store.Setting("scenes.lamp"))
 
 	st.refuseRead.Store(true)
 	again, ep := lightNode(t, st)
 	if s := sceneStatus(sceneInvoke(t, again, ep, scenesCmdStoreScene, scenesdef.StoreSceneRequest{SceneId: 2})); s != im.StatusFailure {
 		t.Fatalf("StoreScene on a table the store could not load: %v, want FAILURE", s)
 	}
-	if now, _, _ := st.Port.GetSetting(ctx, "scenes.lamp"); now != stored {
+	if now, _, _ := st.Port.GetSetting(ctx, store.Setting("scenes.lamp")); now != stored {
 		t.Fatalf("the stored table after the unloaded StoreScene = %q, want %q", now, stored)
 	}
 	st.refuseRead.Store(false)

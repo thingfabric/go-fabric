@@ -7,7 +7,6 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -50,7 +49,7 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 				t.Fatalf("boot %d: %d %v", want, got, err)
 			}
 		}
-		if err := st.SetSetting(ctx, rebootCountSetting, "x"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(rebootCountSetting), "x"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := countBoot(ctx, st); err == nil {
@@ -60,27 +59,26 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		if d, err := loadOperationalTime(ctx, st); err != nil || d != 0 {
 			t.Errorf("fresh store: %v %v", d, err)
 		}
-		if err := st.SetSetting(ctx, legacyOperationalHoursSetting, "3"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(legacyOperationalHoursSetting), "3"); err != nil {
 			t.Fatal(err)
 		}
 		if d, err := loadOperationalTime(ctx, st); err != nil || d != 3*time.Hour {
 			t.Errorf("legacy hours: %v %v", d, err)
 		}
-		if err := st.SetSetting(ctx, legacyOperationalHoursSetting, "x"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(legacyOperationalHoursSetting), "x"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := loadOperationalTime(ctx, st); err == nil {
 			t.Error("a corrupt legacy count was accepted")
 		}
-		g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot}))
-		g.SetPersistedOperationalTime(90 * time.Second)
+		g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: mattercore.BootReasonPowerOnReboot, OperationalTime: 90 * time.Second}))
 		if err := storeOperationalTime(ctx, st, g); err != nil {
 			t.Fatal(err)
 		}
 		if d, err := loadOperationalTime(ctx, st); err != nil || d < 90*time.Second {
 			t.Errorf("stored time: %v %v", d, err)
 		}
-		if err := st.SetSetting(ctx, operationalTimeSetting, "-1"); err != nil {
+		if err := st.SetSetting(ctx, store.Setting(operationalTimeSetting), "-1"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := loadOperationalTime(ctx, st); err == nil {
@@ -130,7 +128,7 @@ func TestPersistedKeys(t *testing.T) {
 	if label(other) != "x" || string(scenes(other)) != "y" {
 		t.Error("a non-StringKey was not persisted under its String()")
 	}
-	if v, ok, _ := p.st.GetSetting(ctx, endpointLabelKeyRoot+"other"); !ok || v != "x" {
+	if v, ok, _ := p.st.GetSetting(ctx, store.Setting(endpointLabelKeyRoot+"other")); !ok || v != "x" {
 		t.Errorf("label key for a host key: %q (%v)", v, ok)
 	}
 	_ = p.SaveNodeLabel(ctx, nil, "x")
@@ -140,7 +138,7 @@ func TestPersistedKeys(t *testing.T) {
 	if v, err := p.configVersion(ctx, k); scenes(endpoint.StringKey("none")) != nil || v != 0 || err != nil {
 		t.Error("absent state read back")
 	}
-	if err := p.st.SetSetting(ctx, endpointConfigVersionKey+"dev:1", "x"); err != nil {
+	if err := p.st.SetSetting(ctx, store.Setting(endpointConfigVersionKey+"dev:1"), "x"); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := p.configVersion(ctx, k); v != 0 || err != nil {
@@ -256,17 +254,15 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 // next boot with rotation off serves the value pinned before it, never a
 // salted one; a value flagged by the deprecated marker is migrated once — matter.js creates uniqueId once and persists it
 // (BasicInformationServer.ts:89-91 at db91886c); rotation is this
-// module's dev knob (bootid) beside that rule.
+// module's dev knob (Config.RotateUniqueIDs) beside that rule.
 func TestUniqueIDRotationOnOffOn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := testStore(t)
-	var salt [16]byte
-	p := persisted{st: st, logger: slog.New(slog.DiscardHandler), salt: func() [16]byte { return salt }}
-	derive := func() string { return "id-" + strconv.Itoa(int(salt[0])) }
+	derive := func() string { return "stable" }
 	boot := func(rotation byte) string {
 		t.Helper()
-		salt = [16]byte{rotation}
+		p := persisted{st: st, logger: slog.New(slog.DiscardHandler), salt: [16]byte{rotation}}
 		id, err := p.uniqueID(ctx, derive)
 		if err != nil {
 			t.Fatal(err)
@@ -282,7 +278,7 @@ func TestUniqueIDRotationOnOffOn(t *testing.T) {
 	}
 
 	// A fresh store booted with rotation on: a salted value, nothing pinned.
-	if got := boot(7); got != "id-7" {
+	if got := boot(7); got != rotatedUniqueID([16]byte{7}, "stable") {
 		t.Fatalf("rotated boot of a fresh store served %q", got)
 	}
 	if v, ok := stored(); ok {
@@ -290,7 +286,7 @@ func TestUniqueIDRotationOnOffOn(t *testing.T) {
 	}
 	// Off: derived without salt and pinned.
 	pinned := boot(0)
-	if pinned != "id-0" {
+	if pinned != "stable" {
 		t.Fatalf("first boot without rotation served %q", pinned)
 	}
 	// On / off / on / off: every rotated boot serves its salted value and
@@ -299,7 +295,7 @@ func TestUniqueIDRotationOnOffOn(t *testing.T) {
 		got := boot(rotation)
 		want := pinned
 		if rotation != 0 {
-			want = "id-" + strconv.Itoa(int(rotation))
+			want = rotatedUniqueID([16]byte{rotation}, "stable")
 		}
 		if got != want {
 			t.Errorf("boot %d (salt %d) served %q, want %q", i, rotation, got, want)

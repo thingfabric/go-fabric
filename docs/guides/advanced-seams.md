@@ -29,7 +29,7 @@ A host names none of the packages below for these:
 | Fabrics | `Node.FabricInfos`, `Node.RemoveFabric`, `Config.Observers`, and `Node.Observe` / `Node.ObserveAsync` for hooks registered on a running node |
 | The served surface | `Node.Surface()`: the policies' digest, level, profiles, extensions, the effective surface, every decision, the withheld elements and the announced changes; `Observers.OnSurfaceChanged` for each change as it is announced |
 | Sessions | `Node.SessionDiagnostics()`: each session's id, fabric, peer and local node id, PASE or CASE, subscription count, last activity and idle ages, the session intervals the peer reported in its handshake (`PeerIdleInterval`, `PeerActiveInterval`, `PeerActiveThreshold`), and the session table's occupancy — read-only; `Node.Clock()` for ages a host computes itself; `Observers.OnSessionOpened`, `OnSessionClosed`, `OnSubscriptionsChanged` report each change with the session's `SessionInfo` (CASE sessions; matter.js `SessionsBehavior` events) |
-| UniqueID | `Node.UniqueID`; `bootid.EnableRotation()` for the development rotation (process-wide, called once before `node.New`) |
+| UniqueID | `Node.UniqueID`; `Config.RotateUniqueIDs` for the development rotation (per node; a host assembler sets `endpoint.Config.UniqueIDSalt` itself) |
 | The served topology | `Node.Topology()`: the Aggregator's endpoint and each bridged device's key, endpoint, device type and its revision, name, reachability, mounted clusters (id, schema name, revision: `node.ClusterInfo`) and parts (`node.BridgeTopology`, `node.BridgedDevice`); `Node.Endpoints()`: every endpoint by number with its parent and its Descriptor's PartsList, DeviceTypeList and ServerList (`node.EndpointInfo`) — the controller's view of the same tree |
 | A device's lifecycle | `Device.SetReachable`, `Device.Rename` (a persisted label, as a controller writes it), `Device.Update` (the host's statements: name, addresses — persisted nowhere, a written label wins), `Device.EndpointNumber`; `Aggregator.Add`, `Remove` (the key keeps its endpoint number for its return), `Replace`, `Forget` (frees it) |
 | A bridged NodeLabel | `device.ComposeNodeLabel(base, suffix)`: the parameter suffix and the 32-byte cap of the generated definition; `device.New`, `Rename` and `Update` cap a name with it |
@@ -90,8 +90,9 @@ installation is `node.Observers.OnFabricAdded`).
 facade does not configure. The served topology and a device's reachability
 have facade routes (`Node.Topology`, `Device.SetReachable`; see the table
 above); the bridge's `Topology` stays for the whole endpoint tree with its
-cluster servers, `NotifyDeviceReachable` for a host that assembles its own
-endpoints behind `Config.Snapshotter`. The facade's own ports are listed in
+cluster servers; a host that assembles its own endpoints behind
+`Config.Snapshotter` sets a device's reachability with
+`endpoint.Endpoint.SetReachable` on each endpoint of `Topology.Device(key)`. The facade's own ports are listed in
 [Host ports](ports.md); the bridge's package doc lists every port in call
 order, required or optional, with what a skip of an optional one costs
 ([`bridge/bridge.go`](https://github.com/thingfabric/go-fabric/blob/main/bridge/bridge.go)).
@@ -117,7 +118,7 @@ itself instead of `node.New` takes over the whole order: `Bridge.Start`
 refuses to run until every required port is attached (the error names
 each missing one, and wraps `bridge.ErrPortMissing`).
 
-*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `bridge/receive.go` (`NotifyDeviceReachable`).*
+*Source: `node/node.go` (`Node.Bridge`), `node/security.go` (`wireSecurity`: the close observers' order), `bridge/bridge.go` (`AttachACLLister`: fixed from `Start` on, `ErrRequiredPortFixed`; `Start`, `missingRequiredPorts`; `Reassemble`, `SetOnReassembled`, `Topology`, `EventLog`, `ControllerRTT`), `bridge/securechannel.go` (`AttachSessionRegistry`, `AttachCaseHandlerProvider`), `endpoint/types.go` (`SetReachable`, `Device`).*
 
 ## `endpoint`
 
@@ -172,7 +173,8 @@ version 5, `v0.8.3`, the Thermostat presets) and `matter_doorlock_users`,
 clients), and version 8 added columns: to `matter_fabrics` the row's commit
 state (`pending`), its VID verification statement and VVSC and the values a
 pending UpdateNOC replaced, to `matter_node_identities` the NOC, ICAC and
-private key a pending UpdateNOC replaced, and to
+private key a pending UpdateNOC replaced (a private key that is empty
+when a host's `contract.OperationalKeystore` keeps it), and to
 `matter_server_subscriptions` the save order (`save_seq`). Version 9
 added `matter_resumption`'s session parameters and the table
 `matter_owed_fabric_events`, version 10 the seal mark of every table that

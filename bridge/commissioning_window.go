@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -25,8 +26,9 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// FailSafeChecker is the optional pre-open guard CommissioningWindow
-// consults before opening a new commissioning window. Matter §11.19.7.1
+// FailSafeChecker is the pre-open guard CommissioningWindow consults
+// before opening a new commissioning window; a window requires one
+// ([NewCommissioningWindow]). Matter §11.19.7.1
 // requires that OpenCommissioningWindow returns BUSY when a FailSafe is
 // already armed by a different commissioner. The bridge wires this to
 // GeneralCommissioning so OpenWindow can reject immediately rather than
@@ -196,11 +198,11 @@ type CommissioningWindow struct {
 	// hook, under the same conditions, without the lock.
 	onStateChanged func()
 
-	// failSafeChecker, when non-nil, is consulted at the start of every
-	// OpenWindow call. A currently-armed FailSafe window (set by a prior
-	// commissioner) causes OpenWindow to return BUSY rather than
-	// overwriting the active commissioning session. Nil in unit-test
-	// setups that do not exercise the fail-safe guard.
+	// failSafeChecker is consulted at the start of every OpenWindow call.
+	// A currently-armed FailSafe window (set by a prior commissioner)
+	// causes OpenWindow to return BUSY rather than overwriting the active
+	// commissioning session. [NewCommissioningWindow] refuses a nil one;
+	// a zero-value window, which has none, answers every OpenWindow BUSY.
 	failSafeChecker FailSafeChecker
 
 	// failSafeExpirer, when non-nil, expires the PASE-armed fail-safe on
@@ -249,18 +251,28 @@ type CommissioningWindowConfig struct {
 	// FailSafeChecker is consulted at the start of every [OpenWindow]:
 	// while it reports an armed fail-safe, OpenWindow returns
 	// [core.ErrAdmCommBusy] rather than opening a second window over the
-	// commissioning in progress. nil skips the check — a window without a
-	// GeneralCommissioning server beside it.
+	// commissioning in progress. Required: [NewCommissioningWindow] fails
+	// without it ([ErrFailSafeCheckerMissing]), as
+	// core.NewAdministratorCommissioning fails without its FailSafeArmed.
 	FailSafeChecker FailSafeChecker
 	// FailSafeExpirer is what [RevokeWindow] expires a PASE-armed
 	// fail-safe through. nil expires nothing.
 	FailSafeExpirer FailSafeExpirer
 }
 
+// ErrFailSafeCheckerMissing answers [NewCommissioningWindow] with a
+// configuration whose FailSafeChecker is nil: OpenWindow's Busy
+// pre-condition would be skipped.
+var ErrFailSafeCheckerMissing = errors.New("bridge: CommissioningWindow: FailSafeChecker is required: without it a window opens over an armed fail-safe")
+
 // NewCommissioningWindow returns a fresh, closed window linked to the
-// fail-safe as cfg says.
-func NewCommissioningWindow(cfg CommissioningWindowConfig) *CommissioningWindow {
-	return &CommissioningWindow{failSafeChecker: cfg.FailSafeChecker, failSafeExpirer: cfg.FailSafeExpirer}
+// fail-safe as cfg says, or [ErrFailSafeCheckerMissing] when
+// cfg.FailSafeChecker is nil.
+func NewCommissioningWindow(cfg CommissioningWindowConfig) (*CommissioningWindow, error) {
+	if cfg.FailSafeChecker == nil {
+		return nil, ErrFailSafeCheckerMissing
+	}
+	return &CommissioningWindow{failSafeChecker: cfg.FailSafeChecker, failSafeExpirer: cfg.FailSafeExpirer}, nil
 }
 
 // SetPaseSessionCloser wires (or clears, when nil) the hook called at
@@ -762,11 +774,13 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 	}
 	// Reject if a FailSafe from a prior commissioning session is still
 	// armed. Opening a window while another commissioner's FailSafe is
-	// active would overwrite its state; return BUSY instead.
+	// active would overwrite its state; return BUSY instead. The checker
+	// is called without the window's lock; a window without one (the
+	// zero value) fails closed.
 	w.mu.RLock()
 	checker := w.failSafeChecker
 	w.mu.RUnlock()
-	if checker != nil && checker.FailSafeArmed() {
+	if checker == nil || checker.FailSafeArmed() {
 		return core.ErrAdmCommBusy
 	}
 
@@ -1252,20 +1266,6 @@ const (
 	commissioningWindowMaxSecUncommissioned = uint32(172800) // 48 h per Matter §11.19.8.1
 )
 
-// commWindowDurationInvalidErr is the typed [im.StatusCodeError] backing
-// [ErrCommissioningWindowDurationInvalid]. The IM dispatcher type-asserts
-// against [im.StatusCodeError] first, so this causes InvalidCommand (0x85)
-// to be returned. Mirrors matter.js
-// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
-// (lines 199-209) which throws StatusResponseError with Status.InvalidCommand.
-type commWindowDurationInvalidErr struct{}
-
-func (commWindowDurationInvalidErr) Error() string {
-	return "bridge: commissioning window duration out of range"
-}
-
-func (commWindowDurationInvalidErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
 // Errors surfaced by the commissioning-window APIs.
 var (
 	// ErrCommissioningWindowAlreadyOpen surfaces when a second
@@ -1280,12 +1280,12 @@ var (
 	// For commissioned bridges the range is [180, 900] s; for
 	// uncommissioned devices (FabricCount == 0) the range is
 	// [180, 172800] s (48 h).
-	// The typed backing value causes the IM dispatcher to return
+	// It is a spec.Errorf the IM dispatcher maps by type to
 	// InvalidCommand (0x85) per matter.js
 	// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
 	// (lines 199-209) which throws Status.InvalidCommand for out-of-range
 	// timeout values.
-	ErrCommissioningWindowDurationInvalid error = commWindowDurationInvalidErr{}
+	ErrCommissioningWindowDurationInvalid error = spec.Errorf(im.StatusInvalidCommand, "bridge: commissioning window duration out of range")
 )
 
 // EndCommissioning closes the window after a successful

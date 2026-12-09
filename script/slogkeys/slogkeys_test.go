@@ -106,7 +106,7 @@ var areaKeys = []string{
 	"part", "path", "path_index", "paths", "payload_bytes", "policy", "port",
 	"preset_handle", "previous", "product_id", "production", "profile",
 	"protocol_code", "protocol_id", "provider",
-	"queued", "reachable", "rearm_for", "recovered_total",
+	"queued", "rearm_for", "recovered_total",
 	"reestablished", "registered", "reports", "req_paths", "request_id",
 	"requirement", "resp", "responder", "response_type", "responses",
 	"result", "resumed", "retained", "retransmission", "retry", "retry_in", "retry_limit",

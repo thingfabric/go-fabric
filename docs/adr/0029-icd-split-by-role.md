@@ -57,3 +57,19 @@ on separate paths since ADR 0020.
 - **A transaction model for the ICD client alone**: rejected; it would be the
   only one in the module and would exist for 52 test cases, not for a
   behaviour a controller observes.
+
+## Amendment of 2026-12-09 — the ICD key is a secret setting
+
+PR D, review E14 (D3, issue 50). The third consequence's at-rest key,
+`icd_management.key`, is a `store.SecretSetting` since D3
+(`store/icd_cipher.go` (`SettingICDKey`)): a store made by
+`store.NewSealed` seals it as it seals every secret setting, the key
+declared secret where it is declared rather than on a list in the store.
+The registrations' keys stay AES-128-GCM-sealed under it. matter.js keeps
+the ICD keys in clear as nonvolatile behaviour state
+(`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:777-792`
+at `db91886c`; the context above cites `:777-791` at `862ad75f`). The
+node's operational key, which this ADR does not cover, is behind
+`contract.OperationalKeystore` since PR D (D6,
+[ADR 0038](./0038-operational-keystore-port.md)); its default keeps it in
+the store's identity rows, sealed when the store seals.

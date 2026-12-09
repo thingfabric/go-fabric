@@ -1679,8 +1679,7 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 	if topo == nil {
 		return ErrNotStarted
 	}
-	type device struct{ scope, address string }
-	var devices []device
+	var devices []endpoint.DeviceKey
 	for _, key := range keys {
 		found := false
 		for _, ep := range topo.Bridged() {
@@ -1688,9 +1687,8 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 				continue
 			}
 			found = true
-			d := device{ep.Scope, ep.DeviceAddress}
-			if !slices.Contains(devices, d) {
-				devices = append(devices, d)
+			if !slices.Contains(devices, ep.DeviceKey) {
+				devices = append(devices, ep.DeviceKey)
 			}
 			break
 		}
@@ -1698,11 +1696,18 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 			return fmt.Errorf("%w: %v", ErrUnknownKey, key)
 		}
 	}
-	versions := a.n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) {
+	versions, err := a.n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
 		for _, d := range devices {
-			c.IncreaseConfigurationVersion(d.scope, d.address)
+			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
+				return err
+			}
 		}
+		return nil
 	})
+	if err != nil {
+		// What was raised before the refusal is served: persist it.
+		return errors.Join(err, a.n.persisted.storeConfigVersions(context.WithoutCancel(ctx), topo, versions))
+	}
 	// The versions are served already: their write must not depend on
 	// the caller's context staying alive, or a version served now would
 	// go back down after a restart.
@@ -1848,7 +1853,12 @@ func (a *Aggregator) snapshot(ctx context.Context) (*endpoint.Topology, error) {
 			if err != nil {
 				return nil, err
 			}
-			spec.ConfigurationVersion = max(spec.ConfigurationVersion, version)
+			// The node enables every bridged device's ConfigurationVersion
+			// (at 1 until raised): it raises it on a change of the
+			// device's surface (announceSurface), as a matter.js host
+			// enables it by providing an initial value
+			// (BridgedDeviceBasicInformationServer.ts:22-23 at db91886c).
+			spec.ConfigurationVersion = max(spec.ConfigurationVersion, version, 1)
 			specs = append(specs, spec)
 		}
 		// The OTA provider's endpoint is numbered in the default scope

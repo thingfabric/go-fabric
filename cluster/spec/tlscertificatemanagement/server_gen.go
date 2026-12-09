@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
 )
 
 // State is the typed state of the TlsCertificateManagement cluster: one field per attribute
@@ -320,8 +321,8 @@ type CertificatePort interface {
 // device's StableKey; the node's store (node.Node.Store) is one.
 // Without one they stay in memory (cluster/tls Store).
 type CertificateStore interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // Declare is the declaration of the TlsCertificateManagement cluster on a device:

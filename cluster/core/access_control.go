@@ -414,13 +414,13 @@ func (a *AccessControl) markACLHeld(fabric datatype.FabricIndex, held bool) {
 // state; without persistence a reboot lost it (TC-ACL-2.10 step 9 reboots
 // the DUT and reads the extension back).
 type ACLExtensionPersistence interface {
-	GetSetting(ctx context.Context, key string) (string, bool, error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key store.SettingKey) (string, bool, error)
+	SetSetting(ctx context.Context, key store.SettingKey, value string) error
 }
 
 // aclExtensionSettingKey is the settings key of one fabric's Extension.
-func aclExtensionSettingKey(fabric datatype.FabricIndex) string {
-	return "access_control.extension." + strconv.Itoa(int(fabric))
+func aclExtensionSettingKey(fabric datatype.FabricIndex) store.Setting {
+	return store.Setting("access_control.extension." + strconv.Itoa(int(fabric)))
 }
 
 // loadExtensions restores the persisted Extension entries, one per fabric
@@ -936,12 +936,15 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 	}
 	listed, err := fabricListed(ctx, lister, fabric)
 	if err != nil {
-		return storeFailureErr{err: fmt.Errorf("core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, err)}
+		// A security-path server's refusal because its store failed is
+		// FAILURE, wrapping the store's error for errors.Is (review II,
+		// W6-test-17, R2-P6-err-3112).
+		return spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, err))
 	}
 	if listed {
 		return nil
 	}
-	return aclStatusError{im.StatusUnsupportedAccess, fmt.Sprintf("%s write for fabric %d, which no longer exists", attr, fabric)}
+	return spec.Errorf(im.StatusUnsupportedAccess, "core: AccessControl: %s write for fabric %d, which no longer exists", attr, fabric)
 }
 
 // writeFabric resolves the accessing fabric of a write to the
@@ -965,7 +968,7 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 		fabric = entryFabric
 	}
 	if fabric == 0 {
-		return 0, aclStatusError{im.StatusUnsupportedAccess, attr + " is fabric-scoped; the write has no accessing fabric"}
+		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: AccessControl: %s", attr+" is fabric-scoped; the write has no accessing fabric")
 	}
 	return fabric, nil
 }
@@ -1008,7 +1011,7 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		// answers FAILURE".
 		for i, e := range entries {
 			if e.AuxiliaryType != nil {
-				return nil, aclStatusError{im.StatusFailure, fmt.Sprintf("ACL[%d] must not include AuxiliaryType", i)}
+				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
 			}
 		}
 		// Validation — Mirrors chip src/access/AccessControl.cpp:680-764
@@ -1299,7 +1302,11 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 				loadErr = a.loadExtension(ctx, p, fabric)
 			}
 			if loadErr != nil {
-				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %v", fabric, loadErr)
+				// FAILURE is the write's status, whatever the store's
+				// error carries: the store's chain is formatted, not
+				// wrapped, so a host status in it does not reach the wire
+				// on this security path (review II, R2-P6-err-1027).
+				return nil, spec.Errorf(im.StatusFailure, "core: AccessControl.Extension write: the stored Extension of fabric %d could not be read: %s", fabric, loadErr.Error())
 			}
 		}
 		// A removed fabric's setting still stored at this index is cleared
@@ -1307,7 +1314,7 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 		// stores nothing, and would leave it to the next start (review II,
 		// R2-C2-store-1004).
 		if err := a.settleOwedClear(ctx, fabric); err != nil {
-			return nil, storeFailureErr{err: fmt.Errorf("core: AccessControl.Extension write: %w", err)}
+			return nil, spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: AccessControl.Extension write: %w", err))
 		}
 		a.mu.RLock()
 		oldExtensions := a.extensions[fabric]
@@ -1372,10 +1379,13 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 }
 
 // errAccessControlInvalidValue is returned for an Acl or Extension write's
-// value of the wrong Go type: INVALID_DATA_TYPE ([invalidValueErr]; owner
-// decision 234), as the other security-path servers answer it (review II,
-// R2-P7-acl-04).
-var errAccessControlInvalidValue error = invalidValueErr{msg: "core: AccessControl invalid value"}
+// value of the wrong Go type, as the other security-path servers answer it
+// (review II, R2-P7-acl-04): INVALID_DATA_TYPE for the path, the status
+// matter.js's write validation answers a value of the wrong datatype with
+// (ValidateError, packages/protocol/src/action/errors.ts:55-57
+// at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
+// A command's payload of the wrong Go type stays INVALID_COMMAND.
+var errAccessControlInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: AccessControl invalid value")
 
 // MatterInvoke — no commands; AccessControl in 1.5.1 is attribute-only.
 func (a *AccessControl) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {

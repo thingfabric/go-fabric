@@ -119,7 +119,7 @@ type controller struct {
 
 func newController(t *testing.T, names *discovery.Names, listen string) *controller {
 	t.Helper()
-	authority, err := ca.New(ca.Config{Store: &ca.MemoryStore{}})
+	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func newControllerWith(t *testing.T, names *discovery.Names, listen string, auth
 		defer close(served)
 		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
-	fabric, err := NewFabric(authority, fcfg)
+	fabric, err := NewFabric(context.Background(), authority, fcfg)
 	if err != nil {
 		t.Fatal(err)
 	}

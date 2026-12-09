@@ -11,6 +11,7 @@ import (
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -72,7 +73,7 @@ func TestForgetRefusesAPartKeyAnotherEndpointServes(t *testing.T) {
 				t.Errorf("the refused Forget erased the endpoint record of %s", partKey)
 			}
 			for _, k := range stored {
-				if v, found, err := creds.GetSetting(ctx, k); err != nil || !found || v == "" {
+				if v, found, err := creds.GetSetting(ctx, store.Setting(k)); err != nil || !found || v == "" {
 					t.Errorf("stored %s after the refused Forget: %q (found %v, %v), want kept", k, v, found, err)
 				}
 			}

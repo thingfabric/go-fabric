@@ -23,7 +23,7 @@ import (
 // unreadableSettings is a settings store whose reads fail.
 type unreadableSettings struct{ store.Settings }
 
-func (unreadableSettings) GetSetting(context.Context, string) (value string, found bool, err error) {
+func (unreadableSettings) GetSetting(context.Context, store.SettingKey) (value string, found bool, err error) {
 	return "", false, errors.New("store down")
 }
 
@@ -171,7 +171,7 @@ func TestTimeSyncStartKeepsAStoredValueThatDoesNotLoad(t *testing.T) {
 	if ids, _ := rec.take(); tsCount(ids, tsdef.EventDstTableEmpty) != 1 {
 		t.Fatalf("MatterStart emitted %v, want one DSTTableEmpty", ids)
 	}
-	if v, _, _ := st.GetSetting(context.Background(), "timesync.dst_offset"); v != "{" {
+	if v, _, _ := st.GetSetting(context.Background(), store.Setting("timesync.dst_offset")); v != "{" {
 		t.Errorf("stored DST offsets %q after MatterStart, want the stored value left as it was", v)
 	}
 }

@@ -3400,7 +3400,7 @@ func (e *booleanStateEvents) check() {
 // server lists the event — the OccupancyEvent feature of its selection.
 // matter.js emits it on occupancy$Changed when that feature is set
 // (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-74,
-// :88-90 at db021da0); the projected server is rebuilt on every dispatch,
+// :88-90 at db021da0); the projected server does not outlive a request,
 // so the change is observed here, where the host's notification arrives,
 // as for BooleanState's StateChange. The device kit's server
 // (sensing.Occupancy) emits the event itself and is no
@@ -3483,7 +3483,7 @@ func (e *occupancyEvents) check() {
 // when a snapshot changes the attribute to a value that is not null
 // (src/app/clusters/electrical-energy-measurement-server/
 // ElectricalEnergyMeasurementCluster.cpp:442-469 at 6170af84). The
-// projected server is rebuilt on every dispatch and keeps no reading, so
+// projected server does not outlive a request and keeps no reading, so
 // the change is observed here, where the host's notification arrives, as
 // for OccupancyChanged (review II, R2-P4-nv-05a).
 type electricalEnergyEvents struct {

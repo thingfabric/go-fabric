@@ -61,7 +61,7 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
+				ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 				b := newReachabilityBridge(t, ep)
 				spy := &reachAttrReporterSpy{}
 				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -115,7 +115,7 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		attachSpied(b, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 		topoEP := b.Topology().FindByID(7)

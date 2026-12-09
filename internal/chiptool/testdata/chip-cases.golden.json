@@ -364,7 +364,7 @@
     "BRBINFO/2.1": {
       "tests": 1,
       "steps": 30,
-      "stepsSkipped": 40
+      "stepsSkipped": 50
     },
     "CADMIN/1.10": {
       "tests": 1,

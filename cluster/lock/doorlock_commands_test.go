@@ -28,7 +28,7 @@ func newLocal(t *testing.T, edit func(*lock.Config)) (*lock.DoorLockServer, *fak
 	if edit != nil {
 		edit(&cfg)
 	}
-	srv, err := lock.New(cfg)
+	srv, err := lock.New(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestUserCommandStatuses(t *testing.T) {
 	}
 	_, err := srv.MatterInvoke(ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeAdd, 1))
 	var cs im.MatterClusterStatusError
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(lockdef.StatusCodeOccupied) {
+	if !errors.As(err, &cs) || func() bool { c, ok := cs.MatterClusterStatus(); return !ok || c != uint8(lockdef.StatusCodeOccupied) }() {
 		t.Errorf("Add on an occupied slot: %v, want cluster status Occupied", err)
 	}
 	if _, st := invokeStatus(t, srv, ctx, lockdef.CmdSetUser, setUserReq(lockdef.DataOperationTypeModify, 5)); st != im.StatusInvalidCommand {

@@ -67,7 +67,7 @@ const (
 	matterCmdAdmCommOpenWindow = admdef.CmdOpenCommissioningWindow
 	// maxDiscriminator is the 12-bit discriminator's upper bound; above
 	// it OpenCommissioningWindow is INVALID_COMMAND (matter.js
-	// AdministratorCommissioningServer.ts:46, :92-97 at db021da0).
+	// AdministratorCommissioningServer.ts:46, :92-97).
 	maxDiscriminator                = 0xFFF
 	matterCmdAdmCommOpenBasicWindow = admdef.CmdOpenBasicCommissioningWindow
 	matterCmdAdmCommRevoke          = admdef.CmdRevokeCommissioning
@@ -78,7 +78,7 @@ const (
 // accepted and OpenBasicCommissioningWindow is not. admCommInstBasic is the
 // same definition with BC (FeatureMap bit 0), which admits
 // OpenBasicCommissioningWindow and the BasicWindowOpen status
-// (administrator-commissioning.element.ts:23, :43, :55 at db021da0).
+// (administrator-commissioning.element.ts:23, :43, :55).
 var (
 	admCommInst      = mustAdmCommInstance(0)
 	admCommInstBasic = mustAdmCommInstance(uint32(admdef.FeatureBasic))
@@ -154,7 +154,7 @@ type WindowStatusSnapshot struct {
 // AdminFabricIndex / AdminVendorID are populated by the cluster server
 // from the IM dispatcher's fabric context so the bridge can reflect
 // them back via [AdministratorCommissioning.MatterRead]. Mirrors
-// matter.js AdministratorCommissioningServer.ts:200 at db021da0
+// matter.js AdministratorCommissioningServer.ts:203
 // `this.state.adminFabricIndex = adminFabric.fabricIndex`.
 type OpenWindowParams struct {
 	CommissioningTimeoutSeconds uint16
@@ -222,21 +222,27 @@ type AdministratorCommissioningConfig struct {
 	// BasicCommissioning serves the Basic feature (BC, FeatureMap bit 0):
 	// an administrator's OpenBasicCommissioningWindow opens a window
 	// against the node's configured passcode, status BasicWindowOpen.
-	// matter.js serves it only through AdministratorCommissioningServer
-	// .with("Basic") (AdministratorCommissioningServer.ts:59-61, :115-127
-	// at db021da0); off by default here too.
+	// matter.js's server implements it for every feature set and expects
+	// .with to select the features (AdministratorCommissioningServer.ts:58-59,
+	// :115-127); the command's conformance is BC
+	// (administrator-commissioning.element.ts:43). Off by default here.
 	BasicCommissioning bool
 	// FailSafeArmed reports whether the fail-safe is armed
 	// (GeneralCommissioning.FailSafeArmed): both open commands answer Busy
 	// while it is, the "fail-safe fully disarmed" pre-condition of chip
 	// AdministratorCommissioningLogic.cpp:53 (OpenCommissioningWindow) and
 	// :94 (OpenBasicCommissioningWindow) at 6170af84:
-	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy). nil skips the
-	// check — a server built without a GeneralCommissioning beside it.
+	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy); matter.js
+	// takes the commissioner from its environment, so the check always
+	// runs (AdministratorCommissioningServer.ts:216-224 at db91886c,
+	// DeviceCommissioner.isFailsafeArmed). Required:
+	// [NewAdministratorCommissioning] fails without it
+	// ([ErrFailSafeProbeMissing]), so no server opens a window over a
+	// commissioning in progress.
 	FailSafeArmed func() bool
 	// VendorIDResolver answers the calling administrator's VendorID for
-	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:201 at
-	// db021da0, adminFabric.rootVendorId). nil leaves AdminVendorId null
+	// AdminVendorId (matter.js AdministratorCommissioningServer.ts:204,
+	// adminFabric.rootVendorId). nil leaves AdminVendorId null
 	// on that path.
 	VendorIDResolver VendorIDResolver
 	// FabricCounter counts the node's fabrics: none means uncommissioned,
@@ -246,6 +252,11 @@ type AdministratorCommissioningConfig struct {
 	FabricCounter FabricCounter
 }
 
+// ErrFailSafeProbeMissing answers [NewAdministratorCommissioning] with
+// a configuration whose FailSafeArmed is nil: the open commands' Busy
+// pre-condition would be skipped.
+var ErrFailSafeProbeMissing = errors.New("core: AdministratorCommissioning: FailSafeArmed is required: without it a window opens over an armed fail-safe")
+
 // ErrWindowControllerAttached answers
 // [AdministratorCommissioning.AttachWindowController] with another
 // controller than the one attached: the first stays.
@@ -254,7 +265,7 @@ var ErrWindowControllerAttached = errors.New("core: AdministratorCommissioning: 
 // VendorIDResolver returns the rootVendorId of a fabric. The daemon
 // wires this to the fabric store so a Multi-Admin OpenCommissioningWindow
 // over CASE reflects the calling admin's VendorID in AdminVendorId per
-// matter.js AdministratorCommissioningServer.ts:201 at db021da0
+// matter.js AdministratorCommissioningServer.ts:204
 // (`adminFabric.rootVendorId`). Return 0 if the fabric is unknown.
 type VendorIDResolver func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID
 
@@ -290,10 +301,14 @@ func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
 	return a.version.Current()
 }
 
-// NewAdministratorCommissioning returns the server with cfg. Until a
+// NewAdministratorCommissioning returns the server with cfg, or
+// [ErrFailSafeProbeMissing] when cfg.FailSafeArmed is nil. Until a
 // window controller is attached ([AdministratorCommissioning.AttachWindowController])
 // every command answers FAILURE with the cluster status Busy.
 func NewAdministratorCommissioning(cfg AdministratorCommissioningConfig) (*AdministratorCommissioning, error) {
+	if cfg.FailSafeArmed == nil {
+		return nil, ErrFailSafeProbeMissing
+	}
 	return &AdministratorCommissioning{
 		basic:           cfg.BasicCommissioning,
 		vendorResolver:  cfg.VendorIDResolver,
@@ -392,11 +407,14 @@ func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datat
 // assertNoCommissioningInProgress is Busy while the fail-safe is armed
 // or an administrator's window is open, and without a controller to
 // open one. Mirrors matter.js
-// AdministratorCommissioningServer.ts:213-221 at db021da0
+// AdministratorCommissioningServer.ts:216-224 at db91886c
 // (#assertNoCommissioningInProgress: isFailsafeArmed, then
-// isAdministratorWindowOpen).
+// isAdministratorWindowOpen). The probe is called without the server's
+// lock. A server without a probe — the zero value, which
+// [NewAdministratorCommissioning] never returns — answers Busy: the
+// pre-condition fails closed.
 func assertNoCommissioningInProgress(c WindowController, failSafeCheck func() bool) error {
-	if failSafeCheck != nil && failSafeCheck() {
+	if failSafeCheck == nil || failSafeCheck() {
 		return errAdmCommBusy
 	}
 	if c == nil {
@@ -425,14 +443,14 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 			return nil, errAdmCommInvalidFields
 		}
 		// The check order of matter.js's openCommissioningWindow
-		// (AdministratorCommissioningServer.ts:70-97 at db021da0, #4878):
+		// (AdministratorCommissioningServer.ts:70-113 at db91886c, #4878):
 		// the administrator's fabric first — a session without one (PASE
 		// before AddNOC) answers PAKEParameterError as chip does
-		// (#adminFabric, :164-177) — then Busy for an armed fail-safe or
+		// (#adminFabric, :171-180) — then Busy for an armed fail-safe or
 		// an administrator's open window (#assertNoCommissioningInProgress,
-		// :213-221), then the PAKE parameters (:82-90, each
+		// :216-224), then the PAKE parameters (:82-90, each
 		// PAKEParameterError), then the timeout (INVALID_COMMAND,
-		// #windowTimeout :223-235) and the discriminator (:92-97,
+		// #windowTimeout called at :91, :229-239) and the discriminator (:92-97,
 		// INVALID_COMMAND). Ours checks the discriminator here and the
 		// timeout in the controller's OpenWindow, bound to the commissioned
 		// state — both INVALID_COMMAND, so the order between the two is not
@@ -459,10 +477,10 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		}
 		// Populate AdminFabricIndex from IM dispatcher context per
 		// Matter §11.19.5.2 and matter.js
-		// AdministratorCommissioningServer.ts:200 at db021da0
+		// AdministratorCommissioningServer.ts:203
 		// `this.state.adminFabricIndex = adminFabric.fabricIndex`.
 		// AdminVendorID comes from the daemon-wired VendorIDResolver
-		// (fabric store lookup; matter.js :201 takes the admin fabric's
+		// (fabric store lookup; matter.js :204 takes the admin fabric's
 		// rootVendorId). A session without a fabric never gets here — it
 		// was refused above (#adminFabric) — so fabIdx is never 0; a
 		// VendorID left at zero (no resolver wired, or one that answers
@@ -542,8 +560,8 @@ func (a *AdministratorCommissioning) openBasicWindow(ctx context.Context, fields
 	// (bridge.CommissioningWindow.OpenWindow), as matter.js's
 	// openBasicCommissioningWindow runs #adminFabric and
 	// #assertNoCommissioningInProgress like openCommissioningWindow
-	// (AdministratorCommissioningServer.ts:116-127, :164-177, :213-221
-	// at db021da0) and opens through DeviceCommissioner
+	// (AdministratorCommissioningServer.ts:116-127, :171-180, :216-224
+	// at db91886c) and opens through DeviceCommissioner
 	// .allowBasicCommissioning with the node's own passcode.
 	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {
@@ -617,117 +635,69 @@ func openBasicWindowTimeout(fields any) (uint16, bool) {
 	return 0, false
 }
 
-// Typed error values that implement [im.StatusCodeError]: the dispatcher
-// maps them to their status by type.
-// Mirrors matter.js AdministratorCommissioningServer.ts
-// StatusResponseError usage.
-
-// admCommBusyErr is the typed backing value for [ErrAdmCommBusy].
-type admCommBusyErr struct{}
-
-func (admCommBusyErr) Error() string {
-	return "core: AdministratorCommissioning busy (no controller wired)"
-}
-
-// MatterStatusCode / MatterClusterStatus: FAILURE with the cluster-specific
-// Busy (0x02), as matter.js throws AdministratorCommissioning.BusyError in
-// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
-// at b25ed960: :218 with a fail-safe armed, :222 with an administrator
-// window open) — not the IM-level BUSY.
-// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
-func (admCommBusyErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (admCommBusyErr) MatterClusterStatus() uint8      { return 0x02 } // Busy
-
-// admCommPakeErr is the typed backing value for [ErrAdmCommPakeParameter].
-// Matter §11.19.7.3 mandates a cluster-specific status code for
-// PAKEParameterError returned via StatusIB.ClusterStatus alongside
-// the generic IM Status code. matter.js packages/model/src/standard/elements/
-// administrator-commissioning.element.ts:61 defines PakeParameterError with
-// id 0x3. The wire result is Status=Failure(0x01), ClusterStatus=0x03.
-type admCommPakeErr struct{}
-
-func (admCommPakeErr) Error() string {
-	return "core: AdministratorCommissioning PAKE parameter out of range"
-}
-func (admCommPakeErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (admCommPakeErr) MatterClusterStatus() uint8      { return 0x03 } // PAKEParameterError
-
-// admCommWindowNotOpenErr is the typed backing value for
-// [ErrAdmCommWindowNotOpen]. Matter §11.19.8.3 Step 2 mandates returning
-// a cluster-specific failure when RevokeCommissioning is called while no
-// window is open. Both matter.js
-// AdministratorCommissioningServer.ts:157-160 at db91886c (throws
-// WindowNotOpenError)
-// and chip AdministratorCommissioningLogic.cpp:115-119
-// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.
-type admCommWindowNotOpenErr struct{}
-
-func (admCommWindowNotOpenErr) Error() string {
-	return "core: AdministratorCommissioning window not open"
-}
-func (admCommWindowNotOpenErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (admCommWindowNotOpenErr) MatterClusterStatus() uint8      { return 0x04 } // WindowNotOpen
-
-// admCommInvalidFieldsErr is the typed backing value for
-// [ErrAdmCommInvalidFields]. A malformed command field is
-// InvalidCommand (0x85) per Matter §10.6.7.4 — matter.js
-// AdministratorCommissioningServer.ts validates the same fields and
-// raises StatusResponseError(InvalidCommand). Typed rather than plain so
-// the dispatcher maps it by type instead of by matching prose.
-type admCommInvalidFieldsErr struct{}
-
-func (admCommInvalidFieldsErr) Error() string {
-	return "core: AdministratorCommissioning fields malformed"
-}
-func (admCommInvalidFieldsErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
-// Compile-time assertions: typed errors satisfy [im.StatusCodeError]
-// and (for the cluster-specific paths) [im.MatterClusterStatusError].
-var (
-	_ im.StatusCodeError          = admCommInvalidFieldsErr{}
-	_ im.StatusCodeError          = admCommBusyErr{}
-	_ im.MatterClusterStatusError = admCommBusyErr{}
-	_ im.StatusCodeError          = admCommPakeErr{}
-	_ im.MatterClusterStatusError = admCommPakeErr{}
-	_ im.StatusCodeError          = admCommWindowNotOpenErr{}
-	_ im.MatterClusterStatusError = admCommWindowNotOpenErr{}
-)
-
-// Cluster-side errors. The bridge invoke dispatcher maps these to
-// Matter wire status codes:
+// Cluster-side errors, each a spec.Errorf / spec.ClusterErrorf the
+// dispatcher maps to its wire status by type. Mirrors matter.js
+// AdministratorCommissioningServer.ts StatusResponseError usage.
 //
 //   - [ErrAdmCommBusy]                → FAILURE, cluster status Busy (0x02)
 //   - [ErrAdmCommUnsupportedCommand]  → §10.6.7.4 UnsupportedCommand (0x81)
 //   - [ErrAdmCommInvalidFields]       → §10.6.7.4 InvalidCommand   (0x85)
 //   - [ErrAdmCommWindowNotOpen]       → §11.19.8.3 WindowNotOpen cluster-specific failure
 var (
-	errAdmCommBusy               = admCommBusyErr{}
+	// errAdmCommBusy is FAILURE with the cluster-specific Busy (0x02), as
+	// matter.js throws AdministratorCommissioning.BusyError in
+	// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
+	// at b25ed960: :218 with a fail-safe armed, :222 with an administrator
+	// window open) — not the IM-level BUSY.
+	// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
+	errAdmCommBusy               = spec.ClusterErrorf(im.StatusFailure, 0x02, "core: AdministratorCommissioning busy (no controller wired)")
 	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("core: AdministratorCommissioning command unsupported")
-	errAdmCommInvalidFields      = admCommInvalidFieldsErr{}
+	// errAdmCommInvalidFields: a malformed command field is
+	// InvalidCommand (0x85) per Matter §10.6.7.4 — matter.js
+	// AdministratorCommissioningServer.ts validates the same fields and
+	// raises StatusResponseError(InvalidCommand).
+	errAdmCommInvalidFields = spec.Errorf(im.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
 	// errAdmCommPakeParameter mirrors Matter §11.19.7.3
 	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow
 	// receives Iterations / Salt / PAKEPasscodeVerifier values outside
-	// the spec-mandated ranges.
-	errAdmCommPakeParameter = admCommPakeErr{}
+	// the spec-mandated ranges. Matter §11.19.7.3 mandates a
+	// cluster-specific status code for PAKEParameterError returned via
+	// StatusIB.ClusterStatus alongside the generic IM Status code. matter.js
+	// packages/model/src/standard/elements/
+	// administrator-commissioning.element.ts:61 defines PakeParameterError
+	// with id 0x3. The wire result is Status=Failure(0x01), ClusterStatus=0x03.
+	errAdmCommPakeParameter = spec.ClusterErrorf(im.StatusFailure, 0x03, "core: AdministratorCommissioning PAKE parameter out of range")
 	// errAdmCommWindowNotOpen mirrors Matter §11.19.8.3 Step 2 WindowNotOpen
-	// cluster-specific failure.
-	errAdmCommWindowNotOpen = admCommWindowNotOpenErr{}
+	// cluster-specific failure, returned when RevokeCommissioning is
+	// called while no window is open. Both matter.js
+	// AdministratorCommissioningServer.ts:157-160 at db91886c (throws
+	// WindowNotOpenError)
+	// and chip AdministratorCommissioningLogic.cpp:115-119
+	// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.
+	errAdmCommWindowNotOpen = spec.ClusterErrorf(im.StatusFailure, 0x04, "core: AdministratorCommissioning window not open")
 )
 
 // ErrAdmCommBusy is exported so a caller can answer the cluster's Busy:
 // the dispatcher puts FAILURE with the cluster status Busy (0x02) on the
 // wire, not the IM-level BUSY.
-var ErrAdmCommBusy im.StatusCodeError = errAdmCommBusy
+var ErrAdmCommBusy = statusCodeError(errAdmCommBusy)
 
 // ErrAdmCommPakeParameter is exported so the bridge dispatcher can
 // translate it into the §11.19.7.3 PakeParameterError (0x03) wire
 // status when OpenCommissioningWindow receives invalid PAKE params.
-var ErrAdmCommPakeParameter im.StatusCodeError = errAdmCommPakeParameter
+var ErrAdmCommPakeParameter = statusCodeError(errAdmCommPakeParameter)
 
 // ErrAdmCommWindowNotOpen is exported so the bridge commissioning
 // window can return a spec-conformant error when RevokeCommissioning
 // is invoked while no window is open. Matter §11.19.8.3 Step 2.
-var ErrAdmCommWindowNotOpen im.StatusCodeError = errAdmCommWindowNotOpen
+var ErrAdmCommWindowNotOpen = statusCodeError(errAdmCommWindowNotOpen)
+
+// statusCodeError is err, a spec.Errorf, as the [im.StatusCodeError] the
+// exported sentinels are declared as.
+func statusCodeError(err error) im.StatusCodeError {
+	sce, _ := errors.AsType[im.StatusCodeError](err)
+	return sce
+}
 
 // Matter §11.19.8.1 OpenCommissioningWindow argument ranges. Values
 // outside these bounds MUST be rejected with PakeParameterError per

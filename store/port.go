@@ -127,7 +127,8 @@ type Fabrics interface {
 	// A crash at any point leaves the row as it was before the call or as
 	// it is after it. Returns [ErrFabricNotFound] for an index the table
 	// does not hold, [ErrIdentityNotFound] for a fabric without an identity,
-	// and an error for an empty NOC or private key; each changes nothing.
+	// and an error for an empty NOC; each changes nothing. An empty private
+	// key is the key of a host's operational keystore, which keeps it.
 	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c FabricCredentials) error
 	// CommitFabric commits a pending row in one atomic write: the row
 	// becomes [FabricCommitted] and every prior value is erased, so no later
@@ -256,10 +257,13 @@ type ServerSubscriptions interface {
 
 // Settings is the node's string settings and its counters. The keys are
 // the callers' (the Setting… and MetadataKey… constants, each cluster's
-// own); a counter is a uint64 at most 1<<62.
+// own), and each says whether its value is a secret ([SettingKey]): an
+// implementation that keeps secrets apart — sealed, as [NewSealed]'s
+// Store, or in a key store of its own — tells them by the key, never by a
+// list of names. A counter is a uint64 at most 1<<62.
 type Settings interface {
-	GetSetting(ctx context.Context, key string) (value string, ok bool, err error)
-	SetSetting(ctx context.Context, key, value string) error
+	GetSetting(ctx context.Context, key SettingKey) (value string, ok bool, err error)
+	SetSetting(ctx context.Context, key SettingKey, value string) error
 	// SetSettings writes every key of values or none: one change that
 	// spans several keys lands whole or not at all. A reader sees the
 	// keys as they stood before the call or as they stand after it, never
@@ -267,11 +271,19 @@ type Settings interface {
 	// or all of the new ones. An error means nothing was written. An
 	// empty (or nil) map is a no-op that returns nil. The map is the
 	// caller's; the store keeps no reference to it.
-	SetSettings(ctx context.Context, values map[string]string) error
+	// A nil key, and one name given as both kinds, are errors.
+	SetSettings(ctx context.Context, values map[SettingKey]string) error
+	// CreateSetting writes value under key only when the key holds none,
+	// atomically: of several callers that create one key at once, on one
+	// store or on several over one database, exactly one writes it, and
+	// every one returns the value the key holds afterwards (stored) and
+	// whether it was this call that wrote it (created). An error writes
+	// nothing.
+	CreateSetting(ctx context.Context, key SettingKey, value string) (stored string, created bool, err error)
 	// DeleteSettings removes every key of keys in one atomic write, as
 	// SetSettings writes them: all go or none does. A key the store does
 	// not hold is no error; no key is a no-op that returns nil.
-	DeleteSettings(ctx context.Context, keys ...string) error
+	DeleteSettings(ctx context.Context, keys ...SettingKey) error
 	// DeleteSettingsWithPrefix removes every key that begins with prefix in
 	// one atomic write. The prefix is a key root and must end in "." — so
 	// "scenes.ab." never takes "scenes.abc.…" — and any other prefix, the

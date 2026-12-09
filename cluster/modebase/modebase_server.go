@@ -831,7 +831,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	newMode, ok := changeToModeRequest(fields)
 	if !ok {
-		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("modebase: ChangeToMode fields %T", fields)}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "modebase: ChangeToMode fields %T", fields)
 	}
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
@@ -853,7 +853,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return nil, fmt.Errorf("modebase: ChangeToMode %d: %w", newMode, err)
 	}
 	if !s.validHostStatus(status) {
-		return nil, statusError{im.StatusFailure, fmt.Sprintf("%v: 0x%02X", ErrInvalidHostStatus, uint8(status))}
+		return nil, spec.Errorf(im.StatusFailure, "%w: 0x%02X", ErrInvalidHostStatus, uint8(status))
 	}
 	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
 		s.setCurrent(contract.OriginCommand, newMode)
@@ -980,17 +980,6 @@ func (s *Server) setCurrent(origin contract.Origin, mode uint8) {
 	s.mu.Unlock()
 	s.NotifyFrom(origin, rvcrunmode.AttrCurrentMode)
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}
 
 // MatterStart implements [contract.Lifecycle]: it starts the
 // [specserver.Server] Server wraps, whose lifecycle a type assertion on Server

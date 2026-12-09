@@ -13,10 +13,10 @@ import (
 // The seams of the cache's fabric filter ports (ClientSubscribeTest.ts
 // "cache fabric filter" at 862ad75f).
 
-// SettingsClusterID and SettingCacheFabricFiltered locate the recorded
-// fabric filter in a [Store]: matter.js's `nodes.<id>.cache` record.
+// SettingsEntry and SettingCacheFabricFiltered locate the recorded fabric
+// filter in a [Store]: matter.js's `nodes.<id>.cache` record.
 const (
-	SettingsClusterID          = settingsCluster
+	SettingsEntry              = entrySettings
 	SettingCacheFabricFiltered = settingCacheFabricFiltered
 )
 
@@ -98,5 +98,9 @@ func KnownReadVersions(n *Node, req interaction.ReadRequest) []DataVersionFilter
 	return n.s.withKnownVersions(newScope(req.Attributes, req.NoFabricFilter), req.DataVersionFilters, true)
 }
 
-// ICDClusterID locates the ICD client's stored registration in a [Store].
-const ICDClusterID = icdCluster
+// ICDEntry and ICDKeysEntry locate the ICD client's stored registration in
+// a [Store]: its counters and its keys.
+const (
+	ICDEntry     = entryICD
+	ICDKeysEntry = entryICDKeys
+)

@@ -31,7 +31,7 @@ func (f *fakeLockSource) LockInvoke(_ context.Context, _ datatype.CommandID) err
 // ({vacation:true,privacy:true,passage:true,alwaysSet:2047}).
 func TestParity_DoorLock_LockType_SupportedOperatingModes(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(lock.New(lock.Config{Features: lockdef.FeatureUnbolting, Source: &fakeLockSource{}}))
+	srv := mustServer(lock.New(context.Background(), lock.Config{Features: lockdef.FeatureUnbolting, Source: &fakeLockSource{}}))
 
 	lt, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockType)
 	if !ok {

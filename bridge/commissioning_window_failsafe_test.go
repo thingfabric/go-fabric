@@ -5,6 +5,7 @@ package bridge_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
@@ -21,8 +22,7 @@ import (
 func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommissioning) {
 	t.Helper()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
-	w := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{})
-	w.SetFailSafeExpirerForTest(gcRole.Control())
+	w := bridge.MustCommissioningWindowForTest(bridge.CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()})
 	return w, gc
 }
 
@@ -67,5 +67,21 @@ func TestCommissioningWindow_RevokeExpiresOnlyThePASEFailSafe(t *testing.T) {
 				t.Fatalf("after RevokeCommissioning the fail-safe expired=%v, want %v", expired, c.wantExpired)
 			}
 		})
+	}
+}
+
+// TestCommissioningWindow_FailSafeCheckerRequired: a window without its
+// fail-safe checker is not built, and the zero-value window, which has
+// none, answers every OpenWindow Busy — the pre-condition
+// core.AdministratorCommissioning checks has no path on which the window
+// skips it (review K3, A-K3b).
+func TestCommissioningWindow_FailSafeCheckerRequired(t *testing.T) {
+	t.Parallel()
+	if w, err := bridge.NewCommissioningWindow(bridge.CommissioningWindowConfig{}); !errors.Is(err, bridge.ErrFailSafeCheckerMissing) || w != nil {
+		t.Fatalf("NewCommissioningWindow without a checker = %v, %v; want nil, ErrFailSafeCheckerMissing", w, err)
+	}
+	var zero bridge.CommissioningWindow
+	if err := zero.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); !errors.Is(err, core.ErrAdmCommBusy) {
+		t.Fatalf("zero-value window OpenWindow = %v, want ErrAdmCommBusy", err)
 	}
 }

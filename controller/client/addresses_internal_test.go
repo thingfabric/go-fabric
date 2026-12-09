@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"net/netip"
 	"testing"
 	"time"
@@ -75,7 +76,7 @@ func TestCullUncommissioned(t *testing.T) {
 	if h.clock.armed() != 0 {
 		t.Fatal("the timer runs on an emptied registry")
 	}
-	if ids, _ := h.store.NodeIDs(); len(ids) != 0 {
+	if ids, _ := h.store.NodeIDs(context.Background()); len(ids) != 0 {
 		t.Fatalf("stored %v", ids)
 	}
 }

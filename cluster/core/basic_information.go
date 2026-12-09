@@ -17,7 +17,6 @@ import (
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 
-	"thingfabric.dev/go-fabric/bootid"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -685,9 +684,12 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 }
 
 // DeriveUniqueID computes the deterministic 32-character hex UniqueID
-// for a bridge identity: VendorID + ProductID + label + SerialNumber,
-// mixed with the per-boot salt (see package bootid, all-zero unless
-// rotation is enabled).
+// for a bridge identity: VendorID + ProductID + label + SerialNumber.
+// The value is a function of the identity alone. The derivation keeps the
+// slot of a 16-byte salt, all zero, so the value stays byte-identical to
+// the one earlier releases derived; the development rotation of UniqueIDs
+// is the node's (node.Config.RotateUniqueIDs), which pins its own value
+// through [BasicInformationConfig].UniqueID.
 //
 // Mirrors matter.js `BasicInformationServer.createUniqueId()` (32-char
 // random a–zA–Z0–9 persisted with Quality "FN") in length and shape, but
@@ -705,7 +707,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 // identity produced before, instead of letting the attribute change
 // underneath a controller that has already cached it.
 func DeriveUniqueID(vendorID datatype.VendorID, productID uint16, label, serialNumber string) string {
-	salt := bootid.Salt()
+	var salt [16]byte // the zero salt slot, see above
 	h := sha256.Sum256(fmt.Appendf(nil, "%s|%04X|%04X|%s|%s",
 		hex.EncodeToString(salt[:]), vendorID, productID, label, serialNumber))
 	return hex.EncodeToString(h[:16])
@@ -751,7 +753,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 	// Any other attribute: UNSUPPORTED_WRITE for a served read-only one,
 	// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
 	_, err := b.inst().ValidateWrite(attrID, value, nil)
-	return false, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), status: err}
+	return false, refusedWrite(fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), err)
 }
 
 // MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
@@ -856,7 +858,7 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.Attr
 // verdict on a value of the wrong Go type.
 func (b *BasicInformation) checkLabelWrite(attrID datatype.AttributeID, value any) error {
 	if _, err := b.inst().CheckValue(attrID, value, nil); err != nil {
-		return refusedWrite{sentinel: fmt.Errorf("core: BasicInformation 0x%04X write of a %T", attrID, value), status: err}
+		return refusedWrite(fmt.Errorf("core: BasicInformation 0x%04X write of a %T", attrID, value), err)
 	}
 	return nil
 }

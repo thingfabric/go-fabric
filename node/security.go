@@ -12,6 +12,7 @@ package node
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -23,7 +24,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -70,11 +70,11 @@ type caseFabric struct {
 // NOC's authorityKeyIdentifier is checked against the root's
 // subjectKeyIdentifier (matter.js Noc.ts:174-188 at db91886c); from the
 // root's public key alone for a legacy row without it.
-func peerVerifier(rcac, rootPublicKey []byte, ts mattercert.TimeSource) (*mattercert.Verifier, error) {
+func peerVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 	if len(rcac) > 0 {
-		return mattercert.NewVerifierFromRCAC(rcac, ts)
+		return mattercert.NewVerifierFromRCAC(rcac)
 	}
-	return mattercert.NewVerifier(rootPublicKey, ts)
+	return mattercert.NewVerifier(rootPublicKey)
 }
 
 // caseIdentities holds one [caseFabric] per installed fabric and resolves an
@@ -128,6 +128,11 @@ type caseIdentities struct {
 	// [caseIdentities.persistAdmitted] removes one again that an update
 	// overtook. Nil keeps every record (tests that build no node).
 	resumptions store.Resumption
+	// keys is the node's operational keystore
+	// ([mattercore.OperationalCredentials.Keystore]): each identity signs
+	// through its Signer, and a fabric without a key there does not load.
+	// Nil loads identities that cannot sign (tests that build no node).
+	keys contract.OperationalKeystore
 }
 
 func newCaseIdentities(logger *slog.Logger, g *groups.Manager) *caseIdentities {
@@ -479,7 +484,12 @@ type fabricIdentities interface {
 
 // load rebuilds the identity for one fabric from its persisted rows. Called
 // at boot for every already-installed fabric and again from
-// OperationalCredentials' OnFabricInstalled hook after each AddNOC.
+// OperationalCredentials' OnFabricInstalled hook after each AddNOC. The
+// operational key stays in the keystore: the identity signs through the
+// keystore's Signer, which signs with the key active for the fabric at
+// each handshake — the activated pending key of an AddNOC or UpdateNOC,
+// else the committed one — so a key the fail-safe's end discarded signs
+// no handshake, whether or not this load ran again since.
 func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) error {
 	fabric, err := st.GetFabric(ctx, fabricIndex)
 	if err != nil {
@@ -489,11 +499,22 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	if err != nil {
 		return fmt.Errorf("get identity %d: %w", fabricIndex, err)
 	}
-	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), identity.PrivateKey)
-	if err != nil {
-		return fmt.Errorf("parse operational key %d: %w", fabricIndex, err)
+	var signer crypto.Signer
+	if c.keys != nil {
+		if !c.keys.Has(ctx, fabricIndex) {
+			return fmt.Errorf("operational key %d: %w", fabricIndex, contract.ErrKeystoreFabric)
+		}
+		signer = c.keys.Signer(fabricIndex)
+		// The key that signs must be the one the NOC certifies: a keystore
+		// whose active key is another — a crash between the store's commit
+		// and the keystore's, or a host keystore out of step — loads no
+		// identity, rather than one whose every Sigma2 the peer refuses
+		// (review W2 B5).
+		if err := signerMatchesNOC(signer, identity.NOC); err != nil {
+			return fmt.Errorf("operational key %d: %w", fabricIndex, err)
+		}
 	}
-	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey, clock.Or(c.clock))
+	verifier, err := peerVerifier(fabric.RootCert, fabric.RootPublicKey)
 	if err != nil {
 		return fmt.Errorf("peer verifier %d: %w", fabricIndex, err)
 	}
@@ -510,7 +531,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		identity: &sigma.Identity{
 			NOC:                identity.NOC,
 			ICAC:               identity.ICAC,
-			Signer:             priv,
+			Signer:             signer,
 			NodeID:             fabric.NodeID,
 			FabricID:           fabric.FabricID,
 			CompressedFabricID: fabric.CompressedID,
@@ -533,6 +554,34 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 		slog.Int("fabric_index", int(fabricIndex)),
 		slog.Uint64("fabric_id", uint64(fabric.FabricID)),
 		slog.Uint64("node_id", uint64(fabric.NodeID)))
+	return nil
+}
+
+// errSignerNotNOCKey is a keystore whose active key for a fabric is not
+// the key the fabric's NOC certifies.
+var errSignerNotNOCKey = errors.New("node: the keystore's key is not the key the NOC certifies")
+
+// signerMatchesNOC reports whether signer's public key is the NOC's.
+// A host keystore's nil signer, or one without a public key, matches no
+// NOC (review W2 H2). A nil *ecdsa.PrivateKey is a nil signer too: it is
+// not a nil interface, and its Public would dereference the nil key (as
+// secure/sigma's checkSigner; review W2 N2).
+func signerMatchesNOC(signer crypto.Signer, noc []byte) error {
+	if k, ok := signer.(*ecdsa.PrivateKey); signer == nil || (ok && k == nil) {
+		return errSignerNotNOCKey
+	}
+	pub, ok := signer.Public().(*ecdsa.PublicKey)
+	if !ok || pub == nil {
+		return errSignerNotNOCKey
+	}
+	cert, err := mattercert.Decode(noc)
+	if err != nil {
+		return fmt.Errorf("decode the NOC: %w", err)
+	}
+	raw, err := pub.Bytes()
+	if err != nil || !bytes.Equal(raw, cert.PublicKey) {
+		return errSignerNotNOCKey
+	}
 	return nil
 }
 

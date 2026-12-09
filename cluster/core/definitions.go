@@ -27,27 +27,15 @@ func mustInstance(def *spec.Cluster, opts specserver.Selection) *specserver.Elem
 // refusedWrite is a write the definition refuses (status: UNSUPPORTED_WRITE
 // for a served read-only attribute, UNSUPPORTED_ATTRIBUTE otherwise, as
 // matter.js AttributeWriteResponse answers them) with the server's own
-// sentinel kept as the error it unwraps to. A refusal the definition does
-// not judge (no status) is the server's "read-only": UNSUPPORTED_WRITE,
-// never FAILURE.
-type refusedWrite struct {
-	sentinel error
-	status   error
-}
-
-func (e refusedWrite) Error() string {
-	if e.status == nil {
-		return e.sentinel.Error()
+// sentinel wrapped. A refusal the definition does not judge (no status) is
+// the server's "read-only": UNSUPPORTED_WRITE, never FAILURE.
+func refusedWrite(sentinel, status error) error {
+	code := im.StatusUnsupportedWrite
+	if sce, ok := errors.AsType[im.StatusCodeError](status); ok {
+		code = sce.MatterStatusCode()
 	}
-	return e.sentinel.Error() + ": " + e.status.Error()
-}
-
-func (e refusedWrite) Unwrap() error { return e.sentinel }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e refusedWrite) MatterStatusCode() im.StatusCode {
-	if sce, ok := errors.AsType[im.StatusCodeError](e.status); ok {
-		return sce.MatterStatusCode()
+	if status == nil {
+		return spec.Errorf(code, "%w", sentinel)
 	}
-	return im.StatusUnsupportedWrite
+	return spec.Errorf(code, "%w: %w", sentinel, status)
 }

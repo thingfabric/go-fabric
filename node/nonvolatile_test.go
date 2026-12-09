@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -225,7 +226,7 @@ func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	if got := dispatchWrite(t, n, path, list); got != im.StatusSuccess {
 		t.Fatalf("UserLabel write: %v", got)
 	}
-	if v, ok, err := st.GetSetting(ctx, "bridged_user_label.light"); err != nil || !ok || v != `[{"Label":"room","Value":"kitchen"}]` {
+	if v, ok, err := st.GetSetting(ctx, store.Setting("bridged_user_label.light")); err != nil || !ok || v != `[{"Label":"room","Value":"kitchen"}]` {
 		t.Errorf("stored list %q (found %v, %v) after the write answered", v, ok, err)
 	}
 }

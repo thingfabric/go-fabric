@@ -117,8 +117,8 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-				FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: src,
+				StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+				FriendlyName: "Meter", Measurement: src,
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)

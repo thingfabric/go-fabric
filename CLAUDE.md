@@ -215,6 +215,24 @@ departure. The spec still defines what is mandatory. The order of authority:
 3. **The specification** is the frame both are read against; it is never
    committed (CSA licence).
 
+**The one exception: spec over matter.js**
+([ADR 0037](./docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md),
+owner 2026-12-09). Where matter.js violates a mandatory requirement of the
+specification (Mandatory conformance, required status code, mandatory
+attribute) and a CSA certification case checks exactly that requirement, the
+module follows the specification. The case is the one in connectedhomeip at
+the harness commit (YAML, Python or data-model check). Conditions, so it does
+not become a back door: (1) evidence, not a reading — the specification
+section and the certification case with `file:line`; (2) interop reservation
+— if matter.js's behaviour is a shown ecosystem adaptation (Apple, Google,
+Alexa), the exception does not apply and the question is a wizard for the
+owner; (3) Fable gives the verdict as a fact note with the lines of all three
+sources; (4) each instance is a `by_design.md` entry in the class *Spec over
+matter.js* with a row in its register (matter.js marker, certification case,
+specification section), re-read at every pin lift and closed when matter.js
+catches up; (5) on a security path it stays a critical decision for the
+owner's wizard.
+
 **Scope.** Everything the spec makes mandatory (certifiability,
 [ADR 0011](./docs/adr/0011-certifiability-is-a-goal.md)) plus what matter.js
 implements. Going beyond matter.js is allowed when justified and recorded in
