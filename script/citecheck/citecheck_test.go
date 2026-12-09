@@ -320,7 +320,12 @@ const citecheckDriftRatchet = 398
 // 3138 after the PR D wave 3 last fix round: GeneralDiagnosticsServer.ts in
 // cluster/core/general_diagnostics.go and Datasource.ts in node/nonvolatile.go lifted
 // to the pin (fact-pr-d-w3-read, Gegenlese Fix-Runde (a) and the margin notes).
-const citecheckOffPinRatchet = 3138
+// 3126 after PR D wave 5 (D10b): the FailsafeContext.ts, OperationalCredentialsServer.ts,
+// SessionManager.ts, Fabric.ts, AdministratorCommissioningServer.ts and
+// administrator-commissioning.element.ts citations of cluster/core's
+// operational_credentials*.go and administrator_commissioning.go lifted to the pin
+// (fact-pr-d-w5 §9).
+const citecheckOffPinRatchet = 3126
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
