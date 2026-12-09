@@ -167,7 +167,8 @@ func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.Queued
 // node's queued update completes (also to a lower version than the one
 // found, as matter.js's #completeUpdate drops it,
 // SoftwareUpdateManager.ts:1126-1127 at db91886c), the node reports the
-// found version or a higher one ([softwareupdate.UpdateWithdrawn]), a check
+// found version or a higher one, or another vendor or product than the
+// update's ([softwareupdate.UpdateWithdrawn]), a check
 // of the product succeeds without an update within the scope the update
 // was found in — a check without the stored images withdraws only an
 // update such a check found ([softwareupdate.AvailableUpdate].LedgerOnly),
@@ -175,8 +176,8 @@ func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.Queued
 // finds another one ([softwareupdate.UpdateAvailable] replaces it), or the
 // node is deleted; a check that fails keeps it. The controller keeps
 // them in [Config].DB across a restart and restores them, without events,
-// when it comes back, dropping those whose node is gone, changed its
-// product or runs the version by then.
+// when it comes back, dropping by the same rule those whose node is gone,
+// changed its vendor or product or runs the version by then.
 //
 // Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2256 at db91886c
 // (knownUpdates, in memory only, without a getter; read only in

@@ -5,11 +5,13 @@ package updates
 
 import (
 	"cmp"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -79,20 +81,39 @@ func (m *Manager) withdrawLocked(p exchange.PeerAddress, why string) {
 	m.log.Info("ota.manager.update_withdrawn", slog.String("node", peerString(p)),
 		slog.Uint64("version", uint64(u.Info.SoftwareVersion)), slog.String("reason", why))
 	t := softwareupdate.Target{VendorID: u.Info.VendorID, ProductID: u.Info.ProductID, TargetSoftwareVersion: u.Info.SoftwareVersion}
-	m.post = append(m.post, func() {
-		m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateWithdrawn, Peer: p, Target: t, Info: u.Info})
-	})
+	m.postEventLocked(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateWithdrawn, Peer: p, Target: t, Info: u.Info})
 }
 
-// versionReached withdraws p's kept update when its node runs version, the
-// update's version or a higher one (NodeChanged).
-func (m *Manager) versionReached(p exchange.PeerAddress, version uint32) {
+// stillApplies reports whether the kept update u still applies to the
+// node whose Basic Information is st, and why not when it does not: the
+// node's vendor or product differ from the update's — checked first, as
+// a version of another product says nothing about this one — or the node
+// runs the update's version or a higher one. The restore (loadAvailable)
+// and the run time (basicInformationChanged) judge by this one rule.
+func stillApplies(u softwareupdate.SoftwareUpdateInfo, st basicinfo.State) (ok bool, why string) {
+	if uint16(st.VendorId) != uint16(u.VendorID) || st.ProductId != u.ProductID {
+		return false, "node does not match the update's vendorId/productId"
+	}
+	if st.SoftwareVersion >= u.SoftwareVersion {
+		return false, "node runs the version or a higher one"
+	}
+	return true, ""
+}
+
+// basicInformationChanged withdraws p's kept update when it no longer
+// applies to the node's Basic Information st (stillApplies) — NodeChanged,
+// which sees every applied read or report, a changed vendorId or
+// productId as much as a changed softwareVersion.
+func (m *Manager) basicInformationChanged(p exchange.PeerAddress, st basicinfo.State) {
 	m.mu.Lock()
-	if u, ok := m.known[p]; !ok || m.suppress || version < u.Info.SoftwareVersion {
+	u, ok := m.known[p]
+	if !ok || m.suppress {
 		m.mu.Unlock()
 		return
 	}
-	m.withdrawLocked(p, "node runs the version")
+	if ok, why := stillApplies(u.Info, st); !ok {
+		m.withdrawLocked(p, why)
+	}
 	m.unlock()
 }
 
@@ -137,18 +158,31 @@ func (m *Manager) productCheckFailedFor(vid datatype.VendorID, pid uint16, targe
 	m.unlock()
 }
 
-// loadAvailable loads the stored updates and judges them by the rules
-// that hold at run time: the update of a peer no node has, whose node's
-// vendor or product differ, or whose node runs the update's version or a
-// higher one is dropped. A node whose Basic Information is not cached
-// keeps its update. ok is false without a store or when Load failed.
-// Called without m.mu: it reads the registry.
+// loadAvailable loads the stored updates and judges them by the rule
+// that holds at run time (stillApplies, as NodeChanged applies it): the
+// update of a peer no node has, whose node's vendor or product differ, or
+// whose node runs the update's version or a higher one is dropped, without
+// an event. A node whose Basic Information is not cached keeps its update.
+// ok is false without a store or when Load failed; a Load that found the
+// stored updates unreadable
+// ([softwareupdate.ErrAvailableUpdatesUnreadable]) is no update and ok
+// true, so the first save overwrites what cannot be read. Called without
+// m.mu: it reads the registry.
 func (m *Manager) loadAvailable() (out []softwareupdate.AvailableUpdate, ok bool) {
 	store := m.cfg.AvailableUpdates
 	if store == nil {
 		return nil, false
 	}
 	stored, err := store.Load(m.life)
+	if errors.Is(err, softwareupdate.ErrAvailableUpdatesUnreadable) {
+		// Kept unloaded, the store would stay unwritten for good: every
+		// later Start fails on the same content.
+		m.log.Warn("ota.manager.available_unreadable_dropped", slog.Any("err", err))
+		m.mu.Lock()
+		m.knownDirty = true
+		m.mu.Unlock()
+		return nil, true
+	}
 	if err != nil {
 		m.log.Warn("ota.manager.available_load_failed", slog.Any("err", err))
 		return nil, false
@@ -164,12 +198,8 @@ func (m *Manager) loadAvailable() (out []softwareupdate.AvailableUpdate, ok bool
 			continue
 		}
 		if st, known := m.basicInformationOf(u.Peer); known {
-			if uint16(st.VendorId) != uint16(u.Info.VendorID) || st.ProductId != u.Info.ProductID {
-				drop("node does not match the update's vendorId/productId")
-				continue
-			}
-			if st.SoftwareVersion >= u.Info.SoftwareVersion {
-				drop("node runs the version or a higher one")
+			if ok, why := stillApplies(u.Info, st); !ok {
+				drop(why)
 				continue
 			}
 		}
@@ -191,8 +221,8 @@ func (m *Manager) loadAvailable() (out []softwareupdate.AvailableUpdate, ok bool
 // It does not judge them again: loadAvailable read the registry without
 // m.mu, and a NodeDeleted or NodeChanged between that read and this call
 // finds the manager suppressed and changes nothing. Such an update stays
-// until the node's next NodeChanged (versionReached) or the next full
-// check (forgetGone), which drop it as at run time.
+// until the node's next NodeChanged (basicInformationChanged) or the next
+// full check (forgetGone), which drop it as at run time.
 func (m *Manager) restoreAvailableLocked(restored []softwareupdate.AvailableUpdate) {
 	for i := range restored {
 		u := &restored[i]

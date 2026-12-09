@@ -48,7 +48,8 @@ type otaAvailableRecord struct {
 // controller's own store, under [otaAvailableKey] — the manager's
 // [softwareupdate.AvailableUpdateStore]
 // (BD-Matter-OTAManager-KnownUpdatesKept). An update names no secret: the
-// key is not sealed.
+// key is not sealed. A value that is not the records' JSON is
+// [softwareupdate.ErrAvailableUpdatesUnreadable].
 type otaAvailable struct{ st *store.Store }
 
 // Load implements [softwareupdate.AvailableUpdateStore].
@@ -59,7 +60,12 @@ func (o otaAvailable) Load(ctx context.Context) ([]softwareupdate.AvailableUpdat
 	}
 	var recs []otaAvailableRecord
 	if err := json.Unmarshal([]byte(v), &recs); err != nil {
-		return nil, fmt.Errorf("controller: OTA available updates %q: %w", otaAvailableKey, err)
+		// The value is read already: whatever Unmarshal refuses — a
+		// *json.SyntaxError, a *json.UnmarshalTypeError, a time a field's
+		// UnmarshalJSON cannot parse — is the stored content's, for good.
+		// Reported as unreadable, the manager drops it and overwrites the
+		// key; GetSetting's error above is the store's, and stays one.
+		return nil, fmt.Errorf("controller: OTA available updates %q: %w: %w", otaAvailableKey, softwareupdate.ErrAvailableUpdatesUnreadable, err)
 	}
 	out := make([]softwareupdate.AvailableUpdate, 0, len(recs))
 	for i := range recs {

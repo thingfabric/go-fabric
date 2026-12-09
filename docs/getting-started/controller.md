@@ -974,7 +974,10 @@ when it was found, `CheckedAt`, and the last failed check of the node's
 product since (`CheckFailedAt`, `CheckError`). A host reads it after a
 restart or when a page opens, without checking again. The list stays honest:
 an update is withdrawn when the node's Basic Information reports its version
-or a higher one (also while the check that found it runs), and when a check
+or a higher one (also while the check that found it runs, which then reports
+no `UpdateAvailable` either: that event is the edge of an update entering the
+list, though a consent for the product still queues the node, as in
+matter.js) or another vendor or product than the update's, and when a check
 of the node's product succeeds without an update within the scope the update
 was found in — a check without the stored images (`QueryUpdates` with
 `includeStored` false) withdraws only an update such a check found
@@ -986,8 +989,10 @@ later check that finds another version replaces it (`UpdateAvailable`); a
 check of the product that fails keeps it and records the failure. The list
 is kept in the controller's database too (settings key
 `controller.ota.available`, unsealed) and restored at the next start
-without events, dropping the update of a node the registry no longer
-holds, whose vendor or product changed, or that runs the version by then.
+without events, dropping by the same rule the update of a node the registry
+no longer holds, whose vendor or product changed, or that runs the version by
+then. A stored list that cannot be read is logged, dropped and overwritten
+by the next save; a database that cannot be read leaves it untouched.
 matter.js keeps the same per node in memory only and offers no getter.
 Neither list changes the periodic check: it still runs 5 to 10 minutes
 after the start and then every 24 hours, as `UpdateCheck` says.

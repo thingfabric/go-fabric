@@ -15,9 +15,13 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/interaction"
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 // memAvailable is an AvailableUpdateStore in memory.
@@ -28,6 +32,8 @@ type memAvailable struct {
 	loadErr error
 	// failSaves fails the next saves, storing nothing.
 	failSaves int
+	// onSave, when set, runs at the start of each Save, outside mu.
+	onSave func([]softwareupdate.AvailableUpdate)
 }
 
 func (s *memAvailable) Load(context.Context) ([]softwareupdate.AvailableUpdate, error) {
@@ -37,6 +43,12 @@ func (s *memAvailable) Load(context.Context) ([]softwareupdate.AvailableUpdate, 
 }
 
 func (s *memAvailable) Save(_ context.Context, u []softwareupdate.AvailableUpdate) error {
+	s.mu.Lock()
+	hook := s.onSave
+	s.mu.Unlock()
+	if hook != nil {
+		hook(u)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.saves++
@@ -181,6 +193,57 @@ func (l *kindLog) await(t *testing.T, kind softwareupdate.UpdateEventKind, n int
 	return nil
 }
 
+// basicOf is the Basic Information of a node of the test product at
+// version.
+func basicOf(version uint32) basicinfo.State {
+	return basicinfo.State{VendorId: 0xFFF1, ProductId: 0x8001, SoftwareVersion: version}
+}
+
+// storedNode is testPeer's node as its store holds it: the record entry
+// ("record", controller/client entries.go) with testPeer's address, and on
+// endpoint 0 a Basic Information of vid, pid and version — what
+// NodeChanged reads (n.PeerAddress, basicInformation).
+func storedNode(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) *client.Node {
+	t.Helper()
+	enc := func(f func(e *tlv.Encoder)) []byte {
+		e := tlv.NewEncoder()
+		f(e)
+		b, err := e.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	uintOf := func(v uint64) []byte { return enc(func(e *tlv.Encoder) { e.PutUint(tlv.AnonymousTag(), v) }) }
+	record := enc(func(e *tlv.Encoder) {
+		e.StartStruct(tlv.AnonymousTag())
+		e.PutUint(tlv.ContextTag(0), uint64(testPeer.FabricIndex))
+		e.PutUint(tlv.ContextTag(1), uint64(testPeer.NodeID))
+		_ = e.EndContainer()
+	})
+	st := &client.MemoryStore{}
+	ctx := context.Background()
+	if err := st.SaveEntries(ctx, "n", map[store.SettingKey]map[uint32][]byte{store.Setting("record"): {0: record}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Save(ctx, "n", 0, basicinfo.ClusterID, map[datatype.AttributeID][]byte{
+		basicinfo.AttrVendorId: uintOf(uint64(vid)), basicinfo.AttrProductId: uintOf(uint64(pid)), basicinfo.AttrSoftwareVersion: uintOf(uint64(version)),
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	n, err := client.New(ctx, client.Config{ID: "n", Store: st, Interaction: &interaction.Interaction{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := n.PeerAddress(); !ok || p != testPeer {
+		t.Fatalf("stored node at %v (%v), want testPeer", p, ok)
+	}
+	if got, ok := basicInformation(n); !ok || got.SoftwareVersion != version || got.ProductId != pid {
+		t.Fatalf("stored node's Basic Information %+v (%v), want product %#x at %d", got, ok, pid, version)
+	}
+	return n
+}
+
 // TestAvailableUpdatesListedAndSaved (go-fabric#733): a check that finds
 // an update lists it with the node's version and the check's time, and
 // saves it; a later check that fails keeps it and records the failure, as
@@ -259,11 +322,11 @@ func TestAvailableUpdatesVersionReachedWithdraws(t *testing.T) {
 	m, l := r.start(t)
 	r.storeImage(t, 3)
 	check(t, m, 0)
-	m.versionReached(testPeer, 2)
+	m.basicInformationChanged(testPeer, basicOf(2))
 	if got := m.AvailableUpdates(); len(got) != 1 {
 		t.Fatalf("AvailableUpdates = %+v at version 2, want the update to 3 kept", got)
 	}
-	m.versionReached(testPeer, 3)
+	m.basicInformationChanged(testPeer, basicOf(3))
 	if ev := l.await(t, softwareupdate.UpdateWithdrawn, 1)[0]; ev.Peer != testPeer || ev.Info.SoftwareVersion != 3 {
 		t.Fatalf("withdrawn %+v, want testPeer's version 3", ev)
 	}
@@ -430,7 +493,7 @@ func TestAvailableUpdatesGetterRace(t *testing.T) {
 	}
 	for i := range 50 {
 		check(t, m, 0)
-		m.versionReached(testPeer, uint32(i%5))
+		m.basicInformationChanged(testPeer, basicOf(uint32(i%5)))
 		m.productCheckFailedFor(0xFFF1, 0x8001, []prepared{{peer: testPeer}}, softwareupdate.ErrOTA)
 	}
 	close(stop)
@@ -479,11 +542,14 @@ func TestAvailableUpdatesEmptyCheckRespectsScope(t *testing.T) {
 
 // TestAvailableUpdatesNodeAtTheVersionDuringTheCheck (go-fabric#733): a
 // node seen at the found version while the check runs gets no kept update,
-// and a stale one is withdrawn; updateAvailable is still reported, as
-// matter.js reports it: the check calls requestConsentForUpdate
-// (SoftwareUpdateManager.ts:932 at db91886c, inside #mutate :926-934), which
-// emits updateAvailable (SoftwareUpdateManager.ts:1257-1258). In
-// the other order, the version reported after the check withdraws it.
+// a stale one is withdrawn, and UpdateAvailable is withheld — matter.js
+// emits updateAvailable there without comparing the node's version
+// (SoftwareUpdateManager.ts:931-932 at db91886c, emitted at :1257-1258);
+// here UpdateAvailable stays the edge of entering AvailableUpdates
+// (BD-Matter-OTAManager-KnownUpdatesKept). A consent for the product still
+// queues the node, as matter.js's #queueUpdate (:927-930, :1266-1292) reads
+// only the consent. In the other order, the version reported after the
+// check withdraws it.
 func TestAvailableUpdatesNodeAtTheVersionDuringTheCheck(t *testing.T) {
 	t.Parallel()
 	t.Run("version first", func(t *testing.T) {
@@ -502,9 +568,39 @@ func TestAvailableUpdatesNodeAtTheVersionDuringTheCheck(t *testing.T) {
 		if ev := l.await(t, softwareupdate.UpdateWithdrawn, 1)[0]; ev.Info.SoftwareVersion != 1 {
 			t.Fatalf("withdrawn %+v, want the stale update to 1", ev)
 		}
-		l.await(t, softwareupdate.UpdateAvailable, 1)
+		if n := len(l.of(softwareupdate.UpdateAvailable)); n != 0 {
+			t.Fatalf("%d UpdateAvailable events for a node at the found version, want none", n)
+		}
 		if stored, _ := r.available.snapshot(); len(stored) != 0 {
 			t.Fatalf("stored %+v, want none", stored)
+		}
+	})
+	t.Run("version first with a consent", func(t *testing.T) {
+		t.Parallel()
+		r := newAvailableRig()
+		m, l := r.start(t)
+		r.storeImage(t, 2)
+		addConsent(t, m, 2)
+		m.mu.Lock()
+		if e := m.entryOfLocked(testPeer); e != nil {
+			m.dequeueLocked(e, 0, nil) // the check, not the consent, is to queue it
+		}
+		m.observed[testPeer] = 2
+		m.unlock()
+		queued := len(l.of(softwareupdate.UpdateQueued))
+		check(t, m, 0)
+		m.mu.Lock()
+		e := m.entryOfLocked(testPeer)
+		m.mu.Unlock()
+		if e == nil {
+			t.Fatal("no queued update for a consented node at the found version, want the check to queue it")
+		}
+		l.await(t, softwareupdate.UpdateQueued, queued+1)
+		if got := m.AvailableUpdates(); len(got) != 0 {
+			t.Fatalf("AvailableUpdates = %+v for a node at the found version, want none", got)
+		}
+		if n := len(l.of(softwareupdate.UpdateAvailable)); n != 0 {
+			t.Fatalf("%d UpdateAvailable events, want none", n)
 		}
 	})
 	t.Run("check first", func(t *testing.T) {
@@ -519,7 +615,7 @@ func TestAvailableUpdatesNodeAtTheVersionDuringTheCheck(t *testing.T) {
 		if got := m.AvailableUpdates(); len(got) != 1 {
 			t.Fatalf("AvailableUpdates = %+v, want the update to 2", got)
 		}
-		m.versionReached(testPeer, 2)
+		m.basicInformationChanged(testPeer, basicOf(2))
 		if got := m.AvailableUpdates(); len(got) != 0 {
 			t.Fatalf("AvailableUpdates = %+v once the node runs 2, want none", got)
 		}
@@ -589,5 +685,120 @@ func TestAvailableUpdatesOlderSnapshotNeverOverwritesANewer(t *testing.T) {
 	stored, n := r.available.snapshot()
 	if n != base+1 || len(stored) != 1 || stored[0].Info.SoftwareVersion != 3 {
 		t.Fatalf("%d saves, stored %+v; want one save of the update to 3", n-base, stored)
+	}
+}
+
+// TestAvailableUpdatesNodeChangedWithdraws (go-fabric#733): NodeChanged,
+// the registry's observer of every applied read or report, withdraws a
+// kept update the node's Basic Information no longer leaves applicable —
+// the node runs the update's version or a higher one, or its vendorId or
+// productId changed, whatever its version — and keeps one still below.
+func TestAvailableUpdatesNodeChangedWithdraws(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		pid     uint16
+		version uint32
+		kept    bool
+	}{
+		{name: "below the update", pid: 0x8001, version: 1, kept: true},
+		{name: "at the update", pid: 0x8001, version: 2},
+		{name: "above the update", pid: 0x8001, version: 5},
+		{name: "other product below the version", pid: 0x8002, version: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := newAvailableRig()
+			m, l := r.start(t)
+			r.storeImage(t, 2)
+			check(t, m, 0)
+			if got := m.AvailableUpdates(); len(got) != 1 {
+				t.Fatalf("AvailableUpdates = %+v, want the update to 2", got)
+			}
+			m.NodeChanged(storedNode(t, 0xFFF1, tc.pid, tc.version))
+			got := m.AvailableUpdates()
+			withdrawn := l.of(softwareupdate.UpdateWithdrawn)
+			if tc.kept {
+				if len(got) != 1 || len(withdrawn) != 0 {
+					t.Fatalf("AvailableUpdates = %+v, %d withdrawn; want the update kept", got, len(withdrawn))
+				}
+				return
+			}
+			if len(got) != 0 || len(withdrawn) != 1 || withdrawn[0].Peer != testPeer || withdrawn[0].Info.SoftwareVersion != 2 {
+				t.Fatalf("AvailableUpdates = %+v, withdrawn %+v; want testPeer's update to 2 withdrawn", got, withdrawn)
+			}
+			if stored, _ := r.available.snapshot(); len(stored) != 0 {
+				t.Fatalf("stored %+v, want none", stored)
+			}
+		})
+	}
+}
+
+// TestAvailableUpdatesUnreadableStoreOverwritten (go-fabric#733): a Load
+// that finds the stored updates unreadable
+// (softwareupdate.ErrAvailableUpdatesUnreadable) starts the manager
+// without them and has the first save overwrite them — not, as after an
+// I/O error, never save again.
+func TestAvailableUpdatesUnreadableStoreOverwritten(t *testing.T) {
+	t.Parallel()
+	r := newAvailableRig()
+	r.available.loadErr = fmt.Errorf("corrupt: %w", softwareupdate.ErrAvailableUpdatesUnreadable)
+	r.available.stored = []softwareupdate.AvailableUpdate{{Peer: otherPeer}}
+	m, _ := r.start(t)
+	if got := m.AvailableUpdates(); len(got) != 0 {
+		t.Fatalf("AvailableUpdates = %+v after an unreadable Load, want none", got)
+	}
+	if stored, saves := r.available.snapshot(); saves != 1 || len(stored) != 0 {
+		t.Fatalf("%d saves, stored %+v after Start; want the unreadable content overwritten with none", saves, stored)
+	}
+	r.storeImage(t, 2)
+	check(t, m, 0)
+	if stored, _ := r.available.snapshot(); len(stored) != 1 || stored[0].Peer != testPeer {
+		t.Fatalf("stored %+v, want the update found saved", stored)
+	}
+}
+
+// TestAvailableUpdatesEventsKeepTheLockOrder (go-fabric#733): a change's
+// events are queued before its synchronous Save runs, so a change that
+// runs while the Save is under way cannot have its events overtake them.
+// The check's Save runs a consent change and waits until it ended,
+// its UpdateConsentChanged emitted; the check's UpdateAvailable, emitted
+// before the Save, comes first.
+func TestAvailableUpdatesEventsKeepTheLockOrder(t *testing.T) {
+	t.Parallel()
+	r := newAvailableRig()
+	m, l := r.start(t)
+	r.storeImage(t, 2)
+	var once sync.Once
+	r.available.mu.Lock()
+	r.available.onSave = func(u []softwareupdate.AvailableUpdate) {
+		if len(u) == 0 {
+			return
+		}
+		once.Do(func() {
+			// The consent change emits its events before AddUpdateConsent
+			// returns (no consent store, so no save of its own).
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				if _, err := m.AddUpdateConsent(context.Background(), testPeer, storedTarget(2)); err != nil {
+					t.Error(err)
+				}
+			}()
+			<-done
+		})
+	}
+	r.available.mu.Unlock()
+	check(t, m, 0)
+	l.mu.Lock()
+	var order []softwareupdate.UpdateEventKind
+	for _, ev := range l.events {
+		if ev.Kind == softwareupdate.UpdateAvailable || ev.Kind == softwareupdate.UpdateConsentChanged {
+			order = append(order, ev.Kind)
+		}
+	}
+	l.mu.Unlock()
+	if want := []softwareupdate.UpdateEventKind{softwareupdate.UpdateAvailable, softwareupdate.UpdateConsentChanged}; !slices.Equal(order, want) {
+		t.Fatalf("events %v, want %v: the check's event first, as the check held the lock first", order, want)
 	}
 }

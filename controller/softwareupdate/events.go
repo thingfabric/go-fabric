@@ -23,16 +23,21 @@ type UpdateEventKind uint8
 // SoftwareUpdateManager.ts:529-537 at db91886c, from #completeUpdate,
 // #retarget, #failUpdate and removeConsent). ConsentChanged,
 // CheckFinished, Queued, TransferStarted, Status, TransferProgress and
-// Withdrawn are this module's own: matter.js emits nothing when a consent is added,
-// removed or expires, when a check ends, when #queueUpdate queues an
-// entry or #retarget moves its target, or when an attempt first reports
-// Downloading, and it never withdraws a found update: knownUpdates has no
-// getter and no event when an update no longer applies. One update reports Queued, TransferStarted, TransferProgress
-// while the image transfers, Applying, then Done or Failed.
+// Withdrawn are this module's own: matter.js emits nothing when a consent
+// is added, removed or expires, when a check ends, when #queueUpdate
+// queues an entry or #retarget moves its target, or when an attempt first
+// reports Downloading, and it never withdraws a found update: knownUpdates
+// has no getter and no event when an update no longer applies. One update
+// reports Queued, TransferStarted, TransferProgress while the image
+// transfers, Applying, then Done or Failed.
 const (
 	// UpdateAvailable: a check found an update for a node the manager
 	// holds no consent for (requestConsentForUpdate); Info
-	// carries its details. AddUpdateConsent grants it.
+	// carries its details. AddUpdateConsent grants it. It is the edge of
+	// the update entering [Manager.AvailableUpdates]: a node that reported
+	// the found version or a higher one while the check ran gets none,
+	// where matter.js emits updateAvailable without comparing the version
+	// (BD-Matter-OTAManager-KnownUpdatesKept).
 	UpdateAvailable UpdateEventKind = iota + 1
 	// UpdateConsentChanged: a consent was added or replaced
 	// (AddUpdateConsent, ForceUpdate) or removed (RemoveConsent, a node
@@ -95,7 +100,8 @@ const (
 	UpdateTransferProgress
 	// UpdateWithdrawn: an update [Manager.AvailableUpdates] listed for the
 	// node is no longer available — the node's Basic Information reports
-	// the found version or a higher one (also while a check runs), or a
+	// the found version or a higher one (also while a check runs) or
+	// another vendorId or productId than the update's, or a
 	// check of the node's product succeeded without an update within the
 	// scope the update was found in ([AvailableUpdate].LedgerOnly); Info
 	// and Target carry the withdrawn

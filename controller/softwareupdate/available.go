@@ -5,6 +5,7 @@ package softwareupdate
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -19,7 +20,8 @@ import (
 // The manager keeps it until the node's queued update completes (also to a
 // lower version than the one found, as matter.js's #completeUpdate drops
 // knownUpdates, SoftwareUpdateManager.ts:1126-1127 at db91886c), the node's
-// Basic Information reports the found version or a higher one, a check of
+// Basic Information reports the found version or a higher one or another
+// vendor or product than the update's, a check of
 // the node's product succeeds without an update within the scope it was
 // found in (see LedgerOnly), a later check finds another one (which
 // replaces it), or the node is deleted. A check of the product that fails
@@ -57,14 +59,23 @@ type AvailableUpdate struct {
 // replaces what was stored, and must return promptly: [Manager.Close]
 // waits for a Save under way without a bound.
 //
-// Start judges what Load returns by the rules that hold at run time: the
-// update of a peer no node has, whose node's vendor or product differ, or
-// whose node runs the found version or a higher one is dropped. A failed
-// Load leaves the manager with what it finds from then on and saves
-// nothing, so the stored updates are not overwritten. A failed Save is
-// logged and retried with the next change of the manager's state, as a
-// [ConsentStore]'s.
+// Start judges what Load returns by the rule that holds at run time, when
+// the node's Basic Information changes: the update of a peer no node has,
+// whose node's vendor or product differ from the update's, or whose node
+// runs the found version or a higher one is dropped — at Start without an
+// event, at run time with [UpdateWithdrawn]. A failed Load leaves the
+// manager with what it finds from then on and saves nothing, so the stored
+// updates are not overwritten — except a Load whose error wraps
+// [ErrAvailableUpdatesUnreadable]: what is stored cannot be read and never
+// will be, so Start logs it, starts without stored updates and overwrites
+// it with its first save. A failed Save is logged and retried with the
+// next change of the manager's state, as a [ConsentStore]'s.
 type AvailableUpdateStore interface {
 	Load(ctx context.Context) ([]AvailableUpdate, error)
 	Save(ctx context.Context, updates []AvailableUpdate) error
 }
+
+// ErrAvailableUpdatesUnreadable is wrapped by an [AvailableUpdateStore]'s
+// Load whose stored content cannot be read as updates (a corrupt record),
+// as opposed to a store that could not be read (an I/O error).
+var ErrAvailableUpdatesUnreadable = errors.New("softwareupdate: the stored available updates cannot be read")
