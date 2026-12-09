@@ -25,8 +25,8 @@ pseudo-version of `main`.
 
 ### Changed
 
-- **Breaking:** `transport.Conn` has `MaxMessageSize() int`, the largest message `Send` accepts — matter.js's `Channel.maxPayloadSize`, a member of every channel — instead of the bridge probing for it (review E21). `tcp.Conn` and `btp.Conn` had it; `udp.Conn` answers `udp.MaxDatagramSize`. Zero or less names no maximum, and replies over the connection keep the UDP limits, as before for a connection without the method. Migration: an own `transport.Conn` adds the method — `return 0` keeps the old behaviour.
-- **Breaking:** `controller/commissioner.Channel` has `PeripheralAddress() string`, the BLE address the scanners forget a commissioned device by, instead of the commissioner probing for it (review E21); `controller/ble.Channel` had it. An empty address adds none. Migration: an own `Channel` adds the method — `return ""` when it names no address.
+- **Breaking:** `transport.Conn.MaxMessageSize() int` is a method of the port, the largest message `Send` accepts — matter.js's `Channel.maxPayloadSize`, a member of every channel — instead of the bridge probing for it (review E21). `tcp.Conn` and `btp.Conn` had it; `udp.Conn` answers `udp.MaxDatagramSize`. Zero or less names no maximum, and replies over the connection keep the UDP limits, as before for a connection without the method. Migration: an own `transport.Conn` adds the method — `return 0` keeps the old behaviour.
+- **Breaking:** `commissioner.Channel.PeripheralAddress() string` (`controller/commissioner`) is a method of the port, the BLE address the scanners forget a commissioned device by, instead of the commissioner probing for it (review E21); `controller/ble.Channel` had it. An empty address adds none. Migration: an own `Channel` adds the method — `return ""` when it names no address.
 
 #### Certificates, measurement classes, attestation trust (PR D, D1)
 
