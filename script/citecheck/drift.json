@@ -1250,7 +1250,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1033,
+    "line": 1040,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1260,7 +1260,7 @@
   },
   {
     "file": "cluster/core/group_key_management_failure_test.go",
-    "line": 140,
+    "line": 150,
     "citation": "packages/model/src/standard/elements/group-key-management.element.ts:58",
     "resolved": "packages/model/src/standard/elements/group-key-management.element.ts",
     "identifier": "GroupKeyMap",
