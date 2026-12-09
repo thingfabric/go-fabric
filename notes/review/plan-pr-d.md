@@ -457,6 +457,8 @@ Default des Kommandofelds `ArmFailSafe.ExpiryLengthSeconds`), `:145` (Attributfe
 | W4-g | Prinzip 9 und E21 | Ratschen | `script/slogcheck` (6 begründete Ausnahmen; sieben Server bekommen `Logger`-Feld, additiv), `script/assertcheck` (anonyme Interfaces, 10 Ausnahmen „nicht gegen E21 gelesen") | ehrliche Marker statt geratener Gründe | — |
 | W4-h | Make-Target | je Guard / gemeinsam | `make principles-check` in `ci:` und im vet-Job von `ci.yml` | ein Schritt | gering |
 | W4-i | Fable-Read B1: `%w` lässt Host-`contract.StatusError` an fünf Sicherheitsstellen durch (ACL-Extension, UpdateNOC/UpdateFabricLabel, RemoveFabric, SignVIDVerificationRequest) | `%w` (Host-Status gewinnt) / FAILURE fest | FAILURE fest (`err.Error()` mit `%s`), Test; vier ältere durchlässige Stellen (`access_control.go:939`, `:1310`, `group_key_management.go:1429`, `:1470`) bleiben, Folgepunkt | frühere Entscheidung R2-P6-err-1027 (FAILURE bei Store-Fehler, wie chip) nicht still kippen | fünf Zeilen |
+| W4-Fix-a | Freistehende Zitat-Absätze (Fable B3), deren Inhalt schon am Konstrukt steht | duplizieren / Helfer / streichen | streichen (opcreds-ConstraintError, `windowcovering_server.go`, Doppel `bridge/commissioning_window.go`); übrige an ihr Konstrukt verschoben; Drift-Ratsche 399 → 398 | keine neue Aussage, kein Doppel | drei Absätze |
+| W4-Fix-b | Thermo-Absatz an zwei toten Typen | an einen Ort / teilen | geteilt auf `handleSetpointRaiseLower` und `assertSetpointWithinLimits` | jede Aussage an ihrem Konstrukt | gering |
 
 ## 5. Der Rest der offenen Befunde (93 von 112 offen/teilweise)
 
