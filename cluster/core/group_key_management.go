@@ -163,14 +163,6 @@ var errGroupKeyMgmtInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core
 // errGroupKeyMgmtInvalidValue is returned for an attribute write's value of
 // the wrong Go type: INVALID_DATA_TYPE (owner decision
 // 234).
-
-// A KeySetRead / KeySetRemove that targets a group key set that does not
-// exist on the fabric answers IM NotFound (0x8b), matching matter.js
-// GroupKeyManagementServer.ts (Status.NotFound) rather than a generic
-// failure. A KeySetWrite that would exceed the fabric's
-// MaxGroupKeysPerFabric budget answers IM ResourceExhausted (0x89),
-// matching matter.js GroupKeyManagementServer.ts:386-394.
-
 var errGroupKeyMgmtInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
 
 // GroupKeyMgmtConfig drives [NewGroupKeyManagement]. Defaults mirror
@@ -1411,6 +1403,9 @@ func (g *GroupKeyManagement) enforceKeySetBudget(ctx context.Context, fabric dat
 	limit := g.maxGroupKeysPerFabric
 	g.mu.RUnlock()
 	if written+1 >= int(limit) {
+		// A KeySetWrite that would exceed the fabric's
+		// MaxGroupKeysPerFabric budget answers IM ResourceExhausted
+		// (0x89), matching matter.js GroupKeyManagementServer.ts:386-394.
 		return spec.Errorf(im.StatusResourceExhausted, "core: GroupKeyManagement key sets exhausted: max=%d per fabric", limit)
 	}
 	return nil
@@ -1423,6 +1418,10 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 	}
 	rec, err := g.store.GetGroupKeySet(ctx, fabric, req.GroupKeySetId)
 	if errors.Is(err, store.ErrGroupKeySetNotFound) {
+		// A KeySetRead / KeySetRemove that targets a group key set that
+		// does not exist on the fabric answers IM NotFound (0x8b), matching
+		// matter.js GroupKeyManagementServer.ts (Status.NotFound) rather
+		// than a generic failure.
 		return nil, spec.Errorf(im.StatusNotFound, "core: GroupKeyManagement key set not found: id=%d", req.GroupKeySetId)
 	}
 	if err != nil {

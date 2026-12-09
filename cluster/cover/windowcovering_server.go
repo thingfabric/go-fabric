@@ -537,10 +537,6 @@ func (s *WindowCoveringServer) configStatusLocked() uint8 {
 	return st
 }
 
-// A write that violates the "max 10000" constraint on percent100ths
-// attributes answers CONSTRAINT_ERROR.
-// Mirrors matter.js window-covering-cluster.element.ts:72,76 constraint.
-
 // Compile-time assertion.
 var (
 	_ contract.Lifecycle = (*WindowCoveringServer)(nil)

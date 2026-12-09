@@ -52,10 +52,6 @@ const (
 	invalidFabricByte = 0
 )
 
-// A JointFabricAdministrator cluster status is FAILURE carrying the code
-// (AddClusterSpecificFailure,
-// joint-fabric-administrator-server.cpp:223-226, :346-349).
-
 func statusErr(s im.StatusCode, format string, args ...any) error {
 	return spec.Errorf(s, "JointFabricAdministrator: "+format, args...)
 }
@@ -435,6 +431,9 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 	} else {
 		fabric, err = fabrics.GetFabric(ctx, fabricIndex)
 	}
+	// A JointFabricAdministrator cluster status is FAILURE carrying the
+	// code (AddClusterSpecificFailure,
+	// joint-fabric-administrator-server.cpp:223-226, :346-349).
 	switch {
 	case err != nil: // :197
 		return nil, spec.ClusterErrorf(im.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError), "JointFabricAdministrator: the accessing fabric is not the node's")

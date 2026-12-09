@@ -936,6 +936,9 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 	}
 	listed, err := fabricListed(ctx, lister, fabric)
 	if err != nil {
+		// A security-path server's refusal because its store failed is
+		// FAILURE, wrapping the store's error for errors.Is (review II,
+		// W6-test-17, R2-P6-err-3112).
 		return spec.Errorf(im.StatusFailure, "%w", fmt.Errorf("core: AccessControl: %s write for fabric %d: list fabrics: %w", attr, fabric, err))
 	}
 	if listed {
@@ -1376,9 +1379,12 @@ func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.Attribu
 }
 
 // errAccessControlInvalidValue is returned for an Acl or Extension write's
-// value of the wrong Go type: INVALID_DATA_TYPE (owner
-// decision 234), as the other security-path servers answer it (review II,
-// R2-P7-acl-04).
+// value of the wrong Go type, as the other security-path servers answer it
+// (review II, R2-P7-acl-04): INVALID_DATA_TYPE for the path, the status
+// matter.js's write validation answers a value of the wrong datatype with
+// (ValidateError, packages/protocol/src/action/errors.ts:55-57
+// at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
+// A command's payload of the wrong Go type stays INVALID_COMMAND.
 var errAccessControlInvalidValue error = spec.Errorf(im.StatusInvalidDataType, "core: AccessControl invalid value")
 
 // MatterInvoke — no commands; AccessControl in 1.5.1 is attribute-only.

@@ -270,9 +270,6 @@ func (m *ClientManagement) ClientCertificateInUse(fabricIndex datatype.FabricInd
 	})
 }
 
-// A TlsClientManagement cluster status is FAILURE with the code (chip's
-// ClusterStatusCode::ClusterSpecificFailure).
-
 // provision carries out ProvisionEndpoint. Mirrors chip
 // HandleProvisionEndpoint (TLSClientManagementCluster.cpp:177-216) and the
 // example delegate's ProvisionEndpoint
@@ -315,7 +312,8 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 
 // provisionLocked is ProvisionEndpoint's checks and its insert in one
 // step, the certificate lookups included (R2-P6-conc-1109); the caller
-// holds mu.
+// holds mu. A TlsClientManagement cluster status is FAILURE with the code
+// (chip's ClusterStatusCode::ClusterSpecificFailure).
 func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.FabricIndex, req tcldef.ProvisionEndpointRequest) (uint16, error) {
 	if !m.hasRoot(fabric, req.Caid) { // :193-196
 		return 0, spec.ClusterErrorf(im.StatusFailure, uint8(tcldef.StatusCodeRootCertificateNotFound), "TlsClientManagement: root certificate %d not found", req.Caid)

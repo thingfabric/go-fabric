@@ -259,6 +259,11 @@ func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 // assertSetpointWithinLimits is matter.js #assertSetpointWithinLimits
 // (ThermostatServer.ts:890-903 at db021da0): a directly written setpoint
 // within the effective limits. The text is matter.js's.
+//
+// A setpoint or SystemMode write that violates limit constraints answers
+// CONSTRAINT_ERROR. Mirrors matter.js
+// ThermostatServer.ts:#assertSetpointWithinLimits and
+// #assertSystemModeChanging which both throw ConstraintErrorError.
 func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int) error {
 	lo, hi := st.effectiveLimits(heat)
 	scope, kind := "Cool", "Occupied"

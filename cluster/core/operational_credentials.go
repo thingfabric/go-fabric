@@ -468,42 +468,21 @@ const (
 
 // Errors.
 
-// A command invoked in a state the failsafe context forbids — e.g. an
-// AddNOC that consumes a CSR issued for UpdateNOC (or vice versa) —
-// surfaces as IM Status::ConstraintError (0x87). Mirrors matter.js
-// OperationalCredentialsServer.ts:247-252 (addNoc after CSRRequest for
-// UpdateNOC) and :329-332 (updateNoc after CSRRequest for AddNOC), both
-// StatusResponseError(..., Status.ConstraintError). Matter §11.18.6. It
-// also answers a request field outside its model constraint, as matter.js's
-// request validation does (UpdateFabricLabel's Label).
-
-// A malformed OperationalCredentials command argument — a wrong-length
-// nonce, an unknown CertificateChainType, an undecodable root certificate,
-// or a mis-typed TLV payload — surfaces as IM Status::InvalidCommand (0x85),
-// NOT a generic Failure ([errOpcredsInvalidArg]). Mirrors matter.js
+// errOpcredsInvalidArg answers a malformed OperationalCredentials command
+// argument — a wrong-length nonce, an unknown CertificateChainType, an
+// undecodable root certificate, or a mis-typed TLV payload — with IM
+// Status::InvalidCommand (0x85), NOT a generic Failure. Mirrors matter.js
 // packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:98-100
 // (bad attestation-nonce length), :121-123 (bad CSR-nonce length),
 // :160-164 (unknown certificate type) and :456-469 (undecodable root
 // cert, :466) — each raises StatusResponseError(..., Status.InvalidCommand).
-
+//
 // A security-path server refuses a request whose payload is of the wrong
 // Go type, a class only a host calling MatterWrite or MatterInvoke
 // directly reaches (the dispatcher hands the generated type), with one
 // status for the class on every such server, INVALID_COMMAND, as
-// [errOpcredsInvalidArg] answers it (review II, W6-test-17,
+// errOpcredsInvalidArg answers it (review II, W6-test-17,
 // R2-P6-err-3112).
-
-// A security-path server refuses an attribute write whose value is of the
-// wrong Go type with INVALID_DATA_TYPE for the path, the status matter.js's
-// write validation answers a value of the wrong datatype with
-// (ValidateError, packages/protocol/src/action/errors.ts:55-57
-// at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
-// A command's payload of the wrong Go type stays INVALID_COMMAND.
-
-// A security-path server's refusal because its store failed is FAILURE,
-// wrapping the store's error for errors.Is (review II, W6-test-17,
-// R2-P6-err-3112).
-
 var errOpcredsInvalidArg error = spec.Errorf(im.StatusInvalidCommand, "core: OperationalCredentials invalid argument")
 
 // OpcredsConfig drives [NewOperationalCredentials].
@@ -1268,6 +1247,10 @@ func (o *OperationalCredentials) notifyChanged() {
 	}
 }
 
+// errOpcredsFailsafeRequired is returned when AddNOC, UpdateNOC, or
+// AddTrustedRootCertificate is invoked without an armed FailSafe: the IM
+// dispatcher returns Status::FailsafeRequired (0xCA) per Matter
+// §11.18.6.4/.8/.9.
 var errOpcredsFailsafeRequired error = spec.Errorf(im.StatusFailsafeRequired, "core: OperationalCredentials: FailSafe must be armed before fabric mutation")
 
 // Compile-time assertions.

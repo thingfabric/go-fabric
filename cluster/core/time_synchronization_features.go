@@ -1179,9 +1179,6 @@ func (t *TimeSynchronization) DefaultNTP() (string, bool) {
 	return *t.state.defaultNTP, true
 }
 
-// SetUTCTime's cluster-specific failure TimeNotAccepted is FAILURE with
-// the cluster status (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
-
 // handleSetUTCTime is chip's HandleSetUTCTime
 // (TimeSynchronizationCluster.cpp:1110-1136 at 6170af84): a granularity
 // or a time source outside its enum is INVALID_COMMAND; NoTimeGranularity,
@@ -1205,6 +1202,8 @@ func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) 
 	var p pending
 	t.mu.Lock()
 	current := t.quality().granularity
+	// SetUTCTime's cluster-specific failure TimeNotAccepted is FAILURE with
+	// the cluster status (chip's ClusterSpecificFailure(StatusCode::kTimeNotAccepted)).
 	err := spec.ClusterErrorf(im.StatusFailure, uint8(timesyncdef.StatusCodeTimeNotAccepted), "core: SetUTCTime granularity %d is coarser than the node's %d", req.Granularity, current)
 	if req.Granularity != timesyncdef.GranularityNoTimeGranularity &&
 		(current == timesyncdef.GranularityNoTimeGranularity || req.Granularity >= current) { // :1127-1129

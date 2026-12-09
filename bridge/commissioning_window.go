@@ -1266,12 +1266,6 @@ const (
 	commissioningWindowMaxSecUncommissioned = uint32(172800) // 48 h per Matter §11.19.8.1
 )
 
-// An out-of-range window duration answers InvalidCommand (0x85),
-// [ErrCommissioningWindowDurationInvalid] a spec.Errorf the dispatcher
-// maps by type. Mirrors matter.js
-// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
-// (lines 199-209) which throws StatusResponseError with Status.InvalidCommand.
-
 // Errors surfaced by the commissioning-window APIs.
 var (
 	// ErrCommissioningWindowAlreadyOpen surfaces when a second
@@ -1286,7 +1280,7 @@ var (
 	// For commissioned bridges the range is [180, 900] s; for
 	// uncommissioned devices (FabricCount == 0) the range is
 	// [180, 172800] s (48 h).
-	// The typed backing value causes the IM dispatcher to return
+	// It is a spec.Errorf the IM dispatcher maps by type to
 	// InvalidCommand (0x85) per matter.js
 	// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
 	// (lines 199-209) which throws Status.InvalidCommand for out-of-range

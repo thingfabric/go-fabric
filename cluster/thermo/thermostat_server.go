@@ -1544,6 +1544,10 @@ func absInt(x int) int {
 // order, ThermostatServer.ts:219-220 at db021da0); in matter.js those
 // assignments pass occupied*Setpoint$Changing (:594-601), where a host
 // refuses. A refusal answers the command and stores neither setpoint.
+//
+// An invalid SetpointRaiseLower request answers INVALID_COMMAND.
+// Mirrors matter.js ThermostatServer.ts:setpointRaiseLower which throws
+// InvalidCommandError for unsupported modes.
 func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields any) error { //nolint:funlen // single-purpose setpoint command handler with many mode/feature branches
 	req, err := setpointRaiseLowerRequest(fields)
 	if err != nil {
@@ -1963,14 +1967,6 @@ func (s *ThermostatServer) MatterClose(ctx context.Context) error {
 // MatterStart implements [contract.Lifecycle]: ThermostatServer arms nothing ahead;
 // the work MatterClose ends starts with the command or report that needs it.
 func (*ThermostatServer) MatterStart(context.Context) error { return nil }
-
-// A setpoint or SystemMode write that violates limit constraints answers
-// CONSTRAINT_ERROR. Mirrors matter.js
-// ThermostatServer.ts:#assertSetpointWithinLimits and
-// #assertSystemModeChanging which both throw ConstraintErrorError.
-// An invalid SetpointRaiseLower request answers INVALID_COMMAND.
-// Mirrors matter.js ThermostatServer.ts:setpointRaiseLower which throws
-// InvalidCommandError for unsupported modes.
 
 // Compile-time assertions.
 var (
