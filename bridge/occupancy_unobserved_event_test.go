@@ -70,8 +70,8 @@ func TestOccupancyChangedEventFollowsObservedReadings(t *testing.T) {
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("occ"), DeviceAddress: "O", DeviceType: 0x0107,
-				FriendlyName: "Occupancy", ChannelAddress: "O:1", Measurement: src,
+				StableKey: endpoint.StringKey("occ"), DeviceType: 0x0107,
+				FriendlyName: "Occupancy", Measurement: src,
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)

@@ -35,8 +35,8 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 	}
 	r.snap = func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-			FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: r.src, Instance: inst.Load(),
+			StableKey: endpoint.StringKey("meter"), DeviceType: 0x0510,
+			FriendlyName: "Meter", Measurement: r.src, Instance: inst.Load(),
 		}}}})
 	}
 	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)

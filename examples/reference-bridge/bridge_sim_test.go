@@ -79,10 +79,10 @@ func TestBridgeSimFlag(t *testing.T) {
 	}
 
 	// The composition: every simulated endpoint after the daemon's own.
-	light1 := mountedEndpoint(t, br, "demo-bridgesim-light1-1")
+	light1 := mountedEndpoint(t, br, "demo:bridgesim-light1:1")
 	for _, ep := range br.Topology().Endpoints {
-		if ep != nil && ep.ID > light1.ID && !ep.Part && !strings.HasPrefix(ep.DeviceAddress, "demo-bridgesim-") {
-			t.Errorf("endpoint %d (%s) after the simulated bridge's first: the simulation must come last", ep.ID, ep.DeviceAddress)
+		if ep != nil && ep.ID > light1.ID && !ep.Part && !strings.HasPrefix(ep.SourceKey.String(), "demo:bridgesim-") {
+			t.Errorf("endpoint %d (%s) after the simulated bridge's first: the simulation must come last", ep.ID, ep.SourceKey)
 		}
 	}
 	composed := byID(number(sim.composed.Device))

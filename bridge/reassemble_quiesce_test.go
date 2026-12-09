@@ -96,8 +96,7 @@ type switchedSnapshotter struct {
 func newSwitchedSnapshotter(srv contract.ClusterServer) *switchedSnapshotter {
 	return &switchedSnapshotter{
 		ep: &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", DeviceAddress: "e",
-			Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		},
 		with: true, entered: make(chan struct{}), release: make(chan struct{}),
 	}

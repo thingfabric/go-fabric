@@ -25,7 +25,7 @@ import (
 // another endpoint.
 func TestSoilSensorEndpoint(t *testing.T) {
 	f, n := startFleetNode(t)
-	ep := mountedEndpoint(t, n.Bridge(), "demo-soil-1")
+	ep := mountedEndpoint(t, n.Bridge(), "demo:soil:1")
 	if ep.DeviceType != contract.MeasurementClassDeviceType(contract.MeasurementSoilMoisture) || ep.DeviceType != 0x0045 {
 		t.Fatalf("soil endpoint device type = 0x%04X, want SoilSensor 0x0045", ep.DeviceType)
 	}
@@ -84,7 +84,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lamp := mountedEndpoint(t, br, "demo-light-1")
+	lamp := mountedEndpoint(t, br, "demo:light:1")
 	v, _ := actions.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), actionsdef.AttrEndpointLists)
 	lists := v.(spec.List[actionsdef.EndpointListStruct])
 	if len(lists) != 1 || !slices.Equal(lists[0].Endpoints, []datatype.EndpointNumber{lamp.ID}) {
@@ -107,7 +107,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 		t.Error("an unsupported command reached the host")
 	}
 
-	aq := mountedEndpoint(t, br, "demo-airquality-1")
+	aq := mountedEndpoint(t, br, "demo:airquality:1")
 	devs, ok := readMounted(t, aq, ecodef.ClusterID, ecodef.AttrDeviceDirectory).(spec.List[spec.Encodable])
 	if !ok || len(devs) != 1 {
 		t.Fatalf("DeviceDirectory = %#v", devs)

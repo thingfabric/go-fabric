@@ -37,7 +37,7 @@ import (
 func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("w"), Scope: "s", DeviceAddress: "d"}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("w"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 
 		spy := &reachAttrReporterSpy{}
@@ -92,7 +92,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", DeviceAddress: "d", Source: labelSource{labels}}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", Source: labelSource{labels}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -202,7 +202,7 @@ func (d *invokeChangeDispatcher) Invoke(_ context.Context, subject contract.Subj
 func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)

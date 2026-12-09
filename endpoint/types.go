@@ -104,10 +104,6 @@ type Endpoint struct {
 	// forever. Reachable above carries that reading for callers that
 	// only inspect the assembled topology.
 	Availability AvailabilityProbe
-	// ChannelAddress is the source's address in the owner's own
-	// namespace, carried through from [Spec.ChannelAddress] for
-	// diagnostics. Empty for the root endpoint.
-	ChannelAddress string
 	// Source is the rich-model implementation of the cluster
 	// surface. nil for the root endpoint and for measurement-only
 	// sub-endpoints (which use Measurement instead).
@@ -128,28 +124,13 @@ type Endpoint struct {
 	// Scope is the [Snapshot.Scope] the endpoint was assembled from.
 	// Empty for the root and aggregator endpoints.
 	Scope string
-	// DeviceAddress is the address of the PHYSICAL device behind this
-	// endpoint, in the owner's own namespace. Several endpoints of one
-	// device share it, which is what lets a device-level signal —
-	// reachability above all — be fanned out to all of them
-	// ([Bridge.NotifyDeviceReachable]). Empty when the owner has no
-	// such notion, and on the root and aggregator endpoints.
-	DeviceAddress string
+	// DeviceKey is the physical device this endpoint belongs to
+	// ([Spec.DeviceKey]; the endpoint's own StableKey when the spec names
+	// none). Zero on the root and aggregator endpoints.
+	DeviceKey DeviceKey
 
-	// BridgeVendorID / BridgeProductID carry the bridge-wide VID/PID
-	// the assembler copies from the topology. The bridged-endpoint
-	// BridgedDeviceBasicInformation cluster server reports these so an
-	// operator-supplied production VID/PID surfaces on every bridged
-	// endpoint instead of the CSA test pair (0xFFF1/0x8001). Zero
-	// values trigger the test-pair fallback for the dev workflow.
-	BridgeVendorID  datatype.VendorID
-	BridgeProductID uint16
-	// BridgeVendorName is the node's own VendorName ([Config.VendorName]),
-	// stamped like BridgeVendorID: the BridgedDeviceBasicInformation
-	// VendorName of a bridged endpoint without one of its own.
-	BridgeVendorName string
 	// VendorName is the bridged device's own manufacturer
-	// ([Spec.VendorName]); empty falls back to BridgeVendorName.
+	// ([Spec.VendorName]); empty serves none.
 	VendorName string
 	// BridgedBasicInformation is [Spec.BridgedBasicInformation]: what the
 	// host states of the bridged device's BridgedDeviceBasicInformation.
@@ -1008,9 +989,6 @@ type Topology struct {
 	// ProductID is the bridge's vendor-assigned product identifier
 	// (BasicInformation.ProductID, Matter §11.1.5.4).
 	ProductID uint16
-	// VendorName is the node's BasicInformation VendorName
-	// ([Config.VendorName]).
-	VendorName string
 	// CommissionsOverBLE states that the node commissions over Bluetooth
 	// LE (a node with a BLE radio, node.Network.GATT): the node condition
 	// CustomNetworkConfig does not hold for it, so RootNode requires

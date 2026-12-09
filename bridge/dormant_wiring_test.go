@@ -52,15 +52,15 @@ func TestNotifyDeviceReachable_FiresReachableChanged(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		ep := &endpointpkg.Endpoint{
-			ID:            7,
-			DeviceType:    0x010A,
-			SourceKey:     endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
-			Scope:         "ccu-1",
-			DeviceAddress: "00021BE9957782",
+			ID:         7,
+			DeviceType: 0x010A,
+			SourceKey:  endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
+			Scope:      "ccu-1",
+			DeviceKey:  endpointpkg.DeviceKeyOf("00021BE9957782"),
 		}
 		b := newReachabilityBridge(t, ep)
 
-		b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
+		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("00021BE9957782"), false)
 
 		records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
 		if len(records) != 1 {
@@ -92,18 +92,18 @@ func TestNotifyDeviceReachable_IgnoresNonMatchingDevice(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		ep := &endpointpkg.Endpoint{
-			ID:            7,
-			DeviceType:    0x010A,
-			SourceKey:     endpointpkg.StringKey("ccu-1|AAAA|1|custom|STATE"),
-			Scope:         "ccu-1",
-			DeviceAddress: "AAAA",
+			ID:         7,
+			DeviceType: 0x010A,
+			SourceKey:  endpointpkg.StringKey("ccu-1|AAAA|1|custom|STATE"),
+			Scope:      "ccu-1",
+			DeviceKey:  endpointpkg.DeviceKeyOf("AAAA"),
 		}
 		b := newReachabilityBridge(t, ep)
 
 		// Different address: no matching endpoint.
-		b.NotifyDeviceReachable("ccu-1", "BBBB", false)
+		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("BBBB"), false)
 		// Different central: no matching endpoint.
-		b.NotifyDeviceReachable("ccu-2", "AAAA", false)
+		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("AAAA-other"), false)
 
 		if records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0); len(records) != 0 {
 			t.Fatalf("EventLog: got %d records, want 0", len(records))
@@ -140,11 +140,11 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		ep := &endpointpkg.Endpoint{
-			ID:            7,
-			DeviceType:    0x010A,
-			SourceKey:     endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
-			Scope:         "ccu-1",
-			DeviceAddress: "00021BE9957782",
+			ID:         7,
+			DeviceType: 0x010A,
+			SourceKey:  endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
+			Scope:      "ccu-1",
+			DeviceKey:  endpointpkg.DeviceKeyOf("00021BE9957782"),
 		}
 		b := newReachabilityBridge(t, ep)
 
@@ -172,7 +172,7 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 		}
 		attachSpied(b, mgr)
 
-		b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
+		b.NotifyDeviceReachable(endpointpkg.DeviceKeyOf("00021BE9957782"), false)
 
 		// Drive the engine synchronously with a wall-clock offset rather than
 		// waiting in real time: Manager.Subscribe stamps lastReport=now at

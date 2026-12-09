@@ -5,8 +5,10 @@ package endpoint
 
 import (
 	"context"
+	"slices"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
@@ -44,28 +46,33 @@ func descriptorOf(t *testing.T, ep *Endpoint) *mattercore.Descriptor {
 	return nil
 }
 
-// TestBridgedBasicInformationVendorAndProductIDs: the bridged endpoint
-// serves the node's VendorID and ProductID the assembler copied onto it,
-// and the CSA test pair 0xFFF1 / 0x8001 when none was copied.
-func TestBridgedBasicInformationVendorAndProductIDs(t *testing.T) {
+// TestBridgedBasicInformationServesOnlyWhatTheHostStates (review E17,
+// finding 128, W2-D5a): without a statement of the host the bridged
+// endpoint serves no VendorName, VendorID, ProductName, ProductID or
+// ProductLabel — no node-wide fallback, no CSA test pair, nothing derived
+// from a host address — as matter.js's bridged server backfills uniqueId
+// alone; what the host states is served as stated.
+func TestBridgedBasicInformationServesOnlyWhatTheHostStates(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name       string
-		vendor     datatype.VendorID
-		product    uint16
-		wantVendor datatype.VendorID
-		wantPr     uint16
-	}{
-		{"none copied", 0, 0, 0xFFF1, 0x8001},
-		{"copied", 0x1234, 0x5678, 0x1234, 0x5678},
-	} {
-		ep := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, BridgeVendorID: tc.vendor, BridgeProductID: tc.product}
-		b := bridgedInfoOf(t, ep)
-		if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002); v != tc.wantVendor { // VendorID
-			t.Errorf("%s: VendorID = %v, want %#x", tc.name, v, tc.wantVendor)
+	ids := []datatype.AttributeID{0x0001, 0x0002, 0x0003, 0x0004, 0x000E} // VendorName, VendorID, ProductName, ProductID, ProductLabel
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	bare := bridgedInfoOf(t, &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}})
+	for _, id := range ids {
+		if v, ok := bare.MatterRead(ctx, id); ok {
+			t.Errorf("unstated attribute 0x%04X served as %v", id, v)
 		}
-		if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != tc.wantPr { // ProductID
-			t.Errorf("%s: ProductID = %v, want %#x", tc.name, v, tc.wantPr)
+		if slices.Contains(bare.MatterDescribe().Attributes, id) {
+			t.Errorf("unstated attribute 0x%04X listed", id)
+		}
+	}
+	vendor, product, name, label := datatype.VendorID(0x1234), uint16(0x5678), "Lamp", "Lamp L1"
+	stated := bridgedInfoOf(t, &Endpoint{
+		ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, VendorName: "ACME",
+		BridgedBasicInformation: bdbidef.Patch{VendorId: &vendor, ProductId: &product, ProductName: &name, ProductLabel: &label},
+	})
+	for id, want := range map[datatype.AttributeID]any{0x0001: "ACME", 0x0002: vendor, 0x0003: name, 0x0004: product, 0x000E: label} {
+		if v, _ := stated.MatterRead(ctx, id); v != want {
+			t.Errorf("stated attribute 0x%04X = %v, want %v", id, v, want)
 		}
 	}
 }

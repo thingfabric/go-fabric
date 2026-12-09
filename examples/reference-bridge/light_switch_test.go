@@ -38,13 +38,13 @@ func TestLightSwitchFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 	br := n.Bridge()
-	ep := mountedEndpoint(t, br, "demo-lightswitch-1")
+	ep := mountedEndpoint(t, br, "demo:lightswitch:1")
 	if ep.DeviceType != 0x0103 {
 		t.Fatalf("device type 0x%04X, want the On/Off Light Switch 0x0103", ep.DeviceType)
 	}
 	for _, other := range br.Topology().Endpoints {
 		if other != nil && other.ID > ep.ID {
-			t.Errorf("endpoint %d (%s) after the light switch %d: the switch must come last", other.ID, other.DeviceAddress, ep.ID)
+			t.Errorf("endpoint %d (%s) after the light switch %d: the switch must come last", other.ID, other.SourceKey, ep.ID)
 		}
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {

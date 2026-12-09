@@ -39,7 +39,7 @@ func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Clust
 // it.
 func TestVacuumServesItsAreas(t *testing.T) {
 	f, br := startFleetBridge(t)
-	vac := mountedEndpoint(t, br, "demo-vacuum-1")
+	vac := mountedEndpoint(t, br, "demo:vacuum:1")
 	if maps := readMounted(t, vac, sa.ClusterID, sa.AttrSupportedMaps).(spec.List[sa.MapStruct]); len(maps) != 1 {
 		t.Errorf("SupportedMaps %+v, want one map", maps)
 	}
@@ -101,7 +101,7 @@ func TestPanelUnlatchesAndMoves(t *testing.T) {
 		t.Fatalf("device type 0x0231 is %q", name)
 	}
 	_, br := startFleetBridge(t)
-	panel := mountedEndpoint(t, br, "demo-panel-1")
+	panel := mountedEndpoint(t, br, "demo:panel:1")
 	if panel.DeviceType != closure.DeviceTypeClosurePanel {
 		t.Fatalf("panel advertises 0x%04X", panel.DeviceType)
 	}
@@ -135,7 +135,7 @@ func TestPanelUnlatchesAndMoves(t *testing.T) {
 // ThermostatUserInterfaceConfiguration with matter.js's initial values.
 func TestThermostatHasItsUIConfiguration(t *testing.T) {
 	_, br := startFleetBridge(t)
-	ts := mountedEndpoint(t, br, "demo-thermostat-1")
+	ts := mountedEndpoint(t, br, "demo:thermostat:1")
 	if v := readMounted(t, ts, tsuic.ClusterID, tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode %v", v)
 	}

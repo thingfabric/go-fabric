@@ -29,13 +29,6 @@ type Config struct {
 	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier.
 	ProductID uint16
-	// VendorName is the node's own BasicInformation VendorName. A bridged
-	// endpoint whose [Spec.VendorName] is empty serves it as its
-	// BridgedDeviceBasicInformation VendorName, so the vendor fields
-	// controllers rely on stay filled; empty as well, the attribute is not
-	// served — matter.js's default for a bridged device, where vendorName
-	// is optional and its bridge example sets none.
-	VendorName string
 	// Groups is the node's group state. When set, every bridged endpoint
 	// whose device type mandates the Groups cluster (on-off-light,
 	// on-off-plug-in-unit, … — schema.DeviceTypeRequiresServerCluster)
@@ -109,10 +102,7 @@ func (c Config) Validate() error {
 	if c.ProductID == 0 {
 		return errors.New("endpoint: Config.ProductID must be non-zero")
 	}
-	// VendorName is served as every bridged endpoint's
-	// BridgedDeviceBasicInformation VendorName that states none of its
-	// own, uncut: held once here (review II, R2-P6-wire-2502, decision 201).
-	return checkBridgeVendorName(c.VendorName)
+	return nil
 }
 
 // Assembler turns snapshots of [Spec] values into a [Topology]. It is
@@ -258,10 +248,9 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		state:      a.aggregatorState,
 	}
 	topology := &Topology{
-		Endpoints:  []*Endpoint{root, aggregator},
-		VendorID:   a.cfg.VendorID,
-		ProductID:  a.cfg.ProductID,
-		VendorName: a.cfg.VendorName,
+		Endpoints: []*Endpoint{root, aggregator},
+		VendorID:  a.cfg.VendorID,
+		ProductID: a.cfg.ProductID,
 	}
 
 	run := &assemblyRun{seen: make(map[SourceKey]struct{})}
@@ -314,18 +303,15 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 	sort.SliceStable(topology.Endpoints, func(i, j int) bool {
 		return topology.Endpoints[i].ID < topology.Endpoints[j].ID
 	})
-	// Stamp every bridged endpoint with the bridge-wide VID/PID so the
-	// BridgedDeviceBasicInformation cluster server can read them from
-	// the endpoint without a back-pointer to the topology. Skipped for
-	// the root + aggregator endpoints (they only carry root-side
-	// BasicInformation, not BridgedDeviceBasicInformation).
+	// Hand every bridged endpoint the node's fabrics for its Binding
+	// servers. The node's VendorID, ProductID and VendorName are the
+	// root's BasicInformation and are not stamped on a bridged endpoint:
+	// its BridgedDeviceBasicInformation serves only what the host states
+	// (W2-D5a).
 	for _, ep := range topology.Endpoints {
 		if ep == nil || ep.IsRoot() || ep.IsAggregator() {
 			continue
 		}
-		ep.BridgeVendorID = topology.VendorID
-		ep.BridgeProductID = topology.ProductID
-		ep.BridgeVendorName = topology.VendorName
 		ep.fabrics = a.cfg.Fabrics
 	}
 	return topology, nil
@@ -445,16 +431,15 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		Reachable:  reachable,
 		// The 32-byte NodeLabel cap is Matter's constraint, so the
 		// assembly enforces it however the label was produced.
-		FriendlyName:   truncateLabel(spec.FriendlyName),
-		ChannelAddress: spec.ChannelAddress,
-		Availability:   spec.Availability,
-		Source:         spec.Source,
-		Measurement:    spec.Measurement,
-		PowerSource:    spec.PowerSource,
-		SourceKey:      spec.StableKey,
-		Scope:          scope,
-		DeviceAddress:  spec.DeviceAddress,
-		VendorName:     spec.VendorName,
+		FriendlyName: truncateLabel(spec.FriendlyName),
+		Availability: spec.Availability,
+		Source:       spec.Source,
+		Measurement:  spec.Measurement,
+		PowerSource:  spec.PowerSource,
+		SourceKey:    spec.StableKey,
+		Scope:        scope,
+		DeviceKey:    deviceKeyFor(spec),
+		VendorName:   spec.VendorName,
 		// What the host states of the bridged device's basic information
 		// (R2-P5-apidev-02).
 		BridgedBasicInformation: spec.BridgedBasicInformation,

@@ -102,8 +102,8 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 	}
 	inner := func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("plug:joining"), DeviceAddress: "J", DeviceType: device.OnOffPlugInUnitID,
-			FriendlyName: "Joining", ChannelAddress: "J:1", Source: &joiningPlug{srv: joining},
+			StableKey: endpoint.StringKey("plug:joining"), DeviceType: device.OnOffPlugInUnitID,
+			FriendlyName: "Joining", Source: &joiningPlug{srv: joining},
 		}}}})
 	}
 	if _, err := n.observeTopology(inner)(ctx); err != nil {
@@ -148,8 +148,8 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 		}
 		mu.Unlock()
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey(key), DeviceAddress: key, DeviceType: device.OnOffPlugInUnitID,
-			FriendlyName: key, ChannelAddress: key + ":1", Source: &joiningPlug{srv: srv},
+			StableKey: endpoint.StringKey(key), DeviceType: device.OnOffPlugInUnitID,
+			FriendlyName: key, Source: &joiningPlug{srv: srv},
 		}}}})
 	}
 	n := newMDNSTestNode(t, cfg)

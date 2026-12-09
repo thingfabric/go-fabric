@@ -1679,8 +1679,7 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 	if topo == nil {
 		return ErrNotStarted
 	}
-	type device struct{ scope, address string }
-	var devices []device
+	var devices []endpoint.DeviceKey
 	for _, key := range keys {
 		found := false
 		for _, ep := range topo.Bridged() {
@@ -1688,9 +1687,8 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 				continue
 			}
 			found = true
-			d := device{ep.Scope, ep.DeviceAddress}
-			if !slices.Contains(devices, d) {
-				devices = append(devices, d)
+			if !slices.Contains(devices, ep.DeviceKey) {
+				devices = append(devices, ep.DeviceKey)
 			}
 			break
 		}
@@ -1700,7 +1698,7 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 	}
 	versions := a.n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) {
 		for _, d := range devices {
-			c.IncreaseConfigurationVersion(d.scope, d.address)
+			c.IncreaseConfigurationVersion(d)
 		}
 	})
 	// The versions are served already: their write must not depend on

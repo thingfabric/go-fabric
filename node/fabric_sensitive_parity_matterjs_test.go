@@ -386,7 +386,7 @@ func scopeStubTopology() *endpoint.Topology {
 	for i, s := range stubs {
 		topo.Endpoints = append(topo.Endpoints, &endpoint.Endpoint{
 			ID: datatype.EndpointNumber(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
-			Scope: "s", DeviceAddress: "d", Source: scopeStubSource{s},
+			Scope: "s", Source: scopeStubSource{s},
 		})
 	}
 	return topo

@@ -228,13 +228,13 @@ func TestUpdateKeepsAConcurrentRename(t *testing.T) {
 		if err := d.Rename(context.Background(), "Written"); err != nil {
 			t.Error(err)
 		}
-		st.DeviceAddress = "addr"
+		st.Name = "Stated"
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := d.Spec(); s.FriendlyName != "Written" || s.DeviceAddress != "addr" {
-		t.Errorf("FriendlyName %q, DeviceAddress %q; want Written, addr", s.FriendlyName, s.DeviceAddress)
+	if s := d.Spec(); s.FriendlyName != "Stated" {
+		t.Errorf("FriendlyName %q; want Stated", s.FriendlyName)
 	}
 }
 

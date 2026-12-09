@@ -65,8 +65,8 @@ func TestBooleanStateChangeEvent(t *testing.T) {
 		}
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+				StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
+				FriendlyName: "Contact", Measurement: src,
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
@@ -116,8 +116,8 @@ func TestPathValuesReportOnlyMovedAttributes(t *testing.T) {
 		t.Fatal(err)
 	}
 	topo, err := asm.Assemble(context.Background(), []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-		StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-		FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+		StableKey: endpoint.StringKey("contact"), DeviceType: 0x0015,
+		FriendlyName: "Contact", Measurement: src,
 	}}}})
 	if err != nil {
 		t.Fatal(err)
@@ -176,8 +176,8 @@ func TestOccupancyChangedEvent(t *testing.T) {
 				}
 				snap := func(ctx context.Context) (*endpoint.Topology, error) {
 					return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-						StableKey: endpoint.StringKey("occ"), DeviceAddress: "O", DeviceType: 0x0107,
-						FriendlyName: "Occupancy", ChannelAddress: "O:1", Measurement: c.src,
+						StableKey: endpoint.StringKey("occ"), DeviceType: 0x0107,
+						FriendlyName: "Occupancy", Measurement: c.src,
 					}}}})
 				}
 				b := newStartedBridgeWithSnapshotter(t, snap)

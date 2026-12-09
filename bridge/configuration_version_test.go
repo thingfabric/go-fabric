@@ -10,6 +10,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode pins matter.js
@@ -28,7 +29,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		}
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
-		got := b.IncreaseConfigurationVersion("ccu1", "MANYTMP")
+		got := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("MANYTMP"))
 		if len(got.Bridged) != 30 {
 			t.Fatalf("raised %d bridged endpoints, want the device's 30", len(got.Bridged))
 		}
@@ -46,7 +47,7 @@ func TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode(t *testing.T) {
 		if v, _ := bi.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(2) {
 			t.Errorf("BasicInformation.ConfigurationVersion = %v, want 2", v)
 		}
-		if none := b.IncreaseConfigurationVersion("ccu1", "NO-SUCH-DEVICE"); len(none.Bridged) != 0 || none.Node != 0 {
+		if none := b.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("NO-SUCH-DEVICE")); len(none.Bridged) != 0 || none.Node != 0 {
 			t.Errorf("an unknown device raised %+v", none)
 		}
 	})
@@ -68,10 +69,10 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 		mustAttachRoot(t, b, []contract.ClusterServer{bi})
 
 		got := b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) {
-			if raised := c.IncreaseConfigurationVersion("ccu1", "MANYTMP"); len(raised) != 30 {
+			if raised := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("MANYTMP")); len(raised) != 30 {
 				t.Errorf("raised %d endpoints, want 30", len(raised))
 			}
-			if raised := c.IncreaseConfigurationVersion("ccu1", "NO-SUCH-DEVICE"); len(raised) != 0 {
+			if raised := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf("NO-SUCH-DEVICE")); len(raised) != 0 {
 				t.Errorf("an unknown device raised %v", raised)
 			}
 		})

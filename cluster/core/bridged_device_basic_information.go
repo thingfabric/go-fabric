@@ -236,6 +236,9 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 	if cfg.UniqueID == "" {
 		return nil, errors.New("core: BridgedDeviceBasicInformation Config.UniqueID must be non-empty")
 	}
+	if err := CheckBridgedVendorID(cfg.VendorID, cfg.VendorID != 0); err != nil {
+		return nil, err
+	}
 	serialNumber := cfg.SerialNumber
 	// Reachable is taken from cfg so the bridge can advertise the
 	// underlying host device's live availability at construction time
@@ -336,19 +339,31 @@ func validateBridgedBasicInfoAttributes(cfg BridgedConfig, log *slog.Logger) {
 			slog.String("value", cfg.UniqueID),
 		)
 	}
-	// VendorID is optional on bridged devices, but when supplied it must be a
-	// valid device identity. Mirrors matter.js basic-information-validators.ts:32
-	// (`vendorId > 0xfff4`); 0xFFF5-0xFFFF are reserved test/anchor IDs. Warn
-	// rather than block — bridged metadata is advisory, not a commissioned
-	// identity.
-	if cfg.VendorID != 0 && cfg.VendorID > 0xFFF4 {
-		log.Warn(
-			"matter.bridged_device_basic_information.validate",
-			slog.String("field", "VendorID"),
-			slog.String("reason", "VendorID outside 0x0001-0xFFF4 is not a valid device identity"),
-			slog.String("value", fmt.Sprintf("0x%04X", cfg.VendorID)),
-		)
+}
+
+// ErrBridgedIdentity is the refusal of a VendorID or ProductID that is
+// no device identity ([CheckBridgedVendorID], [CheckBridgedProductID]).
+var ErrBridgedIdentity = errors.New("core: BridgedDeviceBasicInformation identity")
+
+// CheckBridgedVendorID refuses a stated VendorID of 0 or above 0xFFF4 —
+// stated, because 0 is also the unset value of [BridgedConfig.VendorID].
+// Mirrors matter.js basic-information-validators.ts:32-36 at db91886c
+// (validateBasicInfoAttributes throws ImplementationError when vendorId is
+// set and 0 or above 0xfff4, for the bridged server as for the root, W2-D5c).
+func CheckBridgedVendorID(id datatype.VendorID, stated bool) error {
+	if stated && (id == 0 || id > 0xFFF4) {
+		return fmt.Errorf("%w: VendorID 0x%04X is outside 0x0001-0xFFF4", ErrBridgedIdentity, uint16(id))
 	}
+	return nil
+}
+
+// CheckBridgedProductID refuses a stated ProductID of 0. Mirrors matter.js
+// basic-information-validators.ts:38-40 at db91886c (W2-D5c).
+func CheckBridgedProductID(id uint16, stated bool) error {
+	if stated && id == 0 {
+		return fmt.Errorf("%w: ProductID 0", ErrBridgedIdentity)
+	}
+	return nil
 }
 
 // Compile-time assertions.

@@ -914,10 +914,9 @@ func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID dat
 
 // NotifyDeviceReachable fires the §9.13.6 BridgedDeviceBasicInformation
 // ReachableChanged event for every bridged endpoint backed by the given
-// physical device (scope + deviceAddress) when its availability flips.
-// Both coordinates are the owner's own — see [endpoint.Snapshot.Scope]
-// and [endpoint.Spec.DeviceAddress] — so one device's several endpoints
-// are addressed together without this package knowing what a device is.
+// physical device (its [endpoint.DeviceKey]) when its availability flips:
+// the key is opaque, so one device's several endpoints are addressed
+// together without this package knowing what a device is.
 //
 // The attribute itself self-heals — cluster servers are reconstructed
 // per dispatch and read dev.Available() live (see endpoint/materialize.go)
@@ -931,7 +930,7 @@ func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID dat
 // `reachable` triggers `events.reachableChanged.emit({ reachableNewValue })`.
 // We route the same event through the bridge's MatterEmitEvent pipeline,
 // addressed to each matching bridged endpoint.
-func (b *Bridge) NotifyDeviceReachable(scope, deviceAddress string, reachable bool) {
+func (b *Bridge) NotifyDeviceReachable(device endpoint.DeviceKey, reachable bool) {
 	if b == nil {
 		return
 	}
@@ -943,7 +942,7 @@ func (b *Bridge) NotifyDeviceReachable(scope, deviceAddress string, reachable bo
 		if ep == nil {
 			continue
 		}
-		if ep.Scope != scope || ep.DeviceAddress != deviceAddress {
+		if device.IsZero() || ep.DeviceKey != device {
 			continue
 		}
 		b.notifyReachable(ep, reachable)
@@ -1079,8 +1078,6 @@ func (b *Bridge) notifyReachable(ep *endpoint.Endpoint, reachable bool) {
 	}
 	b.logger.Debug("matter.bridge.reachable_changed",
 		slog.Int("endpoint", int(ep.ID)),
-		slog.String("scope", ep.Scope),
-		slog.String("address", ep.DeviceAddress),
 		slog.Bool("reachable", reachable))
 }
 
@@ -1198,7 +1195,7 @@ type ConfigurationVersions struct {
 
 // IncreaseConfigurationVersion raises the BridgedDeviceBasicInformation
 // ConfigurationVersion of every bridged endpoint backed by the given
-// physical device (scope + deviceAddress, as for [Bridge.NotifyDeviceReachable])
+// physical device ([endpoint.DeviceKey], as for [Bridge.NotifyDeviceReachable])
 // and, once, the node's BasicInformation ConfigurationVersion — a bridged
 // node's configuration change is the bridge's too — and reports the changes
 // to subscribers. Call it when the device's functionality changes (a
@@ -1206,9 +1203,9 @@ type ConfigurationVersions struct {
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion, which
 // raises the root's BasicInformationServer version when called standalone
 // (TC-BRBINFO-3.2).
-func (b *Bridge) IncreaseConfigurationVersion(scope, deviceAddress string) ConfigurationVersions {
+func (b *Bridge) IncreaseConfigurationVersion(device endpoint.DeviceKey) ConfigurationVersions {
 	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
-	if b.increaseBridgedConfigurationVersion(scope, deviceAddress, out.Bridged) > 0 {
+	if b.increaseBridgedConfigurationVersion(device, out.Bridged) > 0 {
 		out.Node = b.IncreaseNodeConfigurationVersion()
 	}
 	return out
@@ -1229,9 +1226,9 @@ type ConfigurationChange struct {
 // returns the endpoints it raised with their new versions.
 // Mirrors matter.js BridgedDeviceBasicInformationServer.ts:79 (no root
 // increment under a shared context).
-func (c *ConfigurationChange) IncreaseConfigurationVersion(scope, deviceAddress string) map[datatype.EndpointNumber]uint32 {
+func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.DeviceKey) map[datatype.EndpointNumber]uint32 {
 	raised := map[datatype.EndpointNumber]uint32{}
-	c.b.increaseBridgedConfigurationVersion(scope, deviceAddress, raised)
+	c.b.increaseBridgedConfigurationVersion(device, raised)
 	for id, v := range raised {
 		c.bridged[id] = v
 	}
@@ -1286,7 +1283,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*Configuration
 
 // increaseBridgedConfigurationVersion raises the device's bridged
 // endpoints into raised, marks each dirty and returns how many it raised.
-func (b *Bridge) increaseBridgedConfigurationVersion(scope, deviceAddress string, raised map[datatype.EndpointNumber]uint32) int {
+func (b *Bridge) increaseBridgedConfigurationVersion(device endpoint.DeviceKey, raised map[datatype.EndpointNumber]uint32) int {
 	if b == nil {
 		return 0
 	}
@@ -1297,7 +1294,7 @@ func (b *Bridge) increaseBridgedConfigurationVersion(scope, deviceAddress string
 	mgr := b.subscriptionManagerLocked()
 	n := 0
 	for _, ep := range topo.Bridged() {
-		if ep == nil || ep.Scope != scope || ep.DeviceAddress != deviceAddress {
+		if ep == nil || device.IsZero() || ep.DeviceKey != device {
 			continue
 		}
 		raised[ep.ID] = ep.IncreaseConfigurationVersion()

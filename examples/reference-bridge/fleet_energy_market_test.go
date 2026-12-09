@@ -35,8 +35,8 @@ import (
 // run 38114710064 saw Null for each).
 func TestEnergyMarketWireShapes(t *testing.T) {
 	f, br := startFleetBridge(t)
-	tariff := mountedEndpoint(t, br, "demo-tariff-1")
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
+	tariff := mountedEndpoint(t, br, "demo:tariff:1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	for _, trigger := range []uint64{
 		triggerTariffDataUpdated | uint64(tariff.ID)<<32, triggerPriceForecastUpdate, triggerGridForecastConditions,
 		triggerMeteringAttributesUpdate | uint64(meter.ID)<<32,
@@ -101,7 +101,7 @@ func TestEnergyMarketDevices(t *testing.T) {
 		}
 	}
 	_, br := startFleetBridge(t)
-	tariff := mountedEndpoint(t, br, "demo-tariff-1")
+	tariff := mountedEndpoint(t, br, "demo:tariff:1")
 	if tariff.DeviceType != datatype.DeviceTypeID(deviceTypeElectricalEnergyTariff) {
 		t.Fatalf("tariff endpoint %+v", tariff)
 	}
@@ -116,7 +116,7 @@ func TestEnergyMarketDevices(t *testing.T) {
 	if v := readMounted(t, tariff, egc.ClusterID, egc.AttrLocalGenerationAvailable); v != true {
 		t.Errorf("LocalGenerationAvailable %v", v)
 	}
-	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
+	meter := mountedEndpoint(t, br, "demo:electricalmeter:1")
 	if meter.DeviceType != datatype.DeviceTypeID(deviceTypeElectricalMeter) {
 		t.Fatalf("meter endpoint %+v", meter)
 	}

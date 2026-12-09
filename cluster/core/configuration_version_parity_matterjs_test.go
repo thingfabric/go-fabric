@@ -32,15 +32,14 @@ import (
 )
 
 // configVersionDevice is a fabrictest device serving bridged OnOffLights
-// with the given keys (each its own physical device, DeviceAddress = key).
+// with the given keys (each its own physical device: its DeviceKey is its StableKey).
 func configVersionDevice(t *testing.T, keys ...string) *fabrictest.Device {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	eps := make([]node.Endpoint, 0, len(keys))
 	for _, k := range keys {
 		l, err := device.NewOnOffLight(context.Background(), device.Options{
-			StableKey: endpoint.StringKey(k), Name: k, DeviceAddress: k,
-		})
+			StableKey: endpoint.StringKey(k), Name: k})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,8 +145,8 @@ func TestConfigurationVersionGroupsBridgedChanges(t *testing.T) {
 	before := configVersion(t, d)
 
 	d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) {
-		c.IncreaseConfigurationVersion(node.Scope, "lightA")
-		c.IncreaseConfigurationVersion(node.Scope, "lightB")
+		c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey("lightA")))
+		c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey("lightB")))
 	})
 
 	if got := configVersion(t, d); got != before+1 {

@@ -352,8 +352,8 @@ func TestParts(t *testing.T) {
 func TestSpec(t *testing.T) {
 	t.Parallel()
 	d, err := NewOnOffPlugInUnit(context.Background(), Options{
-		StableKey: endpoint.StringKey("k"), Name: "Plug", Vendor: "ACME", DeviceAddress: "dev-1",
-		ChannelAddress: "dev-1:3", Conditions: []string{"Active"},
+		StableKey: endpoint.StringKey("k"), Name: "Plug", Vendor: "ACME", DeviceKey: DeviceKeyOf("dev-1"),
+		Conditions: []string{"Active"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -361,7 +361,7 @@ func TestSpec(t *testing.T) {
 	d.SetReachable(context.Background(), false)
 	s := d.Spec()
 	if s.StableKey != endpoint.StringKey("k") || s.FriendlyName != "Plug" || s.VendorName != "ACME" ||
-		s.DeviceAddress != "dev-1" || s.ChannelAddress != "dev-1:3" || s.Availability() || s.NodeLabel != "" ||
+		s.DeviceKey != DeviceKeyOf("dev-1") || s.Availability() || s.NodeLabel != "" ||
 		!slices.Equal(s.DeviceConditions, []string{"Active"}) || s.DeviceType != OnOffPlugInUnitID {
 		t.Errorf("spec %+v", s)
 	}

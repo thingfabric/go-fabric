@@ -63,19 +63,17 @@ func TestAssembleFromSpecsBuildsThreeTierTopology(t *testing.T) {
 
 	specs := []endpoint.Spec{
 		{
-			StableKey:      specKey(central, "DEV0001", 1, "SWITCH"),
-			DeviceType:     0x010A,
-			FriendlyName:   "Lamp",
-			ChannelAddress: "DEV0001:1",
-			Source:         specSource{deviceType: 0x010A},
+			StableKey:    specKey(central, "DEV0001", 1, "SWITCH"),
+			DeviceType:   0x010A,
+			FriendlyName: "Lamp",
+			Source:       specSource{deviceType: 0x010A},
 		},
 		{
-			StableKey:      specKey(central, "DEV0002", 3, "SWITCH"),
-			DeviceType:     0x0100,
-			FriendlyName:   "Unreachable Lamp",
-			ChannelAddress: "DEV0002:3",
-			Availability:   dead,
-			Source:         specSource{deviceType: 0x0100},
+			StableKey:    specKey(central, "DEV0002", 3, "SWITCH"),
+			DeviceType:   0x0100,
+			FriendlyName: "Unreachable Lamp",
+			Availability: dead,
+			Source:       specSource{deviceType: 0x0100},
 		},
 	}
 
@@ -115,15 +113,11 @@ func TestAssembleFromSpecsBuildsThreeTierTopology(t *testing.T) {
 		if ep.FriendlyName != spec.FriendlyName {
 			t.Errorf("bridged[%d].FriendlyName=%q, want %q", i, ep.FriendlyName, spec.FriendlyName)
 		}
-		if ep.ChannelAddress != spec.ChannelAddress {
-			t.Errorf("bridged[%d].ChannelAddress=%q, want %q", i, ep.ChannelAddress, spec.ChannelAddress)
+		if want := endpoint.DeviceKeyOf(spec.StableKey); ep.DeviceKey != want {
+			t.Errorf("bridged[%d].DeviceKey=%+v, want its StableKey's %+v", i, ep.DeviceKey, want)
 		}
 		if !ep.HasParentEndpointID || ep.ParentEndpointID != 1 {
 			t.Errorf("bridged[%d] parent = (%d, has=%v), want (1, true)", i, ep.ParentEndpointID, ep.HasParentEndpointID)
-		}
-		if ep.BridgeVendorID != top.VendorID || ep.BridgeProductID != top.ProductID {
-			t.Errorf("bridged[%d] VID/PID = 0x%04X/0x%04X, want the bridge's 0x%04X/0x%04X",
-				i, ep.BridgeVendorID, ep.BridgeProductID, top.VendorID, top.ProductID)
 		}
 	}
 
