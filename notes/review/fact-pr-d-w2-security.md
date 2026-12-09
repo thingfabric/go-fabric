@@ -138,3 +138,24 @@ Baum), Ausgabe unter N1. Keine Guards gestartet.
 | H2 | Hinweis | `node/security.go:566-570` | Ein Host-Keystore, dessen `Signer` `nil` liefert, lässt `signer.Public()` paniken; der Vertrag (`contract/keystore.go:80-87`) verspricht einen Signer, schließt `nil` aber nicht wörtlich aus. | `signer == nil` als `errSignerNotNOCKey` behandeln. |
 
 **Bereit zum Abschluss der Welle:** B1–B6 ja; N1 vorher mitnehmen (Einzeiler + Testfall, gleicher Grund wie B1, medium).
+
+## Nachlese Fix-Runde 2 (c6d3d73fd)
+
+Gelesen: `git diff 2ebbf4831 c6d3d73fd -- store node` (2730d402e, eb6b294dd, 8291633a5). Ein Probe-Test per
+`go test -overlay` (Scratchpad, nicht im Baum), Ausgabe unter N2. Keine Guards gestartet; `TestReseal…` mit leerem
+Schlüssel nicht selbst gefahren [U].
+
+| # | Verdikt | Beleg |
+| --- | --- | --- |
+| N1 | **behoben**, an der Wurzel | `store/seal.go:272-279`: nur ein gespeicherter Nicht-NULL-Wert, der unter Sealer und AAD authentisch öffnet, wird von `nil` zu `[]byte{}`; NULL bleibt `nil` (`:255-256`), jeder Fehlerpfad (`:259-262`, `:266`, `:270`) unverändert, `sealAAD`/`Seal`/`Open` nicht berührt — kein fehlender Wert wird zu einem gültigen leeren. Alle Aufrufer (grep `openColumn`, Nicht-Test): `identity.go:163` private_key → einziger Leser `operational_credentials_keystore.go:95` (`ParseRawPrivateKey`, nil und leer scheitern gleich; mit Host-Keystore wird das Feld nicht gelesen, `node/security.go:503-516`); `identity.go:166` ipk und `resumption.go:81` → Längenprüfung (`identity.go:169`, `resumption.go:85`); `seal.go:376` Settings/Canary → `string(plain)`, Vergleich `:484`, kein Unterschied; `seal.go:938` verwirft den Wert; `seal.go:869` Reseal = der Fix; `fabric.go:531`, `:703` → `nonNilKey` jetzt ohne Wirkung, unschädlich; `icd.go:80` und `doorlock.go:213` reichen den Wert durch, weder vorher noch nachher ein Fehler (Leser `cluster/lock/doorlock_server.go:574` `Decrypt`; dessen Verhalten bei Länge 0 nicht gelesen [U]). |
+| N1, Nebenwirkung | **strenger, nicht lockerer** | `groupkeys.go:358-375`: ein versiegelter leerer `epoch_key0` öffnete vorher als `nil` und übersprang die Längenprüfung (`:372`, `plain != nil`), jetzt `errMalformedKey`; ein versiegelter leerer Slot 1/2 nimmt jetzt den Zweig `:362-370` (absent, `EpochStart` = 0) wie eine klare Zeile, vorher blieb `EpochStart` stehen. Gelesen, nicht gemessen; dass ein Schreiben leere Schlüssel ablehnt, nur aus dem Kommentar `:43-45` [U]. |
+| H2 | **behoben** für nil-Interface, `Public()` = nil, typed-nil-Public, Nicht-ECDSA | `node/security.go:568-574` vor dem `Decode`; Test `node/signer_matches_noc_internal_test.go:27-38` (gemessen: PASS). Fremde Kurve: `pub.Bytes()` ≠ 65-Byte-Punkt des NOC → `errSignerNotNOCKey` (`:579-581`, gelesen). |
+| H1 | bleibt, einverstanden | `cluster/core/operational_credentials.go:1068-1076`: das `break` lässt nur Zeilen uncommittet, die `rollbackPendingLocked` (`:1084`) zurückrollt — fail-closed. |
+
+### Neuer Befund
+
+| # | Schwere | Ort | Befund | Fix |
+| --- | --- | --- | --- | --- |
+| N2 | low | `node/security.go:568-571` | Ein typed-nil-**Signer** (`crypto.Signer` mit `(*ecdsa.PrivateKey)(nil)`) ist kein nil-Interface und panikt in `signer.Public()`. Gemessen: `PROBE recover=runtime error: invalid memory address or nil pointer dereference`. Der Test deckt nur den typed-nil-*Public*. `secure/sigma/sigma.go:859-862` (`checkSigner`) fängt genau diesen Fall schon ab. Nur mit Host-Keystore, der den Vertrag (`contract/keystore.go:80-87`) verletzt; ob ein `recover` darüber liegt: [U]. | Dieselbe Bedingung wie `sigma.go:860` (`key == nil \|\| (ok && k == nil)`) + Testzeile. |
+
+**Bereit zum Abschluss der Welle:** ja; N2 (low, Einzeiler) im selben PR mitnehmen.

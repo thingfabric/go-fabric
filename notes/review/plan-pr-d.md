@@ -492,6 +492,12 @@ Signatur — D9 schreibt die Stellen so, dass #31 ein Typwechsel bleibt.
   `inprocess_test.go:386` (D5); Host-`store.Port` muss leeren `PrivateKey` annehmen (D6).
 - **Offene Referenzfragen** [U]: Schema-Default ConfigurationVersion = 1 am Bridged-Endpoint; Event bei Anfangswert
   `reachable: false`.
+- **Flake-Kandidat** (Guards @c6d3d73fd, einmal in `make ci`/cover-check): `cluster/core` `TestCommissionerControlClose`
+  (`commissioner_control_test.go:351`, „a result after Close"); Datei von Welle 2 unberührt; `-count=50` und `-race -count=30`
+  grün. Vermutlich überholt das Ergebnis der Freigabe `Close` — Folge-Issue vor dem Release.
+- **Nachlese-Ergebnis:** N1 (Reseal, `openColumn`), H2, N2 (typed-nil-Signer) behoben; H1 (`break`) bleibt, Fable
+  einverstanden; Nebenwirkung strenger: versiegelter leerer `epoch_key0` → `errMalformedKey` (`store/groupkeys.go:358-375`, [U]
+  nicht gemessen).
 
 ## Pfadinventar PR D
 
