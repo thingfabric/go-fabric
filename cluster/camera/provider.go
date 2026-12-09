@@ -739,7 +739,7 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		}
 		// A re-offer: the table still holds the session as it was, and
 		// the controller can end it.
-		return nil, spec.Errorf(im.StatusFailure, "%v", err)
+		return nil, spec.Errorf(im.StatusFailure, "%w", err)
 	}
 	if newSession {
 		p.settleClaim(fabric, crossed, true)
@@ -814,9 +814,9 @@ func (p *Provider) provideIceCandidates(ctx context.Context, fields any) (any, e
 // error, if any, joins the FAILURE's message.
 func (p *Provider) abandonSession(ctx context.Context, id uint16, cause error) error {
 	if err := p.port.EndSession(ctx, id, uint8(wpdef.WebRTCEndReasonUnknownReason)); err != nil {
-		return spec.Errorf(im.StatusFailure, "%v (ending the session at the port: %v)", cause, err)
+		return spec.Errorf(im.StatusFailure, "%w (ending the session at the port: %s)", cause, err.Error())
 	}
-	return spec.Errorf(im.StatusFailure, "%v", cause)
+	return spec.Errorf(im.StatusFailure, "%w", cause)
 }
 
 // maxEndReason is the highest WebRTCEndReasonEnum value (UnknownReason),
@@ -844,7 +844,7 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 		return nil, portError("EndSession", perr)
 	}
 	if serr != nil {
-		return nil, spec.Errorf(im.StatusFailure, "%v", serr)
+		return nil, spec.Errorf(im.StatusFailure, "%w", serr)
 	}
 	return nil, nil
 }

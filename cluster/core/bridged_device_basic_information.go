@@ -580,7 +580,7 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 		// UNSUPPORTED_ATTRIBUTE otherwise — a NodeLabel the host did not
 		// state included — as the definition judges them.
 		_, err := b.inst().ValidateWrite(attrID, value, nil)
-		return nil, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBridgedBasicInfoUnknown, attrID), status: err}
+		return nil, refusedWrite(fmt.Errorf("%w: 0x%04X", errBridgedBasicInfoUnknown, attrID), err)
 	}
 	s, ok := value.(string)
 	if !ok {
@@ -595,7 +595,7 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 	// db021da0 (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
-		return nil, refusedWrite{sentinel: fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), status: err}
+		return nil, refusedWrite(fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), err)
 	}
 	changed, err := b.writeLabel(ctx, s, false)
 	if err != nil || !changed {

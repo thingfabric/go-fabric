@@ -82,6 +82,9 @@ type Config struct {
 	// definition's default 1 when zero) where Attributes carries it: a
 	// TargetLevel or DefaultOpenLevel must then be 100 or a multiple of it.
 	LevelStep uint8
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // Server implements [contract.ClusterServer] for
@@ -120,6 +123,8 @@ type Server struct {
 	// ValveStateEnum value the host reported, plus one (zero: none yet),
 	// served in place of an undefined one (R2-C2-wire-1553).
 	lastCurrentState, lastTargetState atomic.Uint32
+	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
+	log *slog.Logger
 }
 
 // Compile-time assertions.
@@ -136,7 +141,7 @@ var (
 // (R2-P6-api-1588). TS reads the node's Matter time, which the node
 // hands the server as it joins the topology ([Server.AttachMatterTime]).
 func New(cfg Config) (*Server, error) {
-	s := &Server{src: cfg.Source}
+	s := &Server{src: cfg.Source, log: cfg.Logger}
 	if cfg.Features&^(valvedef.FeatureLevel|valvedef.FeatureTimeSync) != 0 {
 		return nil, fmt.Errorf("%w: FeatureMap 0x%X names an undefined feature", ErrSelection, cfg.Features)
 	}
@@ -277,9 +282,14 @@ func nullableSeconds(seconds uint32, known bool) (any, bool) {
 	return seconds, true
 }
 
-// logger is the server's logger: the process default (Config carries
-// none).
-func (*Server) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // admitState is [nullableSeconds] for the two enum attributes, held to
 // ValveStateEnum: an undefined host value is logged and the last defined
@@ -370,7 +380,7 @@ func (s *Server) writeDefaultOpenLevel(ctx context.Context, v any, veto func() e
 	n, _ := v.(uint64)
 	level := uint8(n) //nolint:gosec // percent, 1 to 100 per ValidateWrite
 	if !s.compliesWithLevelStep(level) {
-		return false, constraintError{fmt.Sprintf("valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)}
+		return false, spec.Errorf(im.StatusConstraintError, "valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)
 	}
 	if s.defaults.DefaultOpenLevel() == level {
 		return false, nil
@@ -459,7 +469,7 @@ func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
 	}
 	if req.TargetLevel != nil {
 		if !s.compliesWithLevelStep(*req.TargetLevel) {
-			return constraintError{fmt.Sprintf("valve: Open TargetLevel %d is not 100 or a multiple of LevelStep %d", *req.TargetLevel, s.levelStep)}
+			return spec.Errorf(im.StatusConstraintError, "valve: Open TargetLevel %d is not 100 or a multiple of LevelStep %d", *req.TargetLevel, s.levelStep)
 		}
 		return nil
 	}
@@ -597,9 +607,7 @@ func openRequestFromGenerated(r valvedef.OpenRequest) (valvedef.OpenRequest, err
 // without the Level feature: the field is conformance "[LVL]" (element
 // :62). Ignoring it would open the valve to a level the controller never
 // got told was impossible.
-var errTargetLevel = constraintError{
-	"valve: Open carries TargetLevel, which needs the Level feature this server does not advertise",
-}
+var errTargetLevel = spec.Errorf(im.StatusConstraintError, "valve: Open carries TargetLevel, which needs the Level feature this server does not advertise")
 
 // The description's Reportable lists the attributes that move while the valve runs:
 // the durations and states, and with the features AutoCloseTime and the
@@ -641,15 +649,6 @@ func (s *Server) FeatureMap() uint32 { return s.inst.FeatureMap() }
 func errNoSource(what string) error {
 	return fmt.Errorf("valve: %s has no host port", what)
 }
-
-// constraintError maps onto the Matter ConstraintError status.
-type constraintError struct{ msg string }
-
-func (e constraintError) Error() string                 { return e.msg }
-func (constraintError) MatterStatusCode() im.StatusCode { return im.StatusConstraintError }
-
-// Compile-time assertion for the typed status carrier.
-var _ im.StatusCodeError = constraintError{}
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // StateSource's: a change the host reports there moves the server's data

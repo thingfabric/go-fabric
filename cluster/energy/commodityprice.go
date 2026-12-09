@@ -138,7 +138,7 @@ func validDetails(details cp.CommodityPriceDetailBitmap) bool {
 // validatePrice is ValidatePrice (CommodityPriceCluster.cpp:91-112).
 func validatePrice(p cp.CommodityPriceStruct) error {
 	constraint := func(msg string) error {
-		return statusError{im.StatusConstraintError, "energy: CommodityPrice: " + msg}
+		return spec.Errorf(im.StatusConstraintError, "%s", "energy: CommodityPrice: "+msg)
 	}
 	if !p.PeriodEnd.Null && p.PeriodStart > p.PeriodEnd.Value { // :93-94
 		return constraint("PeriodEnd before PeriodStart")
@@ -174,7 +174,7 @@ func (s *CommodityPriceServer) SetTariffUnit(unit cp.TariffUnitEnum) error {
 // host set tx collects; nil outside one.
 func (s *CommodityPriceServer) setTariffUnit(tx *specserver.Tx, unit cp.TariffUnitEnum) error {
 	if unit > cp.TariffUnitKVAh {
-		return statusError{im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum"}
+		return spec.Errorf(im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum")
 	}
 	return s.set(tx, cp.AttrTariffUnit, unit)
 }
@@ -192,7 +192,7 @@ func (s *CommodityPriceServer) setCurrency(tx *specserver.Tx, c *cp.Currency) er
 		return s.set(tx, cp.AttrCurrency, nil)
 	}
 	if c.Currency > commodityPriceMaxCurrencyValue {
-		return statusError{im.StatusConstraintError, "energy: CommodityPrice: Currency above 999"}
+		return spec.Errorf(im.StatusConstraintError, "energy: CommodityPrice: Currency above 999")
 	}
 	return s.set(tx, cp.AttrCurrency, *c)
 }
@@ -254,7 +254,7 @@ func (s *CommodityPriceServer) setForecast(tx *specserver.Tx, forecast []cp.Comm
 		return errors.New("energy: CommodityPrice: PriceForecast needs the Forecasting feature")
 	}
 	if len(forecast) > commodityPriceMaxForecastEntries {
-		return statusError{im.StatusConstraintError, "energy: CommodityPrice: more than 56 forecast entries"}
+		return spec.Errorf(im.StatusConstraintError, "energy: CommodityPrice: more than 56 forecast entries")
 	}
 	for _, p := range forecast {
 		if err := validatePrice(p); err != nil {
@@ -305,7 +305,7 @@ func priceDetails(name string, fields any) (cp.CommodityPriceDetailBitmap, error
 			return r.Details, nil
 		}
 	}
-	return 0, statusError{im.StatusInvalidCommand, fmt.Sprintf("energy: %s fields %T", name, fields)}
+	return 0, spec.Errorf(im.StatusInvalidCommand, "energy: %s fields %T", name, fields)
 }
 
 // getDetailedPrice is HandleGetDetailedPriceRequest
@@ -317,7 +317,7 @@ func (s *CommodityPriceServer) getDetailedPrice(_ context.Context, fields any) (
 		return nil, err
 	}
 	if !validDetails(details) { // :341
-		return nil, statusError{im.StatusInvalidCommand, "energy: GetDetailedPriceRequest: invalid Details"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetDetailedPriceRequest: invalid Details")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -336,7 +336,7 @@ func (s *CommodityPriceServer) getDetailedForecast(_ context.Context, fields any
 		return nil, err
 	}
 	if !validDetails(details) { // :355
-		return nil, statusError{im.StatusInvalidCommand, "energy: GetDetailedForecastRequest: invalid Details"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "energy: GetDetailedForecastRequest: invalid Details")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

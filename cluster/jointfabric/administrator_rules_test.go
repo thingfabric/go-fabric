@@ -32,7 +32,7 @@ func announce(endpoint datatype.EndpointNumber) jfadef.AnnounceJointFabricAdmini
 func clusterCode(err error) (uint8, bool) {
 	var cs im.MatterClusterStatusError
 	if errors.As(err, &cs) {
-		return cs.MatterClusterStatus(), true
+		return cs.MatterClusterStatus()
 	}
 	return 0, false
 }

@@ -319,9 +319,9 @@ type clusterStatusError struct {
 	cluster uint8
 }
 
-func (e clusterStatusError) Error() string                   { return "boom" }
-func (e clusterStatusError) MatterStatusCode() im.StatusCode { return e.status }
-func (e clusterStatusError) MatterClusterStatus() uint8      { return e.cluster }
+func (e clusterStatusError) Error() string                      { return "boom" }
+func (e clusterStatusError) MatterStatusCode() im.StatusCode    { return e.status }
+func (e clusterStatusError) MatterClusterStatus() (uint8, bool) { return e.cluster, true }
 
 // chimeSpec is matter.js's ChimeDevice without a PlayChimeSound handler.
 // The module's generated server refuses to be built without a handler for

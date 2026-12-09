@@ -395,7 +395,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	rc, resp, err := c.windowParams(request, time.Duration(req.ResponseTimeoutSeconds)*time.Second)
 	if err != nil {
 		c.reset()
-		return nil, spec.Errorf(im.StatusFailure, "CommissionerControl: window parameters: %v", err)
+		return nil, spec.Errorf(im.StatusFailure, "CommissionerControl: window parameters: %w", err)
 	}
 	c.mu.Lock()
 	if c.closed {

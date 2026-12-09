@@ -337,7 +337,7 @@ func cloneTags(tags []descdef.Semtag) []descdef.Semtag {
 // matches errDescriptorReadOnly.
 func (d *Descriptor) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := d.def().ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("%w: 0x%04X", errDescriptorReadOnly, attrID), err)
 }
 
 // MatterInvoke always rejects — Descriptor has no commands.

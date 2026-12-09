@@ -809,7 +809,7 @@ func (w *WiFiNetworkCommissioning) MatterRead(ctx context.Context, attrID dataty
 func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := wifiNetcommInst.ValidateWrite(attrID, value, nil)
-		return nil, refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
+		return nil, refusedWrite(fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), err)
 	}
 	v, ok := value.(bool)
 	if !ok {
@@ -941,17 +941,8 @@ func (w *WiFiNetworkCommissioning) switchOnForConnect(ctx context.Context) (bool
 	return true, nil
 }
 
-// netcommStatusError is a command refused with an IM status.
-type netcommStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e netcommStatusError) Error() string                   { return e.msg }
-func (e netcommStatusError) MatterStatusCode() im.StatusCode { return e.code }
-
 func netcommStatus(code im.StatusCode, format string, args ...any) error {
-	return netcommStatusError{code: code, msg: fmt.Sprintf(format, args...)}
+	return spec.Errorf(code, "%s", fmt.Sprintf(format, args...))
 }
 
 // MatterInvoke implements [contract.ClusterServer] (InvokeCommand,

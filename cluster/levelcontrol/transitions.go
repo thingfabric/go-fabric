@@ -340,7 +340,7 @@ func (s *Server) executes(options uint8) bool {
 func (s *Server) currentLevel() (uint8, error) {
 	level, known := s.src.CurrentLevel()
 	if !known {
-		return 0, failureErr{"levelcontrol: the CurrentLevel value is null, so we cannot operate on it"}
+		return 0, spec.Errorf(im.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
 	}
 	return level, nil
 }
@@ -584,11 +584,3 @@ func (s *Server) commit(ctx context.Context, c coupling) error {
 	}
 	return nil
 }
-
-// failureErr maps onto the Matter FAILURE status.
-type failureErr struct{ msg string }
-
-func (e failureErr) Error() string                 { return e.msg }
-func (failureErr) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-
-var _ im.StatusCodeError = failureErr{}

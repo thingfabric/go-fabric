@@ -72,17 +72,8 @@ type RemoveGroupResponse struct {
 	GroupID datatype.GroupID
 }
 
-// groupsStatusError carries the status a Groups command answers with when
-// matter.js throws a StatusResponseError instead of returning a response.
-type groupsStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e groupsStatusError) Error() string { return "core: Groups: " + e.msg }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e groupsStatusError) MatterStatusCode() im.StatusCode { return e.code }
+// A Groups command answers with a status (spec.Errorf) when matter.js
+// throws a StatusResponseError instead of returning a response.
 
 // Groups is the Groups cluster server of one endpoint. Group membership is
 // stack state kept by a [groups.Manager] shared by every endpoint and by
@@ -168,7 +159,7 @@ func (s *Groups) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 // attribute.
 func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := groupsInst.ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), err)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -186,31 +177,31 @@ func (s *Groups) MatterDescribe() contract.ClusterDescription {
 func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	if fabric == 0 {
-		return nil, groupsStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
+		return nil, spec.Errorf(im.StatusUnsupportedAccess, "core: Groups: command requires an accessing fabric")
 	}
 	switch cmdID {
 	case groupsCmdAddGroup:
 		req, ok := specserver.RequestOf[groupsdef.AddGroupRequest](fields)
 		if !ok {
-			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("AddGroupRequest expected, got %T", fields)}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: AddGroupRequest expected, got %T", fields)
 		}
 		return s.addGroup(ctx, fabric, req.GroupId, req.GroupName)
 	case groupsCmdViewGroup:
 		req, ok := specserver.RequestOf[groupsdef.ViewGroupRequest](fields)
 		if !ok {
-			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("ViewGroupRequest expected, got %T", fields)}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: ViewGroupRequest expected, got %T", fields)
 		}
 		return s.viewGroup(ctx, fabric, req.GroupId)
 	case groupsCmdGetGroupMembership:
 		req, ok := specserver.RequestOf[groupsdef.GetGroupMembershipRequest](fields)
 		if !ok {
-			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("GetGroupMembershipRequest expected, got %T", fields)}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: GetGroupMembershipRequest expected, got %T", fields)
 		}
 		return s.getGroupMembership(ctx, fabric, req.GroupList)
 	case groupsCmdRemoveGroup:
 		req, ok := specserver.RequestOf[groupsdef.RemoveGroupRequest](fields)
 		if !ok {
-			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("RemoveGroupRequest expected, got %T", fields)}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: RemoveGroupRequest expected, got %T", fields)
 		}
 		return s.removeGroup(ctx, fabric, req.GroupId)
 	case groupsCmdRemoveAllGroups:
@@ -218,7 +209,7 @@ func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	case groupsCmdAddGroupIfIdentifying:
 		req, ok := specserver.RequestOf[groupsdef.AddGroupIfIdentifyingRequest](fields)
 		if !ok {
-			return nil, groupsStatusError{im.StatusInvalidCommand, fmt.Sprintf("AddGroupIfIdentifyingRequest expected, got %T", fields)}
+			return nil, spec.Errorf(im.StatusInvalidCommand, "core: Groups: AddGroupIfIdentifyingRequest expected, got %T", fields)
 		}
 		return s.addGroupIfIdentifying(ctx, fabric, req.GroupId, req.GroupName)
 	}
@@ -279,7 +270,7 @@ func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, gro
 // model's "all[min 1]" constraint, which this command keeps.
 func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricIndex, list []datatype.GroupID) (any, error) {
 	if slices.Contains(list, 0) {
-		return nil, groupsStatusError{im.StatusConstraintError, "GetGroupMembership: GroupList entries must be at least 1"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: Groups: GetGroupMembership: GroupList entries must be at least 1")
 	}
 	table, err := s.groups.GroupTable(ctx, fabric)
 	if err != nil {
@@ -348,7 +339,7 @@ func (s *Groups) addGroupIfIdentifying(ctx context.Context, fabric datatype.Fabr
 		return nil, err
 	}
 	if r, ok := resp.(AddGroupResponse); ok && r.Status != im.StatusSuccess {
-		return nil, groupsStatusError{r.Status, fmt.Sprintf("failed to add group %d", groupID)}
+		return nil, spec.Errorf(r.Status, "core: Groups: failed to add group %d", groupID)
 	}
 	return nil, nil
 }

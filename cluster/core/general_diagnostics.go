@@ -636,7 +636,7 @@ func (g *GeneralDiagnostics) defLocked() *specserver.Elements {
 // as the definition judges them.
 func (g *GeneralDiagnostics) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	_, err := g.def().ValidateWrite(attrID, value, nil)
-	return nil, refusedWrite{sentinel: fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), status: err}
+	return nil, refusedWrite(fmt.Errorf("core: GeneralDiagnostics is read-only (got attr 0x%04X)", attrID), err)
 }
 
 // MatterInvoke handles GeneralDiagnostics commands per Matter §11.12.7.
@@ -770,11 +770,11 @@ func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 	want := g.testEnableKey
 	switch {
 	case want == nil:
-		return gendiagStatusErr{im.StatusConstraintError, cmd + ": test event triggers are disabled"}
+		return spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": test event triggers are disabled")
 	case allZero(key):
-		return gendiagStatusErr{im.StatusConstraintError, cmd + ": invalid test enable key, all zeros"}
+		return spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key, all zeros")
 	case len(key) != TestEnableKeySize || len(want) != TestEnableKeySize || subtle.ConstantTimeCompare(key, want) != 1:
-		return gendiagStatusErr{im.StatusConstraintError, cmd + ": invalid test enable key"}
+		return spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key")
 	}
 	return nil
 }
@@ -787,20 +787,20 @@ func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) error {
 	key, trigger, ok := decodeTestEventTrigger(fields)
 	if !ok {
-		return gendiagStatusErr{im.StatusInvalidCommand, "TestEventTrigger: malformed fields"}
+		return spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics TestEventTrigger: malformed fields")
 	}
 	if err := g.assertEnableKey("TestEventTrigger", key); err != nil {
 		return err
 	}
 	handler := g.testTrigger
 	if handler == nil {
-		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger: unsupported test event trigger 0x%016X", trigger)}
+		return spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics TestEventTrigger: unsupported test event trigger 0x%016X", trigger)
 	}
 	if err := handler.HandleTestEventTrigger(ctx, trigger); err != nil {
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
-		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger 0x%016X: %v", trigger, err)}
+		return spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics TestEventTrigger 0x%016X: %w", trigger, err)
 	}
 	return nil
 }
@@ -815,17 +815,17 @@ func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) e
 func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any) (any, error) {
 	key, value, count, ok := decodePayloadTestRequest(fields)
 	if !ok {
-		return nil, gendiagStatusErr{im.StatusInvalidCommand, "PayloadTestRequest: malformed fields"}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "core: GeneralDiagnostics PayloadTestRequest: malformed fields")
 	}
 	if count > payloadTestMaxCount {
-		return nil, gendiagStatusErr{im.StatusConstraintError, "PayloadTestRequest: Count above 2048"}
+		return nil, spec.Errorf(im.StatusConstraintError, "core: GeneralDiagnostics PayloadTestRequest: Count above 2048")
 	}
 	if err := g.assertEnableKey("PayloadTestRequest", key); err != nil {
 		return nil, err
 	}
 	resp := gendiagdef.PayloadTestResponse{Payload: bytes.Repeat([]byte{value}, int(count))}
 	if !payloadTestResponseFits(ctx, resp) {
-		return nil, gendiagStatusErr{im.StatusResourceExhausted, "PayloadTestRequest: response too large"}
+		return nil, spec.Errorf(im.StatusResourceExhausted, "core: GeneralDiagnostics PayloadTestRequest: response too large")
 	}
 	return resp, nil
 }
@@ -912,18 +912,6 @@ func allZero(b []byte) bool {
 	}
 	return true
 }
-
-// gendiagStatusErr answers a GeneralDiagnostics command with a specific
-// Interaction Model status.
-type gendiagStatusErr struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e gendiagStatusErr) Error() string                   { return "core: GeneralDiagnostics " + e.msg }
-func (e gendiagStatusErr) MatterStatusCode() im.StatusCode { return e.code }
-
-var _ im.StatusCodeError = gendiagStatusErr{}
 
 // TimeSnapshotResponse is the TimeSnapshot response.
 type TimeSnapshotResponse struct {

@@ -380,8 +380,8 @@ func TestTimeSyncSetUTCTimeStatuses(t *testing.T) {
 			t.Errorf("%s: %v, want %v", label, err, tc.want)
 			continue
 		}
-		var cs interface{ MatterClusterStatus() uint8 }
-		if gotCS := errors.As(err, &cs) && cs.MatterClusterStatus() == uint8(tsdef.StatusCodeTimeNotAccepted); gotCS != tc.notAccepted {
+		var cs im.MatterClusterStatusError
+		if gotCS := errors.As(err, &cs) && clusterStatusIs(cs, uint8(tsdef.StatusCodeTimeNotAccepted)); gotCS != tc.notAccepted {
 			t.Errorf("%s: %v, TimeNotAccepted %v", label, err, tc.notAccepted)
 		}
 		// Success sets the node's UTC to the request's time with its

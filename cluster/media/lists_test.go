@@ -16,6 +16,7 @@ import (
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -149,7 +150,7 @@ func (p *inputs) RenameInput(_ context.Context, st *inputdef.State, req inputdef
 			return nil
 		}
 	}
-	return media.StatusError{Status: im.StatusInvalidCommand}
+	return contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
 }
 
 type fixedInputs struct{ inner inputs }

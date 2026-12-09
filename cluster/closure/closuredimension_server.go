@@ -575,7 +575,7 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 		return handlerRefusal("SetTarget", err)
 	}
 	if err := s.mergeTarget(target); err != nil {
-		return spec.Errorf(im.StatusFailure, "closure: SetTarget: %v", err)
+		return spec.Errorf(im.StatusFailure, "closure: SetTarget: %w", err)
 	}
 	return nil
 }
@@ -630,7 +630,7 @@ func handlerRefusal(cmd string, err error) error {
 	if specserver.CarriesStatus(err) {
 		return err
 	}
-	return spec.Errorf(im.StatusFailure, "closure: %s: %v", cmd, err)
+	return spec.Errorf(im.StatusFailure, "closure: %s: %w", cmd, err)
 }
 
 // latched reports whether st's Latch is a non-null true.
@@ -685,7 +685,7 @@ func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
 	}
 	target.Position = &spec.Nullable[uint16]{Value: uint16(pos)} //nolint:gosec // at most the ceiling, 10000
 	if err := s.mergeTarget(target); err != nil {
-		return spec.Errorf(im.StatusFailure, "closure: Step: %v", err)
+		return spec.Errorf(im.StatusFailure, "closure: Step: %w", err)
 	}
 	return nil
 }

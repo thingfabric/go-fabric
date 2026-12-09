@@ -501,14 +501,11 @@ func TestAdmComm_PakeParameterError_ClusterStatus(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error from PAKE controller, got nil")
 	}
-	type clusterStatusErr interface {
-		MatterClusterStatus() uint8
-	}
-	cse, ok := err.(clusterStatusErr)
+	cse, ok := errors.AsType[im.MatterClusterStatusError](err)
 	if !ok {
 		t.Fatalf("error %T does not implement MatterClusterStatus(); want 0x03", err)
 	}
-	if got := cse.MatterClusterStatus(); got != 0x03 {
+	if got, _ := cse.MatterClusterStatus(); got != 0x03 {
 		t.Errorf("MatterClusterStatus() = 0x%02X, want 0x03 (PakeParameterError)", got)
 	}
 }

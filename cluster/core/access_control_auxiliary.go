@@ -12,23 +12,11 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
 
-// aclStatusError is an AccessControl rejection carrying the IM status
-// matter.js answers with.
-type aclStatusError struct {
-	code im.StatusCode
-	msg  string
-}
-
-func (e aclStatusError) Error() string { return "core: AccessControl: " + e.msg }
-
-// MatterStatusCode implements [im.StatusCodeError].
-func (e aclStatusError) MatterStatusCode() im.StatusCode { return e.code }
-
-var _ im.StatusCodeError = aclStatusError{}
+// An AccessControl rejection carries the IM status matter.js answers
+// with (spec.Errorf, prefixed "core: AccessControl: ").
 
 // featureMap is EXTS, plus AUX once an auxiliary source is registered.
 func (a *AccessControl) featureMap() uint32 {

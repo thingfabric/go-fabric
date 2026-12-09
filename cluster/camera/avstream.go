@@ -453,7 +453,7 @@ func (a *AvStream) change(origin contract.Origin, edit func() []datatype.Attribu
 // still holds it. The port's error, if any, joins the FAILURE's message.
 func undoAtPort(cause error, undo func() error) error {
 	if err := undo(); err != nil {
-		return spec.Errorf(im.StatusFailure, "%v (undoing it at the port: %v)", cause, err)
+		return spec.Errorf(im.StatusFailure, "%w (undoing it at the port: %s)", cause, err.Error())
 	}
 	return cause
 }

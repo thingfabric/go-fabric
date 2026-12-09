@@ -40,7 +40,7 @@ func TestAdmCommTakesTheGeneratedOpenWindowRequest(t *testing.T) {
 		&admdef.OpenCommissioningWindowRequest{Iterations: 1},
 	} {
 		_, err := ac.MatterInvoke(ctx, admdef.CmdOpenCommissioningWindow, fields)
-		if sce, ok := errors.AsType[im.MatterClusterStatusError](err); !ok || sce.MatterClusterStatus() != uint8(admdef.StatusCodePakeParameterError) {
+		if sce, ok := errors.AsType[im.MatterClusterStatusError](err); !ok || !clusterStatusIs(sce, uint8(admdef.StatusCodePakeParameterError)) {
 			t.Errorf("%T: %v, want PAKEParameterError", fields, err)
 		}
 	}

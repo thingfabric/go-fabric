@@ -150,14 +150,20 @@ func TestNodeServesTheTLSServers(t *testing.T) {
 	}
 	_, err = invokeOn(t, push, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: opts})
 	var cs im.MatterClusterStatusError
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(padef.StatusCodeInvalidTlsEndpoint) {
+	if !errors.As(err, &cs) || func() bool {
+		c, ok := cs.MatterClusterStatus()
+		return !ok || c != uint8(padef.StatusCodeInvalidTlsEndpoint)
+	}() {
 		t.Fatalf("an unprovisioned TLS endpoint: %v", err)
 	}
 	// The node's endpoint is valid: the check moves on to the stream usage,
 	// which the camera without streams does not support.
 	opts.TlsEndpointId = tlsEndpoint
 	_, err = invokeOn(t, push, padef.CmdAllocatePushTransport, padef.AllocatePushTransportRequest{TransportOptions: opts})
-	if !errors.As(err, &cs) || cs.MatterClusterStatus() != uint8(padef.StatusCodeInvalidStreamUsage) {
+	if !errors.As(err, &cs) || func() bool {
+		c, ok := cs.MatterClusterStatus()
+		return !ok || c != uint8(padef.StatusCodeInvalidStreamUsage)
+	}() {
 		t.Fatalf("the node's TLS endpoint: %v", err)
 	}
 }

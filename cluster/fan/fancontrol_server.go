@@ -155,6 +155,9 @@ type Config struct {
 	// restrictions on the cluster: ExtractorHood excludes RCK, WND and
 	// DIR (extractor-hood.element.ts).
 	DeviceType datatype.DeviceTypeID
+	// Logger receives the server's diagnostics; nil logs to
+	// slog.Default().
+	Logger *slog.Logger
 }
 
 // Configuration errors.
@@ -171,7 +174,7 @@ var (
 // ErrInvalidInState is what a host returns when the fan cannot take a
 // change in its current state; it reaches the controller as
 // INVALID_IN_STATE.
-var ErrInvalidInState error = statusError{im.StatusInvalidInState, "fan: not in a state where the change can be applied"}
+var ErrInvalidInState error = spec.Errorf(im.StatusInvalidInState, "fan: not in a state where the change can be applied")
 
 // Server implements [contract.ClusterServer] for FanControl.
 type Server struct {
@@ -187,6 +190,8 @@ type Server struct {
 	// host reported that the selection admits, served in place of one it
 	// does not (R2-P6-wire-1564); zero is Off and Forward, both mandatory.
 	fanMode, airflow atomic.Uint32
+	// log is Config.Logger; nil logs to slog.Default() ([Server.logger]).
+	log *slog.Logger
 }
 
 // Compile-time assertions.
@@ -233,7 +238,7 @@ func New(cfg Config) (*Server, error) {
 	// Without declared optionals the feature check above is the only
 	// refusal New can make.
 	inst, _ := specserver.NewElements(fandef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
-	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), cfg: cfg, inst: inst}, nil
+	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), cfg: cfg, inst: inst, log: cfg.Logger}, nil
 }
 
 // Revision returns the cluster revision of the generated definition.
@@ -301,9 +306,14 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	}
 }
 
-// logger is the server's logger: the process default (Config carries
-// none).
-func (*Server) logger() *slog.Logger { return slog.Default() }
+// logger is the server's logger: Config.Logger, the process default when
+// nil.
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
+}
 
 // admitted is the host's enum value v of attrID when the selection admits
 // it, remembered in last; the last admitted one otherwise, with a warning.
@@ -480,7 +490,7 @@ func (s *Server) supports(m fandef.FanModeEnum) bool {
 func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
 	n, ok := cluster.AsUintMax(value, uint64(fandef.FanModeSmart))
 	if !ok {
-		return 0, statusError{im.StatusConstraintError, fmt.Sprintf("fan: FanMode %v is not a FanModeEnum value", value)}
+		return 0, spec.Errorf(im.StatusConstraintError, "fan: FanMode %v is not a FanModeEnum value", value)
 	}
 	m := fandef.FanModeEnum(n) //nolint:gosec // range-checked against FanModeSmart by AsUintMax above
 	switch m {
@@ -495,7 +505,7 @@ func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
 		// Current values pass through to the sequence check.
 	}
 	if !s.supports(m) {
-		return 0, statusError{im.StatusConstraintError, fmt.Sprintf("fan: FanMode %d is not offered by FanModeSequence %d", m, s.cfg.Sequence)}
+		return 0, spec.Errorf(im.StatusConstraintError, "fan: FanMode %d is not offered by FanModeSequence %d", m, s.cfg.Sequence)
 	}
 	return m, nil
 }
@@ -589,7 +599,7 @@ func (s *Server) writeFanMode(ctx context.Context, value any) (set settings, sto
 // (stored false).
 func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, veto func() error) (stored bool, err error) {
 	if rock&^s.cfg.RockSupport != 0 {
-		return false, statusError{im.StatusConstraintError, fmt.Sprintf("fan: RockSetting 0x%02X outside RockSupport 0x%02X", rock, s.cfg.RockSupport)}
+		return false, spec.Errorf(im.StatusConstraintError, "fan: RockSetting 0x%02X outside RockSupport 0x%02X", rock, s.cfg.RockSupport)
 	}
 	if s.src.FanState().RockSetting == rock {
 		return false, nil
@@ -607,7 +617,7 @@ func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, v
 // writeWindSetting is writeRockSetting for WindSetting (resource :186-188).
 func (s *Server) writeWindSetting(ctx context.Context, wind fandef.WindBitmap, veto func() error) (stored bool, err error) {
 	if wind&^s.cfg.WindSupport != 0 {
-		return false, statusError{im.StatusConstraintError, fmt.Sprintf("fan: WindSetting 0x%02X outside WindSupport 0x%02X", wind, s.cfg.WindSupport)}
+		return false, spec.Errorf(im.StatusConstraintError, "fan: WindSetting 0x%02X outside WindSupport 0x%02X", wind, s.cfg.WindSupport)
 	}
 	if s.src.FanState().WindSetting == wind {
 		return false, nil
@@ -781,7 +791,7 @@ type stepRequest struct {
 func stepRequestFrom(fields any) (stepRequest, error) {
 	v, ok := specserver.RequestOf[fandef.StepRequest](fields)
 	if !ok {
-		return stepRequest{}, statusError{im.StatusInvalidCommand, fmt.Sprintf("fan: Step payload %T", fields)}
+		return stepRequest{}, spec.Errorf(im.StatusInvalidCommand, "fan: Step payload %T", fields)
 	}
 	req := stepRequest{direction: v.Direction, lowestOff: true}
 	if v.Wrap != nil {
@@ -791,7 +801,7 @@ func stepRequestFrom(fields any) (stepRequest, error) {
 		req.lowestOff = *v.LowestOff
 	}
 	if req.direction > fandef.StepDirectionDecrease {
-		return req, statusError{im.StatusConstraintError, fmt.Sprintf("fan: Step Direction %d is not a StepDirectionEnum value", req.direction)}
+		return req, spec.Errorf(im.StatusConstraintError, "fan: Step Direction %d is not a StepDirectionEnum value", req.direction)
 	}
 	return req, nil
 }
@@ -842,17 +852,6 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // source's: a change the host reports there moves the server's data

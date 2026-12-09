@@ -168,7 +168,12 @@ hold gets the guard (principle 11).
     as a ratchet with a reason each); generated code by the snapshot
     tests; citations by `cite-check`; the public API by `apidiff` (ADR
     0025). A principle without a guard is named as such here and checked
-    at the architecture gates until it has one (today: 2, 5, 6, 8, 9).
+    at the architecture gates until it has one. Since the amendment of
+    2026-12-09, `make principles-check` holds 5, 8, 9 and review
+    decision E21 where a syntax tree sees them; open are principle 6
+    (not machine-checkable — `make race` is its evidence), principle
+    2's "no global, no second composition root" beyond the bridge's
+    required ports, and the parts of 5 and E21 named there.
 12. **The two roles share only role-neutral packages.** What both roles
     need (the CASE initiator, exchanges, the client interaction, the peer
     set) lives under a name that says what it is, not under the role
@@ -231,3 +236,64 @@ Wave v0.36.0, review findings E2 and E3, owner decisions C-O7 and A3.
   context, waits for its own work and reports what stayed open
   ([ADR 0036](./0036-the-server-contract.md) decision 4).
   `script/quiescecheck` holds the servers with timers to it.
+
+## Amendment of 2026-12-09 — principles 5, 8 and 9 and E21 are guards
+
+Wave PR D, brief D9 (review K9, findings #119 and #155). Each guard is a
+Go test under `script/`, with a negative case over a fixture under its
+`testdata/`, run by `make principles-check` (a prerequisite of `make
+ci`) and by the vet job of `ci.yml`; `make race` runs them too.
+
+- **Principle 8 — `script/statuscheck`.** Type-checked: no named type
+  under `cluster/` outside `cluster/spec` (a function's local type and an
+  embedding included) has `MatterStatusCode` in its method set, and no
+  `spec.Errorf` / `spec.ClusterErrorf` in the module formats an error with
+  `%v` or `%s`. It starts without exceptions: the 54 private status types
+  under `cluster/**` (#119) and the two of `bridge` and `controller`
+  became `spec.Errorf`, and a cluster-specific status travels in the same
+  type (`spec.ClusterErrorf`, `StatusError.ClusterStatus`,
+  `im.MatterClusterStatusError` reporting `(uint8, bool)`). Not a server's
+  status type and so not held: the client stack's record of a status a
+  peer answered (`bridge`'s `invokeStatusError`, `node`'s
+  `peerStatusError`) and the host-facing `contract.StatusError` (note of
+  2026-11-02).
+- **Principle 9 — `script/slogcheck`.** `slog.Default()` stands only as
+  the nil default of an injected logger — `if x == nil { x =
+  slog.Default() }`, `cmp.Or(x, slog.Default())`, or a logger accessor
+  after `if x != nil { return x }`. Six calls are exceptions with their
+  reasons, each a package function or hook without a component to inject
+  into; the list may only shrink. The servers that carried no logger
+  (alarm, fan, lock, pump, valve, the thermostat UI configuration,
+  `ScenesState`) take one. The attribute keys stay `script/slogkeys`'.
+- **Principle 5 — `script/quiescecheck` and `script/closecheck`.**
+  quiescecheck holds every server with a timer to `MatterClose`
+  (amendment of 2026-12-07). closecheck holds what a syntax tree sees of
+  [ADR 0036](./0036-the-server-contract.md) decision 4: a type one of
+  whose methods starts a goroutine and that has a `Close` takes a context
+  in it. The decision's full sentence — every `Close` takes a context —
+  does not hold for the tree (80 types with a `Close` on 2026-12-09: 10
+  take a context, 48 take none and start no goroutine in a method, 22
+  take none and start one); the 22 are exceptions that may only shrink,
+  each marked as measured, not read. Whether a `Close` waits, and a
+  goroutine a constructor starts, stay with the gates and with
+  `fabrictest`'s quiet check. `fabrictest`'s helpers return their result
+  over a channel, no longer through a variable an fn `Site.Run` gave up
+  on could still write (#155); `Run` still leaves that fn running (ADR
+  0028 decision 3).
+- **Principle 6 — no guard.** Which mutex a comment names, which order
+  nests, whether a lock spans host code: a syntactic guard would assert
+  the rule, not check it (plan PR D, A-K9). `make race`, a release gate,
+  is the evidence, and the gates read the rest.
+- **Principle 2.** The bridge's refusal of a missing required port at
+  `Start` and their fixing from `Start` on (amendment of 2026-12-07) are
+  held by `bridge/required_ports_test.go` and
+  `bridge/required_ports_fixed_test.go`, port by port; the direction of
+  the composition roots by archcheck. "No other package wires ports …
+  never reaches for a global" has no guard and stays with the gates.
+- **Review decision E21 — `script/assertcheck`.** A type assertion or
+  type-switch case on an anonymous interface finds a capability no named
+  interface documents — the form a wrapper loses silently. Each is
+  flagged per function, the error chain's `Unwrap` interfaces and
+  package-internal (unexported) methods excepted; today's ten probes are
+  exceptions that may only shrink. Whether the absence of a named
+  interface fails visibly is not syntax and stays with the gates.

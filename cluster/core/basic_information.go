@@ -753,7 +753,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 	// Any other attribute: UNSUPPORTED_WRITE for a served read-only one,
 	// UNSUPPORTED_ATTRIBUTE otherwise, as the definition judges them.
 	_, err := b.inst().ValidateWrite(attrID, value, nil)
-	return false, refusedWrite{sentinel: fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), status: err}
+	return false, refusedWrite(fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), err)
 }
 
 // MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
@@ -858,7 +858,7 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.Attr
 // verdict on a value of the wrong Go type.
 func (b *BasicInformation) checkLabelWrite(attrID datatype.AttributeID, value any) error {
 	if _, err := b.inst().CheckValue(attrID, value, nil); err != nil {
-		return refusedWrite{sentinel: fmt.Errorf("core: BasicInformation 0x%04X write of a %T", attrID, value), status: err}
+		return refusedWrite(fmt.Errorf("core: BasicInformation 0x%04X write of a %T", attrID, value), err)
 	}
 	return nil
 }

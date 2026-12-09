@@ -936,7 +936,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 		return nil, fmt.Errorf("opstate: command 0x%02X: %w", cmdID, err)
 	}
 	if err := s.checkErrorState(reply); err != nil {
-		return nil, statusError{im.StatusFailure, fmt.Sprintf("%v: %v", ErrInvalidHandlerReply, err)}
+		return nil, spec.Errorf(im.StatusFailure, "%w: %w", ErrInvalidHandlerReply, err)
 	}
 	return s.v.gen.response(reply), nil
 }
@@ -1185,14 +1185,3 @@ func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	}
 	return s.emit(endpoint, eventID, data)
 }
-
-// statusError carries an exact IM status to the dispatcher.
-type statusError struct {
-	status im.StatusCode
-	msg    string
-}
-
-func (e statusError) Error() string                   { return e.msg }
-func (e statusError) MatterStatusCode() im.StatusCode { return e.status }
-
-var _ im.StatusCodeError = statusError{}

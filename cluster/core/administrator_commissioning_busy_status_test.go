@@ -20,7 +20,7 @@ func TestAdmCommBusyIsTheClusterSpecificStatus(t *testing.T) {
 	if !errors.As(ErrAdmCommBusy, &cs) {
 		t.Fatal("ErrAdmCommBusy carries no cluster status")
 	}
-	if cs.MatterStatusCode() != im.StatusFailure || cs.MatterClusterStatus() != 0x02 {
-		t.Fatalf("Busy = status %v, cluster status %#x; want FAILURE with 0x02", cs.MatterStatusCode(), cs.MatterClusterStatus())
+	if code, has := cs.MatterClusterStatus(); cs.MatterStatusCode() != im.StatusFailure || !has || code != 0x02 {
+		t.Fatalf("Busy = status %v, cluster status %#x (%v); want FAILURE with 0x02", cs.MatterStatusCode(), code, has)
 	}
 }

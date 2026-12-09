@@ -32,17 +32,6 @@ const (
 // corrections (DoorLockServer.ts:48-49).
 const maxExpiryDelay = 24 * time.Hour
 
-// occupiedError is DoorLock.OccupiedError: FAILURE with the cluster
-// status Occupied (matter.js ClusterType.ts:283-293 builds every cluster
-// status error on Status.Failure).
-type occupiedError struct{ msg string }
-
-func (e occupiedError) Error() string                 { return e.msg }
-func (occupiedError) MatterStatusCode() im.StatusCode { return im.StatusFailure }
-func (occupiedError) MatterClusterStatus() uint8      { return uint8(lockdef.StatusCodeOccupied) }
-
-var _ im.MatterClusterStatusError = occupiedError{}
-
 // requestAs reads a command's decoded fields as T.
 func requestAs[T any](fields any) (T, error) {
 	switch v := fields.(type) {
@@ -93,7 +82,10 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 	switch req.OperationType {
 	case lockdef.DataOperationTypeAdd:
 		if existing != nil {
-			return occupiedError{fmt.Sprintf("lock: user slot %d is occupied", userIndex)}
+			// DoorLock.OccupiedError is FAILURE with the cluster status
+			// Occupied (matter.js ClusterType.ts:283-293 builds every
+			// cluster status error on Status.Failure).
+			return spec.ClusterErrorf(im.StatusFailure, uint8(lockdef.StatusCodeOccupied), "lock: user slot %d is occupied", userIndex)
 		}
 		user := store.DoorLockUser{
 			UserIndex:               userIndex,

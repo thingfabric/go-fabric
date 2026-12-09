@@ -242,15 +242,6 @@ func copyModes(in []msdef.ModeOptionStruct) []msdef.ModeOptionStruct {
 	return out
 }
 
-// invalidCommandErr is a typed [im.StatusCodeError] for a ChangeToMode
-// naming a mode outside SupportedModes.
-type invalidCommandErr struct{ msg string }
-
-func (e invalidCommandErr) Error() string                 { return e.msg }
-func (invalidCommandErr) MatterStatusCode() im.StatusCode { return im.StatusInvalidCommand }
-
-var _ im.StatusCodeError = invalidCommandErr{}
-
 // MatterWrite reports that nothing on this server is writable.
 //
 // The four implemented attributes all carry access "R V", so a write to
@@ -290,9 +281,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return nil, errNoSource("ChangeToMode")
 	}
 	if !s.isSupported(req.NewMode) {
-		return nil, invalidCommandErr{
-			fmt.Sprintf("modeselect: mode %d provided in NewMode is not supported", req.NewMode),
-		}
+		return nil, spec.Errorf(im.StatusInvalidCommand, "modeselect: mode %d provided in NewMode is not supported", req.NewMode)
 	}
 	if err := s.src.ChangeToMode(ctx, req.NewMode); err != nil {
 		// The device refused: nothing a subscriber caches has changed.
@@ -331,9 +320,7 @@ func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
 	if r, ok := specserver.RequestOf[msdef.ChangeToModeRequest](fields); ok {
 		return r, nil
 	}
-	return msdef.ChangeToModeRequest{}, invalidCommandErr{
-		fmt.Sprintf("modeselect: ChangeToMode expected ChangeToModeRequest, got %T", fields),
-	}
+	return msdef.ChangeToModeRequest{}, spec.Errorf(im.StatusInvalidCommand, "modeselect: ChangeToMode expected ChangeToModeRequest, got %T", fields)
 }
 
 // MatterDescribe implements [contract.ClusterServer].

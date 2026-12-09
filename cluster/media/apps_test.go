@@ -59,7 +59,7 @@ func (p *platform) StopApp(_ context.Context, st *launcherdef.State, req launche
 
 func (p *platform) HideApp(_ context.Context, _ *launcherdef.State, req launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
-		return launcherdef.LauncherResponse{}, media.StatusError{Status: im.StatusInvalidCommand}
+		return launcherdef.LauncherResponse{}, contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
 	}
 	p.status(basicdef.ApplicationStatusActiveHidden)
 	return launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess}, nil
@@ -208,7 +208,7 @@ type launcher struct{ urls []string }
 
 func (l *launcher) LaunchContent(_ context.Context, _ *launchdef.State, req launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
 	if len(req.Search.ParameterList) == 0 {
-		return launchdef.LauncherResponse{}, media.StatusError{Status: im.StatusInvalidCommand}
+		return launchdef.LauncherResponse{}, contract.StatusError{Status: uint8(im.StatusInvalidCommand)}
 	}
 	return launchdef.LauncherResponse{Status: launchdef.StatusSuccess, Data: spectest.Ptr("exampleData")}, nil
 }
@@ -289,7 +289,7 @@ func (p *parental) Disable(_ context.Context, st *ccdef.State) error {
 
 func (p *parental) UpdatePin(_ context.Context, _ *ccdef.State, req ccdef.UpdatePinRequest) error {
 	if req.OldPin != p.pin {
-		return media.StatusError{Status: im.StatusUnsupportedAccess}
+		return contract.StatusError{Status: uint8(im.StatusUnsupportedAccess)}
 	}
 	p.pin = req.NewPin
 	return nil
