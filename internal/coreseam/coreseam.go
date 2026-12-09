@@ -12,11 +12,18 @@
 // CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274,
 // :298-312 at db021da0). Unset, a server serves as it always does.
 //
-// Direction of the edge: package cluster/core installs the hook from its
-// init; package node calls it when internal/nodeseam.UseSpecificationVersion
-// marked its config. A testing-only field on cluster/core's public Config
-// would be a production affordance every consumer sees; the seam is
-// module-internal, so it cannot become a consumer-visible surface.
+// One hook serves production: the bridge installs its live PartsList on
+// the root's and the Aggregator's Descriptor through
+// [SetPartsListProvider]. The list is the bridge's own (its topology), so
+// no public method lets a host replace it (review K6).
+//
+// Direction of the edge: package cluster/core installs the hooks from its
+// init; package node calls the test hooks when
+// internal/nodeseam.UseSpecificationVersion marked its config, and package
+// bridge calls SetPartsListProvider. A testing-only field on cluster/core's
+// public Config would be a production affordance every consumer sees, and
+// a public provider setter a second owner of the bridge's PartsList; the
+// seam is module-internal, so it cannot become a consumer-visible surface.
 package coreseam
 
 // The hooks, in form V: this package must not import cluster/core
@@ -39,4 +46,9 @@ var (
 	// RefusingIcdServer throws StatusResponse.FailureError. A nil hook
 	// removes it. The server must not be nil.
 	ObserveICDRegistrations any
+	// SetPartsListProvider is func(*core.Descriptor, func()
+	// []datatype.EndpointNumber): it installs a closure the Descriptor
+	// consults on every PartsList read, in place of its static list; nil
+	// reverts to the static list. The server must not be nil.
+	SetPartsListProvider any
 )

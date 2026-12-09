@@ -16,22 +16,21 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// TestReattachedDescriptorKeepsTheHostsProvider: after the host's
-// PartsList override, a later AttachRootClusters /
-// AttachAggregatorClusters without a second override hands the fresh
-// Descriptor the host's provider — before, it got neither that nor the
-// bridge's default and served its static list (review II,
-// R2-C2-api-0601).
-func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
+// TestReattachedDescriptorServesTheLivePartsList: a later
+// AttachRootClusters / AttachAggregatorClusters on a running bridge hands
+// the fresh Descriptor the bridge's live PartsList — before review II it
+// served its static list (R2-C2-api-0601); the list has no host override
+// since review K6.
+func TestReattachedDescriptorServesTheLivePartsList(t *testing.T) {
 	t.Parallel()
 	for _, ep := range []struct {
 		name       string
 		deviceType datatype.DeviceTypeID
 		attach     func(*Bridge, []contract.ClusterServer)
-		provide    func(*Bridge, func() []datatype.EndpointNumber) bool
+		want       []datatype.EndpointNumber
 	}{
-		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, (*Bridge).AttachRootPartsListProvider},
-		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, (*Bridge).AttachAggregatorPartsListProvider},
+		{"root", 0x0016, func(b *Bridge, s []contract.ClusterServer) { _ = b.AttachRootClusters(s) }, []datatype.EndpointNumber{1, 2}},
+		{"Aggregator", 0x000E, (*Bridge).AttachAggregatorClusters, []datatype.EndpointNumber{2}},
 	} {
 		t.Run(ep.name, func(t *testing.T) {
 			t.Parallel()
@@ -54,14 +53,11 @@ func TestReattachedDescriptorKeepsTheHostsProvider(t *testing.T) {
 					return d
 				}
 				ep.attach(b, []contract.ClusterServer{descriptor()})
-				if !ep.provide(b, func() []datatype.EndpointNumber { return []datatype.EndpointNumber{42} }) {
-					t.Fatal("the host's provider was not installed")
-				}
 				fresh := descriptor()
 				ep.attach(b, []contract.ClusterServer{fresh})
 				v, ok := fresh.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
-				if got, _ := v.([]datatype.EndpointNumber); !ok || !slices.Equal(got, []datatype.EndpointNumber{42}) {
-					t.Errorf("re-attached Descriptor's PartsList = %v (ok %v), want the host's [42]", v, ok)
+				if got, _ := v.([]datatype.EndpointNumber); !ok || !slices.Equal(got, ep.want) {
+					t.Errorf("re-attached Descriptor's PartsList = %v (ok %v), want the live %v", v, ok, ep.want)
 				}
 			})
 		})

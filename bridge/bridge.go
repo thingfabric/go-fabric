@@ -166,18 +166,11 @@
 //     (endpoint/dispatcher.go, readAt: a wildcard endpoint without the
 //     cluster is skipped), so the bridge reads as present
 //     and empty rather than broken.
-//   - AttachRootPartsListProvider and AttachAggregatorPartsListProvider
-//     are overrides: without them the bridge installs the live PartsList
-//     of both endpoints itself, from its own topology, on the Descriptor
-//     each AttachRootClusters / AttachAggregatorClusters call hands it —
-//     before Start or after it — and at Start. When used,
-//     each MUST follow its AttachRootClusters / AttachAggregatorClusters
-//     call: it walks the already-attached slice for the Descriptor
-//     cluster (0x001D) and installs the provider on it. Called first, or
-//     with no Descriptor mounted, it returns false and wires nothing —
-//     check the bool. Once installed, the override holds: a later
-//     AttachRootClusters / AttachAggregatorClusters hands its new
-//     Descriptor the host's provider again.
+//   - The PartsList of the root and the Aggregator is the bridge's: it
+//     installs the live list of both endpoints itself, from its own
+//     topology, on the cluster/core Descriptor each AttachRootClusters /
+//     AttachAggregatorClusters call hands it — before Start or after it —
+//     and at Start. There is no host override (review K6).
 //   - AttachCommissioningWindow — optional, silent, and fails open on one check.
 //     The window is wired into the root's GeneralCommissioning by
 //     whichever of this call and AttachRootClusters comes second: a
@@ -580,16 +573,6 @@ type Bridge struct {
 	// contract.FabricScopedState itself (internal/facadeseam), so the
 	// bridge's fabric removal does not (dropFabricState).
 	fabricStateByNode atomic.Bool
-	// rootPartsByHost and aggregatorPartsByHost record that the host
-	// attached its own PartsList provider (AttachRootPartsListProvider,
-	// AttachAggregatorPartsListProvider), rootPartsHost and
-	// aggregatorPartsHost keep it, so every later AttachRootClusters /
-	// AttachAggregatorClusters hands the new Descriptor the host's
-	// provider again (review II, R2-C2-api-0601); without one, Start and
-	// the attach calls install the bridge's own
-	// (installDefaultPartsListProviders).
-	rootPartsByHost, aggregatorPartsByHost bool
-	rootPartsHost, aggregatorPartsHost     func() []datatype.EndpointNumber
 	// aggregatorClusters carry the cluster servers attached to the
 	// Aggregator endpoint (EP 1) — Descriptor (mandatory) + optional
 	// Identify. Apple-bridge topology fix: EP 1 hosts the
@@ -1195,8 +1178,8 @@ func (b *Bridge) assembleWithRequiredPorts(ctx context.Context) error {
 		return err
 	}
 
-	// The live PartsList of the root and the Aggregator, unless the host
-	// attached its own (review II, R2-P5-apinode-13).
+	// The live PartsList of the root and the Aggregator (review II,
+	// R2-P5-apinode-13).
 	b.installDefaultPartsListProviders()
 
 	// --- Topology assembly ---
@@ -2612,11 +2595,8 @@ func (b *Bridge) CommissioningWindow() *CommissioningWindow {
 // re-roll.
 //
 // The root's Descriptor among servers gets the bridge's live PartsList, as
-// [Bridge.Start] installs it, unless the host attached its own provider
-// ([Bridge.AttachRootPartsListProvider]) — before Start and after it alike
-// (review II, R2-P6-api-0604). Then it gets the host's provider: an
-// override holds for every later attach until the bridge stops (review II,
-// R2-C2-api-0601).
+// [Bridge.Start] installs it — before Start and after it alike (review II,
+// R2-P6-api-0604).
 //
 // A server of GeneralCommissioning among servers must implement
 // [contract.GeneralCommissioningServer]: the bridge attaches its
@@ -2669,11 +2649,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	b.wireDeviceLoad(cp)
 	b.mu.Lock()
 	b.rootClusters = cp
-	if b.rootPartsByHost {
-		setPartsListProvider(cp, b.rootPartsHost)
-	} else {
-		setPartsListProvider(cp, b.rootPartsList)
-	}
+	setPartsListProvider(cp, b.rootPartsList)
 	var replaced []contract.ClusterServer
 	running := b.servedTopology != nil
 	runCtx := b.handlerCtx
@@ -2698,61 +2674,29 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) error {
 	return nil
 }
 
-// PartsListProviderSetter is the duck-typed surface a root-endpoint
-// Descriptor cluster (`0:0x001D`) implements so the daemon can wire a
-// closure that returns the live bridged-endpoint set on every read.
-// Defined here (instead of importing the cluster/core package
-// directly) to avoid a bridge → core import cycle.
-type PartsListProviderSetter interface {
-	SetPartsListProvider(func() []datatype.EndpointNumber)
-}
-
-// AttachRootPartsListProvider walks the attached root clusters and
-// installs the live PartsList provider on the Descriptor cluster
-// (cluster ID 0x001D). Returns true when the provider was wired,
-// false when no Descriptor is mounted. It is an override: without it,
-// [Bridge.AttachRootClusters] and [Bridge.Start] install the bridge's own
-// provider, every endpoint of the live topology but the root.
-func (b *Bridge) AttachRootPartsListProvider(provider func() []datatype.EndpointNumber) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if !setPartsListProvider(b.rootClusters, provider) {
-		return false
-	}
-	b.rootPartsByHost, b.rootPartsHost = true, provider
-	return true
-}
-
-// setPartsListProvider installs provider on the Descriptor (0x001D) among
-// servers; false when none is mounted.
-func setPartsListProvider(servers []contract.ClusterServer, provider func() []datatype.EndpointNumber) bool {
+// setPartsListProvider installs provider on the cluster/core Descriptor
+// among servers (internal/coreseam.SetPartsListProvider); a server set
+// without one gets nothing.
+func setPartsListProvider(servers []contract.ClusterServer, provider func() []datatype.EndpointNumber) {
 	for _, s := range servers {
-		if s.MatterDescribe().ID == 0x001D {
-			if setter, ok := s.(PartsListProviderSetter); ok {
-				setter.SetPartsListProvider(provider)
-				return true
-			}
+		if d, ok := s.(*mattercore.Descriptor); ok && d != nil {
+			setDescriptorPartsList(d, provider)
+			return
 		}
 	}
-	return false
 }
 
 // installDefaultPartsListProviders gives the root's and the Aggregator's
 // Descriptor the live PartsList — both full-family, computed from the
-// bridge's own topology on every read — unless the host attached a
-// provider of its own. The Aggregator's list leaves out the root's other
+// bridge's own topology on every read. The Aggregator's list leaves out the root's other
 // children (an endpoint whose parent is the root, such as an OTA
 // provider's), which are the root's parts, not its. A Descriptor that is
 // not mounted gets nothing.
 func (b *Bridge) installDefaultPartsListProviders() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if !b.rootPartsByHost {
-		setPartsListProvider(b.rootClusters, b.rootPartsList)
-	}
-	if !b.aggregatorPartsByHost {
-		setPartsListProvider(b.aggregatorClusters, b.aggregatorPartsList)
-	}
+	setPartsListProvider(b.rootClusters, b.rootPartsList)
+	setPartsListProvider(b.aggregatorClusters, b.aggregatorPartsList)
 }
 
 // rootPartsList is the root Descriptor's default PartsList
@@ -2801,43 +2745,19 @@ func (b *Bridge) liveEndpointIDs(keep func(*endpoint.Endpoint) bool) []datatype.
 // immediately.
 //
 // The Aggregator's Descriptor among servers gets the bridge's live
-// PartsList, as [Bridge.Start] installs it, unless the host attached its
-// own provider ([Bridge.AttachAggregatorPartsListProvider]) — before Start
-// and after it alike (review II, R2-P6-api-0604). Then it gets the host's
-// provider: an override holds for every later attach (review II,
-// R2-C2-api-0601).
+// PartsList, as [Bridge.Start] installs it — before Start and after it
+// alike (review II, R2-P6-api-0604).
 func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) {
 	cp := append([]contract.ClusterServer(nil), servers...)
 	b.mu.Lock()
 	b.aggregatorClusters = cp
-	if b.aggregatorPartsByHost {
-		setPartsListProvider(cp, b.aggregatorPartsHost)
-	} else {
-		setPartsListProvider(cp, b.aggregatorPartsList)
-	}
+	setPartsListProvider(cp, b.aggregatorPartsList)
 	if b.topology != nil {
 		if agg := b.topology.Aggregator(); agg != nil {
 			agg.PublishClusterServers(cp)
 		}
 	}
 	b.mu.Unlock()
-}
-
-// AttachAggregatorPartsListProvider walks the attached aggregator
-// clusters and installs the live PartsList provider on the Aggregator's
-// Descriptor cluster (cluster ID 0x001D on endpoint 1). Returns true
-// when the provider was wired, false when no Descriptor is mounted on
-// the Aggregator. It is an override: without it,
-// [Bridge.AttachAggregatorClusters] and [Bridge.Start] install the bridge's
-// own provider, every bridged endpoint of the live topology.
-func (b *Bridge) AttachAggregatorPartsListProvider(provider func() []datatype.EndpointNumber) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if !setPartsListProvider(b.aggregatorClusters, provider) {
-		return false
-	}
-	b.aggregatorPartsByHost, b.aggregatorPartsHost = true, provider
-	return true
 }
 
 // Stop tears down the bridge: reports what every subscription owes,
