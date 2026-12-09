@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11394,
+  "entry_points": 11396,
   "initializers": 392,
   "entry_packages": [
     ".",
@@ -315,9 +315,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 27726,
-    "reachable": 21359,
-    "whitelisted": 6348,
+    "total_exported": 27733,
+    "reachable": 21364,
+    "whitelisted": 6350,
     "unreachable": 19
   },
   "by_package": [
@@ -1510,7 +1510,7 @@
       "identifier": "TestBindSessionRouteNeverSwitchesTransport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 440
+      "line": 443
     },
     {
       "package": "bridge",
@@ -5024,7 +5024,7 @@
       "identifier": "TestHandshakeHoldNeedsAConnection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 602
+      "line": 605
     },
     {
       "package": "bridge",
@@ -6935,14 +6935,14 @@
       "identifier": "TestReboundSessionMovesItsConnectionCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 561
+      "line": 564
     },
     {
       "package": "bridge",
       "identifier": "TestReceiveOverReliableServesUnsecuredDropsGroup",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 413
+      "line": 416
     },
     {
       "package": "bridge",
@@ -7733,7 +7733,7 @@
       "identifier": "TestRouteHelpers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 514
+      "line": 517
     },
     {
       "package": "bridge",
@@ -8871,6 +8871,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestSubscriptionPassMaterialisesEachEndpointOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/subscribe_request_surface_test.go",
+      "line": 77
+    },
+    {
+      "package": "bridge",
       "identifier": "TestSubscriptionPeerOfAnUnsecuredFrameW2B2b",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_dispatch_w2b2b_test.go",
@@ -9105,28 +9112,28 @@
       "identifier": "TestTcpSessionBindingChannelTypeDetection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 250
+      "line": 253
     },
     {
       "package": "bridge",
       "identifier": "TestTcpSessionBindingConnectionDropEvictsSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 122
+      "line": 125
     },
     {
       "package": "bridge",
       "identifier": "TestTcpSessionBindingConnectionLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 212
+      "line": 215
     },
     {
       "package": "bridge",
       "identifier": "TestTcpSessionBindingManagerReaction",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_parity_matterjs_test.go",
-      "line": 168
+      "line": 171
     },
     {
       "package": "bridge",
@@ -9434,7 +9441,7 @@
       "identifier": "TestUnsolicitedReportOverTCPHasNoMRP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/conn_tcp_test.go",
-      "line": 489
+      "line": 492
     },
     {
       "package": "bridge",
@@ -25058,7 +25065,7 @@
       "identifier": "TestAcceptedFailedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 392
+      "line": 393
     },
     {
       "package": "controller/commissioner",
@@ -25170,7 +25177,7 @@
       "identifier": "TestCommissionForgetsTheDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 440
+      "line": 441
     },
     {
       "package": "controller/commissioner",
@@ -25191,21 +25198,21 @@
       "identifier": "TestCommissionOverChannelClosesItOnFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/channel_test.go",
-      "line": 44
+      "line": 45
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestCommissionTellsTheRaceItsDeviceAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/race_answer_test.go",
-      "line": 115
+      "line": 116
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestCommissionTheNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 227
+      "line": 228
     },
     {
       "package": "controller/commissioner",
@@ -25408,7 +25415,7 @@
       "identifier": "TestEstablishPASE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 361
+      "line": 362
     },
     {
       "package": "controller/commissioner",
@@ -25499,7 +25506,7 @@
       "identifier": "TestFinalizeCommissioning",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 303
+      "line": 304
     },
     {
       "package": "controller/commissioner",
@@ -25563,6 +25570,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
       "line": 287
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestForgetCommissionedByPeripheralAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/node_test.go",
+      "line": 492
     },
     {
       "package": "controller/commissioner",
@@ -25744,7 +25758,7 @@
       "identifier": "TestPaseBleChannelClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/pase_ble_channel_close_parity_matterjs_test.go",
-      "line": 176
+      "line": 178
     },
     {
       "package": "controller/commissioner",
@@ -25863,7 +25877,7 @@
       "identifier": "TestRejectedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 335
+      "line": 336
     },
     {
       "package": "controller/commissioner",
