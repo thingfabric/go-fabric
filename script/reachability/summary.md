@@ -7,8 +7,8 @@ Entry points: 11466 across 313 test packages, and 395 package initializers.
 
 | Metric | Count |
 |---|---|
-| Total exported | 27776 |
-| Reached by a test | 21367 |
+| Total exported | 27767 |
+| Reached by a test | 21358 |
 | Whitelisted | 6390 |
 | **Unreached** | **19** |
 
@@ -48,7 +48,7 @@ Entry points: 11466 across 313 test packages, and 395 package initializers.
 | node | ICD.OnModeChangeAsync | node/icd.go | 320 |
 | node | Node.OTAProviderEndpoint | node/ota_provider.go | 203 |
 | node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 173 |
-| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 169 |
+| secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 150 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
 ## Full by-package breakdown

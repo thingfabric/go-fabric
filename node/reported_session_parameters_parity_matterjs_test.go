@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -120,7 +121,7 @@ func TestReportedSessionParametersParityMatterJS(t *testing.T) {
 // The same wait as clientPair.awaitResponderRecord (#578).
 func awaitDeviceRecord(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {
 	t.Helper()
-	mine, ok := fabrictestseam.ControllerOf(p.Controller).Resumption().FindResumptionRecord(fabrictestseam.PairOf(p).Peer().Address())
+	mine, ok, _ := fabrictestseam.ControllerOf(p.Controller).Resumption().FindResumptionRecord(context.Background(), fabrictestseam.PairOf(p).Peer().Address())
 	if !ok {
 		t.Fatal("the controller holds no resumption record of the device")
 	}
@@ -157,7 +158,7 @@ func TestReportedSessionParametersResumedParityMatterJS(t *testing.T) {
 	// Under Site.Run: the reconnect's timers run on the site's clock.
 	err := site.Run(ctx, func(ctx context.Context) error {
 		fabrictestseam.PairOf(p).Peer().Disconnect(ctx, errors.New("test: drop the session for a resume"))
-		_, err := fabrictestseam.PairOf(p).Interaction().Read(ctx, path)
+		_, err := fabrictestseam.PairOf(p).Interaction().Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{path}})
 		return err
 	})
 	if err != nil {

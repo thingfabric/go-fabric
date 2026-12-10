@@ -96,7 +96,7 @@ another goroutine, so a central that connects between `RegisterService` and
 the radio is `ble/bluez`, a nested module a host without BLE never pulls:
 
 ```go
-radio, err := bluez.NewPeripheral("hci0") // "" is hci0
+radio, err := bluez.NewPeripheral(ctx, "hci0") // "" is hci0
 if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }

@@ -97,7 +97,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		// The Go Invoke takes no commandRef from the caller; the single
 		// command goes without one and the ref-less answer is its result.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOff), interaction.InvokeOptions{})
 		req := ciRefLess(t, s, s.next(t))
 		if len(req.Invokes) != 1 || req.Invokes[0].HasCommandRef || req.Invokes[0].Path != ciPath(1, ciOff) {
@@ -111,7 +111,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("abandons an in-flight command when the caller's own request signal aborts", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := ciInvoke(ctx, c, ciPath(1, ciOff), interaction.InvokeOptions{})
@@ -127,7 +127,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		// retransmitting (ClientInteractionInvokeTest.ts:487-488): once
 		// the command is abandoned it sends nothing more.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := ciInvoke(ctx, c, ciPath(1, ciOff), interaction.InvokeOptions{})
@@ -141,7 +141,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("stops a batch whose two commands share one abort signal", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		one := ciInvoke(ctx, c, ciPath(1, ciOff), interaction.InvokeOptions{})
@@ -159,12 +159,12 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("abandons a read whose request signal aborts, not only an invoke", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := make(chan error, 1)
 		go func() {
-			_, err := c.ReadWith(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 1, Cluster: ciOnOffCluster, HasEndpoint: true, HasCluster: true}}})
+			_, err := c.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 1, Cluster: ciOnOffCluster, HasEndpoint: true, HasCluster: true}}})
 			done <- err
 		}()
 		if m := s.next(t); m.proto.Opcode != im.OpcodeReadRequest {
@@ -178,7 +178,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("throws when a request carries an already-aborted signal, before sending anything", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		if _, err := c.Invoke(ctx, ciPath(1, ciOff), nil, interaction.InvokeOptions{}); !errors.Is(err, context.Canceled) {
@@ -191,7 +191,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 		// The session's signal is the same context in Go: one that ended
 		// before the call — here by its deadline — refuses it unsent.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
 		defer cancel()
 		if _, err := c.Invoke(ctx, ciPath(1, ciOff), nil, interaction.InvokeOptions{}); !errors.Is(err, context.DeadlineExceeded) {
@@ -202,7 +202,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("honors suppressResponse for a single command instead of batching it", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOff), interaction.InvokeOptions{SuppressResponse: true})
 		m := s.next(t)
 		if req := ciRequest(t, m); !req.SuppressResponse || len(req.Invokes) != 1 {
@@ -217,7 +217,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("invokes concurrent single commands directly and ref-less when peer maxPathsPerInvoke is 1", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		first := ciInvoke(context.Background(), c, ciPath(1, ciOff), interaction.InvokeOptions{})
 		second := ciInvoke(context.Background(), c, ciPath(2, ciOff), interaction.InvokeOptions{})
 		for range 2 {
@@ -245,7 +245,7 @@ func TestClientInteractionInvokeLargeMessageInference(t *testing.T) {
 	t.Run("does not mutate the caller's request when inferring largeMessage", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		provideOffer := im.ConcreteCommandPath{Endpoint: 2, Cluster: 0x0553, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true}
 		opts := interaction.InvokeOptions{}
 		done := ciInvoke(context.Background(), c, provideOffer, opts)
@@ -267,7 +267,7 @@ func TestClientInteractionInvokeDelayReportData(t *testing.T) {
 	t.Run("sends no DelayReportData", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOff), interaction.InvokeOptions{})
 		if req := ciRefLess(t, s, s.next(t)); req.DelayReportData != nil {
 			t.Fatalf("DelayReportData %+v", req.DelayReportData)
@@ -289,7 +289,7 @@ func TestClientInteractionRequestFlags(t *testing.T) {
 	invokeTags := func(t *testing.T, opts interaction.InvokeOptions) []uint32 {
 		t.Helper()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOff), opts)
 		m := s.next(t)
 		tags := icmTopTags(t, m.payload)
@@ -326,7 +326,7 @@ func TestClientInteractionInvokeResponseWithoutInteractionModelRevision(t *testi
 	t.Run("accepts the response", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOn), interaction.InvokeOptions{})
 		m := s.next(t)
 		ciRequest(t, m)
@@ -363,7 +363,7 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 	t.Run("turns a status the peer sent into a received error", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOn), interaction.InvokeOptions{})
 		m := s.next(t)
 		ciRequest(t, m)
@@ -380,7 +380,7 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 		// The single command's response carries no entry for it: the
 		// local ErrNoResponse, not a status the peer sent.
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOff), interaction.InvokeOptions{})
 		m := s.next(t)
 		ciRequest(t, m)
@@ -394,7 +394,7 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 	t.Run("throws a received error when the peer answers with a StatusResponse message", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := ciInvoke(context.Background(), c, ciPath(1, ciOn), interaction.InvokeOptions{})
 		m := s.next(t)
 		ciRequest(t, m)

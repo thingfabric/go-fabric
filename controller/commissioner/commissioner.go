@@ -896,7 +896,7 @@ func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Sess
 }
 
 // sessionInteraction is the interaction of a commissioning step over
-// session s of mgr: interaction.New with the report bound the
+// session s of mgr: interaction.SessionProvider with the report bound the
 // controller's subscription registry carries (Config.MaxReportBytesPerSession
 // of the controller), the default without one. The registry itself is
 // not attached, so the step's interaction closes no subscription of the

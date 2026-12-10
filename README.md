@@ -130,8 +130,10 @@ two forms, a resolver or a function variable its owner installs once,
 internals behind them (`serialqueue`, `observe`, `changetx`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `dclfetch`, `specbase`, `serverlife`, `portbind`);
 and test support (`paritytest`, `failsafetest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
-the controller's update manager and the seam to the value package it
-serves, which only the controller's packages can import. Nothing else is private by convention, so nothing
+the controller's update manager, the seam to the value package it
+serves, and the seam through which the controller's packages' tests load
+a client node without a registry (`controller/internal/clientseam`),
+which only the controller's packages can import. Nothing else is private by convention, so nothing
 else may be changed as if it were.
 
 Depend freely on `bdx/`, `binding/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,

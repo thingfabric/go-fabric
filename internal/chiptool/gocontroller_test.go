@@ -161,9 +161,9 @@ func TestGoControllerCommissionsReferenceBridge(t *testing.T) {
 	if p == nil || p.NewestSession() == nil {
 		t.Fatal("no CASE session with the commissioned daemon")
 	}
-	report, err := interaction.New(mgr, p.NewestSession(), log).Read(ctx, im.ConcreteAttributePath{
+	report, err := interaction.Bind(interaction.SessionProvider(mgr, p.NewestSession()), interaction.Config{Logger: log}).Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{
 		Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrVendorId, HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	})
+	}}})
 	if err != nil {
 		br.dump(t)
 		t.Fatalf("Read over CASE: %v", err)
@@ -432,7 +432,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 		br.dump(t)
 		t.Fatalf("Write NodeLabel: %+v, %v", written, err)
 	}
-	r, err := c.Read(ctx, label)
+	r, err := c.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{label}})
 	if err != nil {
 		t.Fatalf("Read NodeLabel: %v", err)
 	}

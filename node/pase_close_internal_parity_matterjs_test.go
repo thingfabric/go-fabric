@@ -33,7 +33,7 @@ func TestPASEClosedOnFailSafeExpiryParity(t *testing.T) {
 	armed := func(t *testing.T) (*node.Node, datatype.SessionID) {
 		t.Helper()
 		n := startedNode(t, mdns.NewNoop())
-		e, err := n.Sessions().OpenFromPase(1, 2, 7, []byte("pase-shared-secret"))
+		e, err := openPaseFresh(n.Sessions(), 1, 2, 7, []byte("pase-shared-secret"))
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}

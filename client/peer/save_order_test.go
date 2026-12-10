@@ -4,6 +4,7 @@
 package peer
 
 import (
+	"context"
 	"testing"
 	"testing/synctest"
 )
@@ -17,13 +18,13 @@ type gatedStore struct {
 	release chan struct{}
 }
 
-func (s *gatedStore) SavePeer(d Descriptor) error {
+func (s *gatedStore) SavePeer(ctx context.Context, d Descriptor) error {
 	if d.OperationalHost == s.hold && s.entered != nil {
 		close(s.entered)
 		s.entered = nil
 		<-s.release
 	}
-	return s.MemoryStore.SavePeer(d)
+	return s.MemoryStore.SavePeer(ctx, d)
 }
 
 // TestSaveKeepsTheNewestDescriptor: a change made while an earlier save
@@ -45,7 +46,7 @@ func TestSaveKeepsTheNewestDescriptor(t *testing.T) {
 		synctest.Wait()
 		close(gs.release)
 		synctest.Wait()
-		ds, _ := gs.LoadPeers(testAddr.FabricIndex)
+		ds, _ := gs.LoadPeers(context.Background(), testAddr.FabricIndex)
 		if len(ds) != 1 || ds[0].OperationalHost != "b.local" {
 			t.Fatalf("stored %+v, want the newest host b.local", ds)
 		}

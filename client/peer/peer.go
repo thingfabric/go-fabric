@@ -403,14 +403,16 @@ func (p *Peer) changedLocked() {
 // save stores one copy of the descriptor and reports the update; a store
 // error is logged at error level, as matter.js logs a failed worker
 // (general/src/util/Multiplex.ts:41-47). It reports whether a change made
-// after the copy asks for another save; otherwise the worker ends.
+// after the copy asks for another save; otherwise the worker ends. The
+// save is the peer's own work, detached from any caller, so it runs on
+// [context.Background]; Close waits for it.
 func (p *Peer) save() (again bool) {
 	p.mu.Lock()
 	p.resave = false
 	d := p.desc.clone()
 	p.mu.Unlock()
 	if st := p.set.ctx.Store; st != nil {
-		if err := st.SavePeer(d); err != nil {
+		if err := st.SavePeer(context.Background(), d); err != nil {
 			p.log.Error("matter.controller.peer.save_failed", slog.Any("err", err))
 		}
 	}
@@ -827,16 +829,21 @@ func (p *Peer) Close(ctx context.Context) {
 // Delete closes the peer and forgets it: its resumption record and its
 // stored descriptor go. Mirrors matter.js Peer.delete (Peer.ts:529-541);
 // the descriptor's removal is the node layer's there.
+//
+// The record and the descriptor go also when ctx is done: they run on
+// ctx's values without its cancellation, as a forgotten peer must not
+// stay resumable.
 func (p *Peer) Delete(ctx context.Context) {
 	p.log.Info("matter.controller.peer.removing")
 	p.Close(ctx)
+	forget := context.WithoutCancel(ctx)
 	if r := p.set.ctx.Resumption; r != nil {
-		if _, err := r.DeleteResumptionRecord(p.address); err != nil {
+		if _, err := r.DeleteResumptionRecord(forget, p.address); err != nil {
 			p.log.Error("matter.controller.peer.resumption_delete_failed", slog.Any("err", err))
 		}
 	}
 	if st := p.set.ctx.Store; st != nil {
-		if err := st.DeletePeer(p.address); err != nil {
+		if err := st.DeletePeer(forget, p.address); err != nil {
 			p.log.Error("matter.controller.peer.delete_failed", slog.Any("err", err))
 		}
 	}

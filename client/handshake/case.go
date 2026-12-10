@@ -143,7 +143,10 @@ func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabr
 		// Saved in the client's role, also when resumed from a record the
 		// responder saved (R2-P7-sec-01).
 		rec.Initiator = true
-		if err := opts.Resumption.SaveResumptionRecord(rec); err != nil {
+		// On ctx's values without its cancellation: a cancel between the
+		// handshake's end and the save would leave the peer's older record
+		// resumable (WB-7b).
+		if err := opts.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
 			log.Warn("matter.controller.case.resumption_save_failed", slog.Any("err", err))
 		}
 	}
@@ -175,11 +178,14 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 		return nil, ResumptionRecord{}, false, err
 	}
 	address := exchange.PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
-	var record *ResumptionRecord
-	if c.opts.Resumption != nil {
-		if rec, ok := c.opts.Resumption.FindResumptionRecord(address); ok {
-			record = &rec
+	record, err := lookupResumption(ctx, c.log, "matter.controller.case.resumption_lookup_failed", func() (ResumptionRecord, bool, error) {
+		if c.opts.Resumption == nil {
+			return ResumptionRecord{}, false, nil
 		}
+		return c.opts.Resumption.FindResumptionRecord(ctx, address)
+	})
+	if err != nil {
+		return nil, ResumptionRecord{}, false, err
 	}
 	local := c.mgr.LocalParameters()
 	cfg := sigma.InitiatorConfig{

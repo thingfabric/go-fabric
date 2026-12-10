@@ -5,9 +5,13 @@ package client
 
 import (
 	"context"
+	"log/slog"
 	"net/netip"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
@@ -243,11 +247,39 @@ func StoredDefaultSubscription(st Store, id string) (*SubscribeOptions, error) {
 	return s.defaultSubscription, err
 }
 
-// NewWithImageQuota is New with the node's image quota set to quota, as
-// [RegistryConfig].MaxImageBytesPerNode sets it for the registry's nodes.
-func NewWithImageQuota(cfg Config, quota int) (*Node, error) {
-	cfg.maxImageBytes = quota
-	return New(context.Background(), cfg)
+// NodeConfig is a node a test builds on its own, outside a registry: the
+// per-node fields of nodeSpec beside the template's, flat.
+type NodeConfig struct {
+	ID                  string
+	Peer                *peer.Peer
+	Interaction         *interaction.Interaction
+	Store               Store
+	FlushInterval       time.Duration
+	AutoSubscribe       bool
+	DefaultSubscription *SubscribeOptions
+	NewlyCommissioned   bool
+	NoInitialRead       bool
+	EventHistory        int
+	Logger              *slog.Logger
+	Clock               clock.Clock
+	Rand                func() float64
+	// MaxImageBytes is the node's image quota, as
+	// [RegistryConfig].MaxImageBytesPerNode sets it for a registry's.
+	MaxImageBytes int
+
+	observe func(*Node)
+}
+
+// NewNode builds the node c describes without a registry: no owner and no
+// ICD client.
+func NewNode(ctx context.Context, c NodeConfig) (*Node, error) {
+	return newNode(ctx, nodeSpec{
+		Config: Config{FlushInterval: c.FlushInterval, EventHistory: c.EventHistory, Logger: c.Logger, Clock: c.Clock, Rand: c.Rand},
+		ID:     c.ID, Peer: c.Peer, Interaction: c.Interaction, Store: c.Store,
+		AutoSubscribe: c.AutoSubscribe, DefaultSubscription: c.DefaultSubscription,
+		NewlyCommissioned: c.NewlyCommissioned, NoInitialRead: c.NoInitialRead,
+		observe: c.observe, maxImageBytes: c.MaxImageBytes,
+	})
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the

@@ -43,14 +43,14 @@ func TestPairBLEWithoutBLEOrNetwork(t *testing.T) {
 	if err := run([]string{"--db", db, "pair", "--ble", "--passcode", "20202021", "--discriminator", "3840", "--wifi-ssid", "lab"}, strings.NewReader(""), &bytes.Buffer{}); !errors.Is(err, errNoBLE) || !strings.Contains(err.Error(), "ble/bluez/cmd/reference-controller") {
 		t.Fatalf("plain build: %v", err)
 	}
-	central := func(string) (ble.Central, error) { return bletest.NewCentral(), nil }
+	central := func(context.Context, string) (ble.Central, error) { return bletest.NewCentral(), nil }
 	err := Run([]string{"--db", db, "pair", "--ble", "--passcode", "20202021", "--discriminator", "3840"}, strings.NewReader(""), &bytes.Buffer{}, Options{Central: central})
 	if !errors.Is(err, errBLENeedsNetwork) || !strings.Contains(err.Error(), "a device on BLE has no network yet") {
 		t.Fatalf("without a network: %v", err)
 	}
 	refused := errors.New("adapter refused")
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--ble", "--ble-adapter", "hci9", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Central: func(adapter string) (ble.Central, error) {
+		Options{Central: func(_ context.Context, adapter string) (ble.Central, error) {
 			if adapter != "hci9" {
 				t.Errorf("adapter %q", adapter)
 			}
@@ -72,7 +72,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	refused := errors.New("proxy refused")
 	var got ProxyFlags
 	err := Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy", "a.local,KEY", "--bluetooth-proxy", "b.local:6054", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Proxies: func(flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
+		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
 			got = flags
 			return nil, refused
 		}})
@@ -81,7 +81,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	}
 	// Discovery with keys per device, which implies --ble as well.
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy-discover", "--bluetooth-proxy-key", "kitchen=K1", "--bluetooth-proxy-key", "AA:BB:CC:DD:EE:FF=K2", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Proxies: func(flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
+		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
 			got = flags
 			return nil, refused
 		}})
@@ -90,7 +90,7 @@ func TestPairBluetoothProxyFlag(t *testing.T) {
 	}
 	// Decision 196: plaintext proxies are opt-in, handed on as given.
 	err = Run([]string{"--db", db, "--listen", "127.0.0.1:0", "pair", "--bluetooth-proxy-discover", "--bluetooth-proxy-allow-plaintext", "--passcode", "20202021", "--discriminator", "3840", "--thread-dataset", "0e080000000000010000"}, strings.NewReader(""), &bytes.Buffer{},
-		Options{Proxies: func(flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
+		Options{Proxies: func(_ context.Context, flags ProxyFlags, _ *slog.Logger) (ble.Central, error) {
 			got = flags
 			return nil, refused
 		}})
@@ -118,7 +118,7 @@ func TestPairOverBLE(t *testing.T) {
 		c.Network.GATT = p.Radio()
 	})
 	tl := newTool(t, h)
-	opts := Options{Central: func(string) (ble.Central, error) { return bletest.NewCentral(p), nil }}
+	opts := Options{Central: func(context.Context, string) (ble.Central, error) { return bletest.NewCentral(p), nil }}
 	manual, err := setup.ManualCode(harnessDiscriminator, harnessPasscode)
 	if err != nil {
 		t.Fatal(err)

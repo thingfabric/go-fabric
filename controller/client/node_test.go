@@ -13,16 +13,13 @@ import (
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestLifecycle: New needs an interaction; a disabled node does not start
+// TestLifecycle: a disabled node does not start
 // (ClientNetworkRuntime.ts:41-43); Enable starts it again
 // (ClientNode.ts:295-302 at db91886c); a closed node does not start.
 func TestLifecycle(t *testing.T) {
 	t.Parallel()
-	if _, err := client.New(context.Background(), client.Config{ID: "peer1"}); !errors.Is(err, client.ErrConfig) {
-		t.Fatalf("New without an interaction: %v", err)
-	}
 	ctx := context.Background()
-	n := newScriptedNode(t, client.Config{ID: "peer1"}, func(n *client.Node) { n.OnConnectionStateChanged(func(client.ConnectionState) {}) }).node
+	n := newScriptedNode(t, client.NodeConfig{ID: "peer1"}, func(n *client.Node) { n.OnConnectionStateChanged(func(client.ConnectionState) {}) }).node
 	if n.ID() != "peer1" || n.ConnectionState() != client.Disconnected || n.ConnectionState().String() != "Disconnected" {
 		t.Fatalf("fresh node %q %v", n.ID(), n.ConnectionState())
 	}
@@ -70,14 +67,14 @@ func TestSettingsPersisted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &client.MemoryStore{}
-	first := newScriptedNode(t, client.Config{ID: "peer1", Store: st, AutoSubscribe: true, DefaultSubscription: &client.SubscribeOptions{NoFabricFilter: true}}).node
+	first := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: st, AutoSubscribe: true, DefaultSubscription: &client.SubscribeOptions{NoFabricFilter: true}}).node
 	if err := first.Disable(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
-	second := newScriptedNode(t, client.Config{ID: "peer1", Store: st}).node
+	second := newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: st}).node
 	if !second.Disabled() {
 		t.Fatal("disabled was not persisted")
 	}
@@ -93,7 +90,7 @@ func TestSettingsPersisted(t *testing.T) {
 	bad := &client.MemoryStore{}
 	_ = bad.SaveEntries(context.Background(), "peer1", map[store.SettingKey]map[uint32][]byte{store.Setting("settings"): {0: {0x04, 0x01}}})
 	s := newScripted(t)
-	if _, err := client.New(context.Background(), client.Config{ID: "peer1", Store: bad, Interaction: interaction.New(s.mgr, s.session, nil)}); err == nil {
+	if _, err := client.NewNode(context.Background(), client.NodeConfig{ID: "peer1", Store: bad, Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})}); err == nil {
 		t.Fatal("New loaded malformed settings")
 	}
 }

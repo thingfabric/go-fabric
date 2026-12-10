@@ -23,7 +23,7 @@ type NOCUpdateSeam struct {
 	Invoke                 func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error)
 	Read                   func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error)
 	Connect                func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error)
-	DeleteResumptionRecord func(a exchange.PeerAddress) error
+	DeleteResumptionRecord func(ctx context.Context, a exchange.PeerAddress) error
 	CloseForPeer           func(a exchange.PeerAddress)
 	Disconnect             func(ctx context.Context, p *peer.Peer, cause error)
 	Opened                 func(ia *interaction.Interaction)

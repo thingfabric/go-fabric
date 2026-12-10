@@ -264,7 +264,7 @@ func newLoggedPeripheralW2B1(t *testing.T) (*peripheral, *fakeBus, *logW2B1) {
 	t.Helper()
 	h := &logW2B1{}
 	b := newFakeBus()
-	p, err := newPeripheral(b, testAdapter, peripheralConfig{log: slog.New(h), pause: 10 * time.Millisecond})
+	p, err := newPeripheral(t.Context(), b, testAdapter, peripheralConfig{log: slog.New(h), pause: 10 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}

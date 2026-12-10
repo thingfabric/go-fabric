@@ -77,11 +77,21 @@ type systemBus struct {
 
 // dialSystemBus connects to the system bus and subscribes to org.bluez's
 // InterfacesAdded, InterfacesRemoved and PropertiesChanged under the
-// adapter's path.
-func dialSystemBus(adapterPath dbus.ObjectPath) (*systemBus, error) {
+// adapter's path. ctx does not interrupt the connect itself
+// (ConnectSystemBus takes none, and godbus's WithContext would close the
+// connection when ctx ends, conn.go:311 at v5.2.4): it is checked before
+// and after the connect, and it bounds each AddMatch.
+func dialSystemBus(ctx context.Context, adapterPath dbus.ObjectPath) (*systemBus, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, wrap("connect to the system bus", "", err)
+	}
 	sent := newSentFDs()
 	conn, err := dbus.ConnectSystemBus(dbus.WithOutgoingInterceptor(sent.intercept), dbus.WithSerialGenerator(sent))
 	if err != nil {
+		return nil, wrap("connect to the system bus", "", err)
+	}
+	if err := ctx.Err(); err != nil {
+		_ = conn.Close()
 		return nil, wrap("connect to the system bus", "", err)
 	}
 	matches := [][]dbus.MatchOption{
@@ -90,7 +100,7 @@ func dialSystemBus(adapterPath dbus.ObjectPath) (*systemBus, error) {
 		{dbus.WithMatchSender(service), dbus.WithMatchInterface(ifaceProperties), dbus.WithMatchMember("PropertiesChanged"), dbus.WithMatchPathNamespace(adapterPath)},
 	}
 	for _, m := range matches {
-		if err := conn.AddMatchSignal(m...); err != nil {
+		if err := conn.AddMatchSignalContext(ctx, m...); err != nil {
 			_ = conn.Close()
 			return nil, wrap("org.freedesktop.DBus.AddMatch", "", err)
 		}

@@ -100,7 +100,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 
-	initiator := NewInitiator(initID, verifier, 0x1001, [32]byte{0xDE, 0xAD, 0xBE, 0xEF})
+	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
 	responder := NewResponder(respID, verifier, 0x2001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
@@ -113,7 +113,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
 
-	sigma3Bytes, err := initiator.ProcessSigma2(sigma2)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
@@ -145,12 +145,12 @@ func TestTamperedSigma2EncryptedRejected(t *testing.T) {
 	initID := newTestIdentity(t, 0xAAAA, 1, ipk)
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
-	initiator := NewInitiator(initID, verifier, 1, [32]byte{})
+	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	responder := NewResponder(respID, verifier, 2)
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := responder.ProcessSigma1(sigma1Bytes)
 	sigma2.Encrypted2[0] ^= 0x01
-	if _, err := initiator.ProcessSigma2(sigma2); !errors.Is(err, ErrUnauthenticated) {
+	if _, err := initiator.ProcessSigma2Bytes(sigma2.Marshal()); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("err=%v, want ErrUnauthenticated", err)
 	}
 }
@@ -163,14 +163,14 @@ func TestTamperedResponderEphPubKeyRejected(t *testing.T) {
 	initID := newTestIdentity(t, 0xAAAA, 1, ipk)
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
-	initiator := NewInitiator(initID, verifier, 1, [32]byte{})
+	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	responder := NewResponder(respID, verifier, 2)
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := responder.ProcessSigma1(sigma1Bytes)
 	// Flip a byte in the X coordinate (offset 1..32 of the
 	// uncompressed encoding).
 	sigma2.ResponderEphPubKey[1] ^= 0x01
-	if _, err := initiator.ProcessSigma2(sigma2); err == nil {
+	if _, err := initiator.ProcessSigma2Bytes(sigma2.Marshal()); err == nil {
 		t.Fatal("expected error on tampered responderEphPubKey")
 	}
 }
@@ -185,11 +185,11 @@ func TestSigma3WithTamperedEncryptedRejected(t *testing.T) {
 	initID := newTestIdentity(t, 0xAAAA, 1, ipk)
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
-	initiator := NewInitiator(initID, verifier, 1, [32]byte{})
+	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	responder := NewResponder(respID, verifier, 2)
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := responder.ProcessSigma1(sigma1Bytes)
-	sigma3Bytes, _ := initiator.ProcessSigma2(sigma2)
+	sigma3Bytes, _ := initiator.ProcessSigma2Bytes(sigma2.Marshal())
 	// Flip a byte well past the TLV header so the envelope parses but
 	// the inner ciphertext fails the AES-CCM tag check.
 	tampIdx := len(sigma3Bytes) - 8
@@ -287,7 +287,7 @@ func TestUnmarshalSigma1_ResumptionTagsAllOrNothing(t *testing.T) {
 func TestStateMachineGuards(t *testing.T) {
 	initID := newTestIdentity(t, 0xAAAA, 1, fabricIPK())
 	verifier := testVerifier{}
-	initiator := NewInitiator(initID, verifier, 1, [32]byte{})
+	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	if _, err := initiator.GenerateSigma1(); err != nil {
 		t.Fatal(err)
 	}
@@ -300,8 +300,8 @@ func TestStateMachineGuards(t *testing.T) {
 func TestProcessSigma2BeforeSigma1Fails(t *testing.T) {
 	initID := newTestIdentity(t, 0xAAAA, 1, fabricIPK())
 	verifier := testVerifier{}
-	initiator := NewInitiator(initID, verifier, 1, [32]byte{})
-	if _, err := initiator.ProcessSigma2(Sigma2{}); !errors.Is(err, ErrSessionState) {
+	initiator := newFixtureInitiator(t, initID, verifier, 1)
+	if _, err := initiator.ProcessSigma2Bytes(nil); !errors.Is(err, ErrSessionState) {
 		t.Fatalf("err=%v, want ErrSessionState", err)
 	}
 }
@@ -322,7 +322,7 @@ func TestProcessSigma3BeforeSigma1Fails(t *testing.T) {
 func TestSessionKeysHiddenBeforeFinish(t *testing.T) {
 	initID := newTestIdentity(t, 0xAAAA, 1, fabricIPK())
 	verifier := testVerifier{}
-	initiator := NewInitiator(initID, verifier, 1, [32]byte{})
+	initiator := newFixtureInitiator(t, initID, verifier, 1)
 	if _, ok := initiator.SessionKeys(); ok {
 		t.Fatal("SessionKeys ok=true before any call")
 	}
@@ -391,7 +391,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 
-	initiator := NewInitiator(initID, verifier, 0x1001, [32]byte{0xDE, 0xAD, 0xBE, 0xEF})
+	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
 	responder := NewResponder(respID, verifier, 0x2001)
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
@@ -441,7 +441,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	}
 
 	// Downstream Sigma3 still succeeds against the deduped Sigma2.
-	sigma3Bytes, err := initiator.ProcessSigma2(first.sigma2)
+	sigma3Bytes, err := initiator.ProcessSigma2Bytes(first.sigma2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2 after concurrent ProcessSigma1: %v", err)
 	}
@@ -545,7 +545,7 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 
 	// Initiator A targets fabric 1. Its Sigma1 carries
 	// DestinationID computed for idA.
-	initA := NewInitiator(idA, verifier, 0x1001, [RandomSize]byte{0xDE, 0xAD, 0xBE, 0xEF})
+	initA := newFixtureInitiator(t, idA, verifier, 0x1001)
 	sigma1A, err := initA.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("init A: %v", err)
@@ -599,7 +599,7 @@ func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {
 	resp := NewResponder(idDefault, verifier, 0x3001)
 	resp.SetIdentityResolver(resolver)
 
-	init := NewInitiator(idDefault, verifier, 0x4001, [RandomSize]byte{1, 2, 3})
+	init := newFixtureInitiator(t, idDefault, verifier, 0x4001)
 	sigma1, err := init.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

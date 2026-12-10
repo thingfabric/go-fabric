@@ -141,7 +141,7 @@ func TestAdmitSessionClosesOnlyTheSessionItOpened(t *testing.T) {
 	_, _ = rand.Read(keys.R2IKey[:])
 	var other operational.Stake
 	_, err := fx.ids.admitSession(sessions, 1, func() (*operational.Entry, error) {
-		e, err := sessions.OpenFromSigmaWithStake(own, 1, fx.local.NodeID, fx.peer.NodeID, 0x2002, nil, keys)
+		e, err := openStaked(sessions, own, 1, fx.local.NodeID, fx.peer.NodeID, 0x2002, nil, keys)
 		if err != nil {
 			return nil, err
 		}

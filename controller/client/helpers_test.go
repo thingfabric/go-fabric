@@ -160,7 +160,7 @@ type scriptedNode struct {
 
 // newScriptedNode builds a node over a scripted session; cfg's Interaction
 // is set, its Clock and Rand default to the harness's.
-func newScriptedNode(t *testing.T, cfg client.Config, observe ...func(*client.Node)) *scriptedNode {
+func newScriptedNode(t *testing.T, cfg client.NodeConfig, observe ...func(*client.Node)) *scriptedNode {
 	t.Helper()
 	s := newScripted(t)
 	reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
@@ -173,7 +173,7 @@ func newScriptedNode(t *testing.T, cfg client.Config, observe ...func(*client.No
 	if cfg.Rand == nil {
 		cfg.Rand = func() float64 { return 0 }
 	}
-	n, err := client.New(context.Background(), cfg)
+	n, err := client.NewNode(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

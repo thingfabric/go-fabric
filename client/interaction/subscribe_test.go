@@ -223,7 +223,7 @@ func TestSubscribeRefused(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 			}
 		}
-		if _, err := interaction.New(s.mgr, s.session, nil).Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: paths}); !errors.Is(err, interaction.ErrNoSubscriptions) {
+		if _, err := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{}).Subscribe(context.Background(), interaction.SubscribeRequest{Attributes: paths}); !errors.Is(err, interaction.ErrNoSubscriptions) {
 			t.Errorf("without a registry: %v", err)
 		}
 		pase := interaction.Bind(interaction.SessionProvider(s.mgr, paseLike(t, s)), interaction.Config{Subscriptions: reg})

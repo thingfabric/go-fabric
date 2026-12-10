@@ -4,6 +4,7 @@
 package peer
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -35,7 +36,7 @@ func TestProvenHostLearnedFromDiscovery(t *testing.T) {
 		h.announceTwoHosts(t)
 		eventually(t, "the learned host", func() bool { return p.Descriptor().OperationalHost == h.hostQ })
 		eventually(t, "the saved host", func() bool {
-			ds, _ := h.store.LoadPeers(testAddr.FabricIndex)
+			ds, _ := h.store.LoadPeers(context.Background(), testAddr.FabricIndex)
 			return updates.Load() > saved && len(ds) == 1 && ds[0].OperationalHost == h.hostQ
 		})
 		s.Close()

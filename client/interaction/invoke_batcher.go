@@ -20,29 +20,12 @@ import (
 // (packages/protocol/src/action/client/ClientInteraction.ts:98 at db021da0).
 const maxCommandRef = 0xffff
 
-// pathsPerInvoker is a provider that knows the peer's MaxPathsPerInvoke —
-// matter.js ExchangeProvider.maxPathsPerInvoke
-// (packages/protocol/src/protocol/ExchangeProvider.ts:79, :130-132 for a
-// dedicated session; packages/protocol/src/peer/PeerExchangeProvider.ts:30-32
-// for a peer). A provider without it counts as 1 (ClientInteraction.ts:721).
-type pathsPerInvoker interface {
-	maxPathsPerInvoke() int
-}
-
-// connector is a provider that connects to its peer ahead of an exchange —
-// matter.js ExchangeProvider.connect, which #invokeWithBatching awaits
-// before it queues a command (ClientInteraction.ts:756-764).
-type connector interface {
-	connect(ctx context.Context, opts ExchangeOptions) error
-}
-
-// maxPathsPerInvoke is the peer's MaxPathsPerInvoke, at least 1 —
-// `this.#exchangeProvider.maxPathsPerInvoke ?? 1` (ClientInteraction.ts:721).
+// maxPathsPerInvoke is the provider's MaxPathsPerInvoke, at least 1 —
+// `this.#exchangeProvider.maxPathsPerInvoke ?? 1`
+// (packages/protocol/src/action/client/ClientInteraction.ts:730 at
+// db91886c).
 func (c *Interaction) maxPathsPerInvoke() int {
-	if p, ok := c.provider.(pathsPerInvoker); ok {
-		return max(p.maxPathsPerInvoke(), 1)
-	}
-	return 1
+	return max(c.provider.MaxPathsPerInvoke(), 1)
 }
 
 // batchable reports whether a single command with opts may join an
@@ -146,10 +129,8 @@ func (c *Interaction) invokeBatched(ctx context.Context, cmd CommandRequest, opt
 		return Result{}, false, err
 	}
 	opts.Network = c.networkFor(opts.Network)
-	if p, ok := c.provider.(connector); ok {
-		if err := p.connect(ctx, opts.exchangeOptions()); err != nil {
-			return Result{}, false, c.closeReasonOr(err)
-		}
+	if err := c.provider.Connect(ctx, opts.exchangeOptions()); err != nil {
+		return Result{}, false, c.closeReasonOr(err)
 	}
 	c.batchMu.Lock()
 	c.closeMu.Lock()

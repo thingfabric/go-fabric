@@ -4,6 +4,7 @@
 package peer
 
 import (
+	"context"
 	"net/netip"
 	"testing"
 	"testing/synctest"
@@ -155,7 +156,7 @@ func TestOperationalHostLearned(t *testing.T) {
 			t.Fatalf("OperationalHost = %q, want %q", got, h.hostQ)
 		}
 		eventually(t, "the saved host", func() bool {
-			ds, _ := h.store.LoadPeers(testAddr.FabricIndex)
+			ds, _ := h.store.LoadPeers(context.Background(), testAddr.FabricIndex)
 			return len(ds) == 1 && ds[0].OperationalHost == h.hostQ
 		})
 		s.SetRoute(route.FromUDPAddr(udpAddr(addr9)))

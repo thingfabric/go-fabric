@@ -162,7 +162,7 @@ func TestHandlesSetBeforeIndications(t *testing.T) {
 		}
 		return true
 	})
-	c, err := NewCentral([]Proxy{{Addr: rp.addr()}}, Options{})
+	c, err := NewCentral(t.Context(), []Proxy{{Addr: rp.addr()}}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestReconnectBackoffGrowsWhileConnectionsFail(t *testing.T) {
 	// The first connection holds until the test drops it; every later one
 	// closes after the device information.
 	rp := newRawProxyWith(t, func(n int) bool { return n == 0 }, nil)
-	c, err := NewCentral([]Proxy{{Addr: rp.addr()}}, Options{Clock: clk})
+	c, err := NewCentral(t.Context(), []Proxy{{Addr: rp.addr()}}, Options{Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,7 @@ func TestDefaultOTAManagerJudgesBySessionActivity(t *testing.T) {
 			mcfg.BDX, mcfg.BDXMaxBlockSize, mcfg.Clock, n.bdx, n.cfg.Clock)
 	}
 
-	e, err := n.sec.sessions.OpenFromSigma(1, 2, 3, sigma.SessionKeys{})
+	e, err := openSigmaFresh(n.sec.sessions, 1, 2, 3, sigma.SessionKeys{})
 	if err != nil {
 		t.Fatal(err)
 	}

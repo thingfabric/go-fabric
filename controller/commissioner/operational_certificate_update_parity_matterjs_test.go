@@ -1171,7 +1171,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		var restarts atomic.Int32
 		p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 			next := s.CloseForPeer
-			s.DeleteResumptionRecord = func(exchange.PeerAddress) error { return errors.New("test storage failure") }
+			s.DeleteResumptionRecord = func(context.Context, exchange.PeerAddress) error { return errors.New("test storage failure") }
 			s.CloseForPeer = func(a exchange.PeerAddress) {
 				restarts.Add(1)
 				next(a)
@@ -1244,9 +1244,9 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		n := new(atomic.Int32)
 		p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 			next := s.DeleteResumptionRecord
-			s.DeleteResumptionRecord = func(a exchange.PeerAddress) error {
+			s.DeleteResumptionRecord = func(ctx context.Context, a exchange.PeerAddress) error {
 				n.Add(1)
-				return next(a)
+				return next(ctx, a)
 			}
 			return s
 		})
@@ -1496,11 +1496,11 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		var failed atomic.Bool
 		p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 			next := s.DeleteResumptionRecord
-			s.DeleteResumptionRecord = func(a exchange.PeerAddress) error {
+			s.DeleteResumptionRecord = func(ctx context.Context, a exchange.PeerAddress) error {
 				if !failed.Swap(true) {
 					return errors.New("test storage failure")
 				}
-				return next(a)
+				return next(ctx, a)
 			}
 			return s
 		})
@@ -1600,7 +1600,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 			t.Fatalf("%d interactions", len(opened))
 		}
 		for i, ia := range opened {
-			if _, err := ia.Read(ocuCtx(t), im.ConcreteAttributePath{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true}); !errors.Is(err, interaction.ErrClosed) {
+			if _, err := ia.Read(ocuCtx(t), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true}}}); !errors.Is(err, interaction.ErrClosed) {
 				t.Fatalf("interaction %d: %v, want closed", i, err)
 			}
 		}

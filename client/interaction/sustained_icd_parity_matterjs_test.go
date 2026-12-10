@@ -62,6 +62,9 @@ func (p *icdProvider) ReadPathsSupported() int      { return 9 }
 func (p *icdProvider) SubscribePathsSupported() int { return 3 }
 func (p *icdProvider) Session() *exchange.Session   { return nil }
 func (p *icdProvider) Manager() *exchange.Manager   { return nil }
+func (p *icdProvider) MaxPathsPerInvoke() int       { return 0 }
+
+func (p *icdProvider) Connect(context.Context, ExchangeOptions) error { return nil }
 
 func (p *icdProvider) probeCount() int {
 	p.mu.Lock()

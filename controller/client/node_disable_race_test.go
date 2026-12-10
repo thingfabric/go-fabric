@@ -46,7 +46,7 @@ func testDuringDisable(t *testing.T, during func(*client.Node, context.Context) 
 		armed := false
 		restarted := make(chan error, 1)
 		gate := make(chan struct{})
-		sn = newScriptedNode(t, client.Config{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe, func(n *client.Node) {
+		sn = newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe, func(n *client.Node) {
 			n.OnSubscriptionStatusChanged(func(active bool) {
 				if active || !armed {
 					return

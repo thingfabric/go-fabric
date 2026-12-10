@@ -197,7 +197,7 @@ func testNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 func loadedNode(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
 	rec, logs := &recorder{}, &logRecorder{}
-	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
+	n, err := NewNode(context.Background(), NodeConfig{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: rec.observe, Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -617,7 +617,7 @@ func TestStructureHookPanics(t *testing.T) {
 	t.Parallel()
 	logs := &logRecorder{}
 	boom := func(*Endpoint, *Cluster) { panic("boom") }
-	n, err := New(context.Background(), Config{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
+	n, err := NewNode(context.Background(), NodeConfig{ID: "n", Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs)})
 	if err != nil {
 		t.Fatal(err)
 	}

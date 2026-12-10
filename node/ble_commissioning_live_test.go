@@ -21,6 +21,7 @@ import (
 	"github.com/miekg/dns"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/attestation"
@@ -129,7 +130,7 @@ func TestLiveCommissioningOverBLE(t *testing.T) {
 
 	// Over IP now: CASE to the node, a read.
 	ia := f.com.Interaction(f.set.Get(res.Address))
-	report, err := ia.Read(ctx, im.ConcreteAttributePath{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true})
+	report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: basicinfo.ClusterID, Attribute: basicinfo.AttrNodeLabel, HasEndpoint: true, HasCluster: true, HasAttribute: true}}})
 	if err != nil {
 		t.Fatalf("Read over CASE: %v", err)
 	}

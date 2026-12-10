@@ -612,7 +612,7 @@ func response(res interaction.Result, what string, decode func(spec.Node) error)
 // endpoint attributes, the values in request order, absent ones not ok.
 func (f *flow) readValues(ctx context.Context, paths ...im.ConcreteAttributePath) ([]spec.Node, []bool, error) {
 	ia := f.interaction()
-	report, err := ia.Read(ctx, paths...)
+	report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: paths})
 	if err != nil {
 		return nil, nil, f.channelLoss(ia, err)
 	}
@@ -739,15 +739,15 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 		return 0, fmt.Errorf("%w: initial data: %w", errUnexpectedResponse, err)
 	}
 
-	report, err := f.ia.Read(ctx,
-		im.ConcreteAttributePath{Cluster: netcomm.ClusterID, Attribute: spec.AttrFeatureMap, HasCluster: true, HasAttribute: true},
-		im.ConcreteAttributePath{Cluster: netcomm.ClusterID, Attribute: netcomm.AttrNetworks, HasCluster: true, HasAttribute: true},
-		im.ConcreteAttributePath{Cluster: otareq.ClusterID, Attribute: otareq.AttrDefaultOtaProviders, HasCluster: true, HasAttribute: true},
+	report, err := f.ia.Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{
+		{Cluster: netcomm.ClusterID, Attribute: spec.AttrFeatureMap, HasCluster: true, HasAttribute: true},
+		{Cluster: netcomm.ClusterID, Attribute: netcomm.AttrNetworks, HasCluster: true, HasAttribute: true},
+		{Cluster: otareq.ClusterID, Attribute: otareq.AttrDefaultOtaProviders, HasCluster: true, HasAttribute: true},
 		rootAttr(gencomm.ClusterID, spec.AttrFeatureMap),
 		rootAttr(gencomm.ClusterID, gencomm.AttrTcMinRequiredVersion),
 		rootAttr(gencomm.ClusterID, gencomm.AttrTcAcknowledgementsRequired),
 		rootAttr(gencomm.ClusterID, gencomm.AttrTcUpdateDeadline),
-	)
+	}})
 	if err != nil {
 		return 0, f.channelLoss(f.ia, err)
 	}

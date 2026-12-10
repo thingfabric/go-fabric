@@ -83,7 +83,7 @@ func (e *StatusError) Error() string {
 
 // Interaction is the client side of the Interaction Model towards one
 // peer — matter.js ClientInteraction (ClientInteraction.ts:239-1367 at
-// b25ed960) bound to an exchange [Provider]: a session ([New]) or a peer
+// b25ed960) bound to an exchange [Provider]: a session ([SessionProvider]) or a peer
 // whose sessions come and go ([ForPeer]). It is safe for concurrent use;
 // each call runs on its own exchange.
 type Interaction struct {
@@ -168,15 +168,6 @@ type Config struct {
 	// [ErrReportTooLarge]); zero or less is the bound of Subscriptions
 	// when it is set, else [DefaultMaxReportBytesPerSession].
 	MaxReportBytesPerSession int
-}
-
-// New returns the interaction over session s of mgr — matter.js
-// DedicatedChannelExchangeProvider
-// (packages/protocol/src/protocol/ExchangeProvider.ts:123-165 at
-// db91886c). A nil
-// logger is slog.Default().
-func New(mgr *exchange.Manager, s *exchange.Session, log *slog.Logger) *Interaction {
-	return Bind(SessionProvider(mgr, s), Config{Logger: log})
 }
 
 // Bind returns the interaction over provider p.

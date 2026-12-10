@@ -158,9 +158,17 @@ var (
 // ([Discover]); proxies may then be empty. A discovered device that is no
 // usable proxy is skipped with a log line; NewCentral fails only when no
 // proxy, given or discovered, answers.
-func NewCentral(proxies []Proxy, opts Options) (*Central, error) {
+//
+// ctx bounds the construction — the first dials, each bounded by
+// Options.ConnectTimeout as well, and the first browse — not the central,
+// which lives until its Close: a ctx that ends first fails NewCentral
+// with ctx's error, every connection made so far closed.
+func NewCentral(ctx context.Context, proxies []Proxy, opts Options) (*Central, error) {
 	if len(proxies) == 0 && opts.Discover == nil {
 		return nil, ErrNoProxies
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	opts.normalize()
 	c := &Central{opts: opts, log: opts.Logger, clk: opts.Clock, sightings: map[uint64]map[*proxy]sighting{}, holds: map[uint64]*addrHold{}, skipped: map[string]string{}, aliases: map[string]alias{}, capped: map[string]bool{}}
@@ -183,15 +191,7 @@ func NewCentral(proxies []Proxy, opts Options) (*Central, error) {
 		p.static = true
 		static = append(static, p)
 	}
-	first := make([]*apiConn, len(static))
-	errs := make([]error, len(static))
-	var wg sync.WaitGroup
-	ctx, cancel := clock.WithTimeout(c.ctx, c.clk, opts.ConnectTimeout)
-	for i, p := range static {
-		wg.Go(func() { first[i], errs[i] = p.dial(ctx) })
-	}
-	wg.Wait()
-	cancel()
+	first, errs := c.dialStatic(ctx, static)
 	var failed []error
 	refused := false
 	for i, err := range errs {
@@ -210,6 +210,9 @@ func NewCentral(proxies []Proxy, opts Options) (*Central, error) {
 		c.wg.Wait()
 		return nil, err
 	}
+	if err := ctx.Err(); err != nil {
+		return abort(err)
+	}
 	if refused {
 		return abort(errors.Join(failed...))
 	}
@@ -221,7 +224,12 @@ func NewCentral(proxies []Proxy, opts Options) (*Central, error) {
 		c.start(p, first[i])
 	}
 	if c.disc != nil {
-		c.rescan(c.ctx)
+		// The first browse runs under the caller's ctx: a proxy it joins
+		// lives on c.ctx (start), so ending ctx afterwards ends nothing.
+		c.rescan(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return abort(err)
 	}
 	if c.answering() == 0 {
 		if len(failed) > 0 {
@@ -234,6 +242,22 @@ func NewCentral(proxies []Proxy, opts Options) (*Central, error) {
 		go c.discoverLoop()
 	}
 	return c, nil
+}
+
+// dialStatic makes each static proxy's first connection, concurrently,
+// each bounded by ctx and Options.ConnectTimeout; first[i] is nil where
+// errs[i] says why.
+func (c *Central) dialStatic(ctx context.Context, static []*proxy) (first []*apiConn, errs []error) {
+	first = make([]*apiConn, len(static))
+	errs = make([]error, len(static))
+	var wg sync.WaitGroup
+	dctx, cancel := clock.WithTimeout(ctx, c.clk, c.opts.ConnectTimeout)
+	defer cancel()
+	for i, p := range static {
+		wg.Go(func() { first[i], errs[i] = p.dial(dctx) })
+	}
+	wg.Wait()
+	return first, errs
 }
 
 // start runs a proxy of the set; first is its first connection, nil when

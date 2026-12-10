@@ -22,14 +22,14 @@ type stakeInstall struct {
 }
 
 var stakeInstalls = []stakeInstall{
-	{"OpenFromSigmaWithStake", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromSigmaWithStake(s, 1, 0x10, peer, 0x2000, nil, keys)
+	{"OpenEstablishing", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
+		return m.OpenEstablishing(s, 1, 0x10, peer, 0x2000, nil, keys)
 	}},
-	{"OpenFromSigmaAsInitiatorWithStake", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromSigmaAsInitiatorWithStake(s, 1, 0x10, peer, 0x2000, nil, keys)
+	{"OpenFromSigmaAsInitiator", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
+		return m.OpenFromSigmaAsInitiator(s, 1, 0x10, peer, 0x2000, nil, keys)
 	}},
-	{"OpenFromPaseWithStake", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
-		return m.OpenFromPaseWithStake(s, 0x10, peer, 0x2000, keys.I2RKey[:])
+	{"OpenFromPase", func(m *Manager, s Stake, peer datatype.NodeID, keys sigma.SessionKeys) (*Entry, error) {
+		return m.OpenFromPase(s, 0x10, peer, 0x2000, keys.I2RKey[:])
 	}},
 }
 

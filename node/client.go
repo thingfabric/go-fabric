@@ -481,7 +481,7 @@ func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex dataty
 				}
 				cs.exchanges.CloseSession(ctx, s)
 			}
-			if _, err := cs.resumption.DeleteResumptionRecord(addr); err != nil {
+			if _, err := cs.resumption.DeleteResumptionRecord(context.WithoutCancel(ctx), addr); err != nil {
 				n.logger.Warn("case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			}
 		}

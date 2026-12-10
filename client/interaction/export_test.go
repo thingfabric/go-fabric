@@ -42,10 +42,10 @@ func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (
 	return func() { isTimedWrite = prev }
 }
 
-// HoldConnect wraps p in a provider whose connect — the step
-// #invokeWithBatching awaits before it queues a command (connector) — is
-// held: it closes connecting when called and returns once release is
-// called, then connects as p does (when p connects at all). The test seam
+// HoldConnect wraps p in a provider whose Connect — the step
+// #invokeWithBatching awaits before it queues a command — is held: it
+// closes connecting when called and returns once release is called, then
+// connects as p does. The test seam
 // of ClientInvokeTest.ts:836-846 at db021da0, which replaces
 // exchangeProvider.connect the same way. p's MaxPathsPerInvoke stays.
 func HoldConnect(p Provider) (held Provider, connecting <-chan struct{}, release func()) {
@@ -61,26 +61,16 @@ type heldConnect struct {
 	called     sync.Once
 }
 
-func (h *heldConnect) connect(ctx context.Context, opts ExchangeOptions) error {
+func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
 	h.called.Do(func() { close(h.connecting) })
 	<-h.released
-	if c, ok := h.Provider.(connector); ok {
-		return c.connect(ctx, opts)
-	}
-	return nil
-}
-
-func (h *heldConnect) maxPathsPerInvoke() int {
-	if p, ok := h.Provider.(pathsPerInvoker); ok {
-		return p.maxPathsPerInvoke()
-	}
-	return 1
+	return h.Provider.Connect(ctx, opts)
 }
 
 // RecordNetworks wraps p in a provider that records the network of every
 // exchange it initiates, in order — the test seam of ClientInvokeTest.ts's
 // spyNetworkSelect (:421-436 at 862ad75f), which captures each id
-// NetworkProfiles.select receives. p's MaxPathsPerInvoke and connect stay.
+// NetworkProfiles.select receives. p's MaxPathsPerInvoke and Connect stay.
 func RecordNetworks(p Provider) (recorded Provider, networks func() []string) {
 	r := &networkRecorder{Provider: p}
 	return r, func() []string {
@@ -101,20 +91,6 @@ func (r *networkRecorder) InitiateExchange(ctx context.Context, opts ExchangeOpt
 	r.networks = append(r.networks, opts.Network)
 	r.mu.Unlock()
 	return r.Provider.InitiateExchange(ctx, opts)
-}
-
-func (r *networkRecorder) connect(ctx context.Context, opts ExchangeOptions) error {
-	if c, ok := r.Provider.(connector); ok {
-		return c.connect(ctx, opts)
-	}
-	return nil
-}
-
-func (r *networkRecorder) maxPathsPerInvoke() int {
-	if p, ok := r.Provider.(pathsPerInvoker); ok {
-		return p.maxPathsPerInvoke()
-	}
-	return 1
 }
 
 // MaxAssemblyBytesPerSession is the report bytes a session's interactions

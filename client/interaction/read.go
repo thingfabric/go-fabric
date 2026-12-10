@@ -40,13 +40,7 @@ type ReadRequest struct {
 // InteractionMessenger.ts:1010-1014.
 var ErrRequestTooLarge = errors.New("interaction: request does not fit one message")
 
-// Read reads attributes on a fresh exchange — [Interaction.ReadWith] with
-// attribute paths only.
-func (c *Interaction) Read(ctx context.Context, paths ...im.ConcreteAttributePath) (*Report, error) {
-	return c.ReadWith(ctx, ReadRequest{Attributes: paths})
-}
-
-// ReadWith reads attributes and events on a fresh exchange and returns the
+// Read reads attributes and events on a fresh exchange and returns the
 // report, its chunks merged. Mirrors matter.js ClientInteraction.read
 // (ClientInteraction.ts:314-350) at db021da0: more paths than the
 // provider's readPathsSupported is only logged (:315-320); the request is
@@ -55,7 +49,7 @@ func (c *Interaction) Read(ctx context.Context, paths ...im.ConcreteAttributePat
 // goes through InputChunk (action/client/InputChunk.ts) — a list continued
 // in the next chunk is reassembled, a malformed entry skipped. Errors of
 // the exchange layer pass through unchanged.
-func (c *Interaction) ReadWith(ctx context.Context, r ReadRequest) (*Report, error) {
+func (c *Interaction) Read(ctx context.Context, r ReadRequest) (*Report, error) {
 	if n := len(r.Attributes) + len(r.Events); n > c.provider.ReadPathsSupported() {
 		c.log.Info("matter.controller.interaction.read_paths", slog.Int("paths", n), slog.Int("supported", c.provider.ReadPathsSupported()))
 	}

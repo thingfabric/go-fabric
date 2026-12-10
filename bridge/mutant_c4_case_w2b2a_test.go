@@ -37,7 +37,7 @@ func TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a(t *testing.T) {
 		b := newStartedBridge(t)
 		// An initiator that has sent its Sigma1 already refuses a second
 		// GenerateSigma1: the first address fails at once, before any send.
-		used := sigma.NewInitiator(nil, nil, 1, [32]byte{})
+		used := newFixtureInitiator(t, newCaseTestIdentity(t, 1, 1, [16]byte{}), caseTestVerifier{}, 1)
 		if _, err := used.GenerateSigma1(); err != nil {
 			t.Fatal(err)
 		}

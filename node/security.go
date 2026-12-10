@@ -407,7 +407,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // the update's own sweep (node.fabricUpdated) closes the session. The
 // error is the store's.
 func (c *caseIdentities) persistAdmitted(ctx context.Context, sessions *operational.Manager, gen uint64, rec store.ResumptionRecord) error {
-	if err := sessions.PersistResumptionRecord(ctx, rec); err != nil {
+	if err := sessions.PersistResumption(ctx, rec); err != nil {
 		return err
 	}
 	c.dropIfReplaced(ctx, gen, rec)
@@ -821,7 +821,13 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 		}
 		sessionID := stake.ID
 		var resumption *sigma.ResumptionRecord
-		if rec, rerr := st.GetResumptionByPeer(ctx, fabricIndex, peerNodeID); rerr == nil {
+		rec, rerr := st.GetResumptionByPeer(ctx, fabricIndex, peerNodeID)
+		if rerr != nil && !errors.Is(rerr, store.ErrResumptionNotFound) {
+			// A store that could not answer: logged, then a full CASE
+			// as without a record (WB-7d, BD-Matter-ResumptionLookupError).
+			logger.Warn("case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
+		}
+		if rerr == nil {
 			resumption = &sigma.ResumptionRecord{
 				SharedSecret: rec.SharedSecret,
 				ResumptionID: rec.ResumptionID,
@@ -851,7 +857,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					// The install takes the stake, not the bare id: a stake an
 					// allocation at a full table took over installs nothing
 					// (operational.ErrStakeLost, N3-findev-1).
-					return sessions.OpenFromSigmaAsInitiatorWithStake(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
 				})
 				if err != nil {
 					return err
@@ -1105,7 +1111,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// The install takes the stake, not the bare id: a stake an
 		// allocation at a full table took over installs nothing
 		// (operational.ErrStakeLost, decision 159).
-		entry, err := sessions.OpenFromPaseWithStake(stake, 0, 0, peerSessionID, sharedSecret)
+		entry, err := sessions.OpenFromPase(stake, 0, 0, peerSessionID, sharedSecret)
 		if err != nil {
 			sessions.ReleaseStake(stake)
 			return err
@@ -1298,7 +1304,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 	// at b25ed960). Here the record is built at the install and saved at
 	// the handshake's completion ([caseEstablishment.complete];
 	// F-b25ed960-37); TC-SC-3.2 checks the resume.
-	responder.SetResumptionStore(resumptionLookup{sessions: sessions, claims: &ids.claims})
+	responder.SetResumptionStore(resumptionLookup{sessions: sessions, claims: &ids.claims, logger: ids.logger})
 
 	adapter := bridge.NewCaseAdapter(responder)
 	// The staked id goes back when the handshake fails or its adapter is
@@ -1580,6 +1586,8 @@ func (s *caseEstablishment) take(id datatype.SessionID) *pendingCASE {
 type resumptionLookup struct {
 	sessions *operational.Manager
 	claims   *resumeClaims
+	// logger receives a lookup the store could not answer (WB-7d).
+	logger *slog.Logger
 }
 
 // ClaimResumptionID implements the sigma responder's optional claim: the
@@ -1636,6 +1644,12 @@ func (c *resumeClaims) release(id []byte) {
 func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord, error) {
 	rec, err := l.sessions.LookupResumption(context.Background(), resumptionID)
 	if err != nil {
+		// The sigma responder reads any error as no record and answers
+		// with a full CASE; a store that could not answer is logged first
+		// (WB-7d, BD-Matter-ResumptionLookupError).
+		if !errors.Is(err, store.ErrResumptionNotFound) && l.logger != nil {
+			l.logger.Warn("case.resumption.lookup_failed", slog.String("role", "responder"), slog.Any("err", err))
+		}
 		return nil, err
 	}
 	return &sigma.ResumptionRecord{

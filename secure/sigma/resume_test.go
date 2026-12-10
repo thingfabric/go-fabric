@@ -254,7 +254,7 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	v := testVerifier{}
 
-	initiator := NewInitiator(initID, v, 0x1001, [32]byte{0xDE, 0xAD})
+	initiator := newFixtureInitiator(t, initID, v, 0x1001)
 	responder := NewResponder(respID, v, 0x2001)
 
 	s1, err := initiator.GenerateSigma1()
@@ -265,7 +265,7 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	s3, err := initiator.ProcessSigma2(s2)
+	s3, err := initiator.ProcessSigma2Bytes(s2.Marshal())
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestResponder_ResumptionAccessors_ReturnDefensiveCopies(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	v := testVerifier{}
 
-	initiator := NewInitiator(initID, v, 0x1001, [32]byte{0xDE, 0xAD})
+	initiator := newFixtureInitiator(t, initID, v, 0x1001)
 	responder := NewResponder(respID, v, 0x2001)
 
 	// Before Sigma1 — both accessors must return nil.
@@ -755,7 +755,7 @@ func TestSigma_Resume_ResumeInfoClearedByAFullHandshake(t *testing.T) {
 		t.Fatal("precondition: the first Sigma1 must have taken the resume path")
 	}
 
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, 1, ipk), testVerifier{}, 0x1001, [32]byte{0xDE, 0xAD})
+	initiator := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, 1, ipk), testVerifier{}, 0x1001)
 	full, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatalf("GenerateSigma1: %v", err)

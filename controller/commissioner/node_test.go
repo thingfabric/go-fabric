@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -266,7 +267,7 @@ func TestCommissionTheNode(t *testing.T) {
 	if p == nil || s == nil || s.PeerNodeID() != datatype.NodeID(commissionedNode) || s.NodeID() != controllerNodeID {
 		t.Fatal("the CASE session is not the peer's")
 	}
-	report, err := interaction.New(c.mgr, s, nil).Read(ctx, rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel))
+	report, err := interaction.Bind(interaction.SessionProvider(c.mgr, s), interaction.Config{}).Read(ctx, interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)}})
 	if err != nil {
 		t.Fatalf("Read over CASE: %v", err)
 	}

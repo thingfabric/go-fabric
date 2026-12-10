@@ -163,14 +163,14 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 	if c := m.RegistrationCount(); c != 0 {
 		t.Fatalf("count = %d before any session", c)
 	}
-	sigma, err := m.OpenFromSigma(sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(registrationPeer), closeParityKeys(1))
+	sigma, err := openSigmaFresh(m, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(registrationPeer), closeParityKeys(1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.AllocateStake(); err != nil {
 		t.Fatal(err)
 	}
-	pase, err := m.OpenFromPase(0, 0, 0x10, []byte{1})
+	pase, err := openPaseFresh(m, 0, 0, 0x10, []byte{1})
 	if err != nil {
 		t.Fatal(err)
 	}

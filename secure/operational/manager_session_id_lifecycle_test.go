@@ -48,9 +48,9 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	first, err := m.OpenFromSigmaWithStake(stake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
+	first, err := openStaked(m, stake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithStake first peer: %v", err)
+		t.Fatalf("openStaked first peer: %v", err)
 	}
 
 	// A second, DIFFERENT peer grafts onto the same exchange and lands
@@ -90,9 +90,9 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
-	occupant, err := m.OpenFromSigmaWithStake(stake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
+	occupant, err := openStaked(m, stake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithStake: %v", err)
+		t.Fatalf("openStaked: %v", err)
 	}
 	if _, err := m.openFromPase(stake.ID, nil, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret")); err != nil {
 		t.Fatalf("openFromPase: %v", err)

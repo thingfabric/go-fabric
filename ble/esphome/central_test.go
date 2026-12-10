@@ -38,7 +38,7 @@ func fake(t *testing.T, opts esphometest.Options, ps ...*bletest.Peripheral) *es
 
 func central(t *testing.T, opts esphome.Options, proxies ...esphome.Proxy) *esphome.Central {
 	t.Helper()
-	c, err := esphome.NewCentral(proxies, opts)
+	c, err := esphome.NewCentral(t.Context(), proxies, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,10 +416,10 @@ func TestProxyTakenThenBusy(t *testing.T) {
 }
 
 func TestRefusals(t *testing.T) {
-	if _, err := esphome.NewCentral(nil, esphome.Options{}); !errors.Is(err, esphome.ErrNoProxies) {
+	if _, err := esphome.NewCentral(t.Context(), nil, esphome.Options{}); !errors.Is(err, esphome.ErrNoProxies) {
 		t.Fatal(err)
 	}
-	if _, err := esphome.NewCentral([]esphome.Proxy{{Addr: "x", Key: "short"}}, esphome.Options{}); !errors.Is(err, esphome.ErrMalformedKey) {
+	if _, err := esphome.NewCentral(t.Context(), []esphome.Proxy{{Addr: "x", Key: "short"}}, esphome.Options{}); !errors.Is(err, esphome.ErrMalformedKey) {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -440,7 +440,7 @@ func TestRefusals(t *testing.T) {
 	for _, tc := range cases {
 		f := fake(t, tc.opts)
 		good := fake(t, esphometest.Options{})
-		_, err := esphome.NewCentral([]esphome.Proxy{tc.proxy(f.Addr()), {Addr: good.Addr()}}, esphome.Options{})
+		_, err := esphome.NewCentral(t.Context(), []esphome.Proxy{tc.proxy(f.Addr()), {Addr: good.Addr()}}, esphome.Options{})
 		if !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v, want %v", tc.name, err, tc.want)
 		}
@@ -449,7 +449,7 @@ func TestRefusals(t *testing.T) {
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	dead := ln.Addr().String()
 	_ = ln.Close()
-	if _, err := esphome.NewCentral([]esphome.Proxy{{Addr: dead}}, esphome.Options{ConnectTimeout: 2 * time.Second}); err == nil {
+	if _, err := esphome.NewCentral(t.Context(), []esphome.Proxy{{Addr: dead}}, esphome.Options{ConnectTimeout: 2 * time.Second}); err == nil {
 		t.Fatal("an unreachable proxy")
 	}
 	good := fake(t, esphometest.Options{APIVersionMinor: 15})

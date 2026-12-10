@@ -60,7 +60,7 @@ func newCrossRigW2B8(t *testing.T) *crossRigW2B8 {
 		r.serveStop()
 		<-r.serveEnded
 	})
-	c, err := NewCentral([]Proxy{{Addr: r.f1.Addr(), Name: "one"}, {Addr: r.f2.Addr(), Name: "two"}}, Options{})
+	c, err := NewCentral(t.Context(), []Proxy{{Addr: r.f1.Addr(), Name: "one"}, {Addr: r.f2.Addr(), Name: "two"}}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

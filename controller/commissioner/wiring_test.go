@@ -114,7 +114,7 @@ func TestContextWiring(t *testing.T) {
 	// transmission and saves the record after (decision 335, as matter.js
 	// CaseServer.ts:331, :357 at b25ed960), so the record follows.
 	eventually(t, "a resumption record of the inbound session", func() bool {
-		_, ok := resumption.FindResumptionRecord(fabric.AddressOf(datatype.NodeID(commissionedNode)))
+		_, ok, _ := resumption.FindResumptionRecord(context.Background(), fabric.AddressOf(datatype.NodeID(commissionedNode)))
 		return ok
 	})
 	com.Close()

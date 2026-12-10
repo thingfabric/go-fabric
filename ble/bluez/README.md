@@ -19,7 +19,7 @@ host without BLE never pulls `github.com/godbus/dbus/v5`. The main module
 never imports it.
 
 ```go
-radio, err := bluez.NewPeripheral("hci0") // "" is hci0
+radio, err := bluez.NewPeripheral(ctx, "hci0") // "" is hci0
 if err != nil {
 	return err
 }
@@ -27,14 +27,14 @@ defer radio.(io.Closer).Close()
 cfg.Network.GATT = radio // node.Config
 ```
 
-`NewPeripheralWithOptions(bluez.PeripheralOptions{Adapter: "hci0", Logger: log})`
+`NewPeripheralWithOptions(ctx, bluez.PeripheralOptions{Adapter: "hci0", Logger: log})`
 adds a logger (nil is `slog.Default()`) for the registrations the peripheral
 repeats on its own — Warn on the first refusal and on each change of the
 error, Info once it held — and for the adapter's `Powered` edges (Warn off,
 Info on).
 
 ```go
-central, err := bluez.NewCentral("hci0") // "" is hci0
+central, err := bluez.NewCentral(ctx, "hci0") // "" is hci0
 if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }
@@ -43,6 +43,13 @@ devs, err := ble.NewScanner(central, ble.ScannerOptions{}).Find(ctx, id, 10*time
 …
 ch, err := ble.Dial(ctx, central, devs[0].Peripheral, ble.DialOptions{})
 ```
+
+Both constructors take a `ctx`: it is checked before and after the connect
+to the system bus, which it does not interrupt, and bounds the signal
+subscriptions and the read of BlueZ's objects (which has its own five
+seconds as well); it does not bound the radio, which lives until `Close`. `DefaultAdapter`, `ErrNoAdapter`, `ErrServing` and
+`ErrUnsupported` are declared on every platform; off Linux the constructors
+return `ErrUnsupported`.
 
 ## Versions
 

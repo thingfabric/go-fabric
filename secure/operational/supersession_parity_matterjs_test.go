@@ -154,12 +154,12 @@ func TestSessionManagerSupersession(t *testing.T) {
 		// PASE session nor a newer CASE session with the PASE session's
 		// peer node id supersedes it.
 		m, log, next := setup(t)
-		older, err := m.OpenFromPase(datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, []byte("shared-secret-1"))
+		older, err := openPaseFresh(m, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, []byte("shared-secret-1"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		m.AdoptFabricIndex(older.SessionID, sessionManagerFabric)
-		if _, err := m.OpenFromPase(datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, []byte("shared-secret-2")); err != nil {
+		if _, err := openPaseFresh(m, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, []byte("shared-secret-2")); err != nil {
 			t.Fatal(err)
 		}
 		supersessionOpen(t, m, next, supersessionOpts{})

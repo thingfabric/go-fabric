@@ -5,6 +5,7 @@ package channel
 
 import (
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"testing"
 
@@ -105,13 +106,13 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 	if !bytes.Equal(raw, headerBytes(hdr)) {
 		t.Error("ObfuscateGroupHeader modified its input")
 	}
-	// Obfuscate is its own inverse, over more than one block too.
-	nonce, _ := PrivacyNonce(hdr.SessionID, ct[len(ct)-aesccm.TagSize:])
+	// obfuscate is its own inverse, over more than one block too.
+	mic := ct[len(ct)-aesccm.TagSize:]
 	long := bytes.Repeat([]byte{0x77}, 20)
-	once, _ := Obfuscate(pk, long, nonce)
-	twice, _ := Obfuscate(pk, once, nonce)
+	once, _ := obfuscate(pk, hdr.SessionID, mic, long)
+	twice, _ := obfuscate(pk, hdr.SessionID, mic, once)
 	if !bytes.Equal(twice, long) {
-		t.Error("Obfuscate is not symmetric over two blocks")
+		t.Error("obfuscate is not symmetric over two blocks")
 	}
 	stream, _ := PrivacyKeystream(pk, hdr.SessionID, ct[len(ct)-aesccm.TagSize:], 20)
 	for i := range long {
@@ -119,6 +120,45 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 			t.Fatalf("byte %d differs from the receive keystream", i)
 		}
 	}
+}
+
+// TestObfuscateGroupHeaderFixture pins the wire bytes of the send path's
+// header obfuscation. The expected region was computed by the former
+// separate AES-CTR loop of Obfuscate (MessagePrivacy.obfuscate's nonce
+// built by PrivacyNonce) and equalled the receive keystream
+// (PrivacyKeystream) byte for byte before the two were merged into one
+// keystream function (review wave B, #76); it holds the merged path to
+// those bytes, over two counter blocks (a 20-byte region).
+func TestObfuscateGroupHeaderFixture(t *testing.T) {
+	t.Parallel()
+	pk := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+	header := make([]byte, 0, 24)
+	header = append(header, 0x05, 0x00, 0x34, 0x12)
+	for i := range 20 {
+		header = append(header, byte(i*7))
+	}
+	ct := make([]byte, 0, 2+aesccm.TagSize)
+	ct = append(ct, 0xAA, 0xBB)
+	for i := range aesccm.TagSize {
+		ct = append(ct, byte(0xF0-i))
+	}
+	wire, err := ObfuscateGroupHeader(pk, 0x1234, header, ct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append([]byte{0x05, 0x00, 0x34, 0x12}, mustHexBytes(t, "2347180BD9BFC7F96C9337C1052458900A107BD0")...)
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("wire % X\nwant % X", wire, want)
+	}
+}
+
+func mustHexBytes(t *testing.T, s string) []byte {
+	t.Helper()
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // TestPrivacyNonceLayout pins MessagePrivacy.buildNonce: the session id
@@ -142,11 +182,11 @@ func TestPrivacyNonceLayout(t *testing.T) {
 
 func TestObfuscateRefusals(t *testing.T) {
 	t.Parallel()
-	if _, err := Obfuscate(make([]byte, 15), nil, make([]byte, PrivacyNonceSize)); !errors.Is(err, ErrPrivacyKeySource) {
+	if _, err := obfuscate(make([]byte, 15), 1, make([]byte, aesccm.TagSize), nil); !errors.Is(err, ErrPrivacyKeySource) {
 		t.Errorf("short key: %v", err)
 	}
-	if _, err := Obfuscate(make([]byte, 16), nil, make([]byte, 12)); err == nil {
-		t.Error("short nonce accepted")
+	if _, err := obfuscate(make([]byte, 16), 1, make([]byte, 12), nil); !errors.Is(err, ErrPrivacyMICShort) {
+		t.Errorf("short MIC: %v", err)
 	}
 	if _, err := ObfuscateGroupHeader(make([]byte, 16), 1, []byte{1, 2, 3}, make([]byte, 16)); err == nil {
 		t.Error("3-byte header accepted")

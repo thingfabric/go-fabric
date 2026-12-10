@@ -22,7 +22,7 @@ import (
 func quotaNode(t *testing.T, st Store, quota int) (*Node, *logRecorder) {
 	t.Helper()
 	logs := &logRecorder{}
-	n, err := New(context.Background(), Config{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), maxImageBytes: quota})
+	n, err := NewNode(context.Background(), NodeConfig{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), Logger: slog.New(logs), MaxImageBytes: quota})
 	if err != nil {
 		t.Fatal(err)
 	}

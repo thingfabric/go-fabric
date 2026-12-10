@@ -43,7 +43,7 @@ func invokeFieldsNode(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element
 func invokeCaptured(t *testing.T, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (parsed im.InvokeRequest, payload []byte) {
 	t.Helper()
 	s := newScripted(t)
-	c := interaction.New(s.mgr, s.session, nil)
+	c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 	done := invokeAsync(c, path, fields, opts)
 	req := s.next(t)
 	if req.proto.Opcode == im.OpcodeTimedRequest {
@@ -216,7 +216,7 @@ func TestInvokeRequestBuildOptions(t *testing.T) {
 			// it as the wait for the response, the use matter.js retains it for.
 			ept := 5 * time.Second // InvokeTest.ts:169
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			want := c.MaximumPeerResponseTime(ept, false)
 			done := invokeAsync(c, invokeToggle, nil, interaction.InvokeOptions{ExpectedProcessingTime: ept})
 			s.ack(t, s.next(t))

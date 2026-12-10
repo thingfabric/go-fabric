@@ -239,7 +239,7 @@ type nocUpdateSeam struct {
 	invoke                 func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error)
 	read                   func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error)
 	connect                func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error)
-	deleteResumptionRecord func(a exchange.PeerAddress) error
+	deleteResumptionRecord func(ctx context.Context, a exchange.PeerAddress) error
 	closeForPeer           func(a exchange.PeerAddress)
 	disconnect             func(ctx context.Context, p *peer.Peer, cause error)
 	opened                 func(ia *interaction.Interaction)
@@ -252,7 +252,7 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 			return ia.Invoke(ctx, path, fields, opts)
 		},
 		read: func(ctx context.Context, ia *interaction.Interaction, paths []im.ConcreteAttributePath) ([]spec.Node, []bool, error) {
-			report, err := ia.Read(ctx, paths...)
+			report, err := ia.Read(ctx, interaction.ReadRequest{Attributes: paths})
 			if err != nil {
 				return nil, nil, err
 			}
@@ -265,11 +265,11 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 		connect: func(ctx context.Context, p *peer.Peer, opts peer.ConnectOptions) (*exchange.Session, error) {
 			return p.Connect(ctx, opts)
 		},
-		deleteResumptionRecord: func(a exchange.PeerAddress) error {
+		deleteResumptionRecord: func(ctx context.Context, a exchange.PeerAddress) error {
 			if c.ctx.Resumption == nil {
 				return nil
 			}
-			_, err := c.ctx.Resumption.DeleteResumptionRecord(a)
+			_, err := c.ctx.Resumption.DeleteResumptionRecord(ctx, a)
 			return err
 		},
 		disconnect: func(ctx context.Context, p *peer.Peer, cause error) { p.Disconnect(ctx, cause) },
@@ -600,7 +600,7 @@ func (u *nocUpdate) forgetSessions(ctx context.Context, reason string) {
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgetDisconnectBound)
 	u.seam.disconnect(dctx, u.peer, fabricChangedError{reason: reason})
 	cancel()
-	if err := u.seam.deleteResumptionRecord(u.address); err != nil {
+	if err := u.seam.deleteResumptionRecord(context.WithoutCancel(ctx), u.address); err != nil {
 		u.c.log.Info("matter.controller.noc_update.resumption_delete_failed", slog.String("peer", peerName(u.address)), slog.Any("err", err))
 	}
 	u.seam.closeForPeer(u.address)

@@ -245,7 +245,7 @@ func TestConnectToANodeThroughTheProcess(t *testing.T) {
 	if !p.Service().Reachable() {
 		t.Fatal("a connected service is not reachable")
 	}
-	if _, ok := ls.resume.FindResumptionRecord(testAddr); !ok {
+	if _, ok, _ := ls.resume.FindResumptionRecord(context.Background(), testAddr); !ok {
 		t.Fatal("CASE saved no resumption record")
 	}
 	// The node tells a session it has routed a message of (bridge.go's
@@ -261,7 +261,7 @@ func TestConnectToANodeThroughTheProcess(t *testing.T) {
 		t.Fatal("the probe succeeded on a closed session")
 	}
 	p.Delete(ctx)
-	if _, ok := ls.resume.FindResumptionRecord(testAddr); ok {
+	if _, ok, _ := ls.resume.FindResumptionRecord(context.Background(), testAddr); ok {
 		t.Fatal("Delete kept the resumption record")
 	}
 }

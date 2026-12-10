@@ -46,8 +46,8 @@ func TestOccupancy_SeparatesLiveSessionsFromReservedIDs(t *testing.T) {
 			"in-flight handshake is not a connected controller", occ)
 	}
 
-	if _, err := m.OpenFromSigmaWithStake(stakedStake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10)); err != nil {
-		t.Fatalf("OpenFromSigmaWithStake: %v", err)
+	if _, err := openStaked(m, stakedStake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10)); err != nil {
+		t.Fatalf("openStaked: %v", err)
 	}
 	if occ := m.Occupancy(); occ.Live != 1 || occ.Reserved != 0 {
 		t.Fatalf("after the handshake completed occupancy = %+v, want live=1 reserved=0", occ)
@@ -94,11 +94,11 @@ func TestSessionIDsForPeer_ListsOnlyThatPeersLiveSessions(t *testing.T) {
 		otherFI = uint8(2)
 	)
 
-	a, err := m.OpenFromSigma(datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peerA), lifecycleKeys(0x10))
+	a, err := openSigmaFresh(m, datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peerA), lifecycleKeys(0x10))
 	if err != nil {
 		t.Fatalf("OpenFromSigma peer A: %v", err)
 	}
-	if _, err := m.OpenFromSigma(datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peerB), lifecycleKeys(0x30)); err != nil {
+	if _, err := openSigmaFresh(m, datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peerB), lifecycleKeys(0x30)); err != nil {
 		t.Fatalf("OpenFromSigma peer B: %v", err)
 	}
 	if _, err := m.AllocateStake(); err != nil {

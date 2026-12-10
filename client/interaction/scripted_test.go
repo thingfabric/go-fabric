@@ -89,7 +89,7 @@ func TestInvokeChunkedResponse(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := invokeAsync(c, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}, interaction.InvokeOptions{})
 		req := s.next(t)
 		if req.proto.Opcode != im.OpcodeInvokeRequest {
@@ -166,7 +166,7 @@ func TestInvokeStatuses(t *testing.T) {
 		}
 		for _, row := range rows {
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			done := invokeAsync(c, armPath, nil, interaction.InvokeOptions{})
 			s.reply(t, s.next(t), im.InteractionModelProtocolID, row.opcode, row.reply())
 			if r := await(t, done); !row.check(r) {
@@ -182,7 +182,7 @@ func TestTimedInvoke(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := invokeAsync(c, armPath, nil, interaction.InvokeOptions{Timed: true})
 		timed := s.next(t)
 		if timed.proto.Opcode != im.OpcodeTimedRequest {
@@ -231,7 +231,7 @@ func TestInvokeTimeouts(t *testing.T) {
 		}
 		for _, row := range rows {
 			s := newScripted(t)
-			c := interaction.New(s.mgr, s.session, nil)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			want := exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(s.mgr.LocalParameters()), row.ept)
 			if got := c.MaximumPeerResponseTime(row.ept, false); got != want {
 				t.Errorf("%s: MaximumPeerResponseTime %v, want %v", row.name, got, want)
@@ -247,7 +247,7 @@ func TestInvokeTimeouts(t *testing.T) {
 			}
 		}
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		if c.MaximumPeerResponseTime(time.Second, true) <= c.MaximumPeerResponseTime(time.Second, false) {
 			t.Error("the sending time of the peer is not included")
 		}
@@ -307,7 +307,7 @@ func TestReadTwoChunks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		parts := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0003, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		vendor := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0002, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		missing := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0031, Attribute: 0xFFFC, HasEndpoint: true, HasCluster: true, HasAttribute: true}
@@ -317,7 +317,7 @@ func TestReadTwoChunks(t *testing.T) {
 		}
 		done := make(chan readResult, 1)
 		go func() {
-			r, err := c.Read(context.Background(), parts, vendor, missing)
+			r, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{parts, vendor, missing}})
 			done <- readResult{r, err}
 		}()
 		req := s.next(t)
@@ -382,10 +382,10 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := make(chan error, 1)
 		go func() {
-			_, err := c.Read(context.Background())
+			_, err := c.Read(context.Background(), interaction.ReadRequest{})
 			done <- err
 		}()
 		req := s.next(t)
@@ -397,7 +397,7 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		go func() {
-			_, err := c.Read(context.Background())
+			_, err := c.Read(context.Background(), interaction.ReadRequest{})
 			done <- err
 		}()
 		s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, im.StatusInvalidAction))
@@ -406,7 +406,7 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 			t.Fatalf("refused read: %v", err)
 		}
 		go func() {
-			_, err := c.Read(context.Background())
+			_, err := c.Read(context.Background(), interaction.ReadRequest{})
 			done <- err
 		}()
 		s.reply(t, s.next(t), 0x0001, 0x40, nil)
@@ -416,14 +416,14 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 	})
 }
 
-// TestReadEvents: ReadWith sends the event paths, the event filters and the
+// TestReadEvents: Read sends the event paths, the event filters and the
 // DataVersionFilters, unfiltered when asked (Read.ts:40, :171-176), and
 // decodes the event reports (InputChunk.ts:356-432).
 func TestReadEvents(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		ev := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true}
 		type readResult struct {
 			r   *interaction.Report
@@ -431,7 +431,7 @@ func TestReadEvents(t *testing.T) {
 		}
 		done := make(chan readResult, 1)
 		go func() {
-			r, err := c.ReadWith(context.Background(), interaction.ReadRequest{
+			r, err := c.Read(context.Background(), interaction.ReadRequest{
 				Events:             []im.ConcreteEventPath{ev},
 				EventFilters:       []im.EventMinimumNumber{{EventMin: 3}},
 				DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: 0x28, DataVersion: 4}},
@@ -472,7 +472,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		s := newScripted(t)
-		c := interaction.New(s.mgr, s.session, nil)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		var arrived []interaction.Result
 		var done <-chan invokeResult
 		returnedEarly := false
@@ -532,7 +532,7 @@ func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				s := newScripted(t)
-				c := interaction.New(s.mgr, s.session, nil)
+				c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 				done := invokeAsync(c, armPath, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60}, interaction.InvokeOptions{})
 				s.reply(t, s.next(t), im.InteractionModelProtocolID, im.OpcodeInvokeResponse, invokeResponse(t, false, entry))
 				r := await(t, done)

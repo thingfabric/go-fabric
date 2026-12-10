@@ -9,6 +9,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -35,7 +36,7 @@ func (d discovering) Close() error {
 }
 
 // proxies is the central over pair's proxy flags.
-func proxies(flags cli.ProxyFlags, log *slog.Logger) (ble.Central, error) {
+func proxies(ctx context.Context, flags cli.ProxyFlags, log *slog.Logger) (ble.Central, error) {
 	ps := make([]esphome.Proxy, 0, len(flags.Proxies))
 	for _, s := range flags.Proxies {
 		p, err := esphome.ParseProxy(s)
@@ -46,7 +47,7 @@ func proxies(flags cli.ProxyFlags, log *slog.Logger) (ble.Central, error) {
 	}
 	opts := esphome.Options{Logger: log, ClientInfo: "go-fabric reference-controller"}
 	if !flags.Discover {
-		return esphome.NewCentral(ps, opts)
+		return esphome.NewCentral(ctx, ps, opts)
 	}
 	keys := esphome.Keys{}
 	for _, s := range flags.Keys {
@@ -61,7 +62,7 @@ func proxies(flags cli.ProxyFlags, log *slog.Logger) (ble.Central, error) {
 		return nil, err
 	}
 	opts.Discover = &esphome.DiscoverOptions{Browser: names, Keys: keys, AllowPlaintext: flags.AllowPlaintext}
-	c, err := esphome.NewCentral(ps, opts)
+	c, err := esphome.NewCentral(ctx, ps, opts)
 	if err != nil {
 		_ = names.Close()
 		return nil, err

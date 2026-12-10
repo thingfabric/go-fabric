@@ -54,7 +54,7 @@ func TestReadOnPeerLostSessionIsSessionClosed(t *testing.T) {
 		}
 		c := interaction.Bind(interaction.SessionProvider(sc.mgr, sc.session), interaction.Config{})
 		defer c.Close(nil)
-		if _, err := c.Read(context.Background(), im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0}); !errors.Is(err, exchange.ErrSessionClosed) {
+		if _, err := c.Read(context.Background(), interaction.ReadRequest{Attributes: []im.ConcreteAttributePath{{Endpoint: 1, Cluster: 6, Attribute: 0}}}); !errors.Is(err, exchange.ErrSessionClosed) {
 			t.Fatalf("Read on a lost session = %v, want exchange.ErrSessionClosed", err)
 		}
 		observer.Close()

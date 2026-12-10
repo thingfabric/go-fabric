@@ -91,14 +91,14 @@ func TestPingAddressRefusals(t *testing.T) {
 	t.Parallel()
 	addr := netip.MustParseAddrPort("[fd00::1]:5540")
 	s := newScripted(t)
-	bare, err := client.New(context.Background(), client.Config{ID: "peer1", Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, nil), interaction.Config{})})
+	bare, err := client.NewNode(context.Background(), client.NodeConfig{ID: "peer1", Interaction: interaction.Bind(interaction.SessionProvider(s.mgr, nil), interaction.Config{})})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := bare.PingAddress(t.Context(), addr); !errors.Is(err, client.ErrNoSession) || !errors.Is(err, interaction.ErrNoSession) {
 		t.Fatalf("ping without a session: %v, want ErrNoSession", err)
 	}
-	n := newScriptedNode(t, client.Config{ID: "peer2"}).node
+	n := newScriptedNode(t, client.NodeConfig{ID: "peer2"}).node
 	if err := n.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}

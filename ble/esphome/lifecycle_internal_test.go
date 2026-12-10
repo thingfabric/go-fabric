@@ -69,7 +69,7 @@ func TestCloseWaitsForCallbacks(t *testing.T) {
 			}
 			return true
 		})
-		c, err := NewCentral([]Proxy{{Addr: rp.addr()}}, Options{})
+		c, err := NewCentral(t.Context(), []Proxy{{Addr: rp.addr()}}, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func TestCloseWaitsForCallbacks(t *testing.T) {
 			}
 			return true
 		})
-		c, err := NewCentral([]Proxy{{Addr: rp.addr()}}, Options{})
+		c, err := NewCentral(t.Context(), []Proxy{{Addr: rp.addr()}}, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

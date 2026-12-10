@@ -32,14 +32,11 @@ func TestOpenFromPaseOverwritesTheKeyBlock(t *testing.T) {
 
 	open := map[string]func(m *Manager, ke []byte) (*Entry, error){
 		"OpenFromPase": func(m *Manager, ke []byte) (*Entry, error) {
-			return m.OpenFromPase(0, 0, 0x2222, ke)
-		},
-		"OpenFromPaseWithStake": func(m *Manager, ke []byte) (*Entry, error) {
 			stake, err := m.AllocateStake()
 			if err != nil {
 				return nil, err
 			}
-			return m.OpenFromPaseWithStake(stake, 0, 0, 0x2222, ke)
+			return m.OpenFromPase(stake, 0, 0, 0x2222, ke)
 		},
 	}
 	for name, fn := range open {
