@@ -22,7 +22,7 @@ GOLANGCI_LINT_VERSION ?= v2.15.0
 # `make setup` installs; zizmor is a Python package (pip install
 # zizmor==$(ZIZMOR_VERSION)), which ci.yml installs into a venv.
 ACTIONLINT_VERSION    ?= v1.7.12
-ZIZMOR_VERSION        ?= 1.32.0
+ZIZMOR_VERSION        ?= 1.33.1
 ACTIONLINT            ?= actionlint
 ZIZMOR                ?= zizmor
 
