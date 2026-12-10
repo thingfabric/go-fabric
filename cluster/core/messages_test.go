@@ -179,7 +179,9 @@ func TestMessagesPerFabric(t *testing.T) {
 	if got := m.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after dropping fabric 1 %v, want [2]", got)
 	}
-	m.RemoveFabric(9) // no message of that fabric: nothing changes
+	if err := m.MatterDropFabric(context.Background(), 9); err != nil { // no message of that fabric: nothing changes
+		t.Error(err)
+	}
 }
 
 // TestMessagesLifecycle: a presented message joins ActiveMessageIds and

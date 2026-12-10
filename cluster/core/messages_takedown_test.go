@@ -134,7 +134,9 @@ func TestMessagesRemovedPresentLeavesAReusedIndexPresent(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- m.present(ctx, 1, req) }()
 	<-p.presentIn
-	m.RemoveFabric(1)
+	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
 	if err := m.present(ctx, 1, req); err != nil {
 		t.Fatalf("P2 (index reused): %v", err)
 	}

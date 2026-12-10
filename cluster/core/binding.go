@@ -209,7 +209,7 @@ type BindingConfig struct {
 // the endpoint assembler builds the server, the node persists it once the
 // endpoint's stable key is (late binding). It
 // saves through cfg.Save — a write, and a removed fabric's entries
-// ([Binding.RemoveFabric]). Call it before the server's entries are
+// ([Binding.MatterDropFabric]). Call it before the server's entries are
 // registered with a binding manager: matter.js's BindingServer registers
 // the entries its restored state holds when it initialises
 // (packages/node/src/behaviors/binding/BindingServer.ts:120-126), so the
@@ -636,7 +636,8 @@ func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.At
 	b.veto.Set(fn)
 }
 
-// RemoveFabric drops a removed fabric's entries and tells the
+// MatterDropFabric implements [contract.FabricScopedState]: it drops a
+// removed fabric's entries and tells the
 // [Binding.OnChange] observers — matter.js limitNodeDataToAllowedFabrics
 // strips a departed fabric's fabric-scoped attribute entries from every
 // endpoint (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:
@@ -646,13 +647,8 @@ func (b *Binding) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.At
 // whether or not the save succeeds, so a failed save still drops the
 // entries here (the Save function reports its own failure) and the save
 // stays owed: the next drop of any index, or the next write, stores the
-// list (R3-store-3052).
-func (b *Binding) RemoveFabric(fabricIndex datatype.FabricIndex) {
-	_ = b.MatterDropFabric(context.Background(), fabricIndex)
-}
-
-// MatterDropFabric implements [contract.FabricScopedState]:
-// [Binding.RemoveFabric], answering the persisted list's save error.
+// list (R3-store-3052). The error is that save's. It is the one way a
+// fabric's entries leave the server.
 func (b *Binding) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	b.writeMu.Lock()
 	b.mu.Lock()

@@ -81,7 +81,9 @@ func TestMessagesRefusedPresentInheritsTheTakeDown(t *testing.T) {
 			return m.cancel(ctx, 1, [][]byte{id})
 		}, false},
 		{"fabric removal", func(_ context.Context, m *Messages, _ []byte) error {
-			m.RemoveFabric(1)
+			if err := m.MatterDropFabric(context.Background(), 1); err != nil {
+				t.Error(err)
+			}
 			return nil
 		}, true},
 	} {

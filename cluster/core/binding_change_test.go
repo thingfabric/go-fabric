@@ -233,8 +233,12 @@ func TestBindingRemoveFabric(t *testing.T) {
 	}
 	r := &changeRecorder{}
 	b.OnChange(r.fn)
-	b.RemoveFabric(1)
-	b.RemoveFabric(7) // none: no call
+	if err := b.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Error(err)
+	}
+	if err := b.MatterDropFabric(context.Background(), 7); err != nil { // none: no call
+		t.Error(err)
+	}
 	if got := r.take(); !slices.EqualFunc(got, []bindingChange{{1, nil, []string{"1/2//1/"}}}, eqChange) {
 		t.Fatalf("changes %+v", got)
 	}
@@ -289,7 +293,9 @@ func TestBindingOrigins(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("host set", contract.OriginHostSet)
-	b.RemoveFabric(2)
+	if err := b.MatterDropFabric(context.Background(), 2); err != nil {
+		t.Error(err)
+	}
 	want("fabric removed", contract.OriginUnknown)
 }
 
