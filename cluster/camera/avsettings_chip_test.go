@@ -20,6 +20,8 @@ package camera_test
 
 import (
 	"context"
+	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -28,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -442,3 +445,37 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// TestAvSettingsHostSettersReturnTheirRefusal holds review finding #15:
+// an input a host setter cannot serve is its error, and changes nothing —
+// a position without its feature, a stream the camera does not know.
+func TestAvSettingsHostSettersReturnTheirRefusal(t *testing.T) {
+	t.Parallel()
+	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.Features = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan })
+	pan, tilt := int16(10), int16(20)
+	before := a.Position()
+	if err := a.SetPosition(&pan, &tilt, nil); !errors.Is(err, specserver.ErrNotServed) {
+		t.Errorf("SetPosition with a tilt without MTILT: %v, want ErrNotServed", err)
+	}
+	if got := a.Position(); !reflect.DeepEqual(got, before) {
+		t.Errorf("a refused SetPosition moved the position to %+v", got)
+	}
+	if err := a.SetPosition(&pan, nil, nil); err != nil {
+		t.Errorf("SetPosition with its feature: %v", err)
+	}
+	if err := a.UpdateMoveCapableVideoStream(9, fullHD); !errors.Is(err, camera.ErrStreamNotFound) {
+		t.Errorf("UpdateMoveCapableVideoStream of an unknown stream: %v, want ErrStreamNotFound", err)
+	}
+	if err := a.RemoveMoveCapableVideoStream(9); !errors.Is(err, camera.ErrStreamNotFound) {
+		t.Errorf("RemoveMoveCapableVideoStream of an unknown stream: %v, want ErrStreamNotFound", err)
+	}
+	if err := a.AddMoveCapableVideoStream(1, fullHD); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.UpdateMoveCapableVideoStream(1, fullHD); err != nil {
+		t.Errorf("UpdateMoveCapableVideoStream of a known stream: %v", err)
+	}
+	if err := a.RemoveMoveCapableVideoStream(1); err != nil {
+		t.Errorf("RemoveMoveCapableVideoStream of a known stream: %v", err)
+	}
+}
